@@ -26,13 +26,15 @@ export function createWarnOnce(): (key: string, message: string | (() => string)
   };
 }
 
+/** Distinct texts warnDevOnce remembers; past it, a new text stays silent so the set stays bounded. */
+export const MAX_WARNED_TEXTS = 100;
 const warnedTexts = new Set<string>();
 
 /** A dev warning that prints once for each distinct text; `prefix` names the add-on. */
 export function warnDevOnce(message: string, prefix = "[data-grid]"): void {
   if (process.env.NODE_ENV === "production") return;
   const text = `${prefix} ${message}`;
-  if (warnedTexts.has(text)) return;
+  if (warnedTexts.has(text) || warnedTexts.size >= MAX_WARNED_TEXTS) return;
   warnedTexts.add(text);
   console.warn(text);
 }

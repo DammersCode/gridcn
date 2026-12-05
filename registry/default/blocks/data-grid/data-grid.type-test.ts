@@ -67,14 +67,8 @@ type IsAny<T> = 0 extends 1 & T ? true : false;
 type Row = { id: string; name: string; age: number };
 
 // --- GridCellTypes consumer augmentation --------------------------------------
-// A REAL `declare module "./cell-types/../types" { interface GridCellTypes { ... } }` augmentation
-// is exercised end-to-end in cell-types/builtin-augmentation.type-test.ts: it proves
-// the shipped cell-types.ts's `satisfies { [K in BuiltinCellTypeKey]: CellTypeFor<K> }` — keyed on
-// a literal union decoupled from GridCellTypes — still compiles once a consumer-style key is added,
-// AND that built-in drift (missing/mistyped entry) still errors. This file instead asserts the
-// generic inference mechanism: TypedColumnDef<TData, K> must resolve through GridCellTypes[K] for
-// an ARBITRARY key type, which is what makes a real consumer's augmented key get the same
-// options/value narrowing as a built-in.
+// TypedColumnDef<TData, K> resolves through GridCellTypes[K] for any key type, so an augmented
+// consumer key narrows like a built-in.
 
 type FakeAugmentedKey = "currency";
 type FakeAugmentedTypes = GridCellTypes & { currency: { value: number | null; options: { currency: string } } };
@@ -87,10 +81,7 @@ assertEqual<number | null, typeof currencyColumn.options extends { currency: str
 assertEqual<"currency", typeof currencyColumn.type>(true);
 
 // --- controlled-props shapes: sort/filter/search ----------
-// Each is independently optional (uncontrolled by omission) per store/types.ts's DataGridSyncProps
-// doc comments — assert the prop object shapes accepted by DataGridProps<TData> directly, so a
-// future accidental narrowing (e.g. making one non-optional, or dropping the paired onXChange)
-// fails this file's compile instead of surfacing as a runtime consumer bug report.
+// Each prop is optional (uncontrolled by omission) and keeps its paired onXChange.
 
 const sortState: SortSpec[] = [{ columnId: "name", direction: "asc" }];
 const filterState: FilterSpec[] = [{ filterId: "f1", columnId: "age", operator: "gt", value: "10" }];
@@ -125,10 +116,9 @@ const badJoin: FilterGroup = {
 };
 void badJoin;
 
-// --- W5-11: controlled selection and column layout, in stable CellRef terms ---------------------
-// `selection`/`defaultSelection` are mutually exclusive (selection wins), `onSelectionChange`
-// receives the public SelectionState (the active cell is NOT part of it), and `columnLayout` is
-// Partial: each provided part replaces that part, omitted parts stay uncontrolled.
+// --- controlled selection and column layout, in stable CellRef terms ---------------------
+// `selection` wins over `defaultSelection`, the active cell is not part of SelectionState,
+// and each provided `columnLayout` part replaces that part only.
 
 const cellRef: CellRef = { rowId: "1", columnId: "name" };
 const selectionValue: SelectionState = {
@@ -161,7 +151,7 @@ const partialLayout: Pick<DataGridProps<Row>, "columnLayout" | "defaultColumnLay
 };
 void partialLayout;
 
-// @ts-expect-error - onSelectionCleared was removed with W5-11 (a clear arrives as an empty onSelectionChange)
+// @ts-expect-error - a clear arrives as an empty onSelectionChange, not onSelectionCleared
 const clearedProp: DataGridSyncProps<Row> = { onSelectionCleared: () => {} };
 void clearedProp;
 
@@ -175,10 +165,8 @@ assertEqual<(next: SelectionState | null) => void, typeof wActions.setSelection>
 assertEqual<(parts: Partial<ColumnLayout>) => void, typeof wActions.setColumnLayout>(true);
 assertEqual<() => void, typeof wActions.resetColumnLayout>(true);
 
-// --- W6-05: the generic write action ----------------------------------------------------------
-// commitChange takes a DataChange; typed consumer operations (DataChange<Row>) are assignable to the
-// unknown-based action signature. One call is one write and one onDataChange emit (one undo
-// entry); source "history" passes through without a second history entry (stack-level rule).
+// --- the generic write action ----------------------------------------------------------
+// commitChange takes a DataChange: one call is one write, one onDataChange emit and one undo entry.
 
 const commitBefore: Row = { id: "1", name: "Before", age: 30 };
 const commitAfter: Row = { id: "1", name: "After", age: 31 };
@@ -249,18 +237,12 @@ void badNestedLeaf;
 const partialArrayLeaf: DeepPartialLabels<SampleLabels> = { pagination: { pageSizeOptions: [10, 25] } };
 void partialArrayLeaf;
 
-// --- useDataGridVisibleColumns/useDataGridAllColumns: consumer-callability fix (#24-A) -------
-// Regression test for the consumer-callability defect: these hooks
-// used to return `ColumnDef<never, unknown>[]`, and a function parameter typed `never` rejects
-// every argument, making accessorFn/setValue/function-form readOnly uncallable by consumers
-// building custom column UI. They now default to `unknown` (matching useDataGridRow's existing
-// row type), which is directly callable with the store's own `unknown` row — no cast needed.
+// --- useDataGridVisibleColumns/useDataGridAllColumns: the default row type is callable `unknown` ---
 
 declare const anyRow: unknown;
 declare const anyValue: unknown;
 
-// (a) zero-arg call: result is ColumnDef<unknown, unknown>[], every function field is callable
-// with an unknown row/value with NO cast — this is the exact call the defect made impossible.
+// (a) zero-arg call: every function field is callable with an unknown row/value, no cast.
 function useUntypedColumnUI() {
   const visible = useDataGridVisibleColumns();
   const all = useDataGridAllColumns();
@@ -278,11 +260,7 @@ function useUntypedColumnUI() {
 }
 void useUntypedColumnUI;
 
-// (b) typed call: useDataGridVisibleColumns<Row>() returns ColumnDef<Row, unknown, any>[] — a
-// typed consumer gets a real Row-typed accessorFn/setValue back (TValue still `unknown`, full
-// safety), and passing the WRONG row type is a compile error (proving the generic actually
-// narrows those fields, not just widens to `any`). Only `validate`'s own value type (3rd param)
-// erases to `any` — see types.ts's ColumnDef doc for why that field alone needs it.
+// (b) typed call: Row-typed accessorFn/setValue, a wrong row type fails; only validate erases to `any`.
 declare const typedRow: Row;
 declare const wrongShapeRow: { totallyDifferentShape: true };
 
@@ -314,30 +292,18 @@ assertEqual<false, IsAny<ReturnType<typeof useDataGridVisibleColumns>>>(true);
 assertEqual<false, IsAny<ReturnType<typeof useDataGridAllColumns<Row>>>>(true);
 
 // --- cellTypes registry erasure contract ------------------------------------------
-// The registry prop is deliberately untyped (a spread of built-ins plus a consumer's typed
-// entry must compile cast-free — see AnyCellType's doc). Per-key safety comes from
-// defineColumns + GridCellTypes augmentation, never from the registry; pin the erased shapes
-// so a future change to either the prop or the tooling hook's return fails this file. The
-// `| null` in the value type is the remove-a-built-in entry (merged over the built-ins at the
-// store boundary).
+// The registry prop is untyped on purpose (spreads compile cast-free); `| null` removes a built-in.
 assertEqual<CellType<any, any, any>, AnyCellType>(true); // eslint-disable-line @typescript-eslint/no-explicit-any
 assertEqual<Record<string, AnyCellType | null> | undefined, DataGridProps<Row>["cellTypes"]>(true);
 assertEqual<Record<string, CellType>, ReturnType<typeof useDataGridCellTypes>>(true);
 
 // --- GlobalShortcutsConfig: flags ---------------------------------------------------
-// See keyboard/global-shortcuts.type-test.ts for the full accept/reject matrix (undo/redo/fill
-// flags require their add-on's `declare module` augmentation, which is why they live there,
-// next to files that import data-grid-history/data-grid-fill). This repo type-checks as one
-// `tsc` program (see tsconfig.json's `include`), so that augmentation applies here too — pin
-// the shape everywhere GlobalShortcutsConfig is referenced.
+// The undo/redo/fill flags come from add-on augmentations, which apply to this whole tsc program.
 assertEqual<boolean | undefined, GlobalShortcutsConfig["selectAll"]>(true);
 assertEqual<boolean | undefined, GlobalShortcutsConfig["deleteRows"]>(true);
 
 // --- StandardSchemaV1: vendored-type conformance + validate union ----------------------------
-// types.ts vendors `StandardSchemaV1` (no runtime/type import from @standard-schema/spec, see its
-// doc comment) so shipped code has zero new deps. This asserts the vendored copy stays assignable
-// to/from the OFFICIAL package's type in both directions — any future drift in either fails tsc
-// here instead of silently diverging (the repo devDependency exists ONLY for this check).
+// The vendored copy stays assignable to and from the official type (devDependency for this check only).
 
 import type { StandardSchemaV1 as OfficialStandardSchemaV1 } from "@standard-schema/spec";
 import type { StandardSchemaV1 } from "./types";
@@ -394,15 +360,9 @@ const withFnValidate: NumberColumnValidate = (value) => (value !== null && value
 void withFnValidate;
 
 // --- DataGridRoot<TData>: typed callbacks in split composition -------------------------------
-// DataGridRoot has no `data` prop of its own to infer TData from (split composition puts `data` on
-// the sibling DataGridProvider) — the generic must be explicitly annotated by the consumer, e.g.
-// `<DataGridRoot<Person>>` in JSX (verified separately in data-grid-events-demo.tsx, a .tsx file;
-// JSX generic-argument syntax isn't available in this .type-test.ts file). This section proves the
-// annotated-generic mechanics: the default stays `unknown` (every untyped call site unaffected),
-// and an explicit TData narrows all four callback props together with no cast required.
+// DataGridRoot has no `data` prop to infer TData from, so the consumer annotates the generic.
 
-// (a) default (omitted generic): every callback prop's row/value stays `unknown`, matching every
-// pre-existing untyped <DataGridRoot> call site — this is the zero-behavior-change guarantee.
+// (a) default (omitted generic): every callback prop's row/value stays `unknown`.
 assertEqual<GetRowClassName<unknown> | undefined, DataGridRootProps["getRowClassName"]>(true);
 
 // (b) explicit TData: all four callback props narrow together from the one annotation.
@@ -487,10 +447,8 @@ declare const ageColumn: ColumnDef<Row, number>;
 const patchFromTypedColumn: CellPatch = { rowId: "r1", columnId: ageColumn.id, value: 42 };
 void patchFromTypedColumn;
 
-// --- GRID_ATTR: SET-site literals stay in sync with the barrel constant (data-attributes.ts) ---
-// JSX attribute names/values are kept as literals at the SET site (readable, and required for the
-// Tailwind `data-[foo]:`/`in-data-foo:` variants next to them, which need a static string) — this
-// pins each literal against its GRID_ATTR entry so a rename of one without the other fails here.
+// --- GRID_ATTR: SET-site literals stay in sync with the barrel constant ---
+// Tailwind `data-[foo]:` variants need static strings, so the JSX keeps literals pinned here.
 
 assertEqual<"data-pinned", typeof GRID_ATTR.pinned>(true);
 assertEqual<"data-grid-pinned-row", typeof GRID_ATTR.pinnedRow>(true);
@@ -526,12 +484,8 @@ assertEqual<"data-scrolled-top", typeof GRID_ATTR.scrolledTop>(true);
 assertEqual<"data-scrolled-bottom", typeof GRID_ATTR.scrolledBottom>(true);
 
 // --- Custom commands (GridActions consumer augmentation) -----------------------
-// GridActions is an interface so a consumer adds actions by declaration-merging it
-// (`declare module ".../types" { interface GridActions { saveAll: true } }`) — the same path as
-// GridCellTypes. That real augmentation can't run inside this tsc program: it would merge into
-// every file and break keyboard/index.test.ts's exhaustive Record<GridAction, true>. So the
-// mechanism is asserted structurally: a merged-in key is a GridAction, keymap/commands accept it,
-// and the command's run ctx keeps the grid's row type.
+// A real `declare module` merge would break the exhaustive Record<GridAction, true> in this one tsc
+// program, so the merged-in key is asserted structurally.
 type FakeAugmentedGridActions = GridActions & { saveAll: true };
 type FakeGridAction = keyof FakeAugmentedGridActions;
 assertEqual<true, "saveAll" extends FakeGridAction ? true : false>(true);
@@ -646,7 +600,7 @@ import { createFilterMatcher } from "./data-grid";
 // @ts-expect-error - errorScope is internal to the grid view
 export const scopedMatcher = createFilterMatcher({ columnId: "a", operator: "equals", value: "x" }, { errorScope: {} });
 import { parseWithHook } from "./data-grid-sdk";
-// @ts-expect-error - the 4th argument is { scope, aborted? }; a 2.1 warnOnce no longer fits
+// @ts-expect-error - the 4th argument is { scope, aborted? }, not a warn function
 export const parsedWithWarnOnce = parseWithHook("processCellFromText", () => 1, undefined, (_key: string, _message: () => string) => {});
 export const parsedWithScope = parseWithHook("processCellFromText", () => 1, undefined, { scope: {}, aborted: () => false });
 import type { GateRun } from "./data-grid-sdk";
@@ -669,7 +623,7 @@ import { buildGroupView, COLLAPSED, expandedTest, type OpenTest } from "./data-g
 export function groupViewOf(input: Parameters<typeof buildGroupView>[0]) {
   const isOpen: OpenTest = expandedTest(COLLAPSED);
   assertEqual<boolean, ReturnType<OpenTest>>(true);
-  // @ts-expect-error - the 2.1 form passed ExpandedState; pass expandedTest(expanded)
+  // @ts-expect-error - the open test comes from expandedTest(expanded), not ExpandedState
   buildGroupView(input, COLLAPSED);
   // @ts-expect-error - the test takes the 1-based level of the row
   isOpen("__group:a");

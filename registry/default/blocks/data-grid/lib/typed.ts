@@ -8,7 +8,7 @@ export function invariant(condition: unknown, message: string): asserts conditio
 /** `items.at(index)` for an index the caller knows is in range (a negative index counts from the end); throws instead of returning `undefined`. */
 export function at<T>(items: ArrayLike<T>, index: number): T {
   const position = index < 0 ? items.length + index : index;
-  // range check, not `=== undefined`: an element type may include `undefined`
+  // range check, not `=== undefined`: an element type can include `undefined`
   if (!(position >= 0 && position < items.length)) throw new RangeError(`Index ${index} out of range`);
   // in range, so the read is a T; noUncheckedIndexedAccess cannot see the check above
   return items[position] as T;

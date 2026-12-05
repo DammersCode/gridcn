@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import * as vm from "node:vm";
 import { build } from "esbuild";
 import { describe, expect, it, vi } from "vitest";
-import { isDev } from "./is-dev";
+import { MAX_WARNED_TEXTS, isDev, resetWarnDevOnce, warnDevOnce } from "./is-dev";
 
 describe("isDev", () => {
   it("is true when NODE_ENV is not production", () => {
@@ -141,4 +141,19 @@ describe("dev-only code in a Vite production bundle", () => {
     const code = await viteBundle("production");
     for (const warning of warnings) expect(code).not.toContain(warning);
   }, 60_000);
+});
+
+describe("warnDevOnce", () => {
+  it("keeps at most MAX_WARNED_TEXTS distinct texts, so texts with counts in them cannot grow the set without end", () => {
+    resetWarnDevOnce();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (let index = 0; index < MAX_WARNED_TEXTS + 10; index++) warnDevOnce(`copy covers ${index} cells`);
+      warnDevOnce("copy covers 0 cells");
+      expect(warn).toHaveBeenCalledTimes(MAX_WARNED_TEXTS);
+    } finally {
+      warn.mockRestore();
+      resetWarnDevOnce();
+    }
+  });
 });

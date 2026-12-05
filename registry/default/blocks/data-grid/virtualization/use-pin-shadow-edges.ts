@@ -22,8 +22,7 @@ export const tuckUnderBand = (size: number) => (size > 0 ? size - 1 : 0);
  * grid template, same track).
  *
  * Re-measures on mount and on any resize of the boundary header cells (`ResizeObserver`) — a
- * pinned cell's on-screen position is scroll-independent (see pinned-inset-style.ts), so unlike
- * use-scrolled-edges.ts this never needs to run per scroll tick.
+ * pinned cell's on-screen position is scroll-independent, so this never needs to run per scroll tick.
  */
 export function usePinShadowEdges(
   viewportRef: RefObject<HTMLElement | null>,

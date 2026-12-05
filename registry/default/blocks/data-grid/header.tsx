@@ -149,7 +149,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     // z-index the canvas's own stacking context wins paint order and buries the header on scroll.
     zIndex: GRID_LAYER.pinnedHeader,
     // header never moves vertically — only the canvas does — so only the horizontal term applies here.
-    // --grid-dir signs it for RTL (see body.tsx's canvas transform for the full reasoning).
+    // --grid-dir signs it for RTL.
     transform: "translate3d(calc(var(--grid-dir, -1) * var(--grid-scroll-left, 0px)), 0, 0)",
   };
   // Stable props let the memoized header cells skip a header render that changes nothing of theirs.

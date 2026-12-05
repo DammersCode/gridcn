@@ -431,7 +431,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     renderedRowsRef.current = { viewRowIndices, rowIds, columns: renderedColumns.map((rendered) => rendered.column) };
   });
   // Keyed by getRowId, so a row kept across a shift is found by identity. Separate module: the render-time callback lookup reads Maps —
-  // a ref read in render bails the React Compiler (see row-element-registry.ts).
+  // a ref read in render bails the React Compiler.
   const rowRegistry = useMemo(() => createRowElementRegistry(), []);
   const gridOrigin = useGridOrigin(start, { activeRow: activeCell?.row, focusedDetailRow });
   const effectiveWindowTop = variableGeometry ? variableGeometry.offsetOf(gridOrigin) : windowTop - (start - gridOrigin) * rowHeight;

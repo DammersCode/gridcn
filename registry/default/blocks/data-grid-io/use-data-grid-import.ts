@@ -249,6 +249,88 @@ function mapImportHeaders(
   return mapped;
 }
 
+type ParseExtra = { sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined };
+type ParseContext = { custom: ParseFile | undefined; effectiveLimits: ResolvedImportLimits; limitOptions: ImportLimits; csvEncoding: ImportCsvEncoding | undefined; headerRowIndex: number; valueMode: ImportValueMode };
+
+/** One parse: the consumer's `parseFile` (its result checked against the limits) or the built-in parser; rows above the header-row index are dropped. */
+async function parseOnce(file: File, extra: ParseExtra, signal: AbortSignal | undefined, { custom, effectiveLimits, limitOptions, csvEncoding, headerRowIndex, valueMode }: ParseContext): Promise<ParsedImportFile> {
+  let parsed: ParsedImportFile;
+  if (custom) {
+    if (file.size > effectiveLimits.maxFileBytes) throw new Error(FILE_TOO_LARGE_MESSAGE);
+    let checked: ParsedImportFile;
+    try {
+      checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
+    } catch (error) {
+      if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error);
+      throw error;
+    }
+    if (typeof checked !== "object" || checked === null) throw new Error("invalid-import-rows");
+    assertImportRows(checked.rows, effectiveLimits);
+    parsed = sanitizeParsedFile(checked);
+  } else {
+    parsed = await parseImportFile(file, { ...limitOptions, csvEncoding, valueMode, ...extra, signal });
+  }
+  return headerRowIndex > 0 ? { ...parsed, rows: parsed.rows.slice(headerRowIndex) } : parsed;
+}
+
+type ColumnSource = NonNullable<ReturnType<typeof useOptionalDataGridColumnSource>>;
+type BuildContext = {
+  preview: ImportFileState | null;
+  importRows: string[][];
+  effectiveLimits: ResolvedImportLimits;
+  gridColumns: ColumnSource["columns"] | undefined;
+  gridCellTypes: ColumnSource["cellTypes"] | undefined;
+  gridLabels: ReturnType<typeof useOptionalDataGridLabels>;
+  storeApi: ReturnType<typeof useOptionalDataGridStoreApi>;
+  checkFailedLabel: string;
+  warnedNoPreviewRef: { current: boolean };
+};
+
+async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef }: BuildContext): Promise<ImportBuildResult<TData> | null> {
+  if (!preview) {
+    if (process.env.NODE_ENV !== "production" && !warnedNoPreviewRef.current) {
+      warnedNoPreviewRef.current = true;
+      console.warn("[data-grid-io] build() ran before a file was loaded and returns null; call loadFile() first");
+    }
+    return null;
+  }
+  const { processImportRows, checkImport, columns, cellTypes, ...rest } = buildOptions;
+  if (!(columns && cellTypes) && !gridColumns && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
+  const signal = rest.signal ?? new AbortController().signal;
+  // the store erases TData; the grid's columns read this hook's rows
+  const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
+  const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
+    const built = await buildImportedRows<TData>({
+      unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
+      ...rest,
+      columns: buildColumns,
+      // the store erases TData; the grid's cell types read this hook's rows
+      cellTypes: (cellTypes ?? gridCellTypes ?? {}) as BuildImportedRowsOptions<TData>["cellTypes"],
+      signal: rest.signal,
+      dataRows,
+      mapping: preview.mapping,
+    });
+    if (!checkImport) return built;
+    const ctx = { signal, mapping: preview.mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
+    const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)), (error) =>
+      emitGridError(storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
+        if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
+      }),
+    );
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+    return { ...built, check };
+  };
+  if (!processImportRows) return finish(importRows);
+  const hooked = processImportRows({ rows: importRows, headers: preview.importHeaders, mapping: preview.mapping, signal });
+  const accept = (result: string[][] | false): ImportBuildResult<TData> | null | Promise<ImportBuildResult<TData>> => {
+    if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+    if (result === false) return null;
+    assertImportRows(result, effectiveLimits, preview.hasHeaderRow ? 1 : 0);
+    return finish(result);
+  };
+  return isThenable(hooked) ? Promise.resolve(hooked).then(accept) : accept(hooked);
+}
+
 /**
  * Owns the parse -> preview -> column-mapping state for the import dialog. File I/O and header
  * matching are pure functions ({@link parseImportFile}, {@link applyImportOptions}); this hook only
@@ -314,28 +396,9 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
     [maxFileBytes, maxRows, maxColumns, maxCells, maxDecompressedBytes],
   );
 
-  /** One parse: the consumer's `parseFile` (its result checked against the limits) or the built-in parser; rows above the header-row index are dropped. */
   const parse = useCallback(
-    async (file: File, extra: { sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined }, signal?: AbortSignal): Promise<ParsedImportFile> => {
-      const custom = parseFileRef.current;
-      let parsed: ParsedImportFile;
-      if (custom) {
-        if (file.size > effectiveLimits.maxFileBytes) throw new Error(FILE_TOO_LARGE_MESSAGE);
-        let checked: ParsedImportFile;
-        try {
-          checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
-        } catch (error) {
-          if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error);
-          throw error;
-        }
-        if (typeof checked !== "object" || checked === null) throw new Error("invalid-import-rows");
-        assertImportRows(checked.rows, effectiveLimits);
-        parsed = sanitizeParsedFile(checked);
-      } else {
-        parsed = await parseImportFile(file, { ...limitOptions, csvEncoding, valueMode, ...extra, signal });
-      }
-      return headerRowIndex > 0 ? { ...parsed, rows: parsed.rows.slice(headerRowIndex) } : parsed;
-    },
+    (file: File, extra: ParseExtra, signal?: AbortSignal): Promise<ParsedImportFile> =>
+      parseOnce(file, extra, signal, { custom: parseFileRef.current, effectiveLimits, limitOptions, csvEncoding, headerRowIndex, valueMode }),
     [effectiveLimits, limitOptions, csvEncoding, headerRowIndex, valueMode],
   );
 
@@ -389,7 +452,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       // a superseded (aborted) load must not clear the newer load's parsing state
       if (parseControllerRef.current === controller) setIsParsing(false);
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself may be a fresh object each render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
   }, [columnFallback, initialHasHeaderRow, defaultSkipColumns, mapColumn, mapGate, parse, startParse]);
 
   const mapForReparse = useCallback(
@@ -509,50 +572,8 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
 
   const warnedNoPreviewRef = useRef(false);
   const build = useCallback(
-    async <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> => {
-      if (!preview) {
-        if (process.env.NODE_ENV !== "production" && !warnedNoPreviewRef.current) {
-          warnedNoPreviewRef.current = true;
-          console.warn("[data-grid-io] build() ran before a file was loaded and returns null; call loadFile() first");
-        }
-        return null;
-      }
-      const { processImportRows, checkImport, columns, cellTypes, ...rest } = buildOptions;
-      if (!(columns && cellTypes) && !gridColumns && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
-      const signal = rest.signal ?? new AbortController().signal;
-      // the store erases TData; the grid's columns read this hook's rows
-      const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
-      const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
-        const built = await buildImportedRows<TData>({
-          unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
-          ...rest,
-          columns: buildColumns,
-          // the store erases TData; the grid's cell types read this hook's rows
-          cellTypes: (cellTypes ?? gridCellTypes ?? {}) as BuildImportedRowsOptions<TData>["cellTypes"],
-          signal: rest.signal,
-          dataRows,
-          mapping: preview.mapping,
-        });
-        if (!checkImport) return built;
-        const ctx = { signal, mapping: preview.mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
-        const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)), (error) =>
-          emitGridError(storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
-            if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
-          }),
-        );
-        if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-        return { ...built, check };
-      };
-      if (!processImportRows) return finish(importRows);
-      const hooked = processImportRows({ rows: importRows, headers: preview.importHeaders, mapping: preview.mapping, signal });
-      const accept = (result: string[][] | false): ImportBuildResult<TData> | null | Promise<ImportBuildResult<TData>> => {
-        if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-        if (result === false) return null;
-        assertImportRows(result, effectiveLimits, preview.hasHeaderRow ? 1 : 0);
-        return finish(result);
-      };
-      return isThenable(hooked) ? Promise.resolve(hooked).then(accept) : accept(hooked);
-    },
+    <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> =>
+      buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef }),
     [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, storeApi, checkFailedLabel],
   );
 

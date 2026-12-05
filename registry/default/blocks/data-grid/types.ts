@@ -299,7 +299,7 @@ export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event
  * type directly in the union — a function type embedded straight in a union property is checked
  * contravariantly, but one recovered from a method-shorthand declaration via indexed access keeps
  * that declaration's bivariant check, so a `defineColumns` literal's narrow `TValue`-specific
- * callback stays assignable to `ColumnDef<TData, unknown>` (see column-helpers.type-test.ts).
+ * callback stays assignable to `ColumnDef<TData, unknown>`.
  */
 type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
 

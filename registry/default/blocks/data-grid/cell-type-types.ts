@@ -34,7 +34,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   cancel: () => void;
   /**
    * True while an async Standard Schema `validate` is awaiting its result for THIS commit attempt
-   * (see interaction/use-async-validate.ts) — editing is still open. Built-in editors set their
+   * — editing is still open. Built-in editors set their
    * input `readOnly` (not `disabled` — a disabled input can't receive Escape/blur) while pending;
    * a custom editor may ignore this or style it differently. Always `false`/`undefined` for the
    * function form and sync schemas.

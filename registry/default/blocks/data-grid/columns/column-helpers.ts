@@ -138,7 +138,7 @@ export function getCellValue<TData, const TCol extends AccessorLike<TData>>(
 ): InferredValue<TData, TCol> {
   if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>; // accessorFn returns the column's inferred value type
   // row as Record: AccessorKeyOf<TData> degrades to a bare `string` when TData=unknown (the
-  // erasure-boundary case, see types.ts), which TS can no longer prove indexes `row` — sound because
+  // erasure-boundary case), which TS can no longer prove indexes `row` — sound because
   // a real (non-unknown) TData's accessorKey is still `keyof TData & string`, indexable directly.
   if (column.accessorKey) return (row as Record<string, unknown>)[column.accessorKey] as InferredValue<TData, TCol>;
   throw new Error(`[data-grid] column "${column.id}" has no accessorKey or accessorFn to read`);

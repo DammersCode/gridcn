@@ -1,29 +1,25 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Paperclip, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, canonicalLocale, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
 import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey } from "./use-data-grid-import";
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
-import { acceptedTypeNames, Dropzone, DropzoneEmptyState, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
+import { acceptedTypeNames, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
+import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, SKIP_VALUE } from "./import-dialog-steps";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -44,8 +40,6 @@ const DELIMITER_OPTIONS: { value: CsvDelimiter; labelKey: "delimiterComma" | "de
   { value: "|", labelKey: "delimiterPipe" },
 ];
 
-/** Mapping-select value for a source column that maps to no grid column. */
-const SKIP_VALUE = "__skip__";
 
 /** What `onImport` receives beside the rows. */
 export type ImportContext = {
@@ -128,9 +122,6 @@ type CheckStep<TData> = {
   more: number;
   summary?: ImportCheckSummary | undefined;
 };
-
-/** Refusals the check step lists. */
-const CHECK_STEP_ROWS = 100;
 
 /**
  * File-picker -> preview -> column-mapping -> confirm dialog. Parses via
@@ -371,6 +362,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const importBlock = useImportBlock(onImport, open);
   const acceptedTypesLabel = labels.io.dropzoneDescription(acceptedTypeNames(accept), labels.io.maxFileSize(maxFileBytes));
 
+  const importAnyway = () => {
+    if (checkStep) finish(checkStep.rows, checkStep.rejected, checkStep.flagged, checkStep.source);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className={cn("max-h-[80vh] min-w-0 overflow-y-auto sm:max-w-2xl", className)}>
@@ -380,218 +375,29 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-3">
-          {checkStep ? null : preview ? (
-            <Dropzone compact accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDropFiles} aria-label={labels.io.chooseFile}>
-              <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">{preview.fileName}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{labels.io.replaceFile}</span>
-            </Dropzone>
-          ) : (
-            <Dropzone accept={accept} accessibleDescription={acceptedTypesLabel} maxFiles={1} maxSize={maxFileBytes} onDrop={onDropFiles} aria-label={labels.io.chooseFile}>
-              <DropzoneEmptyState title={labels.io.chooseFile} description={labels.io.emptyDropzoneCaption(labels.io.maxFileSize(maxFileBytes))} />
-            </Dropzone>
-          )}
-
-          {importBlock && <p role="alert" className="text-sm text-destructive">{labels.io[importBlock]}</p>}
-
-          {unsupportedDrop && <p role="alert" className="text-sm text-destructive">{labels.io.errorUnsupportedFile}</p>}
-
-          {error && <p role="alert" className="text-sm text-destructive">{labels.io[error]}</p>}
-
-          {rejectedCount > 0 && <p role="alert" className="text-sm text-destructive">{labels.io.importRejectedCells(rejectedCount)}</p>}
-
-          {buildError && <p role="alert" className="text-sm text-destructive">{labels.io[buildError]}</p>}
-
-          {mergeFailed && (
-            <p role="alert" className="text-sm text-destructive">
-              {mergeMessage ? labels.io.importFailedWithMessage(mergeMessage) : labels.io.importMergeFailed}
-            </p>
-          )}
-
-          {checkStep && (
-            <div className="flex min-w-0 flex-col gap-2">
-              <p className="text-sm font-medium text-foreground">{labels.io.checkSummary({ refused: checkStep.refusals.length + checkStep.more, ...checkStep.summary })}</p>
-              <div className="min-w-0 overflow-hidden rounded-md border border-border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>{labels.io.checkRowHeading}</TableHead>
-                      <TableHead>{labels.io.checkColumnHeading}</TableHead>
-                      <TableHead>{labels.io.checkMessageHeading}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {checkStep.refusals.slice(0, CHECK_STEP_ROWS).map((refusal, index) => {
-                      const column = allColumns.find((candidate) => candidate.id === refusal.columnId);
-                      return (
-                        <TableRow key={index} className="hover:bg-transparent">
-                          <TableCell className="p-1.5">{(refusal.rowIndex + 1).toLocaleString(canonicalLocale(locale))}</TableCell>
-                          <TableCell className="p-1.5">{column ? columnLabelText(column) : ""}</TableCell>
-                          <TableCell className="whitespace-normal p-1.5 text-muted-foreground">{refusal.message ?? ""}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-              {checkStep.refusals.length + checkStep.more > CHECK_STEP_ROWS && (
-                <span className="text-xs text-muted-foreground">{labels.io.checkAndMore(checkStep.refusals.length + checkStep.more - CHECK_STEP_ROWS)}</span>
-              )}
-            </div>
-          )}
-
+          <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} labels={labels} />
+          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} rejectedCount={rejectedCount} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} labels={labels} />
+          {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} labels={labels} />}
           {preview && !checkStep && (
             <>
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <Checkbox id={headerRowId} checked={preview.hasHeaderRow} onCheckedChange={(checked) => setHasHeaderRow(checked === true)} />
-                  <Label htmlFor={headerRowId}>{labels.io.hasHeaderRow}</Label>
-                </div>
-                {preview.delimiter !== undefined && (
-                  <label className="flex items-center gap-2 text-sm text-foreground">
-                    {labels.io.delimiter}
-                    <Select items={delimiterItems} value={preview.delimiter} onValueChange={(value) => {
-                      const item = delimiterItems.find((option) => option.value === value);
-                      if (item) void setDelimiter(item.value);
-                    }}>
-                      <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent role="dialog" aria-label={labels.io.delimiter}>
-                        {delimiterItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </label>
-                )}
-                {preview.sheetNames !== undefined && preview.sheetNames.length > 1 && (
-                  <label className="flex items-center gap-2 text-sm text-foreground">
-                    {labels.io.sheet}
-                    <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => {
-                      if (typeof value === "string") void setSheetName(value);
-                    }}>
-                      <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent role="dialog" aria-label={labels.io.sheet}>
-                        {preview.sheetNames.map((name) => (
-                          <SelectItem key={name} value={name} title={name}>
-                            {name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </label>
-                )}
-              </div>
-
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="text-sm font-medium text-foreground">{labels.io.mapColumns}</span>
-                <div className="min-w-0 overflow-hidden rounded-md border border-border">
-                  {/* fixed layout gives every column an identical track — keeps selects and preview cells aligned */}
-                  <Table className="table-fixed" style={{ minWidth: `${preview.importHeaders.length * 9}rem` }}>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
-                        {preview.importHeaders.map((header, importColumnIndex) => {
-                          const currentGridColumnId = preview.mapping[importColumnIndex]?.gridColumnId ?? null;
-                          // one source per grid column: a column mapped elsewhere is disabled
-                          const takenElsewhere = new Set(
-                            preview.mapping
-                              .filter((m) => m.importColumnIndex !== importColumnIndex && m.gridColumnId !== null)
-                              .map((m) => m.gridColumnId),
-                          );
-                          return (
-                            <TableHead key={importColumnIndex} className="h-auto bg-muted/50 p-1.5 align-top whitespace-normal">
-                              <div id={`${mappingId}-header-${importColumnIndex}`} className="mb-1 truncate" title={header}>
-                                {header}
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <Select
-                                  items={mappingItems}
-                                  value={currentGridColumnId ?? SKIP_VALUE}
-                                  onValueChange={(value) =>
-                                    setMapping(importColumnIndex, value === SKIP_VALUE || value === null ? null : value)
-                                  }
-                                >
-                                  <SelectTrigger className="w-full" size="sm" aria-label={labels.io.mapColumnAriaLabel(header)}>
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent role="dialog" aria-label={labels.io.mapColumnAriaLabel(header)}>
-                                    {mappingItems.map((item) => (
-                                      <SelectItem key={item.value} value={item.value} disabled={takenElsewhere.has(item.value)}>
-                                        {item.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                {currentGridColumnId !== null && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-7 shrink-0"
-                                    id={`${mappingId}-skip-${importColumnIndex}`}
-                                    aria-label={labels.io.skipColumnQuick}
-                                    aria-labelledby={`${mappingId}-skip-${importColumnIndex} ${mappingId}-header-${importColumnIndex}`}
-                                    onClick={() => setMapping(importColumnIndex, null)}
-                                  >
-                                    <X className="size-3.5" />
-                                  </Button>
-                                )}
-                              </div>
-                            </TableHead>
-                          );
-                        })}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {previewRows.map((row, rowIndex) => (
-                        <TableRow key={rowIndex} className="hover:bg-transparent">
-                          {preview.importHeaders.map((_, columnIndex) => (
-                            <TableCell key={columnIndex} className="truncate p-1.5 text-muted-foreground" title={row[columnIndex] ?? ""}>
-                              {row[columnIndex] ?? ""}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                {preview.importHeaders.length > 1 && (
-                  <span className="text-xs text-muted-foreground">{labels.io.mapColumnsHint}</span>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  {labels.io.previewTruncated(previewRows.length, importRows.length)}
-                </span>
-              </div>
+              <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} labels={labels} />
+              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} labels={labels} />
             </>
           )}
         </div>
 
-        <DialogFooter>
-          {checkStep ? (
-            <Fragment key="check">
-              <Button type="button" variant="outline" onClick={backFromCheck} autoFocus>
-                {labels.io.back}
-              </Button>
-              <Button type="button" onClick={() => finish(checkStep.rows, checkStep.rejected, checkStep.flagged, checkStep.source)} disabled={isValidating}>
-                {labels.io.importAnyway}
-              </Button>
-            </Fragment>
-          ) : (
-            <Fragment key="confirm">
-          <Button type="button" variant="outline" onClick={onCancel}>
-            {rejectedCount > 0 ? labels.io.close : labels.io.cancel}
-          </Button>
-            <Button ref={confirmButtonRef} type="button" onClick={onConfirm} disabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || rejectedCount > 0}>
-              {labels.io.import}
-            </Button>
-            </Fragment>
-          )}
-        </DialogFooter>
+        <ImportFooter
+          checking={checkStep !== null}
+          onBack={backFromCheck}
+          onImportAnyway={importAnyway}
+          onCancel={onCancel}
+          onConfirm={onConfirm}
+          confirmButtonRef={confirmButtonRef}
+          confirmDisabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || rejectedCount > 0}
+          isValidating={isValidating}
+          rejectedCount={rejectedCount}
+          labels={labels}
+        />
         <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
           <X />
         </DialogClose>
