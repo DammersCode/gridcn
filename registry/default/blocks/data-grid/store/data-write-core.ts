@@ -155,9 +155,6 @@ export const MAX_STREAM_PATCHES = 100_000;
 /** Rejected rows up to this count resolve their view row with one `indexOf` each instead of one full pass. */
 export const STREAM_REJECTION_SCAN_LIMIT = 16;
 
-/** Sources only a user gesture writes; a server hold refuses them, while the sources of consumer writes pass. */
-export const HELD_GESTURE_SOURCES: ReadonlySet<DataChange<unknown>["source"]> = new Set(["paste", "fill", "cut", "delete", "replace", "row-operation", "history", "import"]);
-
 /** A consumer callback call and the callback name its throw is reported under. */
 export type Emit = [label: string, emit: () => unknown];
 

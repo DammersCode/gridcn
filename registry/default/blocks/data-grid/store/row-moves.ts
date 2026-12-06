@@ -8,11 +8,13 @@ import { nextAnnouncement } from "./announcements";
 import { at as itemAt } from "../lib/typed";
 import type { DataOp } from "../types";
 import { serverOwnsGroups, skippedBy, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { gestureRefusal } from "./write-refusal";
 import type { DataGridStoreState, RowActionSkipReason } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowActionSkipReason | null {
-  if (s.readOnly || s.serverHeld) return s.readOnly ? "readOnly" : "server-held";
+  const refusal = gestureRefusal(s);
+  if (refusal) return refusal;
   if (serverOwnsGroups(s)) return "server-groups";
   // A server sort owns the order too: the next fetch would put the moved rows back.
   if (treeViewActive(s)) {

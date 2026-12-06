@@ -35,7 +35,7 @@ it("skips every patch with reason readonly when a non-stream write meets a readO
   }
   const { result } = renderHook(() => useDataGridActions(), { wrapper: Wrapper });
   const patches = [{ rowId: "a", columnId: "price", value: 1 }, { rowId: "a", columnId: "price", value: 2 }];
-  const skipped = [{ patchIndex: 0, reason: "readonly" }, { patchIndex: 1, reason: "readonly" }];
+  const skipped = [{ patchIndex: 0, reason: "readOnly" }, { patchIndex: 1, reason: "readOnly" }];
   expect(result.current.updateCells(patches, { source: "edit" })).toEqual({ applied: 0, skipped, pending: false });
   expect(result.current.editRows([{ rowId: "a", changes: { price: 3 } }])).toEqual({ applied: 0, skipped: skipped.slice(0, 1), pending: false });
 });

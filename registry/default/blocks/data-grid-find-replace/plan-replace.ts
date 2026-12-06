@@ -28,7 +28,7 @@ export type ReplaceOptions = SearchOptions & {
 };
 
 /** Why a cell is not replaced; `"hidden"` marks a `processReplace` patch on a hidden column, which the panel never writes. */
-export type ReplaceSkipReason = "readonly" | "unparseable" | "too-long" | "no-occurrence" | "hidden";
+export type ReplaceSkipReason = "readOnly" | "unparseable" | "too-long" | "no-occurrence" | "hidden";
 
 /** The cell writes of one replace and the cells it skipped. */
 export type ReplacePlan = {
@@ -155,7 +155,7 @@ export function planReplace(
     const ref = { rowId, columnId: entry.column.id };
     if (skip?.(ref)) return true;
     if (isColumnReadOnly(entry.column, row, state)) {
-      plan.skipped.push({ ref, reason: "readonly" });
+      plan.skipped.push({ ref, reason: "readOnly" });
       return true;
     }
     const replaced = wholeCell ? { text: to, found: true } : replaceOccurrences(text, needle, to, matchCase);

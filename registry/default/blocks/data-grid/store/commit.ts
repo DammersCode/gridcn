@@ -5,6 +5,7 @@ import { warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
 import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
+import { columnRefusal, gestureRefusal } from "./write-refusal";
 import { resolveColumnValidate } from "../cell-types/capabilities";
 import type { GateRun } from "./gate-signal";
 import { isThenable } from "./async-gate";
@@ -282,9 +283,9 @@ export function resolveEditTarget(
 
 /** The edit target at `coord` when an edit or an activation can start there: the grid is writable, and so is the column. */
 export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
-  if (s.readOnly || s.serverHeld) return null;
+  if (gestureRefusal(s)) return null;
   const target = resolveEditTarget(s, coord);
-  return target && !isColumnReadOnly(target.column, target.row, s) ? target : null;
+  return target && !columnRefusal(s, target.column, target.row, "edit") ? target : null;
 }
 
 /**
@@ -406,8 +407,9 @@ export function computeCellPatchBatch(
       skipped.push({ patchIndex, reason: "hole" });
       continue;
     }
-    if (source === "stream" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, baseRow, s)) {
-      skipped.push({ patchIndex, reason: "readonly" });
+    const columnRefused = columnRefusal(s, column, baseRow, source);
+    if (columnRefused) {
+      skipped.push({ patchIndex, reason: columnRefused });
       continue;
     }
     if (source === "stream" && s.saveStatus.get(patch.rowId) === "saving") {

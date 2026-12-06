@@ -12,6 +12,7 @@ import { dataIndexAt } from "./view-rows";
 import { at as itemAt, isDefined } from "../lib/typed";
 import type { DataOp } from "../types";
 import { MAX_STREAM_PATCHES, OK, rebuildRowOpView, serverOwnsGroups, skippedBy, warnViewIndexIds, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { gestureRefusal } from "./write-refusal";
 import type { DataGridStoreState, DeleteRowsOptions, RowActionResult } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -93,7 +94,8 @@ function confirmThenDelete(env: WriteEnv, s: DataGridStoreState, dataRowIndexes:
 
 function requestDelete(env: WriteEnv, requested: number[]): RowActionResult {
   const s = env.get();
-  if (s.readOnly || s.serverHeld) return skippedBy(env, "deleteRows", s.readOnly ? "readOnly" : "server-held");
+  const refusal = gestureRefusal(s);
+  if (refusal) return skippedBy(env, "deleteRows", refusal);
   if (serverOwnsGroups(s)) return skippedBy(env, "deleteRows", "server-groups");
   const dataRowIndexes = requested.filter((i) => s.data[i] !== undefined);
   const unloaded = requested.filter((i) => s.data[i] === undefined && i >= 0 && i < s.data.length).length;

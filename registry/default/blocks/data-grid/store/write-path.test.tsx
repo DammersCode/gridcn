@@ -183,7 +183,7 @@ describe("updateCells and updateRows without a source", () => {
     const m = mount({ readOnly: true });
     expect(m.state().actions.updateCells(patches, { source: "stream" }).applied).toBe(1);
     expect(m.name()).toBe("Z");
-    expect(m.state().actions.updateCells(patches, { source: "edit" }).skipped[0]!.reason).toBe("readonly");
+    expect(m.state().actions.updateCells(patches, { source: "edit" }).skipped[0]!.reason).toBe("readOnly");
   });
 });
 

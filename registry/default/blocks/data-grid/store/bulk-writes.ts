@@ -1,4 +1,5 @@
 import { clearErrorsForOps, mergeCellErrors } from "./compute";
+import { gestureRefusal, sourceRefusal } from "./write-refusal";
 import { computeRowEditsBatch, foldAppendedRows, withAppendedRows } from "./commit";
 import { warnDevOnce } from "../is-dev";
 import { holdInSlot, supersede } from "./gate-signal";
@@ -12,7 +13,7 @@ import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkB
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
 import { nextAnnouncement } from "./announcements";
 import { rectsArea, resolveMaxWriteCells } from "./write-cap";
-import { HELD_GESTURE_SOURCES, reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
+import { reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
 import type { CellErrorEntry, DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -75,7 +76,7 @@ export function deleteSelectionImpl(env: WriteEnv): void {
   const s = checkedRowsView(env.get());
   const unloaded = checkedRowsUnloaded(s, true);
   if (unloaded) return void env.set(unloaded);
-  if (s.readOnly || s.serverHeld) return;
+  if (gestureRefusal(s)) return;
   const rects = selectionRects(s.selection, s.viewIndex.length, s.visibleColumns.length);
   if (rects.length === 0) return;
   const cells = rectsArea(rects);
@@ -95,7 +96,7 @@ export function deleteSelectionImpl(env: WriteEnv): void {
 /** Clears every `rowIds` x `columnIds` cell still in view, as one `cut` batch. */
 export function deleteCellsById(env: WriteEnv, rowIds: readonly string[], columnIds: readonly string[]): void {
   const s = env.get();
-  if (s.readOnly || s.serverHeld || rowIds.length === 0 || columnIds.length === 0) return;
+  if (gestureRefusal(s) || rowIds.length === 0 || columnIds.length === 0) return;
   const columns = columnIds.map((columnId) => s.visibleColumns.find((c) => c.id === columnId));
   const writeAt = clearWriteReader(s);
   const rowIndex = env.ctx.rowIndexCache.resolve(s.data, s.getRowId);
@@ -154,7 +155,7 @@ function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended
 export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], source: DataChange<unknown>["source"], { rejected, warnings, appended }: CellUpdatesExtras): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
-  if (s.readOnly || (s.serverHeld && HELD_GESTURE_SOURCES.has(source))) return;
+  if (sourceRefusal(s, source)) return;
   if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings) });
   // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
