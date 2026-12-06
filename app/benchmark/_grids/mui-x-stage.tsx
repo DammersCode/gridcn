@@ -1,10 +1,9 @@
 "use client";
 
 import { gridExpandedSortedRowEntriesSelector, type GridApi, type GridFilterItem } from "@mui/x-data-grid";
-import { useEffect, useMemo, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { generateBenchmarkRows, ROLES, type BenchmarkRow } from "../_lib/dataset";
-import type { BenchFilter, GridDriver } from "../_lib/driver";
-import { applyCells } from "./apply-cells";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { generateBenchmarkRows, ROLES } from "../_lib/dataset";
+import type { BenchCell, BenchFilter, GridDriver } from "../_lib/driver";
 import MuiGridInner from "./mui-x-grid";
 import { waitForScrollElement } from "./wait-for-scroll";
 
@@ -16,12 +15,21 @@ function filterItem(filter: BenchFilter, id: number): GridFilterItem {
 }
 
 
+function rowUpdates(cells: readonly BenchCell[]): { id: string; [field: string]: string | number }[] {
+  const byRow = new Map<string, { id: string; [field: string]: string | number }>();
+  for (const cell of cells) {
+    const update = byRow.get(cell.rowId) ?? { id: cell.rowId };
+    update[cell.columnId] = cell.value;
+    byRow.set(cell.rowId, update);
+  }
+  return [...byRow.values()];
+}
+
 /** MUI X DataGrid on the flat table. Multi-sort, cell ranges, undo, and column pinning are paid tiers, so the driver leaves them out. */
 export default function MuiXStage({ rows, onDriver }: { rows: number; onDriver(driver: GridDriver | null): void }): ReactNode {
   const data = useMemo(() => generateBenchmarkRows(rows), [rows]);
   const byId = useMemo(() => new Map(data.map((row) => [row.id, row])), [data]);
   const apiRef = useRef<GridApi | null>(null);
-  const setRowsRef = useRef<Dispatch<SetStateAction<BenchmarkRow[]>>>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,7 +59,10 @@ export default function MuiXStage({ rows, onDriver }: { rows: number; onDriver(d
           density = next;
           api.setDensity(next === "default" ? "standard" : next);
         },
-        editCells: (cells) => setRowsRef.current?.((current) => applyCells(current, cells)),
+        // The MIT DataGrid takes one row per `updateRows` call (error #88 for more), so bulk edit is left out.
+        editCells(cells) {
+          for (const update of rowUpdates(cells)) api.updateRows([update]);
+        },
       });
     });
     return () => {
@@ -62,7 +73,7 @@ export default function MuiXStage({ rows, onDriver }: { rows: number; onDriver(d
 
   return (
     <div ref={containerRef} className="h-full w-full">
-      <MuiGridInner rows={data} roles={[...ROLES]} apiRef={apiRef} setRowsRef={setRowsRef} />
+      <MuiGridInner rows={data} roles={[...ROLES]} apiRef={apiRef} />
     </div>
   );
 }

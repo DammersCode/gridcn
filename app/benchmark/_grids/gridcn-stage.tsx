@@ -96,6 +96,7 @@ export default function GridcnStage({ kind, rows, onDriver }: GridcnStageProps):
         search: (text) => actions.setSearch(text),
         setDensity,
         editCells: (cells) => void actions.updateCells(cells.map((cell) => ({ ...cell })), { source: "edit" }),
+        bulkEdit: (cells) => void actions.updateCells(cells.map((cell) => ({ ...cell })), { source: "edit" }),
         selectAll: () => actions.selectAll(),
         selectRange(from, to, add) {
           if (add) actions.pushRange(from);

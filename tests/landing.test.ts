@@ -183,7 +183,7 @@ describe("landing copy", () => {
   });
 
   it("loads the search dialog on first open", () => {
-    expect(readFileSync(join(root, "app/layout.tsx"), "utf8")).toContain("preload: false");
+    expect(readFileSync(join(root, "app/site-provider.tsx"), "utf8")).toContain("preload: false");
   });
 
   it("keeps the first-grid sample bounded in height and marked as a client component", () => {

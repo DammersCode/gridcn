@@ -27,11 +27,11 @@ export type RunTotals = {
 
 export type FpsTone = "good" | "warn" | "bad";
 
-/** The value at rank `p` (0 to 1) of the sorted values, nearest rank; 0 for no values. */
+/** The nearest-rank percentile `p` (0 to 1) of the values; 0 for no values. Under 100 values, P99 is the largest. */
 export function percentile(values: readonly number[], p: number): number {
   if (values.length === 0) return 0;
   const sorted = values.toSorted((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+  return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)] ?? 0;
 }
 
 function maxOf(values: readonly number[]): number {

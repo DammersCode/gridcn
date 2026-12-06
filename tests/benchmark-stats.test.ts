@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { fpsTone, percentChange, percentile, summarizeFrames, totalsOf, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
 import { browserName } from "../app/benchmark/_lib/environment";
 import { resultsToMarkdown } from "../app/benchmark/_lib/report";
-import { planTasks, precheck, type ResultEntry } from "../app/benchmark/_lib/runner";
+import { planTasks, precheck, runTasks, type ResultEntry } from "../app/benchmark/_lib/runner";
 import { STEPS } from "../app/benchmark/_lib/steps";
 
 describe("frame stats", () => {
   it("takes the nearest-rank percentile of unsorted values", () => {
     const values = Array.from({ length: 100 }, (_, i) => 100 - i);
-    expect(percentile(values, 0.99)).toBe(100);
-    expect(percentile(values, 0.5)).toBe(51);
+    expect(percentile(values, 0.99)).toBe(99);
+    expect(percentile(values, 0.5)).toBe(50);
+    expect(percentile([7, 3], 0.99)).toBe(7);
     expect(percentile([], 0.99)).toBe(0);
   });
 
@@ -20,7 +21,7 @@ describe("frame stats", () => {
     expect(metrics.durationMs).toBe(98 * 16 + 180);
     expect(metrics.fps).toBeCloseTo(100_000 / metrics.durationMs);
     expect(metrics.maxFrameMs).toBe(120);
-    expect(metrics.p99FrameMs).toBe(120);
+    expect(metrics.p99FrameMs).toBe(60);
     expect(metrics.janks).toBe(2);
     expect(metrics.longTaskMs).toBe(70);
     expect(metrics.maxUpdateMs).toBe(30);
@@ -79,6 +80,20 @@ describe("benchmark plan", () => {
     expect(outcomes).toContainEqual(["gridcn", 10_000, "run"]);
     expect(outcomes).toContainEqual(["mui-x", 10_000, "unsupported"]);
     expect(outcomes).toContainEqual(["gridcn", 500_000, "skipped"]);
+  });
+
+  it("writes no row for a step that a stop interrupts while its grid mounts", async () => {
+    const controller = new AbortController();
+    const tasks = planTasks({ grids: ["gridcn"], kinds: ["flat"], rowCounts: [10_000] }).slice(0, 2);
+    const results = await runTasks(tasks, {
+      signal: controller.signal,
+      onProgress: () => {},
+      mountStage: () => {
+        controller.abort();
+        return Promise.reject(new Error("stopped"));
+      },
+    });
+    expect(results).toEqual([]);
   });
 
   it("writes markdown with a totals row and the dev-build warning", () => {

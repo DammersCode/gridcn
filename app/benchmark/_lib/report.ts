@@ -1,5 +1,5 @@
 import { DEV_MODE_WARNING, type BenchmarkEnvironment } from "./environment";
-import { GRID_LABELS } from "./driver";
+import { GRID_CAVEATS, GRID_LABELS } from "./driver";
 import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
 import type { ResultEntry, StepOutcome } from "./runner";
 
@@ -48,5 +48,7 @@ export function resultsToMarkdown(results: readonly ResultEntry[], env: Benchmar
         .join(", ")
     : "unknown environment";
   lines.push(`_${machine}_`, "", `_${MACHINE_NOTE}_`);
+  const grids = [...new Set(results.map((entry) => entry.grid))];
+  if (grids.length > 1) lines.push("", ...grids.map((grid) => `- ${GRID_LABELS[grid]}: ${GRID_CAVEATS[grid]}`));
   return lines.join("\n");
 }

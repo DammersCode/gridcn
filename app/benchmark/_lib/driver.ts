@@ -8,6 +8,13 @@ export const GRID_LABELS: Record<BenchmarkGridId, string> = {
   "react-data-grid": "react-data-grid",
 };
 
+/** What a reader needs to weigh a comparison: the setup differences between the grids. */
+export const GRID_CAVEATS: Record<BenchmarkGridId, string> = {
+  gridcn: "Editing, range selection, undo, pinning, tree, detail, grouping, and pivot are built in.",
+  "mui-x": "MIT tier: one sort column, one filter, row selection only, and one row per update call. Multi-sort, cell ranges, and pinning are paid tiers. It renders a checkbox column.",
+  "react-data-grid": "Sort, filter, and search are app code, so those steps do not run. The app replaces the rows array on each edit. It renders a checkbox column.",
+};
+
 export type BenchmarkKind = "flat" | "pinned" | "heights" | "tree" | "detail" | "grouped" | "pivot";
 
 export type BenchSort = { columnId: string; direction: "asc" | "desc" };
@@ -33,6 +40,8 @@ export type GridDriver = {
   search?: ((text: string) => void) | undefined;
   setDensity?: ((density: Density) => void) | undefined;
   editCells?: ((cells: readonly BenchCell[]) => void) | undefined;
+  /** Writes many rows in one call. */
+  bulkEdit?: ((cells: readonly BenchCell[]) => void) | undefined;
   selectAll?: (() => void) | undefined;
   selectRange?: ((from: { rowId: string; columnId: string }, to: { rowId: string; columnId: string }, add: boolean) => void) | undefined;
   undo?: (() => void) | undefined;

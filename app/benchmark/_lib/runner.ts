@@ -116,7 +116,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
         active.reset();
       }
     } catch (error) {
-      results.push(entry({ status: "error", message: error instanceof Error ? error.message : String(error) }));
+      if (!signal.aborted) results.push(entry({ status: "error", message: error instanceof Error ? error.message : String(error) }));
     }
   }
   return results;

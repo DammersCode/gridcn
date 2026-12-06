@@ -289,11 +289,11 @@ export const STEPS: readonly BenchmarkStep[] = [
     id: "flat-bulk-edit",
     name: "Bulk edit viewport cells",
     kind: "flat",
-    needs: ["editCells"],
+    needs: ["bulkEdit"],
     run: async ({ driver, measure }) => {
       const { next, restore } = viewportEdits(driver);
-      await measure(() => driver.editCells?.(next));
-      await measure(() => driver.editCells?.(restore));
+      await measure(() => driver.bulkEdit?.(next));
+      await measure(() => driver.bulkEdit?.(restore));
     },
   },
   {

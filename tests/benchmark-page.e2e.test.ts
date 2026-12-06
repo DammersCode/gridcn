@@ -5,32 +5,29 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 // A production server's /benchmark, for example BENCHMARK_URL=http://localhost:3000/benchmark.
 const url = process.env["BENCHMARK_URL"];
 
-type Watch = { bursts: number[][]; what: string[] };
+type Watch = { page: number; toast: number; what: string[] };
 declare global {
   interface Window {
     benchmarkWatch?: Watch;
   }
 }
 
-/** Records the times of DOM changes in the page outside the grid stage; changes of a grid that has gone are not counted. */
+/** Counts DOM change batches outside the grid stage: in the page, and in the toaster. Changes of a grid that has gone are not counted. */
 function watchOutsideStage() {
-  const main = document.querySelector("main");
-  const stage = main?.querySelector("[data-benchmark-stage]");
-  if (!main || !stage) throw new Error("no stage");
-  const watch: Watch = { bursts: [], what: [] };
+  const stage = document.querySelector("[data-benchmark-stage]");
+  if (!stage) throw new Error("no stage");
+  const watch: Watch = { page: 0, toast: 0, what: [] };
   window.benchmarkWatch = watch;
   new MutationObserver((records) => {
     const outside = records.filter((record) => record.target.isConnected && !stage.contains(record.target));
-    if (outside.length === 0) return;
-    const now = performance.now();
-    const last = watch.bursts.at(-1);
-    if (last && now - (last.at(-1) ?? 0) < 100) last.push(now);
-    else {
-      watch.bursts.push([now]);
-      const first = outside[0]?.target;
-      watch.what.push(first instanceof Element ? `${first.tagName}.${first.className}`.slice(0, 80) : String(first?.nodeName));
-    }
-  }).observe(main, { subtree: true, childList: true, attributes: true, characterData: true });
+    const inToaster = outside.filter((record) => record.target instanceof Element && record.target.closest("section[aria-live]"));
+    if (inToaster.length > 0) watch.toast++;
+    const inPage = outside.filter((record) => !inToaster.includes(record));
+    if (inPage.length === 0) return;
+    watch.page++;
+    const first = inPage[0]?.target;
+    watch.what.push(first instanceof Element ? `${first.tagName}.${first.className}`.slice(0, 60) : String(first?.nodeName));
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
 }
 
 async function pickOnly(page: Page, kind: string) {
@@ -60,9 +57,13 @@ describe.skipIf(!url)("benchmark page", () => {
     await page.getByRole("button", { name: "Run benchmark" }).click();
     await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 120_000 }).toBe(1);
 
-    const what = await page.evaluate(() => window.benchmarkWatch?.what ?? []);
-    // One burst when the run starts (Stop replaces Run), one when the results land.
-    expect(what.length, what.join(" | ")).toBeLessThanOrEqual(2);
+    const watch = await page.evaluate(() => window.benchmarkWatch);
+    // One change batch when the run starts (Stop replaces Run), one when the results land; none per frame.
+    expect(watch?.page, watch?.what.join(" | ")).toBeLessThanOrEqual(2);
+    // The toast changes between steps only: far fewer batches than the thousand-odd frames of four steps.
+    expect(watch?.toast).toBeLessThan(60);
+    console.info(`benchmark quiet check: page ${watch?.page} change batches, toast ${watch?.toast} change batches over 4 steps`);
+    expect(await page.locator("section[aria-live]").count()).toBe(1);
 
     await page.getByRole("button", { name: "Details" }).click();
     const rows = page.locator("#benchmark-results tbody tr");

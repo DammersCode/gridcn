@@ -40,6 +40,7 @@ export default function ReactDataGridStage({ rows, onDriver }: { rows: number; o
           handle.setRowHeight(rowHeight);
         },
         editCells: (cells) => handle.setRows((current) => applyCells(current, cells)),
+        bulkEdit: (cells) => handle.setRows((current) => applyCells(current, cells)),
       });
     });
     return () => {
