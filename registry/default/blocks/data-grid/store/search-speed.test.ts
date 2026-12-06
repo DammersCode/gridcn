@@ -19,7 +19,7 @@ const columns = [
   { id: "flag", header: "Flag", accessorKey: "flag", type: "checkbox" },
   { id: "pick", header: "Pick", accessorKey: "pick", type: "select", options: { choices: CHOICES } },
   { id: "when", header: "When", accessorKey: "when" },
-  { id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.calc === "boom") throw new Error("boom"); return row.calc; } },
+  { id: "calc", header: "Calc", accessorFn: (row: unknown) => { if ((row as Row).calc === "boom") throw new Error("boom"); return (row as Row).calc; } },
 ];
 const TEXTS = ["Bold Bear", "swift wolf", "", null, undefined, "BOLD", "Quick Lion", "b"];
 const NUMS = [0, -0, 1.5, 42, NaN, null, "7"];

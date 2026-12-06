@@ -863,6 +863,16 @@
           "target": "components/data-grid/store/search-narrow.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/search-columns.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/search-columns.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/search-view-cache.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/search-view-cache.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/lazy-actions.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/lazy-actions.ts"
@@ -6032,5 +6042,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }
