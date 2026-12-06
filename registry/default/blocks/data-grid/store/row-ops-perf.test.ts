@@ -105,9 +105,10 @@ describe("1,000-row insert, delete, and duplicate", () => {
   }, 60_000);
 
   it("does not get slower over 10 reruns", () => {
+    const fresh = mount(100_000);
     const totals: number[] = [];
     for (let i = 0; i < 10; i++) {
-      const times = round(large);
+      const times = round(fresh);
       totals.push(times.insert + times.delete + times.duplicate);
     }
     const first = Math.min(...totals.slice(0, 3));

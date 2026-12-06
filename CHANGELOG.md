@@ -9,7 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
-- Made `insertRows`, `deleteRows`, and `duplicateRows` of 1,000 rows faster at 1 million rows, for example a duplicate from 177 ms down to 27 ms and an insert from 83 ms down to 34 ms, from the call to the paint. The grid no longer builds a map of every row id for each of them. The rows and their order do not change.
+- Made `insertRows` and `duplicateRows` of 1,000 rows faster at 1 million rows, for example a duplicate from 177 ms down to 27 ms and an insert from 83 ms down to 34 ms, from the call to the paint. The grid no longer builds a map of every row id for them or for the `deleteRows` that follows. The rows and their order do not change.
 - Made pinned totals of `aggregateRow` and `useDataGridAggregate` faster under a live feed. The grid reads again only the rows that a write replaced. A feed of 500 rows per frame ran at 60 frames per second instead of 40 at 100,000 rows, and at 39 instead of 6 at 1,000,000 rows. The totals do not change, to the last digit. A reducer function or an `accessorFn` column still reads every row.
 - Made the re-sort of a live tick of 5 to 256 rows faster: a feed of 200 rows per frame with `reorder: "frame"` ran at 50 frames per second instead of 37 at 1,000,000 rows. The view order does not change.
 - Made a column resize drag re-render only the header: each pointer move re-rendered every mounted row and cell, for example 1,700 cell renders over 10 moves on a 20-column grid. Cells read only the grid parts that a resize leaves unchanged, and the rendered column set keeps its identity while the same columns stay in view.
