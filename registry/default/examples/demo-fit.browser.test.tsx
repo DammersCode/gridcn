@@ -93,6 +93,7 @@ describe("demo columns fit their preview container", () => {
   }
 
   for (const [name, reason] of ALLOWED_OVERFLOW) {
+    // oxlint-disable-next-line vitest/no-disabled-tests -- the skip lists each allowed overflow in the report
     it.skip(`${name} demo has no horizontal overflow (allowed: ${reason})`, () => {});
   }
 });
