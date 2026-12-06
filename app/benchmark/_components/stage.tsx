@@ -19,7 +19,7 @@ export function Stage(): ReactNode {
   const onDriver = useCallback((driver: GridDriver | null) => registerDriver(stage, driver), [stage]);
   const key = stageKey(stage);
   return (
-    <div className="h-150 w-full max-w-190 shrink-0">
+    <div className="h-150 w-full max-w-190 shrink-0" data-benchmark-stage>
       {stage.grid === "gridcn" && <GridcnStage key={key} kind={stage.kind} rows={stage.rows} onDriver={onDriver} />}
       {stage.grid === "mui-x" && <MuiXStage key={key} rows={stage.rows} onDriver={onDriver} />}
       {stage.grid === "react-data-grid" && <ReactDataGridStage key={key} rows={stage.rows} onDriver={onDriver} />}

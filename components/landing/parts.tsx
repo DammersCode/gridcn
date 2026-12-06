@@ -1,6 +1,7 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Gauge } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { faq, perfDemos, perfNote, perfRunHref, perfStats, serverHighlights } from "./data";
 
 export const focus = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
@@ -46,12 +47,13 @@ export function PerfStats() {
           </Link>
         ))}
       </div>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-        {perfNote}{" "}
-        <Link href={perfRunHref} className="inline-flex min-h-10 items-center underline underline-offset-4">
-          Run the benchmark on your machine
-        </Link>
-      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Button render={<Link href={perfRunHref} />} nativeButton={false} variant="outline" className="max-sm:min-h-10">
+          <Gauge />
+          Run the benchmark
+        </Button>
+        <p className="text-sm leading-relaxed text-muted-foreground">{perfNote} The benchmark runs in your browser.</p>
+      </div>
     </div>
   );
 }

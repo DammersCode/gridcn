@@ -42,6 +42,11 @@ export function resultsToMarkdown(results: readonly ResultEntry[], env: Benchmar
   }
   lines.push("");
   if (env?.isDev) lines.push(`> **Development build: not comparable.** ${DEV_MODE_WARNING}`, "");
-  lines.push(`_${env?.mode ?? "unknown"} build${env?.commit ? `, commit ${env.commit}` : ""}, ${env?.userAgent ?? "unknown browser"}_`, "", `_${MACHINE_NOTE}_`);
+  const machine = env
+    ? [`${env.mode} build`, env.commit ? `commit ${env.commit}` : null, env.browser, env.hardwareConcurrency ? `${env.hardwareConcurrency} cores` : null, env.devicePixelRatio ? `${Number(env.devicePixelRatio.toFixed(2))}x pixel ratio` : null, env.refreshHz ? `${env.refreshHz} Hz display` : null]
+        .filter((part) => part !== null)
+        .join(", ")
+    : "unknown environment";
+  lines.push(`_${machine}_`, "", `_${MACHINE_NOTE}_`);
   return lines.join("\n");
 }

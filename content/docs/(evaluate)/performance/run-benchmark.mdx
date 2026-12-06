@@ -1,15 +1,33 @@
 ---
 title: Run the benchmark
 icon: Play
-description: Run the scroll and sort suites on your machine, read their output, and compare two builds.
+description: Run the benchmark in your browser, or run the scroll and sort suites of the repository and compare two builds.
 type: task
 ---
 
-When you change the grid or want numbers for your hardware, run the benchmark. You clone the gridcn repository, run Chromium tests that drive a 100,000-row grid, and read the logged output.
+You can run the benchmark in two ways. The first way runs in your browser and needs no setup. The second way runs the test suites of the gridcn repository.
+
+## Run it in your browser [#in-browser]
+
+<Cards>
+  <Card title="Run the benchmark" href="/benchmark" description="Scroll, sort, filter, and edit 10,000 to 1,000,000 rows on your machine." />
+</Cards>
+
+1. Open the [benchmark page](/benchmark). Pick the table kinds, the row counts, and the grids.
+2. Select **Run benchmark**. A toast shows the current step and the frame rate of the last step. Select **Stop** to end the run.
+3. When the run ends, select **Details** in the toast. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, and update time.
+
+A jank is a frame over 50 ms. Select the rerun button of a row to run that step again. The table then compares the new run with the old one. Select **Copy as markdown** to share the results.
+
+The numbers depend on your machine, your browser, and what else runs on it. Compare runs on the same machine only. A development build is slower and shows a warning.
+
+## Run the repository suites [#repository-suites]
+
+When you change the grid, run the Chromium tests of the repository. You clone the gridcn repository, run tests that drive a 100,000-row grid, and read the logged output.
 
 You need the repository with dependencies installed and Playwright Chromium. Install the browser with `npx playwright install chromium`. [Benchmark results](/docs/performance/benchmark-results) lists what each suite enforces.
 
-## Run the scroll suites [#scroll-suites]
+### Run the scroll suites [#scroll-suites]
 
 Run one browser suite at a time. Two runs at once share the machine, and their frame times mean nothing.
 
@@ -31,7 +49,7 @@ Run one browser suite at a time. Two runs at once share the machine, and their f
 
 A failure names the threshold that broke. If one file fails, run it once more before you debug. If the machine is busy, a timing test can fail by chance. A second failure is real.
 
-## Measure frames by hand [#measure-frames]
+### Measure frames by hand [#measure-frames]
 
 Use this script to compare two builds on the same machine.
 
@@ -54,7 +72,7 @@ With `--runs`, the script loads the page fresh for each run. It prints the media
 
 A production build returns 404 for the `/dev` routes unless `GRIDCN_DEV_PAGES=1` is set.
 
-## Measure sort latency [#measure-sort]
+### Measure sort latency [#measure-sort]
 
 With the dev server running, time a sort of 100,000 rows:
 

@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { benchStore } from "../_lib/bench-store";
 import { GRID_LABELS, type BenchmarkGridId, type BenchmarkKind } from "../_lib/driver";
-import { readEnvironment } from "../_lib/environment";
-import { EnvironmentBanner } from "../_lib/environment-view";
+import { EnvironmentBanner, useEnvironment } from "../_lib/environment-view";
 import { MACHINE_NOTE, resultsToMarkdown } from "../_lib/report";
 import { startRun, stopRun } from "../_lib/run-control";
 import { GRID_KINDS, GRID_ORDER, planTasks } from "../_lib/runner";
-import { KINDS, ROW_COUNTS, stepsOfKind, type RowCount } from "../_lib/steps";
+import { KINDS, ROW_COUNTS, SETTLE_FRAMES, stepsOfKind, type RowCount } from "../_lib/steps";
 import { ResultsTable } from "./results-table";
 import { Stage } from "./stage";
 
@@ -36,10 +35,11 @@ function Controls(): ReactNode {
   const [rowCounts, setRowCounts] = useState<readonly RowCount[]>([10_000]);
   const [grids, setGrids] = useState<readonly BenchmarkGridId[]>(["gridcn"]);
   const [copyLabel, setCopyLabel] = useState("Copy as markdown");
+  const env = useEnvironment();
   const tasks = planTasks({ grids, kinds, rowCounts });
 
   async function copy() {
-    const markdown = resultsToMarkdown(benchStore.getState().results, readEnvironment());
+    const markdown = resultsToMarkdown(benchStore.getState().results, env);
     try {
       await navigator.clipboard.writeText(markdown);
       setCopyLabel("Copied");
@@ -130,6 +130,16 @@ export function BenchmarkApp(): ReactNode {
         requestAnimationFrame. {MACHINE_NOTE}
       </p>
       <Controls />
+      <details className="rounded-lg border px-4 py-2 text-sm">
+        <summary className="cursor-pointer font-medium">What the numbers mean</summary>
+        <ul className="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
+          <li>Each step resets the grid, waits {SETTLE_FRAMES} frames, and then samples every frame gap with requestAnimationFrame. Every grid uses the same sampler.</li>
+          <li>After a grid mounts, an unmeasured warm-up scroll runs first, so the first step does not pay for cold code.</li>
+          <li>FPS is the frames per second over the step. The slowest frame is the longest frame gap. P99 frame: 99 percent of the frames were at least this fast.</li>
+          <li>A jank is a frame over 50 ms. Update is the slowest time from a call, such as a sort, to its paint.</li>
+          <li>The progress toast changes between steps only, so it adds no work to a sampled step.</li>
+        </ul>
+      </details>
       <EnvironmentBanner />
       <Stage />
       <ResultsTable />

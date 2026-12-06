@@ -23,6 +23,19 @@ export const KINDS: readonly KindInfo[] = [
   { id: "pivot", label: "Pivot", maxRows: 100_000 },
 ];
 
+/** Frames each step waits after the reset, so the reset and the toast animation end before sampling. */
+export const SETTLE_FRAMES = 30;
+
+/** Unmeasured scroll after a grid mounts, so cold code and first layouts do not land in the first measured step. */
+export async function warmUp({ driver, signal }: Pick<StepCtx, "driver" | "signal">): Promise<void> {
+  await animate(signal, 600, () => {
+    driver.scrollEl.scrollTop += 300;
+  });
+  await animate(signal, 300, () => {
+    driver.scrollEl.scrollLeft += 100;
+  });
+}
+
 export const ROW_COUNTS = [10_000, 100_000, 500_000, 1_000_000] as const;
 export type RowCount = (typeof ROW_COUNTS)[number];
 

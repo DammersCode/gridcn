@@ -120,7 +120,7 @@ export default function ReactDataGridInner({ rows: initialRows, handleRef }: { r
   // RDG exposes clipboard as opt-in single-cell callbacks; wiring them is the closest it gets to
   // gridcn's native range copy/paste.
   const handleCopy = useCallback(({ row, column }: CellCopyArgs<BenchmarkRow>) => {
-    const value = row[column.key as keyof BenchmarkRow];
+    const value = Object.entries(row).find(([key]) => key === column.key)?.[1];
     void navigator.clipboard?.writeText(String(value ?? ""));
   }, []);
 

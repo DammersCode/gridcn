@@ -1,7 +1,7 @@
 import { missingCapabilities, type BenchmarkGridId, type BenchmarkKind, type Capability, type GridDriver } from "./driver";
 import type { StepMetrics } from "./frame-stats";
 import { measureStep, pause } from "./sampler";
-import { KINDS, stepsOfKind, type BenchmarkStep, type RowCount } from "./steps";
+import { KINDS, SETTLE_FRAMES, stepsOfKind, warmUp, type BenchmarkStep, type RowCount } from "./steps";
 
 export const GRID_ORDER: readonly BenchmarkGridId[] = ["gridcn", "mui-x", "react-data-grid"];
 
@@ -68,6 +68,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
   const results: ResultEntry[] = [];
   let driver: GridDriver | null = null;
   let mounted = "";
+  const failedStages = new Map<string, string>();
   for (const [index, task] of tasks.entries()) {
     if (signal.aborted) break;
     const entry = (outcome: StepOutcome): ResultEntry => ({
@@ -79,7 +80,8 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       stepName: task.step.name,
       outcome,
     });
-    const early = precheck(task);
+    const mountError = failedStages.get(stageKey(task));
+    const early = precheck(task) ?? (mountError === undefined ? null : { status: "error" as const, message: mountError });
     if (early) {
       results.push(entry(early));
       continue;
@@ -87,8 +89,17 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
     deps.onProgress({ task, index, total: tasks.length, last: results.findLast((result) => result.outcome.status === "done") ?? null });
     try {
       if (!driver || mounted !== stageKey(task)) {
-        driver = await deps.mountStage(task);
+        driver = null;
+        try {
+          driver = await deps.mountStage(task);
+        } catch (error) {
+          // One mount failure fails the stage's other steps at once instead of waiting out each timeout.
+          failedStages.set(stageKey(task), error instanceof Error ? error.message : String(error));
+          throw error;
+        }
         mounted = stageKey(task);
+        driver.reset();
+        await warmUp({ driver, signal });
       }
       const missing = missingCapabilities(driver, task.step.needs);
       if (missing.length > 0) {
@@ -97,7 +108,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       }
       const active = driver;
       active.reset();
-      await pause(signal, 5);
+      await pause(signal, SETTLE_FRAMES);
       try {
         const metrics = await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal);
         if (!signal.aborted) results.push(entry({ status: "done", metrics }));

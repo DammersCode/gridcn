@@ -48,6 +48,9 @@ export function ResultsTable(): ReactNode {
       </h2>
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-xs tabular-nums">
+          <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
+            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms.
+          </caption>
           <thead>
             <tr className="border-b bg-muted text-right text-muted-foreground [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
               <th className="text-left">Step</th>

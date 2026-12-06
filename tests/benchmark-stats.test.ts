@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fpsTone, percentChange, percentile, summarizeFrames, totalsOf, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
+import { browserName } from "../app/benchmark/_lib/environment";
 import { resultsToMarkdown } from "../app/benchmark/_lib/report";
 import { planTasks, precheck, type ResultEntry } from "../app/benchmark/_lib/runner";
 import { STEPS } from "../app/benchmark/_lib/steps";
@@ -51,6 +52,15 @@ describe("frame stats", () => {
   });
 });
 
+describe("environment", () => {
+  it("names the browser and its major version from the user agent", () => {
+    expect(browserName("Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")).toBe("Chrome 142");
+    expect(browserName("Mozilla/5.0 Chrome/142.0.0.0 Safari/537.36 Edg/142.0.1")).toBe("Edge 142");
+    expect(browserName("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15")).toBe("Safari 18");
+    expect(browserName("")).toBe("unknown browser");
+  });
+});
+
 describe("benchmark plan", () => {
   it("runs every tablecn step on the flat table", () => {
     const names = STEPS.filter((step) => step.kind === "flat").map((step) => step.name);
@@ -77,10 +87,11 @@ describe("benchmark plan", () => {
       { grid: "gridcn", kind: "flat", rows: 10_000, key: "a", stepId: "flat-wheel", stepName: "Wheel scroll", outcome: { status: "done", metrics } },
       { grid: "mui-x", kind: "flat", rows: 10_000, key: "b", stepId: "flat-multi-sort", stepName: "Multi-column sort", outcome: { status: "unsupported", missing: ["multiSort"] } },
     ];
-    const markdown = resultsToMarkdown(results, { mode: "development", isDev: true, commit: null, userAgent: "test", hasHeapApi: false, deviceMemoryGb: null, hardwareConcurrency: null });
+    const markdown = resultsToMarkdown(results, { mode: "development", isDev: true, commit: null, userAgent: "test", browser: "Chrome 142", devicePixelRatio: 2, refreshHz: 120, hasHeapApi: false, deviceMemoryGb: null, hardwareConcurrency: 8 });
     expect(markdown).toContain("| Wheel scroll | gridcn | 10,000 | 33 | 60 ms | 60 ms | 1 | - |");
     expect(markdown).toContain("not supported (multiSort)");
     expect(markdown).toContain("| **Total** | gridcn |");
     expect(markdown).toContain("Development build: not comparable.");
+    expect(markdown).toContain("_development build, Chrome 142, 8 cores, 2x pixel ratio, 120 Hz display_");
   });
 });

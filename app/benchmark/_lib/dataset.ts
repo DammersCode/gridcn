@@ -67,8 +67,8 @@ const dateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, DATE_DISPLAY_FORMAT);
 /** ISO `yyyy-mm-dd` (the shared row shape) as a local-midnight Date — the form MUI X's `type: 'date'` requires. */
 export function isoToLocalDate(iso: string): Date | null {
   const parts = iso.split("-").map(Number);
-  const [year, month, day] = parts as [number, number, number];
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [year, month, day] = parts;
+  if (parts.length !== 3 || year === undefined || month === undefined || day === undefined || parts.some(Number.isNaN)) return null;
   return new Date(year, month - 1, day);
 }
 
