@@ -37,7 +37,6 @@ const pendingRules = {
   "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
   "jsx-a11y/no-noninteractive-element-interactions": "off",
   "jsx-a11y/interactive-supports-focus": "off",
-  "typescript/no-array-delete": "off",
   "react/no-children-prop": "off",
   "vitest/valid-title": "off",
   "vitest/no-standalone-expect": "off",

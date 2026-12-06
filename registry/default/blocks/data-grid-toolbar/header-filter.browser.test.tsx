@@ -84,6 +84,7 @@ describe("DataGridHeaderFilter", () => {
 
   it("shows the loaded-rows hint when rows are unloaded", async () => {
     const rows: (Row | undefined)[] = makeRows();
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete rows[3];
     await renderGrid({ rows: rows as Row[] });
     await openFilter("city");

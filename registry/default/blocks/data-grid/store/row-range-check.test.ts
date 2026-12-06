@@ -154,6 +154,7 @@ describe("row range checking", () => {
   it("checks view indices across lazy holes", () => {
     const store = makeStore(12);
     const data = store.getState().data.slice();
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete data[2];
     store.setState({ data });
     const { actions } = store.getState();
