@@ -1,19 +1,17 @@
 import type { DataChange } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
-import { invertChange } from "./history";
-import { fieldOf } from "../lib/typed";
+import { firstIndexOfIds, invertChange } from "./history";
+import { at as itemAt, fieldOf } from "../lib/typed";
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = { data: readonly unknown[]; getRowId: (row: TData, index: number) => string; columns: readonly { id: string }[] };
 
-function rowsById<TData>(s: RollbackSource<TData>): Map<string, TData> {
-  const rowById = new Map<string, TData>();
+/** The current row of each id that `change` names: the first row with that id. */
+function rowsById<TData>(s: RollbackSource<TData>, change: DataChange<TData>): Map<string, TData> {
   // the store holds rows as unknown; getRowId and the change share the caller's row type
-  (s.data as readonly TData[]).forEach((row, i) => {
-    if (row === undefined) return;
-    const id = s.getRowId(row, i);
-    if (!rowById.has(id)) rowById.set(id, row);
-  });
+  const data = s.data as readonly TData[];
+  const rowById = new Map<string, TData>();
+  for (const [id, index] of firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), s.getRowId)) rowById.set(id, itemAt(data, index));
   return rowById;
 }
 
@@ -30,7 +28,7 @@ function shallowEqualRows(a: unknown, b: unknown): boolean {
  * The result names `change` in `reverts`.
  */
 export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSource<TData>): DataChange<TData> {
-  const rowById = rowsById(s);
+  const rowById = rowsById(s, change);
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const working = new Map<string, TData>();
   const ops: DataChange<TData>["ops"] = [];
@@ -85,7 +83,7 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
  */
 export function rebaseOntoCurrent<TData>(change: DataChange<TData>, s: RollbackSource<TData>): DataChange<TData> {
   if (!change.ops.some((op) => op.type === "update" && op.cells)) return change;
-  const rowById = rowsById(s);
+  const rowById = rowsById(s, change);
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const working = new Map<string, TData>();
   const ops: DataChange<TData>["ops"] = [];
