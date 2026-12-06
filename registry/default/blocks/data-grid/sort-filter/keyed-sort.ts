@@ -103,7 +103,7 @@ function textKeys(
   const byText = (a: number, b: number): number => compare(distinct[a] ?? "", distinct[b] ?? "");
   const rankOfId = new Uint32Array(distinct.length);
   /** Dense ranks along `order` (distinct ids), or -1 at the first pair out of order. */
-  const assignRanks = (order: Uint32Array): number => {
+  const assignRanks = (order: ArrayLike<number>): number => {
     let rank = 0;
     for (let i = 0; i < order.length; i++) {
       const id = order[i] ?? 0;
@@ -124,7 +124,8 @@ function textKeys(
     order = presorted;
     rank = assignRanks(order);
   }
-  if (rank < 0) rank = assignRanks(order.sort(byText));
+  // a plain array: its sort finds the runs of sorted and reversed input, a typed array sort does not
+  if (rank < 0) rank = assignRanks(Array.from(order).sort(byText));
   const emptyKey = distinct.length === 0 ? 0 : rank + 1;
   const lo = ids;
   for (let position = 0; position < count; position++) {
