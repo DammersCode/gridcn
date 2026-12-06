@@ -74,7 +74,7 @@ export function useScrollToCellRegistration({ scrollRef, storeApi, internalActio
       // a StrictMode remount runs the cells' focus effects again before this effect; unsettled, they keep the page focus
       root?.removeAttribute(GRID_ATTR.settled);
     };
-  }, [internalActions, scrollCellIntoView]);
+  }, [internalActions, scrollCellIntoView, storeApi, scrollRef, warnSecondRoot]);
 }
 
 type StoreRegistrationOptions = {
@@ -95,7 +95,7 @@ export function useStoreRegistrations({ scrollRef, storeApi, actions, internalAc
       if (scrollRef.current) focusActiveCell(scrollRef.current);
     });
     return () => internalActions._registerFocus(null);
-  }, [internalActions]);
+  }, [internalActions, scrollRef]);
   // Read at dispatch time, so a layout change does not register the shortcut runner again.
   const pageLayoutRef = useRef(interactionLayout);
   useLayoutEffect(() => {
@@ -118,10 +118,10 @@ export function useStoreRegistrations({ scrollRef, storeApi, actions, internalAc
       });
     });
     return () => internalActions._registerRunShortcut(null);
-  }, [internalActions, actions, storeApi, scrollCellIntoView]);
+  }, [internalActions, actions, storeApi, scrollRef, scrollCellIntoView]);
   // Store actions size columns with canvas `measureText` from this context, without their own DOM query.
   useEffect(() => {
     internalActions._registerMeasureFonts(() => (scrollRef.current ? measureGridFonts(scrollRef.current, { hasHeaderMenu, hasHeaderFilter }) : null));
     return () => internalActions._registerMeasureFonts(null);
-  }, [internalActions, hasHeaderMenu, hasHeaderFilter]);
+  }, [internalActions, scrollRef, hasHeaderMenu, hasHeaderFilter]);
 }
