@@ -5,7 +5,10 @@ function scroller(scrollTop: number): HTMLDivElement {
   const el = document.createElement("div");
   let top = scrollTop;
   let writes = 0;
-  Object.defineProperty(el, "scrollTop", { configurable: true, get: () => top, set: (v: number) => ((top = v), writes++) });
+  Object.defineProperty(el, "scrollTop", { configurable: true, get: () => top, set: (v: number) => {
+    top = v;
+    writes++;
+  } });
   Object.defineProperty(el, "clientHeight", { configurable: true, value: 400 });
   Object.defineProperty(el, "scrollHeight", { configurable: true, value: 10_000 });
   Object.defineProperty(el, "writes", { get: () => writes });

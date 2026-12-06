@@ -166,6 +166,11 @@ export default defineConfig({
     }
   },
   "overrides": [
+    {
+      // The preset turns these off for TypeScript, but tsc does not check descriptor setters or report unreachable code as an error.
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": { "no-setter-return": "error", "no-unreachable": "error", "no-unsafe-negation": "error" }
+    },
     // Shipped source: optional properties accept undefined for consumers with exactOptionalPropertyTypes.
     {
       "files": [
