@@ -1428,6 +1428,11 @@
           "target": "components/data-grid/store/write-ack.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/write-refusal.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/write-refusal.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/write-cap.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/write-cap.ts"
