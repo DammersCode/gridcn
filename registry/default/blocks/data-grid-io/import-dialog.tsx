@@ -206,8 +206,16 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const loadedPropFileRef = useRef<File | null>(null);
   useEffect(() => {
     if (!open || !file || loadedPropFileRef.current === file) return;
-    loadedPropFileRef.current = file;
-    onFile(file);
+    let cancelled = false;
+    // a microtask lets a StrictMode remount cancel this run before the load starts
+    queueMicrotask(() => {
+      if (cancelled) return;
+      loadedPropFileRef.current = file;
+      onFile(file);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, file, onFile]);
   useEffect(() => {
     if (!open) loadedPropFileRef.current = null;
