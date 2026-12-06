@@ -31,7 +31,6 @@ const pendingRules = {
   "react/static-components": "off",
   "typescript/restrict-template-expressions": "off",
   "jsx-a11y/no-autofocus": "off",
-  "vitest/valid-describe-callback": "off",
   "typescript/use-unknown-in-catch-callback-variable": "off",
   "react/preserve-manual-memoization": "off",
   "jsx-a11y/no-noninteractive-tabindex": "off",
