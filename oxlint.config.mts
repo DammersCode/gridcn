@@ -3,6 +3,7 @@ import { defineConfig } from "oxlint";
 
 // Temporary: preset rules that fail today. Each one gets its own follow-up commit.
 const pendingRules = {
+  "no-undef": "off",
   "typescript/no-floating-promises": "off",
   "no-console": "off",
   "typescript/await-thenable": "off",
@@ -38,13 +39,11 @@ const pendingRules = {
   "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
   "jsx-a11y/no-noninteractive-element-interactions": "off",
   "jsx-a11y/interactive-supports-focus": "off",
-  "no-empty": "off",
   "typescript/no-array-delete": "off",
   "react/no-children-prop": "off",
   "vitest/valid-title": "off",
   "vitest/no-standalone-expect": "off",
   "jsx-a11y/no-redundant-roles": "off",
-  "no-undef": "off",
   "typescript/no-empty-object-type": "off",
   "react/purity": "off",
   "promise/no-callback-in-promise": "off",

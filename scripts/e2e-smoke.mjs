@@ -403,7 +403,9 @@ async function waitForHttp(url) {
   while (Date.now() < deadline) {
     try {
       if ((await fetch(url)).status === 200) return;
-    } catch {}
+    } catch {
+      // not serving yet; poll again
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`next start did not serve ${url} within 60 s`);
@@ -413,7 +415,9 @@ function killTree(pid) {
   try {
     if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
     else process.kill(-pid, "SIGKILL");
-  } catch {}
+  } catch {
+    // the process already exited
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

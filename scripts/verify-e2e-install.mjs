@@ -54,7 +54,9 @@ function killTree(pid) {
     } else {
       process.kill(-pid, "SIGKILL"); // negative pid: whole process group (spawned with detached below)
     }
-  } catch {}
+  } catch {
+    // the process already exited
+  }
 }
 
 function tailFile(path, n = 60) {
@@ -97,7 +99,9 @@ function run(cmd, cmdArgs, { cwd, logFile, timeoutMs, env }) {
       clearTimeout(timer);
       try {
         closeSync(fd);
-      } catch {}
+      } catch {
+        // already closed
+      }
       resolve({ code: -1, timedOut: false });
     });
   });
@@ -139,7 +143,9 @@ async function waitForHttp200(url, timeoutMs) {
     try {
       const res = await fetch(url);
       if (res.status === 200) return true;
-    } catch {}
+    } catch {
+      // not serving yet; poll again
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   return false;
