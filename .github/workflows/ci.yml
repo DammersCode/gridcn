@@ -37,6 +37,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # what `npx shadcn add` installs into a consumer app; dev tools are not shipped
+      - name: Audit runtime dependencies (no high or critical advisory)
+        run: pnpm audit --prod --audit-level high
+
       - name: Typecheck
         run: pnpm types:check
 
