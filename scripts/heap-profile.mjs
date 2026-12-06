@@ -6,9 +6,11 @@ const BASE_URL = process.env.GRIDCN_DEV_URL ?? "http://localhost:3000/dev";
 // Must match app/dev/page.tsx's ROW_OPTIONS exactly (a <select>, no arbitrary value) — workplan
 // asked for 10/1k/100k; the dev page's smallest option is 1,000, so that's the floor available.
 // 1M included too since the dev page doesn't cap lower (workplan: "skip 1M if the dev page caps lower").
-const ROW_COUNTS = [1_000, 100_000, 1_000_000];
+const ROW_COUNTS = process.env.GRIDCN_ROW_COUNTS?.split(",").map(Number) ?? [1_000, 100_000, 1_000_000];
 const SCROLL_BURST_TICKS = 60;
-const MOUNT_CYCLES = 5;
+const MOUNT_CYCLES = Number(process.env.GRIDCN_MOUNT_CYCLES ?? 5);
+// GRIDCN_SESSION_MS > 0 adds a scroll-burst session of that length after the cycles, sampling every minute
+const SESSION_MS = Number(process.env.GRIDCN_SESSION_MS ?? 0);
 
 /** Forces GC (requires --expose-gc-equivalent via CDP; Chromium's HeapProfiler.collectGarbage does this without any launch flag). */
 async function collectGarbage(client) {
@@ -37,15 +39,18 @@ async function takeHeapSnapshotBytes(client) {
   const stride = nodeFields.length;
   const nodes = parsed.nodes;
 
+  const detachedIdx = nodeFields.indexOf("detachedness");
+  let detachedNodes = 0;
   let totalBytes = 0;
   const byType = new Map();
   for (let i = 0; i < nodes.length; i += stride) {
     const size = nodes[i + selfSizeIdx];
     totalBytes += size;
+    if (detachedIdx !== -1 && nodes[i + detachedIdx] === 2) detachedNodes++;
     const typeName = nodeTypes[nodes[i + typeIdx]] ?? String(nodes[i + typeIdx]);
     byType.set(typeName, (byType.get(typeName) ?? 0) + size);
   }
-  return { totalBytes, byType, nodeCount: nodes.length / stride };
+  return { totalBytes, byType, detachedNodes, nodeCount: nodes.length / stride };
 }
 
 function fmtMB(bytes) {
@@ -107,8 +112,16 @@ async function profileRowCount(browser, rowCount) {
   await collectGarbage(client);
   const afterMountCycles = await takeHeapSnapshotBytes(client);
 
+  const session = [];
+  for (let elapsed = 0; elapsed < SESSION_MS; elapsed += 60_000) {
+    const until = Date.now() + 60_000;
+    while (Date.now() < until) await scrollBurst(page, SCROLL_BURST_TICKS);
+    await collectGarbage(client);
+    session.push(await takeHeapSnapshotBytes(client));
+  }
+
   await page.close();
-  return { rowCount, afterMount, afterScrollBurst, afterMountCycles };
+  return { rowCount, afterMount, afterScrollBurst, afterMountCycles, session };
 }
 
 async function main() {
@@ -125,6 +138,8 @@ async function main() {
       console.log(`  after ${MOUNT_CYCLES} mount cycles: ${fmtMB(result.afterMountCycles.totalBytes)} (${result.afterMountCycles.nodeCount.toLocaleString()} nodes)`);
       const leakDeltaBytes = result.afterMountCycles.totalBytes - result.afterMount.totalBytes;
       const leakDeltaPct = (leakDeltaBytes / result.afterMount.totalBytes) * 100;
+      console.log(`  detached nodes:       mount ${result.afterMount.detachedNodes}, after cycles ${result.afterMountCycles.detachedNodes}`);
+      result.session.forEach((sample, minute) => console.log(`  session minute ${minute + 1}:     ${fmtMB(sample.totalBytes)}, detached ${sample.detachedNodes}`));
       console.log(`  mount-cycle delta:    ${leakDeltaBytes >= 0 ? "+" : ""}${fmtMB(leakDeltaBytes)} (${leakDeltaPct.toFixed(1)}%)`);
     }
   } finally {
