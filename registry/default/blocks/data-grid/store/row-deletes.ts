@@ -24,7 +24,6 @@ function hiddenAfterDelete(s: DataGridStoreState, ops: readonly DataOp<unknown>[
 
 function deleteDataRows({ get, set, ctx, pruneRowValidationKeys, remapEditing }: WriteEnv, dataRowIndexes: number[]): void {
   const s = get();
-  if (s.readOnly) return;
   const batch = computeDeleteBatch(s, dataRowIndexes);
   if (!batch) return;
   ctx.rowIndexCache.invalidate();
@@ -75,7 +74,7 @@ function confirmThenDelete(env: WriteEnv, s: DataGridStoreState, dataRowIndexes:
   }
   const asked = { rowIdentityVersion: s.rowIdentityVersion, checked: s.selection.rows, hidden: s.hiddenCheckedRowIds, decisions: s.treeChecks?.decisions };
   const changed = (now: DataGridStoreState): boolean =>
-    now.readOnly || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden || now.treeChecks?.decisions !== asked.decisions;
+    gestureRefusal(now) !== null || now.rowIdentityVersion !== asked.rowIdentityVersion || now.selection.rows !== asked.checked || now.hiddenCheckedRowIds !== asked.hidden || now.treeChecks?.decisions !== asked.decisions;
   const finish = holdInSlot(ctx.gates, env.deleteSlot, run, changed);
   Promise.resolve(verdict).then(
     (confirmed) => {

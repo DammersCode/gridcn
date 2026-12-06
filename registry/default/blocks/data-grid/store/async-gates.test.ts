@@ -373,6 +373,16 @@ describe("hostile rejections", () => {
 });
 
 describe("app code faults go to reportError", () => {
+  it("drops the delete when a server hold starts while onBeforeDeleteRows is pending", async () => {
+    const d = deferred<boolean>();
+    const m = mount({ onBeforeDeleteRows: () => d.promise });
+    m.state().actions.deleteRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve(true);
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("an onBeforeDeleteRows throw or rejection cancels the delete and goes to reportError each time", async () => {
     const reportError = reports();
     const thrown = new Error("thrown");

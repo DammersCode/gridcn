@@ -105,4 +105,13 @@ describe("clearing a cell waits for an async schema", () => {
     await settle();
     expect(name(locked)).toBe("Ada");
   });
+
+  it("drops the held clear when a server hold starts while the schema is pending", async () => {
+    const accepting = { "~standard": { ...asyncRequired["~standard"], validate: async (value: unknown) => ({ value }) } };
+    const held = mount({ validate: accepting });
+    clear(held, "delete");
+    act(() => held.setState({ serverHeld: true }));
+    await settle();
+    expect(name(held)).toBe("Ada");
+  });
 });
