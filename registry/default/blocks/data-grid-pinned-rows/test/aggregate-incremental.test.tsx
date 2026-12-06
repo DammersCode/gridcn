@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
-import { DataGridProvider, getCellValue, useDataGridActions, type ColumnDef, type DataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, useDataGridActions, type ColumnDef, type DataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
 import { aggregateValues, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridAggregate, type AggregateSpecs } from "../use-data-grid-aggregate";
 
@@ -32,8 +32,15 @@ function mount(data: readonly Row[], specs: AggregateSpecs): Mounted {
       <Inner />
     </DataGridProvider>,
   );
-  if (!out.actions || !out.state) throw new Error("the grid did not mount");
-  return out as Mounted;
+  const { actions, state } = out;
+  if (!actions || !state) throw new Error("the grid did not mount");
+  return {
+    get result() {
+      return out.result ?? {};
+    },
+    actions,
+    state,
+  };
 }
 
 /** The aggregate read fresh from every row of the view: the reference the kept numbers must match. */
@@ -41,9 +48,9 @@ function fresh(state: DataGridReadState, specs: AggregateSpecs): Record<string, 
   const rows = state.viewIndex.flatMap((index) => (index >= 0 ? [state.data[index]] : []));
   return Object.fromEntries(
     Object.entries(specs).map(([columnId, reducer]) => {
-      const column = columns.find((c) => c.id === columnId);
-      if (!column) throw new Error(`no column ${columnId}`);
-      return [columnId, aggregateValues(reducer, rows.map((row) => getCellValue(row, column)), rows)];
+      // Every column reads the row field named like its id.
+      const values = rows.map((row): unknown => (typeof row === "object" && row !== null ? Reflect.get(row, columnId) : undefined));
+      return [columnId, aggregateValues(reducer, values, rows)];
     }),
   );
 }
@@ -54,7 +61,7 @@ const cellValue = fc.oneof(
   fc.constantFrom(null, "", "2024-05-01", "x"),
   fc.date({ noInvalidDate: false }),
 );
-const specs = fc.record({ qty: fc.constantFrom("sum", "min"), price: fc.constantFrom("avg", "count"), when: fc.constantFrom("max", "min") });
+const specs = fc.record({ qty: fc.constantFrom("sum" as const, "min" as const), price: fc.constantFrom("avg" as const, "count" as const), when: fc.constantFrom("max" as const, "min" as const) });
 
 describe("useDataGridAggregate after stream writes", () => {
   it("gives the same values, to the last bit, as a fresh read of every row", () => {
@@ -62,7 +69,7 @@ describe("useDataGridAggregate after stream writes", () => {
       fc.property(
         fc.array(fc.tuple(cellValue, cellValue, cellValue), { minLength: 1, maxLength: 30 }),
         fc.array(fc.array(fc.tuple(fc.nat(), fc.constantFrom("qty", "price", "when"), cellValue), { minLength: 1, maxLength: 5 }), { maxLength: 12 }),
-        fc.constantFrom("none", "asc", "desc"),
+        fc.constantFrom("none" as const, "asc" as const, "desc" as const),
         specs,
         (cells, ticks, sort, spec) => {
           const data: Row[] = cells.map(([qty, price, when], i) => ({ id: `r${i}`, qty, price, when }));
