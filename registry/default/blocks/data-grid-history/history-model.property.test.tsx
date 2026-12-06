@@ -6,19 +6,30 @@ import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/defau
 import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
-type Row = { id: string; name: string; qty: number | null };
-type Cell = "name" | "qty";
+type Row = { id: string; name: string; qty: number | null; done: boolean; due: string | null; status: string | null };
+type Cell = "name" | "qty" | "done" | "due" | "status";
 
-const RUNS = { seed: 20261206, numRuns: 100 };
-const COLUMN_IDS: readonly Cell[] = ["name", "qty"];
+const SEED_ENV = process.env["GRID_PROPERTY_SEED"];
+const SEED = SEED_ENV === "random" ? Math.floor(Math.random() * 2 ** 31) : SEED_ENV ? Number(SEED_ENV) : 20261206;
+if (SEED_ENV) console.info(`history property seed ${SEED}`);
+const NIGHTLY = process.env["GRID_PROPERTY_NIGHTLY"] === "1";
+const RUNS = { seed: SEED, numRuns: 100 };
+const COLUMN_IDS: readonly Cell[] = ["name", "qty", "done", "due", "status"];
+const CHOICES = ["open", "wip", "done"];
+const DATES = ["2024-01-31", "2024-02-29", "1999-12-31"];
 const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "name", header: "Name", accessorKey: "name" },
   { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+  { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
+  { id: "due", header: "Due", accessorKey: "due", type: "date" },
+  { id: "status", header: "Status", accessorKey: "status", type: "select", options: { choices: CHOICES.map((value) => ({ value, label: value })) } },
 ];
-const EMPTY: Record<Cell, Row[Cell]> = { name: "", qty: null };
+const EMPTY: Record<Cell, Row[Cell]> = { name: "", qty: null, done: false, due: null, status: null };
+const BLANK = { name: "", qty: null, done: false, due: null, status: null };
 
+type Written = Pick<Row, "name" | "qty" | "done" | "due" | "status">;
 type Step =
-  | { kind: "edit" | "paste" | "fill"; row: number; col: number; text: string; qty: number | null }
+  | ({ kind: "edit" | "paste" | "fill"; row: number; col: number; text: string } & Omit<Written, "name">)
   | { kind: "clear"; row: number; col: number; row2: number; col2: number }
   | { kind: "insert"; row: number; position: "above" | "below" }
   | { kind: "delete" | "duplicate"; row: number }
@@ -28,14 +39,14 @@ type Step =
 
 const pos = fc.nat({ max: 1000 });
 const stepArb: fc.Arbitrary<Step> = fc.oneof(
-  fc.record({ kind: fc.constantFrom("edit" as const, "paste" as const, "fill" as const), row: pos, col: fc.nat({ max: 1 }), text: fc.string({ maxLength: 6 }), qty: fc.option(fc.integer({ min: -99, max: 99 }), { nil: null }) }),
-  fc.record({ kind: fc.constant("clear" as const), row: pos, col: fc.nat({ max: 1 }), row2: pos, col2: fc.nat({ max: 1 }) }),
+  fc.record({ kind: fc.constantFrom("edit" as const, "paste" as const, "fill" as const), row: pos, col: fc.nat({ max: 4 }), text: fc.string({ maxLength: 6 }), qty: fc.option(fc.integer({ min: -99, max: 99 }), { nil: null }), done: fc.boolean(), due: fc.option(fc.constantFrom(...DATES), { nil: null }), status: fc.option(fc.constantFrom(...CHOICES), { nil: null }) }),
+  fc.record({ kind: fc.constant("clear" as const), row: pos, col: fc.nat({ max: 4 }), row2: pos, col2: fc.nat({ max: 4 }) }),
   fc.record({ kind: fc.constant("insert" as const), row: pos, position: fc.constantFrom("above" as const, "below" as const) }),
   fc.record({ kind: fc.constantFrom("delete" as const, "duplicate" as const), row: pos }),
   fc.record({ kind: fc.constant("move" as const), row: pos, to: pos }),
   fc.record({ kind: fc.constantFrom("undo" as const, "redo" as const) }),
 );
-const startArb = fc.array(fc.record({ name: fc.string({ maxLength: 4 }), qty: fc.option(fc.integer({ min: -9, max: 9 }), { nil: null }) }), { minLength: 1, maxLength: 6 }).map((rows) =>
+const startArb = fc.array(fc.record({ name: fc.string({ maxLength: 4 }), qty: fc.option(fc.integer({ min: -9, max: 9 }), { nil: null }), done: fc.boolean(), due: fc.option(fc.constantFrom(...DATES), { nil: null }), status: fc.option(fc.constantFrom(...CHOICES), { nil: null }) }), { minLength: 1, maxLength: 6 }).map((rows) =>
   rows.map((row, i): Row => ({ id: `s${i}`, ...row })),
 );
 
@@ -56,7 +67,7 @@ function mount(start: readonly Row[]) {
         columns={columns}
         getRowId={(row: Row) => row.id}
         plugins={[h.plugin]}
-        createRow={() => ({ id: `n${nextId++}`, name: "", qty: null })}
+        createRow={() => ({ id: `n${nextId++}`, ...BLANK })}
         duplicateRow={(row: Row) => ({ ...row, id: `n${nextId++}` })}
       >
         <DataGridRoot>
@@ -69,9 +80,9 @@ function mount(start: readonly Row[]) {
   return { history: () => history!, store: () => store!, peekId: () => `n${nextId}` };
 }
 
-function valueOf(step: { col: number; text: string; qty: number | null }): [Cell, Row[Cell]] {
+function valueOf(step: { col: number; text: string } & Omit<Written, "name">): [Cell, Row[Cell]] {
   const column = COLUMN_IDS[step.col]!;
-  return [column, column === "name" ? step.text : step.qty];
+  return [column, column === "name" ? step.text : step[column]];
 }
 
 /** Applies a write `step` to the grid and to `model`; returns the model after the step. */
@@ -103,7 +114,7 @@ function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, {
       const id = grid.peekId();
       act(() => void actions.insertRows(at, 1, step.position));
       const next = [...model];
-      next.splice(step.position === "above" ? at : at + 1, 0, { id, name: "", qty: null });
+      next.splice(step.position === "above" ? at : at + 1, 0, { id, ...BLANK });
       return next;
     }
     case "duplicate": {
@@ -130,44 +141,46 @@ function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, {
 
 afterEach(cleanup);
 
+function agreesWithModel(start: readonly Row[], steps: readonly Step[]) {
+  cleanup();
+  const grid = mount(start);
+  const data = () => grid.store().getState().data;
+  let model: Row[] = [...start];
+  const past: Row[][] = [];
+  let future: Row[][] = [];
+  for (const step of steps) {
+    if (step.kind === "undo" || step.kind === "redo") {
+      const [from, to] = step.kind === "undo" ? [past, future] : [future, past];
+      act(() => grid.history()[step.kind]());
+      const snapshot = from.pop();
+      if (snapshot) {
+        to.push(model);
+        model = snapshot;
+      }
+    } else {
+      const next = run(grid, model, step);
+      if (JSON.stringify(next) !== JSON.stringify(model)) {
+        past.push(model);
+        future = [];
+      }
+      model = next;
+    }
+    expect(data()).toEqual(model);
+    expect(grid.history().historySize).toBe(past.length);
+  }
+  const end = future[0] ?? model;
+  while (grid.history().canUndo) act(() => grid.history().undo());
+  expect(data()).toEqual(start);
+  while (grid.history().canRedo) act(() => grid.history().redo());
+  expect(data()).toEqual(end);
+}
+
 describe("history agrees with a plain array model", () => {
   it("matches the model after every step, undo all restores the start, and redo all restores the end", () => {
-    fc.assert(
-      fc.property(startArb, fc.array(stepArb, { minLength: 1, maxLength: 100 }), (start, steps) => {
-        cleanup();
-        const grid = mount(start);
-        const data = () => grid.store().getState().data;
-        let model: Row[] = [...start];
-        const past: Row[][] = [];
-        let future: Row[][] = [];
-        for (const step of steps) {
-          if (step.kind === "undo" || step.kind === "redo") {
-            const [from, to] = step.kind === "undo" ? [past, future] : [future, past];
-            act(() => grid.history()[step.kind]());
-            const snapshot = from.pop();
-            if (snapshot) {
-              to.push(model);
-              model = snapshot;
-            }
-          } else {
-            const next = run(grid, model, step);
-            if (JSON.stringify(next) !== JSON.stringify(model)) {
-              past.push(model);
-              future = [];
-            }
-            model = next;
-          }
-          expect(data()).toEqual(model);
-          expect(grid.history().historySize).toBe(past.length);
-        }
-        const end = future[0] ?? model;
-        while (grid.history().canUndo) act(() => grid.history().undo());
-        expect(data()).toEqual(start);
-        while (grid.history().canRedo) act(() => grid.history().redo());
-        expect(data()).toEqual(end);
-      }),
-      RUNS,
-    );
+    fc.assert(fc.property(startArb, fc.array(stepArb, { minLength: 1, maxLength: 100 }), agreesWithModel), RUNS);
   }, 30_000);
-});
 
+  it.skipIf(!NIGHTLY)("holds for 20 runs of 500 steps (GRID_PROPERTY_NIGHTLY=1)", () => {
+    fc.assert(fc.property(startArb, fc.array(stepArb, { minLength: 500, maxLength: 500 }), agreesWithModel), { ...RUNS, numRuns: 20 });
+  }, 600_000);
+});
