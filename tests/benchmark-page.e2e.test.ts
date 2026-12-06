@@ -12,14 +12,17 @@ declare global {
   }
 }
 
-/** Counts DOM change batches outside the grid stage: in the page, and in the toaster. Changes of a grid that has gone are not counted. */
+/** Counts DOM change batches outside the grid stage: in the page, and in the toaster. Changes of a grid that has gone, or of the grid's live region portal, are not counted. */
 function watchOutsideStage() {
   const stage = document.querySelector("[data-benchmark-stage]");
   if (!stage) throw new Error("no stage");
   const watch: Watch = { page: 0, toast: 0, what: [] };
   window.benchmarkWatch = watch;
   new MutationObserver((records) => {
-    const outside = records.filter((record) => record.target.isConnected && !stage.contains(record.target));
+    const gridPortal = (node: Node) => (node instanceof Element ? node : node.parentElement)?.closest("[data-grid-live-region]") != null;
+    const ofGrid = (record: MutationRecord) =>
+      stage.contains(record.target) || gridPortal(record.target) || (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(gridPortal));
+    const outside = records.filter((record) => record.target.isConnected && !ofGrid(record));
     const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
     const inToaster = outside.filter((record) => elementOf(record.target)?.closest("section[aria-live]"));
     if (inToaster.length > 0) watch.toast++;
