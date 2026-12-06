@@ -71,4 +71,4 @@ export function readEnvironment(): BenchmarkEnvironment {
 }
 
 export const DEV_MODE_WARNING =
-  "Running under `next dev` — these numbers are NOT comparable with a production build. Turbopack + React's development build tax every React commit, which penalizes commit-heavy architectures disproportionately. Run `pnpm build && pnpm start` and benchmark the production server before trusting any figure here.";
+  "Running under `next dev` — these numbers are NOT comparable with a production build. Turbopack and React's development build slow every React commit. Run `pnpm build && pnpm start` and benchmark the production server before trusting any figure here.";

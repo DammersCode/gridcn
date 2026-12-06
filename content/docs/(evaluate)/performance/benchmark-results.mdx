@@ -10,9 +10,7 @@ The repository pins scroll speed with tests in real Chromium. The scroll tests m
 
 Your hardware, your cells, and the load on your machine change the frame times. To get numbers for your setup, run the benchmark in your browser first. It needs no setup:
 
-<Cards>
-  <Card title="Run the benchmark" href="/benchmark" description="Frame times and input delay for scroll, sort, edit, live feed, export, typing, and mount steps on your machine." />
-</Cards>
+<BenchmarkButton />
 
 The page runs a step again when it drops a frame, up to five passes, and reports the pass with the lowest slowest frame. The worst frame, P99 frame, and janks of all passes show next to it.
 
