@@ -1,0 +1,208 @@
+import { act, createElement, useEffect, type ComponentType } from "react";
+import { createRoot } from "react-dom/client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// Demos without SWR, TanStack Query, or the Next router: those libraries keep their own cache timers.
+const DEMOS = [
+  "data-grid-demo",
+  "data-grid-performance-demo",
+  "data-grid-custom-cell-demo",
+  "data-grid-clipboard-demo",
+  "data-grid-fill-patterns-demo",
+  "data-grid-history-demo",
+  "data-grid-row-grouping-demo",
+  "data-grid-tree-data-demo",
+  "data-grid-detail-panel-demo",
+  "data-grid-pinned-rows-demo",
+  "data-grid-context-menu-demo",
+  "data-grid-stream-rate-demo",
+  "data-grid-multi-select-demo",
+  "data-grid-date-time-demo",
+  "data-grid-comments-demo",
+  "data-grid-views-demo",
+  "data-grid-write-ack-demo",
+  "data-grid-lazy-demo",
+];
+const CYCLES = 20;
+const modules = import.meta.glob<Record<string, unknown>>("../registry/default/examples/*-demo.tsx");
+
+// A residue counts when the grid's own source scheduled it; library caches and React internals do not.
+let ownAll = false;
+const ownedByGrid = () => ownAll || /[\\/]registry[\\/]/.test(new Error().stack ?? "");
+
+type Live = { listeners: Map<string, number>; timers: Set<unknown>; intervals: Set<unknown>; frames: Set<number>; observers: number };
+const live: Live = { listeners: new Map(), timers: new Set(), intervals: new Set(), frames: new Set(), observers: 0 };
+const restore: (() => void)[] = [];
+
+function patch<T extends object, K extends keyof T>(target: T, key: K, wrap: (original: T[K]) => T[K]): void {
+  const original = target[key];
+  target[key] = wrap(original);
+  restore.push(() => {
+    target[key] = original;
+  });
+}
+
+function residue() {
+  return {
+    listeners: [...live.listeners].filter(([, n]) => n > 0).map(([key, n]) => `${key} x${n}`),
+    timers: live.timers.size,
+    intervals: live.intervals.size,
+    frames: live.frames.size,
+    observers: live.observers,
+  };
+}
+
+beforeAll(() => {
+  const ids = new WeakMap<object, number>();
+  let nextId = 0;
+  const keyOf = (target: EventTarget, type: string, fn: unknown) => {
+    const handler = typeof fn === "object" || typeof fn === "function" ? fn : null;
+    let id = handler ? ids.get(handler) : -1;
+    if (handler && id === undefined) ids.set(handler, (id = nextId++));
+    return `${target === window ? "window" : "document"}:${type}#${id}`;
+  };
+  for (const target of [window, document] as EventTarget[]) {
+    patch(target, "addEventListener", (add) => function (this: EventTarget, type: string, fn: EventListenerOrEventListenerObject | null, opts?: boolean | AddEventListenerOptions) {
+      if (ownedByGrid()) live.listeners.set(keyOf(target, type, fn), (live.listeners.get(keyOf(target, type, fn)) ?? 0) + 1);
+      add.call(this, type, fn, opts);
+    });
+    patch(target, "removeEventListener", (remove) => function (this: EventTarget, type: string, fn: EventListenerOrEventListenerObject | null, opts?: boolean | EventListenerOptions) {
+      const key = keyOf(target, type, fn);
+      const n = live.listeners.get(key) ?? 0;
+      if (n > 0) live.listeners.set(key, n - 1);
+      remove.call(this, type, fn, opts);
+    });
+  }
+  patch(globalThis, "setTimeout", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
+    const handle: ReturnType<typeof setTimeout> = set(() => {
+      live.timers.delete(handle);
+      fn(...(args as []));
+    }, ms);
+    if ((ms ?? 0) >= 1000 && ownedByGrid()) live.timers.add(handle);
+    return handle;
+  }) as typeof setTimeout);
+  patch(globalThis, "clearTimeout", (clear) => ((handle: Parameters<typeof clearTimeout>[0]) => {
+    live.timers.delete(handle);
+    clear(handle);
+  }) as typeof clearTimeout);
+  patch(globalThis, "setInterval", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
+    const handle = set(fn, ms, ...args);
+    if (ownedByGrid()) live.intervals.add(handle);
+    return handle;
+  }) as typeof setInterval);
+  patch(globalThis, "clearInterval", (clear) => ((handle: Parameters<typeof clearInterval>[0]) => {
+    live.intervals.delete(handle);
+    clear(handle);
+  }) as typeof clearInterval);
+  patch(window, "requestAnimationFrame", (request) => (callback: FrameRequestCallback) => {
+    const owned = ownedByGrid();
+    const handle = request((time) => {
+      live.frames.delete(handle);
+      callback(time);
+    });
+    if (owned) live.frames.add(handle);
+    return handle;
+  });
+  patch(window, "cancelAnimationFrame", (cancel) => (handle: number) => {
+    live.frames.delete(handle);
+    cancel(handle);
+  });
+  class CountingObserver {
+    private count = 0;
+    observe() {
+      this.count++;
+      live.observers++;
+    }
+    unobserve() {
+      if (this.count === 0) return;
+      this.count--;
+      live.observers--;
+    }
+    disconnect() {
+      live.observers -= this.count;
+      this.count = 0;
+    }
+    takeRecords() {
+      return [];
+    }
+  }
+  patch(globalThis as { ResizeObserver?: unknown }, "ResizeObserver", () => CountingObserver);
+  patch(globalThis as { IntersectionObserver?: unknown }, "IntersectionObserver", () => CountingObserver);
+  patch(window, "matchMedia", () => (query: string) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }));
+});
+
+afterAll(() => {
+  for (const undo of restore.reverse()) undo();
+});
+
+const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+
+async function mountAndUnmount(Demo: ComponentType) {
+  const host = document.createElement("div");
+  host.style.height = "600px";
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(Demo)));
+  await wait(20);
+  await act(async () => root.unmount());
+  host.remove();
+}
+
+function resetCounts() {
+  live.listeners.clear();
+  live.timers.clear();
+  live.intervals.clear();
+  live.frames.clear();
+  live.observers = 0;
+}
+
+describe("the leak counters", () => {
+  it("catch a listener, a timer, an interval, a frame, and an observer left behind", async () => {
+    const onResize = () => {};
+    let stop = () => {};
+    function Leaky() {
+      useEffect(() => {
+        window.addEventListener("resize", onResize);
+        const timer = setTimeout(() => {}, 5000);
+        const interval = setInterval(() => {}, 5000);
+        let frame = 0;
+        const loop = () => {
+          frame = requestAnimationFrame(loop);
+        };
+        loop();
+        new ResizeObserver(() => {}).observe(document.body);
+        stop = () => {
+          window.removeEventListener("resize", onResize);
+          clearTimeout(timer);
+          clearInterval(interval);
+          cancelAnimationFrame(frame);
+        };
+      }, []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Leaky);
+    ownAll = false;
+    expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, observers: 1 });
+    stop();
+    resetCounts();
+  });
+});
+
+describe("a demo leaves nothing of the grid behind after unmount", () => {
+  it.each(DEMOS)("%s, mounted and unmounted 20 times", { timeout: 120_000 }, async (name) => {
+    const load = modules[`../registry/default/examples/${name}.tsx`];
+    if (!load) throw new Error(`no demo ${name}`);
+    const mod = await load();
+    const Demo = Object.values(mod).find((value): value is ComponentType => typeof value === "function");
+    if (!Demo) throw new Error(`no component in ${name}`);
+    // the first mount runs module-level setup once
+    await mountAndUnmount(Demo);
+    await wait(50);
+    resetCounts();
+    for (let i = 0; i < CYCLES; i++) await mountAndUnmount(Demo);
+    await wait(100);
+    expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, observers: 0 });
+  });
+});
