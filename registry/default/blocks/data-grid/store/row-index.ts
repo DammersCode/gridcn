@@ -1,6 +1,7 @@
 import type { AnyColumnDef, CellPatch, DataGridStoreState, UpdateCellsOptions } from "./types";
 import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import type { CellRef, FilterNode, SortSpec, ViewCoord } from "../types";
+import { viewRowsByDataIndex } from "./view-rows";
 
 /**
  * Lazily-built, incrementally-maintained `rowId -> dataIndex` map for {@link DataGridActions.updateCells}.
@@ -82,15 +83,7 @@ const viewInverseCache = new WeakMap<readonly number[], Int32Array>();
 export function viewRowOfDataIndex(viewIndex: readonly number[], dataRowIndex: number): number {
   let inverse = viewInverseCache.get(viewIndex);
   if (!inverse) {
-    let size = 0;
-    for (const dataIndex of viewIndex) if (dataIndex >= size) size = dataIndex + 1;
-    // A typed array, not a Map: at 1M rows the Map build cost about 100 ms per row operation.
-    const built = new Int32Array(size).fill(-1);
-    for (let viewRow = 0; viewRow < viewIndex.length; viewRow++) {
-      const dataIndex = viewIndex[viewRow] ?? -1;
-      if (dataIndex >= 0) built[dataIndex] = viewRow;
-    }
-    inverse = built;
+    inverse = viewRowsByDataIndex(viewIndex);
     viewInverseCache.set(viewIndex, inverse);
   }
   return inverse[dataRowIndex] ?? -1;
