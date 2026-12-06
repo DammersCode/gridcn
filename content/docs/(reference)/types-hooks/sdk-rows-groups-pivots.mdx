@@ -60,9 +60,9 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `GroupActionResult` | What the grouping actions return: `ok`, or the reason that nothing changed. |
 | `ExpandedRule` | A function that says whether a group row or a tree parent opens by default. Only `true` opens it. |
 | `ExpandedRuleCtx` | The argument of an `ExpandedRule`: the row id, the row, and the 1-based level. |
-| `aggregateValues` | Reduces a list of values with one `AggregateReducer`. |
-| `aggregateNumber` | Returns the number that a named reducer reads from one value, or `NaN` when it reads none. |
-| `aggregateNumbers` | Reduces the numbers of `aggregateNumber` over a list of data indexes, with the same result as `aggregateValues`. |
+| `aggregateValues` | `aggregateValues(reducer, values, rows?)` reduces a list of values with one `AggregateReducer`. |
+| `aggregateNumber` | `aggregateNumber(reducer, value)` returns the number that a named reducer reads from one value, or `NaN` when it reads none. |
+| `aggregateNumbers` | `aggregateNumbers(reducer, rows, numbers, value)` reduces the numbers of `aggregateNumber` over the data indexes `rows`, with the same result as `aggregateValues`. `numbers` is a `Float64Array` scratch buffer of one `aggregateNumber` result per data index, and `value(row)` reads the original value that `min` and `max` give. |
 | `ServerGroupLayout` | The group rows of a server grid, in view order. Only the server hook builds it. |
 | `ServerGroupSlot` | One group row of a `ServerGroupLayout`: where it sits in `data`, its path, its count, and its label. |
 
@@ -108,3 +108,8 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `DetailFocusState` | What the detail focus request reads from the state. |
 | `DetailFocusStore` | The store that the detail focus request reads. |
 | `KeptRows` | The rows that the body keeps for open details: the window rows, plus kept rows outside the window. |
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the types of the main module.
+- [Store hooks](/docs/types-hooks/store-hooks): the hooks that read grid state.
