@@ -162,7 +162,6 @@ describe("DataGridSearch debounce", () => {
 
 describe("DataGridSearch input rules", () => {
   function renderWith(providerProps: { inputDebounceMs?: number } = {}, searchProps: { debounceMs?: number } = {}) {
-    let latest = "";
     const view = render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...providerProps}>
         <DataGridSearch {...searchProps} />
@@ -172,7 +171,7 @@ describe("DataGridSearch input rules", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    return { view, input: screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" }), latest: () => latest };
+    return { view, input: screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" }) };
   }
 
   it("the provider's inputDebounceMs sets the wait, and the component's debounceMs wins", () => {

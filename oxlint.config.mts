@@ -68,7 +68,6 @@ const pendingRules = {
   "import/namespace": "off",
   "preserve-caught-error": "off",
   "prefer-object-has-own": "off",
-  "prefer-const": "off",
   "no-new-wrappers": "off",
   "react-hooks/exhaustive-deps": "off",
 } as const;
