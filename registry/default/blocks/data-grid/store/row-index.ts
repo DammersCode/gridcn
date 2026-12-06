@@ -23,7 +23,12 @@ export type RowIndexCache = {
   resolveOne(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowId: string): number | undefined;
   /** Data indexes of `rowIds` (first match of each); a cold cache scans once for them instead of building the full map. */
   resolveMany(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
-  /** Drops the cached map. Call from every path that inserts, deletes, reorders, or replaces rows. */
+  /**
+   * Data indexes of `rowIds` (first match of each). A cold cache builds the map {@link ROW_INDEX_CHUNK} rows per
+   * call and scans the rows it has not built yet, so the first stream tick of a large grid never builds the whole map.
+   */
+  resolveIncremental(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
+  /** Drops the cached map and a map in progress. Call from every path that inserts, deletes, reorders, or replaces rows. */
   invalidate(): void;
   /**
    * Carries the cached map across a value-only edit that rebuilt the `data` array without moving any
@@ -34,22 +39,61 @@ export type RowIndexCache = {
   rebase(nextData: readonly unknown[]): void;
 };
 
-/** `onDuplicate` runs for each row whose id an earlier row of the same build already took. */
-export function createRowIndexCache(onDuplicate?: (rowId: string) => void): RowIndexCache {
+/** Rows that one {@link RowIndexCache.resolveIncremental} call adds to a map in progress. */
+export const ROW_INDEX_CHUNK = 131_072;
+
+type RowIdOf = (row: unknown, index: number) => string;
+
+/** `onDuplicate` runs for each row whose id an earlier row of the same build already took; `chunk` is the rows one incremental call builds. */
+export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk = ROW_INDEX_CHUNK): RowIndexCache {
   let cachedData: readonly unknown[] | null = null;
   let cachedMap: ReadonlyMap<string, number> | null = null;
+  let partial: { data: readonly unknown[]; map: Map<string, number>; built: number } | null = null;
+  const extend = (data: readonly unknown[], getRowId: RowIdOf, map: Map<string, number>, from: number, to: number) => {
+    for (let i = from; i < to; i++) {
+      const rowId = getRowId(data[i], i);
+      if (!map.has(rowId)) map.set(rowId, i);
+      else onDuplicate?.(rowId);
+    }
+  };
+  const finish = (data: readonly unknown[], map: ReadonlyMap<string, number>) => {
+    cachedData = data;
+    cachedMap = map;
+    partial = null;
+    return map;
+  };
   return {
     resolve(data, getRowId) {
       if (cachedMap && cachedData === data) return cachedMap;
-      const map = new Map<string, number>();
-      for (let i = 0; i < data.length; i++) {
-        const rowId = getRowId(data[i], i);
-        if (!map.has(rowId)) map.set(rowId, i);
-        else onDuplicate?.(rowId);
+      const resumed = partial?.data === data ? partial : null;
+      const map = resumed?.map ?? new Map<string, number>();
+      extend(data, getRowId, map, resumed?.built ?? 0, data.length);
+      return finish(data, map);
+    },
+    resolveIncremental(data, getRowId, rowIds) {
+      if (cachedMap && cachedData === data) return cachedMap;
+      if (partial?.data !== data) {
+        cachedData = null;
+        cachedMap = null;
+        partial = { data, map: new Map(), built: 0 };
       }
-      cachedData = data;
-      cachedMap = map;
-      return map;
+      const { map, built } = partial;
+      const to = Math.min(data.length, built + chunk);
+      extend(data, getRowId, map, built, to);
+      partial.built = to;
+      if (to === data.length) return finish(data, map);
+      const found = new Map<string, number>();
+      const missing = new Set<string>();
+      for (const rowId of rowIds) {
+        const index = map.get(rowId);
+        if (index === undefined) missing.add(rowId);
+        else found.set(rowId, index);
+      }
+      for (let i = to; i < data.length && missing.size > 0; i++) {
+        const rowId = getRowId(data[i], i);
+        if (missing.delete(rowId)) found.set(rowId, i);
+      }
+      return found;
     },
     resolveOne(data, getRowId, rowId) {
       if (cachedMap && cachedData === data) return cachedMap.get(rowId);
@@ -69,9 +113,11 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void): RowI
     invalidate() {
       cachedData = null;
       cachedMap = null;
+      partial = null;
     },
     rebase(nextData) {
       if (cachedMap) cachedData = nextData;
+      if (partial) partial.data = nextData;
     },
   };
 }
