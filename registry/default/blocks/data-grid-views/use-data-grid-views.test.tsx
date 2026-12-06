@@ -402,6 +402,7 @@ describe("useDataGridViews", () => {
     };
     const onError = vi.fn();
     const { view } = setup({ storage, onError });
+    await act(async () => {});
     view.unmount();
     expect(signal?.aborted).toBe(true);
     resolve(seeded());

@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed doubled side effects under React Strict Mode, which the Next.js App Router turns on in development: `useDataGridServerAggregate`, the server filter values, and the views storage `load` send one request on mount, not two; `DataGridAggregateReporter` and `DataGridServerAggregateReporter` call `onChange` once per result.
 - Changed `fieldOf` of `data-grid-sdk-shared` to take any property key, also a symbol, so a symbol marker on an object reads without a cast.
 - Exported the named types that the signatures of `data-grid-sdk` and `DataGridStoreState` reach, so add-on code can import each one by name. This adds the store state parts such as `GroupStoreState`, `TreeFeature`, `DetailFeature`, and `DataWriteContext`, the tree and detail feature types, and the input and result types of SDK helpers such as `GroupBuildInput` and `ViewShape`. The column group node is exported as `ColumnGroupNode`, because `GroupNode` names the row group node. `data-grid-server-query-sdk` adds `BuiltInOperatorName`, `PivotKey`, and `ResolvedQueryLimits`. The SDK pages list each type.
 - Exported the named types that a public signature reaches from the barrel of its block, so you can import each one by name. This adds the address, selection, data change, plugin menu, Standard Schema, prop group, and column key types listed on the exported types page.

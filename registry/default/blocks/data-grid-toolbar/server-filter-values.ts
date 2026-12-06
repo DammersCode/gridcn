@@ -104,7 +104,7 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
       setResult((previous) => ({ ...previous, status: "error" }));
       emitGridError(storeApi, { code: "filter-values-load-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
     };
-    void (async () => {
+    const load = async () => {
       try {
         const state = storeApi.getState();
         const fetchValues = state.fetchFilterValues;
@@ -127,7 +127,11 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
       } catch (error) {
         if (!controller.signal.aborted) fail(error);
       }
-    })();
+    };
+    // a microtask lets a StrictMode remount abort this run before it sends a request
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void load();
+    });
     return () => controller.abort();
   }, [enabled, storeApi, column, columnId, search, excludeCustomLists]);
 

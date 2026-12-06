@@ -152,7 +152,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
         });
     };
     if (debounceMs <= 0) {
-      start();
+      // a microtask lets a StrictMode remount abort this run before it sends a request
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) start();
+      });
       return () => controller.abort();
     }
     const timer = setTimeout(start, debounceMs);
@@ -200,7 +203,11 @@ export function DataGridServerAggregateReporter(props: DataGridServerAggregateRe
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
   });
+  const reported = useRef<ServerAggregateResult | null>(null);
   useLayoutEffect(() => {
+    // a StrictMode remount re-runs this effect with the result already reported
+    if (reported.current === result) return;
+    reported.current = result;
     reportChange(onChangeRef.current, result);
   }, [result]);
   return null;

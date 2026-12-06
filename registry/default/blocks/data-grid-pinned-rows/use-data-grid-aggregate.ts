@@ -126,7 +126,11 @@ export function DataGridAggregateReporter<TData = unknown>(props: DataGridAggreg
   // a parent that stores the row with a spread (`{ ...prev, ...row }`) loops that forever.
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const reported = useRef<unknown>(undefined);
   useLayoutEffect(() => {
+    // a StrictMode remount re-runs this effect with the row already reported
+    if (reported.current === row) return;
+    reported.current = row;
     callIsolated("DataGridAggregateReporter onChange threw:", () => onChangeRef.current(row));
   }, [row]);
   return null;

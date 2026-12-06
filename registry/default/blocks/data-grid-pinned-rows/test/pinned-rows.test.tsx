@@ -61,8 +61,8 @@ describe("pinned rows — inline source identity", () => {
 
   it("inline aggregateRow with equal specs keeps the plugin across a rerender", () => {
     const plugins = captureIdentity(() => ({ bottomRows: [aggregateRow({ qty: "sum" })] }));
-    expect(plugins).toHaveLength(2);
-    expect(plugins[1]).toBe(plugins[0]);
+    expect(plugins.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(plugins).size).toBe(1);
   });
 
   it("inline aggregateRow with different specs rebuilds the plugin", () => {
@@ -73,7 +73,7 @@ describe("pinned rows — inline source identity", () => {
     }
     const view = render(<Probe spec="sum" />);
     view.rerender(<Probe spec="avg" />);
-    expect(plugins[1]).not.toBe(plugins[0]);
+    expect(plugins.at(-1)).not.toBe(plugins[0]);
   });
 
   it("inline serverAggregateRow with the same fetch keeps the plugin", () => {
