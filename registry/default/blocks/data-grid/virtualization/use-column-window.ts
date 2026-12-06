@@ -233,13 +233,14 @@ export function useColumnWindow(
     };
 
     const unsubscribe = store.subscribe(recompute);
+    const velocity = velocityRef.current;
     return () => {
       unsubscribe();
       // Unmounting mid-wait must not fire setTick on a gone component after teardown.
-      const pendingRetry = velocityRef.current.retryTimer;
+      const pendingRetry = velocity.retryTimer;
       if (pendingRetry !== null) {
         clearTimeout(pendingRetry);
-        velocityRef.current.retryTimer = null;
+        velocity.retryTimer = null;
       }
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps

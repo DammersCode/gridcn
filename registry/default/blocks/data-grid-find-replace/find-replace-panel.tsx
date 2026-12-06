@@ -188,9 +188,11 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     findRef.current?.focus();
     findRef.current?.select();
     return () => {
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- a counter must bump the live value, not a mount-time copy
       applyTokenRef.current++;
       abortHook("cancelled");
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- abortHook reads hookRunRef at call time, so the first closure is current
   }, []);
 
   const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearch(text, searchOptions), { delayMs });
@@ -202,6 +204,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     setStatus(null);
     applyTokenRef.current++;
     abortHook();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- fires on a new search only; abortHook reads hookRunRef at call time
   }, [searchedText, searchOptions]);
 
   const closePanel = () => {
