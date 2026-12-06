@@ -214,6 +214,12 @@ export type History<TData> = {
   push(change: DataChange<TData>): void;
   /** Removes a recorded change (matched by identity) from both stacks; true when it was found. Pass the change `undo()` or `redo()` returned to remove its entry. */
   discard(change: DataChange<TData>): boolean;
+  /**
+   * The part of `change` a rollback reverts. A cell that a newer undo entry also writes stays, and that entry takes
+   * over the change's `prev` where it replaced the change's value, so an undo of it skips the rolled-back value.
+   * A change that is not on the undo stack comes back as is.
+   */
+  rollbackPart(change: DataChange<TData>): DataChange<TData>;
   /** Returns the inverted top-of-undo-stack change to apply, or null if nothing to undo. `rebase` maps the change before it is returned and tracked. */
   undo(rebase?: (change: DataChange<TData>) => DataChange<TData>): DataChange<TData> | null;
   /** Returns the original change, re-tagged source "history", to re-apply; or null if nothing to redo. `rebase` maps the change before it is returned and tracked. */
@@ -307,6 +313,46 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       undoStack = undoStack.filter((entry) => rootOf(entry) !== target);
       redoStack = redoStack.filter((entry) => rootOf(entry) !== target);
       return undoStack.length + redoStack.length !== before;
+    },
+    rollbackPart(change) {
+      const root = rootOf(applied.get(change)?.entry ?? change);
+      const at = undoStack.findIndex((entry) => rootOf(entry) === root);
+      const own = undoStack[at];
+      if (own === undefined) return change;
+      // the oldest newer entry that writes each cell
+      const owners = new Map<string, DataChange<TData>>();
+      for (const entry of undoStack.slice(at + 1)) {
+        for (const o of entry.ops) {
+          if (o.type !== "update" || !o.cells) continue;
+          for (const c of o.cells) if (!owners.has(`${o.rowId}\n${c.columnId}`)) owners.set(`${o.rowId}\n${c.columnId}`, entry);
+        }
+      }
+      const ownerOf = (rowId: string, columnId: string) => owners.get(`${rowId}\n${columnId}`);
+      const handed = new Map<DataChange<TData>, DataChange<TData>>();
+      for (const op of own.ops) {
+        if (op.type !== "update" || !op.cells) continue;
+        for (const cell of op.cells) {
+          const owner = ownerOf(op.rowId, cell.columnId);
+          if (!owner) continue;
+          const base = handed.get(owner) ?? owner;
+          handed.set(owner, {
+            ...base,
+            ops: base.ops.map((o) =>
+              o.type === "update" && o.rowId === op.rowId && o.cells
+                ? { ...o, cells: o.cells.map((c) => (c.columnId === cell.columnId && Object.is(c.prev, cell.value) ? { ...c, prev: cell.prev } : c)) }
+                : o,
+            ),
+          });
+        }
+      }
+      if (handed.size > 0) rewrite((entry) => handed.get(entry) ?? entry);
+      if (owners.size === 0) return own;
+      const ops = own.ops.flatMap((op) => {
+        if (op.type !== "update" || !op.cells) return [op];
+        const cells = op.cells.filter((cell) => !ownerOf(op.rowId, cell.columnId));
+        return cells.length > 0 ? [{ ...op, cells }] : [];
+      });
+      return { ...own, ops };
     },
     undo(rebase) {
       const entry = undoStack.pop();
