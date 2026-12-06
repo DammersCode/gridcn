@@ -1,4 +1,5 @@
 import { clampIndex, clearErrorsForOps, mergeCellErrors, selectCellOf } from "./compute";
+import { gestureRefusal } from "./write-refusal";
 import type { ValidateResult } from "../validation/validate-cell";
 import { computeCommit, resolveEditTarget } from "./commit";
 import { forgetDeferredRows } from "./deferred-rows";
@@ -14,7 +15,7 @@ type CommitOutcome = boolean | null | Promise<boolean | null>;
 export function commitValueAt(env: WriteEnv, coord: ViewCoord, value: unknown, { reportRejection, verdict }: { reportRejection: boolean; verdict?: ValidateResult | undefined }): CommitOutcome {
   const { get, set, ctx, verdicts } = env;
   const s = get();
-  if (s.readOnly || s.serverHeld) return null;
+  if (gestureRefusal(s)) return null;
   const result = computeCommit(s, coord, value, verdict);
   const target = "pending" in result || verdicts.holdsCells() ? resolveEditTarget(s, coord) : undefined;
   const ref = target && { rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id };
@@ -76,7 +77,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
   const { get, set, ctx, endEditSession } = env;
   const s = get();
   const editing = s.editing;
-  if (!editing || s.readOnly || s.serverHeld) return;
+  if (!editing || gestureRefusal(s)) return;
   if (editAnchorStale(env, s, editing)) {
     const onEditCell = s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
     set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });
