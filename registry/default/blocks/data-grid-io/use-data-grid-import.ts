@@ -574,7 +574,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const build = useCallback(
     <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> =>
       buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef }),
-    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, storeApi, checkFailedLabel],
+    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel],
   );
 
   return { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build };

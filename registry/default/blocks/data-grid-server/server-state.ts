@@ -283,10 +283,11 @@ export function useRevalidation({ interval: raw, onTick, busy, canTick, resetKey
       else arm();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    const ticking = clock.current;
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      if (clock.current.timer !== null) clearTimeout(clock.current.timer);
-      clock.current.timer = null;
+      if (ticking.timer !== null) clearTimeout(ticking.timer);
+      ticking.timer = null;
     };
     // `resetKey` restarts the clock.
   }, [interval, resetKey, restart, arm, fire]);

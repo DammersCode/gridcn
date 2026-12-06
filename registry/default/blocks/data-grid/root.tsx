@@ -515,7 +515,6 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       renderHeaderFilter,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,
       cellErrorScope,
-      storeApi,
       classNames,
     ],
   );

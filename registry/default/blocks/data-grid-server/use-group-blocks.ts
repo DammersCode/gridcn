@@ -166,7 +166,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
       clearTimeout(timer);
       apiRef.current.reset();
     };
-  }, [engineKey, active]);
+  }, [engineKey, active, getEngine]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" && (options.hasChildren === undefined) !== (options.getParentId === undefined)) warn("tree-half", "a server tree needs both hasChildren and getParentId; with one of them the rows show flat. Pass both, or neither.");

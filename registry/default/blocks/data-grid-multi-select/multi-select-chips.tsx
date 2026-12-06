@@ -51,6 +51,7 @@ export function MultiSelectChips({ value, options, columnId }: { value: unknown;
     return undefined;
   }, [hasValues]);
 
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box) return;

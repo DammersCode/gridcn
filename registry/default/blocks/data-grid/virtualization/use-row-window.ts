@@ -170,6 +170,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     token: 0,
   });
 
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el !== element) {
@@ -198,6 +199,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
   // A height change above the first visible row shifts the scroll by its offset delta.
   const maxTopRef = useRef<number | null>(null);
   const anchorGeometryRef = useRef(rowGeometry);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const snapshot = tick.snapshot;
     const previousGeometry = anchorGeometryRef.current;
@@ -252,13 +254,14 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
     };
 
     const unsubscribe = store.subscribe(recompute);
+    const velocity = velocityRef.current;
     return () => {
       unsubscribe();
       // Unmounting mid-wait must not fire setTick on a gone component after teardown.
-      const pendingRetry = velocityRef.current.retryTimer;
+      const pendingRetry = velocity.retryTimer;
       if (pendingRetry !== null) {
         clearTimeout(pendingRetry);
-        velocityRef.current.retryTimer = null;
+        velocity.retryTimer = null;
       }
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps

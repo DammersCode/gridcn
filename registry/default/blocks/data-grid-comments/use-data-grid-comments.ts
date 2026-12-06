@@ -117,6 +117,7 @@ function createInstance(options: UseDataGridCommentsOptions): Instance {
 export function useDataGridComments(options: UseDataGridCommentsOptions = {}): UseDataGridCommentsResult {
   const [instance] = useState(() => createInstance(options));
   const { engine, live } = instance;
+  const [defaultComments] = useState(() => options.defaultComments);
 
   useEffect(() => {
     const previous = assignOptions(live, options);
@@ -128,10 +129,10 @@ export function useDataGridComments(options: UseDataGridCommentsOptions = {}): U
   });
 
   useEffect(() => {
-    seedOnce(instance, options.defaultComments);
+    seedOnce(instance, defaultComments);
     engine.start();
     return () => engine.dispose();
-  }, [engine, instance]);
+  }, [engine, instance, defaultComments]);
 
   return instance.result;
 }

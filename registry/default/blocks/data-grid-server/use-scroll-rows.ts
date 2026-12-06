@@ -44,6 +44,7 @@ export function useScrollRows<TData, TCursor = never>(options: Options<TData, TC
   // A failed answer keeps the rows on screen next to its error bar; the switch waits for an answer that lands.
   const arrived = grouped ? groups.answered && groups.result.error === null : !flat.loading && flat.error === null;
   // The render of the flip still carries the old loading state of the flat engine, so the switch waits one render.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     if (shown.grouped === grouped) {
       if (shown.flipped) setShown({ grouped, flipped: false });

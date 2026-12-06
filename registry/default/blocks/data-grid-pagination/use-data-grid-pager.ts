@@ -30,7 +30,7 @@ export function useDataGridPager(options: UseDataGridPagerOptions = {}): { pager
 
   useEffect(() => {
     if (configuredSize !== null && total > 0 && page !== requestedPage) actions.setPage(page);
-  }, [actions, configuredSize, page, requestedPage]);
+  }, [actions, configuredSize, page, requestedPage, total]);
 
   const pager = useMemo<DataGridPaginationControls>(() => {
     const lastPage = pageCount(total, pageSize);

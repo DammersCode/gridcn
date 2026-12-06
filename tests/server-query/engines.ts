@@ -90,7 +90,8 @@ export async function openPg(): Promise<{ pg: PGlite; harnesses: Harness[] }> {
   return { pg, harnesses: harnessesFor("pg", db, kysely) };
 }
 
-function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<any>): Harness[] {
+type ItemsDb = { items: { id: number; [column: string]: unknown } };
+function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<ItemsDb>): Harness[] {
   const table = engine === "pg" ? pgItems : sqliteItems;
   const drizzleHarness: Harness = {
     engine,
@@ -124,7 +125,7 @@ function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<any>): Harness
     },
     make: (options = {}) =>
       createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({
-        db: kysely as never,
+        db: kysely,
         table: "items",
         dialect: engine,
         columns: options.groups ? groupColumns(engine) : fixtureColumns(engine, options.searchable === false ? "none" : "default"),

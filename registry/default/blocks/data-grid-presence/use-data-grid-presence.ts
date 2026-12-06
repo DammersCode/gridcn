@@ -153,7 +153,7 @@ function createPresenceOverlay(
         maxRects,
       );
       return { resolved, excess };
-    }, [highlights, rowIdToViewRow, visibleColumns, warnDroppedColumn, warnUnresolvedColumns, warnExcessRects, maxRects]);
+    }, [highlights, rowIdToViewRow, visibleColumns, maxRects]);
     useEffect(() => {
       const current = new Set<string>();
       for (const ctx of excess) {
@@ -187,7 +187,7 @@ function createPresenceMount(store: PresenceStoreApi): ComponentType {
         }
       });
       return unsubscribe;
-    }, [gridStoreApi, store]);
+    }, [gridStoreApi]);
     return null;
   }
   return PresenceMount;

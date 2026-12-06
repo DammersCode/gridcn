@@ -137,7 +137,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   onSkipRef.current = opts.onSkip;
   const warnedSparseData = useRef(false);
   const warnedNotMounted = useRef(false);
-  const history = useMemo(() => createHistory<TData>({ capacity }), []);
+  const [history] = useState(() => createHistory<TData>({ capacity }));
   history.setCapacity(capacity ?? 100);
   // history's canUndo/canRedo are getters on a mutable object; this forces a re-render
   // after every mutating call so callers see them update even when nothing else re-renders
@@ -264,7 +264,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       forceUpdate((n) => n + 1);
       return true;
     },
-    [history, warnNotMounted],
+    [warnNotMounted],
   );
 
   // The Mount must keep ONE identity for the hook's lifetime (a fresh component type per render
@@ -343,7 +343,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       keymap: HISTORY_KEYMAP,
       Mount: mountRef.current ?? undefined,
     }),
-    [history, rolledBack, undo, redo, mountRef.current],
+    [history, rolledBack, undo, redo],
   );
 
   return {

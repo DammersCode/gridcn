@@ -53,5 +53,5 @@ export function useScrolledEdges(
     return store.subscribe(write);
     // The grid's own scroll/viewport elements are stable for the grid's lifetime; a swap is a
     // remount, which re-runs this effect from scratch.
-  }, []);
+  }, [scrollRef, viewportRef]);
 }

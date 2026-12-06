@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { warnDev } from "./is-dev";
 import { isDensityMode, isUsableRowHeight } from "./rows/density";
 import type { DensityMode } from "./types";
@@ -60,11 +60,11 @@ function useUnnamedGridWarningInDev(ariaLabel: string | undefined, ariaLabelledB
 
 export function useSecondRootWarning(): (storeHasRoot: boolean) => void {
   const warned = useRef(false);
-  return (storeHasRoot) => {
+  return useCallback((storeHasRoot) => {
     if (process.env.NODE_ENV === "production" || !storeHasRoot || warned.current) return;
     warned.current = true;
     console.warn("[data-grid] a second DataGridRoot mounted on a store that another root already serves; the last mount takes the keyboard, scroll, and focus commands. Give each grid its own store.");
-  };
+  }, []);
 }
 
 // Firefox gives an element taller than about 17.9 million px a height of 0; Chromium clamps at 33.5 million.

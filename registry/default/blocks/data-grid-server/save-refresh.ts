@@ -71,9 +71,9 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
   });
   const state = useRef<SaveState<TData>>({ inflight: 0, counts: { saved: 0, rejected: 0, failed: 0 }, changes: [], scheduled: false, settleTimer: null, mounted: true, waitExpired: false, maxWait: null });
   useEffect(() => {
-    state.current.mounted = true;
+    const current = state.current;
+    current.mounted = true;
     return () => {
-      const current = state.current;
       current.mounted = false;
       if (current.maxWait !== null) clearTimeout(current.maxWait);
       if (current.settleTimer !== null) clearTimeout(current.settleTimer);

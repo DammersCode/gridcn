@@ -67,7 +67,7 @@ export function usePinShadowEdges(
     return () => observer.disconnect();
     // The viewport is the grid's own element, stable for the grid's lifetime; a swap is a remount,
     // which re-runs this effect from scratch.
-  }, [hasPinnedLeft, hasPinnedRight, direction, pinSignature]);
+  }, [viewportRef, hasPinnedLeft, hasPinnedRight, direction, pinSignature]);
 }
 
 /** The pinned-inline-start band's boundary cell: the one whose inline-end edge is furthest along the inline axis. */
