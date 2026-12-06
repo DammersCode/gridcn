@@ -61,6 +61,8 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `ExpandedRule` | A function that says whether a group row or a tree parent opens by default. Only `true` opens it. |
 | `ExpandedRuleCtx` | The argument of an `ExpandedRule`: the row id, the row, and the 1-based level. |
 | `aggregateValues` | Reduces a list of values with one `AggregateReducer`. |
+| `aggregateNumber` | Returns the number that a named reducer reads from one value, or `NaN` when it reads none. |
+| `aggregateNumbers` | Reduces the numbers of `aggregateNumber` over a list of data indexes, with the same result as `aggregateValues`. |
 | `ServerGroupLayout` | The group rows of a server grid, in view order. Only the server hook builds it. |
 | `ServerGroupSlot` | One group row of a `ServerGroupLayout`: where it sits in `data`, its path, its count, and its label. |
 
