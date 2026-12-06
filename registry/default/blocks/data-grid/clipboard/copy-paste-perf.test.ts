@@ -59,8 +59,8 @@ describe("clipboard at 200k cells (20k rows x 10 columns)", () => {
       (plainMs, copyMs) => copyMs / plainMs,
     );
     expect(sink).toBeGreaterThan(0);
-    // Idle runs measured 7; a number formatter built per cell measured 48.
-    expect(ratio, "copy / plain join").toBeLessThan(16);
+    // Idle runs measured 7, 11 under coverage; a number formatter built per cell measured 48.
+    expect(ratio, "copy / plain join").toBeLessThan(24);
   }, 30_000);
 
   it("pastes within a few same-run batch commits of the same writes", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { computeRowEditsBatch } from "./commit";
+import { plainRowWrites } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import type { DataGridStoreState } from "./types";
 
 const ROW_COUNT = 100_000;
@@ -67,11 +68,8 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
 
     let accepted = 0;
     // The floor: one new row object per write, as the batch allocates.
-    const copyRows = () => {
-      const next = rows.slice();
-      for (const write of writes) next[write.viewRowIndex] = { ...next[write.viewRowIndex]!, [write.columnId]: write.value };
-      return next;
-    };
+    const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
+    const copyRows = () => plainRowWrites(rows, plainWrites);
     let commitMs = Infinity;
     let copyMs = Infinity;
     for (let round = 0; round < 4; round++) {
@@ -83,7 +81,7 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
       if (round > 0) copyMs = Math.min(copyMs, performance.now() - start);
     }
     expect(accepted).toBe(ROW_COUNT);
-    // Idle runs measured 1.3; a deep copy of the row per write measured 2.4.
+    // Idle runs measured 1.2, 1.4 under coverage; a deep copy of the row per write measured 2.4.
     expect(commitMs / copyMs, `commit ${commitMs.toFixed(0)} ms, row copies ${copyMs.toFixed(0)} ms`).toBeLessThan(2);
   }, 30_000);
 

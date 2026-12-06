@@ -4,6 +4,7 @@ import { computeDuplicateBatch, startDuplicateCopies } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
 import { GateRun } from "../store/gate-signal";
 import type { DataChange, DataOp } from "../types";
+import { plainIdMap } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -516,12 +517,12 @@ describe("applyChange scale guard (100k rows)", () => {
       if (round >= 2) applyMs = Math.min(applyMs, performance.now() - start);
       // The floor of a batch with deletes and inserts: one id map of every row.
       start = performance.now();
-      sink += new Map(data.map((row, i) => [getRowId(row), i])).size;
+      sink += plainIdMap(data, getRowId).size;
       if (round >= 2) copyMs = Math.min(copyMs, performance.now() - start);
     }
     expect(sink).toBeGreaterThan(0);
-    // Idle runs measured 2.1; a row id lookup by scan per op measured 8.
-    expect(applyMs / copyMs, `applyChange ${applyMs.toFixed(2)} ms, id map ${copyMs.toFixed(2)} ms`).toBeLessThan(4);
+    // Idle runs measured 2.4, 3.8 under coverage; a row id lookup by scan per op measured 10.
+    expect(applyMs / copyMs, `applyChange ${applyMs.toFixed(2)} ms, id map ${copyMs.toFixed(2)} ms`).toBeLessThan(6);
   });
 });
 

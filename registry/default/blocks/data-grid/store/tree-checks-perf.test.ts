@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMs, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, pairedMedian, plainPrefix } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createDataGridStore } from "./create-store";
 import { EXPANDED } from "./group-state";
@@ -33,20 +33,22 @@ const toggles = (store: ReturnType<typeof make>, rowId: string) => {
 };
 
 describe("tree checkboxes at scale", () => {
-  it("a parent toggle at 100k rows, 10k parents costs a fraction of a tree grid build", () => {
+  it("a parent toggle at 100k rows, 10k parents costs a few plain passes over the rows", () => {
     const rows = wide(100_000, 10_000);
     const store = make(rows);
     const toggle = toggles(store, "r1");
     toggle();
     expect(store.getState().treeChecks?.checked.length).toBe(10);
     const ratio = pairedMedian(
-      () => make(rows),
-      () => { for (let i = 0; i < 4; i++) toggle(); },
-      (buildMs, toggleMs) => toggleMs / 4 / buildMs,
-      5,
+      () => plainPrefix(rows.length, (i) => i % 3),
+      () => {
+        for (let i = 0; i < 4; i++) toggle();
+      },
+      (prefixMs, toggleMs) => toggleMs / 4 / prefixMs,
+      7,
     );
-    // Idle runs measured 0.1; a sort of the row ids per toggle measured 0.5.
-    expect(ratio, "toggle / grid build").toBeLessThan(0.35);
+    // Idle runs measured 5, 8 under coverage; a locale sort of the row ids per toggle measured 40.
+    expect(ratio, "toggle / one prefix pass over the rows").toBeLessThan(14);
   }, 60_000);
 
   it("keeps checks through a filter change at about the cost of the plain filter change", () => {

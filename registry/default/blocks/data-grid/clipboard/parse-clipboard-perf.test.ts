@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseClipboardText } from "./parse-clipboard";
-import { bestMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, plainTsvSplit } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 function makeTsv(rows: number, cols: number): string {
   const lines: string[] = [];
@@ -19,9 +19,9 @@ describe("parseClipboardText perf", () => {
     const text = makeTsv(20_000, 10);
     let result: string[][] = [];
     const parseMs = bestMs(() => (result = parseClipboardText(text)));
-    const splitMs = bestMs(() => text.split("\n").map((line) => line.split("\t")));
+    const splitMs = bestMs(() => plainTsvSplit(text));
     expect(result.length).toBe(20_000);
-    // Idle runs measured 2.6; a parse that concatenates char by char measured 12.
-    expect(parseMs / splitMs, `parse ${parseMs.toFixed(1)} ms, split ${splitMs.toFixed(1)} ms`).toBeLessThan(5);
+    // Idle runs measured 1.5, 2.1 under coverage; a parse that concatenates char by char measured 6.6.
+    expect(parseMs / splitMs, `parse ${parseMs.toFixed(1)} ms, split ${splitMs.toFixed(1)} ms`).toBeLessThan(4);
   });
 });

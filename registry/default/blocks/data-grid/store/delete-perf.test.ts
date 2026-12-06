@@ -62,7 +62,7 @@ describe("deleteSelection perf (50k rows × 20 columns)", () => {
     }
     expect(change?.source).toBe("delete");
     expect(change?.ops).toHaveLength(ROW_COUNT);
-    // Idle runs measured 4.5; a copy of the row per cleared cell measured 18.
-    expect(Math.min(...ratios), "deleteSelection / row copies").toBeLessThan(8);
+    // Idle runs measured 4.5, 6.5 under coverage; a copy of the row per cleared cell measured 18.
+    expect(Math.min(...ratios), "deleteSelection / row copies").toBeLessThan(11);
   }, 60_000);
 });
