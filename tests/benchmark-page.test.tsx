@@ -16,7 +16,9 @@ vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { loading: vi.fn(), dis
 
 function fakeDriver(): GridDriver {
   const scrollEl = document.createElement("div");
-  return { scrollEl, reset: () => {}, rowAt: () => undefined, rowCount: () => 0, rowHeight: () => 36, sort: () => {} };
+  let writes = 0;
+  // No grid in jsdom: a count that grows on each read passes the runner's check for steps that write nothing.
+  return { scrollEl, reset: () => {}, rowAt: () => undefined, rowCount: () => 0, rowHeight: () => 36, gridWork: () => ++writes, sort: () => {} };
 }
 
 // jsdom lays nothing out, so the stage registers a driver over a detached element instead of mounting a grid.
@@ -62,13 +64,13 @@ describe("benchmark page", () => {
     expect(view.queryByRole("group", { name: "Grids" })).toBeNull();
     expect(view.container.textContent).not.toMatch(/MUI|react-data-grid/);
 
-    expect(view.getByRole("group", { name: "Table kinds" })).toBeTruthy();
+    expect(view.getByRole("group", { name: "Step groups" })).toBeTruthy();
 
     fireEvent.click(view.getByRole("button", { name: "Run benchmark" }));
     expect(benchStore.getState().running).toBe(true);
     await vi.waitFor(() => expect(view.getByRole("button", { name: "Stop" })).toBeTruthy());
     // During a run only Stop, Copy markdown, and the grid stay at the top.
-    expect(view.queryByRole("group", { name: "Table kinds" })).toBeNull();
+    expect(view.queryByRole("group", { name: "Step groups" })).toBeNull();
     expect(view.queryByRole("group", { name: "Rows" })).toBeNull();
     expect(view.queryByRole("checkbox")).toBeNull();
     expect(view.getByText("What the numbers mean").closest("details")?.hidden).toBe(true);
@@ -78,9 +80,30 @@ describe("benchmark page", () => {
     fireEvent.click(view.getByRole("button", { name: "Stop" }));
     await waitForIdle();
     expect(view.getByRole("button", { name: "Run benchmark" })).toBeTruthy();
-    expect(view.getByRole("group", { name: "Table kinds" })).toBeTruthy();
+    expect(view.getByRole("group", { name: "Step groups" })).toBeTruthy();
     view.unmount();
   });
+
+  it("copies the steps a running run finished, marked as in progress", async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const view = render(<BenchmarkApp />);
+    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy());
+    const step = (id: string, ms: number): Task["step"] => ({ id, name: id, kind: "flat", needs: [], run: ({ signal, driver }) => animate(signal, ms, () => void (driver.scrollEl.scrollTop += 10)) });
+    let run: Promise<void> = Promise.resolve();
+    act(() => {
+      run = startRun([{ kind: "flat", rows: 10_000, step: step("first", 50) }, { kind: "flat", rows: 10_000, step: step("second", 60_000) }]);
+    });
+    fireEvent.click(view.getByRole("button", { name: "Copy markdown" }));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls.at(-1)?.[0]).toBe("_Run in progress: 0 of 2 steps finished, nothing to copy yet._");
+    await vi.waitFor(() => expect(String(vi.mocked(toast.loading).mock.calls.at(-1)?.[0])).toMatch(/^second/), { timeout: 10_000 });
+    fireEvent.click(view.getByRole("button", { name: "Copy markdown" }));
+    await vi.waitFor(() => expect(writeText.mock.calls.at(-1)?.[0]).toMatch(/^_Run in progress: 1 of 2 steps finished\._\n[\s\S]*\| first \|/));
+    stopRun();
+    await act(() => run);
+    view.unmount();
+  }, 30_000);
 
   it("commits the page at the start and the end of a run only, and renders the results table once", async () => {
     let commits = 0;

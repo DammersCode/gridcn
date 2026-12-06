@@ -1,7 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type { GridDriver } from "./driver";
 import type { StepMetrics } from "./frame-stats";
-import { stageKey, type ResultEntry, type StageSpec } from "./runner";
+import { resultKey, stageKey, type ResultEntry, type StageSpec } from "./runner";
 
 export type BenchState = {
   running: boolean;
@@ -65,15 +65,32 @@ export function mountStage(spec: StageSpec, signal: AbortSignal): Promise<GridDr
   });
 }
 
-/** Merges finished results in place of earlier ones with the same key and keeps the earlier metrics for comparison. */
+/**
+ * Merges finished results in place of the earlier rows of the same steps and keeps the earlier metrics for comparison.
+ * A rerun replaces every row of its step, so a phase row or an error row of the run before cannot stay behind.
+ */
+export function mergeResults(results: readonly ResultEntry[], previous: Readonly<Record<string, StepMetrics>>, next: readonly ResultEntry[]): Pick<BenchState, "results" | "previous"> {
+  const stepOf = (entry: ResultEntry) => resultKey(entry, entry.stepId);
+  const fresh = Map.groupBy(next, stepOf);
+  const nextPrevious: Record<string, StepMetrics> = { ...previous };
+  const merged: ResultEntry[] = [];
+  for (const entry of results) {
+    const step = stepOf(entry);
+    const rows = fresh.get(step);
+    if (!rows) {
+      merged.push(entry);
+      continue;
+    }
+    if (entry.outcome.status === "done") nextPrevious[entry.key] = entry.outcome.metrics;
+    // The new rows take the place of the step's first old row.
+    if (!merged.some((kept) => stepOf(kept) === step)) merged.push(...rows);
+  }
+  const placed = new Set(merged.map(stepOf));
+  merged.push(...next.filter((entry) => !placed.has(stepOf(entry))));
+  return { results: merged, previous: nextPrevious };
+}
+
 export function commitResults(next: readonly ResultEntry[]): void {
   const { results, previous } = benchStore.getState();
-  const byKey = new Map(results.map((entry) => [entry.key, entry]));
-  const nextPrevious: Record<string, StepMetrics> = { ...previous };
-  for (const entry of next) {
-    const old = byKey.get(entry.key);
-    if (old?.outcome.status === "done") nextPrevious[entry.key] = old.outcome.metrics;
-    byKey.set(entry.key, entry);
-  }
-  benchStore.setState({ results: [...byKey.values()], previous: nextPrevious });
+  benchStore.setState(mergeResults(results, previous, next));
 }

@@ -1,5 +1,6 @@
 import { missingCapabilities, type BenchmarkKind, type Capability, type GridDriver } from "./driver";
 import { bestOfPasses, isSteadyPass, MAX_PASSES, type StepMetrics } from "./frame-stats";
+import type { PhaseMetrics } from "./sampler";
 import { measureStep, pause } from "./sampler";
 import { KINDS, SETTLE_FRAMES, stepsOfKind, warmUp, type BenchmarkStep, type RowCount } from "./steps";
 
@@ -15,14 +16,40 @@ export type ResultEntry = StageSpec & { key: string; stepId: string; stepName: s
 
 export type Task = StageSpec & { step: BenchmarkStep };
 
-export type Progress = { task: Task; index: number; total: number; last: ResultEntry | null };
+/** The step that starts now: `index` steps finished before it, with the result rows `results`. */
+export type Progress = { task: Task; index: number; total: number; last: ResultEntry | null; results: readonly ResultEntry[] };
 
 export function stageKey(spec: StageSpec): string {
   return `${spec.kind}|${spec.rows}`;
 }
 
-export function resultKey(spec: StageSpec, stepId: string): string {
-  return `${stageKey(spec)}|${stepId}`;
+export function resultKey(spec: StageSpec, stepId: string, phase = ""): string {
+  return `${stageKey(spec)}|${stepId}${phase ? `#${phase}` : ""}`;
+}
+
+/** One result row per phase: the pass with the lowest slowest frame of that phase, see {@link bestOfPasses}. */
+export function bestPhases(passes: readonly (readonly PhaseMetrics[])[]): PhaseMetrics[] {
+  const names = passes[0]?.map((phase) => phase.name) ?? [];
+  return names.flatMap((name, index) => {
+    const metrics = bestOfPasses(
+      passes.flatMap((pass) => {
+        const phase = pass[index];
+        return phase?.name === name ? [phase.metrics] : [];
+      }),
+    );
+    return metrics ? [{ name, metrics }] : [];
+  });
+}
+
+/** A pass where every phase dropped no frame. */
+export function isSteadyRun(pass: readonly PhaseMetrics[]): boolean {
+  return pass.every((phase) => isSteadyPass(phase.metrics));
+}
+
+/** The error of a step whose passes made the grid do no work: it measured an idle grid. */
+export function idleStepError(passes: readonly (readonly PhaseMetrics[])[]): string | null {
+  const work = passes.flatMap((pass) => pass.map((phase) => phase.metrics.gridWork ?? 1));
+  return work.length > 0 && work.every((count) => count === 0) ? "the step made the grid do no work" : null;
 }
 
 /** Every step of every picked kind and row count, in run order: row count, then kind. */
@@ -61,12 +88,12 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
   const failedStages = new Map<string, string>();
   for (const [index, task] of tasks.entries()) {
     if (signal.aborted) break;
-    const entry = (outcome: StepOutcome): ResultEntry => ({
+    const entry = (outcome: StepOutcome, phase = ""): ResultEntry => ({
       kind: task.kind,
       rows: task.rows,
-      key: resultKey(task, task.step.id),
+      key: resultKey(task, task.step.id, phase),
       stepId: task.step.id,
-      stepName: task.step.name,
+      stepName: phase ? `${task.step.name}: ${phase}` : task.step.name,
       outcome,
     });
     const mountError = failedStages.get(stageKey(task));
@@ -75,7 +102,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       results.push(entry(early));
       continue;
     }
-    deps.onProgress({ task, index, total: tasks.length, last: results.findLast((result) => result.outcome.status === "done") ?? null });
+    deps.onProgress({ task, index, total: tasks.length, last: results.findLast((result) => result.outcome.status === "done") ?? null, results: results.slice() });
     try {
       if (!driver || mounted !== stageKey(task)) {
         driver = null;
@@ -96,19 +123,21 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
         continue;
       }
       const active = driver;
-      const passes: StepMetrics[] = [];
+      const passes: PhaseMetrics[][] = [];
       // A dropped frame doubles the slowest frame, so a pass with one runs again and the lowest slowest frame counts.
-      while (!signal.aborted && passes.length < MAX_PASSES && !passes.some(isSteadyPass)) {
+      while (!signal.aborted && passes.length < MAX_PASSES && !passes.some(isSteadyRun)) {
         active.reset();
         await pause(signal, SETTLE_FRAMES);
         try {
-          passes.push(await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal, deps.onLive));
+          passes.push(await measureStep((tools) => task.step.run({ ...tools, driver: active, signal }), signal, deps.onLive, () => active.gridWork()));
         } finally {
           active.reset();
         }
       }
-      const metrics = bestOfPasses(passes);
-      if (metrics && !signal.aborted) results.push(entry({ status: "done", metrics }));
+      if (signal.aborted) continue;
+      const idle = task.step.readsOnly ? null : idleStepError(passes);
+      if (idle) results.push(entry({ status: "error", message: idle }));
+      else for (const phase of bestPhases(passes)) results.push(entry({ status: "done", metrics: phase.metrics }, phase.name));
     } catch (error) {
       if (!signal.aborted) results.push(entry({ status: "error", message: error instanceof Error ? error.message : String(error) }));
     }

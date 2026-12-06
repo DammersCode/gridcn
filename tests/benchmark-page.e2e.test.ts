@@ -36,7 +36,7 @@ function watchOutsideStage() {
 }
 
 async function pickOnly(page: Page, kind: string) {
-  for (const box of await page.getByRole("group", { name: "Table kinds" }).getByRole("checkbox").all()) {
+  for (const box of await page.getByRole("group", { name: "Step groups" }).getByRole("checkbox").all()) {
     const label = (await box.locator("xpath=..").textContent()) ?? "";
     const checked = (await box.getAttribute("aria-checked")) === "true";
     if (label.startsWith(kind) !== checked) await box.click();
@@ -62,7 +62,7 @@ describe.skipIf(!url)("benchmark page", () => {
     const started = Date.now();
     await page.getByRole("button", { name: "Run benchmark" }).click();
     // The settings hide during the run; Stop and Copy markdown stay.
-    await expect.poll(() => page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(false);
+    await expect.poll(() => page.getByRole("group", { name: "Step groups" }).isVisible()).toBe(false);
     expect(await page.getByRole("button", { name: "Copy markdown" }).isVisible()).toBe(true);
     await expect.poll(() => page.getByText(/· Now: \d+ fps, [\d.]+ ms slowest frame/).count(), { timeout: 30_000 }).toBe(1);
     await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 240_000 }).toBe(1);
@@ -85,11 +85,11 @@ describe.skipIf(!url)("benchmark page", () => {
         return window.scrollY > 0 && box !== undefined && box.top >= 0 && (box.top < 100 || box.bottom <= window.innerHeight);
       });
     await expect.poll(inView).toBe(true);
-    expect(await page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(true);
+    expect(await page.getByRole("group", { name: "Step groups" }).isVisible()).toBe(true);
     const rows = page.locator("#benchmark-results tbody tr");
-    await expect.poll(() => rows.count()).toBe(5);
+    await expect.poll(() => rows.count()).toBe(6);
     const fps = await page.locator("#benchmark-results tbody tr td:nth-child(3)").allTextContents();
-    expect(fps.filter((text) => Number(text) > 0)).toHaveLength(4);
+    expect(fps.filter((text) => Number(text) > 0)).toHaveLength(5);
 
     const first = await rows.nth(1).textContent();
     const second = await rows.nth(2).textContent();
@@ -100,12 +100,38 @@ describe.skipIf(!url)("benchmark page", () => {
     await page.close();
   }, 240_000);
 
+  it("runs the key and typing steps headless, also when Copy markdown is clicked during typing", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url as string);
+    await pickOnly(page, "Keys and typing");
+    await page.getByText(/Hz display/).waitFor();
+    await page.getByRole("button", { name: "Run benchmark" }).click();
+    await page.getByText(/^Type into cells ·/).waitFor({ timeout: 60_000 });
+    await page.getByRole("button", { name: /^(Copy markdown|Copied|Copy failed)$/ }).click();
+    await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 240_000 }).toBe(1);
+    const rows = page.locator("#benchmark-results tbody tr");
+    // The group header, three phase rows of the held keys, typing, and click to edit.
+    await expect.poll(() => rows.count()).toBe(6);
+    expect(await page.locator("#benchmark-results tbody").textContent()).not.toMatch(/error/);
+    await page.close();
+  }, 300_000);
+
   it("stops a run from the toast", async () => {
     const page = await browser.newPage();
     await page.goto(url as string);
     await page.getByRole("button", { name: "Run benchmark" }).click();
     await page.getByRole("button", { name: "Stop" }).last().click();
     await expect.poll(() => page.getByText(/^Benchmark stopped/).count(), { timeout: 10_000 }).toBe(1);
+    await page.close();
+  }, 60_000);
+
+  it("stops a run from the Stop button at the top of the page", async () => {
+    const page = await browser.newPage();
+    await page.goto(url as string);
+    await page.getByRole("button", { name: "Run benchmark" }).click();
+    await page.locator("main").getByRole("button", { name: "Stop" }).click();
+    await expect.poll(() => page.getByText(/^Benchmark stopped/).count(), { timeout: 10_000 }).toBe(1);
+    await expect.poll(() => page.getByRole("button", { name: "Run benchmark" }).count()).toBe(1);
     await page.close();
   }, 60_000);
 });
