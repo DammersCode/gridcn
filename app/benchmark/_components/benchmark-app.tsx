@@ -140,7 +140,7 @@ export function BenchmarkApp(): ReactNode {
             A jank is a frame over 50 ms. Update is the slowest time from a call or an input event, such as a sort or a key, to its paint. Its color follows the INP bands:
             green up to 200 ms, red over 500 ms.
           </li>
-          <li>Grid work counts the store writes, scroll events, and mounts of a step. A step without grid work fails. Heap is the rounded JavaScript heap in Chromium.</li>
+          <li>Grid work counts the store writes, scroll events, and mounts of a step. A step without grid work fails.</li>
           <li>Copy markdown during a run copies the steps finished so far, marked as a run in progress.</li>
           <li>The progress toast shows the fps and the slowest frame of the running step. It updates every {LIVE_INTERVAL_MS} ms from a timer, not from a frame callback, so it adds little work to a sampled step.</li>
         </ul>

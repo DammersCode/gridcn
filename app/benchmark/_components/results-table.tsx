@@ -6,7 +6,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { benchStore } from "../_lib/bench-store";
-import { formatHeap, formatMs, fpsTone, hasStall, percentChange, totalsOf, updateTone, worseText, type FpsTone } from "../_lib/frame-stats";
+import { formatMs, fpsTone, hasStall, percentChange, totalsOf, updateTone, worseText, type FpsTone } from "../_lib/frame-stats";
 import { outcomeText } from "../_lib/report";
 import { RESULTS_ID, startRun } from "../_lib/run-control";
 import type { ResultEntry } from "../_lib/runner";
@@ -68,7 +68,6 @@ export function ResultsTable(): ReactNode {
               <th title="Frames over 50 ms">Janks</th>
               <th title="The slowest update from the call or the input event to its paint">Update</th>
               <th title="Grid store writes, scroll events, and mounts during the step">Grid work</th>
-              <th title="The JS heap at the end of the phase, rounded by the browser; Chromium only">Heap</th>
               <th title="FPS change against the run before">vs last run</th>
               <th>
                 <span className="sr-only">Rerun</span>
@@ -81,7 +80,7 @@ export function ResultsTable(): ReactNode {
             return (
               <tbody key={kind.id}>
                 <tr className="border-b bg-muted/50">
-                  <th colSpan={11} className="px-2 py-1 text-left font-medium">
+                  <th colSpan={10} className="px-2 py-1 text-left font-medium">
                     {kind.label}
                   </th>
                 </tr>
@@ -105,13 +104,12 @@ export function ResultsTable(): ReactNode {
                           </td>
                           <td className={metrics.maxUpdateMs === null ? undefined : TONE_CLASS[updateTone(metrics.maxUpdateMs)]}>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
                           <td>{metrics.gridWork ?? "-"}</td>
-                          <td>{formatHeap(metrics.heapMb)}</td>
                           <td>
                             <Change value={percentChange(metrics.fps, previous[entry.key]?.fps)} />
                           </td>
                         </>
                       ) : (
-                        <td colSpan={8} className="text-left text-muted-foreground">
+                        <td colSpan={7} className="text-left text-muted-foreground">
                           {outcomeText(entry.outcome)}
                         </td>
                       )}
@@ -146,7 +144,7 @@ export function ResultsTable(): ReactNode {
                 <td className={totals.worstJanks > 0 ? TONE_CLASS.bad : undefined}>
                   <WithWorst best={String(totals.janks)} worst={String(totals.worstJanks)} />
                 </td>
-                <td colSpan={5} />
+                <td colSpan={4} />
               </tr>
             </tfoot>
           )}

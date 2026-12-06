@@ -23,7 +23,7 @@ export const KINDS: readonly KindInfo[] = [
   { id: "live", label: "Live updates", maxRows: 1_000_000 },
   { id: "data", label: "Data and row changes", maxRows: 1_000_000 },
   { id: "input", label: "Keys and typing", maxRows: 1_000_000 },
-  { id: "mount", label: "Mount and memory", maxRows: 1_000_000 },
+  { id: "mount", label: "Mount", maxRows: 1_000_000 },
   { id: "journey", label: "Journeys", maxRows: 1_000_000 },
 ];
 
@@ -43,6 +43,7 @@ export async function warmUp({ driver, signal }: Pick<StepCtx, "driver" | "signa
     () => driver.sort?.([{ columnId: "score", direction: "desc" }]),
     () => driver.sort?.([]),
     () => driver.filter?.([{ columnId: "name", operator: "contains", value: "o" }]),
+    () => driver.filter?.([{ columnId: "role", operator: "equals", value: "Manager" }]),
     () => driver.filter?.([]),
     () => driver.search?.("o"),
     () => driver.search?.(""),

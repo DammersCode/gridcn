@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GridDriver } from "../app/benchmark/_lib/driver";
-import { bestOfPasses, formatHeap, fpsTone, hasStall, isSteadyPass, percentChange, percentile, summarizeFrames, totalsOf, updateTone, worseText, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
+import { bestOfPasses, fpsTone, hasStall, isSteadyPass, percentChange, percentile, summarizeFrames, totalsOf, updateTone, worseText, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
 import { totalsText } from "../app/benchmark/_lib/run-control";
 import { browserName } from "../app/benchmark/_lib/environment";
 import { resultsToMarkdown } from "../app/benchmark/_lib/report";
@@ -146,9 +146,9 @@ describe("benchmark plan", () => {
       { kind: "flat", rows: 10_000, key: "b", stepId: "flat-multi-sort", stepName: "Multi-column sort", outcome: { status: "unsupported", missing: ["multiSort"] } },
     ];
     const markdown = resultsToMarkdown(results, { mode: "development", isDev: true, commit: null, userAgent: "test", browser: "Chrome 142", devicePixelRatio: 2, refreshHz: 120, hasHeapApi: false, deviceMemoryGb: null, hardwareConcurrency: 8 });
-    expect(markdown).toContain("| Wheel scroll | 10,000 | 33 | 60 ms | 60 ms | 1 | 60 ms | 60 ms | 1 | 1 | - | - | - |");
+    expect(markdown).toContain("| Wheel scroll | 10,000 | 33 | 60 ms | 60 ms | 1 | 60 ms | 60 ms | 1 | 1 | - | - |");
     expect(markdown).toContain("not supported (multiSort)");
-    expect(markdown).toContain("| **Total** | | 33 | 60 ms | 60 ms | | | | 1 | 1 | | | |");
+    expect(markdown).toContain("| **Total** | | 33 | 60 ms | 60 ms | | | | 1 | 1 | | |");
     expect(markdown).toContain("Development build: not comparable.");
     expect(markdown).toContain("_development build, Chrome 142, 8 cores, 2x pixel ratio, 120 Hz display_");
   });
@@ -203,10 +203,8 @@ describe("new steps", () => {
     expect(idleStepError([[phase("a", [16], null)]])).toBeNull();
   });
 
-  it("colors an update by the INP bands and reads a heap size as approximate", () => {
+  it("colors an update by the INP bands", () => {
     expect([updateTone(200), updateTone(201), updateTone(500), updateTone(501)]).toEqual(["good", "warn", "warn", "bad"]);
-    expect(formatHeap(123.4)).toBe("~123 MB");
-    expect(formatHeap(null)).toBe("-");
   });
 
   it("sends held keys by the clock, so a faster display sends no more keys", () => {

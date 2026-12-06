@@ -24,8 +24,6 @@ export type StepMetrics = {
   longTaskMs: number;
   /** The slowest update from the call to its paint, or `null` for a step that only scrolls. */
   maxUpdateMs: number | null;
-  /** The JS heap in MB at the point the step recorded it, or `null`; see `readHeapMb`. */
-  heapMb: number | null;
   /** Grid store writes, scroll events, and mounts during the step, the proof that it made the grid work; `null` when not counted. */
   gridWork: number | null;
 };
@@ -74,7 +72,6 @@ export function summarizeFrames(frameTimes: readonly number[], updateTimes: read
     worstJanks: frameTimes.filter((ms) => ms > LONG_FRAME_MS).length,
     longTaskMs,
     maxUpdateMs: updateTimes.length > 0 ? maxOf(updateTimes) : null,
-    heapMb: null,
     gridWork: null,
   };
 }
@@ -149,11 +146,6 @@ export function updateTone(ms: number): FpsTone {
 export function percentChange(current: number, previous: number | undefined): number | null {
   if (previous === undefined || previous <= 0) return null;
   return ((current - previous) / previous) * 100;
-}
-
-/** A heap size the browser rounds, so it reads as approximate; "-" without one. */
-export function formatHeap(mb: number | null): string {
-  return mb === null ? "-" : `~${mb.toFixed(0)} MB`;
 }
 
 /** The worst figure of all passes when it reads differently from the reported pass, else `null`. */

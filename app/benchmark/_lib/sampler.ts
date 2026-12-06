@@ -25,23 +25,16 @@ export type Measure = (update: () => void | Promise<void>) => Promise<void>;
 /** Starts a new result row: the frames and updates from here on count for the phase `name`. */
 export type StartPhase = (name: string) => void;
 
-/** What a step gets besides the driver: `measure` times one update, `phase` starts a result row, `recordHeap` keeps the heap size for the row. */
-export type StepTools = { measure: Measure; phase: StartPhase; recordHeap: () => void };
+/** What a step gets besides the driver: `measure` times one update, `phase` starts a result row. */
+export type StepTools = { measure: Measure; phase: StartPhase };
 
 /** The metrics of one result row; a step without phases has one, named "". */
 export type PhaseMetrics = { name: string; metrics: StepMetrics };
 
-type Segment = { name: string; frameTimes: number[]; updateTimes: number[]; longTaskMs: number; heapMb: number | null; writesAtStart: number; writes: number | null };
-
-/** Chromium's `performance.memory`, in MB; `null` elsewhere. Chrome rounds it and refreshes it rarely unless it runs with `--enable-precise-memory-info`. */
-export function readHeapMb(): number | null {
-  const memory: unknown = Reflect.get(performance, "memory");
-  const used: unknown = typeof memory === "object" && memory !== null ? Reflect.get(memory, "usedJSHeapSize") : undefined;
-  return typeof used === "number" ? used / 2 ** 20 : null;
-}
+type Segment = { name: string; frameTimes: number[]; updateTimes: number[]; longTaskMs: number; writesAtStart: number; writes: number | null };
 
 function summarize(segment: Segment): StepMetrics {
-  return { ...summarizeFrames(segment.frameTimes, segment.updateTimes, segment.longTaskMs), heapMb: segment.heapMb, gridWork: segment.writes };
+  return { ...summarizeFrames(segment.frameTimes, segment.updateTimes, segment.longTaskMs), gridWork: segment.writes };
 }
 
 /** How often `measureStep` reports the running step, from a timer task outside the sampled frame callbacks. */
@@ -49,13 +42,13 @@ export const LIVE_INTERVAL_MS = 500;
 
 /**
  * Samples every frame gap with requestAnimationFrame while `run` drives the grid, and long tasks where the browser reports them.
- * Each `phase` call starts a new result row; the frames before the first named phase are setup and drop.
+ * Each `phase` call starts a new result row. The frames before the first named phase are setup and drop, so `phase("")` drops the setup of a step with one row.
  * `onLive` gets the metrics so far of the running phase every {@link LIVE_INTERVAL_MS} and once at the end.
  * `countWork` reads a running count of grid work, so each row shows the work of its phase.
  */
 export async function measureStep(run: (tools: StepTools) => Promise<void>, signal: AbortSignal, onLive?: (metrics: StepMetrics) => void, countWork?: () => number): Promise<PhaseMetrics[]> {
   const segments: Segment[] = [];
-  const open = (name: string): Segment => ({ name, frameTimes: [], updateTimes: [], longTaskMs: 0, heapMb: null, writesAtStart: countWork?.() ?? 0, writes: null });
+  const open = (name: string): Segment => ({ name, frameTimes: [], updateTimes: [], longTaskMs: 0, writesAtStart: countWork?.() ?? 0, writes: null });
   const close = (segment: Segment): Segment => ({ ...segment, writes: countWork ? countWork() - segment.writesAtStart : null });
   let current = open("");
   let sampling = true;
@@ -88,13 +81,10 @@ export async function measureStep(run: (tools: StepTools) => Promise<void>, sign
     if (current.name !== "") segments.push(close(current));
     current = open(name);
   };
-  const recordHeap = () => {
-    current.heapMb = readHeapMb();
-  };
 
   const live = onLive && setInterval(() => onLive(summarize(current)), LIVE_INTERVAL_MS);
   try {
-    await run({ measure, phase, recordHeap });
+    await run({ measure, phase });
     await pause(signal, 2);
   } finally {
     sampling = false;

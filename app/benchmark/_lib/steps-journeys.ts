@@ -36,7 +36,7 @@ export const JOURNEY_STEPS: readonly BenchmarkStep[] = [
         await stop();
       }
       ctx.phase("feed with re-sort");
-      await feed(ctx, 2000, "frame", 120);
+      await feed(ctx, 2000, "frame");
     },
   },
   {
@@ -49,24 +49,14 @@ export const JOURNEY_STEPS: readonly BenchmarkStep[] = [
       ctx.phase("type 10 cells");
       await focusFirstCell(ctx);
       for (let i = 0; i < 10 && !signal.aborted; i++) await typeIntoCell(ctx, `Edit ${i}`);
-      ctx.phase("edit and Tab to the next cell");
-      for (let row = 10; row < 15 && !signal.aborted; row++) {
-        driver.clickCell?.(row, "name");
-        await pause(signal, 1);
-        for (let cell = 0; cell < 2 && !signal.aborted; cell++) {
-          await measure(() => driver.pressKey?.({ key: "Enter" }));
-          await measure(() => driver.typeText?.("7"));
-          await measure(() => driver.pressKey?.({ key: "Tab" }));
-        }
-      }
       ctx.phase("paste 50 by 4 cells");
       driver.clickCell?.(0, "name");
       await pause(signal, 2);
       for (let i = 0; i < 3 && !signal.aborted; i++) await measure(() => driver.paste?.(pasteBlock(50)));
-      ctx.phase("undo 20 edits");
-      for (let i = 0; i < 20 && !signal.aborted; i++) await measure(() => driver.undo?.());
-      ctx.phase("redo 20 edits");
-      for (let i = 0; i < 20 && !signal.aborted; i++) await measure(() => driver.redo?.());
+      ctx.phase("undo 13 edits");
+      for (let i = 0; i < 13 && !signal.aborted; i++) await measure(() => driver.undo?.());
+      ctx.phase("redo 13 edits");
+      for (let i = 0; i < 13 && !signal.aborted; i++) await measure(() => driver.redo?.());
       ctx.phase("scroll after the edits");
       await wheel(120, 1500)(ctx);
     },

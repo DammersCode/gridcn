@@ -1,5 +1,5 @@
 import { DEV_MODE_WARNING, type BenchmarkEnvironment } from "./environment";
-import { formatHeap, formatMs, totalsOf, type StepMetrics } from "./frame-stats";
+import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
 import type { ResultEntry, StepOutcome } from "./runner";
 
 export const MACHINE_NOTE = "The numbers depend on your machine, your browser, and what else runs on it. Compare runs on the same machine only.";
@@ -29,7 +29,6 @@ function metricCells(metrics: StepMetrics): string[] {
     String(metrics.worstJanks),
     metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs),
     metrics.gridWork === null ? "-" : String(metrics.gridWork),
-    formatHeap(metrics.heapMb),
   ];
 }
 
@@ -44,16 +43,16 @@ export function resultsToMarkdown(results: readonly ResultEntry[], env: Benchmar
   if (progress && results.length === 0) return `_Run in progress: 0 of ${progress.total} steps finished, nothing to copy yet._`;
   const lines = [
     ...(progress ? [`_Run in progress: ${progress.done} of ${progress.total} steps finished._`, ""] : []),
-    "| Step | Rows | FPS | Slowest frame | Worst frame | Passes | P99 frame | Worst P99 | Janks | Worst janks | Update | Grid work | Heap |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Step | Rows | FPS | Slowest frame | Worst frame | Passes | P99 frame | Worst P99 | Janks | Worst janks | Update | Grid work |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const entry of results) {
     const head = [entry.stepName, entry.rows.toLocaleString("en-US")];
-    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", "", "", "", "", "", "", ""];
+    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", "", "", "", "", "", ""];
     lines.push(`| ${[...head, ...cells].join(" | ")} |`);
   }
   const totals = totalsOf(results.flatMap((entry) => (entry.outcome.status === "done" ? [entry.outcome.metrics] : [])));
-  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | ${formatMs(totals.worstFrameMs)} | | | | ${totals.janks} | ${totals.worstJanks} | | | |`);
+  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | ${formatMs(totals.worstFrameMs)} | | | | ${totals.janks} | ${totals.worstJanks} | | |`);
   lines.push("");
   if (env?.isDev) lines.push(`> **Development build: not comparable.** ${DEV_MODE_WARNING}`, "");
   const machine = env
