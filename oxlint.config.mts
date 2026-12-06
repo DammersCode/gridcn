@@ -4,6 +4,7 @@ import { defineConfig } from "oxlint";
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
+  // Shipped source keeps disable comments for rules consumers run in ESLint (exhaustive-deps, no-namespace).
   options: { ...cloudflare.options, reportUnusedDisableDirectives: "off" },
   // @shadcn/lint: agent-first Tailwind design-system rules (theme from components.json -> app/global.css).
   "jsPlugins": ["@shadcn/lint", "./scripts/oxlint-plugin-gridcn.mjs"],
