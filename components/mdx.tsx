@@ -14,6 +14,7 @@ import { ManualInstall } from '@/components/manual-install';
 import { KeymapTable } from '@/components/keymap-table';
 import { ParityCell, ParityLegend } from '@/components/parity-cell';
 import { SkillInstall } from '@/components/skill-install';
+import { BenchmarkButton } from '@/components/benchmark-button';
 
 
 export function getMDXComponents(components?: MDXComponents) {
@@ -31,6 +32,7 @@ export function getMDXComponents(components?: MDXComponents) {
     ManualInstall,
     KeymapTable,
     SkillInstall,
+    BenchmarkButton,
     ParityCell,
     ParityLegend,
     Step,
