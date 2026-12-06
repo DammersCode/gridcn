@@ -21,8 +21,8 @@ export const needleOf = (text: string, matchCase: boolean): string => (matchCase
 
 export const sameIds = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
-/** A plain client view: not grouped, pivoted, or a tree, so the view is a function of the inputs alone. */
-const isPlainView = (s: ViewInputs): boolean => s.groupLayout === null && s.groupBy.length === 0 && !treeViewActive(s);
+/** A plain client view: not server-filtered or server-sorted, grouped, pivoted, or a tree, so the view is a function of the inputs alone. */
+const isPlainView = (s: ViewInputs): boolean => s.filterMode !== "server" && s.sortMode !== "server" && s.groupLayout === null && s.groupBy.length === 0 && !treeViewActive(s);
 
 /** A plain client view of `s` that no pending, deferred, or stale row has left out of place. */
 export function isSettledPlainView(s: ViewInputs & Pick<DataGridStoreState, "viewStale" | "dataWrite">): boolean {
