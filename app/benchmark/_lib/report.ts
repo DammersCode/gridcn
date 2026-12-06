@@ -21,6 +21,8 @@ function metricCells(metrics: StepMetrics): string[] {
   return [
     metrics.fps.toFixed(0),
     formatMs(metrics.maxFrameMs),
+    formatMs(metrics.worstFrameMs),
+    String(metrics.passes),
     formatMs(metrics.p99FrameMs),
     String(metrics.janks),
     metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs),
@@ -29,14 +31,14 @@ function metricCells(metrics: StepMetrics): string[] {
 
 /** The results as a markdown table with a totals row, the environment line, and the warnings. */
 export function resultsToMarkdown(results: readonly ResultEntry[], env: BenchmarkEnvironment | null): string {
-  const lines = ["| Step | Rows | FPS | Slowest frame | P99 frame | Janks | Update |", "| --- | --- | --- | --- | --- | --- | --- |"];
+  const lines = ["| Step | Rows | FPS | Slowest frame | Worst frame | Passes | P99 frame | Janks | Update |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"];
   for (const entry of results) {
     const head = [entry.stepName, entry.rows.toLocaleString("en-US")];
-    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", ""];
+    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", "", "", ""];
     lines.push(`| ${[...head, ...cells].join(" | ")} |`);
   }
   const totals = totalsOf(results.flatMap((entry) => (entry.outcome.status === "done" ? [entry.outcome.metrics] : [])));
-  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | | ${totals.janks} | |`);
+  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | | | | ${totals.janks} | |`);
   lines.push("");
   if (env?.isDev) lines.push(`> **Development build: not comparable.** ${DEV_MODE_WARNING}`, "");
   const machine = env

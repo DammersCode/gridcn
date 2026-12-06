@@ -1,5 +1,5 @@
 import { missingCapabilities, type BenchmarkKind, type Capability, type GridDriver } from "./driver";
-import type { StepMetrics } from "./frame-stats";
+import { bestOfPasses, isSteadyPass, MAX_PASSES, type StepMetrics } from "./frame-stats";
 import { measureStep, pause } from "./sampler";
 import { KINDS, SETTLE_FRAMES, stepsOfKind, warmUp, type BenchmarkStep, type RowCount } from "./steps";
 
@@ -96,14 +96,19 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
         continue;
       }
       const active = driver;
-      active.reset();
-      await pause(signal, SETTLE_FRAMES);
-      try {
-        const metrics = await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal, deps.onLive);
-        if (!signal.aborted) results.push(entry({ status: "done", metrics }));
-      } finally {
+      const passes: StepMetrics[] = [];
+      // A dropped frame doubles the slowest frame, so a pass with one runs again and the lowest slowest frame counts.
+      while (!signal.aborted && passes.length < MAX_PASSES && !passes.some(isSteadyPass)) {
         active.reset();
+        await pause(signal, SETTLE_FRAMES);
+        try {
+          passes.push(await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal, deps.onLive));
+        } finally {
+          active.reset();
+        }
       }
+      const metrics = bestOfPasses(passes);
+      if (metrics && !signal.aborted) results.push(entry({ status: "done", metrics }));
     } catch (error) {
       if (!signal.aborted) results.push(entry({ status: "error", message: error instanceof Error ? error.message : String(error) }));
     }

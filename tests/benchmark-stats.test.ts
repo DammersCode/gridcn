@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fpsTone, percentChange, percentile, summarizeFrames, totalsOf, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
+import { bestOfPasses, fpsTone, isSteadyPass, percentChange, percentile, summarizeFrames, totalsOf, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
 import { browserName } from "../app/benchmark/_lib/environment";
 import { resultsToMarkdown } from "../app/benchmark/_lib/report";
 import { planTasks, precheck, runTasks, type ResultEntry } from "../app/benchmark/_lib/runner";
@@ -26,6 +26,28 @@ describe("frame stats", () => {
     expect(metrics.longTaskMs).toBe(70);
     expect(metrics.maxUpdateMs).toBe(30);
     expect(summarizeFrames([16], [], 0).maxUpdateMs).toBeNull();
+  });
+
+  it("calls a pass steady when no frame reaches 1.5 times the median frame", () => {
+    const vsync = 1000 / 60;
+    expect(isSteadyPass(summarizeFrames([vsync, vsync, vsync + 0.4], [], 0))).toBe(true);
+    expect(isSteadyPass(summarizeFrames([vsync, vsync, 2 * vsync], [], 0))).toBe(false);
+    // Every frame dropped alike is the steady speed of a slow step, not a one-off.
+    expect(isSteadyPass(summarizeFrames([2 * vsync, 2 * vsync, 2 * vsync], [], 0))).toBe(true);
+    expect(isSteadyPass(summarizeFrames([], [], 0))).toBe(true);
+  });
+
+  it("reports the pass with the lowest slowest frame and keeps the worst frame of all passes", () => {
+    const dropped = summarizeFrames([16, 16, 33, 16], [], 0);
+    const clean = summarizeFrames([16, 17, 16, 16], [], 0);
+    const best = bestOfPasses([dropped, clean]);
+    expect(best?.maxFrameMs).toBe(17);
+    expect(best?.fps).toBe(clean.fps);
+    expect(best?.worstFrameMs).toBe(33);
+    expect(best?.passes).toBe(2);
+    // A stall in every pass stays in the result.
+    expect(bestOfPasses([summarizeFrames([16, 80], [], 0), summarizeFrames([16, 70], [], 0)])?.maxFrameMs).toBe(70);
+    expect(bestOfPasses([])).toBeNull();
   });
 
   it("counts a frame as a jank only above the limit", () => {
@@ -102,9 +124,9 @@ describe("benchmark plan", () => {
       { kind: "flat", rows: 10_000, key: "b", stepId: "flat-multi-sort", stepName: "Multi-column sort", outcome: { status: "unsupported", missing: ["multiSort"] } },
     ];
     const markdown = resultsToMarkdown(results, { mode: "development", isDev: true, commit: null, userAgent: "test", browser: "Chrome 142", devicePixelRatio: 2, refreshHz: 120, hasHeapApi: false, deviceMemoryGb: null, hardwareConcurrency: 8 });
-    expect(markdown).toContain("| Wheel scroll | 10,000 | 33 | 60 ms | 60 ms | 1 | - |");
+    expect(markdown).toContain("| Wheel scroll | 10,000 | 33 | 60 ms | 60 ms | 1 | 60 ms | 1 | - |");
     expect(markdown).toContain("not supported (multiSort)");
-    expect(markdown).toContain("| **Total** | | 33 | 60 ms | | 1 | |");
+    expect(markdown).toContain("| **Total** | | 33 | 60 ms | | | | 1 | |");
     expect(markdown).toContain("Development build: not comparable.");
     expect(markdown).toContain("_development build, Chrome 142, 8 cores, 2x pixel ratio, 120 Hz display_");
   });

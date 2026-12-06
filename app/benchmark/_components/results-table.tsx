@@ -52,7 +52,7 @@ export function ResultsTable(): ReactNode {
               <th className="text-left">Step</th>
               <th>Rows</th>
               <th>FPS</th>
-              <th title="The slowest frame">Slowest frame</th>
+              <th title="The slowest frame of the best pass, and the worst frame of all passes when it is slower">Slowest frame</th>
               <th title="99 percent of the frames were at least this fast">P99 frame</th>
               <th title="Frames over 50 ms">Janks</th>
               <th title="The slowest update from the call to its paint">Update</th>
@@ -81,7 +81,10 @@ export function ResultsTable(): ReactNode {
                       {metrics ? (
                         <>
                           <td className={cn("font-medium", TONE_CLASS[fpsTone(metrics.fps)])}>{metrics.fps.toFixed(0)}</td>
-                          <td>{formatMs(metrics.maxFrameMs)}</td>
+                          <td>
+                            {formatMs(metrics.maxFrameMs)}
+                            {metrics.worstFrameMs > metrics.maxFrameMs && <span className="block text-muted-foreground">{`worst ${formatMs(metrics.worstFrameMs)}`}</span>}
+                          </td>
                           <td>{formatMs(metrics.p99FrameMs)}</td>
                           <td>{metrics.janks}</td>
                           <td>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>

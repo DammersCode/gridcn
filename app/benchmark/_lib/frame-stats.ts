@@ -5,8 +5,13 @@ export type StepMetrics = {
   durationMs: number;
   frames: number;
   fps: number;
-  /** The slowest frame. */
+  /** The slowest frame of the reported pass: the pass with the lowest slowest frame, see {@link bestOfPasses}. */
   maxFrameMs: number;
+  /** The slowest frame of every pass of the step, so a one-off stall stays visible. */
+  worstFrameMs: number;
+  /** The passes the step ran, from 1 to {@link MAX_PASSES}. */
+  passes: number;
+  medianFrameMs: number;
   /** 99 percent of the frames were at least this fast. */
   p99FrameMs: number;
   /** Frames over {@link LONG_FRAME_MS}. */
@@ -48,11 +53,36 @@ export function summarizeFrames(frameTimes: readonly number[], updateTimes: read
     frames: frameTimes.length,
     fps: durationMs > 0 ? (frameTimes.length * 1000) / durationMs : 0,
     maxFrameMs: maxOf(frameTimes),
+    worstFrameMs: maxOf(frameTimes),
+    passes: 1,
+    medianFrameMs: percentile(frameTimes, 0.5),
     p99FrameMs: percentile(frameTimes, 0.99),
     janks: frameTimes.filter((ms) => ms > LONG_FRAME_MS).length,
     longTaskMs,
     maxUpdateMs: updateTimes.length > 0 ? maxOf(updateTimes) : null,
   };
+}
+
+/** The most passes a step runs while each pass has a dropped frame. */
+export const MAX_PASSES = 5;
+
+/** A pass without a frame over 1.5 times its median gap dropped no frame, so another pass cannot lower its slowest frame. */
+export function isSteadyPass(metrics: StepMetrics): boolean {
+  return metrics.frames === 0 || metrics.maxFrameMs < 1.5 * metrics.medianFrameMs;
+}
+
+/**
+ * The pass with the lowest slowest frame, carrying the worst frame and the count of all passes.
+ * A stall that repeats in every pass stays in the result; a one-off stall shows as the worst frame.
+ */
+export function bestOfPasses(passes: readonly StepMetrics[]): StepMetrics | null {
+  let best: StepMetrics | null = null;
+  let worstFrameMs = 0;
+  for (const pass of passes) {
+    if (!best || pass.maxFrameMs < best.maxFrameMs) best = pass;
+    worstFrameMs = Math.max(worstFrameMs, pass.worstFrameMs);
+  }
+  return best && { ...best, worstFrameMs, passes: passes.length };
 }
 
 /** Frame-weighted fps over all steps, the slowest frame of any step, and summed janks; `null` for no steps. */
