@@ -13,7 +13,6 @@ export default defineConfig({
   },
   "rules": {
     "react-hooks/rules-of-hooks": "error",
-    "typescript/no-explicit-any": "warn",
     "unicorn/no-new-array": "off",
     "typescript/no-useless-empty-export": "off",
     // `typeof import("./x")` types a lazy chunk or vitest's importOriginal without a static import.
