@@ -124,16 +124,19 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       }
       const active = driver;
       const passes: PhaseMetrics[][] = [];
-      // A dropped frame doubles the slowest frame, so a pass with one runs again and the lowest slowest frame counts.
-      while (!signal.aborted && passes.length < MAX_PASSES && !passes.some(isSteadyRun)) {
+      const runPass = async (onLive?: RunnerDeps["onLive"]): Promise<PhaseMetrics[]> => {
         active.reset();
         await pause(signal, SETTLE_FRAMES);
         try {
-          passes.push(await measureStep((tools) => task.step.run({ ...tools, driver: active, signal }), signal, deps.onLive, () => active.gridWork()));
+          return await measureStep((tools) => task.step.run({ ...tools, driver: active, signal }), signal, onLive, () => active.gridWork());
         } finally {
           active.reset();
         }
-      }
+      };
+      // The first run of a step pays for JIT and cold caches, so one unmeasured pass goes first.
+      if (!signal.aborted) await runPass();
+      // A dropped frame doubles the slowest frame, so a pass with one runs again and the lowest slowest frame counts.
+      while (!signal.aborted && passes.length < MAX_PASSES && !passes.some(isSteadyRun)) passes.push(await runPass(deps.onLive));
       if (signal.aborted) continue;
       const idle = task.step.readsOnly ? null : idleStepError(passes);
       if (idle) results.push(entry({ status: "error", message: idle }));
