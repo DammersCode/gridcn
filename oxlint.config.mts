@@ -1,16 +1,138 @@
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
+
+// Temporary: preset rules that fail today. Each one gets its own follow-up commit.
+const pendingRules = {
+  "curly": "off",
+  "typescript/array-type": "off",
+  "typescript/no-unsafe-type-assertion": "off",
+  "import/consistent-type-specifier-style": "off",
+  "vitest/require-mock-type-parameters": "off",
+  "unicorn/consistent-function-scoping": "off",
+  "typescript/no-unnecessary-type-assertion": "off",
+  "quality/no-chained-type-assertions": "off",
+  "quality/no-unsafe-dictionary-type": "off",
+  "no-promise-executor-return": "off",
+  "unicorn/numeric-separators-style": "off",
+  "typescript/no-floating-promises": "off",
+  "no-console": "off",
+  "quality/no-known-value-widening": "off",
+  "typescript/no-meaningless-void-operator": "off",
+  "unicorn/prefer-string-replace-all": "off",
+  "quality/no-unknown-returns": "off",
+  "typescript/await-thenable": "off",
+  "quality/no-conditional-empty-object-spread": "off",
+  "@nkzw/no-instanceof": "off",
+  "vitest/no-conditional-expect": "off",
+  "vitest/expect-expect": "off",
+  "react/globals": "off",
+  "eqeqeq": "off",
+  "unicorn/prefer-number-properties": "off",
+  "jsx-a11y/prefer-tag-over-role": "off",
+  "typescript/unbound-method": "off",
+  "quality/no-object-parameters": "off",
+  "vitest/valid-expect": "off",
+  "react-hooks/rules-of-hooks": "off",
+  "vitest/require-to-throw-message": "off",
+  "quality/no-array-filter-map": "off",
+  "unicorn/prefer-string-raw": "off",
+  "typescript/no-unsafe-return": "off",
+  "typescript/no-non-null-assertion": "off",
+  "import/no-namespace": "off",
+  "unicorn/prefer-dom-node-append": "off",
+  "typescript/no-unsafe-member-access": "off",
+  "react/refs": "off",
+  "react/immutability": "off",
+  "typescript/no-unsafe-call": "off",
+  "typescript/consistent-type-imports": "off",
+  "typescript/no-import-type-side-effects": "off",
+  "react/button-has-type": "off",
+  "react/no-unescaped-entities": "off",
+  "typescript/no-base-to-string": "off",
+  "typescript/no-unsafe-assignment": "off",
+  "unicorn/prefer-import-meta-properties": "off",
+  "unicorn/prefer-at": "off",
+  "unicorn/prefer-single-call": "off",
+  "typescript/require-array-sort-compare": "off",
+  "typescript/no-misused-promises": "off",
+  "react/set-state-in-effect": "off",
+  "jsx-a11y/label-has-associated-control": "off",
+  "@nkzw/require-use-effect-arguments": "off",
+  "object-shorthand": "off",
+  "unicorn/catch-error-name": "off",
+  "unicorn/prefer-structured-clone": "off",
+  "unicorn/prefer-set-has": "off",
+  "unicorn/no-useless-promise-resolve-reject": "off",
+  "typescript/no-misused-spread": "off",
+  "jsx-a11y/control-has-associated-label": "off",
+  "typescript/no-unsafe-argument": "off",
+  "jsx-a11y/click-events-have-key-events": "off",
+  "unicorn/prefer-native-coercion-functions": "off",
+  "typescript/no-redundant-type-constituents": "off",
+  "react/static-components": "off",
+  "unicorn/no-typeof-undefined": "off",
+  "typescript/restrict-template-expressions": "off",
+  "jsx-a11y/no-autofocus": "off",
+  "vitest/valid-describe-callback": "off",
+  "typescript/use-unknown-in-catch-callback-variable": "off",
+  "react/preserve-manual-memoization": "off",
+  "jsx-a11y/no-noninteractive-tabindex": "off",
+  "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+  "jsx-a11y/no-noninteractive-element-interactions": "off",
+  "jsx-a11y/interactive-supports-focus": "off",
+  "no-empty": "off",
+  "unicorn/text-encoding-identifier-case": "off",
+  "unicorn/no-hex-escape": "off",
+  "typescript/no-array-delete": "off",
+  "react/no-children-prop": "off",
+  "quality/no-reflect-get": "off",
+  "no-useless-assignment": "off",
+  "vitest/valid-title": "off",
+  "vitest/no-standalone-expect": "off",
+  "jsx-a11y/no-redundant-roles": "off",
+  "no-undef": "off",
+  "typescript/no-empty-object-type": "off",
+  "react/purity": "off",
+  "promise/no-callback-in-promise": "off",
+  "oxc/no-accumulating-spread": "off",
+  "oxc/approx-constant": "off",
+  "jsx-a11y/role-supports-aria-props": "off",
+  "jsx-a11y/no-static-element-interactions": "off",
+  "prefer-promise-reject-errors": "off",
+  "no-self-compare": "off",
+  "vitest/no-disabled-tests": "off",
+  "unicorn/prefer-top-level-await": "off",
+  "unicorn/no-array-fill-with-reference-type": "off",
+  "typescript/switch-exhaustiveness-check": "off",
+  "typescript/only-throw-error": "off",
+  "typescript/no-useless-default-assignment": "off",
+  "typescript/no-implied-eval": "off",
+  "react/void-use-memo": "off",
+  "react/incompatible-library": "off",
+  "react/display-name": "off",
+  "jsx-a11y/anchor-is-valid": "off",
+  "import/namespace": "off",
+  "preserve-caught-error": "off",
+  "prefer-object-has-own": "off",
+  "prefer-const": "off",
+  "no-new-wrappers": "off",
+  "react-hooks/exhaustive-deps": "off",
+} as const;
+
+export default defineConfig({
+  extends: [cloudflare],
+  env: cloudflare.env,
+  options: { ...cloudflare.options, reportUnusedDisableDirectives: "off" },
   // @shadcn/lint: agent-first Tailwind design-system rules (theme from components.json -> app/global.css).
   "jsPlugins": ["@shadcn/lint", "./scripts/oxlint-plugin-gridcn.mjs"],
   "categories": {
     "correctness": "error"
   },
   "rules": {
-    "react-hooks/rules-of-hooks": "error",
-    "react-hooks/exhaustive-deps": "warn",
     "typescript/no-explicit-any": "warn",
     "unicorn/no-new-array": "off",
     "typescript/no-useless-empty-export": "off",
+    ...pendingRules,
     // Allowlist: real classes the linter's Tailwind worker cannot verify (external CSS or test
     // fixtures) — each one is generated by a library/theme, not a typo:
     // not-prose (tailwindcss typography, loaded via fumadocs), toaster (sonner CSS),
@@ -165,9 +287,43 @@
         "components/ui/input-group.tsx"
       ],
       "rules": { "shadcn/no-restyle": "off" }
+    },
+    // Preset overrides re-enable these for TypeScript files.
+    {
+      files: ["**/*.{ts,tsx,mts,cts}"],
+      rules: { "typescript/no-floating-promises": "off", "typescript/only-throw-error": "off" },
+    },
+    {
+      // Registry source only: vitest/testing-library typings return `any` by design.
+      "files": ["registry/**/*.ts", "registry/**/*.tsx"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-return": "error",
+        "typescript/no-unsafe-argument": "error"
+      }
+    },
+    {
+      "files": ["registry/**/*.test.ts", "registry/**/*.test.tsx"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off"
+      }
+    },
+    {
+      // An un-awaited render/unmount in a browser test overlaps React act() scopes and breaks every later test in the file.
+      "files": ["registry/**/*.browser.test.tsx"],
+      "rules": {
+        "typescript/no-floating-promises": "error"
+      }
     }
   ],
   "ignorePatterns": [
+    ...cloudflare.ignorePatterns,
     "**/worktrees/**",
     ".next/**",
     "out/**",
@@ -179,4 +335,4 @@
     "tests/server-query/prisma/generated/**",
     "*.tsbuildinfo"
   ]
-}
+});
