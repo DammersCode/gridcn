@@ -3,7 +3,6 @@ import { defineConfig } from "oxlint";
 
 // Temporary: preset rules that fail today. Each one gets its own follow-up commit.
 const pendingRules = {
-  "typescript/no-misused-promises": "off",
   "no-console": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
@@ -286,6 +285,11 @@ export default defineConfig({
       // Tests await sync helpers between steps; dropping the await changes microtask timing.
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": { "typescript/await-thenable": "off" }
+    },
+    {
+      // Tests pass rejecting async callbacks to void slots to prove the grid isolates them.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "typescript/no-misused-promises": "off" }
     },
     {
       // Registry source only: vitest/testing-library typings return `any` by design.
