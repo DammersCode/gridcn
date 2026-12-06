@@ -7,6 +7,7 @@ import { dataIndexAt } from "./view-rows";
 import { allSync, isDefined } from "../lib/typed";
 import { commitRowBatch } from "./row-inserts";
 import { OK, serverOwnsGroups, skippedBy, touchesUnloadedRow, warnViewIndexIds, type WriteEnv } from "./data-write-core";
+import { gestureRefusal } from "./write-refusal";
 import type { DataGridStoreState, RowActionResult } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -60,7 +61,8 @@ function holdDuplicateCopies(env: WriteEnv, s: DataGridStoreState, run: GateRun,
 
 function duplicateDataRows(env: WriteEnv, dataRowIndexes: number[], onGroupRow: boolean): RowActionResult {
   const s = env.get();
-  if (s.readOnly || s.serverHeld) return skippedBy(env, "duplicateRows", s.readOnly ? "readOnly" : "server-held");
+  const refusal = gestureRefusal(s);
+  if (refusal) return skippedBy(env, "duplicateRows", refusal);
   if (serverOwnsGroups(s)) return skippedBy(env, "duplicateRows", "server-groups");
   if (!s.duplicateRow) {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("no duplicateRow", "duplicateRows is a no-op because no `duplicateRow` prop was provided");
