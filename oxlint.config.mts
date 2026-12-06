@@ -46,7 +46,6 @@ const pendingRules = {
   "promise/no-callback-in-promise": "off",
   "jsx-a11y/role-supports-aria-props": "off",
   "jsx-a11y/no-static-element-interactions": "off",
-  "prefer-promise-reject-errors": "off",
   "no-self-compare": "off",
   "vitest/no-disabled-tests": "off",
   "unicorn/no-array-fill-with-reference-type": "off",

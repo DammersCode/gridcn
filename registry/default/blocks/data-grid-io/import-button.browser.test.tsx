@@ -660,6 +660,7 @@ describe("DataGridImportButton with a rejecting onImport", () => {
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
         <DataGridImportButton
           createRow={(): Row => ({ id: "imported-0", name: "", age: null })}
+          // oxlint-disable-next-line prefer-promise-reject-errors -- the test covers a rejection without an Error
           onImport={() => Promise.reject(undefined)}
         />
         <DataGridRoot className="h-[200px]">

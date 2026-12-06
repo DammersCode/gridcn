@@ -67,6 +67,7 @@ describe("load-failed in every engine of useDataGridServerRows", () => {
   ])("%s turns a rejection without a reason into an Error", async (_label, props) => {
     const onError = vi.fn();
     // A rejection with undefined is what an aborted fetch wrapper or a bare Promise.reject() gives.
+    // oxlint-disable-next-line prefer-promise-reject-errors -- the test covers a rejection without an Error
     const fetchRows = vi.fn(() => Promise.reject(undefined)) as unknown as ReturnType<typeof failingOnce>;
     render(<Grid {...props} fetchRows={fetchRows} onError={onError} />);
     await waitFor(() => expect(onError).toHaveBeenCalled());
