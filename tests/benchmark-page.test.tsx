@@ -1,4 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Profiler, useEffect, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,11 +40,20 @@ async function waitForIdle() {
 }
 
 describe("benchmark page", () => {
+  it("imports no other grid library", () => {
+    const dir = join(process.cwd(), "app/benchmark");
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file));
+    expect(files.length).toBeGreaterThan(10);
+    for (const file of files) expect(readFileSync(join(dir, file), "utf8"), file).not.toMatch(/@mui|react-data-grid|mui-x/);
+  });
+
   it("renders the controls, the dev-build warning, and starts and stops a run", async () => {
     const view = render(<BenchmarkApp />);
     expect(view.getByRole("heading", { name: "gridcn benchmark" })).toBeTruthy();
     await vi.waitFor(() => expect(view.getByText(/dev mode/)).toBeTruthy());
     expect(view.getByText(/depend on your machine/)).toBeTruthy();
+    expect(view.queryByRole("group", { name: "Grids" })).toBeNull();
+    expect(view.container.textContent).not.toMatch(/MUI|react-data-grid/);
 
     fireEvent.click(view.getByRole("button", { name: "Run benchmark" }));
     expect(benchStore.getState().running).toBe(true);
@@ -70,7 +81,7 @@ describe("benchmark page", () => {
       needs: [],
       run: ({ signal, driver }) => animate(signal, 150, () => void (driver.scrollEl.scrollTop += 10)),
     });
-    const tasks: Task[] = ["a", "b", "c", "d"].map((id) => ({ grid: "gridcn", kind: "flat", rows: 10_000, step: step(id) }));
+    const tasks: Task[] = ["a", "b", "c", "d"].map((id) => ({ kind: "flat", rows: 10_000, step: step(id) }));
     commits = 0;
     await act(async () => {
       await startRun(tasks);

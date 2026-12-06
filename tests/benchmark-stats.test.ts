@@ -74,17 +74,16 @@ describe("benchmark plan", () => {
     expect(new Set(STEPS.map((step) => step.id)).size).toBe(STEPS.length);
   });
 
-  it("marks a table kind the grid lacks as unsupported and a row count over the cap as skipped", () => {
-    const tasks = planTasks({ grids: ["gridcn", "mui-x"], kinds: ["tree"], rowCounts: [10_000, 500_000] });
-    const outcomes = tasks.map((task) => [task.grid, task.rows, precheck(task)?.status ?? "run"] as const);
-    expect(outcomes).toContainEqual(["gridcn", 10_000, "run"]);
-    expect(outcomes).toContainEqual(["mui-x", 10_000, "unsupported"]);
-    expect(outcomes).toContainEqual(["gridcn", 500_000, "skipped"]);
+  it("marks a row count over the kind's cap as skipped", () => {
+    const tasks = planTasks({ kinds: ["tree"], rowCounts: [10_000, 500_000] });
+    const outcomes = tasks.map((task) => [task.rows, precheck(task)?.status ?? "run"] as const);
+    expect(outcomes).toContainEqual([10_000, "run"]);
+    expect(outcomes).toContainEqual([500_000, "skipped"]);
   });
 
   it("writes no row for a step that a stop interrupts while its grid mounts", async () => {
     const controller = new AbortController();
-    const tasks = planTasks({ grids: ["gridcn"], kinds: ["flat"], rowCounts: [10_000] }).slice(0, 2);
+    const tasks = planTasks({ kinds: ["flat"], rowCounts: [10_000] }).slice(0, 2);
     const results = await runTasks(tasks, {
       signal: controller.signal,
       onProgress: () => {},
@@ -99,13 +98,13 @@ describe("benchmark plan", () => {
   it("writes markdown with a totals row and the dev-build warning", () => {
     const metrics = summarizeFrames([16, 16, 60], [], 0);
     const results: ResultEntry[] = [
-      { grid: "gridcn", kind: "flat", rows: 10_000, key: "a", stepId: "flat-wheel", stepName: "Wheel scroll", outcome: { status: "done", metrics } },
-      { grid: "mui-x", kind: "flat", rows: 10_000, key: "b", stepId: "flat-multi-sort", stepName: "Multi-column sort", outcome: { status: "unsupported", missing: ["multiSort"] } },
+      { kind: "flat", rows: 10_000, key: "a", stepId: "flat-wheel", stepName: "Wheel scroll", outcome: { status: "done", metrics } },
+      { kind: "flat", rows: 10_000, key: "b", stepId: "flat-multi-sort", stepName: "Multi-column sort", outcome: { status: "unsupported", missing: ["multiSort"] } },
     ];
     const markdown = resultsToMarkdown(results, { mode: "development", isDev: true, commit: null, userAgent: "test", browser: "Chrome 142", devicePixelRatio: 2, refreshHz: 120, hasHeapApi: false, deviceMemoryGb: null, hardwareConcurrency: 8 });
-    expect(markdown).toContain("| Wheel scroll | gridcn | 10,000 | 33 | 60 ms | 60 ms | 1 | - |");
+    expect(markdown).toContain("| Wheel scroll | 10,000 | 33 | 60 ms | 60 ms | 1 | - |");
     expect(markdown).toContain("not supported (multiSort)");
-    expect(markdown).toContain("| **Total** | gridcn |");
+    expect(markdown).toContain("| **Total** | | 33 | 60 ms | | 1 | |");
     expect(markdown).toContain("Development build: not comparable.");
     expect(markdown).toContain("_development build, Chrome 142, 8 cores, 2x pixel ratio, 120 Hz display_");
   });

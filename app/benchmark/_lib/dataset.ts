@@ -64,7 +64,7 @@ export const DATE_LOCALE = "en-US";
 
 const dateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, DATE_DISPLAY_FORMAT);
 
-/** ISO `yyyy-mm-dd` (the shared row shape) as a local-midnight Date — the form MUI X's `type: 'date'` requires. */
+/** ISO `yyyy-mm-dd` (the shared row shape) as a local-midnight Date — the form a Date column takes. */
 export function isoToLocalDate(iso: string): Date | null {
   const parts = iso.split("-").map(Number);
   const [year, month, day] = parts;
@@ -77,7 +77,7 @@ export function formatJoined(iso: string): string {
   return date ? dateFormatter.format(date) : iso;
 }
 
-/** Single number format for the score column across all four grids. */
+/** Single number format for the score column across every benchmark grid. */
 export function formatScore(value: number): string {
   return value.toFixed(1);
 }

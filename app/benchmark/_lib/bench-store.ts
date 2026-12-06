@@ -14,7 +14,7 @@ export type BenchState = {
 
 export const benchStore = createStore<BenchState>(() => ({
   running: false,
-  stage: { grid: "gridcn", kind: "flat", rows: 10_000 },
+  stage: { kind: "flat", rows: 10_000 },
   results: [],
   previous: {},
 }));

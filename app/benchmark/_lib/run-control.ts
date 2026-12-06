@@ -2,7 +2,6 @@
 
 import { toast } from "sonner";
 import { benchStore, commitResults, mountStage } from "./bench-store";
-import { GRID_LABELS } from "./driver";
 import { formatMs, totalsOf } from "./frame-stats";
 import { runTasks, type Progress, type ResultEntry, type Task } from "./runner";
 import { KINDS } from "./steps";
@@ -19,7 +18,7 @@ export function stopRun(): void {
 function progressText(progress: Progress): { title: string; description: string } {
   const { task, index, total, last } = progress;
   const kind = KINDS.find((info) => info.id === task.kind)?.label ?? task.kind;
-  const where = `${GRID_LABELS[task.grid]} · ${kind} · ${task.rows.toLocaleString("en-US")} rows`;
+  const where = `${kind} · ${task.rows.toLocaleString("en-US")} rows`;
   const lastLine = last?.outcome.status === "done" ? ` · Last: ${last.stepName}, ${last.outcome.metrics.fps.toFixed(0)} fps, ${formatMs(last.outcome.metrics.maxFrameMs)} slowest frame` : "";
   return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${lastLine}` };
 }

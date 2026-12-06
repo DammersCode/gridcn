@@ -1,5 +1,4 @@
 import { DEV_MODE_WARNING, type BenchmarkEnvironment } from "./environment";
-import { GRID_CAVEATS, GRID_LABELS } from "./driver";
 import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
 import type { ResultEntry, StepOutcome } from "./runner";
 
@@ -28,18 +27,16 @@ function metricCells(metrics: StepMetrics): string[] {
   ];
 }
 
-/** The results as a markdown table with a totals row per grid, the environment line, and the warnings. */
+/** The results as a markdown table with a totals row, the environment line, and the warnings. */
 export function resultsToMarkdown(results: readonly ResultEntry[], env: BenchmarkEnvironment | null): string {
-  const lines = ["| Step | Grid | Rows | FPS | Slowest frame | P99 frame | Janks | Update |", "| --- | --- | --- | --- | --- | --- | --- | --- |"];
+  const lines = ["| Step | Rows | FPS | Slowest frame | P99 frame | Janks | Update |", "| --- | --- | --- | --- | --- | --- | --- |"];
   for (const entry of results) {
-    const head = [entry.stepName, GRID_LABELS[entry.grid], entry.rows.toLocaleString("en-US")];
+    const head = [entry.stepName, entry.rows.toLocaleString("en-US")];
     const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", ""];
     lines.push(`| ${[...head, ...cells].join(" | ")} |`);
   }
-  for (const grid of new Set(results.map((entry) => entry.grid))) {
-    const totals = totalsOf(results.flatMap((entry) => (entry.grid === grid && entry.outcome.status === "done" ? [entry.outcome.metrics] : [])));
-    if (totals) lines.push(`| **Total** | ${GRID_LABELS[grid]} | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | | ${totals.janks} | |`);
-  }
+  const totals = totalsOf(results.flatMap((entry) => (entry.outcome.status === "done" ? [entry.outcome.metrics] : [])));
+  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | | ${totals.janks} | |`);
   lines.push("");
   if (env?.isDev) lines.push(`> **Development build: not comparable.** ${DEV_MODE_WARNING}`, "");
   const machine = env
@@ -48,7 +45,5 @@ export function resultsToMarkdown(results: readonly ResultEntry[], env: Benchmar
         .join(", ")
     : "unknown environment";
   lines.push(`_${machine}_`, "", `_${MACHINE_NOTE}_`);
-  const grids = [...new Set(results.map((entry) => entry.grid))];
-  if (grids.length > 1) lines.push("", ...grids.map((grid) => `- ${GRID_LABELS[grid]}: ${GRID_CAVEATS[grid]}`));
   return lines.join("\n");
 }
