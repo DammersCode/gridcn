@@ -446,6 +446,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     if (groupPages.groupCount !== null) live.current.settledOnce = true;
     refreshGroups.current = groupPages.result.refresh;
   });
+  // oxlint-disable-next-line react/void-use-memo -- tags each new plugin set once; nothing reads a result
   useMemo(() => armPagerRead(groupPages.pagerPlugins, pagerWatch), [groupPages.pagerPlugins, pagerWatch]);
 
   const pagerGuardPlugins = useMemo(() => {
