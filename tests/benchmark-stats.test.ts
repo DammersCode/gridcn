@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GridDriver } from "../app/benchmark/_lib/driver";
 import { bestOfPasses, fpsTone, hasStall, isSteadyPass, percentChange, percentile, summarizeFrames, totalsOf, updateTone, worseText, LONG_FRAME_MS } from "../app/benchmark/_lib/frame-stats";
 import { totalsText } from "../app/benchmark/_lib/run-control";
+import { mergeResults } from "../app/benchmark/_lib/bench-store";
 import { browserName } from "../app/benchmark/_lib/environment";
 import { resultsToMarkdown } from "../app/benchmark/_lib/report";
 import { bestPhases, idleStepError, isSteadyRun, planTasks, precheck, resultKey, runTasks, type ResultEntry } from "../app/benchmark/_lib/runner";
@@ -227,5 +228,27 @@ describe("new steps", () => {
     const block = pasteBlock(2).split("\n");
     expect(block).toHaveLength(2);
     expect(block[1]?.split("\t")).toEqual(["Pasted 1", "pasted1@example.com", "21", "1"]);
+  });
+});
+
+describe("results merge", () => {
+  const metrics = summarizeFrames([16, 16], [], 0);
+  const row = (stepId: string, phase: string, status: "done" | "error"): ResultEntry => ({
+    kind: "journey",
+    rows: 10_000,
+    key: resultKey({ kind: "journey", rows: 10_000 }, stepId, phase),
+    stepId,
+    stepName: phase ? `${stepId}: ${phase}` : stepId,
+    outcome: status === "done" ? { status, metrics } : { status, message: "failed" },
+  });
+
+  it("replaces every row of a rerun step in place, so no phase or error row of the run before stays", () => {
+    const before = [row("a", "", "done"), row("b", "one", "done"), row("b", "two", "done"), row("c", "", "done")];
+    const failed = mergeResults(before, {}, [row("b", "", "error")]);
+    expect(failed.results.map((entry) => entry.key.split("|").at(-1))).toEqual(["a", "b", "c"]);
+    expect(Object.keys(failed.previous)).toEqual([before[1]?.key, before[2]?.key]);
+    const fixed = mergeResults(failed.results, failed.previous, [row("b", "one", "done"), row("b", "two", "done")]);
+    expect(fixed.results.map((entry) => entry.stepName)).toEqual(["a", "b: one", "b: two", "c"]);
+    expect(mergeResults(before, {}, [row("d", "", "done")]).results.at(-1)?.stepId).toBe("d");
   });
 });

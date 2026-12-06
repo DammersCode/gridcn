@@ -2,7 +2,7 @@
 
 import { Gauge, Square } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +29,11 @@ function Choice({ label, checked, disabled, onChange }: { label: string; checked
       {label}
     </label>
   );
+}
+
+/** A click keeps the focus where it is: the key and typing steps send their events to the focused grid cell. */
+function keepGridFocus(event: MouseEvent): void {
+  event.preventDefault();
 }
 
 /** The settings hide during a run, so only Stop, Copy markdown, and the grid stay at the top. */
@@ -82,7 +87,7 @@ function Controls({ running }: { running: boolean }): ReactNode {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {running ? (
-          <Button variant="outline" onClick={stopRun}>
+          <Button variant="outline" onMouseDown={keepGridFocus} onClick={stopRun}>
             <Square className="text-muted-foreground" />
             Stop
           </Button>
@@ -92,7 +97,7 @@ function Controls({ running }: { running: boolean }): ReactNode {
             Run benchmark
           </Button>
         )}
-        <Button variant="outline" onClick={() => void copy()}>
+        <Button variant="outline" onMouseDown={keepGridFocus} onClick={() => void copy()}>
           {copyLabel}
         </Button>
         <span className="text-sm text-muted-foreground" hidden={running}>

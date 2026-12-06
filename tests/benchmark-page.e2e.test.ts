@@ -100,6 +100,22 @@ describe.skipIf(!url)("benchmark page", () => {
     await page.close();
   }, 240_000);
 
+  it("runs the key and typing steps headless, also when Copy markdown is clicked during typing", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url as string);
+    await pickOnly(page, "Keys and typing");
+    await page.getByText(/Hz display/).waitFor();
+    await page.getByRole("button", { name: "Run benchmark" }).click();
+    await page.getByText(/^Type into cells ·/).waitFor({ timeout: 60_000 });
+    await page.getByRole("button", { name: /^(Copy markdown|Copied|Copy failed)$/ }).click();
+    await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 240_000 }).toBe(1);
+    const rows = page.locator("#benchmark-results tbody tr");
+    // The group header, three phase rows of the held keys, typing, and click to edit.
+    await expect.poll(() => rows.count()).toBe(6);
+    expect(await page.locator("#benchmark-results tbody").textContent()).not.toMatch(/error/);
+    await page.close();
+  }, 300_000);
+
   it("stops a run from the toast", async () => {
     const page = await browser.newPage();
     await page.goto(url as string);

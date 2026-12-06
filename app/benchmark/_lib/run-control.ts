@@ -13,11 +13,11 @@ export const RESULTS_ID = "benchmark-results";
 let controller: AbortController | null = null;
 let toastCount = 0;
 // Held outside the store, so the copy can read a running run without a render while frames are sampled.
-let running: Progress | null = null;
+let running: { results: readonly ResultEntry[]; progress: RunProgress } | null = null;
 
 /** The rows and progress of the run in progress, or `null` when no run is active. */
 export function runInProgress(): { results: readonly ResultEntry[]; progress: RunProgress } | null {
-  return running && { results: running.results, progress: { done: running.index, total: running.total } };
+  return running;
 }
 
 export function stopRun(): void {
@@ -76,6 +76,7 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
     if (document.hidden) run.abort();
   };
   document.addEventListener("visibilitychange", onVisibility);
+  running = { results: [], progress: { done: 0, total: tasks.length } };
   benchStore.setState({ running: true });
   let results: ResultEntry[] = [];
   let current: Progress | null = null;
@@ -103,7 +104,7 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
       mountStage: (spec) => mountStage(spec, run.signal),
       onProgress(progress) {
         current = progress;
-        running = progress;
+        running = { results: progress.results, progress: { done: progress.index, total: progress.total } };
         showProgress(progress, null);
       },
       onLive(metrics) {

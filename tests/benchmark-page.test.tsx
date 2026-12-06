@@ -84,6 +84,27 @@ describe("benchmark page", () => {
     view.unmount();
   });
 
+  it("copies the steps a running run finished, marked as in progress", async () => {
+    const writeText = vi.fn((_text: string) => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const view = render(<BenchmarkApp />);
+    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy());
+    const step = (id: string, ms: number): Task["step"] => ({ id, name: id, kind: "flat", needs: [], run: ({ signal, driver }) => animate(signal, ms, () => void (driver.scrollEl.scrollTop += 10)) });
+    let run: Promise<void> = Promise.resolve();
+    act(() => {
+      run = startRun([{ kind: "flat", rows: 10_000, step: step("first", 50) }, { kind: "flat", rows: 10_000, step: step("second", 60_000) }]);
+    });
+    fireEvent.click(view.getByRole("button", { name: "Copy markdown" }));
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls.at(-1)?.[0]).toBe("_Run in progress: 0 of 2 steps finished, nothing to copy yet._");
+    await vi.waitFor(() => expect(String(vi.mocked(toast.loading).mock.calls.at(-1)?.[0])).toMatch(/^second/), { timeout: 10_000 });
+    fireEvent.click(view.getByRole("button", { name: "Copy markdown" }));
+    await vi.waitFor(() => expect(writeText.mock.calls.at(-1)?.[0]).toMatch(/^_Run in progress: 1 of 2 steps finished\._\n[\s\S]*\| first \|/));
+    stopRun();
+    await act(() => run);
+    view.unmount();
+  }, 30_000);
+
   it("commits the page at the start and the end of a run only, and renders the results table once", async () => {
     let commits = 0;
     const view = render(
