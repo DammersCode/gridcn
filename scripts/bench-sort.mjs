@@ -340,7 +340,7 @@ if (opts.grouped) {
     const sorts = [asc("dscore")];
     const collapsed = { mode: "collapsed", ids: [] };
     const owner = {};
-    const grouping = (expanded) => current.groupingOf({ groupBy: ["g1", "g2"], expanded, totalRowCount: undefined, sortMode: "client", dataWrite: owner });
+    const grouping = (expanded) => current.groupingOf({ groupBy: ["g1", "g2"], expanded, totalRowCount: undefined, sortMode: "client", groupMode: "client", pivotColumnIds: [], columns: groupedColumns, dataWrite: owner });
     const run = (grouped) => current.computeViewIndex(rows, groupedColumns, sorts, [], undefined, current.cellTypes, null, undefined, grouped ? grouping(collapsed) : null);
     const timeOf = (fn) => {
       const times = [];
