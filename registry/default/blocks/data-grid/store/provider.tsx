@@ -210,10 +210,10 @@ function useGridStoreCore<TData>(
   const stableLabels = useStableLabels(props.labels);
   // defaultColumn folds into columns here, so an inline object with equal fields changes nothing.
   const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }));
-  // Lazy: an external store means this instance owns nothing, and store creation computes the
-  // initial view over the full dataset — it must not run for a shell.
-  const [ownedStore] = useState<StoreApi<DataGridStoreState> | null>(() => (externalStore ? null : createDataGridStore(internalInit)));
-  const store = externalStore ?? (ownedStore as StoreApi<DataGridStoreState>); // ownedStore is set whenever no external store is given
+  // Lazy: a shell with an external store must not build the initial view over the full dataset.
+  // A ref, not a useState initializer, which StrictMode runs twice: two view builds, warnings, and reports.
+  const ownedStore = useRef<StoreApi<DataGridStoreState> | null>(null);
+  const store = externalStore ?? (ownedStore.current ??= createDataGridStore(internalInit));
   const prevColumns = useRef<readonly AnyColumnDef[] | undefined>(undefined);
   const prevData = useRef<readonly unknown[] | undefined>(undefined);
   const warnedColumnTypes = useRef<Set<string>>(new Set());

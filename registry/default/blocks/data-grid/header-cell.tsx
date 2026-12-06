@@ -14,7 +14,7 @@ import type { HeaderFilterRenderer, HeaderMenuRenderer } from "./layout-context"
 import type { GridDirection } from "./virtualization/direction";
 import { useDataGridCellTypes, useDataGridIsColumnFiltered, useDataGridLabels, useDataGridSelector, type AnyColumnDef } from "./store";
 import { offersSetFilter } from "./cell-types/capabilities";
-import { warnDev } from "./is-dev";
+import { warnDevOnce } from "./is-dev";
 import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/column-format-helpers";
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
@@ -168,7 +168,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
 
   const unnamedNodeHeader = typeof column.header !== "string" && column.headerText === undefined && !columnHeaderText(column);
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" && unnamedNodeHeader) warnDev(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
+    if (process.env.NODE_ENV !== "production" && unnamedNodeHeader) warnDevOnce(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
   }, [unnamedNodeHeader, column.id]);
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (

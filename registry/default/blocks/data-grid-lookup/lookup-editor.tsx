@@ -82,19 +82,24 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
     }
     const controller = new AbortController();
     setFetched((prev) => ({ status: "loading", options: prev.options }));
-    new Promise<unknown>((resolve) => resolve(fetchOptions({ query, signal: controller.signal, ...target.current })))
-      .then((answer) => {
-        if (controller.signal.aborted) return;
-        const list = sanitizeOptions(answer, latest.current?.maxResults);
-        for (const option of list) rememberOption(latest.current?.fetchOptions ?? fetchOptions, option);
-        setFetched({ status: "ready", options: list });
-        setActive(0);
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setFetched((prev) => ({ status: "error", options: prev.options }));
-        emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).loadFailed, columnId: target.current.columnId, error });
-      });
+    const load = () =>
+      new Promise<unknown>((resolve) => resolve(fetchOptions({ query, signal: controller.signal, ...target.current })))
+        .then((answer) => {
+          if (controller.signal.aborted) return;
+          const list = sanitizeOptions(answer, latest.current?.maxResults);
+          for (const option of list) rememberOption(latest.current?.fetchOptions ?? fetchOptions, option);
+          setFetched({ status: "ready", options: list });
+          setActive(0);
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          setFetched((prev) => ({ status: "error", options: prev.options }));
+          emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).loadFailed, columnId: target.current.columnId, error });
+        });
+    // a microtask lets a StrictMode remount abort this run before it sends a request
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void load();
+    });
     return () => controller.abort();
   }, [query, minQueryLength, attempt, grid]);
 
