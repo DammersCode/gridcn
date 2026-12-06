@@ -35,7 +35,7 @@ describe.each(ALL_MODES)("replace in mode %s", (mode) => {
     const readOnlyState = { ...grid.state(), visibleColumns: grid.state().visibleColumns.map((c) => (c.id === "name" ? { ...c, readOnly: true } : c)) };
     const plan = planReplace(readOnlyState, "Name", "Item");
     expect(plan.patches).toHaveLength(0);
-    expect(plan.skipped.every((skip) => skip.reason === "readonly")).toBe(true);
+    expect(plan.skipped.every((skip) => skip.reason === "readOnly")).toBe(true);
   });
 
   it("a readOnly grid ignores the replacement", async () => {

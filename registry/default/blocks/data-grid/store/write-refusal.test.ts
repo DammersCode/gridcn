@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ColumnDef, DataChange } from "../types";
+import type { DataChange } from "../types";
+import type { AnyColumnDef } from "./types";
 import { columnRefusal, gestureRefusal, sourceRefusal } from "./write-refusal";
 
 type Source = DataChange<unknown>["source"];
@@ -39,10 +40,11 @@ describe("sourceRefusal", () => {
 });
 
 describe("columnRefusal", () => {
-  const editable: ColumnDef<{ a: number }, unknown> = { id: "a", header: "A", accessorKey: "a" };
-  const locked: ColumnDef<{ a: number }, unknown> = { ...editable, readOnly: true };
-  const lockedForRow: ColumnDef<{ a: number }, unknown> = { ...editable, readOnly: (row) => row.a > 1 };
-  const computed: ColumnDef<{ a: number }, unknown> = { id: "c", header: "C", accessorFn: (row) => row.a };
+  const valueOf = (row: unknown) => (typeof row === "object" && row !== null && "a" in row ? row.a : undefined);
+  const editable: AnyColumnDef = { id: "a", header: "A", accessorKey: "a" };
+  const locked: AnyColumnDef = { ...editable, readOnly: true };
+  const lockedForRow: AnyColumnDef = { ...editable, readOnly: (row) => valueOf(row) === 2 };
+  const computed: AnyColumnDef = { id: "c", header: "C", accessorFn: valueOf };
   it.each([
     ["editable column", editable, "edit", null],
     ["read-only column", locked, "edit", "readOnly"],
