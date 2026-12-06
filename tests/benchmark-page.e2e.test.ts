@@ -56,25 +56,34 @@ describe.skipIf(!url)("benchmark page", () => {
     // The banner measures the display refresh rate once after load.
     await page.getByText(/Hz display/).waitFor();
     await page.evaluate(watchOutsideStage);
+    const started = Date.now();
     await page.getByRole("button", { name: "Run benchmark" }).click();
-    await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 120_000 }).toBe(1);
+    // The settings hide during the run; Stop and Copy markdown stay.
+    await expect.poll(() => page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(false);
+    expect(await page.getByRole("button", { name: "Copy markdown" }).isVisible()).toBe(true);
+    await expect.poll(() => page.getByText(/· Now: \d+ fps, [\d.]+ ms slowest frame/).count(), { timeout: 30_000 }).toBe(1);
+    await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 240_000 }).toBe(1);
+    const seconds = (Date.now() - started) / 1000;
 
     const watch = await page.evaluate(() => window.benchmarkWatch);
     // One change batch when the run starts (Stop replaces Run), one when the results land; none per frame.
     expect(watch?.page, watch?.what.join(" | ")).toBeLessThanOrEqual(2);
-    // The toast changes between steps only: measured 6 batches over the four steps, against about 400 frames.
-    expect(watch?.toast).toBeLessThan(60);
+    // The toast updates every 500 ms and at each step and pass end, far below one batch per frame.
+    expect(watch?.toast).toBeLessThan(seconds * 4 + 20);
     expect(await page.locator("section[aria-live]").count()).toBe(1);
 
-    await page.getByRole("button", { name: "Details" }).click();
+    expect(await page.getByRole("button", { name: "Details" }).count()).toBe(0);
+    // The page scrolls to the results table by itself.
+    await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("benchmark-results")?.getBoundingClientRect().top ?? -1))).toBeLessThan(100);
+    expect(await page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(true);
     const rows = page.locator("#benchmark-results tbody tr");
     await expect.poll(() => rows.count()).toBe(5);
-    const fps = await page.locator("#benchmark-results tbody tr td:nth-child(4)").allTextContents();
+    const fps = await page.locator("#benchmark-results tbody tr td:nth-child(3)").allTextContents();
     expect(fps.filter((text) => Number(text) > 0)).toHaveLength(4);
 
     const first = await rows.nth(1).textContent();
     const second = await rows.nth(2).textContent();
-    await page.getByRole("button", { name: /^Rerun Pinned: Fast fling/ }).click();
+    await page.getByRole("button", { name: /^Rerun Pinned: Fast fling at 10,000 rows/ }).click();
     await expect.poll(() => page.getByRole("button", { name: "Run benchmark" }).count(), { timeout: 60_000 }).toBe(1);
     expect(await rows.nth(1).textContent()).toBe(first);
     expect(await rows.nth(2).textContent()).not.toBe(second);

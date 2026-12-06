@@ -31,6 +31,12 @@ vi.mock("../app/benchmark/_components/stage", () => ({
   },
 }));
 
+const scrolledTo: string[] = [];
+// jsdom has no scrollIntoView.
+Element.prototype.scrollIntoView = function (this: Element) {
+  scrolledTo.push(this.id);
+};
+
 afterEach(() => {
   stopRun();
   benchStore.setState({ running: false, results: [], previous: {} });
@@ -56,13 +62,22 @@ describe("benchmark page", () => {
     expect(view.queryByRole("group", { name: "Grids" })).toBeNull();
     expect(view.container.textContent).not.toMatch(/MUI|react-data-grid/);
 
+    expect(view.getByRole("group", { name: "Table kinds" })).toBeTruthy();
+
     fireEvent.click(view.getByRole("button", { name: "Run benchmark" }));
     expect(benchStore.getState().running).toBe(true);
     await vi.waitFor(() => expect(view.getByRole("button", { name: "Stop" })).toBeTruthy());
+    // During a run only Stop, Copy markdown, and the grid stay at the top.
+    expect(view.queryByRole("group", { name: "Table kinds" })).toBeNull();
+    expect(view.queryByRole("group", { name: "Rows" })).toBeNull();
+    expect(view.queryByRole("checkbox")).toBeNull();
+    expect(view.getByText("What the numbers mean").closest("details")?.hidden).toBe(true);
+    expect(view.getByRole("button", { name: "Copy markdown" })).toBeTruthy();
 
     fireEvent.click(view.getByRole("button", { name: "Stop" }));
     await waitForIdle();
     expect(view.getByRole("button", { name: "Run benchmark" })).toBeTruthy();
+    expect(view.getByRole("group", { name: "Table kinds" })).toBeTruthy();
     view.unmount();
   });
 
@@ -90,6 +105,11 @@ describe("benchmark page", () => {
     await waitForIdle();
     expect(benchStore.getState().results.map((entry) => entry.outcome.status)).toEqual(["done", "done", "done", "done"]);
     expect(view.getAllByRole("button", { name: /^Rerun / })).toHaveLength(4);
+    // The finished toast has no Details button: the page scrolls to the results itself.
+    const finished = vi.mocked(toast).mock.calls.at(-1);
+    expect(finished?.[0]).toBe("Benchmark finished");
+    expect(finished?.[1]?.action).toBeUndefined();
+    expect(scrolledTo).toContain("benchmark-results");
     // One commit when the run starts (Stop replaces Run), one when the results land.
     expect(commits).toBe(2);
     view.unmount();
@@ -112,9 +132,11 @@ describe("benchmark page", () => {
     const descriptions = loading.mock.calls.map(([, options]) => String(options?.description));
     expect(descriptions[0]).toContain("Now: measuring");
     const live = descriptions.filter((text) => /Now: \d+ fps, [\d.]+ ms slowest frame/.test(text));
-    // Two 500 ms ticks inside 1.3 s, plus the flush when the step ends; never one update per frame.
+    const outcome = benchStore.getState().results[0]?.outcome;
+    const passes = outcome?.status === "done" ? outcome.metrics.passes : 0;
+    // Each pass: two 500 ms ticks inside 1.3 s, plus the flush when it ends; never one update per frame.
     expect(live.length).toBeGreaterThanOrEqual(2);
-    expect(live.length).toBeLessThanOrEqual(4);
+    expect(live.length).toBeLessThanOrEqual(4 * passes);
     view.unmount();
   }, 30_000);
 });

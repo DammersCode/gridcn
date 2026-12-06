@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { benchStore, commitResults, mountStage } from "./bench-store";
 import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
+import { nextFrame, pause } from "./sampler";
 import { runTasks, type Progress, type ResultEntry, type Task } from "./runner";
 import { KINDS } from "./steps";
 
@@ -43,7 +44,6 @@ function summarize(results: readonly ResultEntry[], total: number, stopped: bool
     description: totals ? `${totals.fps.toFixed(0)} fps · ${formatMs(totals.maxFrameMs)} slowest frame · ${totals.janks} janks` : "No step finished.",
     duration: Number.POSITIVE_INFINITY,
     closeButton: true,
-    action: totals ? { label: "Details", onClick: showResultsTable } : undefined,
   });
 }
 
@@ -79,6 +79,8 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
     });
   };
   try {
+    // The settings hide when the run starts; two frames let that layout land before the grid mounts and measures.
+    await pause(run.signal, 2);
     results = await runTasks(tasks, {
       signal: run.signal,
       mountStage: (spec) => mountStage(spec, run.signal),
@@ -97,4 +99,8 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
     benchStore.setState({ running: false });
   }
   summarize(results, tasks.length, run.signal.aborted, toastId);
+  // Two frames let the results table render before the page scrolls to it.
+  await nextFrame();
+  await nextFrame();
+  if (results.length > 0) showResultsTable();
 }
