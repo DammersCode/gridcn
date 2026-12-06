@@ -150,7 +150,7 @@ function runPlan(ctx: ReplaceCtx, job: ReplaceJob, finalPlan: ReplacePlan): void
 function acceptProcessed(latest: GridState, before: GridState, result: ReplacePlan | false, limit: number): ReplacePlan | null {
   if (latest.readOnly || latest.serverHeld || latest.editing !== null || result === false) return null;
   if (!isUsablePlan(result, limit)) {
-    if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled", "[data-grid-find-replace]");
+    if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled. Return a plan with at most replaceAllLimit patches, or false", "[data-grid-find-replace]");
     return null;
   }
   if (latest.data !== before.data && patchedRowsChanged(before, latest, result)) return null;
