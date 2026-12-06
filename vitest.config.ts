@@ -9,6 +9,9 @@ import { defineConfig } from "vitest/config";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
+// `GRID_SCALE_BENCH=1` lets the scale bench read the JS heap exactly and force a gc.
+const scaleBench = process.env["GRID_SCALE_BENCH"] === "1";
+
 // per-file branch bars for the pure-lib modules; keys are repo-root-relative file paths.
 // Validated at load: a key outside the coverage include, inside an exclude, or naming no file enforces nothing.
 const perFileBranchThresholds: Record<string, { branches: number }> = {
@@ -165,7 +168,7 @@ export default defineConfig({
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             // vitest v5 auto-assigns a distinct port per browser project (strictPort off by
             // default bumps past any in-use/Windows-reserved port), so no explicit api port.
-            provider: playwright(),
+            provider: playwright(scaleBench ? { launchOptions: { args: ["--js-flags=--expose-gc", "--enable-precise-memory-info"] } } : undefined),
             instances: [{ browser: "chromium" }],
           },
         },

@@ -86,3 +86,37 @@ describe("export then import keeps every built-in cell type", () => {
   });
 });
 
+
+describe("import reads a signed number as a number", () => {
+  const numberOnly = [{ id: "number", header: "number", accessorKey: "number", type: "number" as const }];
+  const importNumbers = async (cells: readonly string[]) => {
+    const state = createDataGridStore({ defaultData: [], columns: numberOnly, getRowId: (row: { id: string }) => row.id } as unknown as InternalSyncProps).getState();
+    const parsed = await parseImportFile(new File([["number", ...cells].join("\n")], "signed.csv", { type: "text/csv" }));
+    const built = await buildImportedRows<{ number?: number | null }>({
+      dataRows: parsed.rows.slice(1),
+      mapping: [{ importColumnIndex: 0, gridColumnId: "number" }],
+      columns: state.visibleColumns as never,
+      cellTypes: state.cellTypes as never,
+      createRow: () => ({}),
+    });
+    return built;
+  };
+
+  it("reads a leading plus or minus sign", async () => {
+    const built = await importNumbers(["+5", "-5", "-1.5", "+0.25", "+1e3"]);
+    expect(built.rejected).toEqual([]);
+    expect(built.rows.map((row) => row.number)).toEqual([5, -5, -1.5, 0.25, 1000]);
+  });
+
+  it("round-trips any number written with an explicit sign", async () => {
+    const amount = fc.integer({ min: -1_000_000, max: 1_000_000 }).map((cents) => cents / 100);
+    await fc.assert(
+      fc.asyncProperty(fc.array(amount, { minLength: 1, maxLength: 12 }), async (amounts) => {
+        const built = await importNumbers(amounts.map((n) => (n < 0 ? `${n}` : `+${n}`)));
+        expect(built.rejected).toEqual([]);
+        expect(built.rows.map((row) => row.number)).toEqual(amounts.map((n) => n || 0));
+      }),
+      RUNS,
+    );
+  });
+});
