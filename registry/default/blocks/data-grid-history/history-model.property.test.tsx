@@ -23,7 +23,8 @@ type Step =
   | { kind: "insert"; row: number; position: "above" | "below" }
   | { kind: "delete" | "duplicate"; row: number }
   | { kind: "move"; row: number; to: number }
-  | { kind: "undo" | "redo" };
+  | { kind: "undo" }
+  | { kind: "redo" };
 
 const pos = fc.nat({ max: 1000 });
 const stepArb: fc.Arbitrary<Step> = fc.oneof(
@@ -74,7 +75,7 @@ function valueOf(step: { col: number; text: string; qty: number | null }): [Cell
 }
 
 /** Applies a write `step` to the grid and to `model`; returns the model after the step. */
-function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, { kind: "undo" | "redo" }>): Row[] {
+function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, { kind: "undo" } | { kind: "redo" }>): Row[] {
   const actions = grid.store().getState().actions;
   const at = step.row % model.length;
   const target = model[at]!;

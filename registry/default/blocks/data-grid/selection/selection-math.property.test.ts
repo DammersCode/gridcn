@@ -18,7 +18,10 @@ const op: fc.Arbitrary<Op> = fc.oneof(
 function applyToModel(model: Set<number>, step: Op): Set<number> {
   if (step.kind === "offset") return new Set([...model].map((i) => i + step.delta).filter((i) => i >= 0));
   const next = new Set(model);
-  for (let i = step.start; i < step.end; i++) (step.kind === "add" ? next.add(i) : next.delete(i));
+  for (let i = step.start; i < step.end; i++) {
+    if (step.kind === "add") next.add(i);
+    else next.delete(i);
+  }
   return next;
 }
 

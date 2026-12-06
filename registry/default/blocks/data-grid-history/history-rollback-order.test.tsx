@@ -44,7 +44,7 @@ describe("rollback of an edit that a later edit wrote again with the same value"
 
   it("reverts to the start when every edit rolls back, oldest first", () => {
     const grid = mount();
-    for (const change of [...grid.changes]) act(() => grid.history().rollback(change));
+    for (const change of grid.changes.slice()) act(() => grid.history().rollback(change));
     expect(grid.name()).toBe("0");
   });
 
