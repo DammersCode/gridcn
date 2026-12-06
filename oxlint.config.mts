@@ -3,7 +3,6 @@ import { defineConfig } from "oxlint";
 
 // Temporary: preset rules that fail today. Each one gets its own follow-up commit.
 const pendingRules = {
-  "typescript/await-thenable": "off",
   "typescript/no-misused-promises": "off",
   "no-console": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
@@ -282,6 +281,11 @@ export default defineConfig({
       // A sync act() returns a thenable nobody awaits; browser tests, where an un-awaited render breaks the file, stay checked below.
       "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.type-test.ts"],
       "rules": { "typescript/no-floating-promises": "off" }
+    },
+    {
+      // Tests await sync helpers between steps; dropping the await changes microtask timing.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "typescript/await-thenable": "off" }
     },
     {
       // Registry source only: vitest/testing-library typings return `any` by design.
