@@ -47,6 +47,7 @@ describe("createNumberMatcher", () => {
 
 describe("numeric filters through buildViewIndex", () => {
   const hostile = Object.assign(Object.create(null), { x: 1 });
+  // oxlint-disable-next-line no-new-wrappers -- a boxed number is one of the hostile inputs
   const values: unknown[] = [5, 12, "7", "abc", "", null, undefined, NaN, Infinity, -0, 1.5, hostile, [3], new Number(9), true, 20];
 
   function accessor(options: { raw: boolean; compare?: CellAccessor["filterCompare"] }): CellAccessor {
