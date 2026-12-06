@@ -119,6 +119,8 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "UNPARSEABLE_MESSAGE",
   "UnparseableTextError",
   "VALIDATE_CONCURRENCY",
+  "aggregateNumber",
+  "aggregateNumbers",
   "aggregateValues",
   "applyChangeWith",
   "applyInlineScrollDelta",
