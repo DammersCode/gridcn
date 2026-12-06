@@ -6,13 +6,14 @@ import { createStore } from "zustand/vanilla";
 import { getInternalActions } from "./internal-actions";
 import { spreadSet } from "./group-view";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { ciFactor, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 // Shared GitHub Actions runners are several × slower than a dev machine; the ceilings guard the
 // order of magnitude, not machine jitter (baseline + 20 %, recorded below).
 const CI_FACTOR = ciFactor(2);
 
 const DRAG_STEPS = 1000;
+const TICKS = 20;
 const ROW_COUNT = 100_000;
 
 type WideRow = { id: string; v: number };
@@ -46,33 +47,31 @@ function rowChannelSelection() {
 }
 
 describe("controlled selection perf (100k rows)", () => {
-  it("keeps a controlled drag step (set + derive + echo sync) below the ceiling", () => {
-    const rows = makeRows(ROW_COUNT);
-    let emitted: SelectionState | null = null;
-    const onSelectionChange = (next: SelectionState) => {
-      emitted = next;
+  it("keeps a controlled drag step (set + derive + echo sync) at 100k rows near its cost at 1k rows", () => {
+    const dragOf = (count: number) => {
+      const rows = makeRows(count);
+      let emitted: SelectionState | null = null;
+      const onSelectionChange = (next: SelectionState) => {
+        emitted = next;
+      };
+      const store = makeStore(rows, onSelectionChange);
+      getInternalActions(store)._subscribeSelection();
+      const props = { data: rows, columns, getRowId, selection: EMPTY_SELECTION, onSelectionChange } as unknown as InternalSyncProps;
+      getInternalActions(store)._syncProps(props); // establishes the last-props references
+      store.getState().actions.selectCellAt({ row: 0, col: 0 });
+      getInternalActions(store)._syncProps({ ...props, selection: emitted! });
+      return () => {
+        for (let step = 1; step < DRAG_STEPS; step++) {
+          store.getState().actions.extendToAt({ row: step % 1000, col: 0 });
+          getInternalActions(store)._syncProps({ ...props, selection: emitted! });
+        }
+      };
     };
-    const store = makeStore(rows, onSelectionChange);
-    const unsub = getInternalActions(store)._subscribeSelection();
-    const props = { data: rows, columns, getRowId, selection: EMPTY_SELECTION, onSelectionChange } as unknown as InternalSyncProps;
-
-    getInternalActions(store)._syncProps(props); // warmup: establishes the last-props references
-    store.getState().actions.selectCellAt({ row: 0, col: 0 });
-    getInternalActions(store)._syncProps({ ...props, selection: emitted! });
-
-    const iterations = 3;
-    const start = performance.now();
-    for (let pass = 0; pass < iterations; pass++) {
-      for (let step = 1; step < DRAG_STEPS; step++) {
-        store.getState().actions.extendToAt({ row: step % 1000, col: 0 });
-        getInternalActions(store)._syncProps({ ...props, selection: emitted! });
-      }
-    }
-    const ms = (performance.now() - start) / (iterations * (DRAG_STEPS - 1));
-    unsub();
-    console.log(`controlled drag step at 100k rows: ${ms.toFixed(3)}ms/step`);
-    // Baseline ~0.02 ms/step (one set, three corner refs, one early-return sync).
-    expect(ms).toBeLessThan(0.1 * CI_FACTOR);
+    const small = dragOf(1_000);
+    const large = dragOf(ROW_COUNT);
+    const ratio = pairedMedian(small, large, (smallMs, largeMs) => largeMs / smallMs, 7);
+    // Idle runs measured 1; an O(n) pass per step measured 40.
+    expect(ratio, "drag step at 100k / at 1k rows").toBeLessThan(4);
   }, 30_000);
 
   it("keeps a sort with a 1,000-row channel selection near the plain-sort cost", () => {
@@ -102,18 +101,39 @@ describe("controlled selection perf (100k rows)", () => {
     expect(remapMs).toBeLessThan(plainMs * 1.5 + 20 * CI_FACTOR);
   }, 30_000);
 
-  it("keeps an immediate updateCells tick with a 1,000-row channel selection small", () => {
-    const rows = makeRows(ROW_COUNT);
-    const store = makeStore(rows);
-    store.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
-    store.setState({ selection: rowChannelSelection() });
-
-    const t0 = performance.now();
-    store.getState().actions.updateCells([{ rowId: "0", columnId: "v", value: 1_000_000_000 }], { source: "stream", reorder: "immediate" });
-    const ms = performance.now() - t0;
-    console.log(`immediate updateCells tick at 100k rows with 1000-row channel: ${ms.toFixed(2)}ms`);
-    // The batch cost scales with the batch (1 row), not the row count or the channel.
-    expect(ms).toBeLessThan(100 * CI_FACTOR);
+  it("keeps an immediate updateCells tick with a 1,000-row channel selection near its 1k-row cost plus a few row array copies", () => {
+    const tickOf = (count: number) => {
+      const store = makeStore(makeRows(count));
+      store.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
+      store.setState({ selection: rowChannelSelection() });
+      let value = 1_000_000_000;
+      const ticks = () => {
+        for (let i = 0; i < TICKS; i++) store.getState().actions.updateCells([{ rowId: String(i), columnId: "v", value: value++ }], { source: "stream", reorder: "immediate" });
+      };
+      return { store, ticks };
+    };
+    const small = tickOf(1_000);
+    const large = tickOf(ROW_COUNT);
+    let sink = 0;
+    // A tick hands out a new data array and a new view index, by design.
+    const copies = () => {
+      const { data, viewIndex } = large.store.getState();
+      for (let i = 0; i < TICKS; i++) sink += data.slice().length + viewIndex.slice().length;
+    };
+    // The dev-only check that rebuilds the whole view on a random 5% of ticks is no production cost.
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const ms = { small: Infinity, large: Infinity, copies: Infinity };
+    for (let round = 0; round < 9; round++) {
+      for (const [name, run] of [["small", small.ticks], ["large", large.ticks], ["copies", copies]] as const) {
+        const start = performance.now();
+        run();
+        if (round >= 2) ms[name] = Math.min(ms[name], performance.now() - start);
+      }
+    }
+    random.mockRestore();
+    expect(sink).toBeGreaterThan(0);
+    // Idle runs measured 1.4; a re-sort per tick measured 12.
+    expect(ms.large / (ms.small + ms.copies), `1k ${ms.small.toFixed(2)} ms, 100k ${ms.large.toFixed(2)} ms, copies ${ms.copies.toFixed(2)} ms`).toBeLessThan(3);
   }, 30_000);
 });
 
