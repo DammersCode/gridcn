@@ -17,17 +17,6 @@ const answerFor = (block: number) => ({
   pivotColumns,
 });
 
-function fastest(fn: () => void, iterations = 10, warmup = 2): number {
-  for (let i = 0; i < warmup; i++) fn();
-  let best = Infinity;
-  for (let i = 0; i < iterations; i++) {
-    const start = performance.now();
-    fn();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 const floorAnswer = answerFor(0);
 /** Copies one block's cells into typed arrays and pushes the view rows once: the floor of any landing. */
 const landingFloor = () => {
@@ -91,22 +80,24 @@ describe("pivot store perf", () => {
     const answers = Array.from({ length: 12 }, (_, i) => ({ ...answerFor(i), groupCount: BLOCK }));
     let next = 0;
     let length = 0;
-    const timed = fastest(() => {
+    const landAndLayout = () => {
       land(deepest, 0, answers[next++ % answers.length]!, keep);
       length = layoutView(store, (id) => open.has(id), () => undefined).data.length;
-    });
+    };
     // Copies one block's cells into typed arrays and pushes the view rows once: the floor of any landing.
-    const reference = fastest(() => {
+    const copyFloor = () => {
       const rows: unknown[] = [];
       for (const group of answers[0]!.groups) Float64Array.from(group.pivotCells, (cell) => cell ?? NaN);
       for (let row = 0; row < GROUPS + 2 * BLOCK; row++) rows.push(undefined);
-    });
+    };
+    landAndLayout();
+    const ratio = pairedMedian(copyFloor, landAndLayout, (floorMs, landingMs) => landingMs / floorMs, 11);
     expect(length).toBe(GROUPS + 2 * BLOCK);
     let cells = 0;
     for (const list of store.lists.values()) for (const entry of list.entries) cells += (entry as { cells?: Float64Array } | undefined)?.cells?.length ?? 0;
     expect(cells).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
     expect(deepest.entries.filter(Boolean)).toHaveLength(BLOCK);
-    // Idle landing measures about 2x the copy floor; a 5x regression fails, and both sides share one run so load cancels.
-    expect(timed).toBeLessThan(reference * 4);
+    // Idle landing measures about 2x the copy floor; a 5x regression fails, paired rounds cancel load.
+    expect(ratio, "landing / copy floor").toBeLessThan(4);
   });
 });
