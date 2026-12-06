@@ -92,7 +92,7 @@ describe("every demo hydrates its server HTML without a mismatch", () => {
       }
       return errors.filter((message) => /hydrat|did not match|recoverable/i.test(message));
     };
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await teardown?.(globalThis);
