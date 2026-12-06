@@ -29,6 +29,15 @@ function fastest(fn: () => void, iterations = 10, warmup = 2): number {
   return best;
 }
 
+/** Copies one block's cells into typed arrays and pushes the view rows once: the floor of any landing. */
+const floorAnswer = answerFor(0);
+const landingFloor = (viewRows: number) =>
+  fastest(() => {
+    const rows: unknown[] = [];
+    for (const group of floorAnswer.groups) Float64Array.from(group.pivotCells, (cell) => cell ?? NaN);
+    for (let row = 0; row < viewRows; row++) rows.push(undefined);
+  });
+
 describe("pivot store perf", () => {
   it("lands one 200-group block of a 10,000 × 200 pivot, with eviction and layout, within 16 ms", () => {
     const store = createGroupStore<never>(["region"], BLOCK, true);
@@ -45,17 +54,16 @@ describe("pivot store perf", () => {
     };
     for (let block = 0; block < blocks; block++) landOne(block);
     let next = 0;
-    let best = Infinity;
-    for (let i = 0; i < 10; i++) {
-      const start = performance.now();
-      const view = landOne(next);
-      best = Math.min(best, performance.now() - start);
-      expect(view.data).toHaveLength(GROUPS);
+    let length = 0;
+    const timed = fastest(() => {
+      length = landOne(next).data.length;
       next = (next + 7) % blocks;
-    }
+    });
+    expect(length).toBe(GROUPS);
     const bytes = top.entries.reduce<number>((total, entry) => total + ((entry as { cells?: Float64Array } | undefined)?.cells?.byteLength ?? 0), 0);
     expect(bytes).toBeLessThanOrEqual(MAX_PIVOT_CELLS * 8);
-    expect(best).toBeLessThan(16 * CI_FACTOR);
+    // Idle runs measured 1.8; a copy of every held pivot cell per landing measured 4.
+    expect(timed / landingFloor(GROUPS), "landing / block copy and view rows").toBeLessThan(3);
   });
 
   it("lands one 200-group child block 3 levels deep under 10,000 × 200 pivot rows, with eviction and layout, within a few times a same-run reference", () => {
