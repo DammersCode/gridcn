@@ -15,7 +15,7 @@ const columns = [
   { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
   { id: "day", header: "Day", accessorKey: "day", type: "date" },
   { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
-  { id: "tier", header: "Tier", accessorKey: "tier", type: "select", options: { options: TIERS.map((value) => ({ value, label: value })) } },
+  { id: "tier", header: "Tier", accessorKey: "tier", type: "select", options: { choices: TIERS.map((value) => ({ value, label: value })) } },
 ];
 
 const rowArb = fc.record({
