@@ -286,7 +286,7 @@ export function applyPageChange<TData, TCursor>(ctx: ChangeCtx<TData, TCursor>, 
   if (handledChanges.current.has(change)) return;
   handledChanges.current.add(change);
   trackDeletes(ctx.deleted.current, change);
-  // a change from plain JS can come without `ops`
+  // oxlint-disable-next-line typescript/no-useless-default-assignment -- a change from plain JS can come without `ops`
   const { ops = [] } = change;
   if (ops.some((op) => op.type !== "update")) ctx.dropPrefetch();
   // `next` is the grid's snapshot and can predate a page that landed since; replaying the operations on the latest rows keeps it.

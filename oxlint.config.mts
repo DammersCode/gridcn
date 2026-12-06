@@ -54,7 +54,6 @@ const pendingRules = {
   "no-self-compare": "off",
   "vitest/no-disabled-tests": "off",
   "unicorn/no-array-fill-with-reference-type": "off",
-  "typescript/no-useless-default-assignment": "off",
   "typescript/no-implied-eval": "off",
   "react/void-use-memo": "off",
   "react/incompatible-library": "off",
