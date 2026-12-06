@@ -313,16 +313,16 @@ describe("plugin Overlay seam", () => {
   });
 
   it("renders multiple registered plugins, each receiving ctx", () => {
-    let callCount = 0;
-    const overlay = () => {
-      callCount += 1;
+    const rendered = new Set<string>();
+    const overlayOf = (name: string) => () => {
+      rendered.add(name);
       return null;
     };
-    const pluginA: DataGridPlugin<unknown> = { name: "a", Overlay: overlay };
-    const pluginB: DataGridPlugin<unknown> = { name: "b", Overlay: overlay };
+    const pluginA: DataGridPlugin<unknown> = { name: "a", Overlay: overlayOf("a") };
+    const pluginB: DataGridPlugin<unknown> = { name: "b", Overlay: overlayOf("b") };
 
     renderHarness({ windowStart: 0, rowCount: 10, colCount: 3, plugins: [pluginA, pluginB] });
-    expect(callCount).toBe(2);
+    expect(rendered).toEqual(new Set(["a", "b"]));
   });
 
   it("renders plugin content before the active-cell ring in DOM order (local focus still paints on top)", () => {

@@ -6,6 +6,7 @@ import { useRowWindow } from "./use-row-window";
 import { getElementStore } from "./use-scroll-snapshot";
 import { VELOCITY_OVERSCAN_CAP_PX } from "./velocity-estimator";
 import { useColumnWindow } from "./use-column-window";
+import { useOnCommit } from "@/registry/default/blocks/data-grid/test/commit-count.test-helper";
 
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 36;
@@ -369,7 +370,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     let renders = 0;
 
     const { result } = renderHook(() => {
-      renders++;
+      useOnCommit(() => renders++);
       const rowWindow = useRowWindow(ref, { rowCount: 10000, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT });
       const columnWindow = useColumnWindow(ref, { widths, pins, overscan: 0 });
       return { rowWindow, columnWindow };
@@ -398,7 +399,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     let renders = 0;
 
     const { result } = renderHook(() => {
-      renders++;
+      useOnCommit(() => renders++);
       const rowWindow = useRowWindow(ref, { rowCount: 10000, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT });
       const columnWindow = useColumnWindow(ref, { widths, pins, overscan: 0 });
       return { rowWindow, columnWindow };

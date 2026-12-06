@@ -17,6 +17,7 @@ import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import { createPresenceStore, MAX_PRESENCE_ENTRIES } from "../presence-store";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
+import { useOnCommit } from "@/registry/default/blocks/data-grid/test/commit-count.test-helper";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -93,7 +94,7 @@ describe("multiplayer presence: setPresenceHighlights renders ONLY the highlight
     let cellRenderCount = 0;
     function CountingCell({ col, row: rowIndex }: { col: number; row: number }) {
       useDataGridCellState({ col, row: rowIndex });
-      cellRenderCount += 1;
+      useOnCommit(() => (cellRenderCount += 1));
       return null;
     }
     const MemoCountingCell = memo(CountingCell);
@@ -128,7 +129,7 @@ describe("multiplayer presence: setPresenceHighlights renders ONLY the highlight
     // storeApi down as a prop — no render-time mutation for a later render to observe.
     function HighlightsProbe({ storeApi }: { storeApi: PresenceStoreApi }) {
       lastHighlights = [...useDataGridPresenceHighlights(storeApi)];
-      highlightsRenderCount += 1;
+      useOnCommit(() => (highlightsRenderCount += 1));
       return null;
     }
     const MemoHighlightsProbe = memo(HighlightsProbe);

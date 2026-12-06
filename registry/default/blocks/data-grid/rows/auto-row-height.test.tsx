@@ -55,6 +55,6 @@ describe("AutoRowHeight", () => {
     expect(new Set(rows.map(([observer]) => observer)).size).toBe(1);
     unmount();
     expect(new Set(unobserved)).toEqual(new Set(rows.map(([, target]) => target)));
-    expect(unobserved).toHaveLength(3);
+    expect(unobserved).toHaveLength(rows.length);
   });
 });

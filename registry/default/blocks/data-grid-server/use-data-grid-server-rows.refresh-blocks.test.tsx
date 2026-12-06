@@ -6,6 +6,7 @@ import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-gr
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
+import { withoutStrictMode } from "@/tests/strict-mode";
 
 type Row = { id: string; name: string };
 type Held = { request: ServerRowsRequest<number>; resolve: () => void; reject: () => void };
@@ -599,6 +600,7 @@ describe("the refresh guard on a huge sparse source", () => {
 });
 
 describe("the refresh guard cost", () => {
+  withoutStrictMode();
   it.each<Source>(["counted", "cursor"])("looks up only the incoming rows while a save is pending, %s source", async (source) => {
     const calls = { count: 0 };
     const t = setup(source, { getRowId: (row) => (calls.count++, row.id), total: 1000 });
