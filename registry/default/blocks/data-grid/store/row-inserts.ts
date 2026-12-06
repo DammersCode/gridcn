@@ -70,12 +70,12 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
   const anchorDataIndex = dataIndexAt(s, viewRowIndex);
   const anchorRowId = anchorDataIndex === undefined ? null : s.getRowId(s.data[anchorDataIndex], anchorDataIndex);
   const finish = holdInSlot(ctx.gates, env.createSlot, run, (now, prev) =>
-    now.readOnly || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined));
+    gestureRefusal(now) !== null || (anchorRowId !== null && now.data !== prev.data && ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId) === undefined));
   Promise.all(request.rows).then(
     (resolved) => {
       if (!finish()) return;
       const now = get();
-      if (now.readOnly) return;
+      if (gestureRefusal(now)) return;
       let anchorViewRow = viewRowIndex;
       if (anchorRowId !== null) {
         const dataIndex = ctx.rowIndexCache.resolveOne(now.data, now.getRowId, anchorRowId);

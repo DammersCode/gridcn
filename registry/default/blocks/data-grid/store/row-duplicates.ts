@@ -33,7 +33,7 @@ function holdDuplicateCopies(env: WriteEnv, s: DataGridStoreState, run: GateRun,
   const { get, ctx } = env;
   const sourceIds = Array.from(copies.keys(), (dataIndex) => s.getRowId(s.data[dataIndex], dataIndex));
   const finish = holdInSlot(ctx.gates, env.duplicateSlot, run, (now, prev) => {
-    if (now.readOnly) return true;
+    if (gestureRefusal(now)) return true;
     if (now.data === prev.data) return false;
     const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
     return sourceIds.every((rowId) => !rowIndex.has(rowId));
@@ -42,7 +42,7 @@ function holdDuplicateCopies(env: WriteEnv, s: DataGridStoreState, run: GateRun,
     (resolved) => {
       if (!finish()) return;
       const now = get();
-      if (now.readOnly) return;
+      if (gestureRefusal(now)) return;
       const rowIndex = ctx.rowIndexCache.resolve(now.data, now.getRowId);
       const settled = new Map<number, unknown>();
       sourceIds.forEach((rowId, i) => {

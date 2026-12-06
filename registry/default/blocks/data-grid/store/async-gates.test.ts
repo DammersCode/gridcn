@@ -304,6 +304,16 @@ describe("createRow async", () => {
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
   });
 
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ createRow: () => d.promise });
+    m.state().actions.insertRow(0, "below");
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("drops the result when the grid went readOnly or the anchor row is gone, and follows a reorder", async () => {
     const ro = deferred<Row>();
     const m = mount({ createRow: () => ro.promise });
@@ -432,6 +442,16 @@ describe("duplicateRow async", () => {
     m.state().actions.duplicateRowsAt(viewIndexes([0]));
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
+  });
+
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ duplicateRow: () => d.promise });
+    m.state().actions.duplicateRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
   it("drops the result when readOnly, and skips a source row that is gone", async () => {
