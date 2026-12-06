@@ -85,6 +85,14 @@ describe.each(["pages", "scroll"] as const)("the pivot props of a grouped server
     expect(server.calls[0]!.spec.pivot).toEqual({ columnIds: ["city"] });
   });
 
+  it("sends one request for the collapsed root groups on mount", async () => {
+    const server = fakeServer(rowsOf({ A: 2, B: 2 }));
+    mount(server, { defaultSpec: GROUPED, defaultExpanded: { mode: "collapsed", ids: [] } });
+    await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
+    await act(settle);
+    expect(server.calls).toHaveLength(1);
+  });
+
   it("runs a function defaultPivot once after mount, and the first request carries its pivot", async () => {
     const server = fakeServer(rowsOf({ A: 2, B: 2 }));
     const seed = vi.fn(() => ({ columnIds: ["city"] }));

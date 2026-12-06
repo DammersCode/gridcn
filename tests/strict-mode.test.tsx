@@ -12,5 +12,6 @@ it("renders under StrictMode unless STRICT_MODE=0", () => {
     return null;
   }
   render(<Probe />);
+  expect(inject("strictMode")).toBe(process.env["STRICT_MODE"] !== "0");
   expect(mounts).toBe(inject("strictMode") ? 2 : 1);
 });
