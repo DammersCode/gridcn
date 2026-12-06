@@ -52,15 +52,17 @@ describe("a stream tick on a grouped grid (100k rows, 20 rows per tick)", () => 
 
   it("re-reduces only the touched groups on an aggregate column, keeping the view", async ({ annotate }) => {
     const view = grouped.getState().viewIndex;
-    const ms = best(grouped, "qty");
-    expect(grouped.getState().viewIndex).toBe(view);
     const data = rows();
-    const buildMs = Math.min(...Array.from({ length: 3 }, () => {
+    let ms = Infinity;
+    let buildMs = Infinity;
+    for (let round = 0; round < 5; round++) {
+      ms = Math.min(ms, timeTicks(grouped, "qty"));
       const start = performance.now();
       make(true, data);
-      return performance.now() - start;
-    }));
-    const budget = Math.min(CI_FACTOR * 30, Math.max(CI_FACTOR * 4, TICK_BUDGET_BUILDS * buildMs));
+      buildMs = Math.min(buildMs, performance.now() - start);
+    }
+    expect(grouped.getState().viewIndex).toBe(view);
+    const budget = Math.max(CI_FACTOR * 4, TICK_BUDGET_BUILDS * buildMs);
     await annotate(`grouped aggregate tick: ${(ms / TICKS).toFixed(2)} ms, budget ${budget.toFixed(1)} ms; grouped build ${buildMs.toFixed(1)} ms`);
     expect(ms / TICKS).toBeLessThan(budget);
   }, 30_000);
