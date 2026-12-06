@@ -1,9 +1,4 @@
-/**
- * Run environment stamped onto every result set. v1's numbers were taken under `next dev`, where
- * Turbopack's dev bundle + React's development build inflate per-commit cost for the grid that
- * commits most (gridcn) far more than for grids that coalesce into fewer, larger React renders —
- * so a dev-mode result is not comparable to a production one and must never be read as one.
- */
+/** Run environment stamped onto every result set; a `next dev` result is not comparable to a production one. */
 
 export type BenchmarkEnvironment = {
   mode: "development" | "production";
