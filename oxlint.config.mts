@@ -319,7 +319,7 @@ export default defineConfig({
       "rules": { "typescript/use-unknown-in-catch-callback-variable": "off" }
     },
     {
-      // Another branch is rewriting these files; fix them after it merges, then drop this entry.
+      // Benchmark and row-op files were out of scope for the lint migration; each has one redundant cast left.
       "files": ["app/benchmark/**", "registry/default/blocks/data-grid/test/row-ops-editing.browser.test.tsx"],
       "rules": {
         "typescript/no-unnecessary-type-assertion": "off"
