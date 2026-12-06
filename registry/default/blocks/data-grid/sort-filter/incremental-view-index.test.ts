@@ -287,10 +287,7 @@ describe("lowerBound", () => {
   });
 });
 
-// --- The equivalence fuzz suite -----------------------------------------------------------------
-// The user's one hard condition ("do not break the sorting") in executable form: hundreds of
-// randomized patch sequences over every sort/filter shape, each asserting element-identical
-// equality against a from-scratch rebuild after EVERY step.
+// Equivalence fuzz: randomized patch sequences must equal a from-scratch rebuild after every step.
 
 /** xorshift32 — a seeded PRNG, so a failure reproduces exactly from the printed seed. */
 function makeRandom(seed: number): () => number {

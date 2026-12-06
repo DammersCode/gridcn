@@ -123,16 +123,13 @@ export function textAccessorFor(
   accessor.compare = (columnId) => {
     const column = byId.get(columnId);
     if (!column) return undefined;
-    // Resolution chain: column-level sortCompare > cell-type compare > default text.
     const columnCompare = column.sortCompare;
     if (columnCompare) {
       return (a, b) => {
         const rowA = data[a];
         const rowB = data[b];
         if (rowA === undefined || rowB === undefined) return 0;
-        // A zero (or NaN/throwing) result defers the pair to the default text compare — `getText`
-        // is the same raw-value read the comparator itself runs through, so the tie-break is
-        // consistent with the pipeline's default ordering.
+        // A zero (or NaN/throwing) result defers the pair to the default text compare.
         try {
           const result = columnCompare(rowA, rowB);
           if (Number.isFinite(result) && result !== 0) return result;
@@ -151,9 +148,7 @@ export function textAccessorFor(
       if (rowA === undefined || rowB === undefined) return 0;
       const valueA = rawCellValue(column, rowA);
       const valueB = rawCellValue(column, rowB);
-      // A value that does not match the column's declared type (a number in a `text` column, a
-      // string in a `number` one) makes a comparator throw or return NaN. Neither must take the grid
-      // down or make the order non-transitive, so fall back to the text ordering for that pair.
+      // A value that does not match the declared type can make a comparator throw or return NaN; fall back to text order for that pair.
       try {
         const result = compare(valueA, valueB, column.options);
         if (Number.isFinite(result)) return result;
