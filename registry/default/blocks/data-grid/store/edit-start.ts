@@ -6,6 +6,7 @@ import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } 
 import { resolveCellRef, type RowIndexCache } from "./row-index";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
+import { gestureRefusal } from "./write-refusal";
 
 type Proceed = (now: DataGridStoreState, coord: ViewCoord) => void;
 /** One edit start: the cell, and whether an activation cell type asks. */
@@ -20,7 +21,7 @@ type EditStartDeps = {
 
 /** The cursor moved off the cell, or the grid turned read-only or held, while `onBeforeEditStart` decided. */
 function cursorLeft(now: DataGridStoreState, rowIndexCache: RowIndexCache, ref: CellRef, askedActive: ViewCoord | null): boolean {
-  if (now.readOnly || now.serverHeld) return true;
+  if (gestureRefusal(now)) return true;
   const active = now.activeCell;
   if (active === askedActive) return false;
   const coord = resolveCellRef(now, rowIndexCache, ref);
