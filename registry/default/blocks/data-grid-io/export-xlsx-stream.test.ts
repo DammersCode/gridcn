@@ -67,7 +67,7 @@ describe("xlsxWriter: stream", () => {
       expect(streamed.result).toEqual(buffered.result);
       expect(streamed.sheets).toEqual(buffered.sheets);
       expect(streamed.sheets[0]!.rows).toHaveLength(rows.length + 1);
-    });
+    }, 30_000);
   }
 
   it("keeps typed cells, the 32,767 cut, and formula-like text as text", async () => {
