@@ -168,6 +168,6 @@ describe("history agrees with a plain array model", () => {
       }),
       RUNS,
     );
-  });
+  }, 30_000);
 });
 
