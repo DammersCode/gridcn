@@ -253,7 +253,7 @@ export function useDefaultCellMenuItems(args: {
 
   const onPaste = useCallback(() => {
     if (pasteBlocked || readOnly) return;
-    clipboard.pasteFromClipboard().then((result) => {
+    void clipboard.pasteFromClipboard().then((result) => {
       if (result === "permission-denied") onPasteBlocked();
     });
   }, [clipboard, onPasteBlocked, pasteBlocked, readOnly]);

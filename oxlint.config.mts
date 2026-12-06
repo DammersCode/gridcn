@@ -3,9 +3,9 @@ import { defineConfig } from "oxlint";
 
 // Temporary: preset rules that fail today. Each one gets its own follow-up commit.
 const pendingRules = {
-  "typescript/no-floating-promises": "off",
-  "no-console": "off",
   "typescript/await-thenable": "off",
+  "typescript/no-misused-promises": "off",
+  "no-console": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
   "react-hooks/rules-of-hooks": "off",
@@ -19,7 +19,6 @@ const pendingRules = {
   "typescript/no-base-to-string": "off",
   "typescript/no-unsafe-assignment": "off",
   "typescript/require-array-sort-compare": "off",
-  "typescript/no-misused-promises": "off",
   "react/set-state-in-effect": "off",
   "jsx-a11y/label-has-associated-control": "off",
   "unicorn/prefer-set-has": "off",
@@ -279,10 +278,10 @@ export default defineConfig({
       ],
       "rules": { "shadcn/no-restyle": "off" }
     },
-    // The preset override re-enables this for TypeScript files.
     {
-      files: ["**/*.{ts,tsx,mts,cts}"],
-      rules: { "typescript/no-floating-promises": "off" },
+      // A sync act() returns a thenable nobody awaits; browser tests, where an un-awaited render breaks the file, stay checked below.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.type-test.ts"],
+      "rules": { "typescript/no-floating-promises": "off" }
     },
     {
       // Registry source only: vitest/testing-library typings return `any` by design.
