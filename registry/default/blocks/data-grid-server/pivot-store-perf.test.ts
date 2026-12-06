@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupIdOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, evictPivotCells, landPivotGroups, layoutView, listFor, MAX_PIVOT_CELLS } from "./group-lists";
 import { readGroupsAnswer } from "./read-groups-answer";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { ciFactor, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const GROUPS = 10_000;
 const COLUMNS = 200;
@@ -29,17 +29,16 @@ function fastest(fn: () => void, iterations = 10, warmup = 2): number {
   return best;
 }
 
-/** Copies one block's cells into typed arrays and pushes the view rows once: the floor of any landing. */
 const floorAnswer = answerFor(0);
-const landingFloor = (viewRows: number) =>
-  fastest(() => {
-    const rows: unknown[] = [];
-    for (const group of floorAnswer.groups) Float64Array.from(group.pivotCells, (cell) => cell ?? NaN);
-    for (let row = 0; row < viewRows; row++) rows.push(undefined);
-  });
+/** Copies one block's cells into typed arrays and pushes the view rows once: the floor of any landing. */
+const landingFloor = () => {
+  const rows: unknown[] = [];
+  for (const group of floorAnswer.groups) Float64Array.from(group.pivotCells, (cell) => cell ?? NaN);
+  for (let row = 0; row < GROUPS; row++) rows.push(undefined);
+};
 
 describe("pivot store perf", () => {
-  it("lands one 200-group block of a 10,000 × 200 pivot, with eviction and layout, within 16 ms", () => {
+  it("lands one 200-group block of a 10,000 × 200 pivot, with eviction and layout, within a few same-run block copies", () => {
     const store = createGroupStore<never>(["region"], BLOCK, true);
     const top = listFor(store, [], null);
     const blocks = GROUPS / BLOCK;
@@ -55,15 +54,20 @@ describe("pivot store perf", () => {
     for (let block = 0; block < blocks; block++) landOne(block);
     let next = 0;
     let length = 0;
-    const timed = fastest(() => {
-      length = landOne(next).data.length;
-      next = (next + 7) % blocks;
-    });
+    const ratio = pairedMedian(
+      landingFloor,
+      () => {
+        length = landOne(next).data.length;
+        next = (next + 7) % blocks;
+      },
+      (floorMs, landingMs) => landingMs / floorMs,
+      11,
+    );
     expect(length).toBe(GROUPS);
     const bytes = top.entries.reduce<number>((total, entry) => total + ((entry as { cells?: Float64Array } | undefined)?.cells?.byteLength ?? 0), 0);
     expect(bytes).toBeLessThanOrEqual(MAX_PIVOT_CELLS * 8);
-    // Idle runs measured 1.8; a copy of every held pivot cell per landing measured 4.
-    expect(timed / landingFloor(GROUPS), "landing / block copy and view rows").toBeLessThan(3);
+    // Idle runs measured 1.8; a copy of every held pivot cell per landing measured 3.7.
+    expect(ratio, "landing / block copy and view rows").toBeLessThan(3);
   });
 
   it("lands one 200-group child block 3 levels deep under 10,000 × 200 pivot rows, with eviction and layout, within a few times a same-run reference", () => {
