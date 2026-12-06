@@ -75,6 +75,20 @@ describe("useDataGridPager, edge cases", () => {
     expect(result.current.requested).toBe(5);
   });
 
+  it("clamps a deep-linked page once the rows arrive after an empty start", () => {
+    let data: Row[] = [];
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={columns} getRowId={(row) => row.id} defaultPageSize={10} defaultPage={5}>
+        {children}
+      </DataGridProvider>
+    );
+    const { result, rerender } = renderHook(() => ({ pager: useDataGridPager().pager, requested: useDataGridSelector<unknown, number>((s) => s.page) }), { wrapper });
+    data = rows.slice(0, 5);
+    rerender();
+    expect(result.current.pager.page).toBe(1);
+    expect(result.current.requested).toBe(1);
+  });
+
   it("a controlled pageSize of null shows every row and reports setPageSize(null)", () => {
     const onPageSizeChange = vi.fn();
     const { result, rerender } = setup({ defaultPageSize: undefined, pageSize: 10, onPageSizeChange });
