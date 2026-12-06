@@ -78,7 +78,13 @@ describe.skipIf(!url)("benchmark page", () => {
     expect(await page.getByRole("button", { name: "Details" }).count()).toBe(0);
     expect(await page.locator("section[aria-live]").getByRole("button", { name: "Stop" }).count()).toBe(0);
     // The page scrolls to the results table by itself.
-    await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("benchmark-results")?.getBoundingClientRect().top ?? -1))).toBeLessThan(100);
+    const inView = () =>
+      page.evaluate(() => {
+        const box = document.getElementById("benchmark-results")?.getBoundingClientRect();
+        // A short table near the page end stops short of the top; it must still be fully in view.
+        return window.scrollY > 0 && box !== undefined && box.top >= 0 && (box.top < 100 || box.bottom <= window.innerHeight);
+      });
+    await expect.poll(inView).toBe(true);
     expect(await page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(true);
     const rows = page.locator("#benchmark-results tbody tr");
     await expect.poll(() => rows.count()).toBe(5);
