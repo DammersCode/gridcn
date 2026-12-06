@@ -228,7 +228,7 @@ export { useDataGridGroupRow } from "./store/hooks";
 export type { GroupPosition, GroupRowMeta } from "./store/group-positions";
 export { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
 export { treeRowLabel, type TreeLabelState } from "./store/tree-label";
-export { aggregateValues } from "./aggregate";
+export { aggregateNumber, aggregateNumbers, aggregateValues } from "./aggregate";
 export type { AggregateReducer, AggregateSpecs, ExpandedRule, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupLayout, GroupNode, GroupPathSegment, GroupStoreState, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
 export { MAX_PIVOT_COLUMNS, pivotColumnId, pivotSorts, type PivotColumnDef } from "./pivot-columns";
 export type { RenderedRows, RowClassNameReader } from "./rows/use-class-name-revision";
