@@ -24,23 +24,36 @@ function metricCells(metrics: StepMetrics): string[] {
     formatMs(metrics.worstFrameMs),
     String(metrics.passes),
     formatMs(metrics.p99FrameMs),
+    formatMs(metrics.worstP99FrameMs),
     String(metrics.janks),
+    String(metrics.worstJanks),
     metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs),
-    metrics.gridWrites === null ? "-" : String(metrics.gridWrites),
+    metrics.gridWork === null ? "-" : String(metrics.gridWork),
     formatHeap(metrics.heapMb),
   ];
 }
 
-/** The results as a markdown table with a totals row, the environment line, and the warnings. */
-export function resultsToMarkdown(results: readonly ResultEntry[], env: BenchmarkEnvironment | null): string {
-  const lines = ["| Step | Rows | FPS | Slowest frame | Worst frame | Passes | P99 frame | Janks | Update | Writes | Heap |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"];
+/** How far a running run got: the steps it finished out of all its steps. */
+export type RunProgress = { done: number; total: number };
+
+/**
+ * The results as a markdown table with a totals row, the environment line, and the warnings.
+ * During a run, `progress` marks the table as partial. With no finished step, the copy is one line.
+ */
+export function resultsToMarkdown(results: readonly ResultEntry[], env: BenchmarkEnvironment | null, progress?: RunProgress): string {
+  if (progress && results.length === 0) return `_Run in progress: 0 of ${progress.total} steps finished, nothing to copy yet._`;
+  const lines = [
+    ...(progress ? [`_Run in progress: ${progress.done} of ${progress.total} steps finished._`, ""] : []),
+    "| Step | Rows | FPS | Slowest frame | Worst frame | Passes | P99 frame | Worst P99 | Janks | Worst janks | Update | Grid work | Heap |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ];
   for (const entry of results) {
     const head = [entry.stepName, entry.rows.toLocaleString("en-US")];
-    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", "", "", "", "", ""];
+    const cells = entry.outcome.status === "done" ? metricCells(entry.outcome.metrics) : [outcomeText(entry.outcome), "", "", "", "", "", "", "", "", "", ""];
     lines.push(`| ${[...head, ...cells].join(" | ")} |`);
   }
   const totals = totalsOf(results.flatMap((entry) => (entry.outcome.status === "done" ? [entry.outcome.metrics] : [])));
-  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | | | | ${totals.janks} | | | |`);
+  if (totals) lines.push(`| **Total** | | ${totals.fps.toFixed(0)} | ${formatMs(totals.maxFrameMs)} | ${formatMs(totals.worstFrameMs)} | | | | ${totals.janks} | ${totals.worstJanks} | | | |`);
   lines.push("");
   if (env?.isDev) lines.push(`> **Development build: not comparable.** ${DEV_MODE_WARNING}`, "");
   const machine = env

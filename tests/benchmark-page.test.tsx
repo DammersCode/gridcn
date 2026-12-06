@@ -18,7 +18,7 @@ function fakeDriver(): GridDriver {
   const scrollEl = document.createElement("div");
   let writes = 0;
   // No grid in jsdom: a count that grows on each read passes the runner's check for steps that write nothing.
-  return { scrollEl, reset: () => {}, rowAt: () => undefined, rowCount: () => 0, rowHeight: () => 36, storeWrites: () => ++writes, sort: () => {} };
+  return { scrollEl, reset: () => {}, rowAt: () => undefined, rowCount: () => 0, rowHeight: () => 36, gridWork: () => ++writes, sort: () => {} };
 }
 
 // jsdom lays nothing out, so the stage registers a driver over a detached element instead of mounting a grid.

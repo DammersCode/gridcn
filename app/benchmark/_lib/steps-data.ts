@@ -105,6 +105,7 @@ export const DATA_STEPS: readonly BenchmarkStep[] = [
     name: "Export the view to CSV",
     kind: "data",
     needs: ["exportCsv"],
+    readsOnly: true,
     run: async (ctx) => {
       for (let i = 0; i < 3 && !ctx.signal.aborted; i++) {
         let bytes = 0;

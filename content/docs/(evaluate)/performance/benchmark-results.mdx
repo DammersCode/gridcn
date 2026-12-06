@@ -14,7 +14,7 @@ Your hardware, your cells, and the load on your machine change the frame times. 
   <Card title="Run the benchmark" href="/benchmark" description="Frame times and input delay for scroll, sort, edit, live feed, export, typing, and mount steps on your machine." />
 </Cards>
 
-The page runs a step again when it drops a frame, up to five passes, and reports the pass with the lowest slowest frame.
+The page runs a step again when it drops a frame, up to five passes, and reports the pass with the lowest slowest frame. The worst frame, P99 frame, and janks of all passes show next to it.
 
 The second way runs the repository suites that this page describes. [Run the benchmark](/docs/performance/run-benchmark) explains both ways.
 
@@ -43,7 +43,7 @@ Pick 100,000 and 1,000,000 rows to see how long an export or a new data array st
 
 The **Update** column shows the slowest update from the call or the input event to the second painted frame. For key and click steps, this is the delay a user feels. Its color follows INP (Interaction to Next Paint), the web vital for input delay: green up to 200 ms, red over 500 ms. The page sends the keys and clicks as script events. Browsers do not time script events, so the page times them itself.
 
-The **Writes** column counts the writes to the grid store during the step. Each step must make the grid work. A step without writes fails, because it measured an idle grid.
+The **Grid work** column counts the grid store writes, scroll events, and mounts during the step. Each step must make the grid work. A step without grid work fails, because it measured an idle grid. The CSV export only reads the grid, so it checks the size of the file instead.
 
 The **Heap** column shows the JavaScript heap at the end of a phase, in Chromium only. Chrome rounds this number and updates it rarely. For exact numbers, start Chrome with `--enable-precise-memory-info`. Other browsers show a dash.
 

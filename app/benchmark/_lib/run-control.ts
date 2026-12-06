@@ -2,15 +2,23 @@
 
 import { toast } from "sonner";
 import { benchStore, commitResults, mountStage } from "./bench-store";
-import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
+import { formatMs, totalsOf, worseText, type RunTotals, type StepMetrics } from "./frame-stats";
 import { nextFrame, pause } from "./sampler";
 import { runTasks, type Progress, type ResultEntry, type Task } from "./runner";
+import type { RunProgress } from "./report";
 import { KINDS } from "./steps";
 
 export const RESULTS_ID = "benchmark-results";
 
 let controller: AbortController | null = null;
 let toastCount = 0;
+// Held outside the store, so the copy can read a running run without a render while frames are sampled.
+let running: Progress | null = null;
+
+/** The rows and progress of the run in progress, or `null` when no run is active. */
+export function runInProgress(): { results: readonly ResultEntry[]; progress: RunProgress } | null {
+  return running && { results: running.results, progress: { done: running.index, total: running.total } };
+}
 
 export function stopRun(): void {
   controller?.abort();
@@ -31,6 +39,13 @@ function progressText(progress: Progress, live: StepMetrics | null): { title: st
   return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${figures}` };
 }
 
+/** The run totals for the finished toast, with the worst frame and janks of all passes when they differ from the reported ones. */
+export function totalsText(totals: RunTotals): string {
+  const worstFrame = worseText(formatMs(totals.maxFrameMs), formatMs(totals.worstFrameMs));
+  const worstJanks = worseText(String(totals.janks), String(totals.worstJanks));
+  return `${totals.fps.toFixed(0)} fps · ${formatMs(totals.maxFrameMs)} slowest frame${worstFrame ? ` (${worstFrame})` : ""} · ${totals.janks} janks${worstJanks ? ` (${worstJanks})` : ""}`;
+}
+
 function showResultsTable(): void {
   document.getElementById(RESULTS_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -41,7 +56,7 @@ function summarize(results: readonly ResultEntry[], total: number, stopped: bool
   const title = stopped ? `Benchmark stopped · ${done.length}/${total}` : "Benchmark finished";
   toast(title, {
     id: toastId,
-    description: totals ? `${totals.fps.toFixed(0)} fps · ${formatMs(totals.maxFrameMs)} slowest frame · ${totals.janks} janks` : "No step finished.",
+    description: totals ? totalsText(totals) : "No step finished.",
     duration: Number.POSITIVE_INFINITY,
     closeButton: true,
     // Sonner merges an update into the toast, so the Stop action must be cleared.
@@ -88,6 +103,7 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
       mountStage: (spec) => mountStage(spec, run.signal),
       onProgress(progress) {
         current = progress;
+        running = progress;
         showProgress(progress, null);
       },
       onLive(metrics) {
@@ -97,6 +113,7 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
   } finally {
     document.removeEventListener("visibilitychange", onVisibility);
     controller = null;
+    running = null;
     commitResults(results);
     benchStore.setState({ running: false });
   }

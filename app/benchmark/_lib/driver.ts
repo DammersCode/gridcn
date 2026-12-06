@@ -22,8 +22,8 @@ export type GridDriver = {
   rowAt(viewRowIndex: number): BenchmarkRow | undefined;
   rowCount(): number;
   rowHeight(): number;
-  /** A running count of grid store writes; the runner shows each step's count and fails a step that wrote nothing. */
-  storeWrites(): number;
+  /** A running count of grid work: store writes, scroll events, and mounts. The runner shows each step's count and fails a step without any. */
+  gridWork(): number;
   sort?: ((sorts: readonly BenchSort[]) => void) | undefined;
   multiSort?: ((sorts: readonly BenchSort[]) => void) | undefined;
   filter?: ((filters: readonly BenchFilter[]) => void) | undefined;
@@ -75,7 +75,7 @@ export type GridDriver = {
   mount?: (() => Promise<void>) | undefined;
 };
 
-export type Capability = Exclude<keyof GridDriver, "scrollEl" | "reset" | "rowAt" | "rowCount" | "rowHeight" | "storeWrites">;
+export type Capability = Exclude<keyof GridDriver, "scrollEl" | "reset" | "rowAt" | "rowCount" | "rowHeight" | "gridWork">;
 
 export function missingCapabilities(driver: GridDriver, needs: readonly Capability[]): Capability[] {
   return needs.filter((need) => driver[need] === undefined);

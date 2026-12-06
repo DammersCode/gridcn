@@ -6,7 +6,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { benchStore } from "../_lib/bench-store";
-import { formatHeap, formatMs, fpsTone, percentChange, totalsOf, updateTone, type FpsTone } from "../_lib/frame-stats";
+import { formatHeap, formatMs, fpsTone, hasStall, percentChange, totalsOf, updateTone, worseText, type FpsTone } from "../_lib/frame-stats";
 import { outcomeText } from "../_lib/report";
 import { RESULTS_ID, startRun } from "../_lib/run-control";
 import type { ResultEntry } from "../_lib/runner";
@@ -22,6 +22,17 @@ function Change({ value }: { value: number | null }): ReactNode {
   if (value === null) return <span className="text-muted-foreground">-</span>;
   const rounded = Math.round(value) || 0;
   return <span className={rounded < -5 ? "text-destructive" : undefined}>{`${rounded > 0 ? "+" : ""}${rounded}%`}</span>;
+}
+
+/** The figure of the reported pass, and below it the worst figure of all passes when that reads differently. */
+function WithWorst({ best, worst }: { best: string; worst: string }): ReactNode {
+  const text = worseText(best, worst);
+  return (
+    <>
+      {best}
+      {text && <span className="block text-muted-foreground">{text}</span>}
+    </>
+  );
 }
 
 function rerun(entry: ResultEntry): void {
@@ -45,7 +56,7 @@ export function ResultsTable(): ReactNode {
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-xs tabular-nums">
           <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
-            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.
+            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. FPS and the first line of each frame column come from the best pass. The worst line and a red jank count cover all passes. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.
           </caption>
           <thead>
             <tr className="border-b bg-muted text-right text-muted-foreground [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
@@ -56,7 +67,7 @@ export function ResultsTable(): ReactNode {
               <th title="99 percent of the frames were at least this fast">P99 frame</th>
               <th title="Frames over 50 ms">Janks</th>
               <th title="The slowest update from the call or the input event to its paint">Update</th>
-              <th title="Grid store writes during the step: the work it made the grid do">Writes</th>
+              <th title="Grid store writes, scroll events, and mounts during the step">Grid work</th>
               <th title="The JS heap at the end of the phase, rounded by the browser; Chromium only">Heap</th>
               <th title="FPS change against the run before">vs last run</th>
               <th>
@@ -84,13 +95,16 @@ export function ResultsTable(): ReactNode {
                         <>
                           <td className={cn("font-medium", TONE_CLASS[fpsTone(metrics.fps)])}>{metrics.fps.toFixed(0)}</td>
                           <td>
-                            {formatMs(metrics.maxFrameMs)}
-                            {metrics.worstFrameMs > metrics.maxFrameMs && <span className="block text-muted-foreground">{`worst ${formatMs(metrics.worstFrameMs)}`}</span>}
+                            <WithWorst best={formatMs(metrics.maxFrameMs)} worst={formatMs(metrics.worstFrameMs)} />
                           </td>
-                          <td>{formatMs(metrics.p99FrameMs)}</td>
-                          <td>{metrics.janks}</td>
+                          <td>
+                            <WithWorst best={formatMs(metrics.p99FrameMs)} worst={formatMs(metrics.worstP99FrameMs)} />
+                          </td>
+                          <td className={hasStall(metrics) ? TONE_CLASS.bad : undefined} title={hasStall(metrics) ? "A pass of this step had a frame over 50 ms" : undefined}>
+                            <WithWorst best={String(metrics.janks)} worst={String(metrics.worstJanks)} />
+                          </td>
                           <td className={metrics.maxUpdateMs === null ? undefined : TONE_CLASS[updateTone(metrics.maxUpdateMs)]}>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
-                          <td>{metrics.gridWrites ?? "-"}</td>
+                          <td>{metrics.gridWork ?? "-"}</td>
                           <td>{formatHeap(metrics.heapMb)}</td>
                           <td>
                             <Change value={percentChange(metrics.fps, previous[entry.key]?.fps)} />
@@ -125,9 +139,13 @@ export function ResultsTable(): ReactNode {
                 <td className="text-left">Total</td>
                 <td />
                 <td className={TONE_CLASS[fpsTone(totals.fps)]}>{totals.fps.toFixed(0)}</td>
-                <td>{formatMs(totals.maxFrameMs)}</td>
+                <td>
+                  <WithWorst best={formatMs(totals.maxFrameMs)} worst={formatMs(totals.worstFrameMs)} />
+                </td>
                 <td />
-                <td>{totals.janks}</td>
+                <td className={totals.worstJanks > 0 ? TONE_CLASS.bad : undefined}>
+                  <WithWorst best={String(totals.janks)} worst={String(totals.worstJanks)} />
+                </td>
                 <td colSpan={5} />
               </tr>
             </tfoot>

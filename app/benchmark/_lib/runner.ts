@@ -16,7 +16,8 @@ export type ResultEntry = StageSpec & { key: string; stepId: string; stepName: s
 
 export type Task = StageSpec & { step: BenchmarkStep };
 
-export type Progress = { task: Task; index: number; total: number; last: ResultEntry | null };
+/** The step that starts now: `index` steps finished before it, with the result rows `results`. */
+export type Progress = { task: Task; index: number; total: number; last: ResultEntry | null; results: readonly ResultEntry[] };
 
 export function stageKey(spec: StageSpec): string {
   return `${spec.kind}|${spec.rows}`;
@@ -45,10 +46,10 @@ export function isSteadyRun(pass: readonly PhaseMetrics[]): boolean {
   return pass.every((phase) => isSteadyPass(phase.metrics));
 }
 
-/** The error of a step whose passes wrote nothing to the grid store: it measured an idle grid. */
+/** The error of a step whose passes made the grid do no work: it measured an idle grid. */
 export function idleStepError(passes: readonly (readonly PhaseMetrics[])[]): string | null {
-  const writes = passes.flatMap((pass) => pass.map((phase) => phase.metrics.gridWrites ?? 1));
-  return writes.length > 0 && writes.every((count) => count === 0) ? "the step made no grid store write" : null;
+  const work = passes.flatMap((pass) => pass.map((phase) => phase.metrics.gridWork ?? 1));
+  return work.length > 0 && work.every((count) => count === 0) ? "the step made the grid do no work" : null;
 }
 
 /** Every step of every picked kind and row count, in run order: row count, then kind. */
@@ -101,7 +102,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       results.push(entry(early));
       continue;
     }
-    deps.onProgress({ task, index, total: tasks.length, last: results.findLast((result) => result.outcome.status === "done") ?? null });
+    deps.onProgress({ task, index, total: tasks.length, last: results.findLast((result) => result.outcome.status === "done") ?? null, results: results.slice() });
     try {
       if (!driver || mounted !== stageKey(task)) {
         driver = null;
@@ -128,13 +129,13 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
         active.reset();
         await pause(signal, SETTLE_FRAMES);
         try {
-          passes.push(await measureStep((tools) => task.step.run({ ...tools, driver: active, signal }), signal, deps.onLive, () => active.storeWrites()));
+          passes.push(await measureStep((tools) => task.step.run({ ...tools, driver: active, signal }), signal, deps.onLive, () => active.gridWork()));
         } finally {
           active.reset();
         }
       }
       if (signal.aborted) continue;
-      const idle = idleStepError(passes);
+      const idle = task.step.readsOnly ? null : idleStepError(passes);
       if (idle) results.push(entry({ status: "error", message: idle }));
       else for (const phase of bestPhases(passes)) results.push(entry({ status: "done", metrics: phase.metrics }, phase.name));
     } catch (error) {

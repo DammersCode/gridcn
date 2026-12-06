@@ -55,20 +55,27 @@ function click(cell: Element, double = false): void {
   fire(cell, new PointerEvent("pointerup", init));
   fire(cell, new MouseEvent("mouseup", init));
   fire(cell, new MouseEvent("click", init));
+  // Focus is the browser's default action of a trusted mousedown, which a script event does not run.
+  if (cell instanceof HTMLElement) cell.focus();
   if (double) fire(cell, new MouseEvent("dblclick", { ...init, detail: 2 }));
 }
 
 /** The gridcn driver: grid actions through the API, and user input as DOM events on the grid. */
 export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): GridDriver {
   let scroller = scrollEl;
-  let writes = 0;
+  let work = 0;
   let unsubscribe: (() => void) | null = null;
   let resized = false;
-  const watchStore = () => {
-    unsubscribe?.();
-    unsubscribe = stage.api()?.store.subscribe(() => writes++) ?? null;
+  const countWork = () => {
+    work++;
   };
-  watchStore();
+  const watchGrid = () => {
+    unsubscribe?.();
+    unsubscribe = stage.api()?.store.subscribe(countWork) ?? null;
+    // A scroll writes no store state, but the grid renders a new range of rows for it.
+    scroller.addEventListener("scroll", countWork, { passive: true });
+  };
+  watchGrid();
 
   const grid = (): DataGridApi<BenchmarkRow> => {
     const api = stage.api();
@@ -115,7 +122,7 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
     rowAt: (index) => stage.api()?.getRowAt(index),
     rowCount: () => stage.api()?.getViewRowIds().length ?? 0,
     rowHeight: () => DENSITY_PX[stage.density()],
-    storeWrites: () => writes,
+    gridWork: () => work,
     sort: (sorts) => actions().setSorts([...sorts]),
     multiSort: (sorts) => actions().setSorts([...sorts]),
     filter: (filters) => actions().setFilters(filters.map((filter) => ({ ...filter }))),
@@ -216,7 +223,9 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
       await untilDom(stage.container(), () => stage.container()?.querySelector('[role="gridcell"]') != null);
       const next = await waitForScrollElement(() => stage.container()?.querySelector<HTMLElement>(GRID_SELECTOR) ?? null, new AbortController().signal);
       if (next) scroller = next;
-      watchStore();
+      // A mount builds a new store, which no subscription can see.
+      countWork();
+      watchGrid();
     },
   };
   return driver;

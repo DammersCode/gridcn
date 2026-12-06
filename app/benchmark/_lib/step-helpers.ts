@@ -8,6 +8,8 @@ export type BenchmarkStep = {
   name: string;
   kind: BenchmarkKind;
   needs: readonly Capability[];
+  /** The step reads the grid and writes nothing, so its own check proves the work, such as the size of an export. */
+  readsOnly?: true;
   run(ctx: StepCtx): Promise<void>;
 };
 

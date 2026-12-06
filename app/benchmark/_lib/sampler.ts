@@ -41,7 +41,7 @@ export function readHeapMb(): number | null {
 }
 
 function summarize(segment: Segment): StepMetrics {
-  return { ...summarizeFrames(segment.frameTimes, segment.updateTimes, segment.longTaskMs), heapMb: segment.heapMb, gridWrites: segment.writes };
+  return { ...summarizeFrames(segment.frameTimes, segment.updateTimes, segment.longTaskMs), heapMb: segment.heapMb, gridWork: segment.writes };
 }
 
 /** How often `measureStep` reports the running step, from a timer task outside the sampled frame callbacks. */
@@ -51,12 +51,12 @@ export const LIVE_INTERVAL_MS = 500;
  * Samples every frame gap with requestAnimationFrame while `run` drives the grid, and long tasks where the browser reports them.
  * Each `phase` call starts a new result row; the frames before the first named phase are setup and drop.
  * `onLive` gets the metrics so far of the running phase every {@link LIVE_INTERVAL_MS} and once at the end.
- * `countWrites` reads a running count of grid store writes, so each row shows the writes of its phase.
+ * `countWork` reads a running count of grid work, so each row shows the work of its phase.
  */
-export async function measureStep(run: (tools: StepTools) => Promise<void>, signal: AbortSignal, onLive?: (metrics: StepMetrics) => void, countWrites?: () => number): Promise<PhaseMetrics[]> {
+export async function measureStep(run: (tools: StepTools) => Promise<void>, signal: AbortSignal, onLive?: (metrics: StepMetrics) => void, countWork?: () => number): Promise<PhaseMetrics[]> {
   const segments: Segment[] = [];
-  const open = (name: string): Segment => ({ name, frameTimes: [], updateTimes: [], longTaskMs: 0, heapMb: null, writesAtStart: countWrites?.() ?? 0, writes: null });
-  const close = (segment: Segment): Segment => ({ ...segment, writes: countWrites ? countWrites() - segment.writesAtStart : null });
+  const open = (name: string): Segment => ({ name, frameTimes: [], updateTimes: [], longTaskMs: 0, heapMb: null, writesAtStart: countWork?.() ?? 0, writes: null });
+  const close = (segment: Segment): Segment => ({ ...segment, writes: countWork ? countWork() - segment.writesAtStart : null });
   let current = open("");
   let sampling = true;
 
