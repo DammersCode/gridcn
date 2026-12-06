@@ -42,7 +42,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (typeof globalThis.gc !== "function") throw new Error("run with node --expose-gc");
 
-const cacheDir = path.join(process.cwd(), "node_modules/.cache/bench-sort");
+const cacheDir = path.join(process.cwd(), ".next/cache/bench-sort");
 await mkdir(cacheDir, { recursive: true });
 
 async function loadImpl(root, name) {
