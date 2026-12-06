@@ -64,6 +64,7 @@ describe("readImportCheckAnswer", () => {
     const hostile = { get rejected(): never { throw new Error("boom"); } };
     expect(read(hostile)).toEqual({ status: "failed" });
     const huge = new Array(5_000_000).fill(null);
+    // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- one shared object keeps the 5M-entry fixture small
     huge.fill({ rowIndex: 0 }, 0, MAX_CHECK_REFUSALS);
     expect(read({ rejected: huge })).toMatchObject({ status: "checked", more: 5_000_000 - MAX_CHECK_REFUSALS });
   });
