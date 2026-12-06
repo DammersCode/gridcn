@@ -75,14 +75,18 @@ describe("tree checkboxes at scale", () => {
       const store = make(chains(count, depth));
       store.getState().actions.setRowChecked("r0", true);
       const base = store.getState().treeChecks!;
-      const decisions: CheckRule["decisions"] = new Map(Array.from({ length: count / 2 }, (_, k) => [`r${2 * k}`, ((k % 2) as 0 | 1)]));
+      // Each level of the first half flips the state of the level above it, so the minimal rule keeps every decision.
+      const stride = count / depth;
+      const decisions: CheckRule["decisions"] = new Map(Array.from({ length: count / 2 }, (_, i) => [`r${i}`, Math.floor(i / stride) % 2 === 0 ? 1 : 0]));
       store.setState({ treeChecks: { ...base, decisions } });
       const toggle = toggles(store, `r${count - 1}`);
-      return bestMs(toggle, 7);
+      const ms = bestMs(toggle, 7);
+      expect(store.getState().treeChecks?.decisions.size).toBeGreaterThanOrEqual(count / 2);
+      return ms;
     };
     const fanMs = perToggle(10);
     const chainMs = perToggle(count);
-    // Idle runs measured 2; a walk to the root for each row measured 230.
+    // Idle runs measured 0.8; a walk to the root for each row measured 180.
     expect(chainMs / fanMs, `chain ${chainMs.toFixed(2)} ms, 10-deep ${fanMs.toFixed(2)} ms`).toBeLessThan(4);
   }, 60_000);
 });
