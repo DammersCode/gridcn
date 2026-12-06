@@ -434,6 +434,7 @@ export function useElementDimensions(scrollRef: RefObject<HTMLElement | null>): 
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [dimensions, setDimensions] = useState({ clientWidth: 0, clientHeight: 0 });
 
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el === element) return;
@@ -477,6 +478,7 @@ export function useViewportElement(
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
 
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const el = scrollRef.current;
     const vp = viewportRef.current;
