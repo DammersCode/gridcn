@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "../data-grid/store";
 import { dictionaryCount } from "../data-grid/store/search-columns";
 import { searchViewCount } from "../data-grid/store/search-view-cache";
+import type { ColumnDef } from "../data-grid/types";
 import type { StoreApi } from "zustand/vanilla";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest } from "./use-data-grid-server-rows";
 
 type Row = { id: string; name: string };
-const columns = [{ id: "name", header: "Name", accessorKey: "name" }];
+const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
 
 function mountServerGrid() {
   const fetchRows = vi.fn(async ({ start, pageSize }: ServerRowsPageRequest<never>): Promise<ServerRowsAnswer<Row, never>> => ({ rows: Array.from({ length: pageSize }, (_, i) => ({ id: `r${start + i}`, name: i % 2 ? "Bold" : "Swift" })), totalRowCount: 40 }));
