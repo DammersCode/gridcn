@@ -40,19 +40,20 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 let validations = 0;
+let holdMs = 30;
 
 /**
  * Async Standard Schema over the name column: uppercases what it accepts, rejects "bad". The delay
  * makes the hold observable — without it the batch would resolve within the same microtask drain and
  * the "nothing applied yet" assertion cannot distinguish held from applied.
  */
-function asyncNameSchema(ms = 30) {
+function asyncNameSchema() {
   return {
     "~standard": {
       version: 1,
       vendor: "mock",
       validate: async (value: unknown) => {
-        await latency(ms);
+        await latency(holdMs);
         validations += 1;
         return value === "bad" ? { issues: [{ message: "not allowed" }] } : { value: String(value).toUpperCase() };
       },
@@ -259,6 +260,7 @@ describe("restarting an edit session on the same cell", () => {
     await userEvent.dblClick(gridCells()[1]!);
     await userEvent.clear(editorInput()!);
     await userEvent.type(editorInput()!, "alpha");
+    holdMs = 400;
     const before = validations;
     await userEvent.keyboard("{Enter}"); // the schema holds the commit for ~30 ms
 
@@ -269,5 +271,6 @@ describe("restarting an edit session on the same cell", () => {
     expect(onDataChange).not.toHaveBeenCalled();
     expect(getStore().getState().editing).toMatchObject({ rowId: "row-0", columnId: "name" });
     expect(editorInput()?.readOnly).toBe(false);
+    holdMs = 30;
   });
 });
