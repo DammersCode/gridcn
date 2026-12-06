@@ -41,7 +41,6 @@ const pendingRules = {
   "no-empty": "off",
   "typescript/no-array-delete": "off",
   "react/no-children-prop": "off",
-  "no-useless-assignment": "off",
   "vitest/valid-title": "off",
   "vitest/no-standalone-expect": "off",
   "jsx-a11y/no-redundant-roles": "off",

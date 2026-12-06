@@ -333,7 +333,7 @@ function writeOle2(streams: Ole2Stream[], forgery: Ole2Forgery = {}): Uint8Array
     }
   }
   for (const raw of forgery.rawEntries ?? []) entry(index++, raw.name, raw.type, raw.start, raw.size);
-  if (forgery.cycleStream) entry(index++, forgery.cycleStream, 2, cycleSector, 1);
+  if (forgery.cycleStream) entry(index, forgery.cycleStream, 2, cycleSector, 1);
   return out;
 }
 

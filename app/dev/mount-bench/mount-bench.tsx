@@ -123,7 +123,7 @@ function installMountApi(): void {
     });
     observer.observe({ type: "longtask", buffered: false });
 
-    let lastMutation = 0;
+    let lastMutation: number;
     const mutations = new MutationObserver(() => {
       lastMutation = performance.now();
     });
