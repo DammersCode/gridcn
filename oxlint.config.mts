@@ -45,7 +45,6 @@ const pendingRules = {
   "typescript/no-empty-object-type": "off",
   "react/purity": "off",
   "promise/no-callback-in-promise": "off",
-  "oxc/no-accumulating-spread": "off",
   "jsx-a11y/role-supports-aria-props": "off",
   "jsx-a11y/no-static-element-interactions": "off",
   "prefer-promise-reject-errors": "off",
