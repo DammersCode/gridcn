@@ -200,8 +200,7 @@ function setupScene(canvas: HTMLCanvasElement): () => void {
   document.addEventListener("pointerleave", onPointerLeaveWindow);
 
   const intersectionObserver = new IntersectionObserver((entries) => {
-    // IntersectionObserver always calls back with >=1 entry for an observed target
-    state.visible = entries[0]!.isIntersecting;
+    state.visible = entries[0]?.isIntersecting ?? state.visible;
   });
   intersectionObserver.observe(canvas);
   const onVisibilityChange = () => {

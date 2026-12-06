@@ -55,7 +55,7 @@ function buildTree(files: { target: string; path: string }[]): TreeNode {
 /** Longest common directory of a set of GitHub source paths — the folder page those files live under. */
 function sourceFolder(paths: string[]): string {
   const dirs = paths.map((path) => path.split("/").slice(0, -1));
-  const root = dirs[0]!;
+  const root = dirs[0] ?? [];
   let common = root.length;
   for (const dir of dirs) {
     let i = 0;

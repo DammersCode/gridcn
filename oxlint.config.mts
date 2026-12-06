@@ -7,7 +7,6 @@ const pendingRules = {
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
   "react-hooks/rules-of-hooks": "off",
-  "typescript/no-non-null-assertion": "off",
   "react/refs": "off",
   "react/immutability": "off",
   "react/no-unescaped-entities": "off",
@@ -247,7 +246,7 @@ export default defineConfig({
       "rules": { "typescript/consistent-type-assertions": "off" }
     },
     {
-      "files": ["registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
+      "files": ["tests/**", "registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
       "rules": { "gridcn/optional-undefined": "off", "typescript/no-non-null-assertion": "off", "typescript/no-explicit-any": "warn", "typescript/consistent-type-assertions": "off" }
     },
     // gridcn blocks and examples compose ui primitives with deliberate classNames (borderless

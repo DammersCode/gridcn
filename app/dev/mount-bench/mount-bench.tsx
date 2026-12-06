@@ -112,7 +112,9 @@ function installMountApi(): void {
     }
     const host = document.createElement("div");
     host.className = "w-full";
-    document.getElementById("bench-host")!.appendChild(host);
+    const benchHost = document.getElementById("bench-host");
+    if (!benchHost) throw new Error("mount-bench: #bench-host is missing");
+    benchHost.appendChild(host);
     const root = createRoot(host);
     current = { host, unmount: () => root.unmount() };
 
