@@ -83,7 +83,7 @@ function trackCells(env: TrackerEnv, change: DataChange<unknown>, seq: number): 
   for (const op of change.ops) {
     if (op.type !== "update" || !op.cells) continue;
     let byColumn = env.cellWrites.get(op.rowId);
-    if (!byColumn) env.cellWrites.set(op.rowId, (byColumn = new Map()));
+    if (!byColumn) env.cellWrites.set(op.rowId, (byColumn = new Map<string, CellWrite[]>()));
     for (const cell of op.cells) {
       const writes = byColumn.get(cell.columnId);
       const write = { seq, value: cell.value, prev: cell.prev, accepted: false };
