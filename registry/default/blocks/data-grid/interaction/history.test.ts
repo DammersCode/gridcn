@@ -521,7 +521,7 @@ describe("applyChange scale guard (100k rows)", () => {
       if (round >= 2) copyMs = Math.min(copyMs, performance.now() - start);
     }
     expect(sink).toBeGreaterThan(0);
-    // Idle runs measured 2.4, 3.8 under coverage; a row id lookup by scan per op measured 10.
+    // Idle runs measured 2.4, 3.8 under coverage; a row id lookup by scan per change entry measured 10.
     expect(applyMs / copyMs, `applyChange ${applyMs.toFixed(2)} ms, id map ${copyMs.toFixed(2)} ms`).toBeLessThan(6);
   });
 });
