@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DataGrid, DataGridBody, DataGridGlobalShortcuts, DataGridHeader, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import { Button } from "@/components/ui/button";

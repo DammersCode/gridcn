@@ -12,7 +12,7 @@ import {
   type SortSpec,
 } from "../data-grid";
 import { StoreProbe } from "./store-probe.test-helper";
-import { type DataGridStoreState } from "../data-grid-sdk";
+import type { DataGridStoreState } from "../data-grid-sdk";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
 // real stylesheet — virtualization/layout must be real for these numbers to mean anything
 import "@/app/global.css";

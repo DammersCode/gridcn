@@ -5,7 +5,7 @@ import useSWRInfinite from "swr/infinite";
 import { Button } from "@/components/ui/button";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 type CursorPage = { rows: DemoRow[]; next: string | null };

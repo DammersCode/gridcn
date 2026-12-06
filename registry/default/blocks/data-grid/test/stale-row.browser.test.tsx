@@ -3,7 +3,7 @@ import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
 import { StoreProbe } from "./store-probe.test-helper";
-import { type DataGridStoreState } from "../data-grid-sdk";
+import type { DataGridStoreState } from "../data-grid-sdk";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; price: number };

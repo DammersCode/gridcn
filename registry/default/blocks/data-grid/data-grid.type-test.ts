@@ -308,7 +308,7 @@ assertEqual<boolean | undefined, GlobalShortcutsConfig["deleteRows"]>(true);
 
 import type { StandardSchemaV1 as OfficialStandardSchemaV1 } from "@standard-schema/spec";
 import type { StandardSchemaV1 } from "./types";
-import { type GRID_ATTR } from "./data-grid-sdk";
+import type { GRID_ATTR } from "./data-grid-sdk";
 import { viewIndex, viewIndexes, type ViewCellRef, type ViewCoord } from "./types";
 
 function assertVendoredMatchesOfficial<Input, Output>(

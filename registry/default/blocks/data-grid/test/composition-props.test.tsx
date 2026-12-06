@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef, FilterSpec } from "../types";
 import { DataGridProvider } from "../store";
 import { DataGridRoot } from "../root";

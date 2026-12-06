@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, type DataGridSyncProps } from "../store";
 

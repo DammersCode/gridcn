@@ -1,6 +1,6 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, cellErrorKey, getInternalActions, useDataGridInternalActions, useDataGridCellErrors, useDataGridActiveCell, useDataGridEditing, useDataGridRow, useDataGridSelection, useDataGridStore, useDataGridStoreApi, useDataGridViewIndex, useDataGridVisibleColumns, type DataGridStoreState } from "../store";
 import type { SortSpec } from "../types";

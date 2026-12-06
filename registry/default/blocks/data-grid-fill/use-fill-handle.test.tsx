@@ -12,10 +12,10 @@ import {
   type GridRect,
   type GridSelection,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import {
-  type BulkResolution,
-  type InteractionLayout,
-  type DataGridStoreState,
+import type {
+  BulkResolution,
+  InteractionLayout,
+  DataGridStoreState,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { getInternalActions, useDataGridStoreApi as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";

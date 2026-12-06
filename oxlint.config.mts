@@ -44,7 +44,6 @@ const pendingRules = {
   "react/refs": "off",
   "react/immutability": "off",
   "typescript/no-unsafe-call": "off",
-  "typescript/no-import-type-side-effects": "off",
   "react/button-has-type": "off",
   "react/no-unescaped-entities": "off",
   "typescript/no-base-to-string": "off",
