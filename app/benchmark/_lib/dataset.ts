@@ -21,8 +21,8 @@ export const DATASET_SEED = 42;
 export const ROLES = ["Admin", "User", "Editor", "Viewer", "Manager"] as const;
 export const ROLE_CHOICES = ROLES.map((value) => ({ value, label: value }));
 
-const ADJECTIVES = ["Eager", "Quick", "Silent", "Bold", "Swift"];
-const NOUNS = ["Eagle", "Lion", "Tiger", "Bear", "Wolf"];
+export const ADJECTIVES = ["Eager", "Quick", "Silent", "Bold", "Swift"];
+export const NOUNS = ["Eagle", "Lion", "Tiger", "Bear", "Wolf"];
 
 /** Deterministic LCG so every grid/run/reload sees byte-identical rows without Math.random(). */
 function createSeededLCG(seed: number) {

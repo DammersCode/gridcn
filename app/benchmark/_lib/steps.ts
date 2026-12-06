@@ -1,5 +1,6 @@
 import type { BenchmarkKind, Capability, GridDriver } from "./driver";
 import { animate, pause } from "./sampler";
+import { randomSearchSequence } from "./search-queries";
 import { diagonal, horizontal, maxScroll, randomJumps, viewportEdits, viewportRowIds, wheel, type BenchmarkStep, type StepCtx } from "./step-helpers";
 
 import { AUTO_HEIGHTS_RESIZE_STEP, DATA_STEPS, GROUP_TOGGLE_STEP, RESIZE_STEP, TREE_TOGGLE_STEP } from "./steps-data";
@@ -193,7 +194,7 @@ export const STEPS: readonly BenchmarkStep[] = [
     kind: "flat",
     needs: ["search"],
     run: async ({ driver, signal, measure }) => {
-      for (const query of ["b", "bo", "bol", "bold", "bo", "sw", "swi", ""]) {
+      for (const query of randomSearchSequence()) {
         if (signal.aborted) return;
         await measure(() => driver.search?.(query));
       }
