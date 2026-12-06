@@ -54,12 +54,14 @@ type ColumnNumbers = { column: AnyColumnDef; reducer: NamedReducer; numbers: Flo
 /** Per spec, the number each data row gives its reducer, so a write re-reads only the rows it replaced. */
 type NumberCache = { data: readonly unknown[]; columns: Map<string, ColumnNumbers>; allRows: number[] };
 
-/** The data indexes whose row `next` replaced, or `null` when the row count changed. */
+/** The data indexes whose row `next` replaced, or `null` when every row must be read again. */
 function replacedRows(prev: readonly unknown[], next: readonly unknown[]): number[] | null {
+  if (prev === next) return [];
   if (prev.length !== next.length) return null;
   const replaced: number[] = [];
   for (let i = 0; i < next.length; i++) if (next[i] !== prev[i]) replaced.push(i);
-  return replaced;
+  // A new array of the same row objects can hold rows changed in place.
+  return replaced.length > 0 ? replaced : null;
 }
 
 const cellValue = (row: unknown, column: AnyColumnDef): unknown => getCellValue(row, column);
@@ -124,7 +126,9 @@ function computeAggregate<TData>(owner: object, state: DataGridReadState, specs:
  * `scope: "view"`, every row the sort and filter leave across all pages; `"page"` reduces over the
  * shown page only, and `"all"` over the raw `data`, ignoring the active filter. Recomputes only when `viewIndex`, `data`,
  * `scope`, or an entry of `specs` changes (a named reducer by name, a function by identity), so
- * scrolling never recomputes and an inline `specs` object of named reducers is fine. A reducer
+ * scrolling never recomputes and an inline `specs` object of named reducers is fine. A named reducer
+ * on an `accessorKey` column reads again only the rows that are new objects, as an edit or a stream
+ * update makes them; a new `data` array of the same row objects reads every row again. A reducer
  * function defined in the render recomputes on every render; define it at module scope or memoize it.
  * `undefined` rows (unloaded holes of a lazy grid) are skipped and a dev warning fires once per grid — on a
  * lazy grid the result covers loaded rows only. A spec key that matches no column id is ignored

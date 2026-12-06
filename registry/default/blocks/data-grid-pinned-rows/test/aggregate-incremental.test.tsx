@@ -87,4 +87,25 @@ describe("useDataGridAggregate after stream writes", () => {
       { numRuns: 60 },
     );
   });
+
+  it("reads every row again for a new data array of the same row objects", () => {
+    const rows: Row[] = [{ id: "a", qty: 1, price: 1, when: null }, { id: "b", qty: 2, price: 1, when: null }];
+    let total: unknown;
+    function Inner() {
+      total = useDataGridAggregate({ qty: "sum" })["qty"];
+      return null;
+    }
+    const grid = (data: readonly Row[]) => (
+      <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id}>
+        <Inner />
+      </DataGridProvider>
+    );
+    const { rerender } = render(grid(rows));
+    expect(total).toBe(3);
+    const changed = rows[1];
+    if (!changed) throw new Error("no row b");
+    changed.qty = 40;
+    rerender(grid([...rows]));
+    expect(total).toBe(41);
+  });
 });
