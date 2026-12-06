@@ -344,7 +344,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   }, [flushSaves, failedRef, documentRef, pendingSaveRef]);
   useLayoutEffect(() => {
     retryRef.current = retry;
-  }, [retry]);
+  }, [retry, retryRef]);
 
   return {
     views,
