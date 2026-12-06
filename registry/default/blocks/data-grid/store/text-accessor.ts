@@ -8,6 +8,7 @@ import { toSafeText } from "../cell-types/safe-text";
 import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
 import { reportColumnOnce, reportOnce } from "./write-ack";
+import { dictionaryOf } from "./search-columns";
 
 const READ_THREW = Symbol("read threw");
 
@@ -30,6 +31,10 @@ function searchTextFor(column: AnyColumnDef, cellTypes: Record<string, CellType>
     }
   };
 }
+
+type SearchEntry = { column: AnyColumnDef; toSearchText: ((value: unknown) => string) | null };
+
+const searchTextOf = (entry: SearchEntry, value: unknown): string => (value == null ? "" : entry.toSearchText ? entry.toSearchText(value) : toSafeText(value));
 
 /**
  * The `CellAccessor` the view pipeline reads through. `getText` is the raw `String(value)` the
@@ -79,9 +84,34 @@ export function textAccessorFor(
       const entry = searchById.get(columnId);
       const row = data[rowIndex];
       if (!entry || row === undefined) return "";
-      const value = rawCellValue(entry.column, row);
-      if (value == null) return "";
-      return entry.toSearchText ? entry.toSearchText(value) : toSafeText(value);
+      return searchTextOf(entry, rawCellValue(entry.column, row));
+    },
+    searchRows(columnIds, test, rows) {
+      const hit = new Uint8Array(data.length);
+      const cellByCell: SearchEntry[] = [];
+      for (const columnId of columnIds) {
+        const entry = searchById.get(columnId);
+        if (!entry) {
+          if (test("")) return [...rows];
+          continue;
+        }
+        const read = (rowIndex: number) => {
+          const row = data[rowIndex];
+          return row === undefined ? undefined : rawCellValue(entry.column, row);
+        };
+        const dictionary = errorScope ? dictionaryOf(errorScope, data, entry.column, read) : null;
+        if (!dictionary) {
+          cellByCell.push(entry);
+          continue;
+        }
+        const passes = Uint8Array.from(dictionary.values, (value) => (test(searchTextOf(entry, value)) ? 1 : 0));
+        for (const row of rows) if (passes[dictionary.codes[row] ?? 0] === 1) hit[row] = 1;
+      }
+      // the columns read cell by cell run last, over the rows the dictionaries left
+      for (const entry of cellByCell) {
+        for (const row of rows) if (hit[row] === 0 && test(accessor.getSearchText?.(row, entry.column.id) ?? "")) hit[row] = 1;
+      }
+      return rows.filter((row) => hit[row] === 1);
     },
     getValue(rowIndex, columnId) {
       const column = byId.get(columnId);

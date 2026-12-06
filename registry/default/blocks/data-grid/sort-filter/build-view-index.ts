@@ -23,6 +23,8 @@ export type CellAccessor = {
   getText(rowIndex: number, columnId: string): string;
   /** The quick-search text; defaults to `getText`. */
   getSearchText?: ((rowIndex: number, columnId: string) => string) | undefined;
+  /** The rows of `rows`, in order, whose quick-search text in any of `columnIds` passes `test`; same rows as reading `getSearchText` per cell. */
+  searchRows?: ((columnIds: readonly string[], test: (text: string) => boolean, rows: readonly number[]) => number[]) | undefined;
   compare?(columnId: string): ((a: number, b: number) => number) | undefined;
   /** Whether a row's cell in `columnId` is empty for sort placement; defaults to `getText() === ""`. */
   isEmpty?(rowIndex: number, columnId: string): boolean;
@@ -113,6 +115,29 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
   return (row: number) => test(accessor.getText(row, filter.columnId));
 }
 
+/** The quick-search group `withSearch` builds: an `or` of search specs that share one text test. */
+function searchGroupOf(node: FilterNode): { columnIds: string[]; test: (text: string) => boolean } | null {
+  if (!isFilterGroup(node) || node.join !== "or" || node.not) return null;
+  const children = groupChildren(node);
+  const first = children[0];
+  if (!first || isFilterGroup(first) || !isSearchFilter(first)) return null;
+  const test = first[SEARCH_TEST];
+  const columnIds: string[] = [];
+  for (const child of children) {
+    if (isFilterGroup(child) || !isSearchFilter(child) || child[SEARCH_TEST] !== test) return null;
+    columnIds.push(child.columnId);
+  }
+  return { columnIds, test };
+}
+
+/** The rows of `rows` that pass `node`; a quick-search group goes through the accessor's one scan per column. */
+export function filterRows(accessor: CellAccessor, node: FilterNode, rows: number[]): number[] {
+  const search = accessor.searchRows ? searchGroupOf(node) : null;
+  if (search && accessor.searchRows) return accessor.searchRows(search.columnIds, search.test, rows);
+  const test = makeFilterNodeTest(accessor, node);
+  return rows.filter((row) => test(row));
+}
+
 /**
  * One node's per-row test. A group compiles to one closure over its children's tests: `every` for
  * `"and"`, `some` for `"or"`; any join other than `"or"` evaluates as `"and"`, and an empty group
@@ -198,8 +223,7 @@ export function buildViewIndex(
     // One test per top-level node, built once outside the per-row loop: a numeric bound is parsed here, not per row.
     // Narrowing node by node keeps a flat list on the short-circuiting path it always had.
     for (const node of filters) {
-      const test = makeFilterNodeTest(accessor, node);
-      indices = indices.filter((row) => test(row));
+      indices = filterRows(accessor, node, indices);
     }
     const readThrows = readThrowChecks(accessor, filters);
     if (readThrows.length > 0) indices = indices.filter((row) => !readThrows.some((check) => check(row)));

@@ -1,7 +1,8 @@
 import type { StoreApi } from "zustand/vanilla";
 import { freezeForSpec } from "./checked-rows";
-import { computeSearchMatches } from "./compute";
+import { computeSearchMatches, fullViewOf, viewWindowOf, windowView } from "./compute";
 import { narrowedSearchView } from "./search-narrow";
+import { isSettledPlainView, recallSearchView, rememberSearchView } from "./search-view-cache";
 import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { clearStaleRows } from "./server-stale";
 import { endAllMatching } from "./sync-helpers";
@@ -40,12 +41,16 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
           const textChanged = nextText !== s2.searchText;
           const frozen = textChanged ? freezeForSpec(s2) : s2;
           // Read before the stale rows clear below: they rule the narrowing out.
-          const narrowed = narrows ? narrowedSearchView(s2, next) : null;
+          if (narrows && isSettledPlainView(s2)) rememberSearchView(dataWrite, s2, fullViewOf(s2.viewIndex));
+          const recalled = narrows ? recallSearchView(dataWrite, next) : null;
+          const narrowed = recalled ? windowView(recalled, viewWindowOf(next), s2.viewIndex) : narrows ? narrowedSearchView(s2, next) : null;
+          const rebuilt = narrows ? rebuildSpecView(next, {}, frozen, narrowed ?? undefined) : null;
+          if (rebuilt?.viewIndex) rememberSearchView(dataWrite, { ...next, viewIndex: rebuilt.viewIndex }, fullViewOf(rebuilt.viewIndex));
           return {
             searchText: nextText,
             searchOptions,
             ...(textChanged && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
-            ...(narrows ? { page, ...rebuildSpecView(next, {}, frozen, narrowed ?? undefined) } : { ...computeSearchMatches(next), ...(frozen !== s2 ? { treeChecks: frozen.treeChecks } : {}) }),
+            ...(rebuilt ? { page, ...rebuilt } : { ...computeSearchMatches(next), ...(frozen !== s2 ? { treeChecks: frozen.treeChecks } : {}) }),
             ...(s2.allMatching && textChanged ? endAllMatching(s2.selection) : {}),
           };
         });
