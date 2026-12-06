@@ -1,4 +1,5 @@
 import { cellErrorKey, clearErrorsForOps, computeSearchMatches, mergeCellErrors } from "./compute";
+import { sourceRefusal } from "./write-refusal";
 import { viewFiltersOf } from "./view-filters";
 import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type PatchRejection, type PrevalidatedPatches } from "./commit";
 import { warnDev } from "../is-dev";
@@ -10,7 +11,7 @@ import { searchAfterBatch } from "./search-after-write";
 import { markStaleRows, requestReshape } from "./server-stale";
 import { at as itemAt } from "../lib/typed";
 import type { CellRef, DataChange, DataOp, GridValidationErrorEvent } from "../types";
-import { emitAfterWrites, HELD_GESTURE_SOURCES, MAX_STREAM_PATCHES, reconcileNow, resolveViewIndex, STREAM_REJECTION_SCAN_LIMIT, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { emitAfterWrites, MAX_STREAM_PATCHES, reconcileNow, resolveViewIndex, STREAM_REJECTION_SCAN_LIMIT, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { CellErrorEntry, CellPatch, DataGridStoreState, UpdateCellsOptions, UpdateCellsSkip, UpdateCellsVerdict } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -54,9 +55,8 @@ function refusedVerdict(env: WriteEnv, s: DataGridStoreState, patches: readonly 
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("updateCells source", 'updateCells and updateRows need a source, so this call is refused. Pass source: "stream" for a push from your server, or source: "edit" for a user edit');
     return skipAll(patches, "no-source");
   }
-  if (s.readOnly && options.source !== "stream") return skipAll(patches, "readonly");
-  if (s.serverHeld && HELD_GESTURE_SOURCES.has(options.source)) return skipAll(patches, "server-held");
-  return null;
+  const refusal = sourceRefusal(s, options.source);
+  return refusal ? skipAll(patches, refusal) : null;
 }
 
 /** Writes the first {@link MAX_STREAM_PATCHES} patches of a `"stream"` call and skips the rest with reason `"limit"`. */
