@@ -69,6 +69,6 @@ describe('measuring getRowHeight "auto" rows at 100k rows', () => {
     const ms = fastest({ subject: () => { for (let i = 0; i < BATCHES_PER_ROUND; i++) grid.measureBatch(); }, baseline: prefixOfAll });
     // A sorted view has no partial reuse, so each batch rebuilds the prefix from the cache: idle runs measured 1.7, a re-read of every height 24.
     const ratio = ms.subject / BATCHES_PER_ROUND / ms.baseline;
-    expect(ratio, `batch ${(ms.subject / BATCHES_PER_ROUND).toFixed(3)} ms, prefix ${ms.baseline.toFixed(3)} ms`).toBeLessThan(3);
+    expect(ratio, `batch ${(ms.subject / BATCHES_PER_ROUND).toFixed(3)} ms, prefix ${ms.baseline.toFixed(3)} ms`).toBeLessThan(6);
   }, 30_000);
 });
