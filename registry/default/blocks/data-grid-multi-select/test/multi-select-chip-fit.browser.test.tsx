@@ -82,7 +82,7 @@ describe("multiSelect chips fit the column", () => {
   it("follows a flex column when only the grid gets narrower", async () => {
     await render(
       <div data-testid="frame" style={{ width: 900, height: 300 }}>
-        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, flex: 1 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, flex: 1 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>,
     );
     await expectWholeChips(labels.length);
@@ -95,7 +95,7 @@ describe("multiSelect chips fit the column", () => {
     const short = labels.map((value) => ({ value, label: value.slice(0, 2) }));
     const grid = (choices: MultiSelectOptions["choices"]) => (
       <div style={{ width: 900, height: 300 }}>
-        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices })[0]!, width: 320 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>
     );
     const screen = await render(grid(short));
@@ -108,7 +108,7 @@ describe("multiSelect chips fit the column", () => {
   it("fits whole chips inside a scaled parent, such as a dialog that zooms in", async () => {
     await render(
       <div data-testid="frame" style={{ width: 900, height: 300, transform: "scale(0.7)", transformOrigin: "top left" }}>
-        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>,
     );
     await expect.poll(() => more()?.textContent).toBeDefined();
@@ -170,7 +170,7 @@ describe("multiSelect chips fit the column", () => {
   const mountGrid = (fontFamily?: string) =>
     render(
       <div style={{ width: 900, height: 300, fontFamily }}>
-        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={rows} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 320 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>,
     );
 
@@ -217,7 +217,7 @@ describe("multiSelect chips fit the column", () => {
   it("measures no chip for a new combination of labels that it has measured", async () => {
     const grid = (tags: MultiSelectValue) => (
       <div style={{ width: 900, height: 300 }}>
-        <DataGrid defaultData={[{ id: "r1", tags }]} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 300 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={[{ id: "r1", tags }]} columns={[{ ...columnsOf({ choices: labels })[0]!, width: 300 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>
     );
     const first = await render(grid(labels));
@@ -279,7 +279,7 @@ describe("multiSelect chips fit the column", () => {
   it("measures no chip again for a lone shortened chip, whose count is always one", async () => {
     const grid = () => (
       <div style={{ width: 900, height: 300 }}>
-        <DataGrid defaultData={[{ id: "r1", tags: ["A very long label that no narrow column can show whole"] }]} columns={[{ ...columnsOf({ choices: ["A very long label that no narrow column can show whole"] })[0]!, id: "lone", width: 120 } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={[{ id: "r1", tags: ["A very long label that no narrow column can show whole"] }]} columns={[{ ...columnsOf({ choices: ["A very long label that no narrow column can show whole"] })[0]!, id: "lone", width: 120 }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>
     );
     const lone = () => [...document.querySelectorAll<HTMLElement>('[data-column-id="lone"] [data-slot="choice-chip"]')];
@@ -299,7 +299,7 @@ describe("multiSelect chips fit the column", () => {
     const long = ["The first label that no narrow column can show whole", "The second label that no narrow column can show whole"];
     const grid = (tags: MultiSelectValue, width: number) => (
       <div style={{ width: 900, height: 300 }}>
-        <DataGrid defaultData={[{ id: "r1", tags }, { id: "r2", tags: ["Tiny"] }]} columns={[{ ...columnsOf({ choices: [...long, "Tiny"] })[0]!, id: "long", width } as ColumnDef<Row, unknown>]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
+        <DataGrid defaultData={[{ id: "r1", tags }, { id: "r2", tags: ["Tiny"] }]} columns={[{ ...columnsOf({ choices: [...long, "Tiny"] })[0]!, id: "long", width }]} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} />
       </div>
     );
     const first = await render(grid(long, 130));

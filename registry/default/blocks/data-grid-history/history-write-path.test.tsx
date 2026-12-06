@@ -50,12 +50,12 @@ function setup(historyOpts: UseDataGridHistoryOptions<Row> = {}, gridOpts: Parti
       <DataGridProvider
         data={data}
         columns={columns}
-        getRowId={(gridOpts.getRowId ?? ((row: Row) => row.id)) as never}
+        getRowId={(gridOpts.getRowId ?? ((row: Row) => row.id))}
         plugins={[h.plugin]}
         onDataChange={(next) => {
           data = next;
         }}
-        onSave={gridOpts.onSave as never}
+        onSave={gridOpts.onSave}
         totalRowCount={gridOpts.totalRowCount}
       >
         <DataGridRoot>
@@ -92,7 +92,7 @@ afterEach(cleanup);
 describe("undo over rows that are not loaded", () => {
   it("keeps the entry, reports rows-not-loaded and announces a partial block", () => {
     const onSkip = vi.fn();
-    const h = setup({ onSkip }, { getRowId: holeTolerantRowId as never });
+    const h = setup({ onSkip }, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
     h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
     h.swapData(sparseWithout(1));
@@ -106,7 +106,7 @@ describe("undo over rows that are not loaded", () => {
   });
 
   it("applies the kept entry once the rows are loaded", () => {
-    const h = setup({}, { getRowId: holeTolerantRowId as never });
+    const h = setup({}, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
     const edited = { ...prev, name: "Bobby" };
     h.commit(editChange("b", edited, prev));
@@ -122,7 +122,7 @@ describe("undo over rows that are not loaded", () => {
 
   it("keeps a redo entry whose row is not loaded", () => {
     const onSkip = vi.fn();
-    const h = setup({ onSkip }, { getRowId: holeTolerantRowId as never });
+    const h = setup({ onSkip }, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
     h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
     act(() => h.history().undo());
@@ -136,7 +136,7 @@ describe("undo over rows that are not loaded", () => {
 
   it("applies an entry whose rows are loaded even when other rows are holes", () => {
     const onSkip = vi.fn();
-    const h = setup({ onSkip }, { getRowId: holeTolerantRowId as never });
+    const h = setup({ onSkip }, { getRowId: holeTolerantRowId });
     const prev = initialRows[2]!;
     h.commit(editChange("c", { ...prev, name: "Changed" }, prev));
     const sparse = sparseWithout(1);
@@ -151,7 +151,7 @@ describe("undo over rows that are not loaded", () => {
 
   it("isolates a throwing onSkip", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const h = setup({ onSkip: () => { throw new Error("boom"); } }, { getRowId: holeTolerantRowId as never });
+    const h = setup({ onSkip: () => { throw new Error("boom"); } }, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
     h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
     h.swapData(sparseWithout(1));
@@ -163,7 +163,7 @@ describe("undo over rows that are not loaded", () => {
 
   it("sends a rejecting onSkip to console.error, like its throw", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const h = setup({ onSkip: () => Promise.reject(new Error("boom")) }, { getRowId: holeTolerantRowId as never });
+    const h = setup({ onSkip: () => Promise.reject(new Error("boom")) }, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
     h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
     h.swapData(sparseWithout(1));
@@ -260,7 +260,7 @@ describe("a refused undo or redo", () => {
     change.source === "history" ? Promise.resolve({ rejected: [{ rowId: change.ops[0]!.rowId }] }) : Promise.resolve();
 
   it("puts a refused undo back on the undo stack", async () => {
-    const h = setup({}, { onSave: refuseHistory as never });
+    const h = setup({}, { onSave: refuseHistory });
     const prev = initialRows[0]!;
     h.commit(editChange("a", { ...prev, name: "Alicia" }, prev));
     await act(async () => {});
@@ -278,7 +278,7 @@ describe("a refused undo or redo", () => {
     let refuse = true;
     const onSave = (change: DataChange<Row>) =>
       refuse && change.source === "history" ? Promise.resolve({ rejected: [{ rowId: "a" }] }) : Promise.resolve();
-    const h = setup({}, { onSave: onSave as never });
+    const h = setup({}, { onSave: onSave });
     const prev = initialRows[0]!;
     h.commit(editChange("a", { ...prev, name: "Alicia" }, prev));
     act(() => h.history().undo());
@@ -299,7 +299,7 @@ describe("a refused redo", () => {
     let refuse = false;
     const onSave = (change: DataChange<Row>) =>
       refuse && change.source === "history" ? Promise.resolve({ rejected: [{ rowId: "a" }] }) : Promise.resolve();
-    const h = setup({}, { onSave: onSave as never });
+    const h = setup({}, { onSave: onSave });
     const prev = initialRows[0]!;
     h.commit(editChange("a", { ...prev, name: "Alicia" }, prev));
     act(() => h.history().undo());
@@ -430,7 +430,7 @@ describe("sparse data warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const sparseWarns = () => warn.mock.calls.filter((call) => String(call[0]).includes("sparse")).length;
     const undoOverHoles = () => {
-      const h = setup({}, { getRowId: holeTolerantRowId as never });
+      const h = setup({}, { getRowId: holeTolerantRowId });
       const prev = initialRows[2]!;
       h.commit(editChange("c", { ...prev, name: "Changed" }, prev));
       h.swapData(sparseWithout(2));

@@ -22,7 +22,7 @@ const onlyPerson5: FilterSpec[] = [{ filterId: "f", columnId: "name", operator: 
 type Confirm = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | Promise<boolean>;
 
 function ApiProbe(props: { apiRef: { current: DataGridApi<Row> | null } }) {
-  props.apiRef.current = useDataGridApi() as DataGridApi<Row>;
+  props.apiRef.current = useDataGridApi<Row>();
   return null;
 }
 

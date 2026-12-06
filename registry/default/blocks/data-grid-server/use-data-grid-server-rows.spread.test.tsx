@@ -125,7 +125,7 @@ describe.each(["pages", "scroll"] as const)("an onDataChange prop that forwards 
     function Harness() {
       server = mode === "pages" ? useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: fetchPage, defaultPageSize: 10, pageSizeOptions: [10] }) : useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, blockSize: 10, overscan: 0, getRowId: (r) => r.id, fetchRows });
       return (
-        <DataGridProvider {...server.gridProps} columns={columns} createRow={() => ({ id: "new", name: "New" })} onDataChange={(next, change) => server.gridProps.onDataChange(next as Row[], change as never)}>
+        <DataGridProvider {...server.gridProps} columns={columns} createRow={() => ({ id: "new", name: "New" })} onDataChange={(next, change) => server.gridProps.onDataChange(next, change)}>
           <DataGridRoot aria-label="People">
             <Probe />
           </DataGridRoot>

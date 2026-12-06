@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { registerServerWiring, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 

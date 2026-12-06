@@ -38,7 +38,7 @@ async function mountServer(fetchRows: Fetch, onSave?: (change: DataChange<Row>) 
   function Tree() {
     server = useDataGridServerRows<Row>({ getRowId: (row) => row.id, fetchRows, defaultPageSize: 10 });
     return (
-      <DataGridProvider columns={columns} {...server.providerProps} onSave={onSave as never}>
+      <DataGridProvider columns={columns} {...server.providerProps} onSave={onSave}>
         <DataGridRoot {...server.rootProps}>
           <Capture />
         </DataGridRoot>
@@ -129,7 +129,7 @@ describe("server pagination in mode API (onSave write-through)", () => {
       saved.clear();
       cleanup();
       const grid = await mountServer(pagedSource(total), async (change) => {
-        for (const op of change.ops) if (op.type === "update") saved.set(op.rowId, (op.row as Row).n);
+        for (const op of change.ops) if (op.type === "update") saved.set(op.rowId, (op.row).n);
         return undefined;
       });
       act(() => grid.state().actions.commitCellValue({ rowId: "r1", columnId: "n" }, 55));

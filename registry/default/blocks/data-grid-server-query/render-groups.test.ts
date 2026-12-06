@@ -87,7 +87,7 @@ function capturing(adapter: "drizzle" | "kysely", dialect: "pg" | "sqlite") {
     },
     log: (event) => void captured.push({ sql: event.query.sql, params: event.query.parameters }),
   });
-  return { captured, query: createKyselyGridQuery({ db: db as never, table: "items", dialect, columns }) };
+  return { captured, query: createKyselyGridQuery({ db: db, table: "items", dialect, columns }) };
 }
 
 const groupsRequest = { spec: { groupBy: ["name", "tag"], aggregates: [{ columnId: "qty", reducer: "sum" }], filters: [{ columnId: "tag", operator: "equals", value: "a" }] }, start: 0, end: 50 };

@@ -35,7 +35,7 @@ function mount(onSave: (change: DataChange<Row>) => void | Promise<SaveAck<Row>>
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
-    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={initial()} onSave={onSave as never} {...next}>
+    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={initial()} onSave={onSave} {...next}>
       <Probe />
     </DataGridProvider>
   );

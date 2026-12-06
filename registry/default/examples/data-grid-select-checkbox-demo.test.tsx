@@ -11,7 +11,7 @@ describe("select and checkbox demo", () => {
   });
 
   it("tints every Status choice and reads a pasted label in any letter case", () => {
-    expect(status.options.choices!.every((choice) => typeof choice === "object" && choice.color?.startsWith("var(--chart-"))).toBe(true);
+    expect(status.options.choices.every((choice) => typeof choice === "object" && choice.color?.startsWith("var(--chart-"))).toBe(true);
     expect(selectCellType.fromText("in review", status.options)).toBe("review");
     expect(selectCellType.toText("review", status.options)).toBe("In review");
   });

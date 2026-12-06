@@ -17,7 +17,7 @@ const SUM = { columnId: "qty", reducer: "sum" } as const;
 const treegrid = () => document.querySelector<HTMLElement>('[role="treegrid"]')!;
 
 function Grid({ server, spec, onServer }: { server: ReturnType<typeof fakeServer<Row>>; spec: Partial<ServerSpec>; onServer: (result: UseDataGridServerRowsScrollResult<Row>) => void }) {
-  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, loadDelayMs: 0, defaultSpec: spec });
+  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, loadDelayMs: 0, defaultSpec: spec });
   useEffect(() => {
     onServer(result);
   });

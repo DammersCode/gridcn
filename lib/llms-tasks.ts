@@ -37,9 +37,10 @@ export function headingAnchors(markdown: string): Set<string> {
     if (/^\s*```/.test(line)) inFence = !inFence;
     const heading = !inFence && /^#{1,6}\s+(.*)$/.exec(line);
     if (!heading) continue;
-    const explicit = /\[#([^\]]+)\]\s*$/.exec(heading[1]!);
-    if (explicit) anchors.add(explicit[1]!);
-    const text = heading[1]!.replace(/\[#[^\]]+\]\s*$/, "").replace(/`/g, "");
+    const title = heading[1] ?? "";
+    const explicit = /\[#([^\]]+)\]\s*$/.exec(title);
+    if (explicit?.[1]) anchors.add(explicit[1]);
+    const text = title.replace(/\[#[^\]]+\]\s*$/, "").replace(/`/g, "");
     anchors.add(text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-"));
   }
   return anchors;

@@ -49,10 +49,10 @@ describe.each([
 ] as const)("the %s editor in a de-DE grid", (type, cellType, value) => {
   it("shows its calendar in the grid locale with the grid's calendar labels", async () => {
     const column = { id: "when", header: "When", accessorKey: "when", type, ...(type === "date" ? {} : { options: { timeZone: "UTC" } }) };
-    const Editor = cellType.Editor!;
+    const Editor = cellType.Editor;
     render(
-      <DataGridProvider locale="de-DE" labels={{ grid: { calendarNextMonth: "Nächster Monat" } }} data={[{ id: "1", when: value as string }]} columns={[column] as never} cellTypes={{ dateTime: dateTimeCellType } as never} getRowId={(r: { id: string; when: string }) => r.id}>
-        <Editor value={value} row={{}} rowId="1" columnId="when" column={column as never} options={{ locale: type === "dateTime" ? "de-DE" : undefined, timeZone: "UTC" } as never} onChange={() => {}} commit={() => {}} commitValue={() => {}} cancel={() => {}} />
+      <DataGridProvider locale="de-DE" labels={{ grid: { calendarNextMonth: "Nächster Monat" } }} data={[{ id: "1", when: value }]} columns={[column] as never} cellTypes={{ dateTime: dateTimeCellType }} getRowId={(r: { id: string; when: string }) => r.id}>
+        <Editor value={value} row={{}} rowId="1" columnId="when" column={column as never} options={{ locale: type === "dateTime" ? "de-DE" : undefined, timeZone: "UTC" }} onChange={() => {}} commit={() => {}} commitValue={() => {}} cancel={() => {}} />
       </DataGridProvider>,
     );
     await waitFor(() => expect(screen.getByRole("grid").getAttribute("aria-label")).toBe("Dezember 2026"));
@@ -72,6 +72,6 @@ describe("firstWeekdayOfRegion", () => {
       return tag.getWeekInfo?.() ?? tag.weekInfo;
     };
     if (!infoOf("DE")) return;
-    for (const region of [...SUNDAY_REGIONS, ...SATURDAY_REGIONS, "DE", "GB", "AU", "MV"]) expect(firstWeekdayOfRegion(region), region).toBe(infoOf(region)!.firstDay % 7);
+    for (const region of [...SUNDAY_REGIONS, ...SATURDAY_REGIONS, "DE", "GB", "AU", "MV"]) expect(firstWeekdayOfRegion(region), region).toBe(infoOf(region).firstDay % 7);
   });
 });

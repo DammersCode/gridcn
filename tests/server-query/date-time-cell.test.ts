@@ -28,9 +28,9 @@ let pg: PGlite;
 let sqlite: Database.Database;
 const adapters: [string, Engine, () => Query][] = [
   ["drizzle", "pg", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: columnsOf("pg"), timeZone: CASE_ZONE }) as unknown as Query],
-  ["kysely", "pg", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: columnsOf("pg"), timeZone: CASE_ZONE }) as unknown as Query],
+  ["kysely", "pg", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "events", dialect: "pg", columns: columnsOf("pg"), timeZone: CASE_ZONE }) as unknown as Query],
   ["drizzle", "sqlite", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteEvents, columns: columnsOf("sqlite"), timeZone: CASE_ZONE }) as unknown as Query],
-  ["kysely", "sqlite", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }) as never, table: "events", dialect: "sqlite", columns: columnsOf("sqlite"), timeZone: CASE_ZONE }) as unknown as Query],
+  ["kysely", "sqlite", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }), table: "events", dialect: "sqlite", columns: columnsOf("sqlite"), timeZone: CASE_ZONE }) as unknown as Query],
 ];
 
 beforeAll(async () => {
@@ -94,9 +94,9 @@ describe("PostgreSQL set values of a time column", () => {
   const textColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true, storage: "iso-text" } });
   const refusing: [string, () => Query][] = [
     ["drizzle with a fixed offset", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: columnsOf("pg"), timeZone: "+05:30" }) as unknown as Query],
-    ["kysely with a fixed offset", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: columnsOf("pg"), timeZone: "+05:30" }) as unknown as Query],
+    ["kysely with a fixed offset", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "events", dialect: "pg", columns: columnsOf("pg"), timeZone: "+05:30" }) as unknown as Query],
     ["drizzle without native storage", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: textColumns, timeZone: CASE_ZONE }) as unknown as Query],
-    ["kysely without native storage", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: textColumns, timeZone: CASE_ZONE }) as unknown as Query],
+    ["kysely without native storage", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "events", dialect: "pg", columns: textColumns, timeZone: CASE_ZONE }) as unknown as Query],
   ];
 
   it.each(refusing)("refuses %s as unsupported, which answers HTTP 501", async (_name, make) => {

@@ -44,7 +44,7 @@ for (const item of registry.items) {
     const source = readFileSync(abs, "utf8");
     for (const match of source.matchAll(IMPORT_RE)) {
       const spec = match[1] ?? match[2];
-      let target = null;
+      let target;
       if (spec.startsWith("@/")) target = resolveFile(join(root, spec.slice(2)));
       else if (spec.startsWith(".")) target = resolveFile(resolve(dirname(abs), spec));
       else {

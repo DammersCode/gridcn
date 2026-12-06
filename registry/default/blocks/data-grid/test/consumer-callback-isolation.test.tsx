@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { DataGrid, DataGridProvider, type ColumnDef, type Keymap } from "../data-grid";
+import { DataGrid, DataGridProvider, type ColumnDef } from "../data-grid";
 import { useDataGridServerAggregate } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate";
 
 // A throw or a rejection in a callback of the app goes to reportError, and the grid goes on.
@@ -55,7 +55,7 @@ describe("commands", () => {
     ["a throw", boom],
     ["a rejection", () => Promise.reject(new Error("app failed"))],
   ])("%s of command.run goes to reportError", async (_label, run) => {
-    render(<DataGrid aria-label="Rows" data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ saveAll: { run } }} keymap={{ saveAll: ["mod+s"] } as Keymap} />);
+    render(<DataGrid aria-label="Rows" data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ saveAll: { run } }} keymap={{ saveAll: ["mod+s"] }} />);
     const grid = screen.getByRole("grid");
     act(() => void fireEvent.pointerDown(screen.getAllByRole("gridcell")[0]!, { button: 0 }));
     expect(() => act(() => void fireEvent.keyDown(grid, { key: "s", ctrlKey: true }))).not.toThrow();

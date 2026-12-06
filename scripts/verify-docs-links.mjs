@@ -113,7 +113,7 @@ export function run({ root = process.cwd(), migration, redirectsFile, siteHosts 
           else if (task.anchor && !page.anchors.has(task.anchor)) failures.push(`lib/llms-tasks.ts: ${task.intent}: no anchor #${task.anchor} on ${url}`);
         }
       })
-      .catch((error) => warnings.push(`lib/llms-tasks.ts not checked: ${error.message}`))
+      .catch((error) => warnings.push(`lib/llms-tasks.ts not checked: ${error instanceof Error ? error.message : String(error)}`))
       .then(() => finish());
   }
   return finish();

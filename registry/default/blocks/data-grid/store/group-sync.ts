@@ -27,7 +27,7 @@ export type GroupSyncMemory = {
 
 export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot" | "isExpandedByDefault">): GroupSyncMemory {
   // consumer props are stored row-erased at the row-generic boundary
-  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault as ExpandedRule | undefined };
+  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault };
 }
 
 /**

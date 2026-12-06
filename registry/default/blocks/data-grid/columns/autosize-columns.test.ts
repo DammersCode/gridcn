@@ -26,7 +26,7 @@ function makeCellType(partial: Partial<CellType>): CellType {
     clearValue: () => "",
     isEmpty: (v: unknown) => v === "" || v === null || v === undefined,
     ...partial,
-  } as CellType;
+  };
 }
 
 const TEXT = makeCellType({});

@@ -23,7 +23,7 @@ describe("the view index identity on a grid that allows row moves", () => {
     ["the default reorder", undefined],
     ["an immediate reorder", "immediate"],
   ] as const)("survives a streamed value with %s", (_label, reorder) => {
-    const s = mount({ defaultSearchText: "a" } as Partial<InternalSyncProps>);
+    const s = mount({ defaultSearchText: "a" });
     const before = s().viewIndex;
     s().actions.updateCells([{ rowId: "b", columnId: "name", value: "bb" }], { source: "stream", ...(reorder ? { reorder } : {}) });
     expect(s().data[1]).toEqual({ id: "b", name: "bb" });
@@ -31,7 +31,7 @@ describe("the view index identity on a grid that allows row moves", () => {
   });
 
   it("changes on a page change", () => {
-    const s = mount({ defaultPageSize: 2 } as Partial<InternalSyncProps>);
+    const s = mount({ defaultPageSize: 2 });
     const before = s().viewIndex;
     s().actions.setPage(2);
     expect(s().viewIndex).not.toBe(before);

@@ -21,7 +21,7 @@ function mount() {
   const write = (columnId: "a" | "b" | "c", value: number, source: "stream" | "edit" = "stream") =>
     store.getState().actions.updateCells([{ rowId: "r0", columnId, value }], { source });
   const emitted = (i: number) => onDataChange.mock.calls[i]![0] as Row[];
-  const sync = (data: readonly Row[], extra: Partial<InternalSyncProps> = {}) => getInternalActions(store)._syncProps({ ...base, data, ...extra } as InternalSyncProps);
+  const sync = (data: readonly Row[], extra: Partial<InternalSyncProps> = {}) => getInternalActions(store)._syncProps({ ...base, data, ...extra });
   const r0 = () => (store.getState().data as Row[])[0];
   return { store, write, emitted, sync, r0, base };
 }

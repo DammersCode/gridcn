@@ -22,7 +22,7 @@ const reSortButton = () => Array.from(document.querySelectorAll("button")).find(
 /** The symbol column's cell text in current row order, top to bottom (only rows in the virtualized window). */
 function symbolOrder(): string[] {
   const cells = Array.from(demoGrid().querySelectorAll<HTMLElement>("[role='gridcell']"));
-  return cells.filter((c) => SYMBOLS.includes(c.textContent?.trim() ?? "")).map((c) => c.textContent!.trim());
+  return cells.filter((c) => SYMBOLS.includes(c.textContent?.trim() ?? "")).map((c) => c.textContent.trim());
 }
 
 describe("data-grid-streaming-demo", () => {
@@ -74,7 +74,7 @@ describe("data-grid-streaming-demo", () => {
     let reorders = 0;
     let order = symbolOrder().join(",");
     const observer = new MutationObserver(() => {
-      sortNoticeShown ||= document.body.textContent!.includes("New values changed the sort order.");
+      sortNoticeShown ||= document.body.textContent.includes("New values changed the sort order.");
       const next = symbolOrder().join(",");
       if (next !== order) reorders++;
       order = next;

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnyColumnDef, CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { emptySelection } from "@/registry/default/blocks/data-grid/selection/selection-ops";
 import { detectSeries } from "@/registry/default/blocks/data-grid-fill/detect-series";
-import { planReplace, type ReplaceState } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
+import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { makeFilterPredicate, rowAccessorFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { buildImportedRows } from "@/registry/default/blocks/data-grid-io/build-imported-rows";
 import { parseImportFile } from "@/registry/default/blocks/data-grid-io/parse-import-file";
@@ -120,7 +120,7 @@ describe("dateTime microsecond text", () => {
   });
 
   it("refuses a filter bound with a nonzero digit past the millisecond, as the query layer does", () => {
-    const predicate = (value: string) => makeFilterPredicate(rowAccessorFor([{ id: "at", header: "At", accessorKey: "at", type: "dateTime", options: utc }] as never, [{ at: "2024-01-01T10:00:00.123Z" }], types as never), [{ columnId: "at", operator: "equals", value } as never])(0);
+    const predicate = (value: string) => makeFilterPredicate(rowAccessorFor([{ id: "at", header: "At", accessorKey: "at", type: "dateTime", options: utc }] as never, [{ at: "2024-01-01T10:00:00.123Z" }], types), [{ columnId: "at", operator: "equals", value }])(0);
     expect(predicate("2024-01-01T10:00:00.123000Z")).toBe(true);
     expect(predicate("2024-01-01T10:00:00.123456Z")).toBe(false);
   });
@@ -148,7 +148,7 @@ describe("dateTime microsecond text", () => {
 
   it("orders readable values by instant, then text, and puts text without an instant last", () => {
     const values = ["not a time", "2024-01-01T10:00:00.000+05:00", null, "2024-01-01T06:00:00.000Z", "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z"];
-    expect([...values].sort(dateTimeCellType.compare!)).toEqual([null, "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z", "2024-01-01T10:00:00.000+05:00", "2024-01-01T06:00:00.000Z", "not a time"]);
+    expect([...values].sort(dateTimeCellType.compare)).toEqual([null, "2024-01-01T05:00:00.000000Z", "2024-01-01T05:00:00.000Z", "2024-01-01T10:00:00.000+05:00", "2024-01-01T06:00:00.000Z", "not a time"]);
   });
 });
 
@@ -183,8 +183,8 @@ describe("dateTime display and text forms", () => {
   it("warns once about an invalid zone that refuses zone-less text, also on a column with no values", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const options = { timeZone: `Europe/Berln-${++badZoneRun}` };
-    expect(() => dateTimeCellType.fromText!("2026-01-01 10:00", options)).toThrow("unknown time zone");
-    expect(() => dateTimeCellType.fromText!("2026-01-02", options)).toThrow("unknown time zone");
+    expect(() => dateTimeCellType.fromText("2026-01-01 10:00", options)).toThrow("unknown time zone");
+    expect(() => dateTimeCellType.fromText("2026-01-02", options)).toThrow("unknown time zone");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toContain("[data-grid-date-time] invalid timeZone");
   });
@@ -222,16 +222,16 @@ describe("dateTime display and text forms", () => {
 describe("dateTime sort", () => {
   it("puts null first in the comparator and orders canonical instants by their text", () => {
     const values = ["2026-11-27T13:30:00.123Z", null, "1969-12-31T23:59:59.999Z", "2026-11-27T13:30:00.000Z", null];
-    expect([...values].sort(dateTimeCellType.compare!)).toEqual([null, null, "1969-12-31T23:59:59.999Z", "2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.123Z"]);
-    expect(dateTimeCellType.isEmpty!(null)).toBe(true);
-    expect(dateTimeCellType.isEmpty!("2026-11-27T13:30:00.000Z")).toBe(false);
+    expect([...values].sort(dateTimeCellType.compare)).toEqual([null, null, "1969-12-31T23:59:59.999Z", "2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.123Z"]);
+    expect(dateTimeCellType.isEmpty(null)).toBe(true);
+    expect(dateTimeCellType.isEmpty("2026-11-27T13:30:00.000Z")).toBe(false);
   });
 });
 
 describe("dateTime filter", () => {
   const column = { id: "at", header: "At", accessorKey: "at", type: "dateTime", options: { timeZone: CASE_ZONE } } as ColumnDef<unknown, unknown>;
   const keptIds = (operator: string, value: unknown) => {
-    const accessor = rowAccessorFor([column] as never, CASE_ROWS, types as never);
+    const accessor = rowAccessorFor([column] as never, CASE_ROWS, types);
     const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value } as never]);
     return CASE_ROWS.filter((_, index) => keep(index)).map((row) => row.id);
   };
@@ -242,9 +242,9 @@ describe("dateTime filter", () => {
 
   it("covers the last day of year 9999 as a day bound", () => {
     const rows = [{ id: 1, at: "9999-12-31T12:00:00.000Z" }, { id: 2, at: "9999-12-30T12:00:00.000Z" }];
-    const accessor = rowAccessorFor([{ ...column, options: {} }] as never, rows, types as never);
+    const accessor = rowAccessorFor([{ ...column, options: {} }] as never, rows, types);
     const kept = (operator: string) => {
-      const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value: "9999-12-31" } as never]);
+      const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value: "9999-12-31" }]);
       return rows.filter((_, index) => keep(index)).map((row) => row.id);
     };
     expect([kept("equals"), kept("lte"), kept("gt"), kept("lt")]).toEqual([[1], [1, 2], [], [2]]);
@@ -252,8 +252,8 @@ describe("dateTime filter", () => {
 
   it("reads day bounds in the column zone", () => {
     const utc = { ...column, options: {} } as ColumnDef<unknown, unknown>;
-    const accessor = rowAccessorFor([utc] as never, CASE_ROWS, types as never);
-    const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator: "equals", value: "2026-03-29" } as never]);
+    const accessor = rowAccessorFor([utc] as never, CASE_ROWS, types);
+    const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator: "equals", value: "2026-03-29" }]);
     expect(CASE_ROWS.filter((_, index) => keep(index)).map((row) => row.id)).toEqual([3, 4, 5]);
   });
 
@@ -263,7 +263,7 @@ describe("dateTime filter", () => {
     expect(setValues("2026-03-28T23:30:00.000Z", { locale: "de-DE" })).toEqual([{ value: "2026-03-28", label: "28.03.2026" }]);
     expect(setValues(null, {})).toEqual([]);
     expect(setValues("soon", {})).toEqual([]);
-    expect(["2026-03-29", "2026-03-28", "2025-12-31"].sort(dateTimeCellType.filter!.compare!)).toEqual(["2025-12-31", "2026-03-28", "2026-03-29"]);
+    expect(["2026-03-29", "2026-03-28", "2025-12-31"].sort(dateTimeCellType.filter!.compare)).toEqual(["2025-12-31", "2026-03-28", "2026-03-29"]);
   });
 
   it("matches a value that the set list counts as blank as a blank in isAnyOf and isNoneOf", () => {
@@ -275,7 +275,7 @@ describe("dateTime filter", () => {
       { id: 5, at: null },
     ];
     const zoned = { ...column, options: { timeZone: "+05:00" } } as ColumnDef<unknown, unknown>;
-    const accessor = rowAccessorFor([zoned] as never, rows, types as never);
+    const accessor = rowAccessorFor([zoned] as never, rows, types);
     const kept = (operator: string, value: unknown) => {
       const keep = makeFilterPredicate(accessor, [{ columnId: "at", operator, value } as never]);
       return rows.filter((_, index) => keep(index)).map((row) => row.id);
@@ -293,7 +293,7 @@ describe("dateTime find and replace and fill", () => {
   it("replaces in the wall time of the column zone and stores the new instant", () => {
     const data = [{ id: "a", at: "2026-11-27T13:30:00.000Z" }];
     const column = { id: "at", header: "At", accessorKey: "at", type: "dateTime", options: berlin } as AnyColumnDef;
-    const state = { data, viewIndex: [0], visibleColumns: [column], cellTypes: types as unknown as ReplaceState["cellTypes"], getRowId: (row: unknown) => (row as { id: string }).id, selection: emptySelection() };
+    const state = { data, viewIndex: [0], visibleColumns: [column], cellTypes: types, getRowId: (row: unknown) => (row as { id: string }).id, selection: emptySelection() };
     expect(planReplace(state, "14:30", "16:45").patches.map((patch) => patch.value)).toEqual(["2026-11-27T15:45:00.000Z"]);
   });
 

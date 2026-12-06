@@ -31,7 +31,7 @@ afterEach(() => {
 
 const TYPES = [undefined, "text", "select", "url", "longText"] as const;
 const column = (type?: string): readonly AnyColumnDef[] => [
-  { id: "v", header: "V", accessorKey: "v", ...(type ? { type } : {}), ...(type === "select" ? { options: { choices: [{ value: "z", label: "z" }, { value: "ä", label: "ä" }] } } : {}) } as AnyColumnDef,
+  { id: "v", header: "V", accessorKey: "v", ...(type ? { type } : {}), ...(type === "select" ? { options: { choices: [{ value: "z", label: "z" }, { value: "ä", label: "ä" }] } } : {}) },
 ];
 const rows = (values: string[]) => values.map((v) => ({ v }));
 const orderOf = (data: { v: string }[], view: readonly number[]) => view.map((i) => data[i]!.v);
@@ -65,7 +65,7 @@ describe("text sort locale", () => {
     const { lookupCellType } = await import("../../data-grid-lookup/lookup-cell-type");
     const data = [{ v: { value: "1", label: "ä" } }, { v: { value: "2", label: "z" } }];
     const sort = (locale?: string) =>
-      compute.computeViewIndex(data, [{ id: "v", header: "V", accessorKey: "v", type: "lookup" } as AnyColumnDef], [{ columnId: "v", direction: "asc" }], [], undefined, { ...cellTypes, lookup: lookupCellType } as never, null, locale);
+      compute.computeViewIndex(data, [{ id: "v", header: "V", accessorKey: "v", type: "lookup" }], [{ columnId: "v", direction: "asc" }], [], undefined, { ...cellTypes, lookup: lookupCellType } as never, null, locale);
     expect(sort().map((i) => data[i]!.v.label)).toEqual(["ä", "z"]);
     expect(sort("sv").map((i) => data[i]!.v.label)).toEqual(["z", "ä"]);
   });

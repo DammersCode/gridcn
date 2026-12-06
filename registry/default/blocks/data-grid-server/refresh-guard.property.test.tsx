@@ -553,7 +553,7 @@ describe.each<SourceKind>(["counted", "cursor", "offset", "pages"])("refresh gua
         else await world.drainAndCompare();
       } catch (error) {
         cleanup();
-        throw new Error(`seed ${seed} (${kind}) failed\ntrace: ${world.trace.join(" | ")}\n${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`seed ${seed} (${kind}) failed\ntrace: ${world.trace.join(" | ")}\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
       cleanup();
     }

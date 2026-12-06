@@ -4,7 +4,6 @@ import type { FilterSpec, SortSpec } from "../types";
 import { computeViewIndex } from "./compute";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
-import type { InternalSyncProps } from "./types";
 
 type Row = { id: string; age: number; score: number };
 
@@ -16,7 +15,7 @@ const SORTS: SortSpec[] = [{ columnId: "score", direction: "asc" }];
 
 function makeStore(extra: Record<string, unknown> = {}, filters: FilterSpec[] = []) {
   const data: Row[] = Array.from({ length: 600 }, (_, i) => ({ id: `r${i}`, age: 18 + (i % 50), score: (i * 7) % 90 }));
-  const store = createDataGridStore({ data, columns, getRowId: (row: unknown) => (row as Row).id, cellTypes: builtinCellTypes, onDataChange: () => {}, ...extra } as unknown as InternalSyncProps);
+  const store = createDataGridStore({ data, columns, getRowId: (row: unknown) => (row as Row).id, cellTypes: builtinCellTypes, onDataChange: () => {}, ...extra });
   store.getState().actions.setSorts(SORTS);
   if (filters.length > 0) store.getState().actions.setFilters(filters);
   return store;

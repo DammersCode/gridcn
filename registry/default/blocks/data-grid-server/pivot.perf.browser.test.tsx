@@ -58,7 +58,7 @@ const serverOf = (kind: Kind) => fakeServer<Row>([], (request) => answerOf(kind,
 type Server = ReturnType<typeof serverOf>;
 
 function Grid({ kind, server, onServer }: { kind: Kind; server: Server; onServer: (result: UseDataGridServerRowsScrollResult<Row>) => void }) {
-  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: BLOCK, loadDelayMs: 0, defaultSpec: SPECS[kind] });
+  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: BLOCK, loadDelayMs: 0, defaultSpec: SPECS[kind] });
   useEffect(() => {
     onServer(result);
   });

@@ -45,9 +45,9 @@ beforeAll(async () => {
     setups.set(engine, {
       db: opened.db,
       prisma: (options = {}) =>
-        createPrismaGridQuery<Record<string, unknown>, { tenantId: number }>({ model: opened.db.client.item, provider: PROVIDER[engine], columns, limits: options.limits, maxGroupRows: options.maxGroupRows, rowScope: options.rowScope ? scope : undefined }) as Query,
+        createPrismaGridQuery<Record<string, unknown>, { tenantId: number }>({ model: opened.db.client.item, provider: PROVIDER[engine], columns, limits: options.limits, maxGroupRows: options.maxGroupRows, rowScope: options.rowScope ? scope : undefined }),
       kysely: (options = {}) =>
-        createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: kyselyDb[engine] as never, table: "items", dialect: engine === "pg" ? "pg" : "sqlite", columns: defineColumnMap(specsOf(engine)), limits: options.limits, rowScope: options.rowScope ? scope : undefined }) as Query,
+        createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: kyselyDb[engine], table: "items", dialect: engine === "pg" ? "pg" : "sqlite", columns: defineColumnMap(specsOf(engine)), limits: options.limits, rowScope: options.rowScope ? scope : undefined }),
       insert: async (rows) => {
         await opened.harness.insert(rows);
         await sql[engine].insert(rows);

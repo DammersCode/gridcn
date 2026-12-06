@@ -12,7 +12,7 @@ const frame = () => act(async () => void (await new Promise((resolve) => request
 const repeated = (ids: readonly (string | undefined)[]) => ids.filter((id, at) => id !== undefined && ids.indexOf(id) !== at);
 
 function mount(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, unknown> = {}) {
-  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
+  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
   const view = () => hook.result.current.gridProps;
   const ids = () => view().data.map((row) => row?.id);
   const show = (start: number, end: number) => act(() => view().onRenderedRowsChange?.({ start, end }));

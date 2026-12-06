@@ -36,7 +36,7 @@ function make(extra: Record<string, unknown> = {}) {
   const state = () => store.getState();
   let props = base;
   const sync = (next: Record<string, unknown>) => {
-    props = { ...props, ...next } as InternalSyncProps;
+    props = { ...props, ...next };
     getInternalActions(store)._syncConfig(props);
     getInternalActions(store)._syncProps(props);
   };

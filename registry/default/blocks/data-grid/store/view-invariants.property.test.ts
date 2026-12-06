@@ -129,7 +129,7 @@ describe("filter invariants", () => {
         const opposite = COMPLEMENTS[filter.operator];
         fc.pre(opposite !== undefined && !(filter.columnId === "qty" && filter.operator === "equals"));
         const yes = view(data, [], [filter]);
-        const no = view(data, [], [{ ...filter, operator: opposite! }]);
+        const no = view(data, [], [{ ...filter, operator: opposite }]);
         expect(ascending([...yes, ...no])).toEqual(range(data.length));
       }),
       RUNS,

@@ -13,7 +13,7 @@ const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey:
 const person = (i: number): Row => ({ id: `r${i}`, name: `Person ${i}` });
 const PAGE = 10;
 
-function server({ total = 100 as number | null, hold = false, fail = false, answer }: { total?: number | null; hold?: boolean; fail?: boolean; answer?: (page: number) => Row[] } = {}) {
+function server({ total = 100, hold = false, fail = false, answer }: { total?: number | null; hold?: boolean; fail?: boolean; answer?: (page: number) => Row[] } = {}) {
   const calls: Call[] = [];
   const state = { hold, fail, total };
   const fetchRows = vi.fn(
@@ -49,7 +49,7 @@ async function mount(s: ReturnType<typeof server>, extra: Extra = {}, holdAhead 
       renders.push({ loading: result.loading, first: result.gridProps.data[0]?.id, page: result.pager.page });
       return result;
     },
-    { initialProps: {} as Extra },
+    { initialProps: {} },
   );
   await advance(0);
   if (holdAhead) s.state.hold = true;

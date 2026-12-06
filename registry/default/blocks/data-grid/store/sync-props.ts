@@ -1,20 +1,22 @@
-import { type StoreApi } from "zustand/vanilla";
+import type { StoreApi } from "zustand/vanilla";
 import { warnAsyncSlots } from "./async-gate";
-import { type ColumnLayout, type DataGridPlugin, type GridCommand, type SelectionState, type FilterNode, type Keymap } from "../types";
+import type { ColumnLayout, DataGridPlugin, GridCommand, SelectionState, FilterNode, Keymap } from "../types";
 import { keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
 import { warnUnknownKeymapActions } from "../keyboard/validate-action-names";
-import { type ColumnGroupModel } from "../columns/column-groups";
-import { type ColumnLayoutParts, completeColumnOrder as completeColumnOrderBase, computeColumnLayout as computeColumnLayoutBase, computeVisibleColumns as computeVisibleColumnsBase, DEFAULT_LOCALE, memoizedMergeLabels, normalizeColumnLayout as normalizeColumnLayoutBase, holeSafeRowId } from "./compute";
+import type { ColumnGroupModel } from "../columns/column-groups";
+import type { completeColumnOrder as completeColumnOrderBase, computeColumnLayout as computeColumnLayoutBase, computeVisibleColumns as computeVisibleColumnsBase, memoizedMergeLabels, normalizeColumnLayout as normalizeColumnLayoutBase } from "./compute";
+import { type ColumnLayoutParts, DEFAULT_LOCALE, holeSafeRowId } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
-import type { ExpandedRule, ServerPivotLayout } from "../group-types";
-import { type GroupSyncMemory } from "./group-sync";
+import type { ServerPivotLayout } from "../group-types";
+import type { GroupSyncMemory } from "./group-sync";
 import { heldSetOf } from "./group-view";
-import { createWarnOnce, warnDev } from "../is-dev";
+import type { createWarnOnce } from "../is-dev";
+import { warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { treeChecksOf } from "./checked-rows";
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
-import { type ResolveWarnFlag } from "./selection-state";
-import { type PivotView } from "./pivot-view";
+import type { ResolveWarnFlag } from "./selection-state";
+import type { PivotView } from "./pivot-view";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps, ResolvedPlugins, SyncInputs } from "./types";
 import type { DataWriteContext } from "./data-write-core";
 import type { RowValidation } from "./row-validation";
@@ -246,7 +248,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const env: ConfigEnv = { get, api, memory, deps };
   return {
     syncConfig(props: InternalSyncProps): void {
-      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined; // the prop is the consumer's rule, stored under the sync memory's type
+      memory.group.rule = props.isExpandedByDefault;
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, deps.warnStoreOnce);
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);

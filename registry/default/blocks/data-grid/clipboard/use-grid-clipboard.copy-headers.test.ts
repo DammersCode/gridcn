@@ -18,7 +18,7 @@ function copied(copyHeaders: boolean | undefined, select: (store: ReturnType<typ
   const store = makeStore(copyHeaders);
   select(store);
   const s = store.getState();
-  return copyCells(store as never, s, resolveCopyScope(s)!);
+  return copyCells(store, s, resolveCopyScope(s)!);
 }
 const makeStore = (copyHeaders: boolean | undefined) => createDataGridStore({ data, columns, getRowId: (r: Row) => r.id, copyHeaders } as unknown as InternalSyncProps);
 

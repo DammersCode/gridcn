@@ -18,7 +18,7 @@ async function printedNames(grid: Mounted, options?: PrintGridOptions): Promise<
     spy.mockRestore();
   }
   const doc = document.querySelector("iframe")!.contentDocument!;
-  return [...doc.querySelectorAll("tbody > tr")].map((tr) => tr.querySelector("td")!.textContent!);
+  return [...doc.querySelectorAll("tbody > tr")].map((tr) => tr.querySelector("td")!.textContent);
 }
 
 describe.each(ALL_MODES)("export and print rows in mode %s", (mode) => {

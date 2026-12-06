@@ -36,8 +36,8 @@ function make(props: Partial<InternalSyncProps> = {}) {
   const state = () => store.getState();
   const ids = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));
   const sync = (next: Partial<InternalSyncProps>) => {
-    getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-    getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+    getInternalActions(store)._syncConfig({ ...base, ...next });
+    getInternalActions(store)._syncProps({ ...base, ...next });
   };
   return { state, actions: state().actions, ids, sync };
 }

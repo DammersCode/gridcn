@@ -21,7 +21,7 @@ const display = (id: string) => dateTimeCellType.toDisplayText!(at, optionsOf(id
 const dayLabel = (id: string) => dateTimeCellType.filter!.setValues!(at, optionsOf(id))[0]!.label;
 
 function Probe() {
-  resolved = useDataGridAllColumns<Row>() as readonly ColumnDef<Row, unknown>[];
+  resolved = useDataGridAllColumns<Row>();
   return <span>{resolved.map((column) => dateTimeCellType.toDisplayText!(at, column.options as DateTimeOptions | undefined)).join("|")}</span>;
 }
 

@@ -17,9 +17,9 @@ type Row = { id: string; amount: number };
 afterEach(cleanup);
 
 function renderInput(cellType: CellType, operator: FilterOperator = "gt") {
-  const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "amount", header: "Amount", accessorKey: "amount", type: "money" as never }];
+  const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "amount", header: "Amount", accessorKey: "amount", type: "money" }];
   return render(
-    <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} cellTypes={{ money: cellType } as never}>
+    <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} cellTypes={{ money: cellType }}>
       <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator={operator} value={undefined} onValueChange={vi.fn()} />
     </DataGridProvider>,
   );
@@ -190,7 +190,7 @@ describe("DataGridFilterValueInput commits", () => {
         <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isBetween" value={undefined} onValueChange={onValueChange} />
       </DataGridProvider>,
     );
-    return { view, onValueChange, inputs: () => screen.getAllByRole("spinbutton") as HTMLInputElement[] };
+    return { view, onValueChange, inputs: () => screen.getAllByRole<HTMLInputElement>("spinbutton") };
   }
 
   it("two quick edits in the from and to inputs keep both values", () => {
@@ -232,7 +232,7 @@ describe("DataGridFilterValueInput commits", () => {
         <Controlled />
       </DataGridProvider>,
     );
-    const [from, to] = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    const [from, to] = screen.getAllByRole<HTMLInputElement>("spinbutton");
     fireEvent.change(from!, { target: { value: "3" } });
     fireEvent.blur(from!);
     fireEvent.change(to!, { target: { value: "9" } });

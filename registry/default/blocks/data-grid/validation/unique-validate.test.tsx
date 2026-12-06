@@ -13,7 +13,7 @@ function mount(validate: InternalSyncProps["columns"][number]["validate"], onVal
     columns: [{ id: "email", header: "Email", accessorKey: "email", validate }],
     getRowId: (row: unknown) => (row as Row).id,
     onValidationError,
-  } as unknown as InternalSyncProps);
+  });
   return { store, emails: () => store.getState().data.map((row) => (row as Row).email), onValidationError };
 }
 

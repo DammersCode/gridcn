@@ -63,7 +63,7 @@ describe("checkSubtree clear and cut with history", () => {
   it("cut refuses while a checked server tree row has unloaded descendants", async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const t = setup();
     act(() => t.store().getState().actions.setRowChecked("p", true));
     // a server tree reports count null while a checked row has unloaded descendants

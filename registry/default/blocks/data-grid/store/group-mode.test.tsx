@@ -257,14 +257,14 @@ describe("row actions under a server layout", () => {
   });
 
   it("leave a grid that does not group to its own rules", () => {
-    const { state } = make({ groupBy: undefined, groupLayout: undefined, createRow: () => row("n", "EU") } as Partial<InternalSyncProps>);
+    const { state } = make({ groupBy: undefined, groupLayout: undefined, createRow: () => row("n", "EU") });
     expect(state().actions.insertRows(1, 1).ok).toBe(true);
   });
 });
 
 describe("a group key with a lone surrogate", () => {
   it("groups the rows on the client and opens the group by its id", () => {
-    const { state } = make({ data: [row("1", "x\uD800"), row("2", "EU")], groupLayout: undefined, defaultExpanded: { mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "x\uD800" }])] } } as Partial<InternalSyncProps>);
+    const { state } = make({ data: [row("1", "x\uD800"), row("2", "EU")], groupLayout: undefined, defaultExpanded: { mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "x\uD800" }])] } });
     expect(state().groupLayout?.rows.map((node) => node.id)).toEqual(["__group:region=EU", "__group:region=x%uD800"]);
     expect(state().viewIndex).toHaveLength(3);
   });

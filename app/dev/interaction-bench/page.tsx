@@ -31,7 +31,7 @@ function generateRows(count: number): Row[] {
     name: `Person ${i}`,
     email: `person${i}@example.com`,
     age: Math.floor(next() * 50) + 18,
-    department: DEPARTMENTS[Math.floor(next() * DEPARTMENTS.length)]!.value,
+    department: DEPARTMENTS[Math.floor(next() * DEPARTMENTS.length)]?.value ?? "",
     salary: Math.floor(next() * 120_000) + 30_000,
     active: next() > 0.5,
     note: `Note ${Math.floor(next() * 1000)}`,

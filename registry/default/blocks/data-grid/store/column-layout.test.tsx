@@ -355,7 +355,7 @@ describe("a columnLayout part of the wrong shape counts as absent", () => {
     const { store, rerender } = mount({ columns: threeColumns, defaultColumnLayout: { widths: { a: 200 }, hidden: ["c"] }, columnLayout: wrong });
     expect(store().getState().columnWidths).toEqual({ a: 200 });
     expect(visibleIds(store())).toEqual(["a", "b"]);
-    rerender({ columns: threeColumns, columnLayout: { ...(wrong as object) } as never });
+    rerender({ columns: threeColumns, columnLayout: { ...(wrong as object) } });
     expect(store().getState().columnWidths).toEqual({ a: 200 });
     expect(visibleIds(store())).toEqual(["a", "b"]);
   });

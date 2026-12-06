@@ -122,7 +122,7 @@ describe("onCellKeyDown", () => {
     grid.press({ key: "F2" });
     const input = screen.getByRole("textbox");
     grid.press({ key: "s", shiftKey: true }, input);
-    const ctx = hook.mock.calls.at(-1)![0] as DataGridKeyDownCtx<Row>;
+    const ctx = hook.mock.calls.at(-1)![0];
     expect([ctx.editing, ctx.action]).toEqual([true, "save"]);
     expect(run).not.toHaveBeenCalled();
   });

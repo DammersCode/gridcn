@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { longTextCellType, LONG_TEXT_DEFAULT_MAX_LENGTH } from "./long-text";
 
-const toText = longTextCellType.toText!;
+const toText = longTextCellType.toText;
 const toDisplayText = longTextCellType.toDisplayText!;
-const fromText = longTextCellType.fromText!;
-const clearValue = longTextCellType.clearValue!;
-const isEmpty = longTextCellType.isEmpty!;
+const fromText = longTextCellType.fromText;
+const clearValue = longTextCellType.clearValue;
+const isEmpty = longTextCellType.isEmpty;
 
 describe("longText cell type", () => {
   it("toText keeps the stored value verbatim, line breaks included", () => {

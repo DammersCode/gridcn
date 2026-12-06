@@ -357,7 +357,7 @@ describe("grid function requests", () => {
 
   it("an unsupported request names the fix in its message", async () => {
     const { query } = make();
-    const messageOf = (promise: Promise<unknown>) => promise.then(() => "", (error: Error) => error.message);
+    const messageOf = (promise: Promise<unknown>) => promise.then(() => "", (error: unknown) => (error instanceof Error ? error.message : String(error)));
     for (const call of [query.filterValues({ columnId: "name" }, CONTEXT), query.aggregates({ spec: {} }, CONTEXT), query.fetchRows({ spec: { groupBy: ["tag"] }, start: 0, end: 10, childKind: "groups" }, CONTEXT)]) {
       expect(await messageOf(call)).toContain("set `rpc` to the table's grid function");
     }

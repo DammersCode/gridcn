@@ -208,7 +208,7 @@ describe("distinctColumnValues with filter.setValues", () => {
   });
   const tagInput = (data: readonly unknown[], filter: object = {}, column: Partial<AnyColumnDef> = {}): DistinctValuesInput => ({
     ...input(data),
-    columns: [{ id: "tags", accessorKey: "tags", header: "Tags", type: "tags" as never, ...column }] as AnyColumnDef[],
+    columns: [{ id: "tags", accessorKey: "tags", header: "Tags", type: "tags", ...column }] as AnyColumnDef[],
     cellTypes: { ...cellTypes, tags: tags(filter) } as DistinctValuesInput["cellTypes"],
   });
 

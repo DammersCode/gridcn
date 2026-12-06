@@ -246,7 +246,7 @@ function land<TData, TCursor>(env: GroupEnv<TData, TCursor>, flight: Flight<TDat
   const store = env.getEngine().store;
   if (!store) return;
   const { list } = flight;
-  let failure: unknown = null;
+  let failure: unknown;
   try {
     failure = writeAnswer(env, store, flight, answer, range);
   } catch (error) {

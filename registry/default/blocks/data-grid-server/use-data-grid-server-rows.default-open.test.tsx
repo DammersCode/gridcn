@@ -11,7 +11,7 @@ const getParentId = (row: TreeRow) => row.parent;
 function mountTree(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, unknown> = {}) {
   const hook = renderHook(
     (props: Record<string, unknown>) =>
-      useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId, hasChildren: server.hasChildren, ...extra, ...props }),
+      useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId, hasChildren: server.hasChildren, ...extra, ...props }),
     { initialProps: {} },
   );
   const view = () => hook.result.current.gridProps;
@@ -101,7 +101,7 @@ describe("server groups opened by depth", () => {
     const requestsFor = async (regions: number) => {
       const server = fakeServer(rowsOf(Object.fromEntries(Array.from({ length: regions }, (_, i) => [`g${String(i).padStart(3, "0")}`, 4]))));
       const hook = renderHook(() =>
-        useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, defaultSpec: { groupBy: ["region", "city"] }, defaultExpanded: depth(1) }),
+        useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, overscan: 0, loadDelayMs: 0, defaultSpec: { groupBy: ["region", "city"] }, defaultExpanded: depth(1) }),
       );
       act(() => hook.result.current.gridProps.onRenderedRowsChange?.({ start: 0, end: 6 }));
       await waitFor(() => expect(hook.result.current.gridProps.groupLayout?.rows.slice(0, 2).map((row) => row.path.length)).toEqual([1, 2]));
@@ -122,7 +122,7 @@ describe("server groups opened by rule", () => {
     const requestsFor = async (regions: number) => {
       const server = fakeServer(rowsOf(Object.fromEntries(Array.from({ length: regions }, (_, i) => [`g${String(i).padStart(3, "0")}`, 4]))));
       const hook = renderHook(() =>
-        useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, defaultSpec: { groupBy: ["region", "city"] }, isExpandedByDefault: rule }),
+        useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, overscan: 0, loadDelayMs: 0, defaultSpec: { groupBy: ["region", "city"] }, isExpandedByDefault: rule }),
       );
       act(() => hook.result.current.gridProps.onRenderedRowsChange?.({ start: 0, end: 6 }));
       await waitFor(() => expect(hook.result.current.gridProps.groupLayout?.rows.slice(0, 2).map((row) => row.path.length)).toEqual([1, 2]));

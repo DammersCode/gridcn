@@ -55,7 +55,7 @@ describe("writes to a locked column", () => {
     ["readOnly: true", true],
     ["a readOnly predicate", () => true],
   ])("commitCellValue writes nothing to a column with %s", (_name, readOnly) => {
-    const api = mount([{ id: "done", header: "Done", accessorKey: "done", type: "checkbox", readOnly } as ColumnDef<Row, unknown>]);
+    const api = mount([{ id: "done", header: "Done", accessorKey: "done", type: "checkbox", readOnly }]);
     api.getState().actions.commitCellValue({ rowId: "r0", columnId: "done" }, true);
     expect((api.getState().data[0] as Row).done).toBe(false);
   });

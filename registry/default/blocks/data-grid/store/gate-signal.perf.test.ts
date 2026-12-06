@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { EMPTY_GATES_PENDING } from "./gate-signal";
-import type { InternalSyncProps } from "./types";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const ROW_COUNT = 100_000;
@@ -17,7 +16,7 @@ describe("validateRow on the sync path", () => {
       columns: [{ id: "name", header: "Name", accessorKey: "name" }],
       getRowId: (row: unknown) => (row as Row).id,
       validateRow,
-    } as InternalSyncProps);
+    });
     const controllers = vi.spyOn(globalThis, "AbortController");
     const updates = data.map((row) => ({ rowId: row.id, columnId: "name", value: "x" }));
     const start = performance.now();

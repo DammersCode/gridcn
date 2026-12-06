@@ -127,7 +127,7 @@ describe("server tree view", () => {
     const { store, state } = make();
     const before = state().liveAnnouncement;
     store.setState({ serverGroupLayout: layout(tree()), data: [{ id: "x", parent: null }, { id: "y", parent: null }, { id: "z", parent: null }, { id: "w", parent: null }, undefined] as never });
-    store.setState({ serverGroupLayout: layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] })), data: data() as never });
+    store.setState({ serverGroupLayout: layout(tree({ status: [undefined, undefined, "failed", undefined, undefined] })), data: data() });
     expect(state().liveAnnouncement).toBe(before);
   });
 

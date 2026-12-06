@@ -84,6 +84,7 @@ describe("DataGridHeaderFilter", () => {
 
   it("shows the loaded-rows hint when rows are unloaded", async () => {
     const rows: (Row | undefined)[] = makeRows();
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete rows[3];
     await renderGrid({ rows: rows as Row[] });
     await openFilter("city");
@@ -478,7 +479,7 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
   async function renderTags(defaultFilterState?: FilterNode[], fetchFilterValues?: FetchFilterValues, data = rows) {
     let api!: StoreApi<DataGridStoreState>;
     await render(
-      <DataGridProvider data={data} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: tagsType } as never} defaultFilterState={defaultFilterState} fetchFilterValues={fetchFilterValues}>
+      <DataGridProvider data={data} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags", width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: tagsType } as never} defaultFilterState={defaultFilterState} fetchFilterValues={fetchFilterValues}>
         <StoreProbe onReady={(a) => (api = a)} />
         <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
@@ -563,7 +564,7 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
     async function renderOnlyAny(defaultFilterState: FilterNode[]) {
       let api!: StoreApi<DataGridStoreState>;
       await render(
-        <DataGridProvider data={rows} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never, width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: onlyAny } as never} defaultFilterState={defaultFilterState}>
+        <DataGridProvider data={rows} columns={[{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags", width: 160 }]} getRowId={(r) => r.id} cellTypes={{ tags: onlyAny } as never} defaultFilterState={defaultFilterState}>
           <StoreProbe onReady={(a) => (api = a)} />
           <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
             <DataGridHeader />

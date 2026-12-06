@@ -20,7 +20,7 @@ function revenueByRegion(): Map<string, Map<string, number>> {
   const headerOf = new Map([...document.querySelectorAll<HTMLElement>('[role="columnheader"][data-column-id]')].map((h) => [h.getAttribute("data-column-id")!, h.textContent ?? ""]));
   const table = new Map<string, Map<string, number>>();
   for (const row of groupRows()) {
-    const region = REGIONS.find((name) => row.textContent!.includes(name))!;
+    const region = REGIONS.find((name) => row.textContent.includes(name))!;
     const cells = new Map<string, number>();
     for (const cell of row.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id]')) {
       const header = headerOf.get(cell.getAttribute("data-column-id")!);

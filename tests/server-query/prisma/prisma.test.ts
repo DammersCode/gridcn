@@ -273,7 +273,7 @@ describe.each(opened.map((setup) => [setup.engine, setup] as const))("Prisma on 
     for (const group of int8.groups) {
       const cells = int8.pivotColumns!.map(({ path: [key] }) => {
         const rows = kindRows(engine).filter((row) => labelOf(row.label) === group.key && row.big !== null && row.big === (key === null ? null : String(key)));
-        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big!), BigInt(0)));
+        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big), BigInt(0)));
       });
       expect(group.pivotCells, `label ${String(group.key)}`).toEqual(cells);
     }
@@ -453,8 +453,8 @@ describe.each(["sqlite", "pg"] as const)("the bound-value budget on %s", async (
       const before = db.statements.length;
       const passed = await call(mid).then(
         () => true,
-        (error: { code?: string }) => {
-          expect(error.code).toBe("limit-exceeded");
+        (error: unknown) => {
+          expect(error).toMatchObject({ code: "limit-exceeded" });
           expect(db.statements.length).toBe(before);
           return false;
         },

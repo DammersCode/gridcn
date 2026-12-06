@@ -26,7 +26,7 @@ const fetchRows = vi.fn(async (request: ServerRowsRequest<never>): Promise<Serve
 });
 
 function Harness({ rowCalls = fetchRows }: { rowCalls?: typeof fetchRows }) {
-  const server = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: rowCalls as never, blockSize: 10, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } });
+  const server = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: rowCalls, blockSize: 10, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } });
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
       <DataGridRoot aria-label="Sales" {...server.rootProps}>
@@ -55,7 +55,7 @@ describe("a grouped server grid", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     let refresh!: () => void;
     function Refreshing() {
-      const server = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: fetchRows as never, blockSize: 10, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } });
+      const server = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: fetchRows, blockSize: 10, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } });
       refresh = server.refresh;
       return (
         <DataGridProvider {...server.providerProps} columns={columns}>

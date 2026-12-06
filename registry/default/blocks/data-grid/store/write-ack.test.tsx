@@ -573,9 +573,9 @@ describe("SaveRejection.current: edge cases", () => {
     const m = mount(() => d.promise, { onSaveRejected, getRowId: ((row: Row) => {
       if (!row.id) throw new Error("no id");
       return row.id;
-    }) as never });
+    }) });
     m.edit("a", "name", "X");
-    d.resolve({ rejected: [{ rowId: "a", current: {} as never }] });
+    d.resolve({ rejected: [{ rowId: "a", current: {} }] });
     await flush();
     expect(m.value("a", "name")).toBe("A");
     expect(m.status("a")).toBe("failed");

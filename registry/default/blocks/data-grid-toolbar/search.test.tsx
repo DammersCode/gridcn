@@ -129,7 +129,7 @@ describe("DataGridSearch debounce", () => {
   it("Escape clears immediately, bypassing the debounce", () => {
     vi.useFakeTimers();
     renderSearch();
-    const input = screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" });
     fireEvent.change(input, { target: { value: "alice" } });
     act(() => {
       vi.advanceTimersByTime(200);
@@ -162,7 +162,6 @@ describe("DataGridSearch debounce", () => {
 
 describe("DataGridSearch input rules", () => {
   function renderWith(providerProps: { inputDebounceMs?: number } = {}, searchProps: { debounceMs?: number } = {}) {
-    let latest = "";
     const view = render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...providerProps}>
         <DataGridSearch {...searchProps} />
@@ -172,7 +171,7 @@ describe("DataGridSearch input rules", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    return { view, input: screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement, latest: () => latest };
+    return { view, input: screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" }) };
   }
 
   it("the provider's inputDebounceMs sets the wait, and the component's debounceMs wins", () => {
@@ -362,7 +361,7 @@ describe("DataGridSearch with controlled searchText", () => {
       );
     }
     render(<Controlled />);
-    const input = screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" });
     fireEvent.change(input, { target: { value: "alice" } });
     act(() => void vi.advanceTimersByTime(200));
     expect(input.value).toBe("alice");

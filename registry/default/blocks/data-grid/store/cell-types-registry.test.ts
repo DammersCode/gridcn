@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { cellTypes, textCellType } from "../cell-types/cell-types";
 import type { CellType } from "../types";
 import { createDataGridStore } from "./create-store";
-import type { InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string };
 
@@ -21,8 +20,8 @@ function makeStore(cellTypesProp: Record<string, CellType | null> | undefined) {
     data: [{ id: "1", name: "a" }],
     columns,
     getRowId: (row) => (row as Row).id,
-    cellTypes: cellTypesProp as InternalSyncProps["cellTypes"],
-  } as InternalSyncProps);
+    cellTypes: cellTypesProp,
+  });
 }
 
 describe("cellTypes registry resolution", () => {

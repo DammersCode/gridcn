@@ -7,6 +7,7 @@ type Detector = (values: readonly string[]) => { extrapolate: (index: number) =>
 const page = readFileSync("content/docs/(build)/clipboard-undo/fill-handle.mdx", "utf8");
 const sample = [...page.matchAll(/```tsx[^\n]*\n([\s\S]*?)```/g)].map((match) => match[1] ?? "").find((code) => code.includes("const detectDates"));
 const source = sample?.slice(sample.indexOf("const ISO_DATE"), sample.indexOf("function MyGrid")) ?? "";
+// oxlint-disable-next-line typescript/no-implied-eval -- the test runs the docs sample as written
 const detectDates = new Function(`${transformSync(source, { loader: "ts" }).code}; return detectDates;`)() as Detector;
 
 const fill = (values: string[], count: number) => {

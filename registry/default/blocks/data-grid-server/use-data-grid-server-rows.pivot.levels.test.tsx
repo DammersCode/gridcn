@@ -128,7 +128,7 @@ describe("a nested server pivot", () => {
   ])("reloads the open lists with the spec after %s", async (_, change) => {
     const server = fakeServer(ROWS());
     const base = { ...TWO, sorts: [], filters: [], searchText: "" };
-    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, overscan: 0, loadDelayMs: 0, spec, onSpecChange: () => {}, defaultExpanded: { mode: "collapsed", ids: [idOf("EU")] } }), { initialProps: { spec: base } });
+    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, overscan: 0, loadDelayMs: 0, spec, onSpecChange: () => {}, defaultExpanded: { mode: "collapsed", ids: [idOf("EU")] } }), { initialProps: { spec: base } });
     await waitFor(() => expect(layoutOf(result)?.pivot).toBeDefined());
     act(() => result.current.gridProps.onRenderedRowsChange({ start: 0, end: 20 }));
     await waitFor(() => expect(keysOf(result)).toHaveLength(4));
@@ -162,7 +162,7 @@ describe("a nested server pivot", () => {
 
   it("opens a pivot row in pages mode and pages its child list", async () => {
     const server = fakeServer(ROWS());
-    const { result } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 1, pageSizeOptions: [1], defaultSpec: TWO }));
+    const { result } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 1, pageSizeOptions: [1], defaultSpec: TWO }));
     await waitFor(() => expect(keysOf(result)).toEqual(["EU"]));
     act(() => result.current.pager.onPageChange(2));
     await waitFor(() => expect(keysOf(result)).toEqual(["US"]));

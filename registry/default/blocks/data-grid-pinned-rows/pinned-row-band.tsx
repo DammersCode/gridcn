@@ -99,7 +99,7 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
           ariaRowIndex: ariaRowIndexBase + i,
           className: position === "bottom" ? "border-t border-border" : undefined,
         };
-        // oxlint-disable-next-line react/no-array-index-key -- a pinned row id can be a band id; band position is a stable key for a small consumer array.
+        // A pinned row id can be a band id; band position is a stable key for a small consumer array.
         return isPinnedRowSource(row) ? <DataGridPinnedSourceRow key={i} {...rowProps} source={row} onStatus={reportStatus} onResult={props.onServerResult} /> : <DataGridPinnedRow key={i} {...rowProps} row={row} />;
       })}
     </div>

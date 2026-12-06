@@ -110,7 +110,7 @@ function App({ probe, initial, opts }: { probe: Probe; initial: Row[]; opts: Opt
     else set(() => next);
   };
   return (
-    <DataGridProvider data={shown as Row[]} onDataChange={onDataChange} columns={columns} getRowId={getRowId} searchText={search} onSearchTextChange={setSearch}>
+    <DataGridProvider data={shown} onDataChange={onDataChange} columns={columns} getRowId={getRowId} searchText={search} onSearchTextChange={setSearch}>
       <Capture probe={probe} shown={shown} renderCostMs={opts.renderCostMs} />
       {opts.subscribeRow !== undefined && <RowSubscriber row={opts.subscribeRow} />}
       {Array.from({ length: opts.slow ?? 0 }, (_, i) => <Slow key={i} />)}
@@ -212,7 +212,7 @@ describe("controlled data: writes between a render and its sync keep every patch
     function StorePropsApp() {
       const [data, setData] = useState<Rows>(() => makeRows(2));
       probe.data = data;
-      const { store } = useDataGridStoreProps<Row>({ data: data as Row[], onDataChange: (next) => setData(next), columns, getRowId });
+      const { store } = useDataGridStoreProps<Row>({ data: data, onDataChange: (next) => setData(next), columns, getRowId });
       return (
         <DataGridProvider store={store}>
           <Capture probe={probe} shown={data} />

@@ -37,7 +37,7 @@ function PaginatedGrid() {
   const { pageData, pager } = useDataGridPagination({ data: makeRows(101), defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
       <DataGridPaginationBar {...pager} />
     </div>
   );
@@ -49,7 +49,7 @@ function SlidingPaginatedGrid({ windowSize }: { windowSize?: number }) {
   const { pageData, pager } = useDataGridPagination({ data: slidingRows, defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
       <DataGridPaginationBar {...pager} windowSize={windowSize} />
     </div>
   );
@@ -59,7 +59,7 @@ function CustomPaginatedGrid() {
   const { pageData, pager } = useDataGridPagination({ data: makeRows(101), defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
       <DataGridPaginationBar {...pager}>
         <DataGridPaginationPrev />
         <DataGridPaginationNext />

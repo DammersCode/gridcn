@@ -276,7 +276,7 @@ describe("exportGrid with a source per data mode", () => {
   it("filterMode server: the filters and search text reach the source", async () => {
     captureDownload();
     const source = vi.fn((_ctx: { spec: ServerSpec; signal: AbortSignal }) => Promise.resolve<Row[]>([]));
-    await exportGrid({ ...makeState(), filterState: filters } as unknown as DataGridStoreState, { source });
+    await exportGrid({ ...makeState(), filterState: filters }, { source });
     expect(source.mock.calls[0]![0].spec).toMatchObject({ filters, searchText: "ann" });
   });
 

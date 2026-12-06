@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { type ViewCoord } from "../types";
+import type { ViewCoord } from "../types";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
 import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";

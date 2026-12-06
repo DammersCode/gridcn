@@ -111,7 +111,7 @@ describe("a tree grid", () => {
   });
 
   it("pages by root subtrees and counts the roots of a page in its set size", () => {
-    const { state, actions, ids } = make({ defaultExpanded: EXPANDED, defaultPageSize: 1 } as Partial<InternalSyncProps>);
+    const { state, actions, ids } = make({ defaultExpanded: EXPANDED, defaultPageSize: 1 });
     expect(ids()).toEqual(["a", "a1", "a1x", "a2"]);
     expect(pageUnitsOf(fullViewOf(state().viewIndex))).toBe(3);
     act(() => actions.setPage(2));
@@ -237,7 +237,7 @@ describe("a tree grid", () => {
     expect(readSelectedRows(unpaged.state()).count).toBe(7);
     const open = make({ defaultExpanded: EXPANDED });
     expect(matchingRowTotal(open.state())).toBeUndefined();
-    const paged = make({ defaultExpanded: EXPANDED, defaultPageSize: 1, checkedRowsLifetime: "across-filters" } as Partial<InternalSyncProps>);
+    const paged = make({ defaultExpanded: EXPANDED, defaultPageSize: 1, checkedRowsLifetime: "across-filters" });
     expect(matchingRowTotal(paged.state())).toBe(7);
     act(() => paged.actions.toggleGroup("a"));
     expect(matchingRowTotal(paged.state())).toBe(7);
@@ -329,7 +329,7 @@ describe("quick search in a tree", () => {
   });
 
   it("keeps full-view rows on a paged tree and highlights only the rows of the page", () => {
-    const { state, actions } = make({ defaultPageSize: 1, searchMode: "highlight" } as Partial<InternalSyncProps>);
+    const { state, actions } = make({ defaultPageSize: 1, searchMode: "highlight" });
     act(() => actions.setSearch("e"));
     expect(state().searchMatches.map((m) => [m.row, m.rowId])).toEqual([[-1, "a1"], [-1, "a1x"], [1, "b"], [2, "c"]]);
     expect(state().searchMatchSet.size).toBe(0);
@@ -348,7 +348,7 @@ describe("an insert in a tree", () => {
       calls.push({ anchorRowId: ctx.anchorRowId, position: ctx.position, parentId: ctx.parentId });
       return { id: "new", parent: ctx.parentId, name: "New", n: 0 };
     };
-    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow, ...props } as Partial<InternalSyncProps>);
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow, ...props });
     act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
     act(() => void grid.actions.insertRow(grid.rowOf(anchorId), position));
     const activeRowId = rowIdAtViewRow(grid.state(), grid.state().activeCell!.row);
@@ -378,7 +378,7 @@ describe("an insert in a tree", () => {
   });
 
   it.each(["above", "below"] as const)("places a row inserted %s an open parent as its first child when createRow returns the anchor as the parent", (position) => {
-    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
+    const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) });
     act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
     expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
   });
@@ -395,7 +395,7 @@ describe("an insert in a tree", () => {
     ["above", ["a", "new", "a1", "a2", "a3", "b"]],
     ["below", ["a", "a1", "new", "a2", "a3", "b"]],
   ] as const)("inserts %s a closed parent next to it", (position, view) => {
-    const grid = make({ defaultData: rows(), defaultExpanded: { mode: "expanded", ids: ["a1"] }, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.parentId, name: "New", n: 0 }) } as Partial<InternalSyncProps>);
+    const grid = make({ defaultData: rows(), defaultExpanded: { mode: "expanded", ids: ["a1"] }, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.parentId, name: "New", n: 0 }) });
     act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
     expect(grid.ids().slice(0, 6)).toEqual(view);
   });
@@ -500,8 +500,8 @@ describe("an id swap of a tree parent", () => {
     const base = { defaultData: family(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, defaultExpanded: { mode: "collapsed", ids: ["p"] }, ...props } as unknown as InternalSyncProps;
     const store = createDataGridStore(base);
     const shape = (s = store.getState()) => s.viewIndex.map((_, row) => `${rowIdAtViewRow(s, row)}:${viewPositionAt(s, row)?.level}`);
-    const fresh = () => shape(createDataGridStore({ ...base, defaultData: store.getState().data, defaultExpanded: store.getState().expanded } as InternalSyncProps).getState());
-    return { store, state: () => store.getState(), shape, fresh, sync: (next: Partial<InternalSyncProps>) => getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps) };
+    const fresh = () => shape(createDataGridStore({ ...base, defaultData: store.getState().data, defaultExpanded: store.getState().expanded }).getState());
+    return { store, state: () => store.getState(), shape, fresh, sync: (next: Partial<InternalSyncProps>) => getInternalActions(store)._syncProps({ ...base, ...next }) };
   };
 
   it("carries the open id to the new id without an emit and drops the child that names the old id", async () => {
@@ -535,7 +535,7 @@ describe("an id swap of a tree parent", () => {
     const expanded: ExpandedState = { mode: "collapsed", ids: ["p"] };
     const { state, shape, sync } = makeFamily({ expanded, defaultExpanded: undefined });
     act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
-    act(() => sync({ expanded, defaultExpanded: undefined, defaultData: state().data as Row[] }));
+    act(() => sync({ expanded, defaultExpanded: undefined, defaultData: state().data }));
     expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
   });
 });

@@ -354,7 +354,7 @@ export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
       {toolbar}
       <DataGridRoot
         // and this record the root's props
-        {...(rootProps as DataGridRootProps<TData>)}
+        {...rootProps}
       >
         {children ?? (
           <>

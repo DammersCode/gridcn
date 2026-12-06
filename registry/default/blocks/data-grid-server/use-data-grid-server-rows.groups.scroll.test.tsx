@@ -51,7 +51,7 @@ function mount(server: ReturnType<typeof fakeServer>, extra: Record<string, unkn
     () =>
       useDataGridServerRows<Row>({
         mode: "scroll",
-        fetchRows: server.fetchRows as never,
+        fetchRows: server.fetchRows,
         blockSize: 20,
         overscan: 0,
         loadDelayMs: 0,

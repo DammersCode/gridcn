@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { createDataGridStore } from "./create-store";
-import type { InternalSyncProps } from "./types";
 import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string };
@@ -8,7 +7,7 @@ type Row = { id: string; name: string };
 describe("replaceRowIds at 100k rows", () => {
   it("swaps 1,000 rows in one write well under the per-call cost times 1,000", () => {
     const data: Row[] = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, name: `n${i}` }));
-    const store = createDataGridStore({ data, columns: [{ id: "name", header: "Name", accessorKey: "name" }], getRowId: (row: unknown) => (row as Row).id } as InternalSyncProps);
+    const store = createDataGridStore({ data, columns: [{ id: "name", header: "Name", accessorKey: "name" }], getRowId: (row: unknown) => (row as Row).id });
     const swaps = Array.from({ length: 1000 }, (_, i) => ({ oldId: `r${i * 50}`, row: { id: `s${i}`, name: "x" } }));
     const plainSwapMs = bestMs(() => {
       const indexById = new Map(data.map((row, index) => [row.id, index]));

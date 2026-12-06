@@ -1,4 +1,4 @@
-import { type GridSelection, type CellType } from "../types";
+import type { GridSelection, CellType } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { cellTypes as defaultCellTypes } from "../cell-types/cell-types";
 import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";

@@ -9,15 +9,15 @@ import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-bu
 type Row = { id: string; name: string; qty: number | null; tag: string | null };
 
 const columns: AnyColumnDef[] = [
-  { id: "name", header: "Name", accessorKey: "name" } as AnyColumnDef,
-  { id: "qty", header: "Qty", accessorKey: "qty", type: "number" } as AnyColumnDef,
+  { id: "name", header: "Name", accessorKey: "name" },
+  { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
   {
     id: "tag",
     header: "Tag",
     accessorKey: "tag",
     type: "select",
     options: { choices: [{ value: "r", label: "Red" }, { value: "g", label: "Green" }] },
-  } as AnyColumnDef,
+  },
 ];
 
 const emptySelection = (): GridSelection => emptySelectionOps();

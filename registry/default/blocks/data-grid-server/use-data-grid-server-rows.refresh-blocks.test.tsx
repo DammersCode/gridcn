@@ -457,7 +457,7 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     const before = t.requests();
     act(() => {
-      for (let i = 0; i < 5; i++) t.server().gridProps.onDataChange(t.server().gridProps.data as Row[], streamedInsert(`s${i}`, 2));
+      for (let i = 0; i < 5; i++) t.server().gridProps.onDataChange(t.server().gridProps.data, streamedInsert(`s${i}`, 2));
     });
     await t.ready();
     await drain();
@@ -550,7 +550,7 @@ describe("retry of a window-driven block on a sequential source", () => {
     const data = t.server().gridProps.data;
     const loaded = data.slice(0, 29);
     expect(loaded.every((row) => row !== undefined)).toBe(true);
-    const ids = loaded.map((row) => row!.id);
+    const ids = loaded.map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(t.nameOf("r19")).toBe("Saved");
   });

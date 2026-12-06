@@ -969,13 +969,13 @@ describe("useDataGridViews limits", () => {
     });
     it("a width of a removed column", async () => {
       const { probe, swap } = await mountSwappable(both);
-      act(() => probe.current!.actions.setColumnLayout({ widths: { name: 150, age: 222 } } as never));
+      act(() => probe.current!.actions.setColumnLayout({ widths: { name: 150, age: 222 } }));
       swap(nameOnly);
       expectSavable(probe);
     });
     it("a hidden removed column", async () => {
       const { probe, swap } = await mountSwappable(both);
-      act(() => probe.current!.actions.setColumnLayout({ hidden: ["age"] } as never));
+      act(() => probe.current!.actions.setColumnLayout({ hidden: ["age"] }));
       swap(nameOnly);
       expectSavable(probe);
     });
@@ -990,7 +990,7 @@ describe("useDataGridViews limits", () => {
     });
     it("a column added after a reorder", async () => {
       const { probe, swap } = await mountSwappable(nameOnly);
-      act(() => probe.current!.actions.setColumnLayout({ order: ["name"] } as never));
+      act(() => probe.current!.actions.setColumnLayout({ order: ["name"] }));
       swap(both);
       expectSavable(probe);
     });
@@ -1184,7 +1184,7 @@ describe("saved views under pivot", () => {
   ])("restore a stored view with %s without a throw or a warning, and never pivot where the grid would ignore it", async (_name, change) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const stored = JSON.parse(JSON.stringify(docOf(pivoted(change as Partial<DataGridViewState>))));
+    const stored = JSON.parse(JSON.stringify(docOf(pivoted(change))));
     const t = pivotSetup(stored, { defaultGroupBy: ["region"], defaultPivot: { columnIds: ["make"] } });
     await ready(t.probe);
     act(() => t.probe.current!.views.selectView("v0"));
@@ -1210,7 +1210,7 @@ describe("saved views under pivot", () => {
     function ServerGrid() {
       const [spec, setSpec] = useState<ServerSpec>({ sorts: [], filters: [], searchText: "", groupBy: [], aggregates: [sum] });
       sent = spec;
-      const server = useDataGridServerRows<PivotRow>({ mode: "scroll", getRowId: (r) => r.id, fetchRows: fake.fetchRows as never, spec, onSpecChange: setSpec, loadDelayMs: 0 });
+      const server = useDataGridServerRows<PivotRow>({ mode: "scroll", getRowId: (r) => r.id, fetchRows: fake.fetchRows, spec, onSpecChange: setSpec, loadDelayMs: 0 });
       return (
         <DataGridProvider columns={pivotColumns} {...server.providerProps}>
           <Harness options={{ storage, enableDefaultView: false }} onProbe={(p) => (probe.current = p)} />

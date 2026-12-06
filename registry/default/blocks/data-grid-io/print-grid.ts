@@ -1,4 +1,4 @@
-import { type DataGridReadState, type GridDirection } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { DataGridReadState, GridDirection } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
 import { buildExportHeaders, buildExportRows, exportRowPlan, exportRows } from "./export-grid";
 import { abortReason, cutText, sourceStateOf, type ExportSource } from "./export-source";

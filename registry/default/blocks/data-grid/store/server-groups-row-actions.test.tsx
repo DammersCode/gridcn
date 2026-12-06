@@ -34,7 +34,7 @@ describe("row operations while the server lays out the groups", () => {
 
   it("reports the skip through onRowActionSkipped", () => {
     const skipped: unknown[] = [];
-    const actions = make({ onRowActionSkipped: (event: unknown) => skipped.push(event) } as never);
+    const actions = make({ onRowActionSkipped: (event: unknown) => skipped.push(event) });
     actions.deleteRowsAt([1]);
     expect(skipped).toMatchObject([{ action: "deleteRows", reason: "server-groups" }]);
   });

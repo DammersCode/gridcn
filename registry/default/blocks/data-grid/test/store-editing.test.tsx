@@ -1,6 +1,6 @@
 import { act, render, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, cellErrorKey, getInternalActions, useDataGridInternalActions, useDataGridCellErrors, useDataGridActiveCell, useDataGridEditing, useDataGridRow, useDataGridSelection, useDataGridStore, useDataGridStoreApi, useDataGridViewIndex, useDataGridVisibleColumns, type DataGridStoreState } from "../store";
 import type { SortSpec } from "../types";
@@ -741,7 +741,7 @@ describe("Standard Schema validate", () => {
 
   type SchemaRow = { id: string; age: number };
   function schemaColumns(schema: ReturnType<typeof mockSchema<number>>): readonly ColumnDef<SchemaRow, unknown>[] {
-    return [{ id: "age", header: "Age", accessorKey: "age", type: "number", validate: schema as never }];
+    return [{ id: "age", header: "Age", accessorKey: "age", type: "number", validate: schema }];
   }
   function schemaWrapper(onDataChange: (next: readonly SchemaRow[], change: DataChange<SchemaRow>) => void, schema: ReturnType<typeof mockSchema<number>>) {
     const data: SchemaRow[] = [{ id: "1", age: 30 }];

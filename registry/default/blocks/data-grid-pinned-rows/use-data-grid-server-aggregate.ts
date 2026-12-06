@@ -74,7 +74,7 @@ function sanitizeAnswer(answer: unknown, columnIds: readonly string[], warnDropp
   }
   const row: [string, unknown][] = [];
   for (const id of columnIds) {
-    if (!Object.prototype.hasOwnProperty.call(answer, id)) continue;
+    if (!Object.hasOwn(answer, id)) continue;
     const value = answer[id];
     if (typeof value === "string" && value.length <= MAX_SERVER_AGGREGATE_TEXT) row.push([id, value]);
     else if (typeof value === "string" && !DECIMAL_TEXT.test(value)) row.push([id, value.slice(0, MAX_SERVER_AGGREGATE_TEXT)]);

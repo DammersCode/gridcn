@@ -33,8 +33,8 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     pending: () => [...store.getState().gatesPending],
     unmount: () => getInternalActions(store)._disposeWrites(),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }

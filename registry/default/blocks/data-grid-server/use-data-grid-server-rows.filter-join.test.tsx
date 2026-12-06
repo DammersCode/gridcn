@@ -32,7 +32,7 @@ function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<Se
     server =
       mode === "pages"
         ? useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: answer, defaultPageSize: 10, pageSizeOptions: [10], ...hookOptions })
-        : useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, blockSize: 10, overscan: 0, getRowId: (r) => r.id, fetchRows: answer as never, ...hookOptions });
+        : useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, blockSize: 10, overscan: 0, getRowId: (r) => r.id, fetchRows: answer, ...hookOptions });
     return (
       <DataGridProvider {...server.gridProps} columns={columns}>
         <DataGridRoot aria-label="People">

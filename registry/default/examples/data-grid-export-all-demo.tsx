@@ -6,7 +6,7 @@ import { DataGridToolbar, DataGridSearch, DataGridFilterMenu } from "@/registry/
 import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { DataGridExportButton, DataGridImportButton, type ExportSourceContext } from "@/registry/default/blocks/data-grid-io/data-grid-io";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 const columns = defineColumns<DemoRow>()([

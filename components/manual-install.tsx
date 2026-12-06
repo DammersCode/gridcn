@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { FileIcon, FolderIcon, FolderOpen } from "lucide-react";
 import { highlight } from "fumadocs-core/highlight";
@@ -55,7 +55,7 @@ function buildTree(files: { target: string; path: string }[]): TreeNode {
 /** Longest common directory of a set of GitHub source paths — the folder page those files live under. */
 function sourceFolder(paths: string[]): string {
   const dirs = paths.map((path) => path.split("/").slice(0, -1));
-  const root = dirs[0]!;
+  const root = dirs[0] ?? [];
   let common = root.length;
   for (const dir of dirs) {
     let i = 0;
@@ -123,7 +123,7 @@ export async function ManualInstall({ item, tree = false }: ManualInstallProps):
             themes: CODE_THEMES,
             defaultColor: false,
             components: {
-              pre: (props) => (
+              pre: (props: ComponentProps<"pre">) => (
                 <CodeBlock allowCopy={false} {...props}>
                   <Pre>{props.children}</Pre>
                 </CodeBlock>

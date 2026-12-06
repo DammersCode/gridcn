@@ -42,7 +42,7 @@ function mount(extra: Partial<InternalSyncProps> = {}) {
 describe("row operations under a client groupBy", () => {
   it("refuses a row move, because the groups own the row order", () => {
     const onRowActionSkipped = vi.fn();
-    const m = mount({ onRowActionSkipped } as Partial<InternalSyncProps>);
+    const m = mount({ onRowActionSkipped });
     const before = m.ids();
     expect(m.s().actions.reorderRows(m.viewRowOf("a"), m.viewRowOf("d"))).toBe(false);
     expect(m.s().actions.moveRowsBy([m.viewRowOf("c")], 1)).toBe(false);

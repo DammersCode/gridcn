@@ -1,4 +1,4 @@
-import { type ColumnPin, type ViewCoord } from "../types";
+import type { ColumnPin, ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
 import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
 import { getElementStore } from "../virtualization/use-scroll-snapshot";

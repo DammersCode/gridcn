@@ -48,7 +48,7 @@ describe("resetColumnLayout", () => {
 
   it("in controlled mode reports the defaults and leaves the layout to the prop", () => {
     const onColumnLayoutChange = vi.fn();
-    const m = mount({ columnLayout: changed as ColumnLayout, onColumnLayoutChange });
+    const m = mount({ columnLayout: changed, onColumnLayoutChange });
     act(() => m.state().actions.resetColumnLayout());
     expect(onColumnLayoutChange).toHaveBeenCalledTimes(1);
     expect(onColumnLayoutChange).toHaveBeenCalledWith(defaults);

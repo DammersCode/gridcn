@@ -20,7 +20,7 @@ const tagsType = (isEqual: (a: readonly string[], b: readonly string[]) => boole
 
 const sameTags = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((tag, i) => tag === b[i]);
 
-const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" as never }];
+const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "tags" }];
 
 function setup(isEqual: (a: readonly string[], b: readonly string[]) => boolean = sameTags) {
   const onDataChange = vi.fn();
@@ -33,7 +33,7 @@ function setup(isEqual: (a: readonly string[], b: readonly string[]) => boolean 
   function Harness() {
     history = useDataGridHistory<Row>();
     return (
-      <DataGridProvider data={[{ id: "1", tags: ["a", "b"] }]} columns={columns} getRowId={(row) => row.id} cellTypes={{ tags: tagsType(isEqual) } as never} plugins={[history.plugin]} onDataChange={onDataChange}>
+      <DataGridProvider data={[{ id: "1", tags: ["a", "b"] }]} columns={columns} getRowId={(row) => row.id} cellTypes={{ tags: tagsType(isEqual) }} plugins={[history.plugin]} onDataChange={onDataChange}>
         <DataGridRoot>
           <Capture />
         </DataGridRoot>

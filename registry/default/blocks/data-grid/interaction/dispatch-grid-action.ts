@@ -1,4 +1,4 @@
-import { type RefObject } from "react";
+import type { RefObject } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { viewIndex, viewIndexes, type ViewCoord, type GridSelection, type CellType, type GridAction, type GridCommandCtx } from "../types";
 import type { RowActionName } from "../store/types";

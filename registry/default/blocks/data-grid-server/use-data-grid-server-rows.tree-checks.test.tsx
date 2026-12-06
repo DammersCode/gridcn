@@ -16,7 +16,7 @@ const columns = [{ id: "name", header: "Name", accessorKey: "name" }];
 // A server tree in pages mode (pagination by roots) with checkSubtree; the grid store reads the hook's props as the grid would.
 function mount(extra: Record<string, unknown> = {}) {
   const server = fakeTreeServer(treeRowsOf(4));
-  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
+  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows, defaultPageSize: 2, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
   const props = () => ({ ...hook.result.current.gridProps, columns, getRowId: (row: TreeRow) => row.id, tree: treeData, checkSubtree: true }) as unknown as InternalSyncProps;
   let store: ReturnType<typeof createDataGridStore> | null = null;
   const grid = () => (store ??= createDataGridStore(props()));

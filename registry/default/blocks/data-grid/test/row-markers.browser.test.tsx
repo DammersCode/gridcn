@@ -705,9 +705,9 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
     const selectedCount = () => markerCells().filter((m) => m.hasAttribute("data-row-selected")).length;
 
     await checkbox(0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
-    await moveTo(checkbox(4)!); // drag down: rows 0-4
+    await moveTo(checkbox(4)); // drag down: rows 0-4
     await expect.poll(() => selectedCount(), { timeout: 2000 }).toBe(5);
-    await moveTo(checkbox(2)!); // drag back up: rows 3-4 must de-select
+    await moveTo(checkbox(2)); // drag back up: rows 3-4 must de-select
     await expect.poll(() => selectedCount(), { timeout: 2000 }).toBe(3);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     expect(selectedCount()).toBe(3);

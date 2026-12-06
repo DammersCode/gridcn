@@ -204,12 +204,10 @@ export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataG
     firstMode.current.warned = true;
     console.warn(`[data-grid-server] mode changed from "${firstMode.current.mode}" to "${options.mode ?? "pages"}"; the mode is fixed for the life of the hook, so remount it with a key`);
   }
-  // The mode never changes for a mounted hook, so each render calls the same hooks in the same order.
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  // oxlint-disable-next-line react-hooks/rules-of-hooks
   const [pagerWatch] = useState(() => new PagerWatch());
   const resolved = options.getRowId ? options : { ...options, getRowId: defaultGetRowId };
   // as: the spread over defaultGetRowId does not narrow getRowId to required, nor resolved to one member of the mode union
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- the mode is fixed for the life of the hook, so each render calls the same hooks
   return resolved.mode === "scroll" ? useScrollRows(resolved as WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>) : pagerWatch.attach(usePagesRows(resolved as WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch));
 }
 
@@ -448,6 +446,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     if (groupPages.groupCount !== null) live.current.settledOnce = true;
     refreshGroups.current = groupPages.result.refresh;
   });
+  // oxlint-disable-next-line react/void-use-memo -- tags each new plugin set once; nothing reads a result
   useMemo(() => armPagerRead(groupPages.pagerPlugins, pagerWatch), [groupPages.pagerPlugins, pagerWatch]);
 
   const pagerGuardPlugins = useMemo(() => {

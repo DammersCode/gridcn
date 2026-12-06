@@ -1,5 +1,9 @@
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
+import cloudflare from "@cloudflare/oxlint-config";
+import { defineConfig } from "oxlint";
+
+export default defineConfig({
+  extends: [cloudflare],
+  env: cloudflare.env,
   // @shadcn/lint: agent-first Tailwind design-system rules (theme from components.json -> app/global.css).
   "jsPlugins": ["@shadcn/lint", "./scripts/oxlint-plugin-gridcn.mjs"],
   "categories": {
@@ -8,9 +12,115 @@
   "rules": {
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "warn",
-    "typescript/no-explicit-any": "warn",
+    "typescript/no-namespace": "error",
     "unicorn/no-new-array": "off",
     "typescript/no-useless-empty-export": "off",
+    // `typeof import("./x")` types a lazy chunk or vitest's importOriginal without a static import.
+    "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
+    // `value == null` is the one-step null-or-undefined check.
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    // vitest takes a failure message as the second expect() argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    // Style only, no bug class; the churn (thousands of lines) would conflict with every open branch.
+    "curly": "off",
+    "typescript/array-type": "off",
+    "import/consistent-type-specifier-style": "off",
+    "unicorn/numeric-separators-style": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/prefer-string-replace-all": "off",
+    "unicorn/prefer-string-raw": "off",
+    "unicorn/prefer-dom-node-append": "off",
+    "unicorn/prefer-number-properties": "off",
+    "unicorn/prefer-at": "off",
+    "unicorn/prefer-single-call": "off",
+    "unicorn/catch-error-name": "off",
+    "unicorn/prefer-structured-clone": "off",
+    "unicorn/no-useless-promise-resolve-reject": "off",
+    "unicorn/prefer-native-coercion-functions": "off",
+    "unicorn/no-typeof-undefined": "off",
+    "unicorn/text-encoding-identifier-case": "off",
+    "unicorn/no-hex-escape": "off",
+    "unicorn/prefer-import-meta-properties": "off",
+    "unicorn/prefer-top-level-await": "off",
+    "object-shorthand": "off",
+    // Options objects are the public API style (AG Grid, MUI and TanStack all take one).
+    "quality/no-object-parameters": "off",
+    // exactOptionalPropertyTypes needs the conditional spread to omit a key instead of setting undefined.
+    "quality/no-conditional-empty-object-spread": "off",
+    // noUncheckedIndexedAccess already makes Record reads T | undefined.
+    "quality/no-unsafe-dictionary-type": "off",
+    // Opinions with no bug class here: widened literals, unknown returns on erased adapters, filter+map, Reflect.get, instanceof, effect deps style.
+    "quality/no-known-value-widening": "off",
+    "quality/no-unknown-returns": "off",
+    "quality/no-array-filter-map": "off",
+    "quality/no-reflect-get": "off",
+    "@nkzw/no-instanceof": "off",
+    "@nkzw/require-use-effect-arguments": "off",
+    // shadcn/ui files and vi.spyOn on a module need `import * as`.
+    "import/no-namespace": "off",
+    // Casts follow AGENTS.md (last resort, with a why); the core ratchet below blocks new ones.
+    "typescript/no-unsafe-type-assertion": "off",
+    "quality/no-chained-type-assertions": "off",
+    // Test style: assertions live in shared helpers, property loops branch on cases, and outer variables capture hook values.
+    "vitest/expect-expect": "off",
+    "vitest/no-conditional-expect": "off",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/require-to-throw-message": "off",
+    "react/globals": "off",
+    "react/button-has-type": "off",
+    // An arrow executor such as (resolve) => setTimeout(resolve) returns a value nothing reads.
+    "no-promise-executor-return": "off",
+    // `return void call()` discards a value on purpose.
+    "typescript/no-meaningless-void-operator": "off",
+    // The grid, listbox and menus are ARIA composite widgets with roving focus on the root; these per-element rules misfire on that pattern.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/label-has-associated-control": "off",
+    "jsx-a11y/control-has-associated-label": "off",
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-autofocus": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/interactive-supports-focus": "off",
+    "jsx-a11y/no-redundant-roles": "off",
+    "jsx-a11y/role-supports-aria-props": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/anchor-is-valid": "off",
+    // React Compiler diagnostics; scripts/check-compiler-bailouts.mjs runs the real compiler against a reviewed baseline.
+    "react/refs": "off",
+    "react/immutability": "off",
+    "react/set-state-in-effect": "off",
+    "react/static-components": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/purity": "off",
+    "react/incompatible-library": "off",
+    // Tests and demos: createElement passes children in props, demo copy uses plain quotes, one inline test component.
+    "react/no-children-prop": "off",
+    "react/no-unescaped-entities": "off",
+    "react/display-name": "off",
+    // Cell values are unknown by contract; String(value) is the documented text fallback.
+    "typescript/no-base-to-string": "off",
+    "typescript/restrict-template-expressions": "off",
+    // `unknown | Promise<unknown>` documents that a consumer slot may be async.
+    "typescript/no-redundant-type-constituents": "off",
+    // `{}` is the empty default of the ExtraCellTypes map in the public column types.
+    "typescript/no-empty-object-type": "off",
+    // Accessors and cell types are closures typed with method signatures; destructuring them is the hot-path idiom.
+    "typescript/unbound-method": "off",
+    // Only tests and scripts: navigator stubs, code-point splits, and default sorts whose values order the same as strings.
+    "typescript/no-misused-spread": "off",
+    "typescript/require-array-sort-compare": "off",
+    // Dev-only warnings in the registry (as AG Grid and MUI give) and CLI output in scripts are deliberate.
+    "no-console": "off",
+    // The flagged lists hold 2 to 10 entries; includes() reads plainer and is as fast.
+    "unicorn/prefer-set-has": "off",
+    // Test titles come from case tables, and shared helper functions call expect.
+    "vitest/valid-title": "off",
+    "vitest/no-standalone-expect": "off",
+    // It flags React state setters called inside then() in the demos.
+    "promise/no-callback-in-promise": "off",
+    // `value !== value` is the NaN test in the hot sort and filter paths.
+    "no-self-compare": "off",
     // Allowlist: real classes the linter's Tailwind worker cannot verify (external CSS or test
     // fixtures) — each one is generated by a library/theme, not a typo:
     // not-prose (tailwindcss typography, loaded via fumadocs), toaster (sonner CSS),
@@ -56,6 +166,11 @@
     }
   },
   "overrides": [
+    {
+      // The preset turns these off for TypeScript, but tsc does not check descriptor setters or report unreachable code as an error.
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": { "no-setter-return": "error", "no-unreachable": "error", "no-unsafe-negation": "error" }
+    },
     // Shipped source: optional properties accept undefined for consumers with exactOptionalPropertyTypes.
     {
       "files": [
@@ -90,7 +205,6 @@
         "registry/default/blocks/data-grid/data-grid.tsx",
         "registry/default/blocks/data-grid/interaction/history.ts",
         "registry/default/blocks/data-grid/interaction/rollback.ts",
-        "registry/default/blocks/data-grid/interaction/use-async-validate.ts",
         "registry/default/blocks/data-grid/interaction/use-cell-editor.ts",
         "registry/default/blocks/data-grid/keyboard/default-keymap.ts",
         "registry/default/blocks/data-grid/keyboard/global-shortcuts.ts",
@@ -142,7 +256,7 @@
       "rules": { "typescript/consistent-type-assertions": "off" }
     },
     {
-      "files": ["registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
+      "files": ["tests/**", "registry/**/test/**", "registry/**/*.test.*", "registry/**/*.type-test.*", "registry/**/*.test-helper.*", "registry/**/*.bench.*"],
       "rules": { "gridcn/optional-undefined": "off", "typescript/no-non-null-assertion": "off", "typescript/no-explicit-any": "warn", "typescript/consistent-type-assertions": "off" }
     },
     // gridcn blocks and examples compose ui primitives with deliberate classNames (borderless
@@ -165,9 +279,60 @@
         "components/ui/input-group.tsx"
       ],
       "rules": { "shadcn/no-restyle": "off" }
+    },
+    {
+      // A sync act() returns a thenable nobody awaits; browser tests, where an un-awaited render breaks the file, stay checked below.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.type-test.ts"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    },
+    {
+      // Tests await sync helpers between steps; dropping the await changes microtask timing.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "typescript/await-thenable": "off" }
+    },
+    {
+      // Tests pass rejecting async callbacks to void slots to prove the grid isolates them.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": { "typescript/no-misused-promises": "off" }
+    },
+    {
+      // Type tests never run; renderHook callbacks pick one hook per case and keep it for life.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.type-test.ts"],
+      "rules": { "react-hooks/rules-of-hooks": "off" }
+    },
+    {
+      // vitest and testing-library typings return `any` by design.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off"
+      }
+    },
+    {
+      // An un-awaited render/unmount in a browser test overlaps React act() scopes and breaks every later test in the file.
+      "files": ["registry/**/*.browser.test.tsx"],
+      "rules": {
+        "typescript/no-floating-promises": "error"
+      }
+    },
+    {
+      // JavaScript cannot annotate a catch callback parameter as unknown.
+      "files": ["**/*.{js,mjs,cjs}"],
+      "rules": { "typescript/use-unknown-in-catch-callback-variable": "off" }
+    },
+    {
+      // Benchmark and row-op files were out of scope for the lint migration; each has one redundant cast left.
+      "files": ["app/benchmark/**", "registry/default/blocks/data-grid/test/row-ops-editing.browser.test.tsx"],
+      "rules": {
+        "typescript/no-unnecessary-type-assertion": "off"
+      }
     }
   ],
   "ignorePatterns": [
+    ...cloudflare.ignorePatterns,
     "**/worktrees/**",
     ".next/**",
     "out/**",
@@ -179,4 +344,4 @@
     "tests/server-query/prisma/generated/**",
     "*.tsbuildinfo"
   ]
-}
+});

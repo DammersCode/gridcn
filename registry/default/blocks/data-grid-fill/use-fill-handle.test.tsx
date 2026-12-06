@@ -12,10 +12,10 @@ import {
   type GridRect,
   type GridSelection,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import {
-  type BulkResolution,
-  type InteractionLayout,
-  type DataGridStoreState,
+import type {
+  BulkResolution,
+  InteractionLayout,
+  DataGridStoreState,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { getInternalActions, useDataGridStoreApi as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
@@ -230,7 +230,7 @@ describe("buildFillWrites", () => {
       { id: "c2", header: "C2", accessorKey: "c2" },
     ];
     const data: WideRow[] = [{ id: "1", c0: "2", c1: "4", c2: "" }];
-    const s = fakeState({ data: data as unknown as Row[], columns: wideColumns as never, visibleColumns: wideColumns as never });
+    const s = fakeState({ data: data as unknown as Row[], columns: wideColumns, visibleColumns: wideColumns });
     const source: GridRect = { x: 0, y: 0, width: 2, height: 1 };
     const strip: GridRect = { x: 2, y: 0, width: 1, height: 1 };
     expect(syncResolution(buildFillWrites(s, source, strip).resolution).writes).toEqual([{ viewRowIndex: 0, columnId: "c2", value: "6" }]);
@@ -437,7 +437,7 @@ describe("buildFillWrites with an async schema", () => {
   ];
 
   it("holds the writes as a Promise while `filled` stays available synchronously for processFill", async () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };
     const strip: GridRect = { x: 1, y: 2, width: 1, height: 2 };
     const { resolution, filled } = buildFillWrites(s, source, strip);
@@ -456,7 +456,7 @@ describe("buildFillWrites with an async schema", () => {
   });
 
   it("commits only the cells that pass", async () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 1, y: 0, width: 1, height: 1 };
     const strip: GridRect = { x: 1, y: 1, width: 1, height: 3 };
     const { resolution } = buildFillWrites(s, source, strip, { forceCopy: true });
@@ -474,7 +474,7 @@ describe("buildFillWrites with an async schema", () => {
   });
 
   it("a fill that touches only sync columns stays synchronous", () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 0, y: 0, width: 1, height: 1 };
     const strip: GridRect = { x: 0, y: 1, width: 1, height: 1 };
     expect(buildFillWrites(s, source, strip).resolution).not.toBeInstanceOf(Promise);
@@ -619,10 +619,10 @@ describe("useFillHandle staleness guard — async fill held against a real store
     const onValidationError = vi.fn();
     const typedColumns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name" },
-      { id: "qty", header: "Qty", accessorKey: "qty", type: "noTwos" as never },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "noTwos" },
     ];
     const noTwos = { ...cellTypes.number, validate: (value: unknown) => (value === 2 ? "no twos" : null) };
-    const result = setUpFill(makeWrapper(typedColumns, { onValidationError, cellTypes: { noTwos } as never }));
+    const result = setUpFill(makeWrapper(typedColumns, { onValidationError, cellTypes: { noTwos } }));
 
     act(() => result.current.fill.fillDown());
 
@@ -686,7 +686,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     const held = heldSchema();
     const columns = held.columns.map((column) => (column.id === "qty" ? { ...column, setValue: async (row: Row) => row, ...(withSchema ? {} : { validate: undefined }) } : column)) as ColumnDef<Row, unknown>[];
     const onDataChange = vi.fn();
-    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill as never);
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill);
     act(() => result.current.fill.fillDown());
     held.release(2);
     await settle();

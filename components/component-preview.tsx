@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { highlight } from "fumadocs-core/highlight";
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
 import { RegistryExample, type RegistryExampleName } from "@/components/registry-examples";
@@ -24,7 +24,7 @@ export async function ComponentPreview({ name }: ComponentPreviewProps): Promise
     themes: CODE_THEMES,
     defaultColor: false,
     components: {
-      pre: (props) => (
+      pre: (props: ComponentProps<"pre">) => (
         <CodeBlock {...props}>
           <Pre>{props.children}</Pre>
         </CodeBlock>

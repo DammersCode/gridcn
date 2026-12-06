@@ -99,7 +99,7 @@ describe.each(failures)("a validateRow that %s", (_name, validateRow) => {
   it("flags nothing and keeps the written value, with one report to reportError", async () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
-    const m = mount(() => ({ value: "X" }), { validateRow: validateRow as never });
+    const m = mount(() => ({ value: "X" }), { validateRow: validateRow });
     act(() => m.state().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X"));
     await flush();
     expect(m.row().name).toBe("X");

@@ -227,7 +227,7 @@ function startRssSampler() {
     stop: () =>
       new Promise((resolve) => {
         worker.once("message", (peak) => {
-          worker.terminate();
+          void worker.terminate();
           resolve(peak);
         });
         worker.postMessage("stop");
@@ -236,7 +236,7 @@ function startRssSampler() {
 }
 
 async function measureOnce(impl, rows, sorts, filters) {
-  gc();
+  globalThis.gc();
   const gcEntries = [];
   const observer = new PerformanceObserver((list) => gcEntries.push(...list.getEntries()));
   observer.observe({ entryTypes: ["gc"] });
@@ -346,7 +346,7 @@ if (opts.grouped) {
       const times = [];
       for (let i = 0; i < 2; i++) fn();
       for (let i = 0; i < opts.runs; i++) {
-        gc();
+        globalThis.gc();
         const start = performance.now();
         fn();
         times.push(performance.now() - start);
@@ -406,7 +406,7 @@ function liveRound(store, scenario, rowCount, seed, options) {
     batches.push(patches);
   }
   const { actions } = store.getState();
-  gc();
+  globalThis.gc();
   const start = performance.now();
   for (const patches of batches) actions.updateCells(patches, { source: "stream", ...options });
   // a frame scenario pays its one re-place inside the timed window, as the next animation frame would

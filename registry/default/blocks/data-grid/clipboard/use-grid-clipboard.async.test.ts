@@ -42,8 +42,8 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     paste: (text: string) => pasteText(store.getState(), store.getState().actions, text, guard, store),
     names: () => store.getState().data.map((row) => (row as Row).name),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }
@@ -160,7 +160,7 @@ describe("processPaste async", () => {
   it("names fromText for an async fromText rejection", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const down = new Error("down");
-    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } as InternalSyncProps["cellTypes"] });
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } });
     m.paste("raw");
     await settle();
     expect(error.mock.calls).toEqual([["[data-grid] fromText rejected, so the paste is cancelled:", down]]);
@@ -170,7 +170,7 @@ describe("processPaste async", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const down = new Error("down");
-    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } as InternalSyncProps["cellTypes"] });
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } });
     m.paste("raw");
     await settle();
     expect(m.names()).toEqual(["A", "B", "C"]);

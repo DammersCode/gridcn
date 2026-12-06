@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ViewCoord } from "../types";
 import type { DataGridStoreState } from "../store/types";
 import type { DataGridActions } from "../store/action-types";
-import { type RowRangeGesture } from "../selection/row-range-gesture";
+import type { RowRangeGesture } from "../selection/row-range-gesture";
 import { AUTO_SCROLL_STEP, AUTO_SCROLL_ZONE, applyInlineScrollDelta, inlineAutoScrollStep } from "../virtualization/direction";
 import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { getInternalActions } from "../store/internal-actions";

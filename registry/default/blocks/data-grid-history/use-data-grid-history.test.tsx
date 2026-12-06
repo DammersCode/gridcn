@@ -67,7 +67,7 @@ function setupHarness(historyOpts: UseDataGridHistoryOptions<Row> = {}, gridOpts
           setData(next);
           currentGridOpts.onDataChange?.(next, change);
         }}
-        onSave={currentGridOpts.onSave as never}
+        onSave={currentGridOpts.onSave}
         readOnly={currentGridOpts.readOnly}
       >
         <DataGridRoot aria-label="Test">
@@ -279,7 +279,7 @@ describe("useDataGridHistory", () => {
     const h = setupHarness(
       {},
       {
-        getRowId: ((row: OptionalIdRow, index: number) => row.id ?? `row-${index}`) as never,
+        getRowId: ((row: OptionalIdRow, index: number) => row.id ?? `row-${index}`),
         // `data` is injected through the harness's initial array; a second column is unused here, so
         // the test only needs the harness's own rows — swap them in via consumerSwap instead.
       },
@@ -456,7 +456,7 @@ describe("useDataGridHistory", () => {
     };
     const h = setupHarness(
       { datasetKey: "orders" },
-      { getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)) as never },
+      { getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)) },
     );
     h.consumerSwap(sparse(initialRows[2]!) as Row[]);
     const prev = initialRows[2]!;
@@ -481,7 +481,7 @@ describe("useDataGridHistory", () => {
     };
     const h = setupHarness(
       {},
-      { getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)) as never },
+      { getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)) },
     );
     h.consumerSwap(sparse(initialRows[2]!) as Row[]);
 
@@ -615,7 +615,7 @@ describe("useDataGridHistory readOnly", () => {
     expect(h.history().canRedo).toBe(false);
   });
   it("a refused acknowledged change is reverted by the grid and its history entry is dropped", async () => {
-    const h = setupHarness({}, { onSave: (() => Promise.resolve({ rejected: [{ rowId: "a" }] })) as never });
+    const h = setupHarness({}, { onSave: (() => Promise.resolve({ rejected: [{ rowId: "a" }] })) });
     h.commit(editChange("a", { id: "a", name: "Alicia", age: 30 }, initialRows[0]!));
     expect(h.history().historySize).toBe(1);
     await act(async () => {});

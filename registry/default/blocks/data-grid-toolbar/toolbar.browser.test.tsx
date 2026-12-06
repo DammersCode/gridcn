@@ -503,7 +503,7 @@ describe("DataGridFilterMenu value reset", () => {
 
   it("gives a custom value input the empty value of the operator after a column or operator change", async () => {
     await render(
-      <DataGridProvider data={makeRows()} columns={tierColumns} getRowId={(r) => r.id} cellTypes={{ tier: tierType } as never}>
+      <DataGridProvider data={makeRows()} columns={tierColumns} getRowId={(r) => r.id} cellTypes={{ tier: tierType }}>
         <DataGridToolbar>
           <DataGridFilterMenu />
         </DataGridToolbar>

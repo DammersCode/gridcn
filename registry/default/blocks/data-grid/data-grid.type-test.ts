@@ -43,16 +43,16 @@ import type {
   GridCommand,
   GridCommandCtx,
   HeaderMenuRenderer,
-  Keymap,
   MarkerCellRenderer,
   MarkerHeaderRenderer,
   SelectionState,
   SortSpec,
   ColumnLayout,
+  useDataGridCellTypes,
 } from "./data-grid";
 import { useDataGridSelector } from "./store";
-import { createDataGridSelector, useDataGridCellTypes, useDataGridVisibleColumns, useDataGridAllColumns } from "./data-grid";
-import { DATA_GRID_ROOT_PROP_KEYS } from "./root-props";
+import { createDataGridSelector, useDataGridVisibleColumns, useDataGridAllColumns } from "./data-grid";
+import type { DATA_GRID_ROOT_PROP_KEYS } from "./root-props";
 import type { DataGridStoreState } from "./store";
 
 /** Compile-only check: `Actual` must be identical to `Expected` (both directions assignable). */
@@ -307,7 +307,7 @@ assertEqual<boolean | undefined, GlobalShortcutsConfig["deleteRows"]>(true);
 
 import type { StandardSchemaV1 as OfficialStandardSchemaV1 } from "@standard-schema/spec";
 import type { StandardSchemaV1 } from "./types";
-import { type GRID_ATTR } from "./data-grid-sdk";
+import type { GRID_ATTR } from "./data-grid-sdk";
 import { viewIndex, viewIndexes, type ViewCellRef, type ViewCoord } from "./types";
 
 function assertVendoredMatchesOfficial<Input, Output>(
@@ -513,7 +513,7 @@ const keyedCommand: GridCommand<Row> = { run: saveAllRun, keys: ["mod+alt+s"] };
 void keyedCommand;
 const commandProps: Pick<DataGridProps<Row>, "commands" | "keymap"> = {
   commands: { saveAll: saveAllCommand },
-  keymap: customKeymap as Keymap,
+  keymap: customKeymap,
 };
 void commandProps;
 

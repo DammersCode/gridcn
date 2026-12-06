@@ -16,7 +16,7 @@ const props = (cols: readonly ColumnDef<Row, unknown>[], extra: object = {}) =>
 
 const setup = (initial: readonly ColumnDef<Row, unknown>[], extra: object = {}) => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const store = createDataGridStore(props(initial, extra) as never);
+  const store = createDataGridStore(props(initial, extra));
   const sync = (cols: readonly ColumnDef<Row, unknown>[]) => getInternalActions(store)._syncProps(props(cols, extra));
   const seedWarnings = () => warn.mock.calls.filter((call) => String(call[0]).includes("keeps its runtime"));
   return { store, sync, seedWarnings };

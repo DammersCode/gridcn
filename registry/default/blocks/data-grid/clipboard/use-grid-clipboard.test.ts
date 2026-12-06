@@ -60,13 +60,13 @@ function fakeState(overrides: Partial<DataGridStoreState> = {}): DataGridStoreSt
 describe("clipboard override contexts", () => {
   it("processCellForClipboard receives the cell type's own text", () => {
     const processCellForClipboard = vi.fn((_value: unknown, ctx: { text: string }) => ctx.text + "!");
-    const s = fakeState({ processCellForClipboard } as Partial<DataGridStoreState>);
+    const s = fakeState({ processCellForClipboard });
     expect(serializeRect(s, { x: 0, y: 0, width: 2, height: 1 })).toEqual([["a!", "1!"]]);
   });
 
   it("processCellFromClipboard receives the column's own parser", () => {
     const processCellFromClipboard = vi.fn((text: string, ctx: { fromText: (t: string) => unknown }) => ctx.fromText(text));
-    const s = fakeState({ processCellFromClipboard } as Partial<DataGridStoreState>);
+    const s = fakeState({ processCellFromClipboard });
     const resolution = buildPasteWritesRaw(s, [["x", "9"]], { col: 0, row: 0 });
     if (resolution instanceof Promise) throw new Error("expected a synchronous result");
     expect(resolution.writes).toEqual([
@@ -90,7 +90,7 @@ describe("buildPasteWrites with a throwing fromText", () => {
 describe("buildPasteWrites with unreadable date and checkbox text", () => {
   it.each(["31.12.2026", "tomorrow", "2026-02-30"])("rejects %s for a date and maybe for a checkbox, and keeps a blank date as a clear", (text) => {
     const typed = [{ id: "due", header: "Due", accessorKey: "name", type: "date" }, { id: "done", header: "Done", accessorKey: "qty", type: "checkbox" }] as const;
-    const s = fakeState({ columns: typed as never, visibleColumns: typed as never });
+    const s = fakeState({ columns: typed, visibleColumns: typed });
     const resolution = buildPasteWritesRaw(s, [[text, "maybe"], ["", "no"]], { col: 0, row: 0 });
     if (resolution instanceof Promise) throw new Error("expected a synchronous result");
     expect(resolution.rejected.map((cell) => [cell.viewRowIndex, cell.columnId])).toEqual([[0, "due"], [0, "done"]]);
@@ -123,7 +123,7 @@ describe("buildPasteWrites with a throwing processCellFromClipboard", () => {
   it.each(thrown)("rejects only that cell when the hook throws %s", async (label, thrower) => {
     const processCellFromClipboard = (text: string, ctx: { fromText: (t: string) => unknown }) =>
       text === "bad" ? (label.startsWith("ctx.") ? ctx.fromText("abc") : thrower()) : ctx.fromText(text);
-    const s = fakeState({ processCellFromClipboard } as Partial<DataGridStoreState>);
+    const s = fakeState({ processCellFromClipboard });
     const resolution = await buildPasteWritesRaw(s, [["x", "9"], ["y", "bad"], ["z", "7"]], { col: 0, row: 0 });
     expect(resolution.writes.map((w) => w.value)).toEqual(["x", 9, "y", "z", 7]);
     expect(resolution.rejected.map((cell) => [cell.viewRowIndex, cell.columnId])).toEqual([[1, "qty"]]);
@@ -511,7 +511,7 @@ describe("pasteText", () => {
   });
 
   it("returns false when there's no paste target", () => {
-    const s = fakeState({ selection: emptySelection(), activeCell: null } as unknown as Partial<DataGridStoreState>);
+    const s = fakeState({ selection: emptySelection(), activeCell: null });
     const actions = fakeActions();
     expect(pasteText(s, actions, "x")).toBe(false);
     expect(actions.applyCellUpdates).not.toHaveBeenCalled();
@@ -535,7 +535,7 @@ describe("pasteText", () => {
     const s = fakeState({
       selection: selectCellPure({ col: 0, row: 0 }),
       readOnly: true,
-    } as unknown as Partial<DataGridStoreState>);
+    });
     const actions = fakeActions();
     expect(pasteText(s, actions, "x")).toBe(false);
     expect(actions.applyCellUpdates).not.toHaveBeenCalled();

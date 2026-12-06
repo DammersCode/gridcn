@@ -174,7 +174,7 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
   it("opens the link of a link cell on Alt+Enter in a row with a detail, and Mod+Enter there toggles the detail", async () => {
     const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const linkColumns = [...columns, { id: "site", header: "Site", accessorFn: (r: Row) => `https://example.com/${r.id}`, type: "url" as const, width: 150 }];
-    await mount({ columns: linkColumns as never, defaultDetailExpanded: { mode: "collapsed", ids: ["row-2"] } });
+    await mount({ columns: linkColumns, defaultDetailExpanded: { mode: "collapsed", ids: ["row-2"] } });
     await userEvent.click(cellAt(2, "site"));
     await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
     expect(open).toHaveBeenCalledWith("https://example.com/row-2", "_blank", "noopener,noreferrer");
@@ -403,7 +403,7 @@ describe("detail rows: commands, edits, trees, and content that keeps its keys",
   it("runs a commands entry that shadows toggleDetail from inside the detail, like on a cell", async () => {
     const run = vi.fn();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const api = await mount({ commands: { toggleDetail: { run } } as never });
+    const api = await mount({ commands: { toggleDetail: { run } } });
     api.actions.toggleDetail("row-2");
     await frame();
     await userEvent.click(page.getByRole("textbox", { name: "Note row-2" }));

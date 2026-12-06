@@ -24,7 +24,7 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
       <Probe />
     </DataGridProvider>,
   );
-  const store = api! as StoreApi<DataGridStoreState>;
+  const store = api!;
   act(() => store.getState().actions.selectCellAt({ col: 0, row: 0 }));
   return store;
 }

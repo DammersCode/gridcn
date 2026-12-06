@@ -205,7 +205,7 @@ describe("tree lists", () => {
     expect([...top.blocks.keys()]).toEqual([]);
     landRows(store, top, 1, shifted, 4, 2, () => false);
     landRows(store, top, 0, [{ id: "x" }, { id: "a" }], 4, 3, () => false);
-    expect(top.entries.map((row) => (row as Row | undefined)?.id)).toEqual(["x", "a", "b", "c"]);
+    expect(top.entries.map((row) => (row)?.id)).toEqual(["x", "a", "b", "c"]);
     expect(checkTreeShift(store, top, 0, [{ id: "c" }, { id: "x" }])).toBe("failed");
   });
 

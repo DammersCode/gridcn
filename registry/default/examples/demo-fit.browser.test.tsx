@@ -86,13 +86,14 @@ describe("demo columns fit their preview container", () => {
       await render(el);
       await vi.waitFor(() => expect(document.querySelector('[role="grid"] [role="columnheader"]')).not.toBeNull(), { timeout: 5_000 });
       for (let i = 0; i < 20; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-      const grid = document.querySelector('[role="grid"]') as HTMLElement | null;
+      const grid = document.querySelector<HTMLElement>('[role="grid"]');
       expect(grid).not.toBeNull();
       expect(grid!.scrollWidth).toBeLessThanOrEqual(Math.ceil(grid!.getBoundingClientRect().width) + 1);
     });
   }
 
   for (const [name, reason] of ALLOWED_OVERFLOW) {
+    // oxlint-disable-next-line vitest/no-disabled-tests -- the skip lists each allowed overflow in the report
     it.skip(`${name} demo has no horizontal overflow (allowed: ${reason})`, () => {});
   }
 });

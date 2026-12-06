@@ -113,7 +113,7 @@ describe("computeRowEditsBatch", () => {
 
 describe("computeDuplicateBatch", () => {
   it("puts each insert op at its copy's index when an earlier source gets no copy", () => {
-    const s = fakeState({ duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+    const s = fakeState({ duplicateRow: () => undefined });
     const copy = { id: "3-copy", name: "Bob", age: 40, locked: "orig" };
     const batch = computeDuplicateBatch(s, [0, 2], new Map<number, unknown>([[0, undefined], [2, copy]]));
     expect(batch?.nextData.indexOf(copy)).toBe(3);
@@ -144,7 +144,7 @@ describe("row batches in one pass", () => {
       const data: (Row | undefined)[] = new Array(length);
       for (let i = 0; i < length; i++) if (random() > 0.2) data[i] = { id: `r${i}`, name: "", age: i, locked: "" };
       const indexes = Array.from({ length: Math.floor(random() * 20) }, () => Math.floor(random() * (length + 5)));
-      const s = fakeState({ data: data as Row[], duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+      const s = fakeState({ data: data, duplicateRow: () => undefined });
       const deleted = computeDeleteBatch(s, indexes);
       if (indexes.length > 0) expect(deleted!.nextData).toStrictEqual(spliceDelete(data, indexes));
       const copies = new Map<number, unknown>(indexes.filter(() => random() > 0.3).map((i) => [i, { id: `r${i}-copy` }]));
@@ -161,7 +161,7 @@ describe("row batches in one pass", () => {
     const batchesOf = (count: number) => {
       const data = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
       const every2nd = Array.from({ length: count / 2 }, (_, i) => i * 2);
-      const s = fakeState({ data, duplicateRow: () => undefined } as Partial<DataGridStoreState>);
+      const s = fakeState({ data, duplicateRow: () => undefined });
       const copies = new Map<number, unknown>(every2nd.map((i) => [i, { id: `r${i}-copy` }]));
       return { remove: () => computeDeleteBatch(s, every2nd), duplicate: () => computeDuplicateBatch(s, every2nd, copies) };
     };
@@ -248,8 +248,8 @@ describe("checkDevGuardrails defaultData seed", () => {
     checkDevGuardrails(props(rows()), undefined, undefined, warned);
     checkDevGuardrails(props([...rows(), ...rows()]), columns as never, undefined, warned);
     const controlled = new Set<string>();
-    checkDevGuardrails({ ...props([]), defaultData: undefined, data: [] } as never, undefined, undefined, controlled);
-    checkDevGuardrails({ ...props([]), defaultData: undefined, data: rows() } as never, undefined, undefined, controlled);
+    checkDevGuardrails({ ...props([]), defaultData: undefined, data: [] }, undefined, undefined, controlled);
+    checkDevGuardrails({ ...props([]), defaultData: undefined, data: rows() }, undefined, undefined, controlled);
     expect(seedWarnings(warn)).toHaveLength(0);
     warn.mockRestore();
   });

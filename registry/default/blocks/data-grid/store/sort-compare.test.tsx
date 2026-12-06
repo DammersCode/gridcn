@@ -29,7 +29,7 @@ function harness(data: Row[], overrides: { cellTypes?: Record<string, CellType> 
         columns={columns}
         getRowId={(r) => r.id}
         onDataChange={() => {}}
-        {...(overrides.cellTypes ? { cellTypes: overrides.cellTypes as never } : {})}
+        {...(overrides.cellTypes ? { cellTypes: overrides.cellTypes } : {})}
       >
         {children}
       </DataGridProvider>
@@ -261,9 +261,9 @@ describe("select sort order", () => {
       return (
         <DataGridProvider
           data={[{ id: "1", fruit: "b" }, { id: "2", fruit: "a" }]}
-          columns={[{ id: "fruit", header: "Fruit", accessorKey: "fruit", type: "ordered" as never, options: { rank: 1 } }] as readonly ColumnDef<Pick, unknown>[]}
+          columns={[{ id: "fruit", header: "Fruit", accessorKey: "fruit", type: "ordered", options: { rank: 1 } }] as readonly ColumnDef<Pick, unknown>[]}
           getRowId={(r) => r.id}
-          cellTypes={{ ordered: withOptions } as never}
+          cellTypes={{ ordered: withOptions }}
         >
           {children}
         </DataGridProvider>

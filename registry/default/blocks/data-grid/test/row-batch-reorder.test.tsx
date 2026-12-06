@@ -111,6 +111,7 @@ describe("reorderRows with a list", () => {
   it("is a no-op with a dev warning while rows are unloaded", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const sparse = makeRows(5);
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete (sparse as (Row | undefined)[])[2];
     const onDataChange = vi.fn();
     const { result } = renderHook(() => useDataGridInternalActions(), {
@@ -250,6 +251,7 @@ describe("reorderRows development warnings", () => {
   it("warns once per grid while rows are unloaded", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const sparse = makeRows(4);
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete (sparse as (Row | undefined)[])[3];
     const { result } = setup(4, { data: sparse });
     act(() => void result.current.actions.reorderRows([0], 1));

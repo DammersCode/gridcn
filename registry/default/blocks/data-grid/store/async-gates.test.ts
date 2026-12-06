@@ -35,8 +35,8 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     state: () => store.getState(),
     ids: () => store.getState().data.map((row) => (row as Row).id),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }

@@ -55,7 +55,7 @@ jobs:
       - name: Lint (oxlint + import boundaries)
         run: pnpm lint
 
-      - name: Typed lint (type-checked no-unsafe on registry source)
+      - name: Typed lint (oxlint type-aware rules)
         run: pnpm lint:typed
 
       # About 30 s, so it runs here and not in pnpm lint.

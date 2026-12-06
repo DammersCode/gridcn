@@ -60,12 +60,24 @@ function suite(mode: ModeId) {
   });
 }
 
-describe("pushes in mode PS (server pagination)", () => suite("PS"));
-describe("pushes in mode Z (scroll rows)", () => suite("Z"));
-describe("pushes in mode C (controlled state)", () => suite("C"));
-describe("pushes in mode SS (sortMode server)", () => suite("SS"));
-describe("pushes in mode FS (filterMode server)", () => suite("FS"));
-describe("pushes in mode API (onSave write-through)", () => suite("API"));
+describe("pushes in mode PS (server pagination)", () => {
+  suite("PS");
+});
+describe("pushes in mode Z (scroll rows)", () => {
+  suite("Z");
+});
+describe("pushes in mode C (controlled state)", () => {
+  suite("C");
+});
+describe("pushes in mode SS (sortMode server)", () => {
+  suite("SS");
+});
+describe("pushes in mode FS (filterMode server)", () => {
+  suite("FS");
+});
+describe("pushes in mode API (onSave write-through)", () => {
+  suite("API");
+});
 
 describe("a consumer that delivers a new row object in mode C (controlled state)", () => {
   it("unmarks the stale row", async () => {

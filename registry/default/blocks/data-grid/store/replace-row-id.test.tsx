@@ -82,7 +82,7 @@ describe("replaceRowId", () => {
     const pending = new Promise<SaveAck<Row>>((res) => {
       resolve = res;
     });
-    const m = mount({ onSave: (() => pending) as never });
+    const m = mount({ onSave: (() => pending) });
     act(() => m.state().actions.setCellErrors([{ rowId: "tmp-1", columnId: "name", message: "bad" }]));
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "N"));
     expect(m.state().saveStatus.get("tmp-1")).toBe("saving");
@@ -102,7 +102,7 @@ describe("replaceRowId", () => {
     const pending = new Promise<SaveAck<Row>>((res) => {
       resolve = res;
     });
-    const m = mount({ onSave: (() => pending) as never });
+    const m = mount({ onSave: (() => pending) });
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "N"));
     m.swap("tmp-1", { ...server, note: "N" });
     resolve({ rejected: [{ rowId: "tmp-1" }] });
@@ -150,7 +150,7 @@ describe("replaceRowId", () => {
     const pending = new Promise<SaveAck<Row>>((res) => {
       resolve = res;
     });
-    const m = mount({ onSave: (() => pending) as never });
+    const m = mount({ onSave: (() => pending) });
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "N"));
     m.swap("tmp-1", { id: "tmp-1", name: "A", note: "N" });
     expect(m.state().saveStatus.get("tmp-1")).toBe("saving");
@@ -161,7 +161,7 @@ describe("replaceRowId", () => {
   });
 
   it("does not alias a later row that reuses the old id", async () => {
-    const m = mount({ onSave: (() => Promise.resolve(undefined)) as never, createRow: () => ({ id: "tmp-1", name: "N", note: "n" }) });
+    const m = mount({ onSave: (() => Promise.resolve(undefined)), createRow: () => ({ id: "tmp-1", name: "N", note: "n" }) });
     m.swap("tmp-1", server);
     act(() => m.state().actions.insertRow(0, "below"));
     expect(m.ids()).toContain("tmp-1");
@@ -196,7 +196,7 @@ describe("replaceRowId", () => {
   it("a reused draft id swapped while the first save is in flight leaves no stuck saving row", async () => {
     const acks: Array<(ack: SaveAck<Row>) => void> = [];
     const m = mount({
-      onSave: (() => new Promise<SaveAck<Row>>((res) => void acks.push(res))) as never,
+      onSave: (() => new Promise<SaveAck<Row>>((res) => void acks.push(res))),
       createRow: () => ({ id: "tmp-1", name: "N", note: "n" }),
     });
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "X"));

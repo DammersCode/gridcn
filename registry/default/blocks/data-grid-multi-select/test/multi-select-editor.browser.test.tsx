@@ -256,7 +256,7 @@ describe("multiSelect editor", () => {
     let attempts = 0;
     // refuses the first commit only, so a resend of the rejected list would land
     const validate = () => (++attempts === 1 ? "pick one" : null);
-    const checked: readonly ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[1]!, validate } as ColumnDef<Row, unknown>];
+    const checked: readonly ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[1]!, validate }];
     await render(<div style={{ width: 420, height: 300 }}><DataGrid data={[{ id: "r1", name: "one", tags: ["Bug"] }]} columns={checked} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onDataChange={onDataChange} /></div>);
     await openEditor();
     await userEvent.click(option("UI"));
@@ -530,7 +530,7 @@ describe.skipIf(server.browser !== "chromium")("multiSelect editor in forced-col
   });
 });
 
-const withCreate = (onCreateChoice: NonNullable<MultiSelectOptions["onCreateChoice"]>, choices = options.choices): readonly ColumnDef<Row, unknown>[] => [columns[0]!, { ...columns[1]!, options: { ...options, choices, onCreateChoice } } as ColumnDef<Row, unknown>];
+const withCreate = (onCreateChoice: NonNullable<MultiSelectOptions["onCreateChoice"]>, choices = options.choices): readonly ColumnDef<Row, unknown>[] => [columns[0]!, { ...columns[1]!, options: { ...options, choices, onCreateChoice } }];
 const optionTexts = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((el) => el.textContent);
 const createOption = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.startsWith("Create"));
 const editorStatus = () => combobox()?.closest("[data-grid-cell-editor]")?.querySelector('[role="status"]')?.textContent ?? "";
@@ -762,7 +762,7 @@ describe("multiSelect create matches values too", () => {
 
 describe("multiSelect opened by typing", () => {
   it("highlights the exact label of the seeded text", async () => {
-    await setup({ columns: [columns[0]!, { ...columns[1]!, options: { ...options, choices: ["Bb", "B"] } } as ColumnDef<Row, unknown>] });
+    await setup({ columns: [columns[0]!, { ...columns[1]!, options: { ...options, choices: ["Bb", "B"] } }] });
     await userEvent.click(tagCells()[2]!);
     await userEvent.keyboard("b");
     await expect.poll(() => combobox()?.value).toBe("b");
@@ -785,7 +785,7 @@ function AppOwnedChoices({ onDataChange }: { onDataChange: (rows: readonly Row[]
               return { value: text.toLowerCase(), label: text };
             },
           },
-        } as ColumnDef<Row, unknown>,
+        },
       ] as const,
     [choices],
   );

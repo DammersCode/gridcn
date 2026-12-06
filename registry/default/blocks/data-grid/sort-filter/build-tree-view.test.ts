@@ -223,7 +223,7 @@ describe("buildTreeSiblings under a filter", () => {
         for (const sorts of sortSets) {
           const { start, list } = buildTreeSiblings(rows, accessor, tree, { sorts, filters });
           keptCounts.push(list.length);
-          const actual = Array.from({ length: rows.length + 1 }, (_, slot) => Array.from(list.subarray(start[slot]!, start[slot + 1]!)));
+          const actual = Array.from({ length: rows.length + 1 }, (_, slot) => Array.from(list.subarray(start[slot], start[slot + 1])));
           expect(actual, `seed ${seed}, int < ${threshold}, ${JSON.stringify(sorts)}`).toEqual(fullSortSiblings(rows, accessor, tree, sorts, filters));
         }
       }

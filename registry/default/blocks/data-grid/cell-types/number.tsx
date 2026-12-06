@@ -412,17 +412,11 @@ export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
     // text in the column locale wins, so `1.234` in a de-DE column reads as its shown 1234
     const local = parseLocaleNumber(text, options);
     if (local !== null) return fitToColumn(local, options);
-    let parsed = Number.NaN;
-    let ambiguous: unknown = null;
-    try {
-      const normalized = normalizeNumberText(text);
-      if (normalized === "") return null;
-      if (DECIMAL_NUMBER.test(normalized)) parsed = Number(normalized);
-    } catch (error) {
-      ambiguous = error;
-    }
+    const normalized = normalizeNumberText(text);
+    if (normalized === "") return null;
+    const parsed = DECIMAL_NUMBER.test(normalized) ? Number(normalized) : Number.NaN;
     if (Number.isFinite(parsed)) return fitToColumn(parsed, options);
-    throw ambiguous ?? new UnparseableTextError(`"${text}" is not a number`);
+    throw new UnparseableTextError(`"${text}" is not a number`);
   },
   clearValue: () => null,
   isEmpty: (value) => value == null,

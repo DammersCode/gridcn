@@ -59,7 +59,7 @@ const columns = defineColumns<Row>()([
 type ColumnsId = (typeof columns)[number]["id"];
 
 assertEqual<"name" | "age", ColumnsId>(true);
-const patchFromColumns: CellPatch<ColumnsId> = { rowId: "r1", columnId: columns[1]!.id, value: 42 };
+const patchFromColumns: CellPatch<ColumnsId> = { rowId: "r1", columnId: columns[1].id, value: 42 };
 void patchFromColumns;
 const rowPatchFromColumns: RowPatch<ColumnsId> = { rowId: "r1", changes: { age: 41 } };
 void rowPatchFromColumns;

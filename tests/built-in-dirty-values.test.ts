@@ -29,11 +29,11 @@ describe("built-in cell types on dirty data", () => {
     for (const [key, type] of Object.entries(types)) {
       for (const options of OPTIONS) {
         for (const a of DIRTY) {
-          failures.push(...throwsOf(`${key}.setValues`, () => type.filter?.setValues?.(a, options as never)));
-          for (const filter of FILTERS) failures.push(...throwsOf(`${key}.filter.match ${filter.operator}`, () => type.filter?.match?.(a, filter as never, options as never)));
+          failures.push(...throwsOf(`${key}.setValues`, () => type.filter?.setValues?.(a, options)));
+          for (const filter of FILTERS) failures.push(...throwsOf(`${key}.filter.match ${filter.operator}`, () => type.filter?.match?.(a, filter, options)));
           for (const b of DIRTY) {
-            failures.push(...throwsOf(`${key}.compare`, () => type.compare?.(a, b, options as never)));
-            failures.push(...throwsOf(`${key}.isEqual`, () => type.isEqual?.(a, b, options as never)));
+            failures.push(...throwsOf(`${key}.compare`, () => type.compare?.(a, b, options)));
+            failures.push(...throwsOf(`${key}.isEqual`, () => type.isEqual?.(a, b, options)));
             failures.push(...throwsOf(`${key}.filter.compare`, () => type.filter?.compare?.(String(DIRTY.indexOf(a)), String(DIRTY.indexOf(b)))));
           }
         }

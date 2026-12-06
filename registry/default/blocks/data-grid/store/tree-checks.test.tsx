@@ -31,7 +31,7 @@ const seed = (): Row[] => [
   { id: "c", parent: null, name: "Cherry" },
 ];
 
-const hide = (name: string): FilterNode[] => [{ columnId: "name", operator: "notEquals", value: name } as FilterNode];
+const hide = (name: string): FilterNode[] => [{ columnId: "name", operator: "notEquals", value: name }];
 
 function make(props: Partial<InternalSyncProps> = {}) {
   const init = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as InternalSyncProps;
@@ -521,7 +521,7 @@ describe("checkSubtree derived channel sweep", () => {
   ];
 
   it.each(gestures.flatMap(([name, gesture]) => [true, false].map((checkSubtree) => [`${name}, checkSubtree ${checkSubtree}`, gesture, checkSubtree] as const)))("the derived channel equals the view rows of C after %s", (_, gesture, checkSubtree) => {
-    const grid = make({ defaultExpanded: EXPANDED, defaultPageSize: 2, checkedRowsLifetime: "across-filters", checkSubtree } as Partial<InternalSyncProps>);
+    const grid = make({ defaultExpanded: EXPANDED, defaultPageSize: 2, checkedRowsLifetime: "across-filters", checkSubtree });
     grid.actions.setRowChecked("a", true);
     grid.actions.setRowChecked("a2", false);
     gesture(grid);
@@ -711,7 +711,7 @@ describe("checkSubtree second inspection", () => {
     grid.actions.setRowChecked("b", true);
     const value = { anchor: { rowId: "c", columnId: "name" }, range: { start: { rowId: "c", columnId: "name" }, end: { rowId: "c", columnId: "name" } }, rangeStack: [], rowIds: ["b", "b1"], columnIds: [] };
     const before = grid.state().treeChecks;
-    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: value } as never);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: value });
     expect(grid.state().treeChecks).toBe(before);
     expect(grid.state().selection.current?.range).toMatchObject({ y: grid.view().indexOf("c"), height: 1 });
     expect(grid.channel()).toEqual(["b", "b1"]);
@@ -721,11 +721,11 @@ describe("checkSubtree second inspection", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared", enableColumnSelection: true });
     grid.actions.setRowChecked("b", true);
     const ranged = { anchor: { rowId: "c", columnId: "name" }, range: { start: { rowId: "c", columnId: "name" }, end: { rowId: "c", columnId: "name" } }, rangeStack: [], rowIds: ["b", "b1"], columnIds: [] };
-    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: ranged } as never);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: ranged });
     expect(grid.state().selection.current).not.toBeNull();
-    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null } } as never);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null } });
     expect(grid.state().selection.current).toBeNull();
-    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null, columnIds: ["name"] } } as never);
+    getInternalActions(grid.store)._syncProps({ ...grid.init, selection: { ...ranged, anchor: null, range: null, columnIds: ["name"] } });
     expect(grid.state().selection.columns.length).toBe(1);
     expect(grid.channel()).toEqual(["b", "b1"]);
   });
@@ -742,7 +742,7 @@ describe("checkSubtree second inspection", () => {
   it("an async duplicateRow that resolves undefined gives no parent warning", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const grid = make({ duplicateRow: async () => undefined } as never);
+    const grid = make({ duplicateRow: async () => undefined });
     grid.actions.setRowChecked("a1", true);
     grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -770,7 +770,7 @@ describe("duplicateRows by id on a paged plain grid", () => {
 });
 
 describe("checks on a tree without checkSubtree", () => {
-  const flat = (props: Partial<InternalSyncProps> = {}) => make({ checkSubtree: false, checkedRowsLifetime: "until-cleared", ...props } as Partial<InternalSyncProps>);
+  const flat = (props: Partial<InternalSyncProps> = {}) => make({ checkSubtree: false, checkedRowsLifetime: "until-cleared", ...props });
   const copiedIds = (grid: ReturnType<typeof make>) => {
     const s = checkedRowsView(grid.state());
     return copyScopeCellIds(s, resolveCopyScope(s)!).rowIds;
@@ -795,7 +795,7 @@ describe("checks on a tree without checkSubtree", () => {
   });
 
   it("keeps the checks of a view that turns into a tree", () => {
-    const grid = flat({ defaultExpanded: EXPANDED, getParentId: undefined } as Partial<InternalSyncProps>);
+    const grid = flat({ defaultExpanded: EXPANDED, getParentId: undefined });
     grid.actions.setRowChecked("a1x", true);
     getInternalActions(grid.store)._syncProps({ ...grid.init, checkSubtree: false, checkedRowsLifetime: "until-cleared", defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
     grid.actions.toggleGroup("a1");
@@ -823,7 +823,7 @@ describe("checks on a tree without checkSubtree", () => {
     const rows: Row[] = [{ id: "p", parent: null, name: "Keep" }, { id: "q", parent: null, name: "Hide" }];
     for (let i = 0; i <= max; i++) rows.push({ id: `k${i}`, parent: "p", name: "Keep" });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const grid = flat({ defaultData: rows, defaultFilterState: hide("Hide"), defaultExpanded: EXPANDED } as Partial<InternalSyncProps>);
+    const grid = flat({ defaultData: rows, defaultFilterState: hide("Hide"), defaultExpanded: EXPANDED });
     grid.actions.setAllRowsChecked(true);
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setAllRowsChecked(false);
@@ -835,7 +835,7 @@ describe("checks on a tree without checkSubtree", () => {
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setFilters(hide("Zzz"));
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
-    const frozen = flat({ defaultData: rows, filterMode: "server" } as Partial<InternalSyncProps>);
+    const frozen = flat({ defaultData: rows, filterMode: "server" });
     frozen.actions.setAllRowsChecked(true);
     frozen.actions.setFilters(hide("Zzz"));
     expect(readSelectedRows(frozen.state()).count).toBe(max + 3);
@@ -856,7 +856,7 @@ describe("checks on a tree without checkSubtree", () => {
   it("checks the first row of a duplicate row id, the row the tree files the children under", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const rows: Row[] = [{ id: "d", parent: null, name: "First" }, { id: "d", parent: null, name: "Second" }];
-    const grid = flat({ defaultData: rows } as Partial<InternalSyncProps>);
+    const grid = flat({ defaultData: rows });
     grid.actions.setRowCheckedAt(1, true);
     expect(grid.state().selection.rows.toArray()).toEqual([0]);
   });
@@ -870,14 +870,14 @@ describe("checks on a tree without checkSubtree", () => {
   });
 
   it("checks a row inserted after a header check, as the header covers every row of the tree", () => {
-    const grid = flat({ createRow: (_index: number, ctx: { parentId: string | null }) => ({ id: "new", parent: ctx.parentId, name: "New" }) } as Partial<InternalSyncProps>);
+    const grid = flat({ createRow: (_index: number, ctx: { parentId: string | null }) => ({ id: "new", parent: ctx.parentId, name: "New" }) });
     grid.actions.setAllRowsChecked(true);
     grid.actions.insertRow(0, "below");
     expect(grid.selected()).toContain("new");
   });
 
   it("selectAllMatching on a paged tree checks every row by id, and a delete takes the checked rows of the page", () => {
-    const grid = flat({ checkedRowsLifetime: "across-filters", defaultPageSize: 1 } as Partial<InternalSyncProps>);
+    const grid = flat({ checkedRowsLifetime: "across-filters", defaultPageSize: 1 });
     expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
     expect(grid.state().allMatching).toBe(false);
     expect(readSelectedRows(grid.state()).count).toBe(7);

@@ -205,14 +205,14 @@ describe("liveAnnouncement (announceResults)", () => {
   });
 
   it("records when the controlled filterState prop changes", () => {
-    const m = mount({ announceResults: true, filterState: onlyD as never });
+    const m = mount({ announceResults: true, filterState: onlyD });
     expect(m.state().liveAnnouncement).toBeNull();
-    m.rerender({ filterState: onlyE as never });
+    m.rerender({ filterState: onlyE });
     expect(m.state().liveAnnouncement).toMatchObject(results(1));
   });
 
   it("an equal-value controlled prop re-render keeps the checked-row announcement", () => {
-    const m = mount({ announceResults: true, filterState: onlyD as never });
+    const m = mount({ announceResults: true, filterState: onlyD });
     m.check(0);
     const before = m.state().liveAnnouncement;
     m.rerender({ filterState: onlyD.map((f) => ({ ...f })) as never });
@@ -310,7 +310,7 @@ describe("liveAnnouncement (Escape, hidden rows, quiet results)", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Applier() {
       api = useDataGridStoreApi();
-      useEffect(() => api!.getState().actions.setFilters(onlyD as never), []);
+      useEffect(() => api!.getState().actions.setFilters(onlyD), []);
       return null;
     }
     render(

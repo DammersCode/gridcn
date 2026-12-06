@@ -55,7 +55,7 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     const validateRow = vi.fn(needsAt);
     const m = mount({ validateRow });
     m.commit(replaceAll([{ id: "n1", name: "N1", email: "bad" }, { id: "n2", name: "N2", email: "ok@x" }]));
-    expect(validateRow.mock.calls.map(([row]) => (row as Row).id).sort()).toEqual(["n1", "n2"]);
+    expect(validateRow.mock.calls.map(([row]) => (row).id).sort()).toEqual(["n1", "n2"]);
     expect(m.errors()).toEqual({ "n1:email": "needs @" });
   });
 
@@ -96,7 +96,7 @@ describe("commitChange runs validateRow for imports and app changes", () => {
 
   it("an undo cancels a pending verdict of the row it restores", async () => {
     const verdicts = [Promise.resolve({ email: "stale" }), Promise.resolve(null)];
-    const m = mount({ validateRow: (() => verdicts.shift()!) as never });
+    const m = mount({ validateRow: (() => verdicts.shift()!) });
     const a = initial()[0]!;
     const bad = { ...a, name: "X" };
     m.commit({ source: "app", ops: [{ type: "update", rowId: "a", row: bad, prev: a }] });
@@ -123,7 +123,7 @@ describe("commitChange runs validateRow for imports and app changes", () => {
 
   it("a newer commit supersedes a pending verdict of the same row", async () => {
     const answers = [Promise.resolve({ email: "stale" }), Promise.resolve(null)];
-    const m = mount({ validateRow: (() => answers.shift()!) as never });
+    const m = mount({ validateRow: (() => answers.shift()!) });
     m.commit(replaceAll([{ id: "n1", name: "N1", email: "bad" }]));
     const n1 = { id: "n1", name: "N1", email: "bad" };
     m.commit({ source: "app", ops: [{ type: "update", rowId: "n1", row: { ...n1, email: "ok@x" }, prev: n1 }] });
@@ -136,7 +136,7 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     const pending = new Promise<Record<string, string>>((res) => {
       resolve = res;
     });
-    const m = mount({ validateRow: (() => pending) as never });
+    const m = mount({ validateRow: (() => pending) });
     m.commit(replaceAll([{ id: "n1", name: "N1", email: "bad" }]));
     m.commit({ source: "import", ops: [{ type: "delete", rowId: "n1", row: { id: "n1", name: "N1", email: "bad" }, index: 0 }] });
     resolve({ email: "late" });
@@ -171,7 +171,7 @@ describe("commitChange runs validateRow for imports and app changes", () => {
       defaultData: undefined,
       validateRow,
       totalRowCount: 4,
-      getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)) as never,
+      getRowId: ((row: Row | undefined, index: number) => (row ? row.id : `hole-${index}`)),
     });
     const a = initial()[0]!;
     m.commit({ source: "app", ops: [{ type: "update", rowId: "a", row: { ...a, email: "bad" }, prev: a }] });

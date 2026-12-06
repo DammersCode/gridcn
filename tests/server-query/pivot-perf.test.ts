@@ -69,10 +69,10 @@ beforeAll(async () => {
   await pg.query(`insert into perf select id, g, p, v, 1 from unnest($1::bigint[], $2::text[], $3::text[], $4::float8[]) as t(id, g, p, v)`, [ids, groups, keys, values]);
   await pg.exec("analyze perf");
   closers.push(() => void database.close(), () => pg.close());
-  queries.set("sqlite drizzle", createDrizzleGridQuery<Record<string, unknown>, { tenantId: number }>({ db: drizzleSqlite(database), table: sqlitePerf, columns, rowScope: scope }) as Query);
-  queries.set("sqlite kysely", createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: new Kysely<never>({ dialect: new SqliteDialect({ database }) }) as never, table: "perf", dialect: "sqlite", columns, rowScope: scope }) as Query);
-  queries.set("pg drizzle", createDrizzleGridQuery<Record<string, unknown>, { tenantId: number }>({ db: drizzlePglite(pg), table: pgPerf, columns, rowScope: scope }) as Query);
-  queries.set("pg kysely", createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: new Kysely<never>({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "perf", dialect: "pg", columns, rowScope: scope }) as Query);
+  queries.set("sqlite drizzle", createDrizzleGridQuery<Record<string, unknown>, { tenantId: number }>({ db: drizzleSqlite(database), table: sqlitePerf, columns, rowScope: scope }));
+  queries.set("sqlite kysely", createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: new Kysely<never>({ dialect: new SqliteDialect({ database }) }), table: "perf", dialect: "sqlite", columns, rowScope: scope }));
+  queries.set("pg drizzle", createDrizzleGridQuery<Record<string, unknown>, { tenantId: number }>({ db: drizzlePglite(pg), table: pgPerf, columns, rowScope: scope }));
+  queries.set("pg kysely", createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({ db: new Kysely<never>({ dialect: new PGliteDialect({ pglite: pg }) }), table: "perf", dialect: "pg", columns, rowScope: scope }));
 }, 120_000);
 
 afterAll(async () => {

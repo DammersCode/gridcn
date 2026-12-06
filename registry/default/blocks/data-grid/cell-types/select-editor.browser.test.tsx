@@ -109,7 +109,7 @@ describe("select editor", () => {
 
   it("runs an editing-scoped command on Enter after a rejected pick, and still opens the list", async () => {
     let runs = 0;
-    await render(<DataGrid defaultData={[{ id: "r0", status: "Open" }]} columns={rejectingColumns} getRowId={(r) => r.id} commands={{ logKey: { run: () => void runs++, scope: "editing" } }} keymap={{ logKey: ["Enter"] } as never} className="h-[320px] w-[420px]" />);
+    await render(<DataGrid defaultData={[{ id: "r0", status: "Open" }]} columns={rejectingColumns} getRowId={(r) => r.id} commands={{ logKey: { run: () => void runs++, scope: "editing" } }} keymap={{ logKey: ["Enter"] }} className="h-[320px] w-[420px]" />);
     await userEvent.dblClick(cellOf());
     await userEvent.click(page.getByRole("option", { name: "Done" }));
     await expect.poll(() => cellOf().textContent).toContain("taken");

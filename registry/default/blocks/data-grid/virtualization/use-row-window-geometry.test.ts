@@ -82,7 +82,9 @@ describe("useRowWindow with variable row heights", () => {
     getElementStore(el).subscribe(() => {});
     let reads = 0;
     let top = el.scrollTop;
-    Object.defineProperty(el, "scrollTop", { get: () => (reads++, top), set: (value: number) => (top = value), configurable: true });
+    Object.defineProperty(el, "scrollTop", { get: () => (reads++, top), set: (value: number) => {
+      top = value;
+    }, configurable: true });
     rerender(uniformGeometry(ROW_COUNT + 1, 36));
     expect(reads).toBe(0);
   });

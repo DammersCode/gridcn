@@ -133,8 +133,8 @@ describe("numberCellType value pipeline", () => {
   });
 
   it("toText rounds to options.decimals", () => {
-    expect(numberCellType.toText(3.14159, { decimals: 2 })).toBe("3.14");
-    expect(numberCellType.toText(3.14159, { decimals: 0 })).toBe("3");
+    expect(numberCellType.toText(1.23456, { decimals: 2 })).toBe("1.23");
+    expect(numberCellType.toText(1.23456, { decimals: 0 })).toBe("1");
   });
 
   it("isEmpty is null-only (0 is not empty)", () => {
@@ -467,7 +467,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("hello");
     expect(input.selectionStart).toBe(input.value.length);
     expect(input.selectionEnd).toBe(input.value.length);
@@ -489,7 +489,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -620,7 +620,7 @@ describe("numberCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("1.23");
   });
 
