@@ -2,15 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { computeRowEditsBatch } from "./commit";
+import { plainRowWrites } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import type { DataGridStoreState } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const ROW_COUNT = 100_000;
 const WRITE_COUNT = 200_000;
-
-// Shared GitHub Actions runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
 
 type WideRow = { [key: string]: number | string | undefined } & { id: string };
 
@@ -63,28 +59,30 @@ function makeMutatingRows(columnCount: number): WideRow[] {
 }
 
 describe("computeRowEditsBatch perf (100k rows)", () => {
-  it("keeps a 200k-write mutating batch below the allocation-heavy ceiling", () => {
+  it("keeps a 200k-write mutating batch within a few same-run row copies", () => {
     const columnCount = 20;
     const columns = makeMutatingColumns(columnCount);
     const rows = makeMutatingRows(columnCount);
     const writes = makeMutatingWrites(columnCount);
     const s = makeState(columns, rows);
 
-    const warmup = computeRowEditsBatch(s, writes);
-    void warmup;
-
-    const iterations = 3;
-    const start = performance.now();
-    for (let i = 0; i < iterations; i++) {
-      computeRowEditsBatch(s, writes);
+    let accepted = 0;
+    // The floor: one new row object per write, as the batch allocates.
+    const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
+    const copyRows = () => plainRowWrites(rows, plainWrites);
+    let commitMs = Infinity;
+    let copyMs = Infinity;
+    for (let round = 0; round < 4; round++) {
+      let start = performance.now();
+      accepted = computeRowEditsBatch(s, writes)?.ops.length ?? 0;
+      if (round > 0) commitMs = Math.min(commitMs, performance.now() - start);
+      start = performance.now();
+      copyRows();
+      if (round > 0) copyMs = Math.min(copyMs, performance.now() - start);
     }
-    const ms = (performance.now() - start) / iterations;
-    console.log(`commit batch 100k rows / 200k mutating writes / 20 columns: ${ms.toFixed(2)}ms`);
-    // Allocation-bound (one new row object per accepted write); ~5× the ~370ms local mean (×CI_FACTOR on CI).
-    expect(ms).toBeLessThan(2000 * CI_FACTOR);
-    // Warmup + 3 measured iterations of a 100k-row / 200k-write batch exceeds the default 5s
-    // timeout on a slow CI runner (the assertion is a per-iteration mean, not a total), so give
-    // it the same generous wall budget as the no-op test below.
+    expect(accepted).toBe(ROW_COUNT);
+    // Idle runs measured 1.2, 1.4 under coverage; a deep copy of the row per write measured 2.4.
+    expect(commitMs / copyMs, `commit ${commitMs.toFixed(0)} ms, row copies ${copyMs.toFixed(0)} ms`).toBeLessThan(2);
   }, 30_000);
 
   it("keeps 200k no-op writes column-count independent (Map lookup, not a per-write .find)", () => {

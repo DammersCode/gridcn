@@ -182,13 +182,18 @@ export function useColumnWindow(
 
   // Inline opts object (not the per-render `resolvedOpts`): every value the memo callback reads
   // must be a declared dep for the React Compiler to preserve the manual memoization.
-  const indices = useMemo(
+  const computed = useMemo(
     () =>
       tick.snapshot
         ? computeIndices(tick.snapshot, { widths, pins, overscan, markerWidth, contentWidth }, tick.estimate)
         : initialIndices(widths, pins),
     [tick, widths, pins, overscan, markerWidth, contentWidth],
   );
+  // A width change that keeps the same columns keeps the array, so the memoized rows skip a column resize step.
+  const [kept, setKept] = useState(computed);
+  const unchanged = kept === computed || indicesEqual(kept, computed);
+  if (!unchanged) setKept(computed);
+  const indices = unchanged ? kept : computed;
 
   // The listener's skip-compare cache: the last committed index set, synced post-commit
   // (pre-paint) so a tick never compares against a set a render has already superseded.

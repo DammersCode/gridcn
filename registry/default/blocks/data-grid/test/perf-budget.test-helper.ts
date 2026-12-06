@@ -68,3 +68,38 @@ export function budget({ floor, cap, k = 1, reference = 0, ciFactor: factor = 2,
   const scale = ciFactor(factor, ci);
   return Math.min(scale * cap, Math.max(scale * floor, k * reference));
 }
+
+/** Same-run reference for a TSV parse: one read per character, one slice per field. */
+export function plainTsvSplit(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let start = 0;
+  for (let i = 0; i <= text.length; i++) {
+    const ch = i < text.length ? text[i] : "\n";
+    if (ch !== "\t" && ch !== "\n") continue;
+    row.push(text.slice(start, i));
+    start = i + 1;
+    if (ch === "\n") {
+      rows.push(row);
+      row = [];
+    }
+  }
+  return rows;
+}
+
+/** Same-run reference for a lookup by row id: one map entry per row, the first of a duplicate id kept. */
+export function plainIdMap<T>(rows: readonly T[], getRowId: (row: T) => string): Map<string, number> {
+  const ids = new Map<string, number>();
+  for (let i = 0; i < rows.length; i++) {
+    const id = getRowId(rows[i]!);
+    if (!ids.has(id)) ids.set(id, i);
+  }
+  return ids;
+}
+
+/** Same-run reference for a batch of cell writes: one new row object per write. */
+export function plainRowWrites<T extends object>(rows: readonly T[], writes: readonly { index: number; key: string; value: unknown }[]): T[] {
+  const next = rows.slice();
+  for (const { index, key, value } of writes) next[index] = { ...next[index]!, [key]: value };
+  return next;
+}

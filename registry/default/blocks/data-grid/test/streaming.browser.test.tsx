@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { cdp } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -229,16 +230,16 @@ describe("updateCells: per-tick cost at 100k rows", () => {
 
   it("shows no steady-state heap growth over 10k ticks", { timeout: 180_000 }, async () => {
     const api = await mountGrid({ sorted: true });
+    const usedAfterGc = async () => {
+      for (let i = 0; i < 2; i++) await cdp().send("HeapProfiler.collectGarbage");
+      return ((await cdp().send("Runtime.getHeapUsage")) as { usedSize: number }).usedSize;
+    };
     for (let t = 0; t < 500; t++) api.getState().actions.updateCells(makePatches(20, "price", t), { source: "stream" });
-    const memory = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
-    // This assertion's whole point is measuring the heap, so an unavailable/zero API must fail loudly, not no-op green.
-    expect(memory?.usedJSHeapSize, "performance.memory.usedJSHeapSize unavailable in this browser — cannot verify heap growth").toBeGreaterThan(0);
-    const before = memory!.usedJSHeapSize;
+    const before = await usedAfterGc();
     for (let t = 500; t < 10_500; t++) api.getState().actions.updateCells(makePatches(20, "price", t), { source: "stream" });
-    const after = memory!.usedJSHeapSize;
-    // 10k ticks each copying a 100k pointer array churn ~8 GB total; a leak shows as retention.
-    console.log(`[streaming] heap ${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB over 10k ticks`);
-    expect(after).toBeLessThan(before * 3 + 50e6);
+    const after = await usedAfterGc();
+    // Idle runs grew 2% of the heap of the mounted grid; keeping a copy of the 200k patches measured 14%.
+    expect(after / before, `heap after a forced collection ${(before / 1e6).toFixed(1)} MB -> ${(after / 1e6).toFixed(1)} MB over 10k ticks`).toBeLessThan(1.1);
   });
 });
 

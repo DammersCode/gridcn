@@ -4,7 +4,7 @@ import { computeDuplicateBatch, startDuplicateCopies } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
 import { GateRun } from "../store/gate-signal";
 import type { DataChange, DataOp } from "../types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { plainIdMap } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -489,10 +489,6 @@ describe("createHistory", () => {
   });
 });
 
-// Shared CI runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
-
 describe("applyChange scale guard (100k rows)", () => {
   it("applies a 500-op batch scattered through the end of the data without an O(n^2) freeze", () => {
     const n = 100_000;
@@ -512,16 +508,21 @@ describe("applyChange scale guard (100k rows)", () => {
     }
     const change: DataChange<Row> = { source: "edit", ops };
 
-    let warmupMs = 0;
-    const start = performance.now();
-    applyChange(data, change, getRowId);
-    warmupMs = performance.now() - start;
-    const startTimed = performance.now();
-    for (let i = 0; i < 3; i++) applyChange(data, change, getRowId);
-    const ms = (performance.now() - startTimed) / 3;
-    console.log(`applyChange 100k rows / 500-op batch: warmup=${warmupMs.toFixed(2)}ms mean=${ms.toFixed(2)}ms`);
-    // ~5x the measured ~15ms local mean (×CI_FACTOR on CI); catches an accidental O(n^2).
-    expect(ms).toBeLessThan(80 * CI_FACTOR);
+    let applyMs = Infinity;
+    let copyMs = Infinity;
+    let sink = 0;
+    for (let round = 0; round < 8; round++) {
+      let start = performance.now();
+      sink += applyChange(data, change, getRowId).length;
+      if (round >= 2) applyMs = Math.min(applyMs, performance.now() - start);
+      // The floor of a batch with deletes and inserts: one id map of every row.
+      start = performance.now();
+      sink += plainIdMap(data, getRowId).size;
+      if (round >= 2) copyMs = Math.min(copyMs, performance.now() - start);
+    }
+    expect(sink).toBeGreaterThan(0);
+    // Idle runs measured 2.4, 3.8 under coverage; a row id lookup by scan per change entry measured 10.
+    expect(applyMs / copyMs, `applyChange ${applyMs.toFixed(2)} ms, id map ${copyMs.toFixed(2)} ms`).toBeLessThan(6);
   });
 });
 

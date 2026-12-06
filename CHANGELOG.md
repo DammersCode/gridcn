@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Made a column resize drag re-render only the header: each pointer move re-rendered every mounted row and cell, for example 1,700 cell renders over 10 moves on a 20-column grid. Cells read only the grid parts that a resize leaves unchanged, and the rendered column set keeps its identity while the same columns stay in view.
 - Fixed a refused save and the history `rollback` that reverted a cell a later edit had written again with the same value: the later edit was lost. A cell reverts only when no newer saved or recorded edit wrote it. After a history `rollback`, an undo of a later edit skips the rolled-back value. Added `rollbackPart` to `createHistory`, which returns the part of a change that a rollback reverts.
 - Made a client sort of a text column with many distinct values about 3 times faster, for example 1.2 s down to 0.4 s for 1 million names. The grid keys the texts once and checks the key order with the collator, so the sort order does not change.
 - Made undo and redo of a cell edit about 10 times faster at 1 million rows, for example 340 ms down to 34 ms from the call to the paint. `applyChange` and the history plugin look up only the row ids that the change names, and they stop reading ids once each one is found. The result does not change.
