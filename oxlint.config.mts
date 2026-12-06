@@ -8,7 +8,6 @@ const pendingRules = {
   "typescript/await-thenable": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
-  "vitest/valid-expect": "off",
   "react-hooks/rules-of-hooks": "off",
   "typescript/no-unsafe-return": "off",
   "typescript/no-non-null-assertion": "off",
@@ -91,6 +90,8 @@ export default defineConfig({
     "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
     // `value == null` is the one-step null-or-undefined check.
     "eqeqeq": ["error", "always", { "null": "ignore" }],
+    // vitest takes a failure message as the second expect() argument.
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     // Style only, no bug class; the churn (thousands of lines) would conflict with every open branch.
     "curly": "off",
     "typescript/array-type": "off",
