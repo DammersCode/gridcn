@@ -120,7 +120,7 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
       scroller.scrollLeft = 0;
     },
     rowAt: (index) => stage.api()?.getRowAt(index),
-    rowCount: () => stage.api()?.getViewRowIds().length ?? 0,
+    rowCount: () => stage.api()?.store.getState().viewIndex.length ?? 0,
     rowHeight: () => DENSITY_PX[stage.density()],
     gridWork: () => work,
     sort: (sorts) => actions().setSorts([...sorts]),
