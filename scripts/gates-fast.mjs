@@ -1,12 +1,15 @@
 // Local pre-check, not the commit gate: runs types, lint and the unit project (no coverage) side by side.
 // Usage: node scripts/gates-fast.mjs
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// The type-aware lint reads the generated .source and .next types, so they exist before the jobs start.
+execSync("pnpm types:gen", { stdio: "ignore" });
+
 const jobs = [
-  ["types", "pnpm types:check"],
+  ["types", "npx tsc --noEmit"],
   ["lint", "pnpm lint"],
   ["unit", "npx vitest run --project unit"],
 ];
