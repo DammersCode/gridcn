@@ -38,9 +38,11 @@ export function AutoRowHeight({ row, rowId, viewRowIndex, minHeight }: { row: un
     // shortcut: a row that shares its track with an open detail row has a fixed height and keeps its last measure; measure the cells to lift this.
     const report = () => rowElement.offsetHeight > 0 && reportRowHeight(storeApi, rowId, rowElement.offsetHeight);
     // Read after every row of the commit wrote its styles: a read per write forced a layout per mounted row.
-    queueMicrotask(report);
+    let live = true;
+    queueMicrotask(() => live && report());
     const unobserve = observeSize(storeApi, rowElement, report);
     return () => {
+      live = false;
       unobserve();
       style.alignSelf = "";
       style.minHeight = "";
