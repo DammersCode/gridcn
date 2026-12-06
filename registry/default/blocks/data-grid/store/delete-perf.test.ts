@@ -39,7 +39,7 @@ function clearEveryCell(rows: readonly WideRow[]) {
   });
 }
 
-describe("deleteSelection perf (50k rows × 20 columns)", () => {
+describe("deleteSelection perf (50k rows Ã— 20 columns)", () => {
   it("clears a whole-grid selection in one batch within a few same-run row copies", () => {
     const rows = makeRows();
     const columns = makeColumns();
