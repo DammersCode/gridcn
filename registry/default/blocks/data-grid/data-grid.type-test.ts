@@ -49,10 +49,11 @@ import type {
   SelectionState,
   SortSpec,
   ColumnLayout,
+  useDataGridCellTypes,
 } from "./data-grid";
 import { useDataGridSelector } from "./store";
-import { createDataGridSelector, useDataGridCellTypes, useDataGridVisibleColumns, useDataGridAllColumns } from "./data-grid";
-import { DATA_GRID_ROOT_PROP_KEYS } from "./root-props";
+import { createDataGridSelector, useDataGridVisibleColumns, useDataGridAllColumns } from "./data-grid";
+import type { DATA_GRID_ROOT_PROP_KEYS } from "./root-props";
 import type { DataGridStoreState } from "./store";
 
 /** Compile-only check: `Actual` must be identical to `Expected` (both directions assignable). */

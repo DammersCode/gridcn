@@ -4,12 +4,14 @@ import { type ColumnLayout, type DataGridPlugin, type GridCommand, type Selectio
 import { keymapContentEqual, validateKeymap, validateSharedBindings } from "../keyboard";
 import { warnUnknownKeymapActions } from "../keyboard/validate-action-names";
 import { type ColumnGroupModel } from "../columns/column-groups";
-import { type ColumnLayoutParts, completeColumnOrder as completeColumnOrderBase, computeColumnLayout as computeColumnLayoutBase, computeVisibleColumns as computeVisibleColumnsBase, DEFAULT_LOCALE, memoizedMergeLabels, normalizeColumnLayout as normalizeColumnLayoutBase, holeSafeRowId } from "./compute";
+import type { completeColumnOrder as completeColumnOrderBase, computeColumnLayout as computeColumnLayoutBase, computeVisibleColumns as computeVisibleColumnsBase, memoizedMergeLabels, normalizeColumnLayout as normalizeColumnLayoutBase } from "./compute";
+import { type ColumnLayoutParts, DEFAULT_LOCALE, holeSafeRowId } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
 import type { ExpandedRule, ServerPivotLayout } from "../group-types";
 import { type GroupSyncMemory } from "./group-sync";
 import { heldSetOf } from "./group-view";
-import { createWarnOnce, warnDev } from "../is-dev";
+import type { createWarnOnce } from "../is-dev";
+import { warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { treeChecksOf } from "./checked-rows";
 import { mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList, warnPluginComponentRemounts } from "./plugins";
