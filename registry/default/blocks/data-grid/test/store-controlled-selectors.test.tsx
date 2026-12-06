@@ -7,6 +7,7 @@ import { DataGridProvider, createDataGridSelector, useDataGridInternalActions, u
 import type { FilterGroup, FilterNode, FilterSpec, SortSpec } from "../types";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, columns, rows, makeWrapper, makeConfigWrapper, type EditRow, makeUncontrolledWrapper } from "./store-setup.test-helper";
+import { useOnCommit } from "@/registry/default/blocks/data-grid/test/commit-count.test-helper";
 
 describe("controlled sortState/filterState/searchText (server escape hatch)", () => {
   function useSortProbe() {
@@ -395,7 +396,7 @@ describe("useDataGridSelector / typed useDataGridRow", () => {
     let renders = 0;
     let storeApi: import("zustand/vanilla").StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      renders++;
+      useOnCommit(() => renders++);
       storeApi = useDataGridStoreApi();
       useDataGridSelector<Row, { n: number }>(
         (s) => ({ n: s.data.length }),

@@ -1,4 +1,5 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
@@ -115,16 +116,19 @@ describe("useDataGridState", () => {
   // ever the SEED for the first render; callers who want a fresh dataset should remount (e.g. a
   // `key` on the owning component), not rely on this hook noticing a new array on its own.
   it("ignores a new defaultRows identity on every render (does not reset data, does not loop)", () => {
-    let renderCount = 0;
+    let commits = 0;
     const { result, rerender } = renderHook(() => {
-      renderCount++;
+      useLayoutEffect(() => {
+        commits++;
+      });
       // a fresh array every render, on purpose — the anti-pattern this test guards against.
       return useDataGridState([...defaultRows], { getRowId: (r) => r.id });
     });
     const dataAfterMount = result.current.data;
+    commits = 0;
     rerender();
     rerender();
-    expect(renderCount).toBe(3);
+    expect(commits).toBe(2);
     expect(result.current.data).toBe(dataAfterMount);
   });
 

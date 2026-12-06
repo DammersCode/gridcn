@@ -67,8 +67,13 @@ export function useScrollToCellRegistration({ scrollRef, storeApi, internalActio
   useEffect(() => {
     warnSecondRoot(storeApi.getState().scrollToCellImpl !== null);
     internalActions._registerScrollToCell(scrollCellIntoView);
-    scrollRef.current?.setAttribute(GRID_ATTR.settled, "");
-    return () => internalActions._registerScrollToCell(null);
+    const root = scrollRef.current;
+    root?.setAttribute(GRID_ATTR.settled, "");
+    return () => {
+      internalActions._registerScrollToCell(null);
+      // a StrictMode remount runs the cells' focus effects again before this effect; unsettled, they keep the page focus
+      root?.removeAttribute(GRID_ATTR.settled);
+    };
   }, [internalActions, scrollCellIntoView]);
 }
 

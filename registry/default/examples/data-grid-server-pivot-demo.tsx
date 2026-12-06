@@ -59,18 +59,23 @@ export default function DataGridServerPivotDemo(): ReactNode {
 
   useEffect(() => {
     let cancelled = false;
-    const opening = loadDemo(setLastQuery);
-    opening.then(
-      (ready) => {
-        if (!cancelled) setDemo(ready);
-      },
-      (error: unknown) => {
-        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
-      },
-    );
+    let opening: Promise<Demo> | null = null;
+    // a microtask lets a StrictMode remount cancel this run before it opens a database
+    queueMicrotask(() => {
+      if (cancelled) return;
+      opening = loadDemo(setLastQuery);
+      opening.then(
+        (ready) => {
+          if (!cancelled) setDemo(ready);
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
+        },
+      );
+    });
     return () => {
       cancelled = true;
-      void opening.then((ready) => ready.close(), () => {});
+      void opening?.then((ready) => ready.close(), () => {});
     };
   }, []);
 

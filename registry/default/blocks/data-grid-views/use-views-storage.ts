@@ -124,7 +124,7 @@ export function useViewsLoad(ctx: ViewsLoad): void {
       if (latest.current.value === undefined) setInternalActiveId(null);
       notify(null);
     }
-    void (async () => {
+    const load = async () => {
       let raw: unknown;
       try {
         raw = await storageRef.current.load({ signal: controller.signal });
@@ -148,7 +148,11 @@ export function useViewsLoad(ctx: ViewsLoad): void {
         applyState(view.state);
         setActive(view.id);
       }
-    })();
+    };
+    // a microtask lets a StrictMode remount abort this run before it sends a request
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void load();
+    });
     return () => controller.abort();
   }, [storageKey, loadAttempt, storeApi, readState, applyState, setActive, notify, reportError, clearError, documentRef, setDocument, appliedIdRef, latest, setInternalActiveId, storageRef, gridViewState]);
 

@@ -8,6 +8,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 import { isSelectionEmpty } from "../selection";
 import { useDataGridIsColumnFiltered, type DataGridStoreState } from "../store";
 import { StoreProbe } from "./store-probe.test-helper";
+import { useOnCommit } from "./commit-count.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; email: string; done: boolean; note: string };
@@ -160,7 +161,7 @@ describe("useDataGridIsColumnFiltered", () => {
     const renders = { name: 0, email: 0 };
     function Probe({ id }: { id: "name" | "email" }) {
       useDataGridIsColumnFiltered(id);
-      renders[id]++;
+      useOnCommit(() => renders[id]++);
       return null;
     }
     let api!: StoreApi<DataGridStoreState>;

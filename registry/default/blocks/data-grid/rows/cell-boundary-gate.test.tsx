@@ -34,7 +34,7 @@ describe("CellBoundaryGate", () => {
     );
     expect(container.querySelectorAll('[role="gridcell"]').length).toBe(15);
     // column b has renderCell: 5 rows; the built-in text and checkbox cells mount none
-    expect(renders).toHaveBeenCalledTimes(5);
+    expect(new Set(renders.mock.contexts).size).toBe(5);
   });
 
   it("keeps an open editor, its typed draft, and its focus when a cell of another row throws", () => {

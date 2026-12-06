@@ -191,6 +191,11 @@ export function sameLabels(a: unknown, b: unknown): boolean {
   return keys.every((key) => Object.hasOwn(b, key) && sameLabels(fieldOf(a, key), fieldOf(b, key)));
 }
 
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | null = null;
+  return () => (made ??= { value: make() }).value;
+}
+
 /**
  * The store-ownership core shared by {@link useDataGridStoreProps} and `DataGridProvider`'s
  * default (self-creating) path — one sync loop, guardrail checks, and subscription wiring for
@@ -210,10 +215,10 @@ function useGridStoreCore<TData>(
   const stableLabels = useStableLabels(props.labels);
   // defaultColumn folds into columns here, so an inline object with equal fields changes nothing.
   const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }));
-  // Lazy: an external store means this instance owns nothing, and store creation computes the
-  // initial view over the full dataset — it must not run for a shell.
-  const [ownedStore] = useState<StoreApi<DataGridStoreState> | null>(() => (externalStore ? null : createDataGridStore(internalInit)));
-  const store = externalStore ?? (ownedStore as StoreApi<DataGridStoreState>); // ownedStore is set whenever no external store is given
+  // Lazy: a shell with an external store must not build the initial view over the full dataset.
+  // StrictMode runs a useState initializer twice, so it only makes the thunk; one store, one view build.
+  const [ownedStore] = useState(() => once(() => createDataGridStore(internalInit)));
+  const store = externalStore ?? ownedStore();
   const prevColumns = useRef<readonly AnyColumnDef[] | undefined>(undefined);
   const prevData = useRef<readonly unknown[] | undefined>(undefined);
   const warnedColumnTypes = useRef<Set<string>>(new Set());

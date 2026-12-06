@@ -97,6 +97,8 @@ export default defineConfig({
     alias: { "@": __dirname },
   },
   test: {
+    // Test renders run under StrictMode, as in a Next.js app in development; STRICT_MODE=0 turns it off.
+    provide: { strictMode: process.env["STRICT_MODE"] !== "0" },
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary", "json"],
@@ -155,6 +157,7 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,
             headless: true,
@@ -194,6 +197,7 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,
             headless: true,

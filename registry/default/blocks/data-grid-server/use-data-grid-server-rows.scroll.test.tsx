@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RowRange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest, type UseDataGridServerRowsScrollOptions } from "./use-data-grid-server-rows";
+import { withoutStrictMode } from "@/tests/strict-mode";
 
 type Row = { id: string; name: string };
 type Fetch = (request: ServerRowsRequest) => Promise<ServerRowsAnswer<Row>>;
@@ -192,24 +193,27 @@ describe("useDataGridServerRows scroll mode: block fetching", () => {
     expect(result.current.unloadedCount).toBe(0);
   });
 
-  it("writes the blocks that land in one frame with one copy of the rows", async () => {
-    let landed = 0;
-    const fetchRows = vi.fn<Fetch>(
-      ({ start, end }) => new Promise((resolve) => setTimeout(() => resolve({ rows: makeRows(start, end), totalRowCount: 100_000 }), landed++ === 0 ? 0 : 2 * landed)),
-    );
-    const { result } = await mount(fetchRows, { blockSize: 50, overscan: 0 });
-    const slice = Array.prototype.slice;
-    let copies = 0;
-    vi.spyOn(Array.prototype, "slice").mockImplementation(function (this: unknown[], ...args: [number?, number?]) {
-      if (this.length === 100_000) copies++;
-      return slice.apply(this, args);
+  describe("the row copy cost", () => {
+    withoutStrictMode();
+    it("writes the blocks that land in one frame with one copy of the rows", async () => {
+      let landed = 0;
+      const fetchRows = vi.fn<Fetch>(
+        ({ start, end }) => new Promise((resolve) => setTimeout(() => resolve({ rows: makeRows(start, end), totalRowCount: 100_000 }), landed++ === 0 ? 0 : 2 * landed)),
+      );
+      const { result } = await mount(fetchRows, { blockSize: 50, overscan: 0 });
+      const slice = Array.prototype.slice;
+      let copies = 0;
+      vi.spyOn(Array.prototype, "slice").mockImplementation(function (this: unknown[], ...args: [number?, number?]) {
+        if (this.length === 100_000) copies++;
+        return slice.apply(this, args);
+      });
+      window_(result, { start: 5000, end: 5300 });
+      await settled(result);
+      expect(result.current.getLoadedRanges().at(-1)).toEqual({ start: 5000, end: 5300 });
+      expect(fetchRows.mock.calls.length).toBeGreaterThanOrEqual(7);
+      expect(copies).toBeGreaterThan(0);
+      expect(copies).toBeLessThanOrEqual(3);
     });
-    window_(result, { start: 5000, end: 5300 });
-    await settled(result);
-    expect(result.current.getLoadedRanges().at(-1)).toEqual({ start: 5000, end: 5300 });
-    expect(fetchRows.mock.calls.length).toBeGreaterThanOrEqual(7);
-    expect(copies).toBeGreaterThan(0);
-    expect(copies).toBeLessThanOrEqual(3);
   });
 });
 

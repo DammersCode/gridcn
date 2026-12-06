@@ -41,21 +41,26 @@ export default function DataGridServerQueryDemo(): ReactNode {
 
   useEffect(() => {
     let cancelled = false;
-    const opening = loadDemo((entry) => {
-      logRef.current = [...logRef.current.slice(-1), entry];
-      setLast(logRef.current);
+    let opening: Promise<Demo> | null = null;
+    // a microtask lets a StrictMode remount cancel this run before it opens a database
+    queueMicrotask(() => {
+      if (cancelled) return;
+      opening = loadDemo((entry) => {
+        logRef.current = [...logRef.current.slice(-1), entry];
+        setLast(logRef.current);
+      });
+      opening.then(
+        (ready) => {
+          if (!cancelled) setDemo(ready);
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
+        },
+      );
     });
-    opening.then(
-      (ready) => {
-        if (!cancelled) setDemo(ready);
-      },
-      (error: unknown) => {
-        if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
-      },
-    );
     return () => {
       cancelled = true;
-      void opening.then((ready) => ready.close(), () => {});
+      void opening?.then((ready) => ready.close(), () => {});
     };
   }, []);
 

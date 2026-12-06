@@ -94,10 +94,12 @@ describe("lookup editor", () => {
     expect(document.querySelector("[data-unresolved]")?.textContent).toBe("c9");
   });
 
-  it("loads the default list on open and picks with a click", async () => {
-    const { onDataChange } = await setup(makeOptions());
+  it("loads the default list on open with one request and picks with a click", async () => {
+    const fetchOptions = vi.fn(async () => [acme, globex]);
+    const { onDataChange } = await setup(makeOptions({ fetchOptions }));
     await openEditor();
     await page.getByRole("option", { name: "Globex" }).click();
+    expect(fetchOptions).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalled());
     expect(firstCustomer(onDataChange)).toEqual(globex);
   });

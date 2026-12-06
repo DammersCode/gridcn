@@ -5,6 +5,7 @@ import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, useDataGridInternalActions, useDataGridActiveCell, useDataGridIsRowSelected, useDataGridLabels, useDataGridRow, useDataGridRowCellState, useDataGridRowIdToViewRow, useDataGridSearchMatches, useDataGridSelection, useDataGridSortState, useDataGridStore, useDataGridViewIndex, useDataGridVisibleColumns } from "../store";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, columns, rows, makeWrapper, makeConfigWrapper } from "./store-setup.test-helper";
+import { useOnCommit } from "./commit-count.test-helper";
 
 describe("DataGridProvider instance isolation", () => {
   it("actions on one provider instance do not affect another", () => {
@@ -188,7 +189,7 @@ describe("atomic hook re-render counts", () => {
     let rendersRow1 = 0;
 
     const RowProbe = memo(function RowProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
+      useOnCommit(onRender);
       const row = useDataGridRow(index) as Row | undefined;
       return <div data-testid={`row-${index}`}>{row?.name}</div>;
     });
@@ -270,7 +271,7 @@ describe("atomic hook re-render counts", () => {
 
       function Probe() {
         useDataGridRowIdToViewRow();
-        computeCount++;
+        useOnCommit(() => computeCount++);
         return null;
       }
 
@@ -426,7 +427,7 @@ describe("atomic hook re-render counts", () => {
 
       function Probe() {
         useDataGridRowIdToViewRow();
-        renderCount++;
+        useOnCommit(() => renderCount++);
         return null;
       }
 
@@ -489,7 +490,7 @@ describe("atomic hook re-render counts", () => {
     let rendersRow2 = 0;
 
     function SelectedProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
+      useOnCommit(onRender);
       const selected = useDataGridIsRowSelected(index);
       return <div data-testid={`sel-${index}`}>{String(selected)}</div>;
     }
@@ -532,7 +533,7 @@ describe("useDataGridRowCellState (one subscription per row)", () => {
     let actionsRef: ReturnType<typeof useDataGridInternalActions> | null = null;
 
     function RowProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
+      useOnCommit(onRender);
       const state = useDataGridRowCellState(index);
       return <div data-testid={`row-${index}`}>{String(state.activeCol)}</div>;
     }

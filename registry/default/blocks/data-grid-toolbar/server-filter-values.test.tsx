@@ -92,13 +92,16 @@ describe("useServerFilterValues", () => {
       return new Promise((resolve) => resolvers.push(resolve));
     };
     const { result, rerender, unmount } = setup(fetchFilterValues);
+    await act(async () => {});
     rerender({ search: "b" });
+    await act(async () => {});
     expect(signals[0]!.aborted).toBe(true);
     await act(async () => resolvers[0]!({ values: [{ value: "Stale" }] }));
     expect(result.current?.options).toEqual([]);
     await act(async () => resolvers[1]!({ values: [{ value: "Fresh" }] }));
     expect(result.current?.options.map((o) => o.text)).toEqual(["Fresh"]);
     rerender({ search: "bb" });
+    await act(async () => {});
     unmount();
     expect(signals[2]!.aborted).toBe(true);
   });
@@ -114,6 +117,7 @@ describe("useServerFilterValues", () => {
     rerender({ search: "r" });
     expect(result.current?.status).toBe("loading");
     expect(result.current?.options).toHaveLength(1);
+    await act(async () => {});
     await act(async () => resolveSecond({ values: [] }));
     expect(result.current?.options).toEqual([]);
   });

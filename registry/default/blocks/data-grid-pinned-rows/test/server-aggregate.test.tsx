@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 type Deferred = { req: FetchAggregatesRequest; resolve: (v: unknown) => void; reject: (e: unknown) => void };
 
-function setup(extra: Partial<UseDataGridServerAggregateOptions> = {}, onSave?: () => Promise<undefined | void>) {
+async function setup(extra: Partial<UseDataGridServerAggregateOptions> = {}, onSave?: () => Promise<undefined | void>) {
   const calls: Deferred[] = [];
   const fetchAggregates = (req: FetchAggregatesRequest) =>
     new Promise<Record<string, unknown>>((resolve, reject) => {
@@ -42,6 +42,7 @@ function setup(extra: Partial<UseDataGridServerAggregateOptions> = {}, onSave?: 
       <Inner />
     </DataGrid>,
   );
+  await act(async () => {});
   const call = (i: number): Deferred => {
     const c = calls[i];
     if (!c) throw new Error(`no call ${i}`);
@@ -54,7 +55,7 @@ function setup(extra: Partial<UseDataGridServerAggregateOptions> = {}, onSave?: 
 describe("useDataGridServerAggregate", () => {
   it("requests again once the pending saves settle", async () => {
     let finishSave!: () => void;
-    const s = setup({}, () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined))));
+    const s = await setup({}, () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined))));
     await act(async () => s.call(0).resolve({ qty: 1 }));
     await act(async () => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     expect(s.calls).toHaveLength(1);
@@ -64,7 +65,7 @@ describe("useDataGridServerAggregate", () => {
 
   it("does not request again after a save with refreshAfterSave false", async () => {
     let finishSave!: () => void;
-    const s = setup({ refreshAfterSave: false }, () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined))));
+    const s = await setup({ refreshAfterSave: false }, () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined))));
     await act(async () => s.call(0).resolve({ qty: 1 }));
     await act(async () => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     await act(async () => finishSave());
@@ -73,7 +74,7 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("starts loading with an empty row and requests the spec once", async () => {
-    const s = setup();
+    const s = await setup();
     expect(s.result.status).toBe("loading");
     expect(s.result.row).toEqual({});
     expect(s.calls).toHaveLength(1);
@@ -84,7 +85,7 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("keeps old values as stale while a newer filter spec loads, and aborts the old request", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
@@ -97,7 +98,7 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("ignores a late answer of a superseded request", async () => {
-    const s = setup();
+    const s = await setup();
     act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
     await act(async () => s.call(0).resolve({ qty: 111 }));
@@ -107,7 +108,7 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("asks again when the quick-search text changes", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.setSearch("a"));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
@@ -115,7 +116,7 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("does not refetch on a sort change", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.setSorts([{ columnId: "qty", direction: "asc" }]));
     expect(s.calls).toHaveLength(1);
@@ -123,7 +124,7 @@ describe("useDataGridServerAggregate", () => {
 
   it("reports a failure as error, keeps old values, and retry refetches", async () => {
     const onError = vi.fn();
-    const s = setup({ onError });
+    const s = await setup({ onError });
     await act(async () => s.call(0).resolve({ qty: 5 }));
     act(() => s.result.refresh());
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
@@ -138,14 +139,14 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("retry is a no-op without an error", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.result.retry());
     expect(s.calls).toHaveLength(1);
   });
 
   it("bounds and filters hostile values", async () => {
-    const s = setup();
+    const s = await setup();
     const hostile = Object.create(null) as Record<string, unknown>;
     hostile['qty'] = "x".repeat(100_000);
     hostile['unknown'] = 1;
@@ -157,37 +158,37 @@ describe("useDataGridServerAggregate", () => {
   });
 
   it("keeps a decimal string of 1,024 characters and drops a longer one instead of cutting it", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve({ qty: "1".repeat(1024) }));
     expect(s.result.row['qty']).toBe("1".repeat(1024));
     cleanup();
-    const long = setup();
+    const long = await setup();
     await act(async () => long.call(0).resolve({ qty: `${"1".repeat(1024)}.5` }));
     expect(long.result.row).not.toHaveProperty("qty");
   });
 
   it("drops non-primitive and non-finite values", async () => {
-    const s = setup({ columnIds: ["id", "qty"] });
+    const s = await setup({ columnIds: ["id", "qty"] });
     await act(async () => s.call(0).resolve({ id: { a: 1 }, qty: Number.NaN }));
     expect(s.result.row).toEqual({});
     expect(s.result.status).toBe("ready");
   });
 
   it("treats a non-object answer as an error", async () => {
-    const s = setup();
+    const s = await setup();
     await act(async () => s.call(0).resolve(null));
     expect(s.result.status).toBe("error");
   });
 
-  it("aborts the request on unmount", () => {
-    const s = setup();
+  it("aborts the request on unmount", async () => {
+    const s = await setup();
     s.view.unmount();
     expect(s.call(0).req.signal.aborted).toBe(true);
   });
 
   it("asks again when a pending save settles", async () => {
     let finish!: () => void;
-    const s = setup({}, () => new Promise<void>((resolve) => (finish = resolve)));
+    const s = await setup({}, () => new Promise<void>((resolve) => (finish = resolve)));
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     expect(s.calls).toHaveLength(1);
@@ -199,7 +200,7 @@ describe("useDataGridServerAggregate", () => {
 
   it("does not ask again after a save when refreshAfterSave is false", async () => {
     let finish!: () => void;
-    const s = setup({ refreshAfterSave: false }, () => new Promise<void>((resolve) => (finish = resolve)));
+    const s = await setup({ refreshAfterSave: false }, () => new Promise<void>((resolve) => (finish = resolve)));
     await act(async () => s.call(0).resolve({ qty: 1 }));
     act(() => s.actions.commitCellValue({ rowId: "a", columnId: "qty" }, 5));
     await act(async () => finish());
@@ -210,7 +211,7 @@ describe("useDataGridServerAggregate", () => {
   it("debounces a burst of filter changes into one request", async () => {
     vi.useFakeTimers();
     try {
-      const s = setup({ debounceMs: 100 });
+      const s = await setup({ debounceMs: 100 });
       act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
       act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "12" }]));
       expect(s.calls).toHaveLength(0);
@@ -242,6 +243,7 @@ describe("DataGridServerAggregateReporter", () => {
           />
         </DataGrid>,
       );
+      await act(async () => {});
       await act(async () => calls[0]?.({ qty: 1 }));
       expect(seen).toEqual(["loading", "ready"]);
       expect(logged).toHaveBeenCalled();
@@ -268,7 +270,7 @@ describe("DataGridServerAggregateReporter", () => {
 
 describe("useDataGridServerAggregate with a __proto__ column id", () => {
   it("keeps the value of a column named __proto__ as an own key", async () => {
-    const s = setup({ columnIds: ["__proto__"] });
+    const s = await setup({ columnIds: ["__proto__"] });
     const answer = Object.create(null) as Record<string, unknown>;
     answer["__proto__"] = 5;
     await act(async () => s.call(0).resolve(answer));

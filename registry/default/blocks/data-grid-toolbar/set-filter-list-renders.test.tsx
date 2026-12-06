@@ -6,10 +6,11 @@ const checkboxRenders = vi.hoisted(() => ({ count: 0 }));
 
 vi.mock("@/components/ui/checkbox", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/checkbox")>();
+  const { useOnCommit } = await import("@/registry/default/blocks/data-grid/test/commit-count.test-helper");
   return {
     ...actual,
     Checkbox: (props: React.ComponentProps<typeof actual.Checkbox>) => {
-      checkboxRenders.count++;
+      useOnCommit(() => checkboxRenders.count++);
       return actual.Checkbox(props);
     },
   };

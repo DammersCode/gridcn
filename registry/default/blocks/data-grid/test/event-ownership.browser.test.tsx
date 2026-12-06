@@ -222,11 +222,14 @@ describe("event ownership when a nested grid in a separate React root repeats th
     function SeparateRoot() {
       const ref = useRef<HTMLDivElement>(null);
       useEffect(() => {
-        const root = createRoot(ref.current!);
+        // a container per run: a StrictMode remount creates the second root before the first one unmounts
+        const container = ref.current!.appendChild(document.createElement("div"));
+        const root = createRoot(container);
         root.render(
           <DataGrid
             ref={(api) => {
-              nestedApi.current = api;
+              // the root a StrictMode remount replaced detaches after the new one attached
+              if (api) nestedApi.current = api;
             }}
             data={rows("inner")}
             columns={innerColumns}
@@ -234,7 +237,11 @@ describe("event ownership when a nested grid in a separate React root repeats th
             className="h-[140px]"
           />,
         );
-        return () => queueMicrotask(() => root.unmount());
+        return () =>
+          queueMicrotask(() => {
+            root.unmount();
+            container.remove();
+          });
       }, []);
       return <div ref={ref} className="w-full" />;
     }

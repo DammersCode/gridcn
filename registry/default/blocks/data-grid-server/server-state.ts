@@ -122,6 +122,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   // A function seed runs after mount, on the client only, so the server render and the first client render match.
   useLayoutEffect(() => {
     const { seed, latePivot: pivotOf, spec: first } = lateSeedRef.current;
+    // the seeds run once, and a StrictMode remount repeats this effect
+    lateSeedRef.current = { ...lateSeedRef.current, seed: null, latePivot: null };
     let { pivotSeed: pivot } = lateSeedRef.current;
     let value: Partial<ServerSpec> | undefined;
     if (seed) isolate("defaultSpec", () => (value = seed()));
