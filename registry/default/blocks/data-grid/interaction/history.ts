@@ -71,6 +71,7 @@ export function applyChangeWith<TData>(
   getRowId: (row: TData, index: number) => string,
   { rowOfUpdate }: ApplyChangeOptions<TData> = {},
 ): TData[] {
+  if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, getRowId, rowOfUpdate);
   const indexById = new Map<string, number>();
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
@@ -157,6 +158,7 @@ export function applyChangeWith<TData>(
   }
 
   // a negative or NaN index inserts at the start, so no two rows compete for one slot
+  if (inserts.length === 0) return postDelete;
   const sorted = inserts.map((op) => ({ row: op.row, index: Math.max(0, op.index) || 0 })).sort((a, b) => a.index - b.index);
   const total = postDelete.length + sorted.length;
   if (total === 0) return [];
@@ -195,6 +197,30 @@ export function applyChangeWith<TData>(
   for (let pos = 0; pos < total; pos++) {
     const q = itemAt(insertAt, pos);
     out[pos] = q === -1 ? itemAt(postDelete, original++) : itemAt(sorted, q).row;
+  }
+  return out;
+}
+
+/** The first data index of each id in `rowIds`, skipping holes; reading ids stops once every one is found. */
+export function firstIndexOfIds<TData>(data: readonly (TData | undefined)[], rowIds: ReadonlySet<string>, getRowId: (row: TData, index: number) => string): Map<string, number> {
+  const found = new Map<string, number>();
+  for (let i = 0; i < data.length && found.size < rowIds.size; i++) {
+    const row = data[i];
+    if (row === undefined) continue;
+    const id = getRowId(row, i);
+    if (rowIds.has(id) && !found.has(id)) found.set(id, i);
+  }
+  return found;
+}
+
+/** An update-only change: each update writes the first row with its id, the last update of an id wins. */
+function applyUpdates<TData>(data: readonly TData[], ops: readonly DataOp<TData>[], getRowId: (row: TData, index: number) => string, rowOfUpdate: ApplyChangeOptions<TData>["rowOfUpdate"]): TData[] {
+  const indexById = firstIndexOfIds(data, new Set(ops.map((op) => op.rowId)), getRowId);
+  const out = data.slice();
+  for (const op of ops) {
+    const index = indexById.get(op.rowId);
+    if (op.type !== "update" || index === undefined) continue;
+    out[index] = rowOfUpdate ? rowOfUpdate(op, itemAt(data, index)) : op.row;
   }
   return out;
 }
