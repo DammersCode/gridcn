@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { BENCHMARK_GRIDS } from "./_lib/grids";
-import { ROW_SIZE_OPTIONS, DATASET_SEED, RUN_ENVIRONMENT_NOTE, type BenchmarkRowSize } from "./_lib/dataset";
+import { ROW_SIZE_OPTIONS, DATASET_SEED, RUN_ENVIRONMENT_NOTE, type BenchmarkRowSize } from "@/app/benchmark/_lib/dataset";
 import type { BenchmarkRunResult } from "./_lib/harness";
 import { SCROLL_SPEED_TIERS } from "./_lib/metrics";
 import { ParityMatrix } from "./_lib/parity-view";
-import { EnvironmentBanner, useEnvironment } from "./_lib/environment-view";
-import { DEV_MODE_WARNING, type BenchmarkEnvironment } from "./_lib/environment";
+import { EnvironmentBanner, useEnvironment } from "@/app/benchmark/_lib/environment-view";
+import { DEV_MODE_WARNING, type BenchmarkEnvironment } from "@/app/benchmark/_lib/environment";
 import { parityGapsFor } from "./_lib/parity";
 
 type RunState = "idle" | "running" | "done" | "error";

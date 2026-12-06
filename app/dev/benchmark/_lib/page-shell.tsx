@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ROW_SIZE_OPTIONS, type BenchmarkRowSize } from "./dataset";
-import { EnvironmentBanner } from "./environment-view";
+import { ROW_SIZE_OPTIONS, type BenchmarkRowSize } from "@/app/benchmark/_lib/dataset";
+import { EnvironmentBanner } from "@/app/benchmark/_lib/environment-view";
 import { GridParityNotes } from "./parity-view";
 
 type BenchmarkPageShellProps = {

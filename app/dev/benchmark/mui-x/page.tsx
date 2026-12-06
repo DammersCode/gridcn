@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type ReactNode } from "react";
 import { BenchmarkPageShell, useBenchmarkRowCount } from "../_lib/page-shell";
-import { generateBenchmarkRows, ROLES } from "../_lib/dataset";
+import { generateBenchmarkRows, ROLES } from "@/app/benchmark/_lib/dataset";
 import { useBenchmarkRunner } from "../_lib/use-auto-runner";
 
 // Dynamic import: MUI's bundle (DataGrid + @mui/material + emotion) must never load outside this page.
-const MuiGridInner = dynamic(() => import("./grid-inner"), {
+const MuiGridInner = dynamic(() => import("@/app/benchmark/_grids/mui-x-grid"), {
   ssr: false,
   loading: () => <div className="p-4 text-sm text-muted-foreground">Loading MUI X DataGrid…</div>,
 });

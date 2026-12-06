@@ -1,0 +1,90 @@
+/** A frame longer than this counts as a jank: the eye sees a stall. */
+export const LONG_FRAME_MS = 50;
+
+export type StepMetrics = {
+  durationMs: number;
+  frames: number;
+  fps: number;
+  /** The slowest frame. */
+  maxFrameMs: number;
+  /** 99 percent of the frames were at least this fast. */
+  p99FrameMs: number;
+  /** Frames over {@link LONG_FRAME_MS}. */
+  janks: number;
+  /** Main-thread time in long tasks; 0 in a browser without the `longtask` entry type. */
+  longTaskMs: number;
+  /** The slowest update from the call to its paint, or `null` for a step that only scrolls. */
+  maxUpdateMs: number | null;
+};
+
+export type RunTotals = {
+  fps: number;
+  maxFrameMs: number;
+  janks: number;
+  longTaskMs: number;
+  durationMs: number;
+};
+
+export type FpsTone = "good" | "warn" | "bad";
+
+/** The value at rank `p` (0 to 1) of the sorted values, nearest rank; 0 for no values. */
+export function percentile(values: readonly number[], p: number): number {
+  if (values.length === 0) return 0;
+  const sorted = values.toSorted((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+}
+
+function maxOf(values: readonly number[]): number {
+  let max = 0;
+  for (const value of values) if (value > max) max = value;
+  return max;
+}
+
+/** Folds the frame gaps that requestAnimationFrame measured during one step into its metrics. */
+export function summarizeFrames(frameTimes: readonly number[], updateTimes: readonly number[], longTaskMs: number): StepMetrics {
+  const durationMs = frameTimes.reduce((sum, ms) => sum + ms, 0);
+  return {
+    durationMs,
+    frames: frameTimes.length,
+    fps: durationMs > 0 ? (frameTimes.length * 1000) / durationMs : 0,
+    maxFrameMs: maxOf(frameTimes),
+    p99FrameMs: percentile(frameTimes, 0.99),
+    janks: frameTimes.filter((ms) => ms > LONG_FRAME_MS).length,
+    longTaskMs,
+    maxUpdateMs: updateTimes.length > 0 ? maxOf(updateTimes) : null,
+  };
+}
+
+/** Frame-weighted fps over all steps, the slowest frame of any step, and summed janks; `null` for no steps. */
+export function totalsOf(results: readonly StepMetrics[]): RunTotals | null {
+  if (results.length === 0) return null;
+  let frames = 0;
+  let durationMs = 0;
+  let janks = 0;
+  let longTaskMs = 0;
+  let maxFrameMs = 0;
+  for (const result of results) {
+    frames += result.frames;
+    durationMs += result.durationMs;
+    janks += result.janks;
+    longTaskMs += result.longTaskMs;
+    if (result.maxFrameMs > maxFrameMs) maxFrameMs = result.maxFrameMs;
+  }
+  return { fps: durationMs > 0 ? (frames * 1000) / durationMs : 0, maxFrameMs, janks, longTaskMs, durationMs };
+}
+
+export function fpsTone(fps: number): FpsTone {
+  if (fps >= 55) return "good";
+  if (fps >= 30) return "warn";
+  return "bad";
+}
+
+/** The change from `previous` to `current` in percent of `previous`; `null` without a usable previous value. */
+export function percentChange(current: number, previous: number | undefined): number | null {
+  if (previous === undefined || previous <= 0) return null;
+  return ((current - previous) / previous) * 100;
+}
+
+export function formatMs(ms: number): string {
+  return `${ms.toFixed(ms < 10 ? 1 : 0)} ms`;
+}

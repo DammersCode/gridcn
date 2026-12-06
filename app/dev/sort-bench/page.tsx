@@ -10,7 +10,7 @@ import {
   defineColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
-import { generateBenchmarkRows, type BenchmarkRow } from "../benchmark/_lib/dataset";
+import { generateBenchmarkRows, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 const columns = defineColumns<BenchmarkRow>()([
   { id: "id", header: "ID", accessorKey: "id", type: "text", width: 120 },
