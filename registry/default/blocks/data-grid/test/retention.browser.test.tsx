@@ -23,12 +23,12 @@ type Held = { store: WeakRef<object>; data: WeakRef<object>; grid: WeakRef<objec
 
 /** Mounts 100k rows, scrolls, edits a cell, and unmounts; only weak references leave this scope. */
 async function mountScrollEditUnmount(): Promise<Held> {
-  let store: StoreApi<DataGridStoreState> | null = null;
+  const probe: { api: StoreApi<DataGridStoreState> | null } = { api: null };
   const data = makeRows(100_000);
   const screen = await render(
     <div style={{ height: 600, width: 1200 }}>
       <DataGridProvider defaultData={data} columns={columns} getRowId={(r: Row) => r.id}>
-        <StoreProbe onReady={(api) => (store = api)} />
+        <StoreProbe onReady={(api) => (probe.api = api)} />
         <DataGridRoot className="h-150 w-300">
           <DataGridHeader />
           <DataGridBody />
@@ -41,7 +41,7 @@ async function mountScrollEditUnmount(): Promise<Held> {
   grid.scrollTop = 200_000;
   grid.dispatchEvent(new Event("scroll"));
   await frame();
-  const api: StoreApi<DataGridStoreState> | null = store;
+  const api = probe.api;
   if (!api) throw new Error("store api never published");
   api.getState().actions.startEditingAt({ row: 5000, col: 1 });
   await frame();
