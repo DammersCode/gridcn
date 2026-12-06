@@ -14,7 +14,7 @@ You can run the benchmark in two ways. The first way runs in your browser and ne
 </Cards>
 
 1. Open the [benchmark page](/benchmark). Pick the table kinds and the row counts. The page runs gridcn only.
-2. Select **Run benchmark**. A toast shows the current step and the frame rate of the last step. Select **Stop** to end the run.
+2. Select **Run benchmark**. A toast shows the current step with its frames per second and its slowest frame. The toast updates every 500 ms. Select **Stop** to end the run.
 3. When the run ends, select **Details** in the toast. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, and update time.
 
 A jank is a frame over 50 ms. Select the rerun button of a row to run that step again. The table then compares the new run with the old one. Select **Copy as markdown** to share the results.

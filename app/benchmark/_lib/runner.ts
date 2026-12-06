@@ -48,6 +48,8 @@ export type RunnerDeps = {
   /** Mounts the grid of `spec` and resolves with its driver once its scroll element exists. */
   mountStage(spec: StageSpec): Promise<GridDriver>;
   onProgress(progress: Progress): void;
+  /** The metrics so far of the running step, at the sampler's live interval and once when the step ends. */
+  onLive?(metrics: StepMetrics): void;
 };
 
 /** Runs each task alone: reset, settle, sample, reset. A stop ends the run and keeps the finished results. */
@@ -97,7 +99,7 @@ export async function runTasks(tasks: readonly Task[], deps: RunnerDeps): Promis
       active.reset();
       await pause(signal, SETTLE_FRAMES);
       try {
-        const metrics = await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal);
+        const metrics = await measureStep((measure) => task.step.run({ driver: active, signal, measure }), signal, deps.onLive);
         if (!signal.aborted) results.push(entry({ status: "done", metrics }));
       } finally {
         active.reset();

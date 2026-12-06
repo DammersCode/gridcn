@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react";
+import { toast } from "sonner";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Profiler, useEffect, type ReactNode } from "react";
@@ -91,6 +92,29 @@ describe("benchmark page", () => {
     expect(view.getAllByRole("button", { name: /^Rerun / })).toHaveLength(4);
     // One commit when the run starts (Stop replaces Run), one when the results land.
     expect(commits).toBe(2);
+    view.unmount();
+  }, 30_000);
+
+  it("shows the running step's fps and slowest frame in the toast at the live interval, also on a one-step run", async () => {
+    const loading = vi.mocked(toast.loading);
+    loading.mockClear();
+    const view = render(<BenchmarkApp />);
+    const step: Task["step"] = {
+      id: "only",
+      name: "Only step",
+      kind: "flat",
+      needs: [],
+      run: ({ signal, driver }) => animate(signal, 1300, () => void (driver.scrollEl.scrollTop += 10)),
+    };
+    await act(async () => {
+      await startRun([{ kind: "flat", rows: 10_000, step }]);
+    });
+    const descriptions = loading.mock.calls.map(([, options]) => String(options?.description));
+    expect(descriptions[0]).toContain("Now: measuring");
+    const live = descriptions.filter((text) => /Now: \d+ fps, [\d.]+ ms slowest frame/.test(text));
+    // Two 500 ms ticks inside 1.3 s, plus the flush when the step ends; never one update per frame.
+    expect(live.length).toBeGreaterThanOrEqual(2);
+    expect(live.length).toBeLessThanOrEqual(4);
     view.unmount();
   }, 30_000);
 });

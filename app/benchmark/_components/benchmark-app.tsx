@@ -11,6 +11,7 @@ import type { BenchmarkKind } from "../_lib/driver";
 import { EnvironmentBanner, useEnvironment } from "../_lib/environment-view";
 import { MACHINE_NOTE, resultsToMarkdown } from "../_lib/report";
 import { startRun, stopRun } from "../_lib/run-control";
+import { LIVE_INTERVAL_MS } from "../_lib/sampler";
 import { planTasks } from "../_lib/runner";
 import { KINDS, ROW_COUNTS, SETTLE_FRAMES, stepsOfKind, type RowCount } from "../_lib/steps";
 import { ResultsTable } from "./results-table";
@@ -124,7 +125,7 @@ export function BenchmarkApp(): ReactNode {
           <li>After a grid mounts, an unmeasured warm-up scrolls, sorts, filters, and searches once, so the first step does not pay for cold code.</li>
           <li>FPS is the frames per second over the step. The slowest frame is the longest frame gap. P99 frame: 99 percent of the frames were at least this fast. Under 100 frames, it is the slowest frame.</li>
           <li>A jank is a frame over 50 ms. Update is the slowest time from a call, such as a sort, to its paint.</li>
-          <li>The progress toast changes between steps only, so it adds no work to a sampled step.</li>
+          <li>The progress toast shows the fps and the slowest frame of the running step. It updates every {LIVE_INTERVAL_MS} ms from a timer, not from a frame callback, so it adds little work to a sampled step.</li>
         </ul>
       </details>
       <EnvironmentBanner />

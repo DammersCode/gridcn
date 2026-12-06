@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { benchStore, commitResults, mountStage } from "./bench-store";
-import { formatMs, totalsOf } from "./frame-stats";
+import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
 import { runTasks, type Progress, type ResultEntry, type Task } from "./runner";
 import { KINDS } from "./steps";
 
@@ -15,12 +15,19 @@ export function stopRun(): void {
   controller?.abort();
 }
 
-function progressText(progress: Progress): { title: string; description: string } {
+function metricsText(metrics: StepMetrics): string {
+  return `${metrics.fps.toFixed(0)} fps, ${formatMs(metrics.maxFrameMs)} slowest frame`;
+}
+
+/** The running step's metrics once the sampler reported them, else the last finished step's. */
+function progressText(progress: Progress, live: StepMetrics | null): { title: string; description: string } {
   const { task, index, total, last } = progress;
   const kind = KINDS.find((info) => info.id === task.kind)?.label ?? task.kind;
   const where = `${kind} · ${task.rows.toLocaleString("en-US")} rows`;
-  const lastLine = last?.outcome.status === "done" ? ` · Last: ${last.stepName}, ${last.outcome.metrics.fps.toFixed(0)} fps, ${formatMs(last.outcome.metrics.maxFrameMs)} slowest frame` : "";
-  return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${lastLine}` };
+  let figures = " · Now: measuring";
+  if (live) figures = ` · Now: ${metricsText(live)}`;
+  else if (last?.outcome.status === "done") figures = ` · Last: ${last.stepName}, ${metricsText(last.outcome.metrics)}`;
+  return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${figures}` };
 }
 
 function showResultsTable(): void {
@@ -54,25 +61,33 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
   document.addEventListener("visibilitychange", onVisibility);
   benchStore.setState({ running: true });
   let results: ResultEntry[] = [];
+  let current: Progress | null = null;
+  const showProgress = (progress: Progress, live: StepMetrics | null) => {
+    const { title, description } = progressText(progress, live);
+    toast.loading(title, {
+      id: toastId,
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: "Stop",
+        onClick: (event) => {
+          // The summary replaces this toast; a dismissed toast would ignore it.
+          event.preventDefault();
+          stopRun();
+        },
+      },
+    });
+  };
   try {
     results = await runTasks(tasks, {
       signal: run.signal,
       mountStage: (spec) => mountStage(spec, run.signal),
       onProgress(progress) {
-        const { title, description } = progressText(progress);
-        toast.loading(title, {
-          id: toastId,
-          description,
-          duration: Number.POSITIVE_INFINITY,
-          action: {
-            label: "Stop",
-            onClick: (event) => {
-              // The summary replaces this toast; a dismissed toast would ignore it.
-              event.preventDefault();
-              stopRun();
-            },
-          },
-        });
+        current = progress;
+        showProgress(progress, null);
+      },
+      onLive(metrics) {
+        if (current) showProgress(current, metrics);
       },
     });
   } finally {
