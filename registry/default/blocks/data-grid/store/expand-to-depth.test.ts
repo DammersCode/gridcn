@@ -118,7 +118,7 @@ describe("expandToDepth on groups", () => {
     const { state, actions } = grouped({ defaultData: rows });
     actions.expandToDepth(1);
     expect(state().viewIndex).toHaveLength(count + 1);
-  });
+  }, 60_000);
 });
 
 describe("expandToDepth under a pivot", () => {

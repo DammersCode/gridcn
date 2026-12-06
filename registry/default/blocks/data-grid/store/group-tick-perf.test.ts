@@ -7,8 +7,8 @@ const ROW_COUNT = 100_000;
 const TICK_ROWS = 20;
 const TICKS = 50;
 const CI_FACTOR = process.env["CI"] === "true" ? 2 : 1;
-/** The tick budget in same-run grouped 100k-row builds, so suite load and coverage slow both alike; a tick takes 0.14 builds idle, up to 0.32 under suite load. */
-const TICK_BUDGET_BUILDS = 0.45;
+/** The tick budget in same-run grouped 100k-row builds, so suite load and coverage slow both alike; a tick takes 0.14 builds idle, up to 0.62 under two parallel projects; a full re-reduce per tick costs about 1. */
+const TICK_BUDGET_BUILDS = 0.8;
 
 type Row = { id: string; region: string; team: string; label: string; qty: number };
 
