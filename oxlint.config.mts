@@ -6,7 +6,6 @@ const pendingRules = {
   "no-console": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
-  "react-hooks/rules-of-hooks": "off",
   "react/refs": "off",
   "react/immutability": "off",
   "react/no-unescaped-entities": "off",
@@ -55,6 +54,7 @@ export default defineConfig({
     "correctness": "error"
   },
   "rules": {
+    "react-hooks/rules-of-hooks": "error",
     "typescript/no-explicit-any": "warn",
     "unicorn/no-new-array": "off",
     "typescript/no-useless-empty-export": "off",
@@ -284,6 +284,11 @@ export default defineConfig({
       // Tests pass rejecting async callbacks to void slots to prove the grid isolates them.
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": { "typescript/no-misused-promises": "off" }
+    },
+    {
+      // Type tests never run; renderHook callbacks pick one hook per case and keep it for life.
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.type-test.ts"],
+      "rules": { "react-hooks/rules-of-hooks": "off" }
     },
     {
       // vitest and testing-library typings return `any` by design.
