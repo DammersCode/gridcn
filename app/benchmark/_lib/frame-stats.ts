@@ -20,6 +20,10 @@ export type StepMetrics = {
   longTaskMs: number;
   /** The slowest update from the call to its paint, or `null` for a step that only scrolls. */
   maxUpdateMs: number | null;
+  /** The JS heap in MB at the point the step recorded it, or `null`; see `readHeapMb`. */
+  heapMb: number | null;
+  /** Grid store writes during the step, the proof that it made the grid work; `null` when not counted. */
+  gridWrites: number | null;
 };
 
 export type RunTotals = {
@@ -60,6 +64,8 @@ export function summarizeFrames(frameTimes: readonly number[], updateTimes: read
     janks: frameTimes.filter((ms) => ms > LONG_FRAME_MS).length,
     longTaskMs,
     maxUpdateMs: updateTimes.length > 0 ? maxOf(updateTimes) : null,
+    heapMb: null,
+    gridWrites: null,
   };
 }
 
@@ -109,10 +115,22 @@ export function fpsTone(fps: number): FpsTone {
   return "bad";
 }
 
+/** The web.dev INP bands for an update from the input to its paint: good up to 200 ms, poor over 500 ms. */
+export function updateTone(ms: number): FpsTone {
+  if (ms <= 200) return "good";
+  if (ms <= 500) return "warn";
+  return "bad";
+}
+
 /** The change from `previous` to `current` in percent of `previous`; `null` without a usable previous value. */
 export function percentChange(current: number, previous: number | undefined): number | null {
   if (previous === undefined || previous <= 0) return null;
   return ((current - previous) / previous) * 100;
+}
+
+/** A heap size the browser rounds, so it reads as approximate; "-" without one. */
+export function formatHeap(mb: number | null): string {
+  return mb === null ? "-" : `~${mb.toFixed(0)} MB`;
 }
 
 export function formatMs(ms: number): string {

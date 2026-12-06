@@ -13,15 +13,17 @@ You can run the benchmark in two ways. The first way runs in your browser and ne
   <Card title="Run the benchmark" href="/benchmark" description="Scroll, sort, filter, and edit 10,000 to 1,000,000 rows on your machine." />
 </Cards>
 
-1. Open the [benchmark page](/benchmark). Pick the table kinds and the row counts. The page runs gridcn only.
+1. Open the [benchmark page](/benchmark). Pick the step groups and the row counts. The page runs gridcn only.
 2. Select **Run benchmark**. The settings hide until the run ends, and only **Stop**, **Copy markdown**, and the grid stay at the top. A toast shows the current step with its frames per second and its slowest frame. The toast updates every 500 ms. Select **Stop** to end the run.
-3. When the run ends, the page scrolls to the results table, and the settings show again. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, and update time.
+3. When the run ends, the page scrolls to the results table, and the settings show again. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, update time, grid writes, and heap size.
 
 A dropped frame doubles the slowest frame of a step. So a step runs again when one of its frames took 1.5 times its median frame or longer, up to five passes. It stops at the first pass without such a frame. The table shows the pass with the lowest slowest frame. A stall that comes back in every pass stays in the result. A one-off stall shows as the worst frame below it. The markdown copy lists the worst frame and the passes.
 
 A jank is a frame over 50 ms. Select the rerun button of a row to run that step again. The table then compares the new run with the old one. Select **Copy markdown** to share the results.
 
 The numbers depend on your machine, your browser, and what else runs on it. Compare runs on the same machine only. A development build is slower and shows a warning.
+
+[Benchmark results](/docs/performance/benchmark-results#page-steps) lists the step groups and what each column means.
 
 ## Run the repository suites [#repository-suites]
 

@@ -54,7 +54,7 @@ function Controls({ running }: { running: boolean }): ReactNode {
     <>
       <div className="grid gap-4 rounded-lg border p-4 md:grid-cols-2" hidden={running}>
       <fieldset disabled={running}>
-        <legend className="mb-1 text-sm font-medium">Table kinds</legend>
+        <legend className="mb-1 text-sm font-medium">Step groups</legend>
         {KINDS.map((kind) => (
           <Choice
             key={kind.id}

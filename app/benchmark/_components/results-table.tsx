@@ -6,7 +6,7 @@ import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { benchStore } from "../_lib/bench-store";
-import { formatMs, fpsTone, percentChange, totalsOf, type FpsTone } from "../_lib/frame-stats";
+import { formatHeap, formatMs, fpsTone, percentChange, totalsOf, updateTone, type FpsTone } from "../_lib/frame-stats";
 import { outcomeText } from "../_lib/report";
 import { RESULTS_ID, startRun } from "../_lib/run-control";
 import type { ResultEntry } from "../_lib/runner";
@@ -45,7 +45,7 @@ export function ResultsTable(): ReactNode {
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full border-collapse text-xs tabular-nums">
           <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
-            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms.
+            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.
           </caption>
           <thead>
             <tr className="border-b bg-muted text-right text-muted-foreground [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
@@ -55,7 +55,9 @@ export function ResultsTable(): ReactNode {
               <th title="The slowest frame of the best pass, and the worst frame of all passes when it is slower">Slowest frame</th>
               <th title="99 percent of the frames were at least this fast">P99 frame</th>
               <th title="Frames over 50 ms">Janks</th>
-              <th title="The slowest update from the call to its paint">Update</th>
+              <th title="The slowest update from the call or the input event to its paint">Update</th>
+              <th title="Grid store writes during the step: the work it made the grid do">Writes</th>
+              <th title="The JS heap at the end of the phase, rounded by the browser; Chromium only">Heap</th>
               <th title="FPS change against the run before">vs last run</th>
               <th>
                 <span className="sr-only">Rerun</span>
@@ -68,7 +70,7 @@ export function ResultsTable(): ReactNode {
             return (
               <tbody key={kind.id}>
                 <tr className="border-b bg-muted/50">
-                  <th colSpan={9} className="px-2 py-1 text-left font-medium">
+                  <th colSpan={11} className="px-2 py-1 text-left font-medium">
                     {kind.label}
                   </th>
                 </tr>
@@ -87,13 +89,15 @@ export function ResultsTable(): ReactNode {
                           </td>
                           <td>{formatMs(metrics.p99FrameMs)}</td>
                           <td>{metrics.janks}</td>
-                          <td>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
+                          <td className={metrics.maxUpdateMs === null ? undefined : TONE_CLASS[updateTone(metrics.maxUpdateMs)]}>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
+                          <td>{metrics.gridWrites ?? "-"}</td>
+                          <td>{formatHeap(metrics.heapMb)}</td>
                           <td>
                             <Change value={percentChange(metrics.fps, previous[entry.key]?.fps)} />
                           </td>
                         </>
                       ) : (
-                        <td colSpan={6} className="text-left text-muted-foreground">
+                        <td colSpan={8} className="text-left text-muted-foreground">
                           {outcomeText(entry.outcome)}
                         </td>
                       )}
@@ -124,7 +128,7 @@ export function ResultsTable(): ReactNode {
                 <td>{formatMs(totals.maxFrameMs)}</td>
                 <td />
                 <td>{totals.janks}</td>
-                <td colSpan={3} />
+                <td colSpan={5} />
               </tr>
             </tfoot>
           )}

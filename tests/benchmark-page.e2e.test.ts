@@ -36,7 +36,7 @@ function watchOutsideStage() {
 }
 
 async function pickOnly(page: Page, kind: string) {
-  for (const box of await page.getByRole("group", { name: "Table kinds" }).getByRole("checkbox").all()) {
+  for (const box of await page.getByRole("group", { name: "Step groups" }).getByRole("checkbox").all()) {
     const label = (await box.locator("xpath=..").textContent()) ?? "";
     const checked = (await box.getAttribute("aria-checked")) === "true";
     if (label.startsWith(kind) !== checked) await box.click();
@@ -62,7 +62,7 @@ describe.skipIf(!url)("benchmark page", () => {
     const started = Date.now();
     await page.getByRole("button", { name: "Run benchmark" }).click();
     // The settings hide during the run; Stop and Copy markdown stay.
-    await expect.poll(() => page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(false);
+    await expect.poll(() => page.getByRole("group", { name: "Step groups" }).isVisible()).toBe(false);
     expect(await page.getByRole("button", { name: "Copy markdown" }).isVisible()).toBe(true);
     await expect.poll(() => page.getByText(/· Now: \d+ fps, [\d.]+ ms slowest frame/).count(), { timeout: 30_000 }).toBe(1);
     await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 240_000 }).toBe(1);
@@ -85,7 +85,7 @@ describe.skipIf(!url)("benchmark page", () => {
         return window.scrollY > 0 && box !== undefined && box.top >= 0 && (box.top < 100 || box.bottom <= window.innerHeight);
       });
     await expect.poll(inView).toBe(true);
-    expect(await page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(true);
+    expect(await page.getByRole("group", { name: "Step groups" }).isVisible()).toBe(true);
     const rows = page.locator("#benchmark-results tbody tr");
     await expect.poll(() => rows.count()).toBe(5);
     const fps = await page.locator("#benchmark-results tbody tr td:nth-child(3)").allTextContents();

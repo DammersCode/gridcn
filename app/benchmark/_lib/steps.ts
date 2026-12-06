@@ -1,15 +1,14 @@
-import type { BenchCell, BenchmarkKind, Capability, GridDriver } from "./driver";
-import { animate, createRandom, pause, type Measure } from "./sampler";
+import type { BenchmarkKind, Capability, GridDriver } from "./driver";
+import { animate, pause } from "./sampler";
+import { diagonal, horizontal, maxScroll, randomJumps, viewportEdits, viewportRowIds, wheel, type BenchmarkStep, type StepCtx } from "./step-helpers";
 
-export type StepCtx = { driver: GridDriver; signal: AbortSignal; measure: Measure };
+import { AUTO_HEIGHTS_RESIZE_STEP, DATA_STEPS, GROUP_TOGGLE_STEP, RESIZE_STEP, TREE_TOGGLE_STEP } from "./steps-data";
+import { INPUT_STEPS } from "./steps-input";
+import { JOURNEY_STEPS } from "./steps-journeys";
+import { LIVE_STEPS, PINNED_FEED_STEP } from "./steps-live";
+import { MOUNT_STEPS } from "./steps-mount";
 
-export type BenchmarkStep = {
-  id: string;
-  name: string;
-  kind: BenchmarkKind;
-  needs: readonly Capability[];
-  run(ctx: StepCtx): Promise<void>;
-};
+export type { BenchmarkStep, StepCtx } from "./step-helpers";
 
 export type KindInfo = { id: BenchmarkKind; label: string; maxRows: number };
 
@@ -21,6 +20,11 @@ export const KINDS: readonly KindInfo[] = [
   { id: "detail", label: "Master-detail", maxRows: 1_000_000 },
   { id: "grouped", label: "Row grouping", maxRows: 1_000_000 },
   { id: "pivot", label: "Pivot", maxRows: 100_000 },
+  { id: "live", label: "Live updates", maxRows: 1_000_000 },
+  { id: "data", label: "Data and row changes", maxRows: 1_000_000 },
+  { id: "input", label: "Keys and typing", maxRows: 1_000_000 },
+  { id: "mount", label: "Mount and memory", maxRows: 1_000_000 },
+  { id: "journey", label: "Journeys", maxRows: 1_000_000 },
 ];
 
 /** Frames each step waits after the reset, so the reset and the toast animation end before sampling. */
@@ -53,66 +57,6 @@ export async function warmUp({ driver, signal }: Pick<StepCtx, "driver" | "signa
 
 export const ROW_COUNTS = [10_000, 100_000, 500_000, 1_000_000] as const;
 export type RowCount = (typeof ROW_COUNTS)[number];
-
-function maxScroll(el: HTMLElement): { top: number; left: number } {
-  return { top: el.scrollHeight - el.clientHeight, left: el.scrollWidth - el.clientWidth };
-}
-
-const wheel = (pxPerFrame: number, ms: number) => ({ driver, signal }: StepCtx) =>
-  animate(signal, ms, () => {
-    driver.scrollEl.scrollTop += pxPerFrame;
-  });
-
-const horizontal = ({ driver, signal }: StepCtx) =>
-  animate(signal, 2000, (progress) => {
-    const t = progress < 0.5 ? progress * 2 : (1 - progress) * 2;
-    driver.scrollEl.scrollLeft = maxScroll(driver.scrollEl).left * t;
-  });
-
-const diagonal = ({ driver, signal }: StepCtx) =>
-  animate(signal, 1500, (progress) => {
-    driver.scrollEl.scrollTop += 200;
-    driver.scrollEl.scrollLeft = maxScroll(driver.scrollEl).left * Math.abs(Math.sin(progress * Math.PI * 2));
-  });
-
-const randomJumps = ({ driver, signal }: StepCtx) => {
-  const random = createRandom(1);
-  return animate(signal, 1500, () => {
-    driver.scrollEl.scrollTop = maxScroll(driver.scrollEl).top * random();
-  });
-};
-
-function viewportRowIds(driver: GridDriver): string[] {
-  const height = driver.rowHeight();
-  const first = Math.floor(driver.scrollEl.scrollTop / height);
-  const count = Math.ceil(driver.scrollEl.clientHeight / height);
-  const ids: string[] = [];
-  for (let index = first; index < first + count; index++) {
-    const row = driver.rowAt(index);
-    if (row) ids.push(row.id);
-  }
-  return ids;
-}
-
-/** One new value per visible editable cell, taken from the row half the data away; plus the old values to restore. */
-function viewportEdits(driver: GridDriver): { next: BenchCell[]; restore: BenchCell[] } {
-  const height = driver.rowHeight();
-  const first = Math.floor(driver.scrollEl.scrollTop / height);
-  const count = Math.ceil(driver.scrollEl.clientHeight / height);
-  const total = driver.rowCount();
-  const next: BenchCell[] = [];
-  const restore: BenchCell[] = [];
-  for (let index = first; index < first + count; index++) {
-    const row = driver.rowAt(index);
-    const source = driver.rowAt((index + Math.floor(total / 2)) % total);
-    if (!row || !source) continue;
-    for (const columnId of ["name", "email", "age", "score"] as const) {
-      next.push({ rowId: row.id, columnId, value: source[columnId] });
-      restore.push({ rowId: row.id, columnId, value: row[columnId] });
-    }
-  }
-  return { next, restore };
-}
 
 const SCROLL_STEPS = (kind: BenchmarkKind, prefix: string, needs: readonly Capability[], before?: (driver: GridDriver) => void): BenchmarkStep[] => [
   {
@@ -340,6 +284,7 @@ export const STEPS: readonly BenchmarkStep[] = [
       await wheel(600, 800)(ctx);
     },
   },
+  RESIZE_STEP,
   ...SCROLL_STEPS("pinned", "Pinned: ", ["pinColumns"], (driver) => driver.pinColumns?.(true)),
   {
     id: "pinned-horizontal",
@@ -361,6 +306,7 @@ export const STEPS: readonly BenchmarkStep[] = [
       await diagonal(ctx);
     },
   },
+  PINNED_FEED_STEP,
   {
     id: "heights-switch",
     name: "Switch height modes",
@@ -396,6 +342,7 @@ export const STEPS: readonly BenchmarkStep[] = [
       await randomJumps(ctx);
     },
   },
+  AUTO_HEIGHTS_RESIZE_STEP,
   {
     id: "tree-expand-all",
     name: "Expand all",
@@ -449,6 +396,7 @@ export const STEPS: readonly BenchmarkStep[] = [
       });
     },
   },
+  TREE_TOGGLE_STEP,
   {
     id: "detail-open",
     name: "Open and close details",
@@ -519,6 +467,7 @@ export const STEPS: readonly BenchmarkStep[] = [
       await wheel(400, 500)(ctx);
     },
   },
+  GROUP_TOGGLE_STEP,
   {
     id: "pivot-toggle",
     name: "Pivot on, change, and off",
@@ -544,6 +493,11 @@ export const STEPS: readonly BenchmarkStep[] = [
       await diagonal(ctx);
     },
   },
+  ...LIVE_STEPS,
+  ...DATA_STEPS,
+  ...INPUT_STEPS,
+  ...MOUNT_STEPS,
+  ...JOURNEY_STEPS,
 ];
 
 export function stepsOfKind(kind: BenchmarkKind): BenchmarkStep[] {
