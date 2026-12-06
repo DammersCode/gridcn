@@ -20,7 +20,7 @@ function seededRandom(seed: number): () => number {
 }
 
 /** The comparator-chain sort the keyed fast path replaces, copied from the original `buildViewIndex`. */
-function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: SortSpec[], filters: FilterSpec[] = []): number[] {
+function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: SortSpec[], filters: FilterSpec[] = [], locale?: string): number[] {
   let indices: number[] = [];
   for (let i = 0; i < rowCount; i++) indices.push(i);
   for (const node of filters) {
@@ -28,7 +28,7 @@ function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: Sor
     indices = indices.filter((row) => test(row));
   }
   if (sorts.length === 0) return indices;
-  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
   const comparators = sorts.map((sort) => {
     const custom = accessor.compare?.(sort.columnId);
     const dir = sort.direction === "asc" ? 1 : -1;
@@ -321,6 +321,20 @@ describe("keyed sort matches the comparator-chain sort", () => {
     for (const columnId of ["name", "free"]) {
       const sorts = [spec(columnId, "asc")];
       expect(actual(rows, sorts)).toEqual(expected(rows, sorts));
+    }
+  });
+
+  it("matches the collator where the collator presort guesses wrong, under several sort locales", () => {
+    const traps = ["straße", "strasse", "strasser", "ß", "ss", "æ", "ae", "Æb", "aeb", "œuvre", "oeuvre", "a­b", "ab", "é", "é", " a", "0", "00", "000a", "a0", "a00", "a000b", "a0b", "12345678901234567890", "12345678901234567891", "9".repeat(40), "a-b", "a b", "a_b", "a.b", "chata", "hrad", "cizí", "aa", "å", "z", "ı", "I", "i", "İ", "y", "ü", "ø", "þ", ""];
+    const outsideTable = [...traps, "Ω", "日本", "ж"];
+    for (const texts of [traps, outsideTable]) {
+      const rows: Row[] = Array.from({ length: 700 }, (_, i) => ({ id: `r${i}`, name: texts[(i * 7) % texts.length], free: texts[(i * 11) % texts.length] }));
+      const accessor = textAccessorFor(columns, rows, builtinCellTypes as unknown as Record<string, CellType>);
+      for (const locale of ["en-US", "cs", "sv", "da", "tr", "de"]) {
+        for (const sorts of [[spec("name", "asc")], [spec("free", "desc")], [spec("name", "desc"), spec("free", "asc")]]) {
+          expect(withSortLocale(locale, () => actual(rows, sorts)), locale).toEqual(referenceViewIndex(rows.length, accessor, sorts, [], locale));
+        }
+      }
     }
   });
 
