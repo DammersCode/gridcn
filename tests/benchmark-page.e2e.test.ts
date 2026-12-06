@@ -76,6 +76,7 @@ describe.skipIf(!url)("benchmark page", () => {
     expect(await page.locator("section[aria-live]").count()).toBe(1);
 
     expect(await page.getByRole("button", { name: "Details" }).count()).toBe(0);
+    expect(await page.locator("section[aria-live]").getByRole("button", { name: "Stop" }).count()).toBe(0);
     // The page scrolls to the results table by itself.
     await expect.poll(() => page.evaluate(() => Math.round(document.getElementById("benchmark-results")?.getBoundingClientRect().top ?? -1))).toBeLessThan(100);
     expect(await page.getByRole("group", { name: "Table kinds" }).isVisible()).toBe(true);

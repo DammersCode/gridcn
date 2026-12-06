@@ -108,7 +108,8 @@ describe("benchmark page", () => {
     // The finished toast has no Details button: the page scrolls to the results itself.
     const finished = vi.mocked(toast).mock.calls.at(-1);
     expect(finished?.[0]).toBe("Benchmark finished");
-    expect(finished?.[1]?.action).toBeUndefined();
+    // The update clears the Stop action: sonner merges it into the progress toast.
+    expect(finished?.[1]).toHaveProperty("action", undefined);
     expect(scrolledTo).toContain("benchmark-results");
     // One commit when the run starts (Stop replaces Run), one when the results land.
     expect(commits).toBe(2);

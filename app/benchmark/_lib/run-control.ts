@@ -44,10 +44,12 @@ function summarize(results: readonly ResultEntry[], total: number, stopped: bool
     description: totals ? `${totals.fps.toFixed(0)} fps · ${formatMs(totals.maxFrameMs)} slowest frame · ${totals.janks} janks` : "No step finished.",
     duration: Number.POSITIVE_INFINITY,
     closeButton: true,
+    // Sonner merges an update into the toast, so the Stop action must be cleared.
+    action: undefined,
   });
 }
 
-/** Runs the tasks with one progress toast and a Stop action, then writes the results and offers the table. */
+/** Runs the tasks with one progress toast and a Stop action, then writes the results and scrolls to the table. */
 export async function startRun(tasks: readonly Task[]): Promise<void> {
   if (controller || tasks.length === 0) return;
   const run = new AbortController();
