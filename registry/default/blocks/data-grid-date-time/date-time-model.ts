@@ -85,7 +85,6 @@ export function storedText(value: unknown): string {
   return toSafeText(value);
 }
 
-/** `yyyy-mm-dd` of a wall time. */
 export const dayOfWall = (wall: WallTime) => `${pad(wall.year, 4)}-${pad(wall.month)}-${pad(wall.day)}`;
 
 /** The wall time in the column zone as `yyyy-mm-dd hh:mm`, plus `:ss` and `.sss` when they are not zero; the stored text for a value without an instant or a zone `Intl` rejects. */
