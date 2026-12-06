@@ -18,20 +18,20 @@ import type { CellErrorEntry, DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */
-export type BulkHold = { slot: HeldBulk; apply: (now: DataGridStoreState, resolved: BulkResolution) => void };
+export type BulkHold = { slot: HeldBulk; source: DataChange<unknown>["source"]; apply: (now: DataGridStoreState, resolved: BulkResolution) => void };
 
 /** Validates `requested` and applies the accepted writes at once, or, for an async schema, to the rows they targeted once it settles; a newer batch of the same `slot` supersedes it. */
-export function holdBulkWrites({ get, ctx }: WriteEnv, s: DataGridStoreState, requested: readonly ClearWrite[], { slot, apply }: BulkHold): void {
+export function holdBulkWrites({ get, ctx }: WriteEnv, s: DataGridStoreState, requested: readonly ClearWrite[], { slot, source, apply }: BulkHold): void {
   const token = ++slot.generation;
   const resolution = resolveClearWrites(s, requested);
   if (!(resolution instanceof Promise)) return apply(s, resolution);
   const snapshot = snapshotBulkBatch(s, candidateRowIds(s, requested));
   supersede(ctx.gates, slot);
-  const settle = holdInSlot(ctx.gates, slot, ctx.gates.begin("validate", (now) => now.readOnly));
+  const settle = holdInSlot(ctx.gates, slot, ctx.gates.begin("validate", (now) => sourceRefusal(now, source) !== null));
   void resolution.then(
     (resolved) => {
       const now = get();
-      if (settle() && token === slot.generation && !now.readOnly && isBulkBatchCurrent(now, snapshot)) apply(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) });
+      if (settle() && token === slot.generation && !sourceRefusal(now, source) && isBulkBatchCurrent(now, snapshot)) apply(now, { ...resolved, writes: reresolveBulkWrites(now, resolved.writes) });
     },
     settle,
   ).catch((error: unknown) => reportCallbackError("a callback threw during the write, so the write is cancelled:", error));
@@ -59,7 +59,7 @@ function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, w
 
 /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
 function commitClearWrites(env: WriteEnv, s: DataGridStoreState, requested: ClearWrite[], source: "delete" | "cut"): void {
-  holdBulkWrites(env, s, requested, { slot: env.heldClear, apply: (now, resolved) => writeClears(env, now, resolved, source) });
+  holdBulkWrites(env, s, requested, { slot: env.heldClear, source, apply: (now, resolved) => writeClears(env, now, resolved, source) });
 }
 
 /** Pushes the clear write of each cell in `rect` that has one. */
@@ -156,7 +156,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], sourc
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
   if (sourceRefusal(s, source)) return;
-  if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings) });
+  if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, source, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings) });
   // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
   const { batch, grown } = cellUpdatesBatch(s, updates, appended);

@@ -67,11 +67,11 @@ describe("firstWeekdayOfRegion", () => {
   });
 
   it("agrees with the week info of the engine", () => {
-    const infoOf = (region: string) => {
+    const firstDayOf = (region: string) => {
       const tag = new Intl.Locale(`und-${region}`) as Intl.Locale & { getWeekInfo?: (() => { firstDay: number }) | undefined; weekInfo?: { firstDay: number } | undefined };
-      return tag.getWeekInfo?.() ?? tag.weekInfo;
+      return (tag.getWeekInfo?.() ?? tag.weekInfo)?.firstDay ?? Number.NaN;
     };
-    if (!infoOf("DE")) return;
-    for (const region of [...SUNDAY_REGIONS, ...SATURDAY_REGIONS, "DE", "GB", "AU", "MV"]) expect(firstWeekdayOfRegion(region), region).toBe(infoOf(region).firstDay % 7);
+    if (Number.isNaN(firstDayOf("DE"))) return;
+    for (const region of [...SUNDAY_REGIONS, ...SATURDAY_REGIONS, "DE", "GB", "AU", "MV"]) expect(firstWeekdayOfRegion(region), region).toBe(firstDayOf(region) % 7);
   });
 });

@@ -14,6 +14,7 @@ import { matchingRowTotal } from "./matching-total";
 import { checkedTotal } from "./selected-rows";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { SERVER_HELD } from "./write-refusal";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -149,7 +150,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       }
       if (!s.enableRowSelection) return { ok: false, reason: "disabled" };
       // The held rows belong to the previous spec: a check of the current one waits for its count.
-      if (s.serverHeld) return { ok: false, reason: "server-held" };
+      if (s.serverHeld) return { ok: false, reason: SERVER_HELD };
       const total = matchingRowTotal(s);
       const checks = treeChecksOf(s);
       if (checks) {

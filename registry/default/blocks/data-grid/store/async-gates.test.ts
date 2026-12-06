@@ -304,6 +304,16 @@ describe("createRow async", () => {
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
   });
 
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ createRow: () => d.promise });
+    m.state().actions.insertRow(0, "below");
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("drops the result when the grid went readOnly or the anchor row is gone, and follows a reorder", async () => {
     const ro = deferred<Row>();
     const m = mount({ createRow: () => ro.promise });
@@ -363,6 +373,16 @@ describe("hostile rejections", () => {
 });
 
 describe("app code faults go to reportError", () => {
+  it("drops the delete when a server hold starts while onBeforeDeleteRows is pending", async () => {
+    const d = deferred<boolean>();
+    const m = mount({ onBeforeDeleteRows: () => d.promise });
+    m.state().actions.deleteRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve(true);
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("an onBeforeDeleteRows throw or rejection cancels the delete and goes to reportError each time", async () => {
     const reportError = reports();
     const thrown = new Error("thrown");
@@ -432,6 +452,16 @@ describe("duplicateRow async", () => {
     m.state().actions.duplicateRowsAt(viewIndexes([0]));
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
+  });
+
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ duplicateRow: () => d.promise });
+    m.state().actions.duplicateRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
   it("drops the result when readOnly, and skips a source row that is gone", async () => {
