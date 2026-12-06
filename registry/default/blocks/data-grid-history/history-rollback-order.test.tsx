@@ -63,3 +63,40 @@ describe("rollback of an edit that a later edit wrote again with the same value"
     expect(grid.name()).toBe("0");
   });
 });
+
+describe("a save that refuses one cell of a change", () => {
+  it("keeps the accepted cell as the undo target of a newer edit", async () => {
+    type Pair = { id: string; name: string; note: string };
+    const pairColumns: readonly ColumnDef<Pair, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "note", header: "Note", accessorKey: "note" },
+    ];
+    let history!: UseDataGridHistoryResult<Pair>;
+    let store!: StoreApi<DataGridStoreState>;
+    let refuseName: () => void = () => {};
+    const onSave = (change: DataChange<Pair>) =>
+      change.source === "paste" ? new Promise<{ rejected: { rowId: string; columnId: string }[] }>((resolve) => (refuseName = () => resolve({ rejected: [{ rowId: "a", columnId: "name" }] }))) : Promise.resolve();
+    function Capture() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    function Harness() {
+      const h = useDataGridHistory<Pair>();
+      history = h;
+      return (
+        <DataGridProvider defaultData={[{ id: "a", name: "n0", note: "t0" }]} columns={pairColumns} getRowId={(row: Pair) => row.id} plugins={[h.plugin]} onSave={onSave as never}>
+          <DataGridRoot>
+            <Capture />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    const actions = () => store.getState().actions;
+    act(() => actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "n1" }, { viewRowIndex: 0, columnId: "note", value: "t1" }], "paste"));
+    act(() => actions().commitCellValue({ rowId: "a", columnId: "note" }, "t2"));
+    await act(async () => refuseName());
+    act(() => history.undo());
+    expect(store.getState().data[0]).toEqual({ id: "a", name: "n0", note: "t1" });
+  });
+});

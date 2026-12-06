@@ -303,7 +303,6 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       onDataChange: (next, change, ctx) => {
         if (change.source === "rollback" || change.source === "merge") {
           const { reverts, serverRowIds } = change;
-          if (reverts !== undefined) history.rollbackPart(reverts);
           const revertedEntry =
             reverts !== undefined && (change.source === "rollback" ? history.restore(reverts) || history.discard(reverts) : history.discard(reverts));
           const prunedEntries = serverRowIds !== undefined && history.dropRows(serverRowIds);
