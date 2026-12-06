@@ -104,7 +104,7 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
 
 `editRows` is `updateRows` with `source: "edit"` and `reorder: "immediate"`. An `updateRows` call with `source: "stream"` stays off the undo stack and never reaches `onSave`.
 
-`editRows` returns `{ applied, skipped, pending }`. `applied` counts the cells it wrote. `skipped` lists each patch that did not land, with a `reason` such as `"readonly"` or `"invalid"`. `pending` is `true` while an async `validate` holds the batch.
+`editRows` returns `{ applied, skipped, pending }`. `applied` counts the cells it wrote. `skipped` lists each patch that did not land, with a `reason` such as `"readOnly"` or `"invalid"`. `pending` is `true` while an async `validate` holds the batch.
 
 `deleteRows` deletes the rows in one batch and clears the selection, so the bar hides itself. If the grid has `onBeforeDeleteRows`, that callback can cancel the delete.
 

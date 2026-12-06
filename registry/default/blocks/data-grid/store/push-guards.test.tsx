@@ -202,7 +202,7 @@ describe("stream into read-only targets", () => {
   it('keeps every read-only check for source "edit"', () => {
     const grid = mount();
     const columnOnly = grid.push([{ rowId: "a", columnId: "locked", value: "x" }, { rowId: "b", columnId: "byRow", value: "y" }], { source: "edit" });
-    expect(columnOnly.skipped.map((skip) => skip.reason)).toEqual(["readonly", "readonly"]);
+    expect(columnOnly.skipped.map((skip) => skip.reason)).toEqual(["readOnly", "readOnly"]);
     const readOnlyGrid = mount(undefined, { readOnly: true });
     const verdict = readOnlyGrid.push([{ rowId: "a", columnId: "note", value: "x" }], { source: "edit" });
     expect(verdict.applied).toBe(0);

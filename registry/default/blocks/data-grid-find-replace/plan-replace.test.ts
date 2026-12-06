@@ -107,7 +107,7 @@ describe("planReplace", () => {
     ] as AnyColumnDef[];
     const plan = planReplace(makeState(rows(), { visibleColumns: readOnlyColumns }), "foo", "x", {});
     expect(plan.patches.map((p) => p.rowId)).toEqual(["b"]);
-    expect(plan.skipped).toEqual([{ ref: { rowId: "a", columnId: "name" }, reason: "readonly" }]);
+    expect(plan.skipped).toEqual([{ ref: { rowId: "a", columnId: "name" }, reason: "readOnly" }]);
   });
 
   it("leaves hidden columns and filtered-out rows alone", () => {

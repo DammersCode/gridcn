@@ -170,7 +170,7 @@ Replace writes through the same path as an edit. `onDataChange` and `onSave` rec
 
 ### planReplace
 
-`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readonly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. The panel adds `"hidden"` for a `processReplace` patch on a hidden column. Find and replacement text longer than 1,000 characters is cut.
+`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readOnly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. The panel adds `"hidden"` for a `processReplace` patch on a hidden column. Find and replacement text longer than 1,000 characters is cut.
 
 ### Labels
 
