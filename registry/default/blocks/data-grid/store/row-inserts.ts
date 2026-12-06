@@ -14,6 +14,7 @@ import { warnerOf } from "./group-view";
 import { allSync } from "../lib/typed";
 import type { CompactSelectionLike, DataOp } from "../types";
 import { OK, rebuildRowOpView, serverOwnsGroups, skippedBy, touchesUnloadedRow, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { gestureRefusal } from "./write-refusal";
 import type { DataGridStoreState, RowActionResult } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -93,7 +94,8 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
 
 /** Why `insertRows` does nothing on `s`, or `null` when it can run. */
 function insertSkipped(env: WriteEnv, s: DataGridStoreState, count: number): RowActionResult | null {
-  if (s.readOnly || s.serverHeld) return skippedBy(env, "insertRows", s.readOnly ? "readOnly" : "server-held");
+  const refusal = gestureRefusal(s);
+  if (refusal) return skippedBy(env, "insertRows", refusal);
   if (serverOwnsGroups(s)) return skippedBy(env, "insertRows", "server-groups");
   if (!s.createRow) {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("no createRow", "row insertion is a no-op because no `createRow` prop was provided");
