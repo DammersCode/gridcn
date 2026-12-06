@@ -73,6 +73,7 @@ describe("benchmark page", () => {
     expect(view.queryByRole("checkbox")).toBeNull();
     expect(view.getByText("What the numbers mean").closest("details")?.hidden).toBe(true);
     expect(view.getByRole("button", { name: "Copy markdown" })).toBeTruthy();
+    expect(view.queryByRole("link")).toBeNull();
 
     fireEvent.click(view.getByRole("button", { name: "Stop" }));
     await waitForIdle();

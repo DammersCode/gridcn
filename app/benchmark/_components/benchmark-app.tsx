@@ -110,7 +110,7 @@ export function BenchmarkApp(): ReactNode {
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">gridcn benchmark</h1>
-        <nav className="flex gap-4 text-sm">
+        <nav className="flex gap-4 text-sm" hidden={running}>
           <Link href="/" className="underline underline-offset-4">
             Home
           </Link>
