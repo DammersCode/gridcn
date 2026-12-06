@@ -468,7 +468,8 @@ export const STEPS: readonly BenchmarkStep[] = [
     needs: ["openDetails"],
     run: async (ctx) => {
       const ids: string[] = [];
-      for (let index = 0; index < Math.min(ctx.driver.rowCount(), 20_000); index += 4) {
+      const count = Math.min(ctx.driver.rowCount(), 20_000);
+      for (let index = 0; index < count; index += 4) {
         const row = ctx.driver.rowAt(index);
         if (row) ids.push(row.id);
       }
