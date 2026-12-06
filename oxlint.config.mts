@@ -6,7 +6,6 @@ const pendingRules = {
   "typescript/no-floating-promises": "off",
   "no-console": "off",
   "typescript/await-thenable": "off",
-  "eqeqeq": "off",
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
   "vitest/valid-expect": "off",
@@ -90,6 +89,8 @@ export default defineConfig({
     "typescript/no-useless-empty-export": "off",
     // `typeof import("./x")` types a lazy chunk or vitest's importOriginal without a static import.
     "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
+    // `value == null` is the one-step null-or-undefined check.
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
     // Style only, no bug class; the churn (thousands of lines) would conflict with every open branch.
     "curly": "off",
     "typescript/array-type": "off",
