@@ -60,8 +60,17 @@ describe("a search that extends the last one", () => {
       else if (roll < 0.85) text = text.slice(0, -1);
       else text = "";
       const matchCase = rand() < 0.15;
-      store.getState().actions.setSearch(text, { matchCase });
+      const { actions, viewIndex } = store.getState();
+      const spec = rand();
+      // Changes between two searches that a narrowing must not carry over.
+      if (spec < 0.05) actions.setColumnHidden("city", rand() < 0.5);
+      else if (spec < 0.1) actions.setFilters(rand() < 0.5 ? [] : [{ columnId: "qty", operator: "gt", value: "40" }]);
+      else if (spec < 0.15) actions.setSorts(rand() < 0.5 ? [] : [{ columnId: "city", direction: "asc" }]);
+      else if (spec < 0.2 && viewIndex[0] !== undefined) void actions.updateCells([{ rowId: `r${viewIndex[0]}`, columnId: "name", value: NAMES[step % NAMES.length]! }], { source: "edit" });
+      actions.setSearch(text, { matchCase });
       const s = store.getState();
+      // A deferred edit keeps its row in place until the next rebuild, by design.
+      if (s.viewStale) continue;
       expect(fullViewOf(s.viewIndex), `step ${step} "${text}"`).toEqual(fullViewOf(viewIndexOf(s)));
       expect(s.viewIndex, `step ${step} "${text}" page`).toEqual(viewIndexOf(s));
     }
