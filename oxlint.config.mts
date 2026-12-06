@@ -47,7 +47,6 @@ const pendingRules = {
   "jsx-a11y/role-supports-aria-props": "off",
   "jsx-a11y/no-static-element-interactions": "off",
   "no-self-compare": "off",
-  "typescript/no-implied-eval": "off",
   "react/void-use-memo": "off",
   "react/incompatible-library": "off",
   "react/display-name": "off",
