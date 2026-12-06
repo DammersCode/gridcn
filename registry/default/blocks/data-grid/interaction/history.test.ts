@@ -41,6 +41,8 @@ function applyChangeLegacy<TData>(
       case "insert":
         inserts.push(op);
         break;
+      case "move":
+        throw new Error("applyChange does not model move ops");
     }
   }
   for (const op of [...inserts].sort((a, b) => a.index - b.index)) {
