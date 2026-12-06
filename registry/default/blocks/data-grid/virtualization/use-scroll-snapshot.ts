@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { normalizeScrollLeft } from "./direction";
 import { createScrollScaler, type ScrollExtent, type ScrollScaler } from "./scroll-extent";
@@ -433,6 +433,7 @@ export function useElementDimensions(scrollRef: RefObject<HTMLElement | null>): 
 } {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [dimensions, setDimensions] = useState({ clientWidth: 0, clientHeight: 0 });
+  const requested = useRef(dimensions);
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
@@ -441,22 +442,20 @@ export function useElementDimensions(scrollRef: RefObject<HTMLElement | null>): 
     setElement(el);
     if (!el) return;
     const { clientWidth, clientHeight } = getElementStore(el).getSnapshot();
-    setDimensions({ clientWidth, clientHeight });
+    requested.current = { clientWidth, clientHeight };
+    setDimensions(requested.current);
   });
 
   useEffect(() => {
     if (!element) return;
     const store = getElementStore(element);
 
-    // Equality-gated functional update: the store notifies on every scroll pixel, so an
-    // unconditional set would re-render the consumer per tick — bail on unchanged size.
+    // Gated before setState: React queues every bailed-out update on a fiber that does not re-render, so a scroll tick must not call it.
     const checkForResize = () => {
-      const snap = store.getSnapshot();
-      setDimensions((prev) =>
-        prev.clientWidth === snap.clientWidth && prev.clientHeight === snap.clientHeight
-          ? prev
-          : { clientWidth: snap.clientWidth, clientHeight: snap.clientHeight },
-      );
+      const { clientWidth, clientHeight } = store.getSnapshot();
+      if (clientWidth === requested.current.clientWidth && clientHeight === requested.current.clientHeight) return;
+      requested.current = { clientWidth, clientHeight };
+      setDimensions(requested.current);
     };
 
     checkForResize();

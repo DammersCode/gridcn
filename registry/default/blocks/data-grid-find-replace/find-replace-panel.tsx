@@ -72,7 +72,8 @@ type Position = { top: number; end: number; rtl: boolean };
 type HitJump = { api: DataGridApi<unknown>; scrollToCell: ReturnType<typeof useDataGridScrollToCellAt>; setCursor: (index: number) => void; setCursorHit: (hit: { rowId: string; columnId: string } | null) => void };
 
 /** Docks the panel to the grid's top end corner and follows resize, scroll and the grid's `dir`; returns the cleanup. */
-function trackPosition(instanceId: string, setPosition: Dispatch<SetStateAction<Position>>): () => void {
+export function trackPosition(instanceId: string, setPosition: Dispatch<SetStateAction<Position>>): () => void {
+  let placed: Position | null = null;
   const place = () => {
     const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
     if (!grid) return;
@@ -80,7 +81,9 @@ function trackPosition(instanceId: string, setPosition: Dispatch<SetStateAction<
     const top = Math.max(8, rect.top + 8);
     const rtl = getComputedStyle(grid).direction === "rtl";
     const end = Math.max(8, (rtl ? rect.left : window.innerWidth - rect.right) + 24);
-    setPosition((current) => (current.top === top && current.end === end && current.rtl === rtl ? current : { top, end, rtl }));
+    if (placed && placed.top === top && placed.end === end && placed.rtl === rtl) return;
+    placed = { top, end, rtl };
+    setPosition(placed);
   };
   place();
   window.addEventListener("resize", place);

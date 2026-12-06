@@ -1,5 +1,5 @@
 import type { GridAction, Keymap } from "../types";
-import { warnDev } from "../is-dev";
+import { warnDevOnce } from "../is-dev";
 import { bindingSignature, isDefaultBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -115,8 +115,6 @@ export function validateKeyBinding(binding: string): string[] {
   return issues;
 }
 
-const warnedBindings = new Set<string>();
-
 /**
  * Warns in development for every invalid binding, once per unique `action:binding` — a typo
  * never matches at runtime, so it must not pass silently (the type's `(string & {})` escape
@@ -128,10 +126,7 @@ export function validateKeymap(keymap: Keymap): void {
     for (const binding of bindings ?? []) {
       const issues = validateKeyBinding(binding);
       if (!issues.length) continue;
-      const dedupe = `${action}:${binding}`;
-      if (warnedBindings.has(dedupe)) continue;
-      warnedBindings.add(dedupe);
-      warnDev(`keymap binding "${binding}" for action "${action}": ${issues.join("; ")}`);
+      warnDevOnce(`keymap binding "${binding}" for action "${action}": ${issues.join("; ")}`);
     }
   }
 }
@@ -168,8 +163,6 @@ export function sharedKeymapBindings(keymap: Keymap, isMac: boolean = isMacPlatf
     .map((e) => ({ binding: e.binding, actions: e.actions, consumerInvolved: e.consumerInvolved }));
 }
 
-const warnedSharedBindings = new Set<string>();
-
 /**
  * Warns in development for every combo shared across two or more distinct actions that involves
  * at least one non-default binding, once per unique combo and action set. Shares between default
@@ -179,10 +172,7 @@ export function validateSharedBindings(keymap: Keymap, isMac: boolean = isMacPla
   if (process.env.NODE_ENV === "production") return;
   for (const shared of sharedKeymapBindings(keymap, isMac)) {
     if (!shared.consumerInvolved) continue;
-    const dedupe = `${shared.binding}:${[...shared.actions].sort().join(",")}`;
-    if (warnedSharedBindings.has(dedupe)) continue;
-    warnedSharedBindings.add(dedupe);
-    warnDev(
+    warnDevOnce(
       `keymap binding "${shared.binding}" is bound to multiple actions (${shared.actions.join(", ")}); the most specific binding wins; on a tie a keymap binding beats a default. Assign distinct combos to keep every action reachable.`,
     );
   }

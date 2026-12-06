@@ -129,16 +129,8 @@ function roundDecimalText(text: Intl.StringNumericLiteral, decimals: number): st
 
 const NEGATIVE_ZERO = /^-0(?:\.0+)?$/;
 
-const exactFormatters = new Map<number, Intl.NumberFormat | null>();
-
-function exactFormatter(decimals: number): Intl.NumberFormat | null {
-  let formatter = exactFormatters.get(decimals);
-  if (formatter === undefined) {
-    formatter = cachedNumberFormatter(`exact|${decimals}`, () => new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: decimals, roundingMode: "halfCeil", signDisplay: "negative" }));
-    exactFormatters.set(decimals, formatter);
-  }
-  return formatter;
-}
+const exactFormatter = (decimals: number): Intl.NumberFormat | null =>
+  cachedNumberFormatter(`exact|${decimals}`, () => new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: decimals, roundingMode: "halfCeil", signDisplay: "negative" }));
 
 const MAX_AFFIXED_TEXT = 64;
 
