@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement } from "./scroll-origin.test-helper";
+import { CommitProbe } from "./commit-count.test-helper";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
 
@@ -56,10 +57,11 @@ describe("render counts of detail rows", () => {
   it("re-renders only the toggled row; scroll and selection never call renderDetail again; a new renderDetail re-renders only the panels", async () => {
     const tracker = trackRenders();
     const calls: string[] = [];
-    const renderDetail = ({ rowId }: { rowId: string }) => {
-      calls.push(rowId);
-      return <span>Detail {rowId}</span>;
-    };
+    const renderDetail = ({ rowId }: { rowId: string }) => (
+      <CommitProbe onCommit={() => calls.push(rowId)}>
+        <span>Detail {rowId}</span>
+      </CommitProbe>
+    );
     const apiRef = { current: null as DataGridApi<Row> | null };
     const screen = await render(<Grid apiRef={apiRef} renderDetail={renderDetail} />);
     await mounted();

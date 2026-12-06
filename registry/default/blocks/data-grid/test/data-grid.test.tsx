@@ -1254,20 +1254,15 @@ describe("DataGridCell memo prop-stability audit", () => {
   // Each sub-test flips exactly one DataGridCell input in isolation via the real engine and checks
   // renderCell fire count, so the memo comparator can't silently go stale on any one prop.
   async function renderCountingGrid(rowCount: number) {
-    let renderCount = 0;
     const perRowCounts: number[] = Array<number>(rowCount).fill(0);
     const probeColumns: readonly ColumnDef<Row, unknown>[] = [
       {
         id: "name",
         header: "Name",
         accessorKey: "name",
-        renderCell: ({ value, viewRowIndex }) => {
-          const onCommit = () => {
-            renderCount++;
-            perRowCounts[viewRowIndex] = (perRowCounts[viewRowIndex] ?? 0) + 1;
-          };
-          return <CommitProbe onCommit={onCommit}>{String(value)}</CommitProbe>;
-        },
+        renderCell: ({ value, viewRowIndex }) => (
+          <CommitProbe onCommit={() => (perRowCounts[viewRowIndex] = (perRowCounts[viewRowIndex] ?? 0) + 1)}>{String(value)}</CommitProbe>
+        ),
       },
       { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
     ];
@@ -1277,7 +1272,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     // jsdom). Flush them explicitly before returning, so callers get a stable baseline count instead
     // of that settling getting misattributed to whatever interaction they fire first.
     await act(async () => {});
-    return { ...utils, getRenderCount: () => renderCount, getPerRowCounts: () => [...perRowCounts] };
+    return { ...utils, getRenderCount: () => perRowCounts.reduce((sum, n) => sum + n, 0), getPerRowCounts: () => [...perRowCounts] };
   }
 
   it("row: selection moves re-render only the cells whose OWN active state actually flips, never an untouched row's cells", async () => {
@@ -1485,10 +1480,8 @@ describe("selection membership flips re-render only the affected cells (2026-09-
       header: `C${col}`,
       accessorKey: "name",
       renderCell: ({ value, viewRowIndex }: { value: unknown; viewRowIndex: number }) => {
-        const onCommit = () => {
-          cellCounts[viewRowIndex * colCount + col] = (cellCounts[viewRowIndex * colCount + col] ?? 0) + 1;
-        };
-        return <CommitProbe onCommit={onCommit}>{String(value)}</CommitProbe>;
+        const k = viewRowIndex * colCount + col;
+        return <CommitProbe onCommit={() => (cellCounts[k] = (cellCounts[k] ?? 0) + 1)}>{String(value)}</CommitProbe>;
       },
     }));
     const rowClassName = vi.fn(() => undefined);
