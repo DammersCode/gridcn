@@ -34,8 +34,9 @@ type Keys = { lo: Uint32Array; hi: Uint32Array | null; bytes: number };
  * Number keys: the IEEE-754 bits, flipped so unsigned integer order equals numeric order. Descending
  * inverts every bit. An empty cell takes the all-ones key, which no finite number maps to, so it sorts
  * last in both directions. Returns `null` for a value the plain comparator would not order by `a - b`.
+ * With `nanOrdersByText`, a NaN keys as the text "NaN" orders against numbers: after every number, first when descending.
  */
-function numberKeys(indices: readonly number[], read: (row: number) => unknown, descending: boolean): Keys | null {
+function numberKeys(indices: readonly number[], read: (row: number) => unknown, descending: boolean, nanOrdersByText: boolean): Keys | null {
   const count = indices.length;
   const lo = new Uint32Array(count);
   const hi = new Uint32Array(count);
@@ -46,6 +47,11 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
     if (value === EMPTY_SORT_VALUE) {
       lo[position] = 0xffffffff;
       hi[position] = 0xffffffff;
+      continue;
+    }
+    if (typeof value === "number" && value !== value && nanOrdersByText) {
+      lo[position] = descending ? 0 : 0xfffffffe;
+      hi[position] = descending ? 0 : 0xffffffff;
       continue;
     }
     if (typeof value !== "number" || value > NUMBER_LIMIT || value < -NUMBER_LIMIT || value !== value) return null;
@@ -222,7 +228,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
   const descending = sort.direction === "desc";
   const reader = accessor.sortKeys?.(sort.columnId);
   if (reader?.kind === "untyped") {
-    const numbers = numberKeys(indices, reader.read, descending);
+    const numbers = numberKeys(indices, reader.read, descending, false);
     if (numbers) return numbers;
     // Numbers mixed with text need the two-tier comparator; text alone keys exactly by its collation.
     if (indices.some((row) => isSortNumber(reader.read(row)))) return null;
@@ -237,7 +243,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
     );
   }
   if (reader) {
-    if (reader.kind === "number") return numberKeys(indices, reader.read, descending);
+    if (reader.kind === "number") return numberKeys(indices, reader.read, descending, true);
     const order = reader.kind === "ranked" ? reader.compare : sortCollator();
     return textKeys(
       indices.length,

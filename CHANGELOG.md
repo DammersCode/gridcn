@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Made the sort of a number column that holds NaN about 10 times faster, for example 573 ms down to 59 ms for 1 million rows. The order is the same as before: NaN sorts after the numbers, first when descending, and the empty cells stay last.
 - Made the first `updateCells` tick after a data change faster on large grids. The grid builds its map of row ids 131,072 rows per tick instead of all at once. At 1 million rows in Chromium, the map work of the first tick fell from about 60 ms to about 20 ms. The rows each patch writes do not change.
 - Made `insertRows` and `duplicateRows` of 1,000 rows faster at 1 million rows, for example a duplicate from 177 ms down to 27 ms and an insert from 83 ms down to 34 ms, from the call to the paint. The grid no longer builds a map of every row id for them or for the `deleteRows` that follows. The rows and their order do not change.
 - Made pinned totals of `aggregateRow` and `useDataGridAggregate` faster under a live feed. The grid reads again only the rows that a write replaced. A feed of 500 rows per frame ran at 60 frames per second instead of 40 at 100,000 rows, and at 39 instead of 6 at 1,000,000 rows. The totals do not change, to the last digit. A reducer function or an `accessorFn` column still reads every row.
