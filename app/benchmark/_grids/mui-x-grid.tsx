@@ -1,13 +1,15 @@
 "use client";
 
 import { DataGrid, type GridApi, type GridColDef } from "@mui/x-data-grid";
-import { useState, type ReactNode, type RefObject } from "react";
+import { useImperativeHandle, useState, type Dispatch, type ReactNode, type Ref, type RefObject, type SetStateAction } from "react";
 import { formatScore, isoToLocalDate, DATE_LOCALE, DATE_DISPLAY_FORMAT, type BenchmarkRow } from "../_lib/dataset";
 
 type Props = {
   rows: BenchmarkRow[];
   roles: string[];
   apiRef?: RefObject<GridApi | null> | undefined;
+  /** MUI X refuses `updateRows` while the `rows` prop is set, so edits go through the rows state. */
+  setRowsRef?: Ref<Dispatch<SetStateAction<BenchmarkRow[]>>> | undefined;
 };
 
 const dateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, DATE_DISPLAY_FORMAT);
@@ -42,8 +44,9 @@ function makeColumns(roles: string[]): GridColDef<BenchmarkRow>[] {
   ];
 }
 
-export default function MuiGridInner({ rows: initialRows, roles, apiRef }: Props): ReactNode {
+export default function MuiGridInner({ rows: initialRows, roles, apiRef, setRowsRef }: Props): ReactNode {
   const [rows, setRows] = useState(initialRows);
+  useImperativeHandle(setRowsRef, () => setRows, []);
 
   return (
     <div className="h-full w-full" data-benchmark-grid-root>

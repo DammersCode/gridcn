@@ -21,7 +21,8 @@ const TONE_CLASS: Record<FpsTone, string> = {
 
 function Change({ value }: { value: number | null }): ReactNode {
   if (value === null) return <span className="text-muted-foreground">-</span>;
-  return <span className={value < -5 ? "text-destructive" : undefined}>{`${value > 0 ? "+" : ""}${value.toFixed(0)}%`}</span>;
+  const rounded = Math.round(value) || 0;
+  return <span className={rounded < -5 ? "text-destructive" : undefined}>{`${rounded > 0 ? "+" : ""}${rounded}%`}</span>;
 }
 
 function rerun(entry: ResultEntry): void {

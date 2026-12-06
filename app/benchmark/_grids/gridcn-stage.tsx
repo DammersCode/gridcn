@@ -121,7 +121,7 @@ export default function GridcnStage({ kind, rows, onDriver }: GridcnStageProps):
 
   useEffect(() => {
     const controller = new AbortController();
-    void waitForScrollElement(() => containerRef.current?.querySelector<HTMLElement>('[role="grid"]') ?? null, controller.signal).then((scrollEl) => {
+    void waitForScrollElement(() => containerRef.current?.querySelector<HTMLElement>('[role="grid"], [role="treegrid"]') ?? null, controller.signal).then((scrollEl) => {
       const api = apiRef.current;
       if (scrollEl && api) onDriver(buildDriver(api, scrollEl));
     });
