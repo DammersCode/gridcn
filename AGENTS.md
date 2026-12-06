@@ -50,6 +50,22 @@ Examples:
 - Before: `// Memoized like the overlay node.` → After: (delete)
 - Before: `// Quick-search never narrows viewIndex (PLAN §3, perf spec 6).` → After: `// Quick-search highlights and navigates; it never filters.`
 
+## Tests: what a feature must prove
+
+A feature or fix ships the tests that prove its contract, and no more. A test earns its place only if it fails when the behavior breaks.
+
+- Prove each test can fail: break the code once, see it red, restore it. Delete tests that cannot fail, restate the implementation, assert only on mocks, or snapshot a large dump.
+- Expected values come from a literal, a worked example or the spec, never from the code under test. A test that recomputes the answer the way the code does proves nothing.
+- Write the test first, one behavior at a time: red, then the least code that turns it green. Do not write tests for cases that cannot happen or for future features. Do not chase coverage; a hard-to-reach line is not a reason for a test.
+- Test what a user or caller observes (value, DOM, event, request), not private structure. One test per behavior. Use a table for variants; do not add a test per prop combination.
+- Re-renders: a feature in the render path (cell, row, header, store subscription, context) has a render-count or commit-count test for its main interaction (`render-counter`, `commit-count`, `paint-parity` helpers in `registry/default/blocks/data-grid/test/`). Assert the count does not grow with row count: hover, resize, select or edit must not re-render unrelated rows.
+- Scale: code that walks rows (sort, filter, group, tree, undo, search, paste) has one load-proof perf test. Compare against a same-run reference (fastest of N runs, or 100k versus 1k rows). Never use absolute milliseconds. See `perf-budget.test-helper.ts`, `history-perf.test.ts`.
+- Writes (edit, paste, fill, undo, import, export): one property or round-trip test (`fast-check`) for the invariant, such as undo restores the data.
+- Cleanup: a feature that adds a timer, listener, observer or cache has a test that a mount and unmount loop leaves none behind, and the cache has a size cap.
+- Tests render under StrictMode (`STRICT_MODE=0` turns it off for a one-off check). An effect is idempotent and a request starts once.
+- Pick the cheapest level: pure logic in a unit test; gestures, layout and scroll in a browser test. Keep browser tests few and one file at a time.
+- Say in the commit or the PR which re-render, scale and integrity tests the change added, or why none applies, and show the command you ran and its result instead of writing "tests pass".
+
 ## Docs (content/docs/**)
 
 Write docs prose with the `simple-english` skill (`.agents/skills/simple-english`): short sentences, conditions before commands, one term per concept, no hedges. Run its self-check before delivering.
