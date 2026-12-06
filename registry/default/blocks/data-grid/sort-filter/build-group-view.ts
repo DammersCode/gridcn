@@ -40,22 +40,61 @@ const rawSource = (accessor: CellAccessor): Source => {
   return (columnId) => (getValue ? (rowIndex) => getValue(rowIndex, columnId) : (rowIndex) => accessor.getText(rowIndex, columnId));
 };
 
-/** A source that gets each column of `rows` through the accessor once, then answers from a dense array. */
-function denseSource(accessor: CellAccessor, rows: readonly number[]): Source {
+/** Each row's group key text at one column as a small id: `texts[ids[row]]`. */
+type KeyIds = { ids: Int32Array; texts: string[] };
+
+/** The columns of a build: `source` reads a value, `keyIdsOf` gives every row's group key id. */
+type DenseColumns = { source: Source; keyIdsOf: (columnId: string) => KeyIds };
+
+/** Gets each column of `rows` through the accessor once, in data order, then answers from dense arrays. */
+function denseColumns(accessor: CellAccessor, rows: readonly number[]): DenseColumns {
   const raw = rawSource(accessor);
   let size = 0;
   for (const row of rows) if (row >= size) size = row + 1;
-  const readers = new Map<string, (rowIndex: number) => unknown>();
-  return (columnId) => {
-    let reader = readers.get(columnId);
-    if (!reader) {
+  const member = new Uint8Array(size);
+  for (const row of rows) member[row] = 1;
+  const valuesByColumn = new Map<string, unknown[]>();
+  const valuesOf = (columnId: string): unknown[] => {
+    let values = valuesByColumn.get(columnId);
+    if (!values) {
       const get = raw(columnId);
-      const values = new Array<unknown>(size);
-      for (const row of rows) values[row] = get(row);
-      reader = (rowIndex) => values[rowIndex];
-      readers.set(columnId, reader);
+      values = new Array<unknown>(size).fill(undefined);
+      // data order, not leaf order: rows sit in memory in data order, so the reads stay cache friendly at 1M rows
+      for (let row = 0; row < size; row++) if (member[row] === 1) values[row] = get(row);
+      valuesByColumn.set(columnId, values);
     }
-    return reader;
+    return values;
+  };
+  const keyIdsByColumn = new Map<string, KeyIds>();
+  return {
+    source: (columnId) => {
+      const values = valuesOf(columnId);
+      return (rowIndex) => values[rowIndex];
+    },
+    keyIdsOf: (columnId) => {
+      let keyIds = keyIdsByColumn.get(columnId);
+      if (!keyIds) {
+        const values = valuesOf(columnId);
+        const ids = new Int32Array(size);
+        const texts: string[] = [];
+        const idOfText = new Map<string, number>();
+        for (let row = 0; row < size; row++) {
+          if (member[row] !== 1) continue;
+          const key = groupKeyOf(values[row]);
+          const text = typeof key === "string" ? key : groupKeyText(key);
+          let id = idOfText.get(text);
+          if (id === undefined) {
+            id = texts.length;
+            idOfText.set(text, id);
+            texts.push(text);
+          }
+          ids[row] = id;
+        }
+        keyIds = { ids, texts };
+        keyIdsByColumn.set(columnId, keyIds);
+      }
+      return keyIds;
+    },
   };
 }
 
@@ -88,21 +127,23 @@ function orderedGroups(groups: Map<string, { key: GroupKey; rows: number[] }>, c
   return empty ? [...ordered, empty] : ordered;
 }
 
-function bucketLevel(rows: readonly number[], level: number, path: readonly GroupPathSegment[], input: GroupBuildInput, source: Source): GroupBucket[] {
+function bucketLevel(rows: readonly number[], level: number, path: readonly GroupPathSegment[], input: GroupBuildInput, columns: DenseColumns): GroupBucket[] {
   const columnId = at(input.groupBy, level);
-  const value = source(columnId);
-  const groups = new Map<string, { key: GroupKey; rows: number[] }>();
+  const value = columns.source(columnId);
+  const { ids, texts } = columns.keyIdsOf(columnId);
+  const byId = new Map<number, { key: GroupKey; rows: number[] }>();
   for (const row of rows) {
-    const key = groupKeyOf(value(row));
-    const text = typeof key === "string" ? key : groupKeyText(key);
-    const group = groups.get(text);
+    const id = ids[row] ?? 0;
+    const group = byId.get(id);
     if (group) group.rows.push(row);
-    else groups.set(text, { key, rows: [row] });
+    // the first row in leaf order gives the key, so 1 and "1" in one group keep the key they had
+    else byId.set(id, { key: groupKeyOf(value(row)), rows: [row] });
   }
+  const groups = new Map(Array.from(byId, ([id, group]) => [texts[id] ?? "", group] as const));
   const innermost = level === input.groupBy.length - 1;
   return orderedGroups(groups, columnId, input).map(({ key, rows: members }) => {
     const here = [...path, { columnId, key }];
-    const children = innermost ? null : bucketLevel(members, level + 1, here, input, source);
+    const children = innermost ? null : bucketLevel(members, level + 1, here, input, columns);
     const node: GroupNode = {
       id: groupIdOf(here),
       depth: level,
@@ -111,7 +152,7 @@ function bucketLevel(rows: readonly number[], level: number, path: readonly Grou
       label: key === null ? "" : (input.labelOf?.(columnId, key, at(members, 0)) ?? groupKeyText(key)),
       count: members.length,
       childCount: children ? children.length : members.length,
-      aggregates: aggregatesOf(members, input, source),
+      aggregates: aggregatesOf(members, input, columns.source),
     };
     const bucket: GroupBucket = { node, parent: null, groups: children, leaves: innermost ? members : null };
     if (children) for (const child of children) child.parent = bucket;
@@ -122,7 +163,7 @@ function bucketLevel(rows: readonly number[], level: number, path: readonly Grou
 /** Buckets `input.leaves` by `input.groupBy`, level by level, keeping each group's rows in leaf order. `null` when a leaf is an unloaded row. */
 export function buildGroupTree(input: GroupBuildInput): GroupTree | null {
   if (input.rowAt) for (const row of input.leaves) if (input.rowAt(row) === undefined) return null;
-  return { roots: bucketLevel(input.leaves, 0, [], input, denseSource(input.accessor, input.leaves)), leafCount: input.leaves.length };
+  return { roots: bucketLevel(input.leaves, 0, [], input, denseColumns(input.accessor, input.leaves)), leafCount: input.leaves.length };
 }
 
 /** Lays the tree out as view entries: a group entry (below 0) per group, and its rows only while it is open. */

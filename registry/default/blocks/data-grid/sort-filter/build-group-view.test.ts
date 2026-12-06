@@ -78,6 +78,15 @@ describe("buildGroupView", () => {
     expect(keys.join("")).toMatch(/^(aaAA|AAaa)$/);
   });
 
+  it("keys a group by its first row in leaf order when a number and its text share the group", () => {
+    const mixed = [{ id: "a", region: "1", qty: 1 }, { id: "b", region: 1 as unknown as string, qty: 2 }];
+    const accessor = { getText: (i: number) => String(mixed[i]!.region), getValue: (i: number) => mixed[i]!.region };
+    for (const leaves of [[0, 1], [1, 0]]) {
+      const view = buildGroupView({ leaves, accessor, groupBy: ["region"] }, expandedTest(COLLAPSED))!;
+      expect(view.layout.rows.map((r) => [r.key, r.count])).toEqual([[mixed[leaves[0]!]!.region, 2]]);
+    }
+  });
+
   it("gives up when a leaf is an unloaded row", () => {
     const data = [rows[0], undefined, rows[2]] as unknown as Row[];
     expect(buildGroupView(input({ data, leaves: [0, 1, 2] }), expandedTest(COLLAPSED))).toBeNull();

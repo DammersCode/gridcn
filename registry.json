@@ -758,6 +758,11 @@
                "target": "components/data-grid/sort-filter/builtin-sort-keys.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/sort-filter/collator-presort.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/sort-filter/collator-presort.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/sort-filter/keyed-sort.ts",
                "type": "registry:component",
                "target": "components/data-grid/sort-filter/keyed-sort.ts"

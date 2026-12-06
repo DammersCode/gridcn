@@ -1,7 +1,8 @@
 import type { SortSpec } from "../types";
 import type { CellAccessor } from "./build-view-index";
+import { presortForCollator } from "./collator-presort";
 import { sortCollator } from "./sort-collator";
-import { at, getOrThrow } from "../lib/typed";
+import { at } from "../lib/typed";
 
 /** Below this many rows the comparator-chain sort wins on setup cost, so the keyed sort stays out. */
 export const KEYED_SORT_MIN_ROWS = 256;
@@ -71,14 +72,15 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
  * Text keys: the dense rank of each row's string under `compare`, so equal strings (and strings the
  * comparator calls equal) share a key. Only the distinct strings are sorted. `readText` returns `null`
  * for an empty cell, which takes the largest key in both directions; it returns `undefined` for a value
- * the keyed sort cannot rank.
+ * the keyed sort cannot rank. `sortOrder` is a compare, or a collator, whose order is presorted and then checked.
  */
 function textKeys(
   count: number,
   readText: (position: number) => string | null | undefined,
-  compare: (a: string, b: string) => number,
+  sortOrder: Intl.Collator | ((a: string, b: string) => number),
   descending: boolean,
 ): Keys | null {
+  const compare = typeof sortOrder === "function" ? sortOrder : sortOrder.compare;
   const ids = new Uint32Array(count);
   const idOf = new Map<string, number>();
   const distinct: string[] = [];
@@ -98,14 +100,33 @@ function textKeys(
     }
     ids[position] = id;
   }
-  const ordered = distinct.sort(compare);
+  const byText = (a: number, b: number): number => compare(distinct[a] ?? "", distinct[b] ?? "");
   const rankOfId = new Uint32Array(distinct.length);
-  let rank = 0;
-  for (let i = 0; i < ordered.length; i++) {
-    if (i > 0 && compare(at(ordered, i - 1), at(ordered, i)) !== 0) rank++;
-    rankOfId[getOrThrow(idOf, at(ordered, i))] = rank;
+  /** Dense ranks along `order` (distinct ids), or -1 at the first pair out of order. */
+  const assignRanks = (order: ArrayLike<number>): number => {
+    let rank = 0;
+    for (let i = 0; i < order.length; i++) {
+      const id = order[i] ?? 0;
+      if (i > 0) {
+        const step = byText(order[i - 1] ?? 0, id);
+        if (step > 0) return -1;
+        if (step !== 0) rank++;
+      }
+      rankOfId[id] = rank;
+    }
+    return rank;
+  };
+  // Sorted input passes the first check; the presort spares most collator calls, and the check keeps it exact.
+  let order: Uint32Array = Uint32Array.from(distinct, (_, id) => id);
+  let rank = assignRanks(order);
+  const presorted = rank < 0 && typeof sortOrder !== "function" ? presortForCollator(distinct, sortOrder) : null;
+  if (presorted) {
+    order = presorted;
+    rank = assignRanks(order);
   }
-  const emptyKey = ordered.length === 0 ? 0 : rank + 1;
+  // a plain array: its sort finds the runs of sorted and reversed input, a typed array sort does not
+  if (rank < 0) rank = assignRanks(Array.from(order).sort(byText));
+  const emptyKey = distinct.length === 0 ? 0 : rank + 1;
   const lo = ids;
   for (let position = 0; position < count; position++) {
     const id = ids[position] ?? 0;
@@ -211,13 +232,13 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
         const text = accessor.getText(indices[position] ?? 0, sort.columnId);
         return text === "" ? null : text;
       },
-      sortCollator().compare,
+      sortCollator(),
       descending,
     );
   }
   if (reader) {
     if (reader.kind === "number") return numberKeys(indices, reader.read, descending);
-    const compare = reader.kind === "ranked" ? reader.compare : sortCollator().compare;
+    const order = reader.kind === "ranked" ? reader.compare : sortCollator();
     return textKeys(
       indices.length,
       (position) => {
@@ -225,7 +246,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
         if (value === EMPTY_SORT_VALUE) return null;
         return typeof value === "string" ? value : undefined;
       },
-      compare,
+      order,
       descending,
     );
   }
@@ -236,7 +257,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
       const text = accessor.getText(indices[position] ?? 0, sort.columnId);
       return text === "" ? null : text;
     },
-    sortCollator().compare,
+    sortCollator(),
     descending,
   );
 }
