@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Changed the plain grid chunk to about 160 kB gzipped, more than in 2.1.0: the typed guards that replaced casts, the split of the 300-line functions, and the shared `write-refusal` module (one check for a read-only grid and a server hold) add code to it.
 - Made the sort of a number column that holds NaN about 10 times faster, for example 545 ms down to 56 ms for 1 million rows. The order is the same as before: NaN sorts after the numbers, first when descending, and the empty cells stay last.
 - Made a client sort of a text column faster when the rows arrive in descending order, for example 525 ms down to 420 ms for 1 million names: the grid checks the reversed list before it presorts.
 - Made the first `updateCells` tick after a data change faster on large grids. The grid builds its map of row ids 131,072 rows per tick instead of all at once. At 1 million rows in Chromium, the map work of the first tick fell from about 60 ms to about 20 ms. The rows each patch writes do not change.
