@@ -9,12 +9,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
-<<<<<<< HEAD
 - Fixed a refused save and the history `rollback` that reverted a cell a later edit had written again with the same value: the later edit was lost. A cell reverts only when no newer saved or recorded edit wrote it. After a history `rollback`, an undo of a later edit skips the rolled-back value. Added `rollbackPart` to `createHistory`, which returns the part of a change that a rollback reverts.
-=======
 - Made a client sort of a text column with many distinct values about 3 times faster, for example 1.2 s down to 0.4 s for 1 million names. The grid keys the texts once and checks the key order with the collator, so the sort order does not change.
 - Made the client group build about 2 times faster at 1 million rows, for example 1.1 s down to 0.6 s for two group levels and three aggregates. It reads the group keys in data order, which keeps memory reads close together.
->>>>>>> fix-scale
 - Changed `fieldOf` of `data-grid-sdk-shared` to take any property key, also a symbol, so a symbol marker on an object reads without a cast.
 - Exported the named types that the signatures of `data-grid-sdk` and `DataGridStoreState` reach, so add-on code can import each one by name. This adds the store state parts such as `GroupStoreState`, `TreeFeature`, `DetailFeature`, and `DataWriteContext`, the tree and detail feature types, and the input and result types of SDK helpers such as `GroupBuildInput` and `ViewShape`. The column group node is exported as `ColumnGroupNode`, because `GroupNode` names the row group node. `data-grid-server-query-sdk` adds `BuiltInOperatorName`, `PivotKey`, and `ResolvedQueryLimits`. The SDK pages list each type.
 - Exported the named types that a public signature reaches from the barrel of its block, so you can import each one by name. This adds the address, selection, data change, plugin menu, Standard Schema, prop group, and column key types listed on the exported types page.
