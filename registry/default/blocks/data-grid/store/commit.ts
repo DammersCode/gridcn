@@ -285,7 +285,7 @@ export function resolveEditTarget(
 export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
   if (gestureRefusal(s)) return null;
   const target = resolveEditTarget(s, coord);
-  return target && !isColumnReadOnly(target.column, target.row, s) ? target : null;
+  return target && !columnRefusal(s, target.column, target.row, "edit") ? target : null;
 }
 
 /**

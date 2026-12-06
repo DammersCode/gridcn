@@ -1,6 +1,6 @@
-import type { AnyColumnDef, DataChange } from "../types";
+import type { DataChange } from "../types";
 import { isColumnReadOnly } from "./compute";
-import type { DataGridStoreState } from "./types";
+import type { AnyColumnDef, DataGridStoreState } from "./types";
 
 /** Why a write is refused: the grid is `readOnly`, or the server hook holds the rows of the previous spec. */
 export type WriteRefusal = "readOnly" | "server-held";
