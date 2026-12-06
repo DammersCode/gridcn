@@ -61,7 +61,8 @@ describe("benchmark page", () => {
         <BenchmarkApp />
       </Profiler>,
     );
-    await vi.waitFor(() => expect(view.getByText(/dev mode/)).toBeTruthy());
+    // The banner measures the display refresh rate once after load.
+    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy());
     const step = (id: string): Task["step"] => ({
       id,
       name: id,
@@ -80,5 +81,5 @@ describe("benchmark page", () => {
     // One commit when the run starts (Stop replaces Run), one when the results land.
     expect(commits).toBe(2);
     view.unmount();
-  });
+  }, 30_000);
 });

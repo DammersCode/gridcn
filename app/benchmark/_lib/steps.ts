@@ -26,7 +26,7 @@ export const KINDS: readonly KindInfo[] = [
 /** Frames each step waits after the reset, so the reset and the toast animation end before sampling. */
 export const SETTLE_FRAMES = 30;
 
-/** Unmeasured scroll after a grid mounts, so cold code and first layouts do not land in the first measured step. */
+/** Unmeasured scroll, sort, filter, and search after a grid mounts, so cold code does not land in the first measured step. */
 export async function warmUp({ driver, signal }: Pick<StepCtx, "driver" | "signal">): Promise<void> {
   await animate(signal, 600, () => {
     driver.scrollEl.scrollTop += 300;
@@ -34,6 +34,21 @@ export async function warmUp({ driver, signal }: Pick<StepCtx, "driver" | "signa
   await animate(signal, 300, () => {
     driver.scrollEl.scrollLeft += 100;
   });
+  const touches: (() => void)[] = [
+    () => driver.sort?.([{ columnId: "name", direction: "asc" }]),
+    () => driver.sort?.([{ columnId: "score", direction: "desc" }]),
+    () => driver.sort?.([]),
+    () => driver.filter?.([{ columnId: "name", operator: "contains", value: "o" }]),
+    () => driver.filter?.([]),
+    () => driver.search?.("o"),
+    () => driver.search?.(""),
+  ];
+  for (const touch of touches) {
+    if (signal.aborted) return;
+    touch();
+    await pause(signal, 3);
+  }
+  driver.reset();
 }
 
 export const ROW_COUNTS = [10_000, 100_000, 500_000, 1_000_000] as const;

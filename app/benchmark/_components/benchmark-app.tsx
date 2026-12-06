@@ -134,7 +134,7 @@ export function BenchmarkApp(): ReactNode {
         <summary className="cursor-pointer font-medium">What the numbers mean</summary>
         <ul className="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
           <li>Each step resets the grid, waits {SETTLE_FRAMES} frames, and then samples every frame gap with requestAnimationFrame. Every grid uses the same sampler.</li>
-          <li>After a grid mounts, an unmeasured warm-up scroll runs first, so the first step does not pay for cold code.</li>
+          <li>After a grid mounts, an unmeasured warm-up scrolls, sorts, filters, and searches once, so the first step does not pay for cold code.</li>
           <li>FPS is the frames per second over the step. The slowest frame is the longest frame gap. P99 frame: 99 percent of the frames were at least this fast.</li>
           <li>A jank is a frame over 50 ms. Update is the slowest time from a call, such as a sort, to its paint.</li>
           <li>The progress toast changes between steps only, so it adds no work to a sampled step.</li>
