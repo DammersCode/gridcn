@@ -52,7 +52,6 @@ const pendingRules = {
   "react/incompatible-library": "off",
   "react/display-name": "off",
   "jsx-a11y/anchor-is-valid": "off",
-  "import/namespace": "off",
   "no-new-wrappers": "off",
   "react-hooks/exhaustive-deps": "off",
 } as const;
