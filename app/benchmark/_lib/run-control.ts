@@ -2,8 +2,8 @@
 
 import { toast } from "sonner";
 import { benchStore, commitResults, mountStage } from "./bench-store";
-import { GRID_LABELS } from "./driver";
-import { formatMs, totalsOf } from "./frame-stats";
+import { formatMs, totalsOf, type StepMetrics } from "./frame-stats";
+import { nextFrame, pause } from "./sampler";
 import { runTasks, type Progress, type ResultEntry, type Task } from "./runner";
 import { KINDS } from "./steps";
 
@@ -16,12 +16,19 @@ export function stopRun(): void {
   controller?.abort();
 }
 
-function progressText(progress: Progress): { title: string; description: string } {
+function metricsText(metrics: StepMetrics): string {
+  return `${metrics.fps.toFixed(0)} fps, ${formatMs(metrics.maxFrameMs)} slowest frame`;
+}
+
+/** The running step's metrics once the sampler reported them, else the last finished step's. */
+function progressText(progress: Progress, live: StepMetrics | null): { title: string; description: string } {
   const { task, index, total, last } = progress;
   const kind = KINDS.find((info) => info.id === task.kind)?.label ?? task.kind;
-  const where = `${GRID_LABELS[task.grid]} · ${kind} · ${task.rows.toLocaleString("en-US")} rows`;
-  const lastLine = last?.outcome.status === "done" ? ` · Last: ${last.stepName}, ${last.outcome.metrics.fps.toFixed(0)} fps, ${formatMs(last.outcome.metrics.maxFrameMs)} slowest frame` : "";
-  return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${lastLine}` };
+  const where = `${kind} · ${task.rows.toLocaleString("en-US")} rows`;
+  let figures = " · Now: measuring";
+  if (live) figures = ` · Now: ${metricsText(live)}`;
+  else if (last?.outcome.status === "done") figures = ` · Last: ${last.stepName}, ${metricsText(last.outcome.metrics)}`;
+  return { title: `${task.step.name} · ${index + 1}/${total}`, description: `${where}${figures}` };
 }
 
 function showResultsTable(): void {
@@ -37,11 +44,12 @@ function summarize(results: readonly ResultEntry[], total: number, stopped: bool
     description: totals ? `${totals.fps.toFixed(0)} fps · ${formatMs(totals.maxFrameMs)} slowest frame · ${totals.janks} janks` : "No step finished.",
     duration: Number.POSITIVE_INFINITY,
     closeButton: true,
-    action: totals ? { label: "Details", onClick: showResultsTable } : undefined,
+    // Sonner merges an update into the toast, so the Stop action must be cleared.
+    action: undefined,
   });
 }
 
-/** Runs the tasks with one progress toast and a Stop action, then writes the results and offers the table. */
+/** Runs the tasks with one progress toast and a Stop action, then writes the results and scrolls to the table. */
 export async function startRun(tasks: readonly Task[]): Promise<void> {
   if (controller || tasks.length === 0) return;
   const run = new AbortController();
@@ -55,25 +63,35 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
   document.addEventListener("visibilitychange", onVisibility);
   benchStore.setState({ running: true });
   let results: ResultEntry[] = [];
+  let current: Progress | null = null;
+  const showProgress = (progress: Progress, live: StepMetrics | null) => {
+    const { title, description } = progressText(progress, live);
+    toast.loading(title, {
+      id: toastId,
+      description,
+      duration: Number.POSITIVE_INFINITY,
+      action: {
+        label: "Stop",
+        onClick: (event) => {
+          // The summary replaces this toast; a dismissed toast would ignore it.
+          event.preventDefault();
+          stopRun();
+        },
+      },
+    });
+  };
   try {
+    // The settings hide when the run starts; two frames let that layout land before the grid mounts and measures.
+    await pause(run.signal, 2);
     results = await runTasks(tasks, {
       signal: run.signal,
       mountStage: (spec) => mountStage(spec, run.signal),
       onProgress(progress) {
-        const { title, description } = progressText(progress);
-        toast.loading(title, {
-          id: toastId,
-          description,
-          duration: Number.POSITIVE_INFINITY,
-          action: {
-            label: "Stop",
-            onClick: (event) => {
-              // The summary replaces this toast; a dismissed toast would ignore it.
-              event.preventDefault();
-              stopRun();
-            },
-          },
-        });
+        current = progress;
+        showProgress(progress, null);
+      },
+      onLive(metrics) {
+        if (current) showProgress(current, metrics);
       },
     });
   } finally {
@@ -83,4 +101,8 @@ export async function startRun(tasks: readonly Task[]): Promise<void> {
     benchStore.setState({ running: false });
   }
   summarize(results, tasks.length, run.signal.aborted, toastId);
+  // Two frames let the results table render before the page scrolls to it.
+  await nextFrame();
+  await nextFrame();
+  if (results.length > 0) showResultsTable();
 }

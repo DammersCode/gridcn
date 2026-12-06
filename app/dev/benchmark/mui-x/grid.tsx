@@ -2,7 +2,7 @@
 
 import { DataGrid, type GridApi, type GridColDef } from "@mui/x-data-grid";
 import { useState, type ReactNode, type RefObject } from "react";
-import { formatScore, isoToLocalDate, DATE_LOCALE, DATE_DISPLAY_FORMAT, type BenchmarkRow } from "../_lib/dataset";
+import { formatScore, isoToLocalDate, DATE_LOCALE, DATE_DISPLAY_FORMAT, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 type Props = {
   rows: BenchmarkRow[];

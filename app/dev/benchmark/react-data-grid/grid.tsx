@@ -11,7 +11,7 @@ import {
   type RenderEditCellProps,
 } from "react-data-grid";
 import "react-data-grid/lib/styles.css";
-import { formatJoined, formatScore, ROLE_CHOICES, type BenchmarkRow } from "../_lib/dataset";
+import { formatJoined, formatScore, ROLE_CHOICES, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 /**
  * react-data-grid ships exactly one editor (`renderTextEditor`). The select/date/number editors

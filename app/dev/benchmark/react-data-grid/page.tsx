@@ -7,7 +7,7 @@ import { generateBenchmarkRows } from "@/app/benchmark/_lib/dataset";
 import { useBenchmarkRunner } from "../_lib/use-auto-runner";
 
 // Dynamic import: react-data-grid's bundle + stylesheet must never load outside this page.
-const ReactDataGridInner = dynamic(() => import("@/app/benchmark/_grids/react-data-grid-grid"), {
+const ReactDataGridInner = dynamic(() => import("./grid"), {
   ssr: false,
   loading: () => <div className="p-4 text-sm text-muted-foreground">Loading react-data-grid…</div>,
 });

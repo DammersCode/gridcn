@@ -22,8 +22,14 @@ export async function animate(signal: AbortSignal, durationMs: number, onFrame: 
 /** Runs `update`, then waits two frames: the second frame callback runs after the update painted. */
 export type Measure = (update: () => void) => Promise<void>;
 
-/** Samples every frame gap with requestAnimationFrame while `run` drives the grid, and long tasks where the browser reports them. */
-export async function measureStep(run: (measure: Measure) => Promise<void>, signal: AbortSignal): Promise<StepMetrics> {
+/** How often `measureStep` reports the running step, from a timer task outside the sampled frame callbacks. */
+export const LIVE_INTERVAL_MS = 500;
+
+/**
+ * Samples every frame gap with requestAnimationFrame while `run` drives the grid, and long tasks where the browser reports them.
+ * `onLive` gets the metrics so far every {@link LIVE_INTERVAL_MS} and once at the end.
+ */
+export async function measureStep(run: (measure: Measure) => Promise<void>, signal: AbortSignal, onLive?: (metrics: StepMetrics) => void): Promise<StepMetrics> {
   const frameTimes: number[] = [];
   const updateTimes: number[] = [];
   let longTaskMs = 0;
@@ -54,15 +60,19 @@ export async function measureStep(run: (measure: Measure) => Promise<void>, sign
     updateTimes.push(performance.now() - start);
   };
 
+  const live = onLive && setInterval(() => onLive(summarizeFrames(frameTimes, updateTimes, longTaskMs)), LIVE_INTERVAL_MS);
   try {
     await run(measure);
     await pause(signal, 2);
   } finally {
     sampling = false;
+    clearInterval(live);
     await sampler;
     observer?.disconnect();
   }
-  return summarizeFrames(frameTimes, updateTimes, longTaskMs);
+  const metrics = summarizeFrames(frameTimes, updateTimes, longTaskMs);
+  if (!signal.aborted) onLive?.(metrics);
+  return metrics;
 }
 
 /** Deterministic, so two runs jump to the same places. */
