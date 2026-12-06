@@ -6,7 +6,8 @@ import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
 
 type Row = { id: string; a: string; b: string };
-type Edit = { row: number; col: "a" | "b"; value: string };
+type Edit = { row: number; col: "a" | "b" | "both"; value: string };
+type Outcome = "accept" | "refuse" | "refuse-a";
 
 const RUNS = { seed: 20261206, numRuns: 200 };
 const columns: readonly ColumnDef<Row, unknown>[] = [
@@ -18,12 +19,13 @@ const start: readonly Row[] = [
   { id: "r1", a: "0", b: "0" },
 ];
 
-const editArb: fc.Arbitrary<Edit> = fc.record({ row: fc.nat({ max: 1 }), col: fc.constantFrom("a" as const, "b" as const), value: fc.constantFrom("1", "2", "3", "4") });
+const editArb: fc.Arbitrary<Edit> = fc.record({ row: fc.nat({ max: 1 }), col: fc.constantFrom("a" as const, "b" as const, "both" as const), value: fc.constantFrom("1", "2", "3", "4") });
+const outcomeArb = fc.constantFrom<Outcome>("accept", "refuse", "refuse-a");
 const caseArb = fc
   .array(editArb, { minLength: 1, maxLength: 6 })
-  .chain((edits) => fc.tuple(fc.constant(edits), fc.shuffledSubarray(edits.map((_, i) => i), { minLength: edits.length }), fc.array(fc.boolean(), { minLength: edits.length, maxLength: edits.length })));
+  .chain((edits) => fc.tuple(fc.constant(edits), fc.shuffledSubarray(edits.map((_, i) => i), { minLength: edits.length }), fc.array(outcomeArb, { minLength: edits.length, maxLength: edits.length })));
 
-type Pending = { change: DataChange<Row>; resolve: () => void; reject: () => void };
+type Pending = { change: DataChange<Row>; resolve: (ack?: { rejected: { rowId: string; columnId: string }[] }) => void; reject: () => void };
 
 function mount() {
   let store: StoreApi<DataGridStoreState> | null = null;
@@ -39,7 +41,7 @@ function mount() {
       getRowId={(row: Row) => row.id}
       defaultData={start}
       onSave={(change: DataChange<Row>) =>
-        new Promise<void>((resolve, reject) => {
+        new Promise<{ rejected: { rowId: string; columnId: string }[] } | undefined>((resolve, reject) => {
           pending.push({ change, resolve, reject: () => reject(new Error("refused")) });
         })
       }
@@ -56,28 +58,39 @@ afterEach(cleanup);
 describe("optimistic saves that settle in any order", () => {
   it("end with the rows the server holds, and report every refused edit", async () => {
     await fc.assert(
-      fc.asyncProperty(caseArb, async ([edits, order, accepted]) => {
+      fc.asyncProperty(caseArb, async ([edits, order, outcomes]) => {
         cleanup();
         const grid = mount();
         // an edit that writes the value a cell already holds sends no save
         const saveOf = edits.map((edit) => {
           const before = grid.pending.length;
-          act(() => grid.store().getState().actions.commitCellValue({ rowId: start[edit.row]!.id, columnId: edit.col }, edit.value));
+          const rowId = start[edit.row]!.id;
+          const actions = grid.store().getState().actions;
+          if (edit.col === "both") act(() => actions.applyCellUpdates([{ viewRowIndex: edit.row, columnId: "a", value: edit.value }, { viewRowIndex: edit.row, columnId: "b", value: `${edit.value}b` }], "paste"));
+          else act(() => actions.commitCellValue({ rowId, columnId: edit.col }, edit.value));
           return grid.pending.length > before ? grid.pending[before] : undefined;
         });
-        // the server applies each accepted edit in the order it received it
+        // the server applies each accepted cell in the order it received the edit
         const server = start.map((row) => ({ ...row }));
-        edits.forEach((edit, i) => {
-          if (saveOf[i] && accepted[i]) server[edit.row]![edit.col] = edit.value;
+        saveOf.forEach((save, i) => {
+          if (!save || outcomes[i] === "refuse") return;
+          for (const op of save.change.ops) {
+            if (op.type !== "update") continue;
+            const row = server.find((r) => r.id === op.rowId)!;
+            for (const cell of op.cells ?? []) if (!(outcomes[i] === "refuse-a" && cell.columnId === "a")) row[cell.columnId as "a" | "b"] = String(cell.value);
+          }
         });
+        let refusals = 0;
         for (const i of order) {
           const save = saveOf[i];
           if (!save) continue;
-          await act(async () => (accepted[i] ? save.resolve() : save.reject()));
+          if (outcomes[i] !== "accept") refusals++;
+          const rowId = save.change.ops[0]!.rowId;
+          await act(async () => (outcomes[i] === "accept" ? save.resolve() : outcomes[i] === "refuse" ? save.reject() : save.resolve({ rejected: [{ rowId, columnId: "a" }] })));
         }
         await act(async () => {});
         expect(grid.store().getState().data).toEqual(server);
-        expect(grid.refused).toHaveLength(saveOf.filter((save, i) => save && !accepted[i]).length);
+        expect(grid.refused).toHaveLength(refusals);
       }),
       RUNS,
     );

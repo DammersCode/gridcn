@@ -190,6 +190,22 @@ describe("the leak counters", () => {
   });
 });
 
+describe("the ownership filter", () => {
+  it("counts what a mounted grid holds", { timeout: 60_000 }, async () => {
+    const mod = await modules["../registry/default/examples/data-grid-demo.tsx"]!();
+    const Demo = Object.values(mod).find((value): value is ComponentType => typeof value === "function")!;
+    resetCounts();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(Demo)));
+    const held = residue();
+    await act(async () => root.unmount());
+    host.remove();
+    expect(held.observers + held.listeners.length).toBeGreaterThan(0);
+  });
+});
+
 describe("a demo leaves nothing of the grid behind after unmount", () => {
   it.each(DEMOS)("%s, mounted and unmounted 20 times", { timeout: 120_000 }, async (name) => {
     const load = modules[`../registry/default/examples/${name}.tsx`];

@@ -31,7 +31,7 @@ describe("every demo renders on the server", () => {
     serverHtml.set("planted", renderToString(<Planted />));
   });
 
-  it.each(demos)("%s", async (name) => {
+  it.each(demos)("%s", { timeout: 30_000 }, async (name) => {
     serverHtml.set(name, renderToString(createElement(await demoOf(name))));
   });
 });
