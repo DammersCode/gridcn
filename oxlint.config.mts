@@ -3,7 +3,6 @@ import { defineConfig } from "oxlint";
 
 // Temporary: preset rules that fail today. Each one gets its own follow-up commit.
 const pendingRules = {
-  "no-undef": "off",
   "typescript/no-floating-promises": "off",
   "no-console": "off",
   "typescript/await-thenable": "off",
