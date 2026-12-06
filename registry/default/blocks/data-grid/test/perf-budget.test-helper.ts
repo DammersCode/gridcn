@@ -40,6 +40,16 @@ export function plainPrefix(count: number, valueOf: (index: number) => number | 
   return prefix;
 }
 
+/** Same-run reference for one pass over a view index: one read and one mark check per entry. Coverage instruments this file like the source it is compared with. */
+export function plainMarkScan(view: readonly number[], mark: Uint8Array): number {
+  let hits = 0;
+  for (let i = 0; i < view.length; i++) {
+    const row = view[i] ?? 0;
+    if (row < mark.length && mark[row] === 1) hits++;
+  }
+  return hits;
+}
+
 /** Same-run CPU speed probe for wall-clock tests that have no work mix to mirror, such as browser long-task totals. */
 export function plainLoopMs(): number {
   return bestMs(() => {

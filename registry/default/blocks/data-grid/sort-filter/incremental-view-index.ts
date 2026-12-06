@@ -147,7 +147,7 @@ export function updateViewIndex(
     return { viewIndex: moveRow(prevViewIndex, viewAt(positions, 0), compare), bail: null };
   }
   if (rows.length <= SPLICE_ROW_LIMIT) return { viewIndex: spliceRows(prevViewIndex, rows, survives, compare), bail: null };
-  return { viewIndex: mergeRows(prevViewIndex, rows, survives, compare), bail: null };
+  return { viewIndex: mergeRows(prevViewIndex, rows, positions, survives, compare), bail: null };
 }
 
 /** At or below this many touched rows, `indexOf` plus `splice` beat the one-pass merge. */
@@ -234,28 +234,56 @@ function spliceRows(
   return next;
 }
 
-/** One pass that drops the touched rows, then stitches the surviving ones back in at their sorted places. */
+/** {@link lowerBound} over the entries of `view` that `mark` leaves; a marked entry still holds its old place in the order, so it is skipped. */
+function lowerBoundUnmarked(view: readonly number[], mark: Uint8Array, row: number, compare: (a: number, b: number) => number): number {
+  let lo = 0;
+  let hi = view.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    let probe = mid;
+    while (probe < hi && isMarked(mark, viewAt(view, probe))) probe++;
+    // Every entry from mid to hi is marked: a place among them is the same place among the unmarked rows.
+    if (probe === hi) hi = mid;
+    else if (compare(viewAt(view, probe), row) < 0) lo = probe + 1;
+    else hi = probe;
+  }
+  return lo;
+}
+
+const isMarked = (mark: Uint8Array, row: number): boolean => row < mark.length && mark[row] === 1;
+
+/**
+ * Binary-searches each surviving touched row into the untouched order, then copies the view in slices
+ * around the touched rows' old `positions` and their new places: no pass over every row in script.
+ */
 function mergeRows(
   view: readonly number[],
   rows: readonly number[],
+  positions: readonly number[],
   survives: (row: number) => boolean,
   compare: (a: number, b: number) => number,
 ): number[] {
   const mark = markRows(rows);
-  const rest: number[] = [];
-  for (let i = 0; i < view.length; i++) {
-    const row = viewAt(view, i);
-    if (row >= mark.length || mark[row] !== 1) rest.push(row);
-  }
   const inserts = rows.filter(survives).sort(compare);
+  const places = inserts.map((row) => lowerBoundUnmarked(view, mark, row, compare));
+  const removals = positions.filter((position) => position !== -1).sort((a, b) => a - b);
   const parts: number[][] = [];
   let from = 0;
-  for (const row of inserts) {
-    const at = lowerBound(rest, row, compare);
-    parts.push(rest.slice(from, at), [row]);
-    from = at;
+  let k = 0;
+  const insertUpTo = (end: number) => {
+    for (; k < inserts.length && viewAt(places, k) <= end; k++) {
+      const place = Math.max(from, viewAt(places, k));
+      parts.push(view.slice(from, place), [viewAt(inserts, k)]);
+      from = place;
+    }
+  };
+  for (const removal of removals) {
+    insertUpTo(removal);
+    parts.push(view.slice(from, removal));
+    from = removal + 1;
   }
-  parts.push(rest.slice(from));
+  insertUpTo(view.length);
+  parts.push(view.slice(from));
   const joined: number[] = [];
   return joined.concat(...parts);
 }

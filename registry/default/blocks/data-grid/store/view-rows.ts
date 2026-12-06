@@ -70,6 +70,19 @@ export function forEachDataIndex(view: ArrayLike<number>, fn: (dataIndex: number
   }
 }
 
+/** The view row of each data index of `view`, -1 for a data index the view does not show. */
+export function viewRowsByDataIndex(view: ArrayLike<number>): Int32Array {
+  let size = 0;
+  for (let viewRow = 0; viewRow < view.length; viewRow++) size = Math.max(size, (view[viewRow] ?? -1) + 1);
+  // A typed array, not a Map: at 1M rows the Map build cost about 100 ms per row operation.
+  const inverse = new Int32Array(size).fill(-1);
+  for (let viewRow = 0; viewRow < view.length; viewRow++) {
+    const dataIndex = view[viewRow] ?? -1;
+    if (dataIndex >= 0) inverse[dataIndex] = viewRow;
+  }
+  return inverse;
+}
+
 /** Row id shown at `viewRow`: the group id for a group row, `undefined` for a missing or unloaded row. */
 export function rowIdAtViewRow(
   s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] },

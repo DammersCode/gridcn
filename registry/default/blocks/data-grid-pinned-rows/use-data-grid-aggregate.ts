@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { getCellValue, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { aggregateValues, callIsolated, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { aggregateNumber, aggregateNumbers, aggregateValues, callIsolated, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { shallowEqual } from "./pinned-row-source";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -49,12 +49,52 @@ function warnUnknownSpecKey(owner: object, columnId: string): void {
   );
 }
 
-function computeAggregate<TData>(owner: object, state: DataGridReadState, specs: AggregateSpecs<TData>, scope: "view" | "page" | "all"): Record<string, unknown> {
+type NamedReducer = Extract<AggregateReducer, string>;
+type ColumnNumbers = { column: AnyColumnDef; reducer: NamedReducer; numbers: Float64Array };
+/** Per spec, the number each data row gives its reducer, so a write re-reads only the rows it replaced. */
+type NumberCache = { data: readonly unknown[]; columns: Map<string, ColumnNumbers>; allRows: number[] };
+
+/** The data indexes whose row `next` replaced, or `null` when every row must be read again. */
+function replacedRows(prev: readonly unknown[], next: readonly unknown[]): number[] | null {
+  if (prev === next) return [];
+  if (prev.length !== next.length) return null;
+  const replaced: number[] = [];
+  for (let i = 0; i < next.length; i++) if (next[i] !== prev[i]) replaced.push(i);
+  // A new array of the same row objects can hold rows changed in place.
+  return replaced.length > 0 ? replaced : null;
+}
+
+const cellValue = (row: unknown, column: AnyColumnDef): unknown => getCellValue(row, column);
+
+function numberAt(data: readonly unknown[], index: number, column: AnyColumnDef, reducer: NamedReducer): number {
+  return data[index] === undefined ? Number.NaN : aggregateNumber(reducer, cellValue(data[index], column));
+}
+
+/** The numbers of `column` for `data`: the cached ones with the `replaced` rows re-read, or all of them read anew. */
+function numbersOf(known: ColumnNumbers | undefined, replaced: readonly number[] | null, data: readonly unknown[], column: AnyColumnDef, reducer: NamedReducer): ColumnNumbers {
+  if (known && replaced && known.column === column && known.reducer === reducer) {
+    for (const index of replaced) known.numbers[index] = numberAt(data, index, column, reducer);
+    return known;
+  }
+  const numbers = new Float64Array(data.length);
+  for (let index = 0; index < data.length; index++) numbers[index] = numberAt(data, index, column, reducer);
+  return { column, reducer, numbers };
+}
+
+function computeAggregate<TData>(owner: object, state: DataGridReadState, specs: AggregateSpecs<TData>, scope: "view" | "page" | "all", cache: NumberCache | null): { result: Record<string, unknown>; cache: NumberCache } {
+  const { data } = state;
   const byId = new Map(state.columns.map((c) => [c.id, c] as const));
-  const scoped = scope === "all" ? state.data : (scope === "page" ? state.viewIndex : leafViewOf(state)).filter((i) => i >= 0).map((i) => state.data[i]);
-  // group rows (entries below 0) are dropped above; undefined rows are unloaded holes of a lazy grid
-  const rows = scoped.filter((row) => row !== undefined);
-  if (rows.length !== scoped.length) warnSparseData(owner, scope, scoped.length - rows.length);
+  const replaced = cache ? replacedRows(cache.data, data) : null;
+  const allRows = cache && cache.allRows.length === data.length ? cache.allRows : scope === "all" ? Array.from({ length: data.length }, (_, index) => index) : [];
+  // group rows (entries below 0) and unloaded holes of a lazy grid read as NaN, which every reducer skips
+  const scoped = scope === "all" ? allRows : scope === "page" ? state.viewIndex : leafViewOf(state);
+  if (process.env.NODE_ENV !== "production") {
+    let holes = 0;
+    for (const index of scoped) if (index >= 0 && data[index] === undefined) holes++;
+    if (holes > 0) warnSparseData(owner, scope, holes);
+  }
+  let rows: unknown[] | undefined;
+  const columns = new Map<string, ColumnNumbers>();
   const result: [string, unknown][] = [];
   for (const [columnId, reducer] of Object.entries(specs)) {
     const column = byId.get(columnId);
@@ -62,9 +102,17 @@ function computeAggregate<TData>(owner: object, state: DataGridReadState, specs:
       warnUnknownSpecKey(owner, columnId);
       continue;
     }
-    result.push([columnId, aggregateColumn(reducer, column, rows)]);
+    // A derived value can read more than its row, so only a plain field keeps its numbers across writes.
+    if (typeof reducer === "function" || column.accessorFn || column.accessorKey === undefined) {
+      rows ??= scoped.flatMap((index) => (index >= 0 && data[index] !== undefined ? [data[index]] : []));
+      result.push([columnId, aggregateColumn(reducer, column, rows)]);
+      continue;
+    }
+    const entry = numbersOf(cache?.columns.get(columnId), replaced, data, column, reducer);
+    columns.set(columnId, entry);
+    result.push([columnId, aggregateNumbers(reducer, scoped, entry.numbers, (index) => cellValue(data[index], column))]);
   }
-  return Object.fromEntries(result);
+  return { result: Object.fromEntries(result), cache: { data, columns, allRows } };
 }
 
 /**
@@ -78,7 +126,9 @@ function computeAggregate<TData>(owner: object, state: DataGridReadState, specs:
  * `scope: "view"`, every row the sort and filter leave across all pages; `"page"` reduces over the
  * shown page only, and `"all"` over the raw `data`, ignoring the active filter. Recomputes only when `viewIndex`, `data`,
  * `scope`, or an entry of `specs` changes (a named reducer by name, a function by identity), so
- * scrolling never recomputes and an inline `specs` object of named reducers is fine. A reducer
+ * scrolling never recomputes and an inline `specs` object of named reducers is fine. A named reducer
+ * on an `accessorKey` column reads again only the rows that are new objects, as an edit or a stream
+ * update makes them; a new `data` array of the same row objects reads every row again. A reducer
  * function defined in the render recomputes on every render; define it at module scope or memoize it.
  * `undefined` rows (unloaded holes of a lazy grid) are skipped and a dev warning fires once per grid — on a
  * lazy grid the result covers loaded rows only. A spec key that matches no column id is ignored
@@ -88,13 +138,15 @@ export function useDataGridAggregate<TData = unknown>(specs: AggregateSpecs<TDat
   const { scope = "view" } = options;
   const storeApi = useDataGridStoreApi();
   const cache = useRef<{ viewIndex: number[]; data: readonly unknown[]; scope: string; specs: AggregateSpecs<TData>; result: Record<string, unknown> } | null>(null);
+  const numbers = useRef<NumberCache | null>(null);
 
   return useStore(storeApi, (state) => {
     const c = cache.current;
     if (c && c.viewIndex === state.viewIndex && c.data === state.data && c.scope === scope && shallowEqual(c.specs, specs)) {
       return c.result;
     }
-    const result = computeAggregate(storeApi, state, specs, scope);
+    const { result, cache: next } = computeAggregate(storeApi, state, specs, scope, numbers.current);
+    numbers.current = next;
     cache.current = { viewIndex: state.viewIndex, data: state.data, scope, specs, result };
     return result;
   });

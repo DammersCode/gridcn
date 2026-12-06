@@ -137,7 +137,7 @@ function streamDelete(env: WriteEnv, s: DataGridStoreState, rowIds: readonly str
 export function deleteRowsImpl(env: WriteEnv, rowIds: readonly string[], options?: DeleteRowsOptions): RowActionResult {
   const s = env.get();
   warnViewIndexIds(env.ctx, rowIds, "deleteRows");
-  const dataRowIndexByRowId = env.ctx.rowIndexCache.resolve(s.data, s.getRowId);
+  const dataRowIndexByRowId = env.ctx.rowIndexCache.resolveMany(s.data, s.getRowId, rowIds);
   if (options?.source === "stream") return streamDelete(env, s, rowIds, dataRowIndexByRowId);
   return requestDelete(env, rowIds.map((rowId) => dataRowIndexByRowId.get(rowId)).filter(isDefined));
 }

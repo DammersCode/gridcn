@@ -1,7 +1,7 @@
 import type { AnyColumnDef, CellPatch, DataGridStoreState, UpdateCellsOptions } from "./types";
 import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import type { CellRef, FilterNode, SortSpec, ViewCoord } from "../types";
-import { forEachDataIndex } from "./view-rows";
+import { viewRowsByDataIndex } from "./view-rows";
 
 /**
  * Lazily-built, incrementally-maintained `rowId -> dataIndex` map for {@link DataGridActions.updateCells}.
@@ -21,6 +21,8 @@ export type RowIndexCache = {
   resolve(data: readonly unknown[], getRowId: (row: unknown, index: number) => string): ReadonlyMap<string, number>;
   /** Data index of one `rowId`, or `undefined` when the row is not in `data`; a cold cache scans for the id instead of building the full map. */
   resolveOne(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowId: string): number | undefined;
+  /** Data indexes of `rowIds` (first match of each); a cold cache scans once for them instead of building the full map. */
+  resolveMany(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
   /** Drops the cached map. Call from every path that inserts, deletes, reorders, or replaces rows. */
   invalidate(): void;
   /**
@@ -54,6 +56,16 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void): RowI
       for (let i = 0; i < data.length; i++) if (getRowId(data[i], i) === rowId) return i;
       return undefined;
     },
+    resolveMany(data, getRowId, rowIds) {
+      if (cachedMap && cachedData === data) return cachedMap;
+      const wanted = new Set(rowIds);
+      const found = new Map<string, number>();
+      for (let i = 0; i < data.length && found.size < wanted.size; i++) {
+        const rowId = getRowId(data[i], i);
+        if (wanted.has(rowId) && !found.has(rowId)) found.set(rowId, i);
+      }
+      return found;
+    },
     invalidate() {
       cachedData = null;
       cachedMap = null;
@@ -65,18 +77,16 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void): RowI
 }
 
 // `dataIndex -> viewRow` inverse, keyed on the viewIndex array: every rebuild returns a fresh array, so the identity key never goes stale.
-const viewInverseCache = new WeakMap<readonly number[], Map<number, number>>();
+const viewInverseCache = new WeakMap<readonly number[], Int32Array>();
 
 /** The view row of `dataRowIndex` under `viewIndex`, or -1 when the row is not in the view. */
 export function viewRowOfDataIndex(viewIndex: readonly number[], dataRowIndex: number): number {
   let inverse = viewInverseCache.get(viewIndex);
   if (!inverse) {
-    const built = new Map<number, number>();
-    forEachDataIndex(viewIndex, (dataIndex, viewRow) => built.set(dataIndex, viewRow));
-    inverse = built;
+    inverse = viewRowsByDataIndex(viewIndex);
     viewInverseCache.set(viewIndex, inverse);
   }
-  return inverse.get(dataRowIndex) ?? -1;
+  return inverse[dataRowIndex] ?? -1;
 }
 
 /**
