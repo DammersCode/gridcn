@@ -2,9 +2,7 @@ import './global.css';
 import { Geist } from 'next/font/google';
 import { cn } from "@/lib/utils";
 import { ReactGrabDev } from "@/components/react-grab-dev";
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata } from "next";
-import { Analytics } from '@vercel/analytics/next';
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gridcn.vercel.app"),
@@ -21,8 +19,6 @@ export default function Layout({ children }: LayoutProps<'/'>) {
       <body className="flex flex-col min-h-screen">
         <ReactGrabDev />
         {children}
-        <SpeedInsights />
-        <Analytics />
       </body>
     </html>
   );
