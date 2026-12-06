@@ -858,6 +858,11 @@
                "target": "components/data-grid/store/search-actions.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/search-narrow.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/search-narrow.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/lazy-actions.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/lazy-actions.ts"
