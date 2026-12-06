@@ -55,7 +55,6 @@ const pendingRules = {
   "vitest/no-disabled-tests": "off",
   "unicorn/no-array-fill-with-reference-type": "off",
   "typescript/switch-exhaustiveness-check": "off",
-  "typescript/only-throw-error": "off",
   "typescript/no-useless-default-assignment": "off",
   "typescript/no-implied-eval": "off",
   "react/void-use-memo": "off",
@@ -293,10 +292,10 @@ export default defineConfig({
       ],
       "rules": { "shadcn/no-restyle": "off" }
     },
-    // Preset overrides re-enable these for TypeScript files.
+    // The preset override re-enables this for TypeScript files.
     {
       files: ["**/*.{ts,tsx,mts,cts}"],
-      rules: { "typescript/no-floating-promises": "off", "typescript/only-throw-error": "off" },
+      rules: { "typescript/no-floating-promises": "off" },
     },
     {
       // Registry source only: vitest/testing-library typings return `any` by design.
