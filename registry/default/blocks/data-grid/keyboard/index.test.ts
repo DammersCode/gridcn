@@ -460,9 +460,7 @@ describe("group row actions", () => {
 });
 
 describe("GridAction coverage", () => {
-  // GridAction members that are intentionally never bound/dispatched via the keymap — an explicit
-  // allowlist so a genuinely un-wired action (like insertRowBelow/duplicateRow used to be) can't
-  // hide behind this exemption.
+  // Explicit allowlist, so an un-wired action cannot hide behind this exemption.
   const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = [];
 
   // Actions with a dispatch handler but no DEFAULT_KEYMAP binding: triggered through the implicit

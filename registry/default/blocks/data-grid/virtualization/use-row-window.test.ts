@@ -358,10 +358,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     return el;
   }
 
-  // Reproduces the bug scenario directly: a diagonal scroll tick changes scrollTop AND scrollLeft
-  // in the same event, so both useRowWindow's and useColumnWindow's windows change in the same
-  // notify() cycle. Before the fix, each hook's own flushSync committed separately (two renders
-  // inside one scroll event); after the fix, the store drains both into one flushSync (one render).
+  // A diagonal scroll changes both windows in one notify() cycle; the store must drain them into one flushSync (one render).
   it("a diagonal scroll tick that moves both windows commits the host component exactly once", () => {
     const el = makeScrollElement2D(0, 0, 360, 1000);
     const ref = { current: el };

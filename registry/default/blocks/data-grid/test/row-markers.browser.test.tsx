@@ -99,10 +99,7 @@ describe("row markers", () => {
     expect(marker).toHaveAttribute(GRID_ATTR.selected, "true");
   });
 
-  // a11y regression: a marker click has no `activeCell` (row/column-channel selection only), so it
-  // also focuses the grid root as a side effect (nothing else in the marker cell is focusable) —
-  // the root's roving-tabindex bootstrap (see root.tsx onFocus) must recognize this as a pointer
-  // gesture and NOT clobber the row selection back to a (0,0) single-cell selection.
+  // A marker click has no activeCell but focuses the root; the roving-tabindex bootstrap must not reset the row selection to a (0,0) cell.
   it("a marker click's resulting root focus does not clobber the row selection with a (0,0) cell selection", async () => {
     await render(
       <div style={{ height: 400 }}>

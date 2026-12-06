@@ -158,9 +158,7 @@ describe("useColumnWindow", () => {
   });
 
   it("shifts the trailing viewport edge by markerWidth, matching the real DOM coordinate space", () => {
-    // 44px marker, 100px columns, clientWidth=250, scrollLeft=260 (numeric repro from the review finding).
-    // Ground truth: marker occupies real [0,44); column i occupies real [44+100i, 44+100(i+1)); the
-    // viewport's real span [260,510) intersects only columns 2, 3, 4.
+    // 44px marker, 100px columns, clientWidth=250, scrollLeft=260: the viewport's real span [260,510) intersects only columns 2, 3, 4.
     const el = makeScrollElement(260, 250);
     const ref = { current: el };
     const widths = makeWidths(20);

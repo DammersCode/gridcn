@@ -89,10 +89,7 @@ function randomDragDelta(): number {
 }
 
 describe("scroll-drag: realistic thumb-drag blank detector (baseline)", () => {
-  // Setting `scrollTop` fires the browser's OWN scroll event asynchronously (a queued task) — unlike
-  // the existing perf test's manual `dispatchEvent`, which runs the row-window's flushSync commit
-  // synchronously and so can never observe a gap. Sampling immediately after the write (before that
-  // task runs) is what actually exposes the transform-vs-rendered-rows gap during a fast drag.
+  // Setting `scrollTop` fires the browser's scroll event as a queued task; sampling right after the write exposes the transform-vs-rendered-rows gap.
   it("rows catch up within a couple of frames after the drag settles (must hold even today)", { timeout: 60_000 }, async () => {
     await renderGrid360(100_000);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -122,17 +119,9 @@ describe("scroll-drag: realistic thumb-drag blank detector (baseline)", () => {
     expect(missingAtScrollTop()).toEqual([]);
   });
 
-  // GUARANTEE: every `scrollTop` write leaves a real, measurable window — the interval
-  // between the write and the browser's own (async) scroll event — where the transform already
-  // reflects the new position but the row window may not have recomputed yet. Velocity-aware
-  // overscan (use-row-window.ts computeWindow, use-column-window.ts computeIndices) sizes the
-  // PREVIOUS tick's leading-edge overscan from a decaying max of recent |delta| observations, so by
-  // the time this tick's scrollTop write lands, the already-rendered window already covers it. The
-    // first WARMUP_TICKS are exempt: the estimator has no history yet on the very first tick(s), so
-    // a first-tick hard fling is conceded — the bar is zero blanking once velocity history exists.
-    // But the sample reads the DOM before React's commit has flushed, so the measured gap tracks
-    // machine/timing, not just the algorithm — logged as a baseline (like the FPS probe below),
-    // not asserted.
+  // Every `scrollTop` write leaves a gap before the scroll event where the transform is ahead of the row window.
+  // Velocity-aware overscan must already cover it, except for the first WARMUP_TICKS with no velocity history.
+  // The sample reads the DOM before React commits, so the gap tracks timing: logged as a baseline, not asserted.
   it("blank-row baseline at the instant scrollTop moves, after velocity warm-up (logged, not asserted — machine-dependent)", { timeout: 60_000 }, async () => {
     const WARMUP_TICKS = 3;
     await renderGrid360(100_000);
@@ -237,14 +226,7 @@ describe("scroll-drag: keyboard repro — rapid Shift+ArrowDown past the window 
     expect(grid.scrollTop).toBeGreaterThan(scrollTopBefore);
   });
 
-  // Same fix as above: the row window follows the selection edge, so the rendered window scrolls
-  // down to the growing edge (proving the ~35-row logical selection isn't stuck behind a frozen
-  // window) and the range overlay's DOM rect saturates the full viewport.
-  // The overlay rect is grid-placed against RENDERED row tracks only (an off-screen row has no
-  // track to span), so it's always clamped to the rendered window's height even once the logical
-  // selection is 30+ rows tall — pre-fix, that clamped rect was stuck at ~5 rows (anchor row 5
-  // down to the frozen window's row 9) because the window never moved; post-fix it saturates the
-  // viewport because the window keeps pace with the edge.
+  // The row window follows the selection edge, so the range overlay (clamped to rendered row tracks) saturates the viewport instead of freezing at ~5 rows.
   it("row window scrolls to the ~35-row selection edge and the overlay saturates the viewport", { timeout: 30_000 }, async () => {
     await renderGrid360(1_000);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -274,8 +256,7 @@ describe("scroll-drag: keyboard repro — rapid Shift+ArrowDown past the window 
     // startRow 5 + 30 ArrowDown presses grows the edge to row 35 — the window must have scrolled
     // down near that far, not stayed frozen around the anchor (row 5-9).
     expect(maxRenderedRow).toBeGreaterThanOrEqual(30);
-    // DOM geometry: the clamped overlay now covers the whole visible viewport (proof the window
-    // followed the edge down) rather than the ~5 rows it would be stuck at if frozen at the anchor.
+    // The clamped overlay covers the whole viewport: the window followed the edge down.
     expect(overlayRows).toBeGreaterThanOrEqual(viewportRows - 1);
   });
 });
@@ -322,10 +303,7 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
     expect(finalCount).toBeGreaterThanOrEqual(0);
   });
 
-  // Angle (a): ctrl/cmd+click pushes a second rect onto rangeStack (legitimately renders its own
-  // box — selection.current.range plus one rangeStack entry = 2 boxes, by design), then rapid
-  // Shift+ArrowDown extends the primary range on top of that. "Multiple box" is only a bug if MORE
-  // than 2 boxes appear, or a box appears outside [primary range, pushed range].
+  // Ctrl/cmd+click pushes a second rect onto rangeStack (2 boxes by design); rapid Shift+ArrowDown must not add a third or leave both.
   it("ctrl+click rangeStack push, then rapid Shift+ArrowDown, never exceeds one box per range", { timeout: 30_000 }, async () => {
     await renderGrid360(1_000);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -417,10 +395,7 @@ describe("scroll-drag: multiple-box probe (no assertion unless caught)", () => {
 });
 
 describe("scroll-drag: single-commit-per-tick", () => {
-  // Probe via `renderCell`: a cell whose row AND column both fall inside the new window after a
-  // diagonal scroll only needs to paint once per tick. useRowWindow's and useColumnWindow's
-  // updates drain into a single flushSync, so this cell's renderCell fires exactly once per
-  // scroll event — a separate commit per window would fire it twice.
+  // A diagonal scroll drains the row and column windows into one flushSync, so this cell's renderCell fires once per scroll event.
   it("a diagonal scroll tick (scrollTop and scrollLeft both change) renders each cell once, not twice", async () => {
     let renderCount = 0;
     const probeColumns = columns.map((c, i) =>
@@ -440,22 +415,13 @@ describe("scroll-drag: single-commit-per-tick", () => {
     await new Promise((r) => requestAnimationFrame(r));
     const rendersBeforeScroll = renderCount;
 
-    // synchronous dispatch (not a real DOM scrollTop write + queued task, per perf.browser.test.tsx's
-    // approach) so the row- and column-window flushSync commits, if still separate, both land inside
-    // this call — a queued/async scroll event could let them interleave with other renders and mask
-    // the double-commit this test exists to catch.
+    // Synchronous dispatch lands both window commits inside this call, so a queued scroll event cannot mask a double commit.
     grid.scrollTop = 500 * ROW_HEIGHT;
     grid.scrollLeft = 300;
     grid.dispatchEvent(new Event("scroll"));
 
     const rendersForThisTick = renderCount - rendersBeforeScroll;
-    // one commit -> renderCell fires once per currently-rendered instance of the probe column
-    // (there's exactly one row rendering it at any given rowIndex slot count === visible rows);
-    // two independent commits would double every one of those calls. This diagonal jump (500 rows
-    // in one tick) is a large single-tick delta, so velocity-aware overscan widens the rendered
-    // window past the fixed-overscan figure — the bound below uses the same cap as computeWindow's
-    // VELOCITY_OVERSCAN_CAP_PX / rowHeight; a DOUBLE commit would still show up as ~2x this, which
-    // is what the test exists to catch.
+    // One commit fires renderCell once per rendered probe cell; two commits would double it. The 500-row jump widens the window, so the bound uses the computeWindow overscan cap.
     const maxVelocityRows = Math.ceil(VELOCITY_OVERSCAN_CAP_PX / ROW_HEIGHT);
     const visibleRows = Math.ceil(360 / ROW_HEIGHT) + 2 + maxVelocityRows; // + overscan on both edges + leading-edge velocity buffer
     expect(rendersForThisTick).toBeGreaterThan(0);
@@ -464,10 +430,7 @@ describe("scroll-drag: single-commit-per-tick", () => {
 });
 
 describe("scroll-drag: wasted-render regression", () => {
-  // Probe via `renderCell` on EVERY column: a 1-row window shift must not re-render the whole
-  // window. gridRowStart is written imperatively by body.tsx outside of DataGridRow's props, and
-  // DataGridCell is memoized on stable inputs, so only the row(s) that actually entered the window
-  // (a new viewRowIndex, new getRowId key, genuinely new content) re-render their cells.
+  // A 1-row shift must re-render only the entering row: gridRowStart is written imperatively and DataGridCell is memoized on stable inputs.
   it("scrolling exactly one row-height renders only the entering row's cells, not the full window", async () => {
     let renderCount = 0;
     const probeColumns = columns.map((c) => ({
@@ -491,14 +454,7 @@ describe("scroll-drag: wasted-render regression", () => {
     grid.dispatchEvent(new Event("scroll"));
     await new Promise((r) => requestAnimationFrame(r));
 
-    // that jump was itself a big single-tick delta, so velocity-aware overscan ramped the
-    // window's leading-edge buffer up — decay it back toward the 1-row floor with a few sub-trigger
-    // deltas (each < VELOCITY_TRIGGER_PX in use-row-window.ts) before measuring, so the coming 1-row
-    // step below is actually testing "small shift -> small render", not still riding a leftover
-    // velocity buffer from the setup jump (which would swallow the 1-row shift into an already-wide
-    // window and report near-zero renders instead of the "only the entering row" bar this checks).
-    // Alternates +1/-1 so scrollTop nets back to exactly 500*ROW_HEIGHT, preserving the boundary
-    // math the measured step below depends on.
+    // Decay the overscan ramped by the setup jump with sub-trigger deltas (alternating +1/-1 nets zero), so the 1-row step below is not swallowed by a leftover velocity buffer.
     for (let i = 0; i < 20; i++) {
       grid.scrollTop += i % 2 === 0 ? 1 : -1;
       grid.dispatchEvent(new Event("scroll"));
@@ -520,10 +476,7 @@ describe("scroll-drag: wasted-render regression", () => {
     expect(rendersForThisStep).toBeLessThanOrEqual(cols * 2);
   });
 
-  // getRowClassName/getCellClassName reach row.tsx/cell.tsx
-  // through DataGridRoot's context value (root.tsx), not a fresh per-row prop — this is the same
-  // probe as above, with both hooks added at stable (module-scope) identity, to prove that routing
-  // doesn't reintroduce the wasted full-window re-render this suite exists to guard against.
+  // Same probe with getRowClassName/getCellClassName at stable identity: routing them through the context must not re-render the full window.
   it("with stable getRowClassName/getCellClassName, scrolling one row-height still renders only the entering row's cells", async () => {
     let renderCount = 0;
     const probeColumns = columns.map((c) => ({
@@ -577,14 +530,8 @@ describe("scroll-drag: idle DOM row count returns to baseline after settle", () 
     return document.querySelectorAll('[role="row"]').length;
   }
 
-  // Report's probe, reproduced: a sustained medium-speed scroll (500-800px/tick) balloons the
-  // rendered window via the velocity estimator (measured pre-fix: 12->59 rows, stuck at 59 after
-  // the scroll stopped, because the settle commit was a no-op for the estimate). Post-fix, the
-  // settle commit (scrollend/debounce) resets the estimator to 0, so computeWindow's velocity term
-  // drops to 0 and the window collapses back to baseline (viewport + overscan=1) in the SAME commit
-  // as the settle sync, not a separate pass.
-  // 60s wall timeout: the poll budget below is bounded in tab time, and a starved tab can stretch
-  // it far past its wall-clock equivalent on a contended runner.
+  // A sustained 500-800px/tick scroll balloons the window via the velocity estimator; the settle commit resets it, collapsing back to viewport + overscan=1 in the same commit.
+  // 60s wall timeout: a starved tab stretches the tab-time poll budget on a contended runner.
   it("mounted row count balloons during a fast scroll burst, then shrinks back near baseline once settled", { timeout: 60_000 }, async () => {
     await renderGrid360(100_000);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -599,11 +546,7 @@ describe("scroll-drag: idle DOM row count returns to baseline after settle", () 
     const baselineCount = countRenderedRows();
     expect(baselineCount).toBeLessThanOrEqual(baselineRows);
 
-    // A bounded burst of realistic thumb-drag jumps — the same proven approach as the blank-detector
-    // test above, which settles reliably on CI. No manual scroll/scrollend dispatches: those
-    // synchronous commits race the browser's own (async) scroll events and hung the settle on a
-    // contended CI runner. Enough ticks to ramp the estimator to its cap and balloon the window; the
-    // count is read after each rAF so it sees the native-event-driven recompute.
+    // A bounded burst of thumb-drag jumps, no manual scroll dispatches: synchronous commits race the native scroll events and hang the settle on CI.
     let scrollTop = 0;
     let maxMountedDuringScroll = baselineCount;
     const ticks = 40;
@@ -618,11 +561,7 @@ describe("scroll-drag: idle DOM row count returns to baseline after settle", () 
     // ballooned well past baseline during the burst — sanity check the ramp actually fired.
     expect(maxMountedDuringScroll).toBeGreaterThan(baselineRows + 10);
 
-    // settle: the natural isScrolling debounce (150ms after the last native scroll event) resets the
-    // estimator to 0, collapsing the window — the same proven settle the blank-detector test relies
-    // on. Wait 2 rAFs + the debounce, then poll in TAB time (a fixed budget, not a wall deadline: a
-    // starved tab stretches tab time far past its wall-clock equivalent on a contended runner). A
-    // real regression (stuck at fling size forever) burns the whole budget and still fails.
+    // The isScrolling debounce (150ms) resets the estimator; poll in tab time, not wall time, so a starved tab still settles and a real regression burns the budget.
     await frames(2);
     const maxPolls = 200; // 200 x 3 frames = ~10s of tab time, ~65x the settle's 150ms requirement
     let settledCount = countRenderedRows();
@@ -641,12 +580,7 @@ describe("scroll-drag: idle DOM row count returns to baseline after settle", () 
 });
 
 describe("click-cell: active-column change must not re-render the whole visible window", () => {
-  // Reproduces the reported bug: clicking a cell moved the active COLUMN, which re-rendered
-  // DataGridRoot (useDataGridActiveColumn), which rebuilt DataGridRootContext's value as a fresh
-  // object literal — every DataGridCellImpl (cell.tsx reads `interaction` straight off context,
-  // bypassing DataGridRow's memo boundary) and every DataGridHeaderCell re-rendered as a result.
-  // Fix: root.tsx's context value is `useMemo`'d on real deps, so a click that doesn't change
-  // renderedColumns/layout/interaction/etc hands out the identical reference and these bail.
+  // A click moves the active column and re-renders the root; the memoized context value must keep its reference so cells and header cells bail.
   async function renderCountingGrid360(rowCount: number) {
     const perCellCounts = new Map<string, number>();
     const bump = (rowIndex: number, colId: string) => {

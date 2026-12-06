@@ -117,11 +117,8 @@ describe("updateCells: the fast path skips derived-state rebuilds", () => {
    */
   it("does not rebuild the view index on a deferred tick", { timeout: 120_000 }, async () => {
     const api = await mountGrid({ sorted: true });
-    // ESM namespaces are not spyable in browser mode, so the probe is the rebuild's two unmissable
-    // side effects at 100k rows: it costs ~26 ms, and it re-sorts a patched sort column into a
-    // DIFFERENT order. A deferred tick must show neither.
-    // The first patch builds the rowId map (measured 10.1 ms at 100k, once per data identity), so
-    // warm it outside the window — this arm times the steady-state tick, not store construction.
+    // ESM namespaces are not spyable, so probe the rebuild's side effects at 100k rows: ~26 ms and a re-sort of a patched sort column. A deferred tick shows neither.
+    // Warm the rowId map outside the window (10.1 ms, once per data identity) so this times the steady-state tick.
     api.getState().actions.updateCells(makePatches(20, "name", 0), { source: "stream" });
     const viewIndexBefore = api.getState().viewIndex;
 
@@ -364,11 +361,7 @@ describe("updateCells: controlled echo path", () => {
     }
     const perTickMs = (performance.now() - start) / 20;
 
-    // Identity survival is the proof, and it is the only trustworthy one here: without echo
-    // detection each round-trip re-enters computeViewIndex, which at 100k rows with a sort active
-    // allocates a fresh array every tick. The wall time is NOT asserted — this is a dev build, where
-    // React's instrumentation over a 100k-element array prop dominates everything else (the research
-    // doc's "12 ms that wasn't"). The production per-tick number lives in the perf report.
+    // Identity survival is the proof: without echo detection each round-trip re-enters computeViewIndex and allocates a fresh array. Wall time is not asserted, since dev-build React instrumentation dominates.
     expect(store.getState().viewIndex).toBe(before);
     console.log(`[streaming] controlled round-trip ${perTickMs.toFixed(2)} ms/tick (dev build, incl. a frame wait)`);
   });

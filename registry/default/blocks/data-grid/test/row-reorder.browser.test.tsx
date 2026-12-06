@@ -240,8 +240,7 @@ describe("row reorder (marker drag)", () => {
       .toBe("Row 1 moved to position 3 of 8");
   });
 
-  // Regression: plain selection modes must never arm the reorder gesture — a selection drag in
-  // 'both' mode used to become a reorder the moment it crossed the 5px threshold and left the row.
+  // Plain selection modes never arm the reorder gesture, even past the 5px threshold.
   it("a plain marker drag in 'both' mode stays the row-select gesture (no reorder, no indicator)", async () => {
     await render(
       <div style={{ height: 400 }}>

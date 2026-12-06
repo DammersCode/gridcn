@@ -555,7 +555,7 @@ describe("DataGrid roving tabindex + active/selected attributes", () => {
     // 2 columns x 3 rows grid: cells[0]=name/row0, cells[1]=qty/row0, cells[2]=name/row1, ...
     fireEvent.pointerDown(cells[0]!, { button: 0 });
     fireEvent.pointerDown(cells[3]!, { button: 0, shiftKey: true });
-    // range now covers rows 0-1, both columns — every one of those 4 cells is selected, not just the anchor.
+    // The range covers rows 0-1 in both columns: all 4 cells are selected, not just the anchor.
     expect(cells[0]).toHaveAttribute("aria-selected", "true");
     expect(cells[1]).toHaveAttribute("aria-selected", "true");
     expect(cells[2]).toHaveAttribute("aria-selected", "true");
@@ -1267,10 +1267,7 @@ describe("DataGridCell memo prop-stability audit", () => {
       { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
     ];
     const utils = render(<DataGrid data={makeRows(rowCount)} columns={probeColumns} getRowId={(r) => r.id} />);
-    // Mount doesn't settle in one synchronous pass in this jsdom harness — useElementDimensions'
-    // geometry read and useRowWindow's fallback-heal both land on later ticks (no ResizeObserver in
-    // jsdom). Flush them explicitly before returning, so callers get a stable baseline count instead
-    // of that settling getting misattributed to whatever interaction they fire first.
+    // jsdom has no ResizeObserver: flush the geometry read and fallback-heal ticks so they are not attributed to the first interaction.
     await act(async () => {});
     return { ...utils, getRenderCount: () => perRowCounts.reduce((sum, n) => sum + n, 0), getPerRowCounts: () => [...perRowCounts] };
   }
@@ -1278,10 +1275,7 @@ describe("DataGridCell memo prop-stability audit", () => {
   it("row: selection moves re-render only the cells whose OWN active state actually flips, never an untouched row's cells", async () => {
     const { getPerRowCounts } = await renderCountingGrid(3);
     const grid = screen.getByRole("grid");
-    // activating the FIRST cell moves `activeColumn` null -> 0, which recomputes root.tsx's
-    // columnIndices/renderedColumns (deps include activeColumn) to a new array reference — every
-    // row legitimately re-renders once for that (documented in row.tsx: "renderedColumns prop
-    // changes" is an inherent, accepted cost). Settle past that one-time cost before measuring.
+    // Activating the first cell changes `activeColumn` null -> 0 and rebuilds renderedColumns, an accepted one-time row re-render; settle it before measuring.
     fireEvent.pointerDown(screen.getAllByRole("gridcell")[0]!, { button: 0 }); // activates row 0, col 0
     const before = getPerRowCounts();
     fireEvent.keyDown(grid, { key: "ArrowDown" }); // moves active cell to row 1, col 0
@@ -1327,10 +1321,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     const cell = screen.getAllByRole("gridcell")[0]!; // row 0, name col
     expect(cell.hasAttribute("data-readonly")).toBe(false);
     rerender(<DataGrid data={rows} columns={probeColumns} getRowId={(r) => r.id} readOnly={true} />);
-    // The cell's own `data-readonly` hook (see styling-theming docs) reads the resolved readOnly,
-    // so its appearance proves the flip reached the cell's render — a memo/comparator that dropped
-    // gridReadOnly would keep it absent. (Content re-invocation is not asserted: the React Compiler
-    // legitimately skips re-invoking a cell type's render when none of its inputs changed.)
+    // `data-readonly` proves the flip reached the cell render; content re-invocation is not asserted because the React Compiler skips unchanged renders.
     expect(cell.hasAttribute("data-readonly")).toBe(true);
   });
 

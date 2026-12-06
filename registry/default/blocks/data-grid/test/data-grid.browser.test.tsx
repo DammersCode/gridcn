@@ -1079,10 +1079,7 @@ describe("DataGrid in a real browser", () => {
         expect(onDataChange).not.toHaveBeenCalled();
         expect(document.querySelector(gridAttrSelector("editing", "true"))).not.toBeNull();
 
-        // Re-open and pick a different option — must commit (before the fix the guard latched on
-        // the rejection, so this pick was silently dropped and the edit session was stranded).
-        // The re-picked value re-validates (same as the number-editor flow), so the
-        // test resolves the second verdict with success.
+        // Re-open and pick another option: it must commit, and its re-validation resolves with success.
         await document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("editing", "true")} [aria-label="Role"]`)!.click();
         await page.getByRole("option", { name: "Owner" }).click();
         await vi.waitFor(() => expect(resolvers).toHaveLength(2));
@@ -1340,11 +1337,7 @@ describe("DataGrid in a real browser", () => {
         await userEvent.keyboard("{Enter}");
         expect(document.querySelector(gridAttrSelector("cellEditor"))).not.toBeNull();
 
-        // The select popup is modal (base-ui default): it renders an inert backdrop over the rest
-        // of the page, so a real Playwright click on an "outside" element is blocked by that
-        // backdrop's own actionability check before it ever reaches the app. Real dismissal instead
-        // happens off document-level pointerdown capture (useDismiss), so that's what's dispatched
-        // here — this is the same mechanism a genuine outside mouse press goes through.
+        // The modal select popup's inert backdrop blocks a real click, so dispatch the document-level pointerdown that useDismiss listens to.
         document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "mouse" }));
         await frame();
 

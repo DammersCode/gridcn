@@ -223,8 +223,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
   });
 
   // One estimator per hook instance: state lives in the hook, not the shared element store,
-  // since the store is per-element and several row-window consumers can tune overscan apart. Fed exclusively from the listener/heal paths below
-  // (the actual per-tick observation points), so a snapshot's delta is never counted twice.
+  // since the store is per-element and several row-window consumers can tune overscan apart.
+  // Fed only from the listener/heal paths below, so a snapshot's delta is never counted twice.
   const velocityRef = useRef<VelocityEstimator>(createVelocityEstimator());
 
   useEffect(() => {

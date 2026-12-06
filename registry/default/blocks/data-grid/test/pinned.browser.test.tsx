@@ -295,10 +295,7 @@ describe("bug fix — pinned-edge shadow alignment", () => {
     const pinnedLeftCells = [...document.querySelectorAll<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinned", "start")}`)];
     const lastPinnedLeftCell = pinnedLeftCells.reduce((a, b) => (a.getBoundingClientRect().right > b.getBoundingClientRect().right ? a : b));
 
-    // exact, not "within 1px": the shadow now reads its position straight off the boundary
-    // cell's own rendered rect (use-pin-shadow-edges.ts), so it can never diverge at all —
-    // a merely-close tolerance wouldn't catch the pre-fix JS-summed-width regression, since
-    // that drift is sub-px per column and only compounds visibly across many resized columns.
+    // Exact, not "within 1px": the shadow reads the boundary cell's rect, and a tolerance would miss sub-px drift compounding across resized columns.
     const diff = shadow.getBoundingClientRect().left - lastPinnedLeftCell.getBoundingClientRect().right;
     expect(diff).toBe(0);
   });
@@ -371,10 +368,7 @@ describe("bug fix - an active cell never floats over the pinned column", () => {
 });
 
 describe("bug fix - the active-cell ring never floats over the pinned column", () => {
-  // The ring overlay is a SEPARATE element from the cell body, so the cell-body fix above does
-  // not cover it: a fixed rank above every pinned cell left the ring painted over the pin band
-  // when the active unpinned cell scrolled under it (reading as "pinned column is selected"),
-  // while burying a pinned cell's own ring under its own opaque background.
+  // The ring overlay is a separate element from the cell body: a fixed rank above pinned cells paints it over the pin band, and below buries a pinned cell's own ring.
   const columns = defineColumns<Row>()([
     { id: "id", header: "ID", accessorKey: "id", type: "text", width: 120, pin: "start" },
     { id: "email", header: "Email", accessorKey: "email", type: "text", width: 260 },
@@ -406,7 +400,7 @@ describe("bug fix - the active-cell ring never floats over the pinned column", (
     grid.dispatchEvent(new Event("scroll"));
     await frames(8);
 
-    // the ring must actually sit under the pinned band right now (otherwise this test proves nothing)
+    // The ring must sit under the pinned band now, or this test proves nothing.
     const ringRect = ring.getBoundingClientRect();
     const pinnedRect = pinned.getBoundingClientRect();
     expect(ringRect.left < pinnedRect.right && ringRect.right > pinnedRect.left).toBe(true);

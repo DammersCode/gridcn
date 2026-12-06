@@ -156,7 +156,7 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(gridCells()[1]!.textContent).toBe("EditedA"); // A untouched — B owns focus and has nothing to undo
 
-    // focus returns to grid A (A re-claims); now Ctrl+Z undoes A
+    // Focus returns to grid A, which re-claims; Ctrl+Z undoes A.
     await userEvent.click(gridCells()[1]!);
     await userEvent.click(document.getElementById("toolbar-a")!);
     await userEvent.keyboard("{Control>}z{/Control}");
@@ -236,9 +236,7 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
   });
 
   it("flipping the undo/redo flags while focus is inside the grid keeps multi-grid ownership", async () => {
-    // regression: the effect used to re-run on an enabled-set change, take a fresh gridId, and
-    // null lastFocusedGrid in cleanup — with focus already inside the grid, ownsFocus stayed false
-    // until a new focusin and the global binding died silently until re-focus.
+    // An enabled-set change must not take a fresh gridId: with focus already inside, ownsFocus would stay false and the binding die until re-focus.
     function FlipGrid() {
       const [narrow, setNarrow] = useState(false);
       const grid = useDataGridState(makeRows(5), { getRowId: (r) => r.id });
