@@ -289,7 +289,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             }
             onOpenChange(false);
           },
-          (error) => {
+          (error: unknown) => {
             if (confirmTokenRef.current !== token) return;
             setIsValidating(false);
             setMergeFailed(true);

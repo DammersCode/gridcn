@@ -148,7 +148,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
       };
       promise.then(
         (value) => settle(() => resolve(value))(),
-        (error) => settle(() => reject(error))(),
+        (error: unknown) => settle(() => reject(error))(),
       );
     });
   };

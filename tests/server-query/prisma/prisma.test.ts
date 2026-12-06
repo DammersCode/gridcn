@@ -453,8 +453,8 @@ describe.each(["sqlite", "pg"] as const)("the bound-value budget on %s", async (
       const before = db.statements.length;
       const passed = await call(mid).then(
         () => true,
-        (error: { code?: string }) => {
-          expect(error.code).toBe("limit-exceeded");
+        (error: unknown) => {
+          expect(error).toMatchObject({ code: "limit-exceeded" });
           expect(db.statements.length).toBe(before);
           return false;
         },

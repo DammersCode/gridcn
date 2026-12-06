@@ -31,7 +31,6 @@ const pendingRules = {
   "react/static-components": "off",
   "typescript/restrict-template-expressions": "off",
   "jsx-a11y/no-autofocus": "off",
-  "typescript/use-unknown-in-catch-callback-variable": "off",
   "react/preserve-manual-memoization": "off",
   "jsx-a11y/no-noninteractive-tabindex": "off",
   "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
@@ -312,6 +311,11 @@ export default defineConfig({
       "rules": {
         "typescript/no-floating-promises": "error"
       }
+    },
+    {
+      // JavaScript cannot annotate a catch callback parameter as unknown.
+      "files": ["**/*.{js,mjs,cjs}"],
+      "rules": { "typescript/use-unknown-in-catch-callback-variable": "off" }
     },
     {
       // Another branch is rewriting these files; fix them after it merges, then drop this entry.
