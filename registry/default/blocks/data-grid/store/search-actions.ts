@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import { freezeForSpec } from "./checked-rows";
 import { computeSearchMatches } from "./compute";
+import { narrowedSearchView } from "./search-narrow";
 import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { clearStaleRows } from "./server-stale";
 import { endAllMatching } from "./sync-helpers";
@@ -13,7 +14,7 @@ type Deps = {
   get: StoreApi<DataGridStoreState>["getState"];
   dataWrite: DataWriteContext;
   memory: SyncMemory;
-  rebuildSpecView: (s2: DataGridStoreState, next: Partial<DataGridStoreState>, followFrom: DataGridStoreState) => Partial<DataGridStoreState>;
+  rebuildSpecView: (s2: DataGridStoreState, next: Partial<DataGridStoreState>, followFrom: DataGridStoreState, viewIndex?: number[]) => Partial<DataGridStoreState>;
 };
 
 export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }: Deps): Pick<DataGridActions, "setSearch"> {
@@ -38,11 +39,13 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
           const next = { ...s2, searchText: nextText, searchOptions, page };
           const textChanged = nextText !== s2.searchText;
           const frozen = textChanged ? freezeForSpec(s2) : s2;
+          // Read before the stale rows clear below: they rule the narrowing out.
+          const narrowed = narrows ? narrowedSearchView(s2, next) : null;
           return {
             searchText: nextText,
             searchOptions,
             ...(textChanged && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
-            ...(narrows ? { page, ...rebuildSpecView(next, {}, frozen) } : { ...computeSearchMatches(next), ...(frozen !== s2 ? { treeChecks: frozen.treeChecks } : {}) }),
+            ...(narrows ? { page, ...rebuildSpecView(next, {}, frozen, narrowed ?? undefined) } : { ...computeSearchMatches(next), ...(frozen !== s2 ? { treeChecks: frozen.treeChecks } : {}) }),
             ...(s2.allMatching && textChanged ? endAllMatching(s2.selection) : {}),
           };
         });

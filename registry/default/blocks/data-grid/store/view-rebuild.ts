@@ -16,9 +16,8 @@ export function createViewRebuild(dataWrite: DataWriteContext, followView: Follo
     ...followView(followFrom, viewIndex, s2.visibleColumns),
     ...computeSearchMatches(s2, { viewIndex }),
   });
-  /** The full view rebuild for a new sort, filter, join, or page in `next`. */
-  const rebuildSpecView = (s2: DataGridStoreState, next: SpecChange, followFrom = s2): Partial<DataGridStoreState> => {
-    const viewIndex = viewIndexOf({ ...s2, ...next });
+  /** The full view rebuild for a new sort, filter, join, or page in `next`; `viewIndex` passes a view the caller already derived. */
+  const rebuildSpecView = (s2: DataGridStoreState, next: SpecChange, followFrom = s2, viewIndex = viewIndexOf({ ...s2, ...next })): Partial<DataGridStoreState> => {
     resetDeferredRows(dataWrite);
     return viewWith(s2, viewIndex, followFrom);
   };

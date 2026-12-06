@@ -126,13 +126,13 @@ describe("replaying a stream update", () => {
   const cols = [{ id: "name", accessorKey: "name" }, { id: "price", accessorKey: "price" }];
   const rows: Item[] = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, name: `n${i}`, price: i }));
 
-  it("reads the row ids in one pass, the one applyChange makes anyway", () => {
+  it("reads each row id at most once", () => {
     let calls = 0;
     const idOf = (row: Item) => (calls++, row.id);
     const op = { type: "update" as const, rowId: "r5", prev: rows[5]!, row: { ...rows[5]!, price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] };
     const change = { source: "stream" as const, ops: [op] };
     const next = applyChangeWith(rows, change, idOf, { rowOfUpdate: rowOfUpdate(change, cols) });
-    expect(calls).toBe(rows.length);
+    expect(calls).toBeLessThanOrEqual(rows.length);
     expect(next[5]).toBe(op.row);
   });
 

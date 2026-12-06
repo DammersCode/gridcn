@@ -62,6 +62,21 @@ function mulberry32(seed: number): () => number {
 }
 
 describe("applyChange characterization fuzz", () => {
+  it("matches the sequential legacy implementation on update-only batches with duplicate and absent ids", () => {
+    const rand = mulberry32(7);
+    for (let iteration = 0; iteration < 300; iteration++) {
+      const n = 1 + Math.floor(rand() * 300);
+      const poolLength = Math.max(1, Math.floor(n / 2));
+      const data: Row[] = Array.from({ length: n }, (_, i) => ({ id: `r-${i % poolLength}`, name: `name-${i}`, age: i }));
+      const ops: DataOp<Row>[] = Array.from({ length: Math.floor(rand() * 20) }, (_, j) => {
+        const rowId = rand() < 0.8 ? `r-${Math.floor(rand() * poolLength)}` : `absent-${j}`;
+        return { type: "update", rowId, row: { id: rowId, name: `updated-${j}`, age: j }, prev: { id: rowId, name: "prev", age: 0 } };
+      });
+      const change: DataChange<Row> = { source: "edit", ops };
+      expect(applyChange(data, change, getRowId), `fuzz iteration ${iteration}`).toEqual(applyChangeLegacy(data, change, getRowId));
+    }
+  });
+
   it("matches the sequential legacy implementation across 500 random batches", () => {
     const rand = mulberry32(42);
     for (let iteration = 0; iteration < 500; iteration++) {
