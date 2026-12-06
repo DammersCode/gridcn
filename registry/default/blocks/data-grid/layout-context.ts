@@ -262,3 +262,15 @@ export function useDataGridRootContext(): DataGridRootContextValue {
   if (!ctx) throw new Error("[data-grid] this component or hook must be rendered inside a <DataGridRoot>.");
   return ctx;
 }
+
+/** The part of the root context that body rows and cells read; a column resize or a column window move leaves it unchanged. */
+export type DataGridCellContextValue = Pick<DataGridRootContextValue, "interaction" | "cellErrorScope">;
+
+export const DataGridCellContext = createContext<DataGridCellContextValue | null>(null);
+
+/** Resolves the row and cell context; throws outside a `<DataGridRoot>`. */
+export function useDataGridCellContext(): DataGridCellContextValue {
+  const ctx = use(DataGridCellContext);
+  if (!ctx) throw new Error("[data-grid] this component or hook must be rendered inside a <DataGridRoot>.");
+  return ctx;
+}

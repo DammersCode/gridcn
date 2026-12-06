@@ -339,7 +339,7 @@ function dataRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { key: string
       viewRowIndex={viewRowIndex}
       rowId={rowId}
       renderedColumns={ctx.renderedColumns}
-      layout={ctx.layout}
+      markerWidth={ctx.layout.markerWidth}
       readOnly={ctx.readOnly}
       rowMarkers={ctx.rowMarkers}
       onMarkerPointerDown={ctx.interaction.onMarkerPointerDown}
@@ -376,7 +376,7 @@ function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): Re
       key={key}
       viewRowIndex={viewRowIndex}
       renderedColumns={ctx.renderedColumns}
-      layout={ctx.layout}
+      markerWidth={ctx.layout.markerWidth}
       rowMarkers={ctx.rowMarkers}
       rowRef={rowRegistry.getCallback(key)}
       getGridLine={rowRegistry.gridLine}

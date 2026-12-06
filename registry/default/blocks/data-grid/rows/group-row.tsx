@@ -9,7 +9,7 @@ import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT, useControlFocus } from "../c
 import { GRID_ATTR, GRID_ROLE_SELECTOR } from "../data-attributes";
 import type { GroupLabelCtx, GroupNode } from "../group-types";
 import { cellLayer, GRID_LAYER } from "../layers";
-import { useDataGridRootContext, type GridColumnLayout, type GroupLabelRenderer, type RenderedColumn } from "../layout-context";
+import { useDataGridCellContext, type GroupLabelRenderer, type RenderedColumn } from "../layout-context";
 import { colRangesContain } from "../selection/selected-col-ranges-for-row";
 import {
   useDataGridCellTypes,
@@ -31,7 +31,7 @@ import { RenderBoundary, RenderFunction } from "./render-boundary";
 export type DataGridGroupRowProps = {
   viewRowIndex: number;
   renderedColumns: readonly RenderedColumn[];
-  layout: GridColumnLayout;
+  markerWidth: number;
   rowMarkers: RowMarkersMode;
   /** Forwarded to the row's own root div; body.tsx writes `gridRowStart` through it. */
   rowRef: Ref<HTMLDivElement>;
@@ -71,7 +71,7 @@ type GroupCellProps = {
 
 /** A group row cell: navigable and selectable, never editable. */
 function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, isSelected, isSearchMatch, pin, className, children }: GroupCellProps): ReactNode {
-  const { interaction } = useDataGridRootContext();
+  const { interaction } = useDataGridCellContext();
   const ref = useRef<HTMLDivElement>(null);
   const coord = useMemo(() => ({ col, row: viewRowIndex }), [col, viewRowIndex]);
   const onControlFocus = useControlFocus(coord);
@@ -119,7 +119,7 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
 export const DataGridGroupRow = memo(function DataGridGroupRow({
   viewRowIndex,
   renderedColumns,
-  layout,
+  markerWidth,
   rowMarkers,
   rowRef,
   getGridLine,
@@ -130,7 +130,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   const meta = useDataGridGroupRow(viewRowIndex);
   const cellState = useDataGridRowCellState(viewRowIndex);
   const labels = useDataGridLabels();
-  const { cellErrorScope } = useDataGridRootContext();
+  const { cellErrorScope } = useDataGridCellContext();
   const locale = useDataGridSelector((s) => s.locale);
   const cellTypes = useDataGridCellTypes();
   const visibleColumns = useDataGridVisibleColumns();
@@ -141,7 +141,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   });
   if (!meta) return null;
   const { node, expanded, expandable } = meta;
-  const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
+  const markerColOffset = markerWidth > 0 ? 2 : 1;
   const span = Math.min(groupLabelSpan(visibleColumns), visibleColumns.length);
   const labelText = node.label || labels.grouping.empty;
   const ctx: GroupLabelCtx = { groupId: node.id, columnId: node.columnId, key: node.key, label: labelText, count: node.count, depth: node.depth, expanded };

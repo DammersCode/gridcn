@@ -13,7 +13,7 @@ import { DataGridCell } from "./cell";
 import { DataGridMarkerCell } from "./rows/marker-cell";
 import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
 import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-cell-meta";
-import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
+import type { MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
 import { dataHeightOf } from "./virtualization/row-geometry";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
@@ -24,7 +24,7 @@ export type DataGridRowProps = {
   /** The row's `getRowId()` value (a hole's placeholder id); `undefined` only for a view index past the end. */
   rowId: string | undefined;
   renderedColumns: readonly RenderedColumn[];
-  layout: GridColumnLayout;
+  markerWidth: number;
   readOnly?: boolean | undefined;
   /** 'none' renders no marker cell for this row. */
   rowMarkers: RowMarkersMode;
@@ -72,7 +72,7 @@ export const DataGridRow = memo(function DataGridRow({
   viewRowIndex,
   rowId,
   renderedColumns,
-  layout,
+  markerWidth,
   readOnly,
   rowMarkers,
   onMarkerPointerDown,
@@ -115,7 +115,7 @@ export const DataGridRow = memo(function DataGridRow({
   const cellState = useDataGridRowCellState(viewRowIndex);
   const isChecked = useDataGridIsRowChannelSelected(viewRowIndex);
   // marker column occupies grid track 1 when present, so every data column shifts one track right
-  const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
+  const markerColOffset = markerWidth > 0 ? 2 : 1;
   // A hole in `data` (lazy loading) renders skeleton cells; its load re-renders the row like any other row change.
   const isSkeleton = row === undefined;
   const markerKind = markerContent(rowMarkers);

@@ -26,7 +26,7 @@ import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
 import { CellBoundaryContext, CellRenderError, RenderBoundary, RenderFunction } from "./rows/render-boundary";
-import { useDataGridRootContext } from "./layout-context";
+import { useDataGridCellContext } from "./layout-context";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "./layers";
 import { cellTypes as defaultCellTypes } from "./cell-types/cell-types";
@@ -385,7 +385,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     tree,
     detail,
   } = props;
-  const { interaction, cellErrorScope } = useDataGridRootContext();
+  const { interaction, cellErrorScope } = useDataGridCellContext();
   const gateThrew = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();

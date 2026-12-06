@@ -30,7 +30,7 @@ import { useColumnWindow } from "./virtualization/use-column-window";
 import { useRowHover } from "./virtualization/use-row-hover";
 import { useGridInteraction, type InteractionLayout } from "./interaction/use-grid-interaction";
 import { useGridClipboard } from "./clipboard/use-grid-clipboard";
-import { useColumnLayout, DataGridRootContext } from "./layout-context";
+import { useColumnLayout, DataGridCellContext, DataGridRootContext } from "./layout-context";
 import { useContentHeight } from "./virtualization/use-content-height";
 import { resolveHeaderHeight, resolveRowHeight } from "./rows/density";
 import { useScrolledEdges } from "./virtualization/use-scrolled-edges";
@@ -458,6 +458,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // the class-name callbacks are stored row-erased at the row-generic boundary
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
+  const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;
+  const cellContextValue = useMemo(() => ({ interaction, cellErrorScope }), [interaction, cellErrorScope]);
   const contextValue = useMemo(
     () => ({
       scrollRef,
@@ -482,7 +484,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       renderMarker: stableRenderMarker,
       renderMarkerHeader: stableRenderMarkerHeader,
       renderGroupLabel: stableRenderGroupLabel,
-      cellErrorScope: enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined,
+      cellErrorScope,
       // Erasure boundary: DataGridRootContextValue is one shared non-generic context for every
       // DataGridRoot<TData>, so a typed caller's callbacks widen to <unknown> here — safe because
       // every row they ever receive at runtime came from this same subtree's DataGridProvider.
@@ -512,7 +514,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       renderHeaderMenu,
       renderHeaderFilter,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,
-      enableCellErrorBoundary,
+      cellErrorScope,
       storeApi,
       classNames,
     ],
@@ -522,6 +524,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     // Both are needed: `dir` drives the CSS `rtl:` variants and logical properties; DirectionProvider drives Base UI positioning and focus.
     <DirectionProvider direction={direction}>
     <DataGridRootContext value={contextValue}>
+    <DataGridCellContext value={cellContextValue}>
       <div
         ref={scrollRef}
         role={hierarchical ? "treegrid" : "grid"}
@@ -597,6 +600,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       </div>
       {loading && loadingState === undefined && <DataGridLoadingProgress ariaLabel={gridLabels.loading} />}
       {pivotNoteId && <DataGridPivotNote id={pivotNoteId} />}
+    </DataGridCellContext>
     </DataGridRootContext>
     </DirectionProvider>
   );
