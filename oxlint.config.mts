@@ -107,7 +107,7 @@ export default defineConfig({
     "typescript/no-empty-object-type": "off",
     // Accessors and cell types are closures typed with method signatures; destructuring them is the hot-path idiom.
     "typescript/unbound-method": "off",
-    // Only tests and scripts: navigator stubs, code-point splits, and sorts of id strings (tsgolint ignores ignoreStringArrays).
+    // Only tests and scripts: navigator stubs, code-point splits, and default sorts whose values order the same as strings.
     "typescript/no-misused-spread": "off",
     "typescript/require-array-sort-compare": "off",
     // Dev-only warnings in the registry (as AG Grid and MUI give) and CLI output in scripts are deliberate.
