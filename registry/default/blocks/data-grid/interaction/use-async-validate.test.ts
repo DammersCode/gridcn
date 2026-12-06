@@ -8,7 +8,7 @@ import type { StandardSchemaV1 } from "../types";
 function mockAsyncSchema<TValue>(
   resolve: (value: unknown) => Promise<{ value: TValue } | { issues: { message: string }[] }>,
 ): StandardSchemaV1<TValue, TValue> {
-  return { "~standard": { version: 1, vendor: "mock", validate: resolve as never } };
+  return { "~standard": { version: 1, vendor: "mock", validate: resolve } };
 }
 
 function mockActions(overrides: Partial<DataGridInternalActions> = {}): DataGridInternalActions {
@@ -163,7 +163,7 @@ describe("useAsyncValidate", () => {
     const actions = mockActions();
     const resolvers: ((r: { value: number }) => void)[] = [];
     const schema = mockAsyncSchema<number>(
-      () => new Promise((resolve) => resolvers.push(resolve as (r: { value: number }) => void)),
+      () => new Promise((resolve) => resolvers.push(resolve)),
     );
     const column = { id: "c", header: "C", validate: schema } as unknown as AnyColumnDef;
     const { result } = renderHook(() => useAsyncValidate(actions, column));

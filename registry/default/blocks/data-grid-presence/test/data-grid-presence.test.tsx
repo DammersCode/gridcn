@@ -987,7 +987,7 @@ describe("stale view-space entry warning (plugin Mount)", () => {
       const presence = useDataGridPresence();
       setPresenceHighlights = presence.setPresenceHighlights;
       return (
-        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId as never} plugins={[presence.plugin]}>
+        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId} plugins={[presence.plugin]}>
           <DataGridRoot aria-label="Test">
             <DataGridHeader />
             <DataGridBody />

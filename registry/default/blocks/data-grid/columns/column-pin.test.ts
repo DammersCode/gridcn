@@ -50,7 +50,7 @@ describe("legacy pin values", () => {
 describe("setColumnPin", () => {
   it("reads a legacy side as its logical name", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const store = createDataGridStore({ data: [], columns: [{ id: "a", header: "A", accessorKey: "a" }], getRowId: () => "x" } as unknown as InternalSyncProps);
+    const store = createDataGridStore({ data: [], columns: [{ id: "a", header: "A", accessorKey: "a" }], getRowId: () => "x" });
     store.getState().actions.setColumnPin("a", "left" as never);
     expect(store.getState().columns[0]!.pin).toBe("start");
   });

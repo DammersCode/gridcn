@@ -125,7 +125,7 @@ describe("createHistory replaceRowId", () => {
     const history = createHistory<Model>();
     const prev = new Model("a", "Alice");
     history.push({ source: "edit", ops: [{ type: "update", rowId: "a", row: new Model("a", "x"), prev }] });
-    history.replaceRowId("a", "a2", { id: "a", name: "Alice" } as never, { id: "a2", name: "Alice" } as never);
+    history.replaceRowId("a", "a2", { id: "a", name: "Alice" }, { id: "a2", name: "Alice" });
     expect(history.canUndo).toBe(false);
   });
 

@@ -548,7 +548,7 @@ describe("a pageSize that is not a usable size", () => {
     const { useDataGridServerRows } = await import("./use-data-grid-server-rows");
     const sizes: number[] = [];
     const fetchRows = async ({ pageSize: size }: { pageSize: number }) => (sizes.push(size), { rows: [], totalRowCount: 0 });
-    const { result } = renderHook(() => useDataGridServerRows<{ id: string }>({ getRowId: (r) => r.id, fetchRows: fetchRows as never, pageSize, pageSizeOptions: [20, 50], onPageSizeChange: () => {} }));
+    const { result } = renderHook(() => useDataGridServerRows<{ id: string }>({ getRowId: (r) => r.id, fetchRows: fetchRows, pageSize, pageSizeOptions: [20, 50], onPageSizeChange: () => {} }));
     expect(result.current.pager.pageSize).toBe(20);
   });
 });

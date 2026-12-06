@@ -55,7 +55,7 @@ describe("replace in a grouped grid", () => {
   it("plans no patch for a group row and reads the rows of the open groups", () => {
     const { store, read } = grouped({ defaultExpanded: { mode: "collapsed", ids: [NORTH] } });
     expect(store.getState().viewIndex.some((entry) => entry < 0)).toBe(true);
-    const plan = planReplace(read() as never, "north", "west", {});
+    const plan = planReplace(read(), "north", "west", {});
     expect(plan.patches.map((patch) => patch.rowId)).toEqual(["1", "3"]);
   });
 });
@@ -64,7 +64,7 @@ describe("fill in a grouped grid", () => {
   it("builds no candidate for a group row", () => {
     const { read } = grouped({ defaultExpanded: { mode: "expanded", ids: [] } });
     const strip = { x: 0, y: 0, width: 1, height: 5 };
-    const candidates = buildFillCandidatesFromText(read() as never, strip, [["x"], ["x"], ["x"], ["x"], ["x"]]);
+    const candidates = buildFillCandidatesFromText(read(), strip, [["x"], ["x"], ["x"], ["x"], ["x"]]);
     expect(candidates.map((candidate) => candidate.rowId)).toEqual(["1", "3", "2"]);
   });
 });
@@ -72,8 +72,8 @@ describe("fill in a grouped grid", () => {
 describe("comments in a grouped grid", () => {
   it("finds the view row of a data row and never of a group row", () => {
     const { read } = grouped({ defaultExpanded: { mode: "expanded", ids: [] } });
-    expect(viewRowOfRowId(read() as DataGridReadState, "3")).toBe(2);
-    expect(viewRowOfRowId(read() as DataGridReadState, NORTH)).toBe(-1);
+    expect(viewRowOfRowId(read(), "3")).toBe(2);
+    expect(viewRowOfRowId(read(), NORTH)).toBe(-1);
   });
 });
 

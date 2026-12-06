@@ -79,7 +79,7 @@ describe("the pivot items on a server grid", () => {
     const server = fakeServer(rowsOf({ A: 2, B: 2 }));
     const probe: Partial<Probe> = {};
     function Grid() {
-      const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, overscan: 0, loadDelayMs: 0, defaultSpec });
+      const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, overscan: 0, loadDelayMs: 0, defaultSpec });
       return (
         <DataGridProvider {...rows.providerProps} columns={columns}>
           <DataGridRoot>

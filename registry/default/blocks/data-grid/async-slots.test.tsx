@@ -25,7 +25,7 @@ const rows = (): Row[] => [
 ];
 const name: ColumnDef<Row, unknown> = { id: "name", header: "Name", accessorKey: "name" };
 const columns: ColumnDef<Row, unknown>[] = [name, { id: "n", header: "N", accessorKey: "n", type: "number" }, { id: "g", header: "G", accessorKey: "g" }];
-const withName = (patch: Record<string, unknown>): ColumnDef<Row, unknown>[] => [{ ...name, ...patch } as ColumnDef<Row, unknown>, ...columns.slice(1)];
+const withName = (patch: Record<string, unknown>): ColumnDef<Row, unknown>[] => [{ ...name, ...patch }, ...columns.slice(1)];
 const textWith = (patch: Record<string, unknown>) => ({ columns: withName({ type: "probe" }), cellTypes: { text: textCellType, probe: { ...textCellType, ...patch } } });
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
@@ -190,7 +190,7 @@ const queryCases: Case[] = [
     slot: "nativeValue",
     want: "throw",
     run: (a) => {
-      const query = createGridQuery<Record<string, unknown>, never, unknown>({ columns: queryColumns, executor: { ...queryExecutor, nativeValue: as(a, (_column: unknown, value: unknown) => value) } as QueryExecutor<unknown, unknown> });
+      const query = createGridQuery<Record<string, unknown>, never, unknown>({ columns: queryColumns, executor: { ...queryExecutor, nativeValue: as(a, (_column: unknown, value: unknown) => value) } });
       const values = query.validateChange({ ops: [{ type: "update", rowId: "1", row: {}, prev: {}, cells: [{ columnId: "name", value: "X", prev: "Y" }] }], source: "edit" }).updates[0]?.values;
       return Object.values(values ?? {}).map((value) => (isThenable(value) ? "<promise>" : value));
     },

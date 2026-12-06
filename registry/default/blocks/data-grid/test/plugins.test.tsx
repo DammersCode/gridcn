@@ -151,7 +151,7 @@ describe("plugin conflicts (decision 3 table)", () => {
     const p1 = { name: "p1", commands: { save: { run: () => {} } } };
     const p2 = { name: "p2", commands: { save: { run: () => {} } } };
     const merged = mergePluginCommands([p1, p2], null, warn)!;
-    expect(merged["save"]).toBe(p1.commands!.save);
+    expect(merged["save"]).toBe(p1.commands.save);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe("cmd-conflict:save:p1:p2");
     expect(warn.mock.calls[0]![1]).toContain("p1");
@@ -178,8 +178,8 @@ describe("plugin conflicts (decision 3 table)", () => {
     };
     const merged = mergePluginCommands([plugin], null, warn)!;
     expect(merged["selectAll"]).toBeUndefined();
-    expect(merged["fillDown"]).toBe(plugin.commands!.fillDown);
-    expect(merged["undo"]).toBe(plugin.commands!.undo);
+    expect(merged["fillDown"]).toBe(plugin.commands.fillDown);
+    expect(merged["undo"]).toBe(plugin.commands.undo);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe("cmd-builtin:p:selectAll");
     expect(warn.mock.calls[0]![1]).toContain("built-in");
@@ -234,7 +234,7 @@ describe("plugin conflicts (decision 3 table)", () => {
 
   it("the consumer keymap overrides a plugin binding for its own command", () => {
     const plugin = { name: "p", commands: { custom: { run: () => {} } }, keymap: { custom: ["alt+k"] } };
-    const merged = mergePluginKeymaps([plugin], { custom: ["alt+j"] } as never, vi.fn()) as Record<string, string[]>;
+    const merged = mergePluginKeymaps([plugin], { custom: ["alt+j"] }, vi.fn()) as Record<string, string[]>;
     expect(merged["custom"]).toEqual(["alt+j"]);
   });
 
@@ -946,7 +946,7 @@ describe("command keys", () => {
   });
 
   it("the keymap prop wins over a command's keys", () => {
-    const merged = mergePluginKeymaps([], { saveAll: ["mod+alt+k"] } as never, vi.fn(), { saveAll: { run, keys: ["mod+alt+s"] } });
+    const merged = mergePluginKeymaps([], { saveAll: ["mod+alt+k"] }, vi.fn(), { saveAll: { run, keys: ["mod+alt+s"] } });
     expect((merged as Record<string, unknown>)["saveAll"]).toEqual(["mod+alt+k"]);
   });
 

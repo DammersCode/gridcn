@@ -127,5 +127,5 @@ export function applyServerWiring<T extends object>(props: T): T {
       wrapped.set(providerSave, (tracked = wiring.wrapSave(providerSave)));
     set("onSave", tracked);
   } else if (hookSave) set("onSave", hookSave);
-  return (next ?? props) as T; // the merged props keep the caller's type
+  return next ?? props;
 }

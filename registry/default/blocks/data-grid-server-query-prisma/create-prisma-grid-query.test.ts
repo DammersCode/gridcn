@@ -415,7 +415,7 @@ describe("keyset cursor", () => {
   });
 
   async function resume(sorts: { columnId: string; direction: "asc" | "desc" }[], last: Record<string, unknown>) {
-    const { model, calls } = fake({ findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 0 }, last, { id: 99 }]) });
+    const { model, calls } = fake({ findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 0 }, last, { id: 99 }]) });
     const query = createPrismaGridQuery({ model, provider: "postgresql", columns: cursorColumns, paging: "cursor" });
     const first = await query.fetchRows({ spec: { sorts }, start: 0, end: 2 });
     expect(calls[0]!.args).toMatchObject({ skip: 0, take: 3 });
@@ -461,7 +461,7 @@ describe("keyset cursor", () => {
     });
     const at = 1_704_067_200_123n;
     const { model, calls } = fake({
-      findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 1, at }, { id: 2, at }]),
+      findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 1, at }, { id: 2, at }]),
       groupBy: (args) => (args["skip"] === undefined ? [{ at }] : [{ at, _count: { _all: 2 } }]),
     });
     const spec = { sorts: [{ columnId: "at", direction: "asc" }] };
@@ -476,7 +476,7 @@ describe("keyset cursor", () => {
 
   it("on SQLite carries a DateTime key as the ISO text of its Date and resumes after it", async () => {
     const stamp = new Date("2024-01-01T00:00:00.123Z");
-    const { model, calls } = fake({ findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 1, stamp }, { id: 2, stamp }]) });
+    const { model, calls } = fake({ findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 1, stamp }, { id: 2, stamp }]) });
     const query = createPrismaGridQuery({ model, provider: "sqlite", columns: cursorColumns, paging: "cursor" });
     const spec = { sorts: [{ columnId: "stamp", direction: "asc" }] };
     const first = (await query.fetchRows({ spec, start: 0, end: 1 })) as { nextCursor: string };

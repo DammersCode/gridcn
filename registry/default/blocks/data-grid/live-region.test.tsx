@@ -12,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name
 function mount() {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi() as StoreApi<DataGridStoreState>;
+    api = useDataGridStoreApi();
     return null;
   }
   render(

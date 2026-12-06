@@ -55,7 +55,7 @@ describe("blank operands", () => {
     ["isAnyOf", [], { t: "false" }],
     ["isNoneOf", [], { t: "true" }],
   ])("%s with a blank operand", (operator, value, expected) => {
-    expect(only([leaf("name", operator as string, value)])).toMatchObject(expected);
+    expect(only([leaf("name", operator, value)])).toMatchObject(expected);
   });
 
   it("maps the blank operand before the kind check", () => {

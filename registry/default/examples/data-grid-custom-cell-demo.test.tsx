@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { currencyCellType } from "./data-grid-custom-cell-demo";
-import type { ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { UnparseableTextError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 describe("currencyCellType value pipeline", () => {
@@ -77,7 +76,7 @@ describe("currencyCellType.Editor focus", () => {
         row={{}}
         rowId="r"
         columnId="priceUsd"
-        column={{ id: "priceUsd", header: "USD", options: { currency: "USD" } } as ColumnDef<unknown, number | null>}
+        column={{ id: "priceUsd", header: "USD", options: { currency: "USD" } }}
         options={{ currency: "USD" }}
         onChange={onChange}
         commit={commit}
@@ -85,7 +84,7 @@ describe("currencyCellType.Editor focus", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("1234.5");
     expect(document.activeElement).toBe(input);
     expect(input.selectionEnd).toBe(input.value.length);

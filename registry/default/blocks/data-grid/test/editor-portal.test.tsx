@@ -26,7 +26,7 @@ describe("a portaled editor without the editor marker", () => {
       <DataGrid
         ref={ref}
         data={[{ id: "a", name: "Ann" }]}
-        columns={[{ id: "name", header: "Name", accessorKey: "name", type: "picker" as never }]}
+        columns={[{ id: "name", header: "Name", accessorKey: "name", type: "picker" }]}
         cellTypes={{ picker: pickerType }}
         getRowId={(row) => row.id}
         aria-label="Grid"

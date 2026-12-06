@@ -9,7 +9,6 @@ const pendingRules = {
   "import/consistent-type-specifier-style": "off",
   "vitest/require-mock-type-parameters": "off",
   "unicorn/consistent-function-scoping": "off",
-  "typescript/no-unnecessary-type-assertion": "off",
   "quality/no-chained-type-assertions": "off",
   "quality/no-unsafe-dictionary-type": "off",
   "no-promise-executor-return": "off",
@@ -212,7 +211,6 @@ export default defineConfig({
         "registry/default/blocks/data-grid/data-grid.tsx",
         "registry/default/blocks/data-grid/interaction/history.ts",
         "registry/default/blocks/data-grid/interaction/rollback.ts",
-        "registry/default/blocks/data-grid/interaction/use-async-validate.ts",
         "registry/default/blocks/data-grid/interaction/use-cell-editor.ts",
         "registry/default/blocks/data-grid/keyboard/default-keymap.ts",
         "registry/default/blocks/data-grid/keyboard/global-shortcuts.ts",
@@ -319,6 +317,13 @@ export default defineConfig({
       "files": ["registry/**/*.browser.test.tsx"],
       "rules": {
         "typescript/no-floating-promises": "error"
+      }
+    },
+    {
+      // Another branch is rewriting these files; fix them after it merges, then drop this entry.
+      "files": ["app/benchmark/**", "registry/default/blocks/data-grid/test/row-ops-editing.browser.test.tsx"],
+      "rules": {
+        "typescript/no-unnecessary-type-assertion": "off"
       }
     }
   ],

@@ -577,7 +577,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "x" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -590,7 +590,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "x" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -609,7 +609,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "F2" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     fireEvent.change(input, { target: { value: "changed" } });
     fireEvent.keyDown(input, { key: "Escape" });
 
@@ -1343,7 +1343,7 @@ describe("DataGridCell memo prop-stability audit", () => {
         return <span>{String(value)}</span>;
       },
     };
-    const probeColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "counting" as never }];
+    const probeColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "counting" }];
     const rows = makeRows(2);
     const getRowId = (r: Row) => r.id;
     const { rerender } = render(<DataGrid data={rows} columns={probeColumns} getRowId={getRowId} cellTypes={{ counting }} />);

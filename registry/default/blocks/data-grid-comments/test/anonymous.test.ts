@@ -167,7 +167,7 @@ describe("author rule: absent to present once", () => {
   it("rejects a save answer that strips the author", async () => {
     const { engine, rejected } = make({
       currentUser: alice,
-      onCommentSave: ({ change }) => ({ comment: change.kind === "upsert" ? { ...change.comment, author: undefined } : null }) as never,
+      onCommentSave: ({ change }) => ({ comment: change.kind === "upsert" ? { ...change.comment, author: undefined } : null }),
     });
     await engine.create(target);
     expect(rejected[0]?.reason).toBe("invalid");

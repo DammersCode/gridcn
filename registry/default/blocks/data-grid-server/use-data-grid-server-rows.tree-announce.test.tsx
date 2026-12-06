@@ -30,7 +30,7 @@ function setup(extra: Record<string, unknown> = {}) {
     return null;
   }
   function Harness() {
-    hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows as never, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] }, ...extra });
+    hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] }, ...extra });
     return (
       <DataGridProvider {...hook.gridProps} tree={treeData} columns={columns}>
         <DataGridRoot aria-label="Tree">
@@ -68,7 +68,7 @@ describe("a server tree parent whose first child list fails", () => {
       return null;
     }
     function Harness() {
-      hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows as never, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] } });
+      hook = useDataGridServerRows<TreeRow>({ mode: "scroll", blockSize: 20, overscan: 0, loadDelayMs: 0, fetchRows: server.fetchRows, getParentId: (row) => row.parent, hasChildren: server.hasChildren, defaultExpanded: { mode: "collapsed", ids: ["r2"] } });
       return (
         <DataGridProvider {...hook.gridProps} tree={treeData} columns={columns}>
           <DataGridRoot aria-label="Tree">

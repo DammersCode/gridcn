@@ -61,7 +61,7 @@ function useHarness() {
     viewIndex: useDataGridViewIndex(),
     viewStale: useDataGridViewStale(),
     searchMatches: useDataGridSearchMatches(),
-    firstRow: useDataGridRow(0) as Row | undefined,
+    firstRow: useDataGridRow<Row>(0),
   };
 }
 
@@ -1006,7 +1006,7 @@ describe("controlled echo detection", () => {
           getRowId={getRowId}
           onDataChange={onDataChange}
           sortState={stableSort}
-          cellTypes={{ note: noteType } as never}
+          cellTypes={{ note: noteType }}
         >
           {children}
         </DataGridProvider>
@@ -1028,7 +1028,7 @@ describe("controlled echo detection", () => {
     const stableSort: SortSpec[] = [{ columnId: "price", direction: "asc" }];
     const priceColumns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name" },
-      { id: "price", header: "Price", accessorKey: "price", type: "price" as never },
+      { id: "price", header: "Price", accessorKey: "price", type: "price" },
     ];
     const data = rows();
     function Wrapper({ children }: { children: ReactNode }) {

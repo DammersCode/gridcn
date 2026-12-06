@@ -3,7 +3,6 @@ import type { PointerEvent, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
-import type { InternalSyncProps } from "./types";
 import { DataGridProvider, type SelectionChangeDetails, type SelectionState } from "../data-grid";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { useGridInteraction } from "../interaction/use-grid-interaction";
@@ -17,7 +16,7 @@ const rows: Row[] = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", 
 describe("onSelectionChange details.phase", () => {
   it('reports "end" for the press, "drag" for the steps after it, and one "end" with the settled selection on release', () => {
     const onSelectionChange = vi.fn<(next: SelectionState, details: SelectionChangeDetails) => void>();
-    const store = createDataGridStore({ data: rows, columns, getRowId: (row: unknown) => (row as Row).id, onSelectionChange } as unknown as InternalSyncProps);
+    const store = createDataGridStore({ data: rows, columns, getRowId: (row: unknown) => (row as Row).id, onSelectionChange });
     const unsubscribe = getInternalActions(store)._subscribeSelection();
     const internal = getInternalActions(store);
     internal._setSelectionPress(true);

@@ -1,5 +1,4 @@
 import { userEvent } from "vitest/browser";
-import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { gridAttrSelector } from "../data-attributes";
@@ -43,7 +42,7 @@ const cellsOf = (row: Element) => [...row.querySelectorAll<HTMLElement>('[role="
 
 function NestedPivot({ radius, pinned = true, indent }: { radius?: string; pinned?: boolean; indent?: string }) {
   return (
-    <div style={{ width: 720, ...(radius === undefined ? null : { "--radius": radius }), ...(indent === undefined ? null : { "--grid-group-indent": indent }) } as CSSProperties}>
+    <div style={{ width: 720, ...(radius === undefined ? null : { "--radius": radius }), ...(indent === undefined ? null : { "--grid-group-indent": indent }) }}>
       <DataGrid
         data={layout.rows.map(() => placeholder)}
         columns={pinned ? columns : unpinnedColumns}

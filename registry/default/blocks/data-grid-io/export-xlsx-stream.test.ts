@@ -7,7 +7,7 @@ import { readXlsx } from "./xlsx-reader";
 type Row = { text: string; num: number | null; day: string; flag: boolean };
 
 const cellType = (toText: (value: unknown) => string): CellType<Row, unknown> =>
-  ({ Cell: () => null, Editor: () => null, toText, fromText: (t: string) => t, clearValue: () => "", isEmpty: (v: unknown) => v === "" || v === null }) as never;
+  ({ Cell: () => null, Editor: () => null, toText, fromText: (t: string) => t, clearValue: () => "", isEmpty: (v: unknown) => v === "" || v === null });
 
 const columns = [
   { id: "text", header: "Text", accessorKey: "text", type: "text" },

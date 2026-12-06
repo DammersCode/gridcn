@@ -27,7 +27,7 @@ describe("validateMany", () => {
 
   it("runs after the column's own validate", () => {
     const many = vi.fn((cells: readonly unknown[]) => cells.map(() => null));
-    const { grid, candidates } = setup(3, many, { validate: (value: unknown) => (value === "n1" ? "bad" : null) } as Partial<AnyColumnDef>);
+    const { grid, candidates } = setup(3, many, { validate: (value: unknown) => (value === "n1" ? "bad" : null) });
     const resolution = resolveBulkWrites(candidates, grid);
     if (resolution instanceof Promise) throw new Error("expected a sync resolution");
     expect(resolution.rejected.map((r) => r.message)).toEqual(["bad"]);

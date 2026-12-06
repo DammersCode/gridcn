@@ -10,7 +10,7 @@ const getParentId = (row: TreeRow) => row.parent;
 function mount(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, unknown> = {}) {
   const hook = renderHook(
     (props: Record<string, unknown>) =>
-      useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId, hasChildren: server.hasChildren, ...extra, ...props }),
+      useDataGridServerRows<TreeRow>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, overscan: 0, loadDelayMs: 0, getParentId, hasChildren: server.hasChildren, ...extra, ...props }),
     { initialProps: {} },
   );
   const view = () => hook.result.current.gridProps;

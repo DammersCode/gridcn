@@ -53,7 +53,7 @@ describe("deferred and frame reorders across a column layout change and a page c
   });
 
   it("re-places a row of a pending frame reorder when the page size changes", () => {
-    const m = mount({ defaultPageSize: 10 } as Partial<InternalSyncProps>);
+    const m = mount({ defaultPageSize: 10 });
     m.s().actions.updateCells([{ rowId: "a", columnId: "name", value: "z" }], { source: "stream", reorder: "frame" });
     m.s().actions.setPageSize(20);
     m.flushFrames();

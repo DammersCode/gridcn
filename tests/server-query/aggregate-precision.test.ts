@@ -35,12 +35,12 @@ let pg: PGlite;
 let sqlite: Database.Database;
 type FetchRows = (input: unknown) => Promise<unknown>;
 const pgAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "big", dialect: "pg", columns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "big", dialect: "pg", columns }).fetchRows],
 ];
 const sqliteAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteBig, columns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }) as never, table: "big", dialect: "sqlite", columns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteBig, columns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }), table: "big", dialect: "sqlite", columns }).fetchRows],
 ];
 
 beforeAll(async () => {
@@ -83,8 +83,8 @@ describe.each(sqliteAdapters)("SQLite %s: number aggregates", (_name, make) => {
 
 const keyColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, d: { type: "number", numeric: "decimal" } });
 const pgKeyAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns: keyColumns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "big", dialect: "pg", columns: keyColumns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns: keyColumns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "big", dialect: "pg", columns: keyColumns }).fetchRows],
 ];
 
 describe.each(pgKeyAdapters)("PGlite %s: a decimal group key beyond 15 digits", (_name, make) => {

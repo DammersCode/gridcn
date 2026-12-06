@@ -41,6 +41,7 @@ type Frame = { def: ColumnGroupDef; parentId: string | null; depth: number; path
  * model without groups (only its `issues`) when no group keeps a column.
  */
 export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefined, columnIds: readonly string[]): ColumnGroupModel | null {
+  // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- the cast keeps the runtime check from narrowing
   if (!defs || !Array.isArray(defs as unknown) || defs.length === 0) return null; // the widening keeps the runtime shape check from narrowing the consumer value away
   const known = new Set(columnIds);
   const issues: string[] = [];
@@ -56,6 +57,7 @@ export function buildColumnGroupModel(defs: readonly ColumnGroupDef[] | undefine
       issues.push(`columnGroups is larger than ${MAX_GROUP_NODES} entries; the rest is ignored`);
       break;
     }
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- the cast keeps the runtime check from narrowing
     if (typeof def !== "object" || def === null || typeof def.id !== "string" || def.id === "" || !Array.isArray(def.children as unknown)) { // same widening for the consumer-supplied children
       issues.push("a columnGroups entry needs a string id and a children array; it is ignored");
       continue;

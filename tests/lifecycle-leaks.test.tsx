@@ -84,7 +84,7 @@ beforeAll(() => {
   patch(globalThis, "clearTimeout", (clear) => ((handle: Parameters<typeof clearTimeout>[0]) => {
     live.timers.delete(handle);
     clear(handle);
-  }) as typeof clearTimeout);
+  }));
   patch(globalThis, "setInterval", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
     const handle = set(fn, ms, ...args);
     if (ownedByGrid()) live.intervals.add(handle);
@@ -93,7 +93,7 @@ beforeAll(() => {
   patch(globalThis, "clearInterval", (clear) => ((handle: Parameters<typeof clearInterval>[0]) => {
     live.intervals.delete(handle);
     clear(handle);
-  }) as typeof clearInterval);
+  }));
   patch(window, "requestAnimationFrame", (request) => (callback: FrameRequestCallback) => {
     const owned = ownedByGrid();
     const handle = request((time) => {

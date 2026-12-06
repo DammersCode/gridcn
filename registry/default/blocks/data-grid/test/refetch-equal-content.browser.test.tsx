@@ -41,7 +41,7 @@ async function mount() {
 }
 const nameCells = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')];
 const cell = (rowId: string, columnId: string) => nameCells().find((el) => el.textContent === rowId.replace("r", "n"))!.closest('[role="row"]')!.querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`);
-const shownRowIds = () => nameCells().map((el) => el.textContent!.replace("n", "r"));
+const shownRowIds = () => nameCells().map((el) => el.textContent.replace("n", "r"));
 const snapshot = (probe: Probe, scroller: HTMLElement) => {
   const s = probe.store!.getState();
   const input = document.querySelector<HTMLInputElement>('[role="gridcell"] input, [role="gridcell"] textarea');

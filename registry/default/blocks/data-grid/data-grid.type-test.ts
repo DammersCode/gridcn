@@ -43,7 +43,6 @@ import type {
   GridCommand,
   GridCommandCtx,
   HeaderMenuRenderer,
-  Keymap,
   MarkerCellRenderer,
   MarkerHeaderRenderer,
   SelectionState,
@@ -514,7 +513,7 @@ const keyedCommand: GridCommand<Row> = { run: saveAllRun, keys: ["mod+alt+s"] };
 void keyedCommand;
 const commandProps: Pick<DataGridProps<Row>, "commands" | "keymap"> = {
   commands: { saveAll: saveAllCommand },
-  keymap: customKeymap as Keymap,
+  keymap: customKeymap,
 };
 void commandProps;
 

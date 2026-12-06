@@ -14,7 +14,7 @@ function makeStore(overrides: Partial<InternalSyncProps> = {}) {
     getRowId: (row) => (row as Row).id,
     onValidationError,
     ...overrides,
-  } as InternalSyncProps);
+  });
   return { store, onValidationError };
 }
 

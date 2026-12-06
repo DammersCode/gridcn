@@ -56,7 +56,7 @@ const update = (cells: Record<string, unknown>) => ({ ops: [{ type: "update", ro
 describe("Drizzle writes and reads date columns of mode date", () => {
   it("saves a day and instants into PostgreSQL date and timestamp columns", async () => {
     const db = drizzle(pg);
-    const query = createDrizzleGridQuery({ db: db as never, table: pgEvents, columns: pgColumns }) as unknown as GridQuery<Record<string, unknown>, never, SQL>;
+    const query = createDrizzleGridQuery({ db: db, table: pgEvents, columns: pgColumns }) as unknown as GridQuery<Record<string, unknown>, never, SQL>;
     const run = query.save(async (change) => ({ updates: await Promise.all(change.updates.map(async (write) => (await db.update(pgEvents).set(write.values).where(write.where)).affectedRows ?? 1)), deletes: [], moves: [] }));
     await expect(run(update({ day: "2024-04-01", at: "2024-04-01T02:00:00.000Z", atz: "2024-04-01T02:00:00.000Z" }))).resolves.toEqual({ rejected: [] });
     expect((await pg.query("select day::text, at::text, (atz at time zone 'UTC')::text as atz from events")).rows).toEqual([{ day: "2024-04-01", at: "2024-04-01 02:00:00", atz: "2024-04-01 02:00:00" }]);
@@ -65,7 +65,7 @@ describe("Drizzle writes and reads date columns of mode date", () => {
 
   it("saves an instant into a SQLite integer timestamp column", async () => {
     const db = drizzleSqlite(sqlite);
-    const query = createDrizzleGridQuery({ db: db as never, table: sqliteEvents, columns: sqliteColumns }) as unknown as GridQuery<Record<string, unknown>, never, SQL>;
+    const query = createDrizzleGridQuery({ db: db, table: sqliteEvents, columns: sqliteColumns }) as unknown as GridQuery<Record<string, unknown>, never, SQL>;
     const run = query.save(async (change) => ({ updates: change.updates.map((write) => db.update(sqliteEvents).set(write.values).where(write.where).run().changes), deletes: [], moves: [] }));
     await expect(run(update({ at: "2024-04-01T02:00:00.000Z" }))).resolves.toEqual({ rejected: [] });
     expect(db.select({ at: sqliteEvents.at }).from(sqliteEvents).orderBy(asc(sqliteEvents.id)).all()).toEqual([{ at: new Date("2024-04-01T02:00:00.000Z") }]);
@@ -73,7 +73,7 @@ describe("Drizzle writes and reads date columns of mode date", () => {
 
   it("imports a day and instants into PostgreSQL date and timestamp columns and a SQLite integer timestamp column, with the key the database assigns", async () => {
     const db = drizzle(pg);
-    const query = createDrizzleGridQuery({ db: db as never, table: pgEvents, columns: pgColumns });
+    const query = createDrizzleGridQuery({ db: db, table: pgEvents, columns: pgColumns });
     const parsed = query.parseImportRows({ rows: [{ id: 99, day: "2024-04-01", at: "2024-04-01T02:00:00.000Z", atz: "2024-04-01T02:00:00.000Z" }] });
     expect(parsed.rejected).toEqual([]);
     await db.insert(pgEvents).values(parsed.rows as never);
@@ -81,7 +81,7 @@ describe("Drizzle writes and reads date columns of mode date", () => {
     await pg.exec("delete from events where id = 2");
 
     const lite = drizzleSqlite(sqlite);
-    const liteQuery = createDrizzleGridQuery({ db: lite as never, table: sqliteEvents, columns: sqliteColumns });
+    const liteQuery = createDrizzleGridQuery({ db: lite, table: sqliteEvents, columns: sqliteColumns });
     lite.insert(sqliteEvents).values(liteQuery.parseImportRows({ rows: [{ id: 99, at: "2024-04-01T02:00:00.000Z" }] }).rows as never).run();
     expect(lite.select({ at: sqliteEvents.at }).from(sqliteEvents).where(eq(sqliteEvents.id, 2)).all()).toEqual([{ at: new Date("2024-04-01T02:00:00.000Z") }]);
     sqlite.exec("delete from events where id = 2");
@@ -98,7 +98,7 @@ describe("Drizzle writes and reads date columns of mode date", () => {
   });
 
   it("reads the UTC-midnight Date that PGlite answers through Kysely as its stored day", async () => {
-    const query = createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: pgColumns });
+    const query = createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "events", dialect: "pg", columns: pgColumns });
     await expect(query.fetchRows({ spec: {}, start: 0, end: 10 })).resolves.toMatchObject({ rows: [{ id: 1, day: "2024-03-05" }] });
   });
 
@@ -114,7 +114,7 @@ describe("Drizzle writes and reads date columns of mode date", () => {
 
 const valueQueries = [
   ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgEvents, columns: pgColumns, timeZone: "America/New_York" })],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "events", dialect: "pg", columns: pgColumns, timeZone: "America/New_York" })],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "events", dialect: "pg", columns: pgColumns, timeZone: "America/New_York" })],
 ] as const;
 
 describe.each(["UTC", "Asia/Tokyo"])("with the session time zone %s", (sessionZone) => {

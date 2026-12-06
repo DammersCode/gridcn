@@ -453,7 +453,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const drag = dragRef.current;
     const pointerId = drag?.pointerId;
     // optional methods: jsdom elements have no pointer capture
-    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined }) | null;
+    const captureEl = captureElementRef.current;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);
     }

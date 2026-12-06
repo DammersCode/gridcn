@@ -572,11 +572,11 @@ describe("sharedKeymapBindings", () => {
   });
 
   it("the same action repeating a combo is not shared", () => {
-    expect(sharedKeymapBindings({ moveUp: ["ArrowUp", "mod+ArrowUp"] } as Keymap)).toEqual([]);
+    expect(sharedKeymapBindings({ moveUp: ["ArrowUp", "mod+ArrowUp"] })).toEqual([]);
   });
 
   it("modifier order in the binding string does not matter", () => {
-    expect(sharedKeymapBindings({ undo: ["shift+mod+z"], saveAll: ["mod+shift+z"] } as Keymap)).toHaveLength(1);
+    expect(sharedKeymapBindings({ undo: ["shift+mod+z"], saveAll: ["mod+shift+z"] })).toHaveLength(1);
   });
 
   it("treats ctrl and mod as one combo off macOS and as two combos on macOS", () => {
@@ -589,8 +589,8 @@ describe("sharedKeymapBindings", () => {
 describe("validateSharedBindings", () => {
   it("dev-warns once per shared combo, naming the combo and both actions", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] } as Keymap);
-    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] } as Keymap);
+    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] });
+    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] });
     const shared = warn.mock.calls.filter((c) => String(c[0]).includes("mod+z"));
     expect(shared.length).toBe(1);
     expect(String(shared[0]![0])).toContain("undo");
@@ -614,7 +614,7 @@ describe("validateSharedBindings", () => {
 
   it("names the tie rule in the warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    validateSharedBindings({ undo: ["mod+x"], saveAll: ["mod+x"] } as Keymap);
+    validateSharedBindings({ undo: ["mod+x"], saveAll: ["mod+x"] });
     const message = warn.mock.calls.map((c) => String(c[0])).find((m) => m.includes("mod+x"));
     expect(message).toContain("the most specific binding wins; on a tie a keymap binding beats a default");
     warn.mockRestore();
@@ -672,6 +672,6 @@ describe("matchKeymap - bare punctuation ignores Shift", () => {
   });
 
   it("keeps Shift exact for a letter binding", () => {
-    expect(matchKeymap({ key: "a", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }, { openFind: ["a"] } as Keymap, false)).toBeNull();
+    expect(matchKeymap({ key: "a", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }, { openFind: ["a"] }, false)).toBeNull();
   });
 });

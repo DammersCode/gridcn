@@ -212,7 +212,7 @@ describe("row channel over unloaded rows", () => {
     }
     const getRowId = (row: Row | undefined, index: number) => (row === undefined ? `__lazy-unloaded-${index}` : row.id);
     const grid = (data: readonly (Row | undefined)[]) => (
-      <DataGridProvider data={data as readonly Row[]} columns={columns} getRowId={getRowId as (row: Row, index: number) => string}>
+      <DataGridProvider data={data as readonly Row[]} columns={columns} getRowId={getRowId}>
         <Probe />
       </DataGridProvider>
     );

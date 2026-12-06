@@ -50,7 +50,7 @@ describe("DataGridExportButton (browser)", () => {
     const createObjectURL = vi.fn(() => "blob:mock-url");
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    URL.createObjectURL = createObjectURL as typeof URL.createObjectURL;
+    URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     try {
@@ -74,7 +74,7 @@ describe("DataGridExportButton (browser)", () => {
     const revokeObjectURL = vi.fn();
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
-    URL.createObjectURL = createObjectURL as typeof URL.createObjectURL;
+    URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
 
     let capturedAnchor: HTMLAnchorElement | null = null;

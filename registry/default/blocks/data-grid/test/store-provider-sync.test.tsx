@@ -190,7 +190,7 @@ describe("atomic hook re-render counts", () => {
 
     const RowProbe = memo(function RowProbe({ index, onRender }: { index: number; onRender: () => void }) {
       useOnCommit(onRender);
-      const row = useDataGridRow(index) as Row | undefined;
+      const row = useDataGridRow<Row>(index);
       return <div data-testid={`row-${index}`}>{row?.name}</div>;
     });
 
@@ -408,7 +408,7 @@ describe("atomic hook re-render counts", () => {
       }
       const lazyId = (r: Row | undefined, index: number) => (r === undefined ? `hole-${index}` : r.id);
       const ui = (data: (Row | undefined)[]) => (
-        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId as never}>
+        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId}>
           <Probe />
         </DataGridProvider>
       );

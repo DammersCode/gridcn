@@ -128,7 +128,7 @@ describe("runValidatePending", () => {
 
   it("returns the schema's own Promise when it is async — no wrapper allocated", async () => {
     const promise = Promise.resolve({ value: 42 });
-    const schema = mockSchema<number>(() => promise as never);
+    const schema = mockSchema<number>(() => promise);
     const pending = runValidatePending(schema, 1, {});
     expect(pending).toBe(promise);
     await promise;

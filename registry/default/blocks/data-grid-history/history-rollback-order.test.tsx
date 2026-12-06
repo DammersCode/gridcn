@@ -84,7 +84,7 @@ describe("a save that refuses one cell of a change", () => {
       const h = useDataGridHistory<Pair>();
       history = h;
       return (
-        <DataGridProvider defaultData={[{ id: "a", name: "n0", note: "t0" }]} columns={pairColumns} getRowId={(row: Pair) => row.id} plugins={[h.plugin]} onSave={onSave as never}>
+        <DataGridProvider defaultData={[{ id: "a", name: "n0", note: "t0" }]} columns={pairColumns} getRowId={(row: Pair) => row.id} plugins={[h.plugin]} onSave={onSave}>
           <DataGridRoot>
             <Capture />
           </DataGridRoot>

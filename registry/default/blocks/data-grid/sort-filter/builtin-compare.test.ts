@@ -28,7 +28,7 @@ function sortedValues(type: string, values: unknown[], options: unknown, copies:
   const rowCount = copies * values.length;
   const data = Array.from({ length: rowCount }, (_, i) => ({ v: values[Math.floor(i / copies)] }));
   const columns = [{ id: "v", header: "V", accessorKey: "v", type, options }];
-  const view = buildViewIndex(rowCount, textAccessorFor(columns as never, data, cellTypes as Record<string, CellType>), { sorts: [{ columnId: "v", direction }], filters: [] });
+  const view = buildViewIndex(rowCount, textAccessorFor(columns, data, cellTypes as Record<string, CellType>), { sorts: [{ columnId: "v", direction }], filters: [] });
   const runs: unknown[] = [];
   for (const row of view) if (!Object.is(runs.at(-1), data[row]!.v)) runs.push(data[row]!.v);
   return runs;

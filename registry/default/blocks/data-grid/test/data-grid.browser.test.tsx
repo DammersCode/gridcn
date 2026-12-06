@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useEffect, useRef, useState } from "react";
-import type { ColumnDef, ColumnLayout, DataChange, Keymap, SelectionState } from "../types";
+import type { ColumnDef, ColumnLayout, DataChange, SelectionState } from "../types";
 import {
   defineColumns,
   DataGrid,
@@ -1536,7 +1536,7 @@ describe("DataGrid in a real browser", () => {
             getRowId={(r) => r.id}
             className="h-[300px]"
             commands={{ logEdit: { run, scope: "editing" } }}
-            keymap={{ logEdit: ["mod+shift+e"] } as Keymap}
+            keymap={{ logEdit: ["mod+shift+e"] }}
           />
         </div>,
       );
@@ -2161,7 +2161,7 @@ describe("DataGrid a11y — roving tabindex bootstrap (real keyboard Tab)", () =
     expect(grid).toHaveAttribute("tabindex", "0");
 
     await userEvent.click(document.body); // clear any focus vitest-browser-react left on mount
-    (document.querySelector("button")! as HTMLButtonElement).focus();
+    (document.querySelector<HTMLButtonElement>("button")!).focus();
     await userEvent.keyboard("{Tab}");
 
     // the root's onFocus seeds (0,0) synchronously and cell.tsx's own layout effect immediately

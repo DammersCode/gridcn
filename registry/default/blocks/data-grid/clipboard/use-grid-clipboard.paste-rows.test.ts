@@ -99,7 +99,7 @@ describe("paste past the last row", () => {
   });
 
   it("does nothing when createRow throws", () => {
-    const { store, changes } = setup({ createRow: () => { throw new Error("no"); } } as Partial<InternalSyncProps>);
+    const { store, changes } = setup({ createRow: () => { throw new Error("no"); } });
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
     pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
     expect(store.getState().data).toHaveLength(3);
@@ -107,7 +107,7 @@ describe("paste past the last row", () => {
   });
 
   it("does nothing when createRow rejects", async () => {
-    const { store, changes } = setup({ createRow: () => Promise.reject(new Error("no")) } as Partial<InternalSyncProps>);
+    const { store, changes } = setup({ createRow: () => Promise.reject(new Error("no")) });
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
     pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
     await new Promise((r) => setTimeout(r, 0));
@@ -116,7 +116,7 @@ describe("paste past the last row", () => {
   });
 
   it("drops the paste when the grid turns read-only while createRow is pending", async () => {
-    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) });
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
     pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
     store.setState({ readOnly: true });
@@ -126,7 +126,7 @@ describe("paste past the last row", () => {
   });
 
   it("drops the paste when a row arrives while createRow is pending", async () => {
-    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) });
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
     pasteText(store.getState(), store.getState().actions, "x\ny\nz", undefined, store);
     store.setState({ data: [...store.getState().data, { id: "late", a: "", b: "" }] });
@@ -164,7 +164,7 @@ describe("paste past the last row", () => {
   });
 
   it("still pastes when the selection grows while createRow is pending", async () => {
-    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) } as Partial<InternalSyncProps>);
+    const { store, changes } = setup({ createRow: (index: number) => Promise.resolve({ id: `n${index}`, a: "", b: "" }) });
     store.getState().actions.selectCellAt({ col: 0, row: 2 });
     pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
     store.getState().actions.extendToAt({ col: 0, row: 1 });

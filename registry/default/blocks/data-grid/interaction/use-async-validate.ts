@@ -50,7 +50,7 @@ export function useAsyncValidate(actions: AsyncValidateActions, column: AnyColum
     // Peek: a sync-resolving schema (even one that never returns a Promise) takes the sync path — computeCommit re-runs it
     let probe: StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>;
     try {
-      probe = validator["~standard"].validate(value) as StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>; // Standard Schema validate returns a result or a Promise of one
+      probe = validator["~standard"].validate(value);
     } catch (error) {
       // a validator that throws is a rejection for this edit
       actions._setEditingError(errorMessage(error));

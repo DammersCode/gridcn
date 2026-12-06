@@ -89,7 +89,7 @@ describe("lookup editor", () => {
   });
 
   it("shows an id-only value as unresolved", async () => {
-    await setup(makeOptions(), [{ id: "r2", customer: "c9" as never }]);
+    await setup(makeOptions(), [{ id: "r2", customer: "c9" }]);
     await expect.element(page.getByText("c9")).toBeVisible();
     expect(document.querySelector("[data-unresolved]")?.textContent).toBe("c9");
   });

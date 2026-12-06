@@ -23,7 +23,7 @@ function mount(nameColumn: Partial<ColumnDef<Row, unknown>>, extra: Record<strin
       <Probe />
     </DataGridProvider>,
   );
-  return api! as StoreApi<DataGridStoreState>;
+  return api!;
 }
 
 const name = (store: StoreApi<DataGridStoreState>) => (store.getState().data as Row[])[0]!.name;

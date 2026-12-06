@@ -106,7 +106,7 @@ function oracleServer(rows: readonly PivotRow[]) {
     const { spec, start, end, groupPath = [] } = request;
     const groupBy = spec.groupBy ?? [];
     const path = groupPath.map(({ columnId, key }) => ({ columnId, key }));
-    const answer = oracleClientPivot({ filters: [], groupBy, path, aggregates: spec.aggregates as never, pivot: spec.pivot!.columnIds[0]!, rows: rows as unknown as FixtureRow[] });
+    const answer = oracleClientPivot({ filters: [], groupBy, path, aggregates: spec.aggregates, pivot: spec.pivot!.columnIds[0]!, rows: rows as unknown as FixtureRow[] });
     const inside = rows.filter((row) => path.every((segment) => textOf(row, segment.columnId) === groupKeyText(segment.key)));
     const level = path.length;
     const groups = answer.groups.slice(start, end).map((group) => {

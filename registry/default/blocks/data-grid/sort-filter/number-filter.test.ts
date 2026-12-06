@@ -9,7 +9,7 @@ const NUMBERS = [0, -0, 1, -1, 1.5, 1e21, -1e-7, 12.25, Infinity, -Infinity, Num
 const BOUNDS = ["0", "1", "-1", "1.5", " 2 ", "1e3", "Infinity", "-Infinity", "0x10"];
 
 function spec(operator: string, value: FilterSpec["value"]): FilterSpec {
-  return { columnId: "n", operator, value } as FilterSpec;
+  return { columnId: "n", operator, value };
 }
 
 describe("createNumberMatcher", () => {

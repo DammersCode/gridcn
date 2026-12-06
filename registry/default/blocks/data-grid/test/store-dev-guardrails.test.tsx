@@ -65,13 +65,13 @@ describe("dev-mode guardrails", () => {
   it("does not warn for a built-in type when the cellTypes prop names only custom types", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const cols: readonly ColumnDef<Row, unknown>[] = [
-      { id: "name", header: "Name", accessorKey: "name", type: "custom" as never },
+      { id: "name", header: "Name", accessorKey: "name", type: "custom" },
       { id: "age", header: "Age", accessorKey: "age", type: "number" },
     ];
     const custom = { ...cellTypes.text };
 
     render(
-      <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id} cellTypes={{ custom } as never}>
+      <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id} cellTypes={{ custom }}>
         <div />
       </DataGridProvider>,
     );

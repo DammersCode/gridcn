@@ -42,7 +42,7 @@ describe("evaluation of the top-level join", () => {
     getText: (row: number, columnId: string) => String(columnId === "name" ? data[row]!.name : data[row]!.qty),
     getValue: (row: number, columnId: string) => (columnId === "name" ? data[row]!.name : data[row]!.qty),
   };
-  const ids = (join?: "and" | "or", filters = two) => buildViewIndex(data.length, accessor as never, { sorts: [], filters, filterJoin: join });
+  const ids = (join?: "and" | "or", filters = two) => buildViewIndex(data.length, accessor, { sorts: [], filters, filterJoin: join });
 
   it("matches every entry for and and any entry for or", () => {
     expect(ids("and")).toEqual([]);

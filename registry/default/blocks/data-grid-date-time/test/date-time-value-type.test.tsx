@@ -8,7 +8,7 @@ import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/stor
 import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
 import { emptySelection } from "@/registry/default/blocks/data-grid/selection/selection-ops";
 import { buildFillCandidates } from "@/registry/default/blocks/data-grid-fill/use-fill-handle";
-import { planReplace, type ReplaceState } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
+import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { buildImportedRows } from "@/registry/default/blocks/data-grid-io/build-imported-rows";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "@/registry/default/blocks/data-grid-history/use-data-grid-history";
 import { dateTimeCellType, type DateTimeOptions } from "../data-grid-date-time";
@@ -65,7 +65,7 @@ describe.each(SETTINGS)("dateTime with valueType %s", (_, options, expectStored)
   });
 
   it("replaces", () => {
-    const state = { data: [{ id: "a", at: "2026-11-27T12:30:00.000Z" }], viewIndex: [0], visibleColumns: [columnOf(options)], cellTypes: types as unknown as ReplaceState["cellTypes"], getRowId: (row: unknown) => (row as Row).id, selection: emptySelection() };
+    const state = { data: [{ id: "a", at: "2026-11-27T12:30:00.000Z" }], viewIndex: [0], visibleColumns: [columnOf(options)], cellTypes: types, getRowId: (row: unknown) => (row as Row).id, selection: emptySelection() };
     expectStored(planReplace(state, "12:30", "13:30").patches[0]!.value);
   });
 });
@@ -78,9 +78,9 @@ describe("dateTime with valueType date", () => {
 
   it("filters, sorts, compares, and copies Date values like their ISO text", () => {
     const later = new Date("2026-11-28T09:00:00.000Z");
-    expect(dateTimeCellType.filter!.match!(new Date(ISO), { columnId: "at", operator: "equals", value: "2026-11-27" } as never, {})).toBe(true);
+    expect(dateTimeCellType.filter!.match!(new Date(ISO), { columnId: "at", operator: "equals", value: "2026-11-27" }, {})).toBe(true);
     expect(dateTimeCellType.filter!.setValues!(new Date(ISO), {})).toEqual([{ value: "2026-11-27", label: "Nov 27, 2026" }]);
-    expect(dateTimeCellType.isEmpty!(new Date(ISO))).toBe(false);
+    expect(dateTimeCellType.isEmpty(new Date(ISO))).toBe(false);
     expect(dateTimeCellType.compare!(later, new Date(ISO))).toBeGreaterThan(0);
     expect(dateTimeCellType.isEqual!(new Date(ISO), ISO)).toBe(true);
     expect(dateTimeCellType.toText(later)).toBe("2026-11-28T09:00:00.000Z");

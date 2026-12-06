@@ -36,7 +36,7 @@ function fakeState(data: Row[], visibleColumns = columns): DataGridStoreState {
 
 describe("jumpToDataBoundary", () => {
   it("reads a cell whose accessorFn throws as empty", async () => {
-    const reading: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorFn: (row) => { if ((row as Row).id === "2") throw new Error("read"); return (row as Row).name; } }];
+    const reading: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorFn: (row) => { if ((row).id === "2") throw new Error("read"); return (row).name; } }];
     const data: Row[] = [{ id: "1", name: "a", qty: 1 }, { id: "2", name: "b", qty: 2 }, { id: "3", name: "c", qty: 3 }];
     expect(jumpToDataBoundary(fakeState(data, reading), { col: 0, row: 0 }, "down")).toEqual({ col: 0, row: 2 });
     await new Promise((resolve) => setTimeout(resolve));
@@ -863,7 +863,7 @@ describe("select-drag pointer capture", () => {
   // (y in [72, 108)): a pointer at y 90 is in the zone AND on row 1.
   function zoneScroll(el: HTMLElement) {
     el.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 300, bottom: 100, width: 300, height: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+      ({ left: 0, top: 0, right: 300, bottom: 100, width: 300, height: 100, x: 0, y: 0, toJSON: () => ({}) });
     el.setPointerCapture = vi.fn();
     el.releasePointerCapture = vi.fn();
     el.hasPointerCapture = vi.fn(() => true);

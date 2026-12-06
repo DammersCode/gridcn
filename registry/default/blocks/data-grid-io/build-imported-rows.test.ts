@@ -106,7 +106,7 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
       columns: makeColumns(),
       cellTypes: { text: textCellType, number: strictNumber } as never,
       createRow: makeRow,
-      processCellFromText: hook as never,
+      processCellFromText: hook,
     });
     expect(result.rows.map((row) => row.age)).toEqual([30, null, 50]);
     expect(result.rejected.map((cell) => [cell.rowIndex, cell.gridColumnId])).toEqual([[1, "age"]]);
@@ -123,7 +123,7 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
       columns: makeColumns(),
       cellTypes: { text: textCellType, number: strictNumber } as never,
       createRow: makeRow,
-      processCellFromText: hook as never,
+      processCellFromText: hook,
       signal: controller.signal,
     });
     controller.abort();
@@ -144,7 +144,7 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
       columns: makeColumns(),
       cellTypes: { text: textCellType, number: strictNumber } as never,
       createRow: makeRow,
-      processCellFromText: hook as never,
+      processCellFromText: hook,
     });
     await build();
     await build();
@@ -244,7 +244,7 @@ describe("buildImportedRows", () => {
       ],
       columns: [
         { id: "name", header: "Name", accessorKey: "name", type: "text" },
-        { id: "age", header: "Age", accessorKey: "age", type: "capped" as never },
+        { id: "age", header: "Age", accessorKey: "age", type: "capped" },
       ],
       cellTypes: { text: textCellType, capped: cappedCellType } as never,
       createRow: makeRow,
@@ -661,7 +661,7 @@ describe("buildImportedRows unique() against existing rows", () => {
           columns: makeColumns(),
           cellTypes: { text: textCellType, number: numberCellType } as never,
           createRow: (index) => {
-            if (index === 0) return earlier as never;
+            if (index === 0) return earlier;
             throw new Error("later");
           },
           ...(path === "chunked" ? { processCellFromText: (text: string) => text } : {}),

@@ -20,7 +20,7 @@ function mount(props: Partial<DataGridSyncProps<Row>>) {
       <Probe />
     </DataGridProvider>,
   );
-  return api! as StoreApi<DataGridStoreState>;
+  return api!;
 }
 
 const pressDeleteRows = (store: StoreApi<DataGridStoreState>) =>

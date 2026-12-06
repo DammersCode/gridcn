@@ -80,7 +80,7 @@ describe("row geometry with getRowHeight", () => {
   });
 
   it("lays out the rows by their heights", () => {
-    const grid = makeStore({ getRowHeight: (row: Row) => 20 + (row as Row).n * 10 });
+    const grid = makeStore({ getRowHeight: (row: Row) => 20 + (row).n * 10 });
     expect(grid.state().rowGeometry.uniform).toBeNull();
     expect(offsets(grid.state())).toEqual([0, 20, 50, 90, 140, 200, 270]);
   });

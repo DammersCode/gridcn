@@ -7,9 +7,9 @@ afterEach(() => vi.restoreAllMocks());
 
 it("serializes a stable number format once", () => {
   const options = { format: { style: "currency", currency: "USD" } as Intl.NumberFormatOptions, locale: "en-US" };
-  numberCellType.toDisplayText!(1, options as never);
+  numberCellType.toDisplayText!(1, options);
   const stringify = vi.spyOn(JSON, "stringify");
-  for (let i = 0; i < 50; i++) numberCellType.toDisplayText!(i, options as never);
+  for (let i = 0; i < 50; i++) numberCellType.toDisplayText!(i, options);
   expect(stringify).not.toHaveBeenCalled();
 });
 
@@ -39,5 +39,5 @@ it.each([
 it("a cyclic date format falls back to the ISO text", () => {
   const displayFormat: Record<string, unknown> = { dateStyle: "medium" };
   displayFormat["self"] = displayFormat;
-  expect(dateCellType.toDisplayText!("2024-01-02", { displayFormat, locale: "en-US" } as never)).toBe("2024-01-02");
+  expect(dateCellType.toDisplayText!("2024-01-02", { displayFormat, locale: "en-US" })).toBe("2024-01-02");
 });

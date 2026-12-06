@@ -19,7 +19,7 @@ describe("the column layout echo queue", () => {
     getInternalActions(store)._syncProps(props);
     for (let width = 100; width < 1100; width++) store.getState().actions.setColumnWidth("a", width);
     const widthAfter = (echo: Partial<ColumnLayout>) => {
-      getInternalActions(store)._syncProps({ ...props, columnLayout: echo } as InternalSyncProps);
+      getInternalActions(store)._syncProps({ ...props, columnLayout: echo });
       return store.getState().columnWidths["a"];
     };
     expect(widthAfter(emitted[0]!)).toBe(100);

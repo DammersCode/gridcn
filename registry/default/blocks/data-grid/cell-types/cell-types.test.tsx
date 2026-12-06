@@ -467,7 +467,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("hello");
     expect(input.selectionStart).toBe(input.value.length);
     expect(input.selectionEnd).toBe(input.value.length);
@@ -489,7 +489,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -620,7 +620,7 @@ describe("numberCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("1.23");
   });
 

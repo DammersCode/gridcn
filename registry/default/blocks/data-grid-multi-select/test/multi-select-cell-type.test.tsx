@@ -27,7 +27,7 @@ const options: MultiSelectOptions = {
 const type = multiSelectCellType;
 const anyType = type as unknown as CellType;
 const allTypes = { ...cellTypes, multiSelect: anyType } as Record<string, CellType>;
-const columns: readonly AnyColumnDef[] = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options } as AnyColumnDef];
+const columns: readonly AnyColumnDef[] = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options }];
 
 afterEach(() => {
   cleanup();
@@ -121,7 +121,7 @@ describe("multiSelect text form with colliding labels", () => {
     const choices: MultiSelectOptions = { choices: [{ value: "a", label: "b" }, "b", { value: "ui", label: "UI" }, "Docs"] };
     const rows: Row[] = [{ id: "1", tags: ["a", "Docs"] }];
     const tagColumns = [{ id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options: choices } as AnyColumnDef];
-    const state: ReplaceState = { data: rows, viewIndex: [0], visibleColumns: tagColumns, cellTypes: allTypes as never, getRowId: (row) => (row as Row).id, selection: emptySelection() };
+    const state: ReplaceState = { data: rows, viewIndex: [0], visibleColumns: tagColumns, cellTypes: allTypes, getRowId: (row) => (row as Row).id, selection: emptySelection() };
     expect(planReplace(state, "Docs", "UI", {}).patches).toEqual([{ rowId: "1", columnId: "tags", value: ["a", "ui"] }]);
   });
 
@@ -217,12 +217,12 @@ describe("multiSelect in the grid pipelines", () => {
 
   it("fills a copy of the source tags", () => {
     const source = [[type.toText(["Bug", "ui"], options)]];
-    const filled = generateFill(source, { x: 0, y: 1, width: 1, height: 2 } as never, "down");
+    const filled = generateFill(source, { x: 0, y: 1, width: 1, height: 2 }, "down");
     expect(filled.flat().map((text) => type.fromText(text, options))).toEqual([["Bug", "ui"], ["Bug", "ui"]]);
   });
 
   it("find and replace swaps one label for another and keeps choice order", () => {
-    const state: ReplaceState = { data, viewIndex: data.map((_, i) => i), visibleColumns: columns, cellTypes: allTypes as never, getRowId: (row) => (row as Row).id, selection: emptySelection() };
+    const state: ReplaceState = { data, viewIndex: data.map((_, i) => i), visibleColumns: columns, cellTypes: allTypes, getRowId: (row) => (row as Row).id, selection: emptySelection() };
     const plan = planReplace(state, "UI", "Docs", {});
     expect(plan.patches).toEqual([
       { rowId: "1", columnId: "tags", value: ["Bug", "docs"] },

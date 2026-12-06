@@ -39,7 +39,7 @@ function makeStore(rowCount: number, sorts: SortSpec[], filters: FilterSpec[]) {
     columns,
     getRowId: (row: unknown) => (row as Row).id,
     cellTypes: builtinCellTypes,
-  } as unknown as InternalSyncProps);
+  });
   store.getState().actions.setSorts(sorts);
   if (filters.length > 0) store.getState().actions.setFilters(filters);
   return { store, rand };
@@ -122,7 +122,7 @@ describe("immediate live updates keep the view equal to a full re-sort", () => {
       columns: custom,
       getRowId: (row: unknown) => (row as Line).id,
       cellTypes: builtinCellTypes,
-    } as unknown as InternalSyncProps);
+    });
     const sorts: SortSpec[] = [{ columnId: "price", direction: "asc" }];
     store.getState().actions.setSorts(sorts);
     for (let tick = 0; tick < 20; tick++) {

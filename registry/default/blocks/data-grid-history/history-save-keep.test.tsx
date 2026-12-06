@@ -25,7 +25,7 @@ describe("a refused save with keep: true", () => {
       const h = useDataGridHistory<Row>();
       history = h;
       return (
-        <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} plugins={[h.plugin]} onDataChange={(next) => void (data = next)} onSave={onSave as never}>
+        <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} plugins={[h.plugin]} onDataChange={(next) => void (data = next)} onSave={onSave}>
           <DataGridRoot>
             <Capture />
           </DataGridRoot>

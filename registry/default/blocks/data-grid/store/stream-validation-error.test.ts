@@ -157,7 +157,7 @@ describe("onValidationError cost on a streaming tick", () => {
       getRowId: (row) => (row as Row).id,
       sortState: [{ columnId: "name", direction: "desc" }],
       onValidationError: () => {},
-    } as InternalSyncProps);
+    });
     const ticks = 100;
     const start = performance.now();
     for (let tick = 0; tick < ticks; tick++) {

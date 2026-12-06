@@ -53,7 +53,7 @@ export function pivotViewOf(
   const built = buildPivotColumns(held, sources, labels);
   const view: PivotView = {
     columnId: held.columnId,
-    columns: built.columns as PivotColumnDef<unknown>[], // pivot columns are row-erased in the view
+    columns: built.columns,
     groupModel: buildColumnGroupModel(built.groups, built.columns.map((column) => column.id)),
     omitted: Math.max(0, held.omitted) + Math.max(0, held.columns.length - built.columns.length),
   };

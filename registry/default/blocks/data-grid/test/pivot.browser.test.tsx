@@ -1,6 +1,5 @@
 import { page, userEvent } from "vitest/browser";
 import axe from "axe-core";
-import type { CSSProperties } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "../data-grid";
@@ -47,7 +46,7 @@ async function shiftClick(el: HTMLElement) {
 
 function Pivot({ radius, dir, searchText }: { radius?: string; dir?: "rtl"; searchText?: string }) {
   return (
-    <div style={{ width: 720, ...(radius === undefined ? null : { "--radius": radius }) } as CSSProperties} dir={dir}>
+    <div style={{ width: 720, ...(radius === undefined ? null : { "--radius": radius }) }} dir={dir}>
       <DataGrid
         data={REGIONS.map(() => placeholder)}
         columns={columns}

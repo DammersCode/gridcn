@@ -206,7 +206,7 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
     });
     const { data, onRenderedRowsChange, totalRowCount } = server.providerProps;
     loadRows = (start, end) => onRenderedRowsChange({ start, end });
-    held = data as readonly Row[];
+    held = data;
     return (
       <DataGridProvider
         columns={columns}

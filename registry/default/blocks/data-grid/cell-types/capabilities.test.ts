@@ -86,7 +86,7 @@ describe("built-in capability declarations", () => {
     expect(cellTypes.select.toSearchText?.("v1", options)).toBe("Cherry");
     // an unknown stored value searches its raw string, null stays blank
     expect(cellTypes.select.toSearchText?.("v9", options)).toBe("v9");
-    expect(cellTypes.select.toSearchText?.(null as unknown as string, options)).toBe("");
+    expect(cellTypes.select.toSearchText?.(null, options)).toBe("");
     expect(cellTypes.select.filter?.valueInput).toBe("choices");
     expect(cellTypes.select.filter?.operators).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
   });
@@ -151,7 +151,7 @@ describe("set operators with a custom filter.match", () => {
     const column = { ...noopColumn, type: "text", filter: { match } } as AnyColumnDef;
     expect(resolveFilterOperators(column, cellTypes.text)).toEqual([...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS]);
     expect(offersSetFilter(column, cellTypes.text as unknown as CellType)).toBe(true);
-    expect(offersSetFilter({ ...noopColumn, filter: { match } } as AnyColumnDef, undefined)).toBe(true);
+    expect(offersSetFilter({ ...noopColumn, filter: { match } }, undefined)).toBe(true);
   });
 
   it("keeps explicitly declared operators", () => {

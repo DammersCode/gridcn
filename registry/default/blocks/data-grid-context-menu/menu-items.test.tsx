@@ -147,7 +147,7 @@ describe("useDefaultCellMenuItems", () => {
     it.each(["cut", "copy"])("reports a failed %s", async (id) => {
       document.execCommand = vi.fn(() => false);
       vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-      vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+      vi.stubGlobal("ClipboardItem", class {});
       const onClipboardFailed = vi.fn();
       let cell: GridMenuItemSpec[] = [];
       renderProbe({ onClipboardFailed, onSpecs: (c) => { cell = c; } });

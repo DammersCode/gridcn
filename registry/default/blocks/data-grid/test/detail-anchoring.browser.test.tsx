@@ -56,7 +56,7 @@ async function scrolledGrid(heights: boolean) {
   await scrollDeep(20_010);
   const before = firstVisibleRecord();
   expect(before.top).toBeLessThan(0);
-  const index = Number(before.name!.slice("Person ".length));
+  const index = Number(before.name.slice("Person ".length));
   const aboveId = (offset: number) => `row-${index - offset}`;
   const toggle = async (rowId: string) => {
     apiRef.current!.actions.toggleDetail(rowId);

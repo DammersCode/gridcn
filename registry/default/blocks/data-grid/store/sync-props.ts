@@ -7,7 +7,7 @@ import type { ColumnGroupModel } from "../columns/column-groups";
 import type { completeColumnOrder as completeColumnOrderBase, computeColumnLayout as computeColumnLayoutBase, computeVisibleColumns as computeVisibleColumnsBase, memoizedMergeLabels, normalizeColumnLayout as normalizeColumnLayoutBase } from "./compute";
 import { type ColumnLayoutParts, DEFAULT_LOCALE, holeSafeRowId } from "./compute";
 import { resolveSelectionConfig } from "./selection-config";
-import type { ExpandedRule, ServerPivotLayout } from "../group-types";
+import type { ServerPivotLayout } from "../group-types";
 import type { GroupSyncMemory } from "./group-sync";
 import { heldSetOf } from "./group-view";
 import type { createWarnOnce } from "../is-dev";
@@ -248,7 +248,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   const env: ConfigEnv = { get, api, memory, deps };
   return {
     syncConfig(props: InternalSyncProps): void {
-      memory.group.rule = props.isExpandedByDefault as ExpandedRule | undefined; // the prop is the consumer's rule, stored under the sync memory's type
+      memory.group.rule = props.isExpandedByDefault;
       if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, deps.warnStoreOnce);
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);

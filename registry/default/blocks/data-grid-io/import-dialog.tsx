@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
+import { IMPORT_CANCELLED_MESSAGE, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
 import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey } from "./use-data-grid-import";
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
@@ -340,7 +340,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       checkImport,
       existingRows: onImport ? undefined : state.data,
       // the store erases TData; validateRow reads this grid's rows
-      validateRow: onImport ? (state.validateRow as BuildImportedRowsOptions<TData>["validateRow"]) : undefined,
+      validateRow: onImport ? state.validateRow : undefined,
       getRowId: (row, index) => state.getRowId(row, state.data.length + index),
     });
     // The dialog stays open with Import disabled while the build runs (chunked so it can repaint and Cancel can land),

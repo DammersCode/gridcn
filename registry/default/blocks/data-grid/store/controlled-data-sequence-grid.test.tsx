@@ -60,7 +60,7 @@ function mount(transition: boolean) {
     return (
       <DataGrid
         aria-label="Rows"
-        data={data as Row[]}
+        data={data}
         columns={columns}
         getRowId={(row) => row.id}
         plugins={[plugin]}

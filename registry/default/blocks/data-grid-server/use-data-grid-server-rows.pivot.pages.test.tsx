@@ -14,7 +14,7 @@ const settle = () => drain();
 const keysOf = (result: { current: { gridProps: { groupLayout?: { rows: readonly { path: readonly { key: unknown }[] }[] } } } }) => result.current.gridProps.groupLayout?.rows.map((slot) => slot.path[0]!.key);
 
 function mount(server: ReturnType<typeof fakeServer<Row>>, extra: Record<string, unknown> = {}, wrapper?: typeof strict) {
-  return renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, ...extra }), { wrapper });
+  return renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, ...extra }), { wrapper });
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -104,7 +104,7 @@ describe("a pivot pages source (server pagination)", () => {
     const seen = new Set<unknown>();
     renderHook(
       () => {
-        const rows = useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, initialAnswer });
+        const rows = useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, initialAnswer });
         seen.add(rows.gridProps.groupLayout?.pivot);
         return rows;
       },

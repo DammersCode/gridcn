@@ -273,7 +273,7 @@ describe.each(opened.map((setup) => [setup.engine, setup] as const))("Prisma on 
     for (const group of int8.groups) {
       const cells = int8.pivotColumns!.map(({ path: [key] }) => {
         const rows = kindRows(engine).filter((row) => labelOf(row.label) === group.key && row.big !== null && row.big === (key === null ? null : String(key)));
-        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big!), BigInt(0)));
+        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big), BigInt(0)));
       });
       expect(group.pivotCells, `label ${String(group.key)}`).toEqual(cells);
     }

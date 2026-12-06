@@ -140,7 +140,7 @@ describe("number display formatting", () => {
 });
 
 describe("number fromText input validation", () => {
-  const fromText = numberCellType.fromText!;
+  const fromText = numberCellType.fromText;
 
   it.each(["Infinity", "-Infinity", "1e999", "-1e999", "0x10", "0b11", "0o7", "1_000", "NaN", "1e", "--1", "."])(
     "rejects %s",
@@ -190,7 +190,7 @@ describe("number fromText input validation", () => {
 });
 
 describe("number fromText of the column's own formatted text", () => {
-  const fromText = numberCellType.fromText!;
+  const fromText = numberCellType.fromText;
   const toDisplayText = numberCellType.toDisplayText!;
   type NumberOptions = Parameters<typeof fromText>[1];
   const usd: NumberOptions = { format: { style: "currency", currency: "USD" }, locale: "en-US" };
@@ -388,7 +388,7 @@ describe("number editAsPercent editor", () => {
   function openEditor(value: number | null, options: Options, initialText?: string) {
     const onChange = vi.fn();
     const commit = vi.fn();
-    const Editor = numberCellType.Editor!;
+    const Editor = numberCellType.Editor;
     render(
       createElement(Editor, {
         value,
@@ -404,7 +404,7 @@ describe("number editAsPercent editor", () => {
         cancel: vi.fn(),
       }),
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     const type = (text: string) => fireEvent.change(input, { target: { value: text } });
     const key = (name: string) => fireEvent.keyDown(input, { key: name });
     return { input, onChange, commit, type, key };

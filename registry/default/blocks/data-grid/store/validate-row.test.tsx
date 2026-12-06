@@ -24,7 +24,7 @@ function makeStore(overrides: Partial<InternalSyncProps> = {}) {
       return r.discount > r.price ? { discount: "discount above price" } : null;
     },
     ...overrides,
-  } as InternalSyncProps);
+  });
 }
 
 describe("validateRow", () => {
@@ -122,7 +122,7 @@ describe("a getRowId swapped together with data", () => {
       data: [{ id: "a", key: "k1", price: 100, discount: 10, note: "" }],
       columns,
       getRowId: byKey,
-    } as InternalSyncProps);
+    });
 
     expect(store.getState().cellErrors.has("a:note")).toBe(false);
   });
@@ -136,12 +136,12 @@ describe("a getRowId swapped together with data", () => {
       data: [{ id: "a", key: "k1", price: 100, discount: 400, note: "" }],
       columns,
       getRowId: byKey,
-    } as InternalSyncProps);
+    });
     getInternalActions(store)._syncProps({
       data: [{ id: "x", key: "a", price: 100, discount: 10, note: "" }],
       columns,
       getRowId: byKey,
-    } as InternalSyncProps);
+    });
     store.getState().actions.setCellErrors([{ rowId: "a", columnId: "discount", message: "server" }]);
     store.getState().actions.updateCells([{ rowId: "a", columnId: "note", value: "edited" }], { source: "stream" });
 
@@ -160,7 +160,7 @@ describe("a getRowId swap that keeps the data array", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const store = makeStore({ data, getRowId: (row) => (row as Keyed).id });
 
-    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => (row as Keyed).id } as InternalSyncProps);
+    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => (row as Keyed).id });
 
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -170,8 +170,8 @@ describe("a getRowId swap that keeps the data array", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const store = makeStore({ data, getRowId: (row) => (row as Keyed).id });
 
-    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => (row as Keyed).key } as InternalSyncProps);
-    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => `x-${(row as Keyed).key}` } as InternalSyncProps);
+    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => (row as Keyed).key });
+    getInternalActions(store)._syncProps({ data, columns, getRowId: (row: unknown) => `x-${(row as Keyed).key}` });
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toContain("getRowId");
@@ -183,7 +183,7 @@ describe("a getRowId swap that keeps the data array", () => {
     const sparse = [undefined, data[0], undefined] as unknown as Keyed[];
     const store = makeStore({ data: sparse, getRowId: (row) => (row as Keyed).id });
 
-    getInternalActions(store)._syncProps({ data: sparse, columns, getRowId: (row: unknown) => (row as Keyed).id } as InternalSyncProps);
+    getInternalActions(store)._syncProps({ data: sparse, columns, getRowId: (row: unknown) => (row as Keyed).id });
 
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();

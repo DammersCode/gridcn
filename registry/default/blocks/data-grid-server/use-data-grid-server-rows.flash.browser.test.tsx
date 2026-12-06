@@ -1,4 +1,4 @@
-import { createRef, useState, type CSSProperties, type RefObject } from "react";
+import { createRef, useState, type RefObject } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
@@ -76,7 +76,7 @@ function Harness({ setup, fetchRows, handles }: { setup: Setup; fetchRows: (requ
   const server = useDataGridServerRows<Row>(options as never) as Server;
   handles.server.current = server;
   return (
-    <div style={{ height: 400, width: 700, ...(setup.barDelay ? { "--grid-loading-bar-delay": setup.barDelay } : null) } as CSSProperties}>
+    <div style={{ height: 400, width: 700, ...(setup.barDelay ? { "--grid-loading-bar-delay": setup.barDelay } : null) }}>
       <DataGrid ref={handles.api} {...server.gridProps} columns={columns} labels={labels} className="h-100 w-175" aria-label="Flash" />
     </div>
   );

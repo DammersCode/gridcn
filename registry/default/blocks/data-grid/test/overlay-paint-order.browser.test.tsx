@@ -25,7 +25,7 @@ describe("overlay paint order", () => {
     await userEvent.unhover(cellAt(1, 0));
 
     await vi.waitFor(() => {
-      const overlay = document.querySelector(gridAttrSelector("selectionOverlay")) as HTMLElement | null;
+      const overlay = document.querySelector<HTMLElement>(gridAttrSelector("selectionOverlay"));
       expect(overlay).not.toBeNull();
       expect(getComputedStyle(overlay!).position).toBe("absolute");
 

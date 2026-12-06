@@ -244,7 +244,7 @@ function useCellEditSession({ storeApi, column, cellType, value, isEditing, edit
   // A sync validate or schema commits at once; the cell type's `validate` applies when the column declares none.
   const internalActions = getInternalActions(storeApi);
   // the column and cell type reach the render boundary with their row and value types erased
-  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column as AnyColumnDef, cellType as CellType | undefined, storeApi.getState().labels), editSession);
+  const asyncValidate = useAsyncValidate(internalActions, column, resolveColumnValidate(column, cellType as CellType | undefined, storeApi.getState().labels), editSession);
   const commit = useCallback(
     (movement?: { dx: number; dy: number }) => (untouchedRef.current ? internalActions._closeCellEdit(movement) : asyncValidate.commit(pendingValueRef.current, movement)),
     [asyncValidate, internalActions],

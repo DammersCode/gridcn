@@ -29,7 +29,7 @@ function setup(mode: "scroll" | "pages", options: { rows?: TreeRow[]; expanded?:
     for (const op of change.ops) {
       if (op.type !== "update") continue;
       const at = server.rows.findIndex((row) => row.id === op.rowId);
-      if (at >= 0) server.rows[at] = { ...(op.row as TreeRow) };
+      if (at >= 0) server.rows[at] = { ...(op.row) };
     }
   };
   let hook!: UseDataGridServerRowsResult<TreeRow>;

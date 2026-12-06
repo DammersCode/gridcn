@@ -298,7 +298,7 @@ describe("the delete gate", () => {
     const m = mount({
       onGateAborted,
       onRowActionSkipped,
-      duplicateRow: (row) => (call++ === 0 ? first.promise : Promise.resolve({ ...(row as Row), id: `${(row as Row).id}2` })),
+      duplicateRow: (row) => (call++ === 0 ? first.promise : Promise.resolve({ ...(row), id: `${(row).id}2` })),
     });
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([1])));
@@ -427,7 +427,7 @@ describe("duplicate row ids", () => {
     const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "edit" }));
     write(mount({}, sparse()), "r0");
     write(mount({}), "a");
-    write(mount({ tree: treeData, getParentId: () => null } as Partial<DataGridSyncProps<Row>>, duplicates()), "a");
+    write(mount({ tree: treeData, getParentId: () => null }, duplicates()), "a");
     expect(duplicateWarnings(warn)).toBe(0);
     warn.mockRestore();
   });

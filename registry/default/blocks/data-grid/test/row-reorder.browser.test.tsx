@@ -31,7 +31,7 @@ function dataCell(row: HTMLElement): HTMLElement {
 function visualOrder(): string[] {
   return [...rows()]
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-    .map((r) => dataCell(r).textContent!);
+    .map((r) => dataCell(r).textContent);
 }
 
 function markerCell(viewRowIndex: number): HTMLElement {
@@ -404,7 +404,7 @@ describe("row reorder (marker drag)", () => {
     function selectedLabels(): string[] {
       return rows()
         .filter((r) => r.querySelector(gridAttrSelector("markerCell"))!.hasAttribute("data-row-selected"))
-        .map((r) => dataCell(r).textContent!);
+        .map((r) => dataCell(r).textContent);
     }
 
     function draggedMarkerCount(): number {

@@ -90,7 +90,7 @@ const throwOn99: ColumnDef<Row, unknown>["renderCell"] = ({ value }) => {
 };
 const columnsWith = (n: Partial<ColumnDef<Row, unknown>>): ColumnDef<Row, unknown>[] => [
   { id: "name", header: "Name", accessorKey: "name" },
-  { id: "n", header: "N", accessorKey: "n", type: "number", ...n } as ColumnDef<Row, unknown>,
+  { id: "n", header: "N", accessorKey: "n", type: "number", ...n },
 ];
 
 describe("a consumer render throw stays inside its cell", () => {
@@ -178,7 +178,7 @@ describe("a consumer render throw stays inside its cell", () => {
   });
 
   it("keeps a failed cell whose value is NaN", () => {
-    const grid = mount([{ id: "n", header: "N", accessorFn: (row: Row) => (row.id === "r1" ? Number.NaN : row.n), renderCell: ({ value }) => (Number.isNaN(value) ? <Throws /> : String(value)) } as ColumnDef<Row, unknown>]);
+    const grid = mount([{ id: "n", header: "N", accessorFn: (row: Row) => (row.id === "r1" ? Number.NaN : row.n), renderCell: ({ value }) => (Number.isNaN(value) ? <Throws /> : String(value)) }]);
     expect(grid.grids()).toBe(1);
     expect(grid.cell("r1", "n")?.textContent).toBe(FALLBACK);
   });
@@ -349,7 +349,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
       if ((ctx.rowId ?? ctx.id) === "r1") throw boom;
       return "ok";
     };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", cellClassName: thrower as never }], { root: { getRowClassName: thrower, getCellClassName: thrower } });
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", cellClassName: thrower }], { root: { getRowClassName: thrower, getCellClassName: thrower } });
     expect(grid.grids()).toBe(1);
     expect(grid.cell("r0", "name")?.classList.contains("ok")).toBe(true);
     expect(grid.cell("r1", "name")?.classList.contains("ok")).toBe(false);
@@ -369,7 +369,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
   it("writes nothing to a cell whose accessorFn throws", () => {
     const setValue = vi.fn((row: Row, value: unknown) => ({ ...row, n: value as number }));
     const grid = mount([
-      { id: "calc", header: "Calc", type: "checkbox", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n > 0; }, setValue } as unknown as ColumnDef<Row, unknown>,
+      { id: "calc", header: "Calc", type: "checkbox", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n > 0; }, setValue },
     ]);
     try {
       act(() => grid.api().actions.startEditing({ rowId: "r1", columnId: "calc" }));
@@ -398,7 +398,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
       if (row.id === "r1") throw boom;
       return row.n;
     };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>], { provider });
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc }], { provider });
     expect(grid.grids()).toBe(1);
     await flush();
     expect(reportError.mock.calls).toEqual(Array.from({ length: reports }, () => [boom]));
@@ -417,7 +417,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
       if (row.id === "r1") throw boom;
       return row.n;
     };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>]);
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc }]);
     act(() => grid.api().actions.setSearch("1"));
     expect(grid.grids()).toBe(1);
     expect(grid.api().searchMatches.filter((match) => match.columnId === "calc").map((match) => match.rowId)).toEqual(["r0"]);
@@ -428,7 +428,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
   it("shows an empty cell when accessorFn throws", async () => {
     const grid = mount([
       { id: "name", header: "Name", accessorKey: "name" },
-      { id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>,
+      { id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } },
     ]);
     expect(grid.grids()).toBe(1);
     expect(grid.cell("r0", "calc")?.textContent).toBe("1");
@@ -479,8 +479,8 @@ describe("a sort, filter, or write function that throws", () => {
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
-  const calcThrowsOnR1 = (): ColumnDef<Row, unknown>[] => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } } as ColumnDef<Row, unknown>];
-  const nameWith = (extra: Record<string, unknown>) => (): ColumnDef<Row, unknown>[] => [{ id: "name", header: "Name", accessorKey: "name", ...extra } as ColumnDef<Row, unknown>];
+  const calcThrowsOnR1 = (): ColumnDef<Row, unknown>[] => [{ id: "calc", header: "Calc", accessorFn: (row: Row) => { if (row.id === "r1") throw boom; return row.n; } }];
+  const nameWith = (extra: Record<string, unknown>) => (): ColumnDef<Row, unknown>[] => [{ id: "name", header: "Name", accessorKey: "name", ...extra }];
   const throwOnN1 = (value: unknown) => {
     if (value === "N1") throw boom;
     return true;
@@ -602,7 +602,7 @@ describe("a render throw on the server, which runs no error boundary", () => {
       if (row.id === "r1") throw boom;
       return row.n;
     };
-    const html = renderToString(<Grid columns={[{ id: "calc", header: "Calc", accessorFn: calc } as ColumnDef<Row, unknown>]} root={{ getRowClassName: () => { throw boom; } }} />);
+    const html = renderToString(<Grid columns={[{ id: "calc", header: "Calc", accessorFn: calc }]} root={{ getRowClassName: () => { throw boom; } }} />);
     expect(html).toContain('role="grid"');
   });
 });

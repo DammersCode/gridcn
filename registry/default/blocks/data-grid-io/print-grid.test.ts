@@ -81,9 +81,9 @@ function tableOf(iframe: HTMLIFrameElement): { rows: string[][]; headers: string
   const doc = iframe.contentDocument!;
   const table = doc.querySelector("table")!;
   const thead = table.querySelector("thead");
-  const headers = thead ? [...thead.querySelectorAll("th")].map((th) => th.textContent!) : null;
+  const headers = thead ? [...thead.querySelectorAll("th")].map((th) => th.textContent) : null;
   const rows = [...table.querySelectorAll("tbody > tr")].map((tr) =>
-    [...tr.querySelectorAll("td")].map((td) => td.textContent!),
+    [...tr.querySelectorAll("td")].map((td) => td.textContent),
   );
   const note = doc.querySelector("p")?.textContent ?? null;
   return { rows, headers, note };
@@ -264,7 +264,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows: 3 });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows: 3 });
       const { rows, note } = tableOf(lastIframe());
       expect(rows).toHaveLength(3);
       expect(note).toBe("Printed 3 of 10 rows");
@@ -281,7 +281,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10_001 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows });
       expect(tableOf(lastIframe()).note).toBe(expectedNote);
     } finally {
       restore();
@@ -292,7 +292,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10_001 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows: Number.POSITIVE_INFINITY });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows: Number.POSITIVE_INFINITY });
       expect(tableOf(lastIframe()).rows).toHaveLength(10_001);
     } finally {
       restore();
@@ -316,9 +316,9 @@ describe("printGrid", () => {
       // 10,000 rows x 60 columns = 600,000 cells: the ceiling (floor(500,000 / 60) = 8,333) must cut them
       printGrid(
         makeState({
-          data: data as never,
+          data: data,
           viewIndex: data.map((_, i) => i),
-          visibleColumns: columns as never,
+          visibleColumns: columns,
           cellTypes: { text: textCellType as never },
         }),
       );
@@ -390,7 +390,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const wide = Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, header: `C${i}`, accessorKey: `c${i}`, type: "text" }));
-      printGrid(makeState({ visibleColumns: wide as never, data: [], viewIndex: [] }));
+      printGrid(makeState({ visibleColumns: wide, data: [], viewIndex: [] }));
       expect(lastIframe().contentDocument!.querySelector("style")!.textContent).toContain("A4 landscape");
       printGrid(makeState(), { orientation: "landscape" });
       expect(lastIframe().contentDocument!.querySelector("style")!.textContent).toContain("A4 landscape");
@@ -470,7 +470,7 @@ describe("printGrid with a source and the extra options", () => {
     const { spy, restore } = stubIframePrint();
     try {
       const source = vi.fn((_ctx: ExportSourceContext) => sourceRows(2));
-      const result = await printGrid(makeState({ sortState: [], filterState: [], searchText: "q" } as never), { source });
+      const result = await printGrid(makeState({ sortState: [], filterState: [], searchText: "q" }), { source });
       expect(result).toEqual({ rowCount: 2, truncated: false });
       expect(tableOf(lastIframe()).rows).toEqual([["n0", "t0"], ["n1", "t1"]]);
       expect(source.mock.calls[0]![0]).toMatchObject({ columnIds: ["name", "note"], spec: { sorts: [], filters: [], searchText: "q" } });

@@ -194,7 +194,7 @@ describe("cursor paging: pages", () => {
     await fetch(page(spec, { start: 2, end: 4, cursor: first.nextCursor }));
     expect(show(calls[1]!.plan.where)).toBe("(qty cmp AND tenant exact AND id gt 2)");
     const plan = query.parse(page(spec, { cursor: first.nextCursor }), { context: { tenant: 1 } });
-    expect(show(query.where(plan) as Predicate)).toBe("(qty cmp AND tenant exact)");
+    expect(show(query.where(plan))).toBe("(qty cmp AND tenant exact)");
   });
 
   it("skips maxOffset for a request with a cursor, and keeps it without one", async () => {
@@ -228,7 +228,7 @@ describe("cursor paging: pages", () => {
   });
 
   it("keeps a column id such as __proto__ a plain key", async () => {
-    const proto = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text", maxLength: 8 } } as Record<string, ColumnSpec>);
+    const proto = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text", maxLength: 8 } });
     const row: Row = {};
     Object.defineProperty(row, "__proto__", { value: "k", enumerable: true });
     Object.defineProperty(row, "id", { value: 1, enumerable: true });

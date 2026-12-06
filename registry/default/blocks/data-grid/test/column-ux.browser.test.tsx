@@ -872,8 +872,8 @@ describe("cell alignment", () => {
     await render(
       <div style={{ height: 300 }}>
         <DataGrid
-          data={[{ id: "1", active: true } as BoolRow]}
-          columns={checkboxColumns as never}
+          data={[{ id: "1", active: true }]}
+          columns={checkboxColumns}
           getRowId={(r: BoolRow) => r.id}
           className="h-[300px]"
           density="default"
@@ -894,8 +894,8 @@ describe("cell alignment", () => {
     await render(
       <div style={{ height: 300 }}>
         <DataGrid
-          data={[{ id: "1", active: true } as BoolRow]}
-          columns={checkboxColumns as never}
+          data={[{ id: "1", active: true }]}
+          columns={checkboxColumns}
           getRowId={(r: BoolRow) => r.id}
           className="h-[300px]"
           density="comfortable"

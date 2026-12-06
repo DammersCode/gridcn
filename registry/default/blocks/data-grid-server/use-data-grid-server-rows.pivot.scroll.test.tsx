@@ -135,7 +135,7 @@ describe("a pivot scroll source", () => {
   it("takes the held set again when the aggregates change", async () => {
     const server = fakeServer(rowsOf(REGIONS));
     const base = { ...PIVOT_SPEC, sorts: [], filters: [], searchText: "" };
-    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, spec, onSpecChange: () => {} }), { initialProps: { spec: base } });
+    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, spec, onSpecChange: () => {} }), { initialProps: { spec: base } });
     await waitFor(() => expect(result.current.gridProps.groupLayout?.pivot).toBeDefined());
     const held = result.current.gridProps.groupLayout!.pivot;
     rerender({ spec: { ...base, aggregates: [SUM, COUNT] } });
@@ -155,7 +155,7 @@ describe("a pivot scroll source", () => {
     const shown: unknown[] = [];
     const { result, rerender } = renderHook(
       ({ spec }) => {
-        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, spec, onSpecChange: () => {} });
+        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, spec, onSpecChange: () => {} });
         shown.push(rows.gridProps.groupLayout?.pivot);
         return rows;
       },
@@ -221,7 +221,7 @@ describe("a pivot scroll source", () => {
     const seen = new Set<unknown>();
     renderHook(
       () => {
-        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, defaultSpec: PIVOT_SPEC, initialAnswer });
+        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, defaultSpec: PIVOT_SPEC, initialAnswer });
         seen.add(rows.gridProps.groupLayout?.pivot);
         return rows;
       },

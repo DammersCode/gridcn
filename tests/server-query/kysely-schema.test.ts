@@ -14,7 +14,7 @@ afterAll(() => pg.close());
 describe("createKyselyGridQuery table", () => {
   it("reads a schema-qualified table name", async () => {
     const columns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, name: { type: "text" } });
-    const query = createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "app.items", dialect: "pg", columns, rowCount: "always" });
+    const query = createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "app.items", dialect: "pg", columns, rowCount: "always" });
     await expect(query.fetchRows({ spec: { sorts: [{ columnId: "id", direction: "asc" }] }, start: 0, end: 10 })).resolves.toEqual({ rows: [{ id: 1, name: "a" }, { id: 2, name: "b" }], totalRowCount: 2 });
   });
 });

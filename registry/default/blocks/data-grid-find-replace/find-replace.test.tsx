@@ -61,7 +61,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
         searchMode={props.searchMode}
         {...({ serverHeld: held } as object)}
         gateTimeoutMs={props.gateTimeoutMs}
-        onGateAborted={props.onGateAborted as never}
+        onGateAborted={props.onGateAborted}
         onValidationError={props.onValidationError}
         onDataChange={(next, change) => {
           data = next;
@@ -157,7 +157,7 @@ describe("useDataGridFindReplace", () => {
   it("Ctrl+F inside the panel cancels the browser find bar and selects the Find field", () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));
-    const find = screen.getByLabelText("Find") as HTMLInputElement;
+    const find = screen.getByLabelText<HTMLInputElement>("Find");
     const replace = screen.getByLabelText("Replace with");
     replace.focus();
     const notCancelled = fireEvent.keyDown(replace, { key: "f", ctrlKey: true });
@@ -269,7 +269,7 @@ describe("useDataGridFindReplace", () => {
     const harness = setup({ readOnly: true });
     act(() => harness.findReplace().open("replace"));
     await search("foo", "x");
-    expect((screen.getByRole("button", { name: "Replace all" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole<HTMLButtonElement>("button", { name: "Replace all" })).disabled).toBe(true);
     expect(harness.changes).toHaveLength(0);
   });
 
@@ -277,9 +277,9 @@ describe("useDataGridFindReplace", () => {
     const harness = setup({ serverHeld: true });
     act(() => harness.findReplace().open("replace"));
     await search("foo", "x");
-    const replaceAll = () => screen.getByRole("button", { name: "Replace all" }) as HTMLButtonElement;
+    const replaceAll = () => screen.getByRole<HTMLButtonElement>("button", { name: "Replace all" });
     expect(replaceAll().disabled).toBe(true);
-    expect((screen.getByLabelText("Replace with") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText<HTMLInputElement>("Replace with")).disabled).toBe(false);
     fireEvent.click(replaceAll());
     expect(harness.changes).toHaveLength(0);
     harness.setHeld(false);
@@ -476,7 +476,7 @@ describe("useDataGridFindReplace", () => {
     act(() => harness.findReplace().open("find"));
     fireEvent.change(screen.getByLabelText("Find"), { target: { value: "foo" } });
     fireEvent.click(screen.getByRole("button", { name: "Toggle replace" }));
-    expect((screen.getByLabelText("Find") as HTMLInputElement).value).toBe("foo");
+    expect((screen.getByLabelText<HTMLInputElement>("Find")).value).toBe("foo");
   });
 
   it("re-opening sets the mode of the opener", () => {

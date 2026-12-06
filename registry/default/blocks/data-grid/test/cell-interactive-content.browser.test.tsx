@@ -406,7 +406,7 @@ describe("interactive content in a cell", () => {
 
   // Like a click away during a pending validation: the active cell follows the focus, and a later commit leaves it there.
   it("keeps the focus on a control in another cell that a Tab out of a rejected edit reaches, makes that cell active, and leaves the edit open", async () => {
-    const strict: ColumnDef<Row> = { ...columns[0]!, validate: (value: unknown) => (value === "bad" ? "not allowed" : null) } as ColumnDef<Row>;
+    const strict: ColumnDef<Row> = { ...columns[0]!, validate: (value: unknown) => (value === "bad" ? "not allowed" : null) };
     const { api } = await mount({ columns: [strict, columns[1]!] });
     await userEvent.dblClick(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="2"] [data-column-id="name"]')!);
     const input = document.querySelector<HTMLInputElement>('[role="gridcell"][data-editing="true"] input')!;

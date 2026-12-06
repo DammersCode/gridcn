@@ -90,7 +90,7 @@ export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth
   if (value === null || typeof value !== "object") return COLLAPSED;
   const ids = fieldOf(value, "ids");
   const mode = modeOf(value, onBadDepth);
-  if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? ({ ...mode, ids: [] } as ExpandedState) : EMPTY_BY_MODE[mode.mode]; // ids and mode are validated just above
+  if (!Array.isArray(ids) || ids.length === 0) return mode.mode === "depth" ? { ...mode, ids: [] } : EMPTY_BY_MODE[mode.mode];
   const unique = new Set<string>();
   for (const id of ids) {
     if (typeof id !== "string") continue;
@@ -100,7 +100,7 @@ export function normalizeExpanded(value: unknown, onCut?: () => void, onBadDepth
     }
     unique.add(id);
   }
-  return { ...mode, ids: [...unique] } as ExpandedState; // ids are validated strings
+  return { ...mode, ids: [...unique] };
 }
 
 /** {@link normalizeExpanded} for detail rows, which open by id only: `"depth"` and `"rule"` read as collapsed, and `onMode` runs. */

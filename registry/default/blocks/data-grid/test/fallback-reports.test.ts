@@ -6,7 +6,7 @@ import { createDataGridStore } from "../store/create-store";
 import { aggregateText } from "../store/pivot-view";
 import { textAccessorFor } from "../store/text-accessor";
 import { treeRowText } from "../store/tree-label";
-import type { AnyColumnDef, InternalSyncProps } from "../store/types";
+import type { AnyColumnDef } from "../store/types";
 import type { CellType } from "../types";
 
 // A function of the app whose throw the grid replaces with a fallback reports its first throw to reportError.
@@ -16,7 +16,7 @@ const throwing = () => {
   throw boom;
 };
 const boomType = (): CellType => ({ ...textCellType, toText: () => throwing() }) as CellType;
-const column = (extra: Partial<AnyColumnDef> = {}): AnyColumnDef => ({ id: "c", header: "C", accessorKey: "c", type: "boom", ...extra }) as AnyColumnDef;
+const column = (extra: Partial<AnyColumnDef> = {}): AnyColumnDef => ({ id: "c", header: "C", accessorKey: "c", type: "boom", ...extra });
 const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
 let reportError: ReturnType<typeof vi.fn>;
@@ -34,7 +34,7 @@ describe.each<[string, () => string]>([
   [
     "the group label",
     () => {
-      const store = createDataGridStore({ data: [{ id: "a", c: "y" }], columns: [column()], cellTypes: { boom: boomType() }, getRowId: (row: unknown) => (row as { id: string }).id, groupBy: ["c"] } as unknown as InternalSyncProps);
+      const store = createDataGridStore({ data: [{ id: "a", c: "y" }], columns: [column()], cellTypes: { boom: boomType() }, getRowId: (row: unknown) => (row as { id: string }).id, groupBy: ["c"] });
       return store.getState().groupLayout!.rows[0]!.label;
     },
   ],

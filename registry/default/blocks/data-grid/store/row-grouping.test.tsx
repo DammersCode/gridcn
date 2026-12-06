@@ -348,7 +348,7 @@ describe("controlled grouping", () => {
 
 describe("full view of a paged grouped grid", () => {
   it("keeps a group row of the shown page readable by its id", () => {
-    const { state } = make({ defaultPageSize: 2 } as never);
+    const { state } = make({ defaultPageSize: 2 });
     expect(fullViewOf(state().viewIndex).length).toBe(3);
     expect(rowIdAtViewRow(state(), 0)).toBe(NORTH);
     expect(rowIdAtViewRow(state(), 1)).toBe(SOUTH);

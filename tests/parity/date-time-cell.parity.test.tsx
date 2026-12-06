@@ -25,7 +25,7 @@ describe.each(Object.entries(clientModes))("dateTime cell in mode %s", (_mode, m
   it("filters every case of the shared table to the rows data-grid-server-query keeps", async () => {
     const grid = await mount();
     for (const c of FILTER_CASES) {
-      grid.setFilters([{ filterId: "f", columnId: "at", operator: c.operator, value: c.value } as never]);
+      grid.setFilters([{ filterId: "f", columnId: "at", operator: c.operator, value: c.value }]);
       await grid.settle();
       expect(grid.fullViewIds().map(idOf).sort((a, b) => a - b), `${c.operator} ${JSON.stringify(c.value)}`).toEqual(c.ids);
     }

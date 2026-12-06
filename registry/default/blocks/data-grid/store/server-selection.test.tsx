@@ -498,7 +498,7 @@ describe("remembered checks and a cell click", () => {
   it("a cell click keeps all-matching under across-filters", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectCell({ rowId: m.state().getRowId(m.state().data[0]!, 0), columnId: m.state().visibleColumns[0]!.id }));
+    act(() => m.state().actions.selectCell({ rowId: m.state().getRowId(m.state().data[0], 0), columnId: m.state().visibleColumns[0]!.id }));
     expect(m.state().allMatching).toBe(true);
   });
 

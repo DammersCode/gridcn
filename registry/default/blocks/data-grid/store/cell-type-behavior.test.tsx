@@ -46,7 +46,7 @@ function makeCustomType(validate?: (value: unknown, row: unknown) => string | nu
 function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
   const columns: readonly ColumnDef<Row, unknown>[] = [
     { id: "fruit", header: "Fruit", accessorKey: "fruit", type: "select", options: { choices: CHOICES } },
-    { id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" as never },
+    { id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" },
   ];
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -54,7 +54,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
         data={[{ id: "1", fruit: "v1", qty: 3 }, { id: "2", fruit: "v2", qty: 7 }]}
         columns={columns}
         getRowId={(r) => r.id}
-        cellTypes={{ "custom-qty": makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)) } as never}
+        cellTypes={{ "custom-qty": makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)) }}
         {...overrides}
       >
         {children}
@@ -204,7 +204,7 @@ describe("quick search falls back to the cell type's toText", () => {
   it("a type without toSearchText searches its toText output", () => {
     const tagged = { ...makeCustomType(), toText: (value: unknown) => (value == null ? "" : `#${String(value)}`) };
     const { result } = renderHook(() => useHarness(), {
-      wrapper: makeWrapper({ searchMode: "highlight", cellTypes: { "custom-qty": tagged } as never }),
+      wrapper: makeWrapper({ searchMode: "highlight", cellTypes: { "custom-qty": tagged } }),
     });
 
     act(() => {
@@ -222,13 +222,13 @@ describe("a custom type's numeric and filter capabilities", () => {
   });
 
   it("numeric renders the type's cells with tabular-nums", () => {
-    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" as never }];
+    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" }];
     const { container } = render(
       <DataGrid
         data={[{ id: "1", fruit: null, qty: 3 }]}
         columns={columns}
         getRowId={(r) => r.id}
-        cellTypes={{ "custom-qty": { ...makeCustomType(), numeric: true } } as never}
+        cellTypes={{ "custom-qty": { ...makeCustomType(), numeric: true } }}
       />,
     );
     expect(container.querySelector('[role="gridcell"]')!.className).toContain("tabular-nums");
@@ -236,7 +236,7 @@ describe("a custom type's numeric and filter capabilities", () => {
 
   it("filter.match decides which rows a filter keeps", () => {
     const atLeast = { ...makeCustomType(), filter: { match: (value: unknown, filter: { value?: unknown }) => Number(value) >= Number(filter.value) } };
-    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } as never }) });
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } }) });
 
     act(() => result.current.actions.setFilters([{ columnId: "qty", operator: "equals", value: "5" }]));
 
@@ -249,7 +249,7 @@ describe("cell type `validate` on the paste path", () => {
     const onValidationError = vi.fn();
     const numericQty = { ...makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)), fromText: Number };
     const { result } = renderHook(() => useHarness(), {
-      wrapper: makeWrapper({ onValidationError, cellTypes: { "custom-qty": numericQty } as never }),
+      wrapper: makeWrapper({ onValidationError, cellTypes: { "custom-qty": numericQty } }),
     });
     act(() => result.current.actions.selectCellAt({ col: 1, row: 0 }));
 

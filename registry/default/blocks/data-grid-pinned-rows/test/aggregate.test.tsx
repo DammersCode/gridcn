@@ -408,7 +408,7 @@ describe("useDataGridAggregate with a __proto__ column id", () => {
     const rows = [1, 2].map((qty, i) => JSON.parse(`{"id":"${i}","__proto__":${qty}}`) as ProtoRow);
     let result: Record<string, unknown> = {};
     function Probe() {
-      result = useDataGridAggregate({ ["__proto__"]: "sum" } as AggregateSpecs);
+      result = useDataGridAggregate({ ["__proto__"]: "sum" });
       return null;
     }
     render(

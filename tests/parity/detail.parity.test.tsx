@@ -78,7 +78,7 @@ describe.each(ALL_MODES)("detail rows in mode %s", (mode) => {
     const onDetailExpandedChange = (next: ExpandedState) => grid!.setProps({ detailExpanded: next });
     grid = await mount({ detailExpanded: open("r2"), onDetailExpandedChange });
     expectDetailsFollowView(grid, ["r2"]);
-    grid.act(() => grid!.state().actions.toggleDetail("r0"));
+    grid.act(() => grid.state().actions.toggleDetail("r0"));
     await grid.settle();
     expect(grid.state().detailExpanded).toEqual(open("r2", "r0"));
     expectDetailsFollowView(grid, ["r0", "r2"]);

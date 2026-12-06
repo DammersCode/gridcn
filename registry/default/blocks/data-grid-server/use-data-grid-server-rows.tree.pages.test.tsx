@@ -8,7 +8,7 @@ import { useDataGridServerRows } from "./use-data-grid-server-rows";
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 
 function mount(server: ReturnType<typeof fakeTreeServer>, extra: Record<string, unknown> = {}) {
-  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, pageSizeOptions: [2, 3], getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
+  const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows, defaultPageSize: 2, pageSizeOptions: [2, 3], getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
   const ids = () => hook.result.current.gridProps.data.map((row) => row?.id);
   const show = (start: number, end: number) => act(() => hook.result.current.gridProps.onRenderedRowsChange?.({ start, end }));
   return { ...hook, ids, show };

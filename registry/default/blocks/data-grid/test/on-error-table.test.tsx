@@ -3,7 +3,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockIn
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type AnyColumnDef, type ColumnDef, type GridErrorEvent } from "../data-grid";
 import { useDataGridStoreApi, type DataGridSyncProps } from "../store";
 import { createDataGridStore } from "../store/create-store";
-import type { InternalSyncProps } from "../store/types";
 import { textCellType } from "../cell-types/text";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import type { SaveAck } from "../store/write-ack";
@@ -206,7 +205,7 @@ const cases: Case[] = [
     defaultWarn: "resolveTexts rejected",
     run: async ({ onError }) => {
       const codes = { ...textCellType, resolveTexts: offline };
-      const store = createDataGridStore({ data: rows(), columns: [{ id: "name", header: "Name", accessorKey: "name", type: "codes" }], cellTypes: { codes }, getRowId: (row: unknown) => (row as Row).id, onError } as unknown as InternalSyncProps);
+      const store = createDataGridStore({ data: rows(), columns: [{ id: "name", header: "Name", accessorKey: "name", type: "codes" }], cellTypes: { codes }, getRowId: (row: unknown) => (row as Row).id, onError });
       store.getState().actions.selectCellAt({ col: 0, row: 0 });
       pasteText(store.getState(), store.getState().actions, "x", undefined, store);
       await settle();
