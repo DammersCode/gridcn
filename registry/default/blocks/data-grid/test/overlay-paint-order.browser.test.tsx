@@ -11,11 +11,8 @@ function cellAt(row: number, col: number): HTMLElement {
 }
 
 describe("overlay paint order", () => {
-  // Cells are position:relative, which puts them in the positioned paint phase. An
-  // unpositioned overlay paints below their opaque backgrounds — invisible despite correct
-  // computed color (found via pixel screenshots, 2026-08-02). Every overlay rect must therefore
-  // be positioned itself; DOM order (overlays render after rows) then puts it above plain cells
-  // while pinned cells (z-1) and the active ring (z-10) keep their documented layering.
+  // Cells are position:relative, so an unpositioned overlay paints below their opaque backgrounds.
+  // Overlays must be positioned: DOM order then keeps them above plain cells, below pinned cells (z-1) and the active ring (z-10).
   it("selection overlay is positioned and spans the keyboard-extended range", async () => {
     await render(<DataGridDemo />);
     await vi.waitFor(() => cellAt(3, 0));

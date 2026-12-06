@@ -109,9 +109,7 @@ export const DataGridRow = memo(function DataGridRow({
     const geometry = storeApi.getState().rowGeometry;
     return geometry.detailOf(viewRowIndex) > 0 ? dataHeightOf(geometry, viewRowIndex) : 0;
   });
-  // ONE subscription for the whole row's interactive cell state (not one per cell). Referentially
-  // stable across ticks that don't touch this row (see useDataGridRowCellState's comparator), so
-  // this memoized row only re-renders when its own active/editing/search/selection state changed.
+  // One subscription for the row's interactive cell state, stable across ticks that do not touch this row.
   const cellState = useDataGridRowCellState(viewRowIndex);
   const isChecked = useDataGridIsRowChannelSelected(viewRowIndex);
   // marker column occupies grid track 1 when present, so every data column shifts one track right

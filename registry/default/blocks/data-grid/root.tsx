@@ -380,7 +380,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const { enableRangeSelection, enableRowSelection, enableColumnSelection, enableMultiRange } = useDataGridSelectionConfig();
   const ariaMultiselectable = enableRangeSelection || enableRowSelection || enableColumnSelection || enableMultiRange;
   // Dimensions-only (resize-rate), not the full scroll snapshot — subscribing to every scroll tick
-  // here would re-render this whole tree on every scroll pixel, negating row memoization (mustFix).
+  // here would re-render this whole tree on every scroll pixel, negating row memoization.
   // Read before useColumnLayout: clientWidth drives flex-column distribution below.
   const dimensions = useElementDimensions(scrollRef);
   // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.

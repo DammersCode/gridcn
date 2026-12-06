@@ -360,7 +360,7 @@ describe("editing anchored to its row across view rebuilds", () => {
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [next, change] = onDataChange.mock.calls[0] as [readonly EditRow[], DataChange<EditRow>];
-    // Charlie (data 0) receives the write, not the row that now occupies view row 0 (Alice, data 1).
+    // Charlie (data 0) receives the write, not Alice (data 1), who occupies view row 0.
     expect(next[0]).toEqual({ id: "1", name: "Charlie", age: 99, active: false });
     expect(next[1]!.age).toBe(25);
     expect(next[2]!.age).toBe(40);
@@ -529,7 +529,7 @@ describe("editing anchored to its row across view rebuilds", () => {
     rerender();
     expect(result.current.editing).toBeNull();
 
-    // The async layer resolves now and commits the value it validated.
+    // The async layer resolves and commits the value it validated.
     act(() => {
       result.current.actions.commitCellEdit(99);
     });
@@ -722,7 +722,7 @@ describe("consumer data swap while editing (exactly one sync)", () => {
 
     grid.swapData(editRows().reverse());
     act(() => grid.actions.cancelEditing());
-    // View row 0 is now Bob (id "3"); the value write rebases the rowId map onto its new array.
+    // View row 0 is Bob (id "3"); the value write rebases the rowId map onto its new array.
     act(() => grid.actions.commitCellValueAt({ col: 1, row: 0 }, 50));
     act(() => {
       grid.actions.updateCells([{ rowId: "1", columnId: "age", value: 77 }], { source: "stream" });

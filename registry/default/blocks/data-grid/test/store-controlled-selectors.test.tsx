@@ -127,12 +127,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     });
 
     it("viewIndex updates once the sortState prop itself changes (consumer applies the callback's value)", () => {
-      // Mirrors a real controlled consumer: sortState lives in a variable this test mutates directly
-      // (standing in for the consumer's own useState + setState) and re-renders through — the
-      // wrapper always reads the CURRENT value, so mutating it + rerender() simulates the prop
-      // actually changing. onSortChange only records the pending value (like a setState call queued
-      // but not yet applied) — applying it is a deliberate separate step, so the test can assert the
-      // view stays put on the render where only toggleSort ran, same as a real setState's next render.
+      // Mirrors a controlled consumer: mutating `sortState` + rerender() simulates the prop change, and onSortChange only records the pending value, like a queued setState.
       let currentSortState: SortSpec[] = [];
       let pendingSortState: SortSpec[] | null = null;
       const onSortChange = vi.fn((next: SortSpec[]) => {

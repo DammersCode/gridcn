@@ -142,10 +142,7 @@ function renderInteraction(
   const { readOnly = false, createRow, duplicateRow, keymap = DEFAULT_KEYMAP, columns: testColumns = columns } = options;
   const scrollRef = { current: makeScrollElement() };
   const data = makeRows(rowCount);
-  // row-operation tests (createRow/duplicateRow provided, or deleteRows explicitly) mutate the store's own
-  // row count — uncontrolled (defaultData) so the mutation persists instead of being overwritten by
-  // the next _syncProps sync of an unchanging `data` prop, matching store/update-cells.test.tsx's own
-  // row-operation harness.
+  // Row operations mutate the store's own rows, so they need uncontrolled data to survive the next _syncProps.
   const uncontrolled = options.uncontrolled ?? Boolean(createRow || duplicateRow);
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -183,10 +180,7 @@ function renderInteraction(
   return { hook, scrollRef };
 }
 
-// insertRow/duplicateRows commit into the store's own `data` array (the row-operation actions rebuild
-// `viewIndex` too, so the uncontrolled harness survives a later `_syncProps` sync) — reading
-// `data.length` off the store directly is what the dispatcher itself is responsible for and
-// needs no consumer round-trip to observe.
+// insertRow/duplicateRows commit into the store's own `data`, so read its length off the store.
 function dataLength(hook: ReturnType<typeof renderInteraction>["hook"]): number {
   return hook.result.current.storeApi.getState().data.length;
 }

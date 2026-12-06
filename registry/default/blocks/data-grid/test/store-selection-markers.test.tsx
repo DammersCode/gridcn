@@ -496,10 +496,7 @@ describe("marker channel wiring: setRowCheckedAt / setAllRowsChecked / useDataGr
       { wrapper },
     );
 
-    // hasIndex was the old implementation's per-row primitive (one call per view row, in a loop);
-    // the rewrite never calls it at all, using hasAll's O(its own run count) coverage check
-    // instead — asserting zero calls is a direct regression guard against the O(rowCount) loop
-    // coming back, independent of timing.
+    // Zero hasIndex calls guards against the O(rowCount) per-row loop returning; hasAll checks coverage in O(run count).
     const hasIndexSpy = vi.spyOn(CompactSelection.prototype, "hasIndex");
     const hasAllSpy = vi.spyOn(CompactSelection.prototype, "hasAll");
 

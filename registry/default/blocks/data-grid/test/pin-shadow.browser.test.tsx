@@ -148,10 +148,7 @@ describe("bug fix — pin-shadow paints flush against the pinned edge, not offse
 });
 
 describe("bug fix - unpinning the last pinned column does not strand the shadow at its old edge", () => {
-  // usePinShadowEdges only ever WROTE --grid-pin-shadow-start-x. With a marker column present the
-  // pinned-left band survives unpinning the last pinned COLUMN, so hasPinnedLeft stayed true, the
-  // effect never re-ran, and the stale measurement kept the shadow floating at the unpinned
-  // column's old width instead of hugging the marker.
+  // With a marker column the pinned-left band survives unpinning the last pinned column, so the shadow must be re-measured to hug the marker.
   it("re-anchors the shadow to the marker edge after the pinned column is unpinned", async () => {
     let unpin = () => {};
     const Mount = () => {

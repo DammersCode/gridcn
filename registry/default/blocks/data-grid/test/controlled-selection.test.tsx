@@ -275,7 +275,7 @@ describe("the controlled selection prop", () => {
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(derived().rowIds).toEqual(["1"]);
 
-      // Charlie now sits at view row 2: deleting it removes the checked record only.
+      // Charlie sits at view row 2: deleting it removes the checked record only.
       act(() => store().getState().actions.deleteRowsAt(viewIndexes([2])));
       expect(store().getState().data.map((row) => (row as Row).id)).toEqual(["2", "3", "4"]);
     });
@@ -302,8 +302,7 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
 
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
-      // The rect no longer covers records {1, 2}: the range collapses onto the cursor's
-      // record (Charlie, now at view row 2).
+      // The rect no longer covers records {1, 2}: the range collapses onto the cursor's record (Charlie, view row 2).
       expect(derived().range).toEqual({
         start: { rowId: "1", columnId: "name" },
         end: { rowId: "1", columnId: "name" },

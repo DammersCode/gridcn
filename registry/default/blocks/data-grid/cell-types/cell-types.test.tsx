@@ -910,11 +910,7 @@ describe("dateCellType display formatting", () => {
     expect(dateCellType.toText("2026-07-03", options)).toBe("2026-07-03");
   });
 
-  // Perf regression guard (2026-07-18 fling lane): constructing an Intl.DateTimeFormat per call
-  // measured ~38us vs ~0.7us to reuse one, and ran once per date cell per newly-mounted row —
-  // it dominated fling frame cost (100k benchmark: medium 32->54fps, fling 23->45fps, long tasks
-  // 224->1 once cached). The cache must be keyed by option VALUE, since a column's `options`
-  // literal is commonly re-created every render and would never hit an identity-keyed cache.
+  // Cache key is the option value: a column's `options` literal is re-created every render, so an identity key never hits.
   it("reuses one Intl formatter across calls with equal-but-not-identical options", () => {
     const format = { year: "numeric", month: "short", day: "2-digit" } as const;
     // Warm the cache first: the spy stands in for the real constructor, so a genuine miss inside

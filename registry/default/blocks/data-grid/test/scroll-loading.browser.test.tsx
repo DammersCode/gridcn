@@ -153,12 +153,7 @@ describe("onRenderedRowsChange", () => {
     await new Promise((r) => requestAnimationFrame(r));
     await new Promise((r) => requestAnimationFrame(r));
 
-    // Mount used to commit twice: an initial no-element-yet fallback window (computeWindow's
-    // `!element` branch, a fixed 30-row guess) immediately followed by the real window once the
-    // scroll element was measured, in the same effect flush — a genuine double-notify bug (both
-    // {start,end} values differ, so a naive "only when the range changed" guard fired for both).
-    // useRowWindow now reports `measured: false` for that fallback render and body.tsx skips
-    // notifying for it, so only the real, measured window ever reaches the consumer.
+    // Mount commits an unmeasured fallback window first; only the measured window may reach the consumer.
     expect(onRenderedRowsChange).toHaveBeenCalledTimes(1);
     const [range] = onRenderedRowsChange.mock.calls[0]! as [{ start: number; end: number }];
     expect(range.start).toBe(0);
@@ -196,20 +191,12 @@ describe("onRenderedRowsChange", () => {
     await new Promise((r) => requestAnimationFrame(r));
 
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
-    // Settle far from the boundary and let the mount's own commit(s) + the scroll's isScrolling
-    // settle debounce (150ms, use-row-window.ts ISSCROLLING_DEBOUNCE_MS) finish first — a settle
-    // commit re-narrows the velocity-widened overscan, itself a genuine {start,end} change, so it
-    // must land BEFORE mockClear or it shows up as a spurious post-clear call. Mid-row (+18px, half
-    // a row height) so the coming same-direction jitter can never cross computeWindow's
-    // floor()-based row boundary.
+    // Let the mount commits and the 150ms settle (which re-narrows the overscan) land before mockClear. Mid-row (+18px) keeps the jitter from crossing a row boundary.
     grid.scrollTop = 500 * ROW_HEIGHT + 18;
     grid.dispatchEvent(new Event("scroll"));
     await untilQuiet(onRenderedRowsChange);
 
-    // Warm up: same-direction +1px ticks each still decay use-row-window.ts's velocity estimate a
-    // further VELOCITY_DECAY_FACTOR (0.5) toward its floor — `end`'s overscan keeps narrowing tick
-    // by tick until the estimate bottoms out, which is itself a genuine (if shrinking) window change,
-    // not the "same window" case. Run enough ticks for the estimate to fully settle before measuring.
+    // Same-direction +1px ticks keep decaying the velocity estimate and narrowing `end`; run enough ticks to settle it before measuring.
     for (let i = 1; i <= 10; i++) {
       grid.scrollTop += 1;
       grid.dispatchEvent(new Event("scroll"));
@@ -217,11 +204,7 @@ describe("onRenderedRowsChange", () => {
     await new Promise((r) => requestAnimationFrame(r));
     onRenderedRowsChange.mockClear();
 
-    // Same-DIRECTION sub-pixel deltas while already isScrolling (mid-drag, no settle in between)
-    // stay inside the now-settled overscan buffer and never flip deltaTop's sign — {start,end}
-    // doesn't change, so this is the genuine same-window case. An alternating +1/-1 delta is NOT
-    // this case: flipping deltaTop's sign flips which edge gets computeWindow's asymmetric
-    // leading-edge overscan, which legitimately shifts {start,end} on every alternation.
+    // Same-direction sub-pixel deltas stay inside the settled buffer, so {start,end} is unchanged. Alternating deltas flip the leading edge and legitimately shift it.
     for (let i = 1; i <= 5; i++) {
       grid.scrollTop += 1;
       grid.dispatchEvent(new Event("scroll"));
