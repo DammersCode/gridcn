@@ -92,13 +92,13 @@ export default defineConfig({
     // Browser-mode tests run in the page, where `process` is undefined; the CI flag is
     // injected host-side so the perf test can gate its budget like the unit project's CI_FACTOR.
     "import.meta.env.CI": JSON.stringify(process.env["CI"] === "true"),
-    // Test renders run under StrictMode, as in a Next.js app in development; STRICT_MODE=0 turns it off.
-    "import.meta.env.STRICT_MODE": JSON.stringify(process.env["STRICT_MODE"] !== "0"),
   },
   resolve: {
     alias: { "@": __dirname },
   },
   test: {
+    // Test renders run under StrictMode, as in a Next.js app in development; STRICT_MODE=0 turns it off.
+    provide: { strictMode: process.env["STRICT_MODE"] !== "0" },
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary", "json"],
