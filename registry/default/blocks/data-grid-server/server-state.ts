@@ -289,7 +289,6 @@ export function useRevalidation({ interval: raw, onTick, busy, canTick, resetKey
       clock.current.timer = null;
     };
     // `resetKey` restarts the clock.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [interval, resetKey, restart, arm, fire]);
 
   useEffect(() => {

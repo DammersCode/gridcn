@@ -4,8 +4,6 @@ import { defineConfig } from "oxlint";
 export default defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
-  // Shipped source keeps disable comments for rules consumers run in ESLint (exhaustive-deps, no-namespace).
-  options: { ...cloudflare.options, reportUnusedDisableDirectives: "off" },
   // @shadcn/lint: agent-first Tailwind design-system rules (theme from components.json -> app/global.css).
   "jsPlugins": ["@shadcn/lint", "./scripts/oxlint-plugin-gridcn.mjs"],
   "categories": {
@@ -13,6 +11,8 @@ export default defineConfig({
   },
   "rules": {
     "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "warn",
+    "typescript/no-namespace": "error",
     "unicorn/no-new-array": "off",
     "typescript/no-useless-empty-export": "off",
     // `typeof import("./x")` types a lazy chunk or vitest's importOriginal without a static import.
@@ -94,8 +94,6 @@ export default defineConfig({
     "react/preserve-manual-memoization": "off",
     "react/purity": "off",
     "react/incompatible-library": "off",
-    // 40 findings in shipped hooks; each omitted dependency needs a review before this can gate.
-    "react-hooks/exhaustive-deps": "off",
     // Tests and demos: createElement passes children in props, demo copy uses plain quotes, one inline test component.
     "react/no-children-prop": "off",
     "react/no-unescaped-entities": "off",
