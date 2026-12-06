@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { groupIdOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, evictPivotCells, landPivotGroups, layoutView, listFor, MAX_PIVOT_CELLS } from "./group-lists";
 import { readGroupsAnswer } from "./read-groups-answer";
-import { ciFactor, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const GROUPS = 10_000;
 const COLUMNS = 200;
 const BLOCK = 200;
-const CI_FACTOR = ciFactor(2);
 const OPTIONS = { columnId: "city", values: [{ columnId: "qty", reducer: "sum" as const }] };
 const pivotColumns = Array.from({ length: COLUMNS }, (_, key) => ({ path: [`k${key}`], valueIndex: 0 }));
 
@@ -107,7 +106,7 @@ describe("pivot store perf", () => {
     for (const list of store.lists.values()) for (const entry of list.entries) cells += (entry as { cells?: Float64Array } | undefined)?.cells?.length ?? 0;
     expect(cells).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
     expect(deepest.entries.filter(Boolean)).toHaveLength(BLOCK);
-    // The landing takes about 2 ms here, so the 8 ms cap fails a 5x regression; the reference term absorbs a slower machine.
-    expect(timed).toBeLessThan(Math.min(8 * CI_FACTOR, Math.max(4, reference * 4)));
+    // Idle landing measures about 2x the copy floor; a 5x regression fails, and both sides share one run so load cancels.
+    expect(timed).toBeLessThan(reference * 4);
   });
 });
