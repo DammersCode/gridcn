@@ -20,13 +20,15 @@ function watchOutsideStage() {
   window.benchmarkWatch = watch;
   new MutationObserver((records) => {
     const outside = records.filter((record) => record.target.isConnected && !stage.contains(record.target));
-    const inToaster = outside.filter((record) => record.target instanceof Element && record.target.closest("section[aria-live]"));
+    const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
+    const inToaster = outside.filter((record) => elementOf(record.target)?.closest("section[aria-live]"));
     if (inToaster.length > 0) watch.toast++;
     const inPage = outside.filter((record) => !inToaster.includes(record));
     if (inPage.length === 0) return;
     watch.page++;
     const first = inPage[0]?.target;
-    watch.what.push(first instanceof Element ? `${first.tagName}.${first.className}`.slice(0, 60) : String(first?.nodeName));
+    const element = first ? elementOf(first) : null;
+    watch.what.push(element ? `${element.tagName}.${element.className}`.slice(0, 60) : String(first?.nodeName));
   }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
 }
 
@@ -60,9 +62,8 @@ describe.skipIf(!url)("benchmark page", () => {
     const watch = await page.evaluate(() => window.benchmarkWatch);
     // One change batch when the run starts (Stop replaces Run), one when the results land; none per frame.
     expect(watch?.page, watch?.what.join(" | ")).toBeLessThanOrEqual(2);
-    // The toast changes between steps only: far fewer batches than the thousand-odd frames of four steps.
+    // The toast changes between steps only: measured 6 batches over the four steps, against about 400 frames.
     expect(watch?.toast).toBeLessThan(60);
-    console.info(`benchmark quiet check: page ${watch?.page} change batches, toast ${watch?.toast} change batches over 4 steps`);
     expect(await page.locator("section[aria-live]").count()).toBe(1);
 
     await page.getByRole("button", { name: "Details" }).click();
