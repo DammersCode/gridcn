@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildViewIndex } from "./build-view-index";
 import { presortForCollator } from "./collator-presort";
-import { sortCollator } from "./sort-collator";
+import { sortCollator, withSortLocale } from "./sort-collator";
 
 const collator = sortCollator("en-US");
 
@@ -35,5 +36,30 @@ describe("presortForCollator", () => {
 
   it("declines a text with a character outside the rank table", () => {
     expect(presortForCollator(["abc", "Ω"], collator)).toBeNull();
+  });
+});
+
+describe("the keyed text sort", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("calls the collator about once per distinct text, not n log n times", () => {
+    const count = 20_000;
+    const texts = Array.from({ length: count }, (_, i) => `item-${(i * 7919) % 1_000_003}`);
+    const expected = [...texts].sort(sortCollator("en-GB").compare);
+    const describeCompare = Object.getOwnPropertyDescriptor(Intl.Collator.prototype, "compare");
+    const readCompare = describeCompare?.get;
+    if (!readCompare) throw new Error("Intl.Collator.prototype.compare has no getter");
+    let calls = 0;
+    vi.spyOn(Intl.Collator.prototype, "compare", "get").mockImplementation(function (this: Intl.Collator) {
+      const compare = readCompare.call(this) as Intl.Collator["compare"];
+      return (a: string, b: string) => {
+        calls++;
+        return compare(a, b);
+      };
+    });
+    const view = withSortLocale("en-GB", () => buildViewIndex(count, { getText: (rowIndex) => texts[rowIndex] ?? "" }, { sorts: [{ columnId: "item", direction: "asc" }], filters: [] }));
+    expect(view.map((row) => texts[row])).toEqual(expected);
+    // the rank table costs a few thousand calls once per collator; a comparison sort would cost about 280,000
+    expect(calls).toBeLessThan(count * 2);
   });
 });

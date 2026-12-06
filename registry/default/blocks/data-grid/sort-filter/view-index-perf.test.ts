@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode, FilterSpec, SortSpec } from "../types";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
-import { bestMs, budget, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 /**
  * Dedicated unit perf test for the view-index pipeline: proves matches-filter + buildViewIndex
@@ -172,21 +172,5 @@ describe("view-index pipeline perf (100k rows)", () => {
     // Filter narrows the array before sort operates on it, so the sort's O(n log n) runs on a
     // smaller n — combined cost should track close to (b)+(e), not their product.
     expect(ms).toBeLessThan(sortBudget(200, 700, true));
-  }, 30_000);
-
-  it("(g) a text sort of distinct values beats a plain collator sort of the same texts", () => {
-    const texts = Array.from({ length: ROW_COUNT }, (_, i) => `item-${(i * 7919) % 1_000_003}`);
-    const textAccessor: CellAccessor = { getText: (rowIndex) => texts[rowIndex] ?? "" };
-    const sorts: SortSpec[] = [{ columnId: "item", direction: "asc" }];
-    const collator = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
-    buildViewIndex(ROW_COUNT, textAccessor, { sorts, filters: [] });
-    const ratio = pairedMedian(
-      () => [...texts].sort(collator.compare),
-      () => buildViewIndex(ROW_COUNT, textAccessor, { sorts, filters: [] }),
-      (plainMs, gridMs) => gridMs / plainMs,
-    );
-    console.log(`view-index (g) distinct text sort / plain collator sort: ${ratio.toFixed(2)}`);
-    // The presort keys the texts once and calls the collator once per neighbour pair, not n log n times.
-    expect(ratio).toBeLessThan(0.6);
   }, 30_000);
 });
