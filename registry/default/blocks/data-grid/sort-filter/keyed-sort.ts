@@ -125,6 +125,15 @@ function textKeys(
   // Sorted input passes the first check; the presort spares most collator calls, and the check keeps it exact.
   let order: Uint32Array = Uint32Array.from(distinct, (_, id) => id);
   let rank = assignRanks(order);
+  if (rank < 0) {
+    // descending input: the reversed order passes the check before the presort runs
+    const reversed = order.slice().reverse();
+    const reversedRank = assignRanks(reversed);
+    if (reversedRank >= 0) {
+      order = reversed;
+      rank = reversedRank;
+    }
+  }
   const presorted = rank < 0 && typeof sortOrder !== "function" ? presortForCollator(distinct, sortOrder) : null;
   if (presorted) {
     order = presorted;
