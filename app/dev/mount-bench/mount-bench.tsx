@@ -3,7 +3,7 @@
 import { Profiler, useEffect, useMemo, type ProfilerOnRenderCallback, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
-import { generateBenchmarkRows, ROLE_CHOICES, DATE_DISPLAY_FORMAT, DATE_LOCALE, type BenchmarkRow } from "../benchmark/_lib/dataset";
+import { generateBenchmarkRows, ROLE_CHOICES, DATE_DISPLAY_FORMAT, DATE_LOCALE, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 export type BenchMode = "mount" | "hydrate";
 export type BenchVariant = "plain" | "markers";

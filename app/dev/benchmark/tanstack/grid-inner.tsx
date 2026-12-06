@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { flexRender } from "@tanstack/react-table";
 import { useLegacyTable, type LegacyColumnDef } from "@tanstack/react-table/legacy";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { formatJoined, formatScore, type BenchmarkRow } from "../_lib/dataset";
+import { formatJoined, formatScore, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 const ROW_HEIGHT = 36;
 

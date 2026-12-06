@@ -26,7 +26,7 @@ import { DataGridContextMenu, DataGridHeaderDropdown } from "@/registry/default/
 import { useDataGridKeybindings } from "@/registry/default/blocks/data-grid-keybindings/data-grid-keybindings";
 import { DataGridExportButton, DataGridImportButton } from "@/registry/default/blocks/data-grid-io/data-grid-io";
 import { Button } from "@/components/ui/button";
-import { generateBenchmarkRows, type BenchmarkRow } from "./benchmark/_lib/dataset";
+import { generateBenchmarkRows, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 const baseColumns = defineColumns<BenchmarkRow>()([
   {

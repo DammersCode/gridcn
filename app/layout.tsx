@@ -1,4 +1,3 @@
-import { RootProvider } from 'fumadocs-ui/provider/next';
 import './global.css';
 import { Geist } from 'next/font/google';
 import { cn } from "@/lib/utils";
@@ -21,7 +20,7 @@ export default function Layout({ children }: LayoutProps<'/'>) {
     <html lang="en" className={cn("font-sans", geist.variable)} suppressHydrationWarning>
       <body className="flex flex-col min-h-screen">
         <ReactGrabDev />
-        <RootProvider search={{ preload: false }}>{children}</RootProvider>
+        {children}
         <SpeedInsights />
         <Analytics />
       </body>

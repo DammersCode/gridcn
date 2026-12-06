@@ -63,7 +63,7 @@ export const faq = [
   },
 ];
 
-export const perfRunHref = "/docs/performance/run-benchmark";
+export const perfRunHref = "/benchmark";
 
 export const serverHighlights = [
   { title: "Pages", text: "Each request loads one page: with a row count, without one, or with a cursor.", href: "/docs/server-pagination/load-rows-page" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useImperativeHandle, useState, type Dispatch, type ReactNode, type Ref, type SetStateAction } from "react";
 import {
   DataGrid,
   SelectColumn,
@@ -104,14 +104,23 @@ const columns: readonly Column<BenchmarkRow>[] = [
   },
 ];
 
-export default function ReactDataGridInner({ rows: initialRows }: { rows: BenchmarkRow[] }): ReactNode {
+/** What the benchmark driver reaches: react-data-grid keeps rows and row height in app state. */
+export type ReactDataGridHandle = {
+  getRows(): readonly BenchmarkRow[];
+  setRows: Dispatch<SetStateAction<BenchmarkRow[]>>;
+  setRowHeight(height: number): void;
+};
+
+export default function ReactDataGridInner({ rows: initialRows, handleRef }: { rows: BenchmarkRow[]; handleRef?: Ref<ReactDataGridHandle> | undefined }): ReactNode {
   const [rows, setRows] = useState(initialRows);
+  const [rowHeight, setRowHeight] = useState(36);
+  useImperativeHandle(handleRef, () => ({ getRows: () => rows, setRows, setRowHeight }), [rows]);
   const [selectedRows, setSelectedRows] = useState<ReadonlySet<string>>(new Set());
 
   // RDG exposes clipboard as opt-in single-cell callbacks; wiring them is the closest it gets to
   // gridcn's native range copy/paste.
   const handleCopy = useCallback(({ row, column }: CellCopyArgs<BenchmarkRow>) => {
-    const value = row[column.key as keyof BenchmarkRow];
+    const value = Object.entries(row).find(([key]) => key === column.key)?.[1];
     void navigator.clipboard?.writeText(String(value ?? ""));
   }, []);
 
@@ -126,7 +135,7 @@ export default function ReactDataGridInner({ rows: initialRows }: { rows: Benchm
         onSelectedRowsChange={setSelectedRows}
         onCellCopy={handleCopy}
         onCellPaste={({ row }) => row}
-        rowHeight={36}
+        rowHeight={rowHeight}
         headerRowHeight={36}
         className="rdg-light h-full"
       />

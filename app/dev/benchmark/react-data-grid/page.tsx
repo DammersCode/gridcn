@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type ReactNode } from "react";
 import { BenchmarkPageShell, useBenchmarkRowCount } from "../_lib/page-shell";
-import { generateBenchmarkRows } from "../_lib/dataset";
+import { generateBenchmarkRows } from "@/app/benchmark/_lib/dataset";
 import { useBenchmarkRunner } from "../_lib/use-auto-runner";
 
 // Dynamic import: react-data-grid's bundle + stylesheet must never load outside this page.
-const ReactDataGridInner = dynamic(() => import("./grid-inner"), {
+const ReactDataGridInner = dynamic(() => import("@/app/benchmark/_grids/react-data-grid-grid"), {
   ssr: false,
   loading: () => <div className="p-4 text-sm text-muted-foreground">Loading react-data-grid…</div>,
 });

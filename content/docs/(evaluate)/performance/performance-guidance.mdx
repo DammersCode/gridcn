@@ -88,6 +88,12 @@ Custom cells render for each row that scrolls into view. Keep `renderCell` cheap
 
 Real-Chromium suites guard the scroll path. They check that no row is missing after random scrollbar drags settle and after a sequence of large jumps. They compare a scroll of 800 px per frame, which replaces every rendered row, with a scroll of 8 px per frame. They cap long tasks during a fling, run a sequence of jumps, and count renders of marker cells and rows. [Run the benchmark](/docs/performance/run-benchmark) is the page for running them.
 
+To measure the grid on your machine without a clone, run the benchmark in your browser:
+
+<Cards>
+  <Card title="Run the benchmark" href="/benchmark" description="Scroll, sort, filter, and edit up to 1,000,000 rows and read the frame times." />
+</Cards>
+
 ## Load less data [#load-less-data]
 
 Virtualization limits what the grid draws, not what your page holds. If the page cannot load every row, fetch rows as the user scrolls with [scroll mode](/docs/scroll-mode/load-rows-while-scrolling). One browser limit caps the row count of a single grid. [Row limits](/docs/performance/row-limits) lists it.

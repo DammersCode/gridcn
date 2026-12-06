@@ -1,0 +1,92 @@
+// @vitest-environment node
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+// A production server's /benchmark, for example BENCHMARK_URL=http://localhost:3000/benchmark.
+const url = process.env["BENCHMARK_URL"];
+
+type Watch = { page: number; toast: number; what: string[] };
+declare global {
+  interface Window {
+    benchmarkWatch?: Watch;
+  }
+}
+
+/** Counts DOM change batches outside the grid stage: in the page, and in the toaster. Changes of a grid that has gone are not counted. */
+function watchOutsideStage() {
+  const stage = document.querySelector("[data-benchmark-stage]");
+  if (!stage) throw new Error("no stage");
+  const watch: Watch = { page: 0, toast: 0, what: [] };
+  window.benchmarkWatch = watch;
+  new MutationObserver((records) => {
+    const outside = records.filter((record) => record.target.isConnected && !stage.contains(record.target));
+    const elementOf = (node: Node) => (node instanceof Element ? node : node.parentElement);
+    const inToaster = outside.filter((record) => elementOf(record.target)?.closest("section[aria-live]"));
+    if (inToaster.length > 0) watch.toast++;
+    const inPage = outside.filter((record) => !inToaster.includes(record));
+    if (inPage.length === 0) return;
+    watch.page++;
+    const first = inPage[0]?.target;
+    const element = first ? elementOf(first) : null;
+    watch.what.push(element ? `${element.tagName}.${element.className}`.slice(0, 60) : String(first?.nodeName));
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+}
+
+async function pickOnly(page: Page, kind: string) {
+  for (const box of await page.getByRole("group", { name: "Table kinds" }).getByRole("checkbox").all()) {
+    const label = (await box.locator("xpath=..").textContent()) ?? "";
+    const checked = (await box.getAttribute("aria-checked")) === "true";
+    if (label.startsWith(kind) !== checked) await box.click();
+  }
+}
+
+describe.skipIf(!url)("benchmark page", () => {
+  let browser: Browser;
+  beforeAll(async () => {
+    browser = await chromium.launch();
+  }, 60_000);
+  afterAll(async () => {
+    await browser.close();
+  });
+
+  it("runs the picked steps, keeps the page quiet, and fills the results table", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url as string);
+    await pickOnly(page, "Pinned rows");
+    // The banner measures the display refresh rate once after load.
+    await page.getByText(/Hz display/).waitFor();
+    await page.evaluate(watchOutsideStage);
+    await page.getByRole("button", { name: "Run benchmark" }).click();
+    await expect.poll(() => page.getByText("Benchmark finished").count(), { timeout: 120_000 }).toBe(1);
+
+    const watch = await page.evaluate(() => window.benchmarkWatch);
+    // One change batch when the run starts (Stop replaces Run), one when the results land; none per frame.
+    expect(watch?.page, watch?.what.join(" | ")).toBeLessThanOrEqual(2);
+    // The toast changes between steps only: measured 6 batches over the four steps, against about 400 frames.
+    expect(watch?.toast).toBeLessThan(60);
+    expect(await page.locator("section[aria-live]").count()).toBe(1);
+
+    await page.getByRole("button", { name: "Details" }).click();
+    const rows = page.locator("#benchmark-results tbody tr");
+    await expect.poll(() => rows.count()).toBe(5);
+    const fps = await page.locator("#benchmark-results tbody tr td:nth-child(4)").allTextContents();
+    expect(fps.filter((text) => Number(text) > 0)).toHaveLength(4);
+
+    const first = await rows.nth(1).textContent();
+    const second = await rows.nth(2).textContent();
+    await page.getByRole("button", { name: /^Rerun Pinned: Fast fling/ }).click();
+    await expect.poll(() => page.getByRole("button", { name: "Run benchmark" }).count(), { timeout: 60_000 }).toBe(1);
+    expect(await rows.nth(1).textContent()).toBe(first);
+    expect(await rows.nth(2).textContent()).not.toBe(second);
+    await page.close();
+  }, 240_000);
+
+  it("stops a run from the toast", async () => {
+    const page = await browser.newPage();
+    await page.goto(url as string);
+    await page.getByRole("button", { name: "Run benchmark" }).click();
+    await page.getByRole("button", { name: "Stop" }).last().click();
+    await expect.poll(() => page.getByText(/^Benchmark stopped/).count(), { timeout: 10_000 }).toBe(1);
+    await page.close();
+  }, 60_000);
+});

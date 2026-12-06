@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, useRef, type ReactNode } from "react";
 import { BenchmarkPageShell, useBenchmarkRowCount } from "../_lib/page-shell";
-import { generateBenchmarkRows } from "../_lib/dataset";
+import { generateBenchmarkRows } from "@/app/benchmark/_lib/dataset";
 import { useBenchmarkRunner } from "../_lib/use-auto-runner";
 
 const TanstackGridInner = dynamic(() => import("./grid-inner"), {

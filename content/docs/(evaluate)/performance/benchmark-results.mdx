@@ -8,7 +8,13 @@ aliases: ["how fast", "performance numbers", "speed"]
 
 The repository pins scroll speed with tests in real Chromium. The scroll tests mount a grid with 100,000 rows and drive the scroll by script. This page lists the thresholds the tests enforce. A threshold is a limit. If a run crosses it, the test fails. A threshold is not a measurement.
 
-Your hardware, your cells, and the load on your machine change the frame times. [Run the benchmark](/docs/performance/run-benchmark) to get numbers for your setup.
+Your hardware, your cells, and the load on your machine change the frame times. To get numbers for your setup, run the benchmark in your browser first. It needs no setup:
+
+<Cards>
+  <Card title="Run the benchmark" href="/benchmark" description="Frame times for scroll, sort, filter, edit, tree, and detail steps on your machine." />
+</Cards>
+
+The second way runs the repository suites that this page describes. [Run the benchmark](/docs/performance/run-benchmark) explains both ways.
 
 ## Test setup [#test-setup]
 
