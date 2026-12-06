@@ -7,22 +7,17 @@ const pendingRules = {
   "jsx-a11y/prefer-tag-over-role": "off",
   "typescript/unbound-method": "off",
   "react-hooks/rules-of-hooks": "off",
-  "typescript/no-unsafe-return": "off",
   "typescript/no-non-null-assertion": "off",
-  "typescript/no-unsafe-member-access": "off",
   "react/refs": "off",
   "react/immutability": "off",
-  "typescript/no-unsafe-call": "off",
   "react/no-unescaped-entities": "off",
   "typescript/no-base-to-string": "off",
-  "typescript/no-unsafe-assignment": "off",
   "typescript/require-array-sort-compare": "off",
   "react/set-state-in-effect": "off",
   "jsx-a11y/label-has-associated-control": "off",
   "unicorn/prefer-set-has": "off",
   "typescript/no-misused-spread": "off",
   "jsx-a11y/control-has-associated-label": "off",
-  "typescript/no-unsafe-argument": "off",
   "jsx-a11y/click-events-have-key-events": "off",
   "typescript/no-redundant-type-constituents": "off",
   "react/static-components": "off",
@@ -292,18 +287,8 @@ export default defineConfig({
       "rules": { "typescript/no-misused-promises": "off" }
     },
     {
-      // Registry source only: vitest/testing-library typings return `any` by design.
-      "files": ["registry/**/*.ts", "registry/**/*.tsx"],
-      "rules": {
-        "typescript/no-unsafe-assignment": "error",
-        "typescript/no-unsafe-member-access": "error",
-        "typescript/no-unsafe-call": "error",
-        "typescript/no-unsafe-return": "error",
-        "typescript/no-unsafe-argument": "error"
-      }
-    },
-    {
-      "files": ["registry/**/*.test.ts", "registry/**/*.test.tsx"],
+      // vitest and testing-library typings return `any` by design.
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-member-access": "off",

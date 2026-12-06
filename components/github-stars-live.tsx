@@ -15,11 +15,10 @@ export function GitHubStarsLive({ repo }: GitHubStarsLiveProps): ReactNode {
   useEffect(() => {
     let cancelled = false;
     fetch(`https://api.github.com/repos/${repo}`, { headers: { Accept: "application/vnd.github+json" } })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled && typeof data?.stargazers_count === "number") {
-          setStargazersCount(data.stargazers_count);
-        }
+        const count = typeof data === "object" && data !== null && "stargazers_count" in data ? data.stargazers_count : null;
+        if (!cancelled && typeof count === "number") setStargazersCount(count);
       })
       .catch(() => {});
     return () => {

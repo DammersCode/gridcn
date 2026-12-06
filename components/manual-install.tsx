@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "next/link";
 import { FileIcon, FolderIcon, FolderOpen } from "lucide-react";
 import { highlight } from "fumadocs-core/highlight";
@@ -123,7 +123,7 @@ export async function ManualInstall({ item, tree = false }: ManualInstallProps):
             themes: CODE_THEMES,
             defaultColor: false,
             components: {
-              pre: (props) => (
+              pre: (props: ComponentProps<"pre">) => (
                 <CodeBlock allowCopy={false} {...props}>
                   <Pre>{props.children}</Pre>
                 </CodeBlock>
