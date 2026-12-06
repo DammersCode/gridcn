@@ -39,6 +39,8 @@ Each group mounts one grid and runs its steps on it.
 
 Pick 100,000 and 1,000,000 rows to see how long an export or a new data array stops the page. One tree root holds a tenth of the rows, so 10,000 rows at 100,000.
 
+At 1,000,000 rows, the live feed steps can show a worst frame of a few hundred milliseconds. One test machine measured 250 to 370 ms in headless Chromium. Garbage collection causes most of it. Each tick copies the data array of 1,000,000 entries, so every tick leaves one array copy for the browser to collect. The grid builds its map of row ids over the first eight ticks of a feed, so no single tick builds the whole map.
+
 ### What the columns mean [#page-columns]
 
 The **Update** column shows the slowest update from the call or the input event to the second painted frame. For key and click steps, this is the delay a user feels. Its color follows INP (Interaction to Next Paint), the web vital for input delay: green up to 200 ms, red over 500 ms. The page sends the keys and clicks as script events. Browsers do not time script events, so the page times them itself.

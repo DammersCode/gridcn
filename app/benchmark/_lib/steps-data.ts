@@ -18,7 +18,8 @@ async function replaceThrice(ctx: StepCtx): Promise<void> {
 /** The ids of `count` view rows from `first` on. */
 function rowIdsFrom(ctx: StepCtx, first: number, count: number): string[] {
   const ids: string[] = [];
-  for (let index = first; index < first + count && index < ctx.driver.rowCount(); index++) {
+  const end = Math.min(first + count, ctx.driver.rowCount());
+  for (let index = first; index < end; index++) {
     const row = ctx.driver.rowAt(index);
     if (row) ids.push(row.id);
   }
@@ -36,8 +37,10 @@ async function rowOperations(ctx: StepCtx, count: number): Promise<void> {
   const { driver, measure } = ctx;
   const at = await middle(ctx);
   await measure(() => driver.insertRows?.(at, count));
-  await measure(() => driver.deleteRows?.(rowIdsFrom(ctx, at, count)));
-  await measure(() => driver.duplicateRows?.(rowIdsFrom(ctx, at, count)));
+  const inserted = rowIdsFrom(ctx, at, count);
+  await measure(() => driver.deleteRows?.(inserted));
+  const kept = rowIdsFrom(ctx, at, count);
+  await measure(() => driver.duplicateRows?.(kept));
   await afterwards(ctx);
 }
 
@@ -80,11 +83,15 @@ export const DATA_STEPS: readonly BenchmarkStep[] = [
   },
   {
     id: "data-row-operations",
-    name: "Insert, delete, and duplicate a row",
+    name: "Insert, delete, and duplicate rows",
     kind: "data",
     needs: ["insertRows", "deleteRows", "duplicateRows"],
-    // 1,000 rows at once spread 350 to 483 ms over five runs, over the 30 percent limit, so the step moves one row.
-    run: (ctx) => rowOperations(ctx, 1),
+    run: async (ctx) => {
+      ctx.phase("1 row");
+      await rowOperations(ctx, 1);
+      ctx.phase("1,000 rows");
+      await rowOperations(ctx, 1000);
+    },
   },
   {
     id: "data-check-all",

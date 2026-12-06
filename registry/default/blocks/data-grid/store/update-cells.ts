@@ -187,7 +187,7 @@ export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], op
   const skipValidation = options.skipValidation ?? false;
   if (!skipValidation && patchesNeedAsyncCheck(s, patches)) return writeAfterValidation(env, s, patches, options);
 
-  const rowIndex = env.ctx.rowIndexCache.resolve(s.data, s.getRowId);
+  const rowIndex = env.ctx.rowIndexCache.resolveIncremental(s.data, s.getRowId, patches.map((patch) => patch.rowId));
   const batch = computeCellPatchBatch(s, patches, rowIndex, skipValidation, options.source);
   const nextData = batch.nextData;
   const applied = nextData === null ? 0 : batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import { createRowIndexCache } from "./row-index";
+import { pairedMedian } from "../test/perf-budget.test-helper";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; score: number };
@@ -115,5 +116,33 @@ describe("1,000-row insert, delete, and duplicate", () => {
     const last = Math.min(...totals.slice(-3));
     // Idle runs measured 0.97 to 1.03.
     expect(last / first, `first reruns ${first.toFixed(2)} ms, last reruns ${last.toFixed(2)} ms`).toBeLessThan(1.3);
+  }, 60_000);
+});
+
+describe("the first stream tick on a cold row id map", () => {
+  it("costs well under one full id map build at 400k rows", () => {
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    try {
+      const store = mount(400_000);
+      const { dataWrite } = store.getState();
+      let seed = 0;
+      const tick = () => {
+        dataWrite.rowIndexCache.invalidate();
+        const patches = Array.from({ length: 500 }, () => ({ rowId: `r${(seed = (seed * 7919 + 104_729) % 400_000)}`, columnId: "score", value: seed % 100 }));
+        store.getState().actions.updateCells(patches, { source: "stream" });
+      };
+      const fullMap = () => {
+        const { data, getRowId } = store.getState();
+        createRowIndexCache().resolve(data, getRowId);
+      };
+      tick();
+      fullMap();
+      const ratio = pairedMedian(tick, fullMap, (tickMs, mapMs) => tickMs / mapMs, 7);
+      // Idle runs measured 0.35 to 0.37; a tick that builds the whole map measured 0.93.
+      expect(ratio, "cold tick / full id map").toBeLessThan(0.6);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 60_000);
 });
