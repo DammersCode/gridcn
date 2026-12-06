@@ -3,11 +3,7 @@
 import dynamic from "next/dynamic";
 import type { ComponentType, ReactNode } from "react";
 
-/**
- * Static import map for every `registry:example` item. dynamic() needs statically analyzable
- * paths, so each entry is spelled out. This module is a Client Component on purpose: Next code-splits
- * dynamic() only when a Client Component calls it, so each docs page loads only its own demos.
- */
+/** Static paths for dynamic(); a Client Component, so Next splits each docs page's demos into their own chunks. */
 const EXAMPLES = {
   "data-grid-minimal-demo": dynamic(() => import("@/registry/default/examples/data-grid-minimal-demo")),
   "data-grid-streaming-demo": dynamic(() => import("@/registry/default/examples/data-grid-streaming-demo")),
