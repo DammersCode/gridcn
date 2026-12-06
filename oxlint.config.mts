@@ -60,7 +60,6 @@ const pendingRules = {
   "react/display-name": "off",
   "jsx-a11y/anchor-is-valid": "off",
   "import/namespace": "off",
-  "prefer-object-has-own": "off",
   "no-new-wrappers": "off",
   "react-hooks/exhaustive-deps": "off",
 } as const;
