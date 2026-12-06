@@ -37,8 +37,8 @@ type TrackerEnv = {
   pendingByRow: Map<string, number>;
   latestWriteOfRow: Map<string, number>;
   failedRows: Set<string>;
-  // Refused cell value -> the value it replaced, so a second refusal on the same cell reverts past the first refused value.
-  refusedPrev: Map<string, Map<string, Map<unknown, unknown>>>;
+  // Row id -> column id -> the saved writes of the cell in write order; a refusal reverts a cell only when no newer write holds it.
+  cellWrites: Map<string, Map<string, CellWrite[]>>;
   liveWrites: Set<LiveWrite>;
   resolvingRows: Map<string, number>;
   // Row id -> refused "merge" changes in a row; a write of the user or an accepted save starts again.
@@ -49,6 +49,9 @@ type TrackerEnv = {
   pendingSaves: number;
   warnedCurrentRowId: boolean;
 };
+
+/** One saved write of a cell; an accepted write stays until every older write of the cell settles. */
+type CellWrite = { seq: number; value: unknown; prev: unknown; accepted: boolean };
 
 /** One acknowledged write: its change, the row ids it was tracked under, and its sequence number. */
 type WriteRun = { env: TrackerEnv; change: DataChange<unknown>; rowIds: string[]; write: LiveWrite; seq: number };
@@ -75,21 +78,62 @@ function decrementCount(counts: Map<string, number>, key: string): void {
   else counts.delete(key);
 }
 
-function chainRefusedPrev(env: TrackerEnv, ops: DataOp<unknown>[]): DataOp<unknown>[] {
-  return ops.map((op) => {
-    if (op.type !== "update" || !op.cells) return op;
-    const cells = op.cells.map((cell) => {
-      const byColumn = env.refusedPrev.get(op.rowId) ?? new Map<string, Map<unknown, unknown>>();
-      const chain = byColumn.get(cell.columnId) ?? new Map<unknown, unknown>();
-      const prev = chain.has(cell.prev) ? chain.get(cell.prev) : cell.prev;
-      chain.set(cell.value, prev);
-      byColumn.set(cell.columnId, chain);
-      env.refusedPrev.set(op.rowId, byColumn);
-      return { ...cell, prev };
+function trackCells(env: TrackerEnv, change: DataChange<unknown>, seq: number): void {
+  if (env.cellWrites.size > MAX_CHAINED_ROWS) env.cellWrites.clear();
+  for (const op of change.ops) {
+    if (op.type !== "update" || !op.cells) continue;
+    let byColumn = env.cellWrites.get(op.rowId);
+    if (!byColumn) env.cellWrites.set(op.rowId, (byColumn = new Map<string, CellWrite[]>()));
+    for (const cell of op.cells) {
+      const writes = byColumn.get(cell.columnId);
+      const write = { seq, value: cell.value, prev: cell.prev, accepted: false };
+      if (writes) writes.push(write);
+      else byColumn.set(cell.columnId, [write]);
+    }
+  }
+}
+
+/** Drops each refused cell that a newer write holds, and reverts the others to the value before their write; a value compare cannot tell a newer write of the same value. */
+function retargetRefusedCells(run: WriteRun, ops: DataOp<unknown>[]): DataOp<unknown>[] {
+  return ops.flatMap((op) => {
+    if (op.type !== "update" || !op.cells) return [op];
+    const byColumn = run.env.cellWrites.get(op.rowId);
+    const cells = op.cells.flatMap((cell) => {
+      const writes = byColumn?.get(cell.columnId) ?? [];
+      const index = writes.findIndex((write) => write.seq === run.seq);
+      if (index < 0) return [cell];
+      return index < writes.length - 1 ? [] : [{ ...cell, prev: at(writes, index).prev }];
     });
-    return { ...op, cells };
+    return cells.length > 0 ? [{ ...op, cells }] : [];
   });
 }
+
+/** Ends the cell writes of `run`: a refused write leaves its cell and hands its `prev` on, an accepted one stays until the cell is idle. */
+function settleCells(run: WriteRun, change: DataChange<unknown>, refused: ReadonlySet<string>): void {
+  const { env, seq } = run;
+  for (const op of change.ops) {
+    if (op.type !== "update" || !op.cells) continue;
+    const byColumn = env.cellWrites.get(op.rowId);
+    if (!byColumn) continue;
+    for (const { columnId } of op.cells) {
+      const writes = byColumn.get(columnId) ?? [];
+      const index = writes.findIndex((write) => write.seq === seq);
+      if (index < 0) continue;
+      const write = at(writes, index);
+      if (refused.has(cellKey(op.rowId, columnId))) {
+        writes.splice(index, 1);
+        const next = writes[index];
+        // the next write inherits the base only when it replaced this value, not a push in between
+        if (next && Object.is(next.prev, write.value)) next.prev = write.prev;
+      } else write.accepted = true;
+      if (writes.every((w) => w.accepted)) byColumn.delete(columnId);
+    }
+    if (byColumn.size === 0) env.cellWrites.delete(op.rowId);
+  }
+}
+
+const cellKey = (rowId: string, columnId: string) => `${rowId}\n${columnId}`;
+const cellKeysOf = (ops: readonly DataOp<unknown>[]) => new Set(ops.flatMap((op) => (op.type === "update" ? (op.cells ?? []).map((cell) => cellKey(op.rowId, cell.columnId)) : [])));
 
 /** The `current` row of a rejection when it can replace its row: its id matches, the change holds no insert of it, and no newer write is pending. */
 function usableCurrentRow(env: TrackerEnv, s: DataGridStoreState, entry: SaveRejection, index: number): boolean {
@@ -302,7 +346,6 @@ function revertRefused(run: WriteRun, s: DataGridStoreState, plan: { view: Refus
   const { view, reverting, ask } = plan;
   const outcome = { reverted: false, merged: new Set<string>() };
   try {
-    if (env.refusedPrev.size > MAX_CHAINED_ROWS) env.refusedPrev.clear();
     if (env.conflictRounds.size > MAX_CHAINED_ROWS) env.conflictRounds.clear();
     const currentRows = usableCurrentRows(env, s, run.seq, { aliased: view.aliased, deleteOps: view.deleteOps, rejected: reverting });
     for (const origin of ask.capped) currentRows.delete(liveId(run, origin));
@@ -310,7 +353,7 @@ function revertRefused(run: WriteRun, s: DataGridStoreState, plan: { view: Refus
     for (const op of mergeOps) outcome.merged.add(op.rowId);
     // A row with a usable `current` gets its content from it; only a move of it reverts in place.
     const plainOps = refusedOps(view.aliased, reverting).filter((op) => !(currentRows.has(op.rowId) && (op.type === "update" || op.type === "delete")));
-    const revert = buildRollback({ ops: chainRefusedPrev(env, plainOps), source: "rollback" }, s);
+    const revert = buildRollback({ ops: retargetRefusedCells(run, plainOps), source: "rollback" }, s);
     const ops = [...revert.ops, ...currentRowOps(env, s, currentRows, view.deleteOps)];
     const serverRowIds = [...currentRows.keys()];
     outcome.reverted = ops.length > 0;
@@ -334,7 +377,6 @@ function revertRefused(run: WriteRun, s: DataGridStoreState, plan: { view: Refus
 function closeRefusal(run: WriteRun, view: RefusalView, ask: ConflictAsk): void {
   const { env, seq } = run;
   for (const [origin, entry] of ask.asked) if (env.conflictAborts.get(liveId(run, origin)) === entry.controller) env.conflictAborts.delete(liveId(run, origin));
-  for (const rowId of view.refusedRows) if (!env.pendingByRow.has(rowId)) env.refusedPrev.delete(rowId);
   for (const { rowId } of view.rejected) {
     if (env.latestWriteOfRow.get(rowId) !== seq) continue;
     const oldest = env.failedRows.values().next();
@@ -376,6 +418,7 @@ function finishRefusal(run: WriteRun, refusal: Refusal): void {
   const reverting = kept.length === 0 ? view.rejected : view.rejected.filter((entry) => entry.keep !== true);
   markKeptCells(s, view.aliased, kept);
   const { reverted, merged } = revertRefused(run, s, { view, reverting, ask: refusal.ask });
+  settleCells(run, view.aliased, cellKeysOf(refusedOps(view.aliased, reverting)));
   closeRefusal(run, view, refusal.ask);
   const liveIds = new Set(run.rowIds.map((rowId) => liveId(run, rowId)));
   const refusedInChange = [...view.refusedRows].filter((rowId) => liveIds.has(rowId)).length;
@@ -406,10 +449,9 @@ function settleWrite(run: WriteRun, ack: SaveAck, error: unknown, failed: boolea
   env.pendingSaves -= 1;
   const rejectedAtSettle = readRejections(change, ack, error, failed, env.warnGateOnce);
   const refusedAtSettle = new Set(rejectedAtSettle.map((entry) => liveId(run, entry.rowId)));
-  // A chain only bridges writes that overlap in flight; an accepted write or an idle row ends it.
-  for (const rowId of ids) if (!refusedAtSettle.has(rowId) && !env.pendingByRow.has(rowId)) env.refusedPrev.delete(rowId);
   for (const rowId of ids) if (!refusedAtSettle.has(rowId)) env.conflictRounds.delete(rowId);
   if (rejectedAtSettle.length === 0) {
+    settleCells(run, refusalView(run, []).aliased, new Set());
     env.liveWrites.delete(run.write);
     publishSaveStatus(env);
     return;
@@ -452,6 +494,7 @@ function trackWrite(env: TrackerEnv, change: DataChange<unknown>, result: Promis
   const write: LiveWrite = { rowIds: new Set(rowIds), alias: new Map(), origin: new Map() };
   env.liveWrites.add(write);
   const seq = ++env.writeSeq;
+  trackCells(env, change, seq);
   for (const rowId of rowIds) {
     env.pendingByRow.set(rowId, (env.pendingByRow.get(rowId) ?? 0) + 1);
     env.latestWriteOfRow.set(rowId, seq);
@@ -473,10 +516,10 @@ function renameRow(env: TrackerEnv, oldId: string, newId: string): void {
     map.delete(oldId);
   }
   if (env.failedRows.delete(oldId)) env.failedRows.add(newId);
-  const chains = env.refusedPrev.get(oldId);
-  if (chains) {
-    env.refusedPrev.set(newId, chains);
-    env.refusedPrev.delete(oldId);
+  const writes = env.cellWrites.get(oldId);
+  if (writes) {
+    env.cellWrites.set(newId, writes);
+    env.cellWrites.delete(oldId);
   }
   retargetLiveWrites(env, oldId, newId);
 }
@@ -490,7 +533,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
     pendingByRow: new Map(),
     latestWriteOfRow: new Map(),
     failedRows: new Set(),
-    refusedPrev: new Map(),
+    cellWrites: new Map(),
     liveWrites: new Set(),
     resolvingRows: new Map(),
     conflictRounds: new Map(),

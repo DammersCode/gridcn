@@ -120,7 +120,7 @@ Let `onSave` return the promise of the requests, as in [Load the rows](#initial-
 onSaveRejected={() => alert("Could not save. The change was reverted.")}
 ```
 
-The revert is one more `onDataChange` call with `source: "rollback"`. `onSave` never receives that call, so a revert does not go back to the server. A cell reverts only while it still holds the refused value, so a newer edit of the same cell stays.
+The revert is one more `onDataChange` call with `source: "rollback"`. `onSave` never receives that call, so a revert does not go back to the server. A cell reverts only when no newer saved edit wrote it and it still holds the refused value. So a newer edit of the same cell stays, also when it wrote the same value.
 
 If one request of a batch fails and the others succeed, the whole batch reverts. To revert only the refused rows, see [Handle refused saves](/docs/save-server/handle-refused-saves).
 

@@ -209,6 +209,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      fast-check:
+        specifier: ^3.23.2
+        version: 3.23.2
       joi:
         specifier: ^18.2.9
         version: 18.2.9

@@ -13,7 +13,7 @@ export type ChipMeasures = {
 /** The count of chips shown for one set of texts (`key`) in a box of one size and font. */
 export type Fit = { key: string; count: number; size: string };
 
-const MAX_CACHED_WIDTHS = 2000;
+const MAX_CACHED_ENTRIES = 2000;
 // per font and text, so a new combination of known choices needs no measuring; `gap` and `+N` widths share the map
 const widths = new Map<string, number>();
 // the last measured box of each column: a mounting cell computes its count before it can read its own box
@@ -22,14 +22,16 @@ const columnBoxes = new Map<string, { available: number; size: string; font: str
 const chipKey = (font: string, text: string) => `chip\n${font}\n${text}`;
 const moreKey = (font: string, text: string) => `more\n${font}\n${text}`;
 
-function rememberWidth(key: string, width: number): void {
-  widths.delete(key);
-  widths.set(key, width);
+function remember<T>(cache: Map<string, T>, key: string, value: T): void {
+  cache.delete(key);
+  cache.set(key, value);
   // a Map iterates in insertion order, so the first key is the oldest
-  if (widths.size <= MAX_CACHED_WIDTHS) return;
-  const oldest = widths.keys().next();
-  if (!oldest.done) widths.delete(oldest.value);
+  if (cache.size <= MAX_CACHED_ENTRIES) return;
+  const oldest = cache.keys().next();
+  if (!oldest.done) cache.delete(oldest.value);
 }
+
+const rememberWidth = (key: string, width: number) => remember(widths, key, width);
 
 export type FitTexts = {
   /** The label of each chip the cell can show. */
@@ -67,7 +69,7 @@ export function rememberMeasures(columnId: string | undefined, element: Element,
     const label = texts.labels[i];
     if (label !== undefined && !measured.shortened?.has(i)) rememberWidth(chipKey(font, label), width);
   });
-  if (columnId !== undefined) columnBoxes.set(columnId, { available: measured.available, size: sizeOf(element), font });
+  if (columnId !== undefined) remember(columnBoxes, columnId, { available: measured.available, size: sizeOf(element), font });
 }
 
 /** The text style that sets the chip widths, as a second grid or a `cellClassName` can change it. A mounted cell reads it again only when its texts or its box size change. */

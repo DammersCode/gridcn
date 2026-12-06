@@ -105,7 +105,7 @@ export type UseDataGridHistoryResult<TData> = {
    * Reverts `change` (the object an `onDataChange` handler received) after its save failed: applies the
    * inverse with `source: "rollback"` and drops the entry from the stacks, so no dead undo step remains.
    * A cell reverts only while it still holds the change's value, so later edits survive. A change the
-   * user already undid is dropped without a write. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet or is read-only.
+   * user already undid is dropped without a write. A cell that a later recorded edit wrote keeps that edit, also when it wrote the same value. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet or is read-only.
    */
   rollback: (change: DataChange<TData>) => void;
   /**
@@ -238,11 +238,12 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const api = apiRef.current;
       if (!api) return warnNotMounted("rollback");
       if (api.store.getState().readOnly) return;
+      const part = history.rollbackPart(change);
       rolledBack.add(change);
       const undoSize = history.size;
       const found = history.discard(change);
       const alreadyUndone = found && history.size === undoSize;
-      if (!alreadyUndone) api.actions.commitChange(buildRollback(change, api.store.getState()));
+      if (!alreadyUndone) api.actions.commitChange({ ...buildRollback(part, api.store.getState()), reverts: change });
       forceUpdate((n) => n + 1);
     },
     [history, rolledBack, warnNotMounted],
