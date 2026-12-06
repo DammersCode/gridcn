@@ -1,4 +1,5 @@
 import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
+import { sourceRefusal } from "./write-refusal";
 import { warnFlagsForOps } from "./commit";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
@@ -7,7 +8,7 @@ import { forgetDeferredRows } from "./deferred-rows";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
 import type { DataChange } from "../types";
-import { HELD_GESTURE_SOURCES, rebuildRowOpView, rowsToValidate, UNVALIDATED_SOURCE, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { rebuildRowOpView, rowsToValidate, UNVALIDATED_SOURCE, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { CellErrorEntry, DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -30,8 +31,9 @@ function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChan
 export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
   const { get, set, ctx, followView, remapEditing, carryRows } = env;
   const s = get();
-  if (s.readOnly && change.source !== "stream" && change.source !== "rollback") return;
-  if (s.serverHeld && HELD_GESTURE_SOURCES.has(change.source)) {
+  const refusal = sourceRefusal(s, change.source);
+  if (refusal === "readOnly") return;
+  if (refusal === "server-held") {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
     return;
   }
