@@ -59,7 +59,10 @@ export function uniformGeometry(count: number, rowHeight: number): RowGeometry {
     ariaIndexOf: (viewRow) => viewRow + 1,
     // `row > 0` is false for NaN, so a NaN `y` gives row 0.
     indexAt: rowHeight > 0 ? (y) => {
-      const row = Math.floor(y / rowHeight);
+      let row = Math.floor(y / rowHeight);
+      // With a fractional rowHeight the division can round to the row beside the one whose px hold y.
+      if ((row + 1) * rowHeight <= y) row++;
+      else if (row * rowHeight > y) row--;
       return row > 0 ? Math.max(0, Math.min(count - 1, row)) : 0;
     } : () => 0,
   };
