@@ -205,8 +205,8 @@ const CASES = [
 /** Reorders the rows so the case's column is already sorted (or reversed) in the input. */
 function orderRows(rows, orderKind, column, direction) {
   if (!orderKind) return rows;
-  // copies are allocated in sorted order: data that arrives sorted sits contiguously, a reordered pointer list would walk memory at random
-  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => ({ ...rows[i] }));
+  // copies are allocated in sorted order: data that arrives sorted sits contiguously, (strings included) a reordered pointer list would walk memory at random
+  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => structuredClone(rows[i]));
   return orderKind === "sorted" ? sorted : sorted.reverse();
 }
 
@@ -278,8 +278,7 @@ function sameOrder(a, b) {
 
 const fmt = (x) => x.toFixed(1).padStart(8);
 const caseColumn = (testCase) => testCase.column ?? testCase.sorts[0]?.columnId ?? testCase.filters?.[0]?.columnId;
-// a date column holds ISO strings: its reads are memory-bound like text, so the same-run string scan is its reference
-const isTextColumn = (columnId) => ["text", "date", undefined].includes(columnDefs.find((column) => column.id === columnId)?.type);
+const isTextColumn = (columnId) => ["text", undefined].includes(columnDefs.find((column) => column.id === columnId)?.type);
 
 // The amended scalability rule's reference: a bare pass reading every row string of the case's column, same rows, same run.
 let scanSink = 0;

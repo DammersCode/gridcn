@@ -52,10 +52,10 @@ describe.skipIf(Reflect.get(window, "gc") === undefined)("scale bench", () => {
     const group: number[] = [];
     const expandAll: number[] = [];
     const scroll: number[] = [];
-    let gridBytesPerRow = 0;
+    const gridBytes: number[] = [];
     for (let run = 0; run < RUNS; run++) {
       const handles: DataGridApi<Row>[] = [];
-      const heapUnmounted = run === 0 ? await heapMb() : 0;
+      const heapUnmounted = await heapMb();
       const start = performance.now();
       const screen = await render(<DataGrid ref={(handle) => void (handle && handles.push(handle))} data={data} columns={columns} getRowId={(row) => row.id} className="h-150 w-300" />);
       mount.push(performance.now() - start);
@@ -64,7 +64,7 @@ describe.skipIf(Reflect.get(window, "gc") === undefined)("scale bench", () => {
       if (!handle) throw new Error("no api handle");
 
       await act(async () => handle.actions.setSorts([{ columnId: "name", direction: "desc" }]));
-      if (run === 0) gridBytesPerRow = (((await heapMb()) - heapUnmounted) * 1048576) / count;
+      gridBytes.push((((await heapMb()) - heapUnmounted) * 1048576) / count);
 
       const grid = document.querySelector<HTMLElement>('[role="grid"]');
       if (!grid) throw new Error("no grid");
@@ -93,7 +93,7 @@ describe.skipIf(Reflect.get(window, "gc") === undefined)("scale bench", () => {
       expect(document.querySelectorAll('[role="row"]:not([data-grid-group-row]) [role="gridcell"]').length).toBeGreaterThan(0);
       await screen.unmount();
     }
-    const result = { rows: count, runs: RUNS, mountMs: median(mount), groupBuildMs: median(group), expandAllMs: median(expandAll), scrollBurstMs: median(scroll), scrollSteps: SCROLL_FRAMES, gridBytesPerRow: Math.round(gridBytesPerRow), dataRows: data.length };
+    const result = { rows: count, runs: RUNS, mountMs: median(mount), groupBuildMs: median(group), expandAllMs: median(expandAll), scrollBurstMs: median(scroll), scrollSteps: SCROLL_FRAMES, gridBytesPerRow: Math.round(median(gridBytes.slice(1))), dataRows: data.length };
     await commands.writeFile(`.crew/scale-bench-${count}.json`, JSON.stringify(result));
     expect(result.mountMs).toBeGreaterThan(0);
   });
