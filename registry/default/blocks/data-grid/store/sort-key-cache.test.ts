@@ -91,15 +91,15 @@ describe("kept sort keys", () => {
 
   it(`hold at most ${MAX_SORT_KEY_COLUMNS} columns, none in server sort mode, and none after unmount`, () => {
     const { store, internal } = mount(rowsOf(COUNT));
-    const scope = store.getState().dataWrite;
+    const { dataWrite: scope, data } = store.getState();
     for (const columnId of ["n", "t", "a", "b", "c", "d"]) store.getState().actions.setSorts([{ columnId, direction: "asc" }]);
-    expect(sortKeyColumnCount(scope)).toBe(MAX_SORT_KEY_COLUMNS);
+    expect(sortKeyColumnCount(scope, data)).toBe(MAX_SORT_KEY_COLUMNS);
     internal._disposeWrites();
-    expect(sortKeyColumnCount(scope)).toBe(0);
+    expect(sortKeyColumnCount(scope, data)).toBe(0);
 
     const server = mount(rowsOf(COUNT), { sortMode: "server" }).store;
     server.getState().actions.setSorts([{ columnId: "t", direction: "asc" }]);
-    expect(sortKeyColumnCount(server.getState().dataWrite)).toBe(0);
+    expect(sortKeyColumnCount(server.getState().dataWrite, server.getState().data)).toBe(0);
   });
 
   it("make a direction change of 100k distinct texts at least 3x faster than the first sort of the same run", () => {

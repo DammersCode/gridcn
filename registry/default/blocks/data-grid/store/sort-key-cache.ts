@@ -7,9 +7,10 @@ import type { AnyColumnDef } from "./types";
 export const MAX_SORT_KEY_COLUMNS = 4;
 
 type Entry = { keys: SortKeys; collator: Intl.Collator };
-type Slot = { data: readonly unknown[]; cellTypes: Record<string, CellType> | undefined; byColumn: Map<AnyColumnDef, Entry> };
+type Slot = { cellTypes: Record<string, CellType> | undefined; byColumn: Map<AnyColumnDef, Entry> };
 
-const slots = new WeakMap<object, Slot>();
+// keyed weakly on the data array, so the keys of replaced rows go with them
+const slots = new WeakMap<object, WeakMap<readonly unknown[], Slot>>();
 
 /** The sort keys `scope` keeps per column while `data`, `cellTypes`, the column and the sort locale in scope stay the same. */
 export function sortKeyCacheOf(
@@ -19,8 +20,8 @@ export function sortKeyCacheOf(
   columnOf: (columnId: string) => AnyColumnDef | undefined,
 ): SortKeyCache {
   const slotNow = (): Slot | undefined => {
-    const slot = slots.get(scope);
-    return slot && slot.data === data && slot.cellTypes === cellTypes ? slot : undefined;
+    const slot = slots.get(scope)?.get(data);
+    return slot && slot.cellTypes === cellTypes ? slot : undefined;
   };
   return {
     get(columnId) {
@@ -32,7 +33,11 @@ export function sortKeyCacheOf(
       const column = columnOf(columnId);
       if (!column) return;
       let slot = slotNow();
-      if (!slot) slots.set(scope, (slot = { data, cellTypes, byColumn: new Map() }));
+      if (!slot) {
+        let byData = slots.get(scope);
+        if (!byData) slots.set(scope, (byData = new WeakMap()));
+        byData.set(data, (slot = { cellTypes, byColumn: new Map() }));
+      }
       slot.byColumn.delete(column);
       const oldest = slot.byColumn.size >= MAX_SORT_KEY_COLUMNS ? slot.byColumn.keys().next() : undefined;
       if (oldest && !oldest.done) slot.byColumn.delete(oldest.value);
@@ -46,7 +51,7 @@ export function releaseSortKeys(scope: object): void {
   slots.delete(scope);
 }
 
-/** How many columns of `scope` hold sort keys now; for tests. */
-export function sortKeyColumnCount(scope: object): number {
-  return slots.get(scope)?.byColumn.size ?? 0;
+/** How many columns of `scope` hold sort keys for `data` now; for tests. */
+export function sortKeyColumnCount(scope: object, data: readonly unknown[]): number {
+  return slots.get(scope)?.get(data)?.byColumn.size ?? 0;
 }
