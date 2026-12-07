@@ -11,6 +11,8 @@ const SCROLL_BURST_TICKS = 60;
 const MOUNT_CYCLES = Number(process.env.GRIDCN_MOUNT_CYCLES ?? 5);
 // GRIDCN_SESSION_MS > 0 adds a scroll-burst session of that length after the cycles, sampling every minute
 const SESSION_MS = Number(process.env.GRIDCN_SESSION_MS ?? 0);
+// GRIDCN_WARMUP_CYCLES mount cycles run first and are discarded: the leak delta is measured from after them (JIT code settles)
+const WARMUP_CYCLES = Number(process.env.GRIDCN_WARMUP_CYCLES ?? 0);
 
 /** Forces GC (requires --expose-gc-equivalent via CDP; Chromium's HeapProfiler.collectGarbage does this without any launch flag). */
 async function collectGarbage(client) {
@@ -100,22 +102,31 @@ async function profileRowCount(browser, rowCount) {
 
   await scrollBurst(page, SCROLL_BURST_TICKS);
   await collectGarbage(client);
-  const afterScrollBurst = await takeHeapSnapshotBytes(client);
+  let afterScrollBurst = await takeHeapSnapshotBytes(client);
 
   // 5 mount/unmount cycles (leak check): toggle row count away and back, forcing DevGrid's
   // key={rowCount} to unmount/remount the whole grid tree each time.
   const otherRowCount = ROW_COUNTS.find((n) => n !== rowCount) ?? rowCount;
-  for (let i = 0; i < MOUNT_CYCLES; i++) {
+  const cycle = async () => {
     await selectRowCount(page, otherRowCount);
     await selectRowCount(page, rowCount);
+  };
+  for (let i = 0; i < WARMUP_CYCLES; i++) await cycle();
+  if (WARMUP_CYCLES > 0) {
+    await collectGarbage(client);
+    afterScrollBurst = await takeHeapSnapshotBytes(client);
   }
+  for (let i = 0; i < MOUNT_CYCLES; i++) await cycle();
   await collectGarbage(client);
   const afterMountCycles = await takeHeapSnapshotBytes(client);
 
   const session = [];
   for (let elapsed = 0; elapsed < SESSION_MS; elapsed += 60_000) {
     const until = Date.now() + 60_000;
-    while (Date.now() < until) await scrollBurst(page, SCROLL_BURST_TICKS);
+    while (Date.now() < until) {
+      await scrollBurst(page, SCROLL_BURST_TICKS);
+      await page.locator('[role="columnheader"]').first().click(); // cycles sort asc, desc, none
+    }
     await collectGarbage(client);
     session.push(await takeHeapSnapshotBytes(client));
   }
@@ -136,8 +147,9 @@ async function main() {
       console.log(`  after mount:          ${fmtMB(result.afterMount.totalBytes)} (${result.afterMount.nodeCount.toLocaleString()} nodes)`);
       console.log(`  after scroll burst:   ${fmtMB(result.afterScrollBurst.totalBytes)} (${result.afterScrollBurst.nodeCount.toLocaleString()} nodes)`);
       console.log(`  after ${MOUNT_CYCLES} mount cycles: ${fmtMB(result.afterMountCycles.totalBytes)} (${result.afterMountCycles.nodeCount.toLocaleString()} nodes)`);
-      const leakDeltaBytes = result.afterMountCycles.totalBytes - result.afterMount.totalBytes;
-      const leakDeltaPct = (leakDeltaBytes / result.afterMount.totalBytes) * 100;
+      const baseline = WARMUP_CYCLES > 0 ? result.afterScrollBurst : result.afterMount;
+      const leakDeltaBytes = result.afterMountCycles.totalBytes - baseline.totalBytes;
+      const leakDeltaPct = (leakDeltaBytes / baseline.totalBytes) * 100;
       console.log(`  detached nodes:       mount ${result.afterMount.detachedNodes}, after cycles ${result.afterMountCycles.detachedNodes}`);
       result.session.forEach((sample, minute) => console.log(`  session minute ${minute + 1}:     ${fmtMB(sample.totalBytes)}, detached ${sample.detachedNodes}`));
       console.log(`  mount-cycle delta:    ${leakDeltaBytes >= 0 ? "+" : ""}${fmtMB(leakDeltaBytes)} (${leakDeltaPct.toFixed(1)}%)`);
