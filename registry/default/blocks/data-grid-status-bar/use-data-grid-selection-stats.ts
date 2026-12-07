@@ -38,7 +38,13 @@ export function useDataGridSelectionStats(): SelectionStats {
   const timerRef = useRef<number | undefined>(undefined);
   const scopeRef = useRef<readonly unknown[]>([]);
 
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    },
+    [],
+  );
 
 
   useEffect(() => {

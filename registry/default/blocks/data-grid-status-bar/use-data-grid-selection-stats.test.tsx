@@ -1,6 +1,6 @@
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
+import { Activity, type ReactNode } from "react";
 import type { AnyCellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   DataGridProvider,
@@ -110,6 +110,59 @@ describe("useDataGridSelectionStats", () => {
       result.current.actions.extendToAt({ row: 1, col: 1 });
     });
     expect(result.current.stats).toBe(before);
+  });
+
+  it("settles a large selection after an Activity hides and shows the hook", () => {
+    // 100x100 of ones: 10,000 cells > IMMEDIATE_SELECTION_CELL_LIMIT, below the cap
+    type WideRow = { id: string } & { [key: string]: number | string };
+    const wideColumns: readonly ColumnDef<WideRow, unknown>[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `c${i}`,
+      header: `C${i}`,
+      accessorKey: `c${i}`,
+      type: "number",
+    }));
+    const wideRows: WideRow[] = Array.from({ length: 100 }, (_, i) => {
+      const row: WideRow = { id: `w${i}` };
+      for (let c = 0; c < 100; c++) row[`c${c}`] = 1;
+      return row;
+    });
+
+    function WideProvider({ children }: { children: ReactNode }) {
+      return (
+        <DataGridProvider data={wideRows} columns={wideColumns} getRowId={(r) => r.id}>
+          {children}
+        </DataGridProvider>
+      );
+    }
+    
+
+
+    let probe: ReturnType<typeof useProbe> | null = null;
+    function Probe() {
+      probe = useProbe();
+      return null;
+    }
+    function App({ mode }: { mode: "visible" | "hidden" }) {
+      return (
+        <WideProvider>
+          <Activity mode={mode}>
+            <Probe />
+          </Activity>
+        </WideProvider>
+      );
+    }
+    const view = render(<App mode="visible" />);
+    vi.useFakeTimers();
+    act(() => {
+      probe!.actions.selectCellAt({ row: 0, col: 0 });
+      probe!.actions.extendToAt({ row: 99, col: 99 });
+    });
+    view.rerender(<App mode="hidden" />);
+    view.rerender(<App mode="visible" />);
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
+    expect(probe!.stats.cells).toBe(10_000);
   });
 
   it("settles a large selection while a live feed writes faster than the settle time", () => {
