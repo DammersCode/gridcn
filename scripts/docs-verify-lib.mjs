@@ -1,5 +1,5 @@
 // Shared helpers for the docs validators (verify-docs-*.mjs and docs-verify.mjs).
-import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -132,10 +132,6 @@ export function capped(list, cap = FAILURE_CAP) {
 }
 
 export const lineOf = (text, index) => text.slice(0, index).split("\n").length;
-
-export function isDir(path) {
-  return existsSync(path) && statSync(path).isDirectory();
-}
 
 /** Repo-relative forward-slash path of a --files entry; an entry that is not a docs page throws. */
 export function normalizeFile(file, base) {

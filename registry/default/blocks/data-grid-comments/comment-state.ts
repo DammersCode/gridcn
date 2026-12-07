@@ -244,15 +244,6 @@ export function withAlias(st: CommentsState, rec: CellComment): CellComment {
   return rowId === rec.rowId ? rec : Object.freeze({ ...rec, rowId });
 }
 
-export function changeAlias(st: CommentsState, change: CommentChange): CommentChange {
-  if (change.kind === "upsert") {
-    const comment = withAlias(st, change.comment);
-    return comment === change.comment ? change : Object.freeze({ ...change, comment });
-  }
-  return deleteAlias(st, change);
-}
-
-/** {@link changeAlias} for a delete, which keeps the delete type. */
 export function deleteAlias(st: CommentsState, change: Extract<CommentChange, { kind: "delete" }>): Extract<CommentChange, { kind: "delete" }> {
   const rowId = resolveAlias(st, change.rowId);
   return rowId === change.rowId ? change : Object.freeze({ ...change, rowId });
