@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the sort of a `number` column that holds `-Infinity` or `Infinity`: such a pair fell back to text order, so `-Infinity` sorted after `-5`. The built-in number `compare` now returns the sign of the difference, and numbers past 1e300 take the fast keyed sort.
 - Fixed a `renderMarker`, `renderMarkerHeader` or `renderGroupLabel` passed after mount: it drew nothing until the next state change, for example the playground's Custom marker switch.
 - Fixed the top and bottom scroll shadows painting over the 1px border of the header and the pinned row bands. The edge shadows now sit under the header and the bands.
 - Made the column header dropdown as wide as its longest item, so no label wraps and the menu is about half as tall. The default labels of the two move items are now **Move start** and **Move end**; set `labels.contextMenu.moveTowardStart` and `moveTowardEnd` to keep the old text.

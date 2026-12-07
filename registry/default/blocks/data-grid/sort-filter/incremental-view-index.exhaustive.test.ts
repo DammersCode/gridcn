@@ -93,8 +93,16 @@ describe("a number column that holds an infinite value", () => {
     expect(viewOf([1e308, 0, -1e308, 5, -5])).toEqual([-1e308, -5, 0, 5, 1e308]);
   });
 
-  // The pair falls back to text order, where "-Infinity" sorts after "-5". Known gap, see NUMBER_LIMIT in keyed-sort.ts.
-  it.fails("orders -Infinity before every finite number", () => {
+  it("orders -Infinity before every finite number", () => {
     expect(viewOf([-5, Number.NEGATIVE_INFINITY, 0])).toEqual([Number.NEGATIVE_INFINITY, -5, 0]);
+  });
+
+  it.each(["asc", "desc"] as const)("orders both infinities by value %s, on the comparator path and on the keyed path past 256 rows", (direction) => {
+    const sortedView = (values: readonly number[]) => computeViewIndex(values.map((value) => ({ value })), columns, [{ columnId: "number", direction }], [], undefined, types).map((row) => values[row]);
+    const byValue = (values: readonly number[]) => [...values].sort((x, y) => (direction === "asc" ? x - y : y - x) || 0);
+    const few = [3, Number.POSITIVE_INFINITY, -5, Number.NEGATIVE_INFINITY, 1e308, 0];
+    expect(sortedView(few)).toEqual(byValue(few));
+    const many = Array.from({ length: 300 }, (_, i) => (i % 7 === 0 ? Number.NEGATIVE_INFINITY : i % 11 === 0 ? Number.POSITIVE_INFINITY : (i * 37) % 101 - 50));
+    expect(sortedView(many)).toEqual(byValue(many));
   });
 });

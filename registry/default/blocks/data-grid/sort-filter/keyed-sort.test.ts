@@ -159,7 +159,11 @@ describe("keyed sort coverage", () => {
   });
 
   it("declines a column the plain comparator treats as unordered or custom", () => {
-    for (const columnId of ["wide", "dirty", "mixed", "custom"]) expect(keyed(columnId), columnId).toBe(false);
+    for (const columnId of ["dirty", "mixed", "custom"]) expect(keyed(columnId), columnId).toBe(false);
+  });
+
+  it("keys a column of numbers past 1e300, which the comparator orders by sign", () => {
+    expect(keyed("wide")).toBe(true);
   });
 
   it("declines when any sort key is declined", () => {

@@ -8,7 +8,8 @@ export function compareNumbers(a: number | null, b: number | null): number {
   if (a == null) return -1;
   if (b == null) return 1;
   try {
-    return a - b;
+    // the sign, not the difference: -5 - -Infinity is Infinity, which the sort reads as unordered
+    return Math.sign(a - b);
   } catch {
     return NaN;
   }

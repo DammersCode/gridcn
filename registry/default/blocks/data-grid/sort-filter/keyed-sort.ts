@@ -29,8 +29,6 @@ export type SortKeyReader =
 export const isSortNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
-/** Beyond this magnitude two finite numbers can differ by Infinity, which the comparator treats as unordered. */
-const NUMBER_LIMIT = 1e300;
 
 /** One column's sort keys by position. `emptyKey` is the key of an empty cell in a column without `hi`. */
 export type SortKeys = { lo: Uint32Array; hi: Uint32Array | null; bytes: number; emptyKey: number };
@@ -65,7 +63,7 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
       hi[position] = descending ? 0 : 0xffffffff;
       continue;
     }
-    if (typeof value !== "number" || value > NUMBER_LIMIT || value < -NUMBER_LIMIT || value !== value) return null;
+    if (typeof value !== "number" || value !== value) return null;
     float[0] = value === 0 ? 0 : value;
     let high = bits[1] ?? 0;
     let low = bits[0] ?? 0;
