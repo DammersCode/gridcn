@@ -133,6 +133,11 @@ describe("exceedsBrowserCap", () => {
 });
 
 describe("readers outside the rows", () => {
+  it("resolves the top edge of a row to that row under a fractional rowHeight", () => {
+    const geometry = uniformGeometry(100, 24.3);
+    expect(geometry.indexAt(geometry.offsetOf(61))).toBe(61);
+  });
+
   it("gives row 0 for a NaN y and for a zero rowHeight", () => {
     expect(uniformGeometry(10, ROW_HEIGHT).indexAt(Number.NaN)).toBe(0);
     expect(uniformGeometry(10, 0).indexAt(500)).toBe(0);
