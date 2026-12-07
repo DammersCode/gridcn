@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { rowTracksOf, splitRectAtDetails } from "./overlay-runs";
 import { openDetailCount, uniformGeometry, variableGeometry, type RowGeometry } from "./row-geometry";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 type Row = { height: number | undefined; detail: number };
 

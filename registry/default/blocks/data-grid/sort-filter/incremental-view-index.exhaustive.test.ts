@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { cellTypes } from "../cell-types/cell-types";
 import { computeViewIndex } from "../store/compute";
 import { textAccessorFor } from "../store/text-accessor";
@@ -6,6 +6,9 @@ import type { AnyColumnDef } from "../store/types";
 import type { CellType, FilterNode, SortSpec } from "../types";
 import { buildViewIndex } from "./build-view-index";
 import { updateViewIndex } from "./incremental-view-index";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const types = cellTypes as unknown as Record<string, CellType>;
 const columns: AnyColumnDef[] = [

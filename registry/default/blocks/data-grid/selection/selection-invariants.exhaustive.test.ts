@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { CompactSelection, compactSelectionFromRuns, type CompactSelectionSlice } from "./compact-selection";
 import { extendSelection, type ExtendDirection } from "./extend-selection";
 import { offsetSelectionForRows } from "./offset-selection-for-rows";
 import { remapSelectionRows } from "./remap-selection-rows";
 import { colRangesContain, selectedColRangesForRow } from "./selected-col-ranges-for-row";
 import type { GridRect, GridSelection } from "../types";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const UNIVERSE = 6;
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);

@@ -1,11 +1,14 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import type { FilterNode, FilterSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_SPEC_SORTS } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { parseFilterState, serializeFilterState } from "./filter-param";
 import { parseGroupBy, serializeGroupBy } from "./group-param";
 import { MAX_URL_PAGE, parsePage, serializePage } from "./page-param";
 import { parseSortState, serializeSortState } from "./sort-param";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const RUNS = { seed: 20261207, numRuns: 300 };
 

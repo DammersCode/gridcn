@@ -1,10 +1,13 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { cellTypes as builtinCellTypes } from "../cell-types/cell-types";
 import { createDataGridStore } from "../store/create-store";
 import type { InternalSyncProps } from "../store/types";
 import type { DataChange } from "../types";
 import { applyChange, invertChange } from "./history";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 type Row = { id: string; name: string | null | undefined; qty: number | null | undefined };
 

@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { createRowIndexCache } from "./row-index";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const IDS = ["a", "b", "c"];
 const OPS = ["resolve", "incremental", "one", "many", "invalidate", "rebase", "replace"] as const;

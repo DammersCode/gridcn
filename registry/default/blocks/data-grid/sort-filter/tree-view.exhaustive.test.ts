@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { buildTreeIndex } from "../store/tree-index";
 import { buildTreeSiblings, flattenTree } from "./build-tree-view";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const ROWS = 4;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);

@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { baseVirtual, createScrollScaler, type ScrollExtent } from "./scroll-extent";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const element = { scrollTop: 0, addEventListener: () => {}, removeEventListener: () => {} } as unknown as HTMLElement;
 const REAL_MAX = 300;

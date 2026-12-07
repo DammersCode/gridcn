@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { clampColumnWidth, distributeFlexWidths, MIN_COLUMN_WIDTH } from "./resolve-column-width";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 function tuples<T>(items: readonly T[], length: number): T[][] {
   return length === 0 ? [[]] : tuples(items, length - 1).flatMap((head) => items.map((item) => [...head, item]));

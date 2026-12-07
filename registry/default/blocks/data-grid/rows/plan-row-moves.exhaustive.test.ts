@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { planBlockMove, planShiftMove, type RowMovePlan } from "./plan-row-moves";
+
+// enumerating every case takes seconds under coverage in a full run
+vi.setConfig({ testTimeout: 60_000 });
 
 const MAX_ROWS = 7;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
