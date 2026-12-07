@@ -3,6 +3,10 @@ import type { CellAccessor } from "./build-view-index";
 import { presortForCollator } from "./collator-presort";
 import { sortCollator } from "./sort-collator";
 import { at } from "../lib/typed";
+import { createWarnOnce } from "../is-dev";
+
+declare const process: { env: { NODE_ENV?: string | undefined } };
+const warnStaleOnce = createWarnOnce();
 
 /** Below this many rows the comparator-chain sort wins on setup cost, so the keyed sort stays out. */
 export const KEYED_SORT_MIN_ROWS = 256;
@@ -275,12 +279,29 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
   if (!cache) return buildKeys(indices, accessor, sort.columnId, descending);
   const everyRow = isEveryRow(indices, rowCount);
   let ascending = cache.get(sort.columnId);
+  const kept = ascending !== undefined;
   if (!ascending && everyRow) {
     ascending = buildKeys(indices, accessor, sort.columnId, false) ?? undefined;
     if (ascending) cache.set(sort.columnId, ascending);
   }
   if (!ascending || ascending.lo.length !== rowCount) return buildKeys(indices, accessor, sort.columnId, descending);
+  if (kept && process.env.NODE_ENV !== "production") warnIfStale(ascending, accessor, sort.columnId, rowCount);
   return everyRow && !descending ? ascending : keysOfRows(ascending, indices, descending);
+}
+
+/** Dev only: rebuilds kept keys and warns once per column when a row changed in place; the order stays as in production. */
+function warnIfStale(kept: Keys, accessor: CellAccessor, columnId: string, rowCount: number): void {
+  const fresh = buildKeys(Array.from({ length: rowCount }, (_, row) => row), accessor, columnId, false);
+  if (fresh && sameKeys(fresh, kept)) return;
+  warnStaleOnce(columnId, `[data-grid] Rows of column "${columnId}" changed without a new \`data\` array, so the sort uses their old values. Change rows with updateCells, updateRows or commitChange, or pass a new data array (https://gridcn.vercel.app/docs/events-state/data-change-events#read-only-rows).`);
+}
+
+function sameKeys(a: Keys, b: Keys): boolean {
+  if (a.lo.length !== b.lo.length || a.emptyKey !== b.emptyKey || (a.hi === null) !== (b.hi === null)) return false;
+  for (let i = 0; i < a.lo.length; i++) {
+    if (a.lo[i] !== b.lo[i] || a.hi?.[i] !== b.hi?.[i]) return false;
+  }
+  return true;
 }
 
 function buildKeys(indices: readonly number[], accessor: CellAccessor, columnId: string, descending: boolean): Keys | null {

@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import { MAX_SORT_KEY_COLUMNS, sortKeyColumnCount } from "./sort-key-cache";
 import type { InternalSyncProps } from "./types";
 import type { SortSpec } from "../types";
 import { bestMs } from "../test/perf-budget.test-helper";
+
+afterEach(() => vi.unstubAllEnvs());
 
 type Row = { id: string; n: number | null; t: string | null; u: unknown; a: number; b: number; c: number; d: number };
 const columns = [
@@ -103,6 +105,7 @@ describe("kept sort keys", () => {
   });
 
   it("make a direction change of 100k distinct texts at least 3x faster than the first sort of the same run", () => {
+    vi.stubEnv("NODE_ENV", "production"); // the dev check rebuilds kept keys on purpose
     const data = rowsOf(100_000).map((row, i) => ({ ...row, t: `item-${(i * 7919) % 100_003}` }));
     const dirs = ["asc", "desc"] as const;
     const first = bestMs(() => mount(data.slice()).store.getState().actions.setSorts([{ columnId: "t", direction: "asc" }]), 3);
@@ -111,5 +114,47 @@ describe("kept sort keys", () => {
     let turn = 0;
     const change = bestMs(() => store.getState().actions.setSorts([{ columnId: "t", direction: dirs[++turn % 2] ?? "asc" }]), 5);
     expect(first / change).toBeGreaterThan(3);
+  });
+});
+
+describe("kept sort keys in development", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const inPlace = (columnId: "n" | "t", env?: string) => {
+    if (env) vi.stubEnv("NODE_ENV", env);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { store } = mount(rowsOf(COUNT));
+    const { actions } = store.getState();
+    actions.setSorts([{ columnId, direction: "asc" }]);
+    const row = store.getState().data[3] as Record<string, unknown>;
+    row[columnId] = columnId === "n" ? -1_000 : "!";
+    actions.setSorts([{ columnId, direction: "desc" }]);
+    actions.setSorts([{ columnId, direction: "asc" }]);
+    return { warn, view: [...store.getState().viewIndex] };
+  };
+
+  it.each(["n", "t"] as const)("warn once when a row of column %s changes in place, and keep the production order", (columnId) => {
+    const dev = inPlace(columnId);
+    const stale = dev.warn.mock.calls.filter(([text]) => String(text).includes(`Rows of column "${columnId}" changed without a new`));
+    expect(stale).toHaveLength(1);
+    vi.restoreAllMocks();
+    expect(dev.view).toEqual(inPlace(columnId, "production").view);
+  });
+
+  it("stay silent in production", () => {
+    const { warn } = inPlace("t", "production");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("stay silent for writes through the grid and for a new data array", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { store } = mount(rowsOf(COUNT));
+    const { actions } = store.getState();
+    actions.setSorts([{ columnId: "n", direction: "asc" }]);
+    actions.updateCells([{ rowId: "r3", columnId: "n", value: -1_000 }], { source: "edit" });
+    actions.setSorts([{ columnId: "n", direction: "desc" }]);
+    actions.setSorts([{ columnId: "t", direction: "asc" }]);
+    actions.setSorts([{ columnId: "t", direction: "desc" }]);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("changed without a new"))).toEqual([]);
   });
 });

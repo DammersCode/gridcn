@@ -56,7 +56,7 @@ With `defaultData`, the grid has already applied the change and the callback onl
 
 The rows that the grid gives you are read-only. This covers `next` and the `DataChange` operations of `onDataChange`, and the `data` of `useDataGridSelector`. It also covers the `row` of every callback and context, such as `accessorFn`, `getRowId`, and `renderCell`. Their type is `ReadonlyRow<TData>`, so TypeScript refuses a write to a field of such a row. A callback that you type with your own row type still compiles.
 
-Never change a row object or the `data` array in place. The grid keeps the sort keys of each `data` array and uses them again while the array stays the same. A field that you change in place keeps its old sort position, and `reconcileView()` does not read it again. Change values in one of these two ways:
+Never change a row object or the `data` array in place. The grid keeps the sort keys of each `data` array and uses them again while the array stays the same. In development, it checks them on each reuse and warns once per column when a row changed in place. A field that you change in place keeps its old sort position, and `reconcileView()` does not read it again. Change values in one of these two ways:
 
 - Call a write action, such as `updateCells`, `updateRows`, or `commitChange`. The grid writes a new array, records the change for undo, and calls `onDataChange`.
 - Pass a new `data` array with a new object for each changed row.
