@@ -139,10 +139,7 @@ function run(store: Store, step: Step): void {
 // the view columns each patch column can move: score reads qty and tier, setQty writes qty
 const MOVES: Record<string, readonly string[]> = { name: ["name"], qty: ["qty", "score"], tier: ["tier", "score"], setQty: ["setQty", "qty", "score"] };
 
-/**
- * Reorder "never" asserts the batch moves no row, so replay only honest uses of it. A "defer" batch that
- * moves a view column only through a field takes "immediate", around the stale-view bug the repro below pins.
- */
+// "never" is replayed only when honest; a defer write that moves a view column only through a field goes immediate, around the bug pinned below
 function honest(store: Store, step: Step): Step {
   if (step.kind !== "update" || step.reorder === "immediate") return step;
   const { sortState, filterState, searchText } = store.getState();
@@ -198,14 +195,17 @@ describe("a deferred write that moves a sort column only through a field it read
     { id: "score", header: "Score", accessorFn: (row: Row) => (row.qty ?? 0) * 2, type: "number" },
     columns[4],
   ];
-  function sortedAfterWrite(sortColumn: string, patchColumn: string, reorder: "defer" | "frame") {
+  function sortedAfterWrite(sortColumn: string, patchColumn: string, reorder: "defer" | "frame" | "immediate") {
     const store = createDataGridStore({ defaultData: [{ id: "a", qty: 1 }, { id: "b", qty: 2 }, { id: "c", qty: 3 }], columns: derived, getRowId: (row: Row) => row.id, cellTypes: builtinCellTypes } as unknown as InternalSyncProps);
     store.getState().actions.setSorts([{ columnId: sortColumn, direction: "asc" }]);
     store.getState().actions.updateCells([{ rowId: "a", columnId: patchColumn, value: 9 }], { source: "stream", reorder });
     store.getState().actions.reconcileView();
     return viewIds(store).join("");
   }
-  // known bug: resolveReorder downgrades these batches to "never" by column id, so reconcileView finds no stale view; "immediate" re-places them
+  it("re-places the row at once with reorder immediate", () => {
+    for (const [sortColumn, patchColumn] of [["score", "qty"], ["qty", "setQty"], ["score", "setQty"]] as const) expect(sortedAfterWrite(sortColumn, patchColumn, "immediate")).toBe("bca");
+  });
+  // known bug: resolveReorder downgrades these batches to "never" by column id, so viewStale stays false and reconcileView does nothing
   for (const [sortColumn, patchColumn] of [["score", "qty"], ["qty", "setQty"], ["score", "setQty"]] as const) {
     for (const reorder of ["defer", "frame"] as const) {
       it.fails(`re-places the row on reconcileView: sort ${sortColumn}, write ${patchColumn}, ${reorder}`, () => {
