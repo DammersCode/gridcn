@@ -221,9 +221,11 @@ export function patchesLeaveViewAlone(
     viewFields.add(column.accessorKey);
   }
   if (viewFields.size < viewColumnIds.size) return false;
+  // one lookup per patch: a live tick or a paste can carry thousands of patches
+  const byId = new Map(columns.map((column) => [column.id, column]));
   for (const patch of patches) {
     if (viewColumnIds.has(patch.columnId)) return false;
-    const patched = columns.find((column) => column.id === patch.columnId);
+    const patched = byId.get(patch.columnId);
     if (!patched || patched.setValue || patched.accessorKey === undefined || viewFields.has(patched.accessorKey)) return false;
   }
   return true;

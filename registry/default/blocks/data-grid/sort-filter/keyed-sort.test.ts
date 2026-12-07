@@ -93,7 +93,7 @@ function makeRows(count: number, seed: number): Row[] {
       digits: rand() < 0.05 ? null : pick(DIGIT_STRINGS),
       int: n < 0.05 ? null : Math.floor(rand() * 60) - 20,
       float: n < 0.05 ? null : n < 0.1 ? (rand() < 0.5 ? 0 : -0) : (rand() - 0.5) * 2e6,
-      wide: n < 0.05 ? null : (rand() < 0.5 ? -1 : 1) * Math.floor(rand() * 4) * 1e300 * (rand() < 0.5 ? 1 : 1e-300),
+      wide: n < 0.05 ? null : n < 0.12 ? (n < 0.085 ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY) : (rand() < 0.5 ? -1 : 1) * Math.floor(rand() * 4) * 1e300 * (rand() < 0.5 ? 1 : 1e-300),
       dirty: n < 0.04 ? Number.NaN : n < 0.07 ? Number.POSITIVE_INFINITY : n < 0.1 ? "12" : n < 0.15 ? null : Math.floor(rand() * 30),
       mixed: n < 0.1 ? 42 : n < 0.2 ? null : pick(FIRST),
       custom: Math.floor(rand() * 8),
@@ -162,7 +162,7 @@ describe("keyed sort coverage", () => {
     for (const columnId of ["dirty", "mixed", "custom"]) expect(keyed(columnId), columnId).toBe(false);
   });
 
-  it("keys a column of numbers past 1e300, which the comparator orders by sign", () => {
+  it("keys a column of numbers past 1e300 and both infinities, which the comparator orders by sign", () => {
     expect(keyed("wide")).toBe(true);
   });
 

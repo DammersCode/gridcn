@@ -142,14 +142,13 @@ function run(store: Store, step: Step): void {
 // the view columns each patch column can move: score reads qty and tier, setQty writes qty
 const MOVES: Record<string, readonly string[]> = { name: ["name"], qty: ["qty", "score"], tier: ["tier", "score"], setQty: ["setQty", "qty", "score"] };
 
-// "never" is replayed only when honest; a defer write that moves a view column only through a field goes immediate, around the bug pinned below
+// "never" is replayed only when honest: a write that can move a row, also through a field a derived column reads, is replayed as "defer"
 function honest(store: Store, step: Step): Step {
   if (step.kind !== "update" || step.reorder === "immediate") return step;
   const { sortState, filterState, searchText } = store.getState();
   const viewColumns = new Set([...sortState.map((s) => s.columnId), ...filterState.flatMap((f) => ("columnId" in f ? [f.columnId] : []))]);
   const named = step.patches.some((p) => viewColumns.has(p.columnId));
   const moves = named || step.patches.some((p) => MOVES[p.columnId]?.some((id) => viewColumns.has(id)));
-  if (moves && !named) return { ...step, reorder: "immediate" };
   return step.reorder === "never" && (moves || searchText !== "") ? { ...step, reorder: "defer" } : step;
 }
 
