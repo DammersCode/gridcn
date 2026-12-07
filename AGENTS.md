@@ -194,6 +194,21 @@ Bugs that shipped or reached review more than once. Check each against your chan
 - Render display cells as plain elements with `role` and `aria-*`.
 - Check a new row kind or cell element with `expectNoPaintMismatch` (`registry/default/blocks/data-grid/test/paint-parity.test-helper.ts`) in the default, hovered, active, selected, and checked states. An opaque group label showed as a darker box inside a selected range. A mounted control in every cell doubled the scroll cost.
 
+### Speed and store work
+
+Measured in the 2.2 speed trial: Chromium, 740 visible cells, 100k and 1M rows. The store library costs under 1 µs per write. The cost is the number of listeners times their selector work.
+
+- Read a value that every cell shares (cell type registry, locale, column defs) once in the root and pass it on the cell context. One `useDataGridCellTypes()` per cell made 740 of 1,011 listeners and 13–18 % of an edit or arrow-key step.
+- Every store subscription runs its selector on every `setState`, and it subscribes again for each row that scrolls in. Count listeners, selector calls and `setState` calls per action (`test/store-probe.test-helper.tsx`) before you add a hook to a cell or a row.
+- Live feeds and ticks: one `setState` per tick. Write derived state such as `flashingCells` in the same `set` as the data. Only an expiry timer may write later. The flash feed did three writes per tick.
+- A selector that runs per row on each write builds no strings, arrays or objects. Keep a per-row map in the store, as `searchMatchRows` does. `flashingColsForRow` built 760 key strings per tick.
+- Do not switch the store library for speed. Find the listener or selector that does the work and fix it.
+- Kept caches, such as the sort keys, are keyed weakly on the `data` array identity and released on unmount. They need read-only rows. Never write a row in place, also not in tests or demos. Change rows with `updateCells`, `updateRows`, `commitChange` or a new `data` array.
+- Hand rows out as `ReadonlyRow<TData>`, never as `Readonly<TData>`: `Readonly<unknown>` becomes `{}` and broke 74 call sites.
+- A client-only speedup (cache, keyed sort, search index) never runs in a server mode. Check `sortMode="server"`, the lazy source and server pagination.
+- A speedup with a size threshold gets tests on both sides of it. The keyed sort starts at `KEYED_SORT_MIN_ROWS` (256), so 200 rows gain nothing.
+- A development check in a hot path (`process.env.NODE_ENV !== "production"`) is stubbed to production in perf tests. Otherwise the test measures the check.
+
 ### Security and untrusted data
 
 - Convert a cell value to text through `toSafeText`, never bare `String(value)`. A null-prototype value crashed display, copy, and export.
@@ -211,6 +226,9 @@ Bugs that shipped or reached review more than once. Check each against your chan
 
 - A fix to shipped behavior gets its changelog entry in the fix commit. A fix to unreleased behavior needs none. A release audit found nine fixes without an entry.
 - A registry change rebuilds the payloads and declares every import of the item in the same series of commits. A new demo also gets an entry in `components/registry-examples.tsx`.
+- `pnpm docs:verify` type-checks every code sample, and a sample declares everything it uses. It limits code lines to 80 characters, sentences to 25 words and reference pages to 2,000 words.
+- A `**Breaking:**` changelog entry carries `<!-- row: id -->` and a matching `<span id="id" />` row on a 2.2 breaking-changes page (`scripts/verify-breaking-rows.mjs`).
+- A gzip budget miss raises `BUDGET_GZIP_BYTES` in `scripts/verify-feature-closure.mjs` to the measured value. Do not trim code for bytes.
 - Render docs and demos the same on the server and the client: pin locales, read the platform from a server snapshot, and check the server HTML. Hydration mismatches and sidebar flashes took six fixes.
 
 ### Process
@@ -218,6 +236,11 @@ Bugs that shipped or reached review more than once. Check each against your chan
 - Fix a bug class in every sibling in the same series: grep the other drag hooks, cell types, editors, and handlers. Column reorder kept the cancel bug that row reorder had fixed.
 - Make sure that each docs and JSDoc claim matches the code or a test. The docs said that a duplicate row id resolves to the last row, but the code takes the first.
 - A test that races animation frames dispatches its input synchronously.
+- A speed claim comes only from a same-run paired comparison. Build base and trial as production bundles (`NODE_ENV=production`), alternate the runs, and take the median. Run base against base for the noise band (it was 0.88–1.11x). Feed both sides the same deterministic input.
+- Report the factor per case and per size, from 200 to 1M rows. Name the cases that gain nothing, such as first sort, mount and edit. Never generalize one case to the whole grid.
+- A measuring or research agent changes no code. It reports the case, the number, the `file:line` and a fix idea. A separate agent builds the fix.
+- Check an agent's report before you build on it: read the diff, rerun the gates and repeat one paired measurement.
+- Edit CRLF files with the editor tool or a script that keeps the line endings. `sed -i` on Windows rewrote the EOL of a whole page.
 
 ## Vocabulary
 
