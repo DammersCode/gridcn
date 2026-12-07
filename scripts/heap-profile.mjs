@@ -9,7 +9,7 @@ const BASE_URL = process.env.GRIDCN_DEV_URL ?? "http://localhost:3000/dev";
 const ROW_COUNTS = process.env.GRIDCN_ROW_COUNTS?.split(",").map(Number) ?? [1_000, 100_000, 1_000_000];
 const SCROLL_BURST_TICKS = 60;
 const MOUNT_CYCLES = Number(process.env.GRIDCN_MOUNT_CYCLES ?? 5);
-// GRIDCN_SESSION_MS > 0 adds a scroll-burst session of that length after the cycles, sampling every minute
+// GRIDCN_SESSION_MS > 0 adds a session of that length after the cycles (scroll bursts, sort, search, edit), sampled every minute
 const SESSION_MS = Number(process.env.GRIDCN_SESSION_MS ?? 0);
 // GRIDCN_WARMUP_CYCLES mount cycles run first and are discarded: the leak delta is measured from after them (JIT code settles)
 const WARMUP_CYCLES = Number(process.env.GRIDCN_WARMUP_CYCLES ?? 0);
@@ -96,20 +96,25 @@ async function scrollBurst(page, ticks) {
 }
 
 // One round of what a user does besides scrolling: sort (header click cycles asc, desc, none), search typing and clearing, a cell edit.
+let editCounter = 0;
 async function sessionActions(page) {
   await page.locator('[role="columnheader"]').first().click();
   const search = page.locator('input[placeholder*="earch" i], input[placeholder*="uchen" i]').first();
   await search.fill("a");
+  await page.waitForTimeout(400);
   await search.fill("ab");
+  await page.waitForTimeout(400);
   await search.fill("");
-  const cell = page.locator('[role="row"] [role="gridcell"]').nth(3);
-  const before = await cell.textContent();
+  await page.waitForTimeout(400);
+  // nth(1) is the Name text column of the first body row; a unique value proves the commit
+  const cell = page.locator('[role="row"] [role="gridcell"]').nth(1);
+  const value = `edit-${++editCounter}`;
   await cell.dblclick({ timeout: 5000 });
   await page.keyboard.press("Control+A");
-  await page.keyboard.type("x");
+  await page.keyboard.type(value);
   await page.keyboard.press("Enter");
   await page.waitForTimeout(100);
-  return (await cell.textContent()) !== before;
+  return ((await cell.textContent()) ?? "").includes(value);
 }
 
 function fmtDetached(sample) {
@@ -186,6 +191,10 @@ async function main() {
       console.log(`  detached nodes:       mount ${result.afterMount.detachedNodes}, after cycles ${result.afterMountCycles.detachedNodes}`);
       if (result.sessionStart) console.log(`  session minute 0:     ${fmtMB(result.sessionStart.totalBytes)}, detached ${result.sessionStart.detachedNodes} [${fmtDetached(result.sessionStart)}]`);
       if (result.sessionStart) console.log(`  session edits committed: ${result.editsCommitted} of ${result.editsTried}`);
+      if (result.sessionStart && result.editsCommitted < result.editsTried * 0.95) {
+        console.error("  FAIL: fewer than 95% of the session edits committed; the session does not exercise editing");
+        process.exitCode = 1;
+      }
       result.session.forEach((sample, minute) => console.log(`  session minute ${minute + 1}:     ${fmtMB(sample.totalBytes)}, detached ${sample.detachedNodes} [${fmtDetached(sample)}]`));
       console.log(`  mount-cycle delta:    ${leakDeltaBytes >= 0 ? "+" : ""}${fmtMB(leakDeltaBytes)} (${leakDeltaPct.toFixed(1)}%)`);
     }
