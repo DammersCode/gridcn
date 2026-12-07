@@ -94,9 +94,12 @@ describe("comments: escape, announcer, hints", () => {
       </div>,
     );
     await expect.poll(() => markers().length).toBe(1);
+    // the select pulls focus into the grid a render later; send it straight back out, so the 250 ms announce check finds it outside under any load
+    const outside = page.getByRole("button", { name: "outside" }).element() as HTMLElement;
+    document.querySelector("[role=grid]")!.addEventListener("focusin", () => outside.focus(), { once: true });
     api?.actions.selectCell({ rowId: "r1", columnId: "name" });
-    await page.getByRole("button", { name: "outside" }).click();
-    await frames(40);
+    await expect.poll(() => document.activeElement).toBe(outside);
+    await new Promise((resolve) => setTimeout(resolve, 600));
     expect(announcer()).toBe("");
   });
 

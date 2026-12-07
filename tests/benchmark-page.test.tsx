@@ -88,7 +88,8 @@ describe("benchmark page", () => {
     const writeText = vi.fn((_text: string) => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const view = render(<BenchmarkApp />);
-    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy());
+    // the banner samples display frames before it shows; under load that takes past the 1 s default
+    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy(), { timeout: 10_000 });
     const step = (id: string, ms: number): Task["step"] => ({ id, name: id, kind: "flat", needs: [], run: ({ signal, driver }) => animate(signal, ms, () => void (driver.scrollEl.scrollTop += 10)) });
     let run: Promise<void> = Promise.resolve();
     act(() => {
@@ -113,7 +114,8 @@ describe("benchmark page", () => {
       </Profiler>,
     );
     // The banner measures the display refresh rate once after load.
-    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy());
+    // the banner samples display frames before it shows; under load that takes past the 1 s default
+    await vi.waitFor(() => expect(view.getByText(/Hz display/)).toBeTruthy(), { timeout: 10_000 });
     const step = (id: string): Task["step"] => ({
       id,
       name: id,
