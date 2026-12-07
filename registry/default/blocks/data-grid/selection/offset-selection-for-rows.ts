@@ -17,13 +17,13 @@ export function offsetSelectionForRows(selection: GridSelection, atIndex: number
   const shiftCell = (cell: ViewCoord): ViewCoord =>
     cell.row >= atIndex ? { ...cell, row: Math.max(atIndex, cell.row + delta) } : cell;
 
-  // Members before atIndex stay; a member r at/after it moves to max(atIndex, r + delta), and negatives drop.
+  // Members before atIndex stay, members a delete removes drop, and every later member moves by delta.
+  const keptFrom = delta < 0 ? atIndex - delta : atIndex;
   const runs: (readonly [number, number])[] = [];
   for (const [start, end] of selection.rows.runs()) {
     if (start < atIndex) runs.push([start, Math.min(end, atIndex)]);
-    if (end <= atIndex) continue;
-    const from = Math.max(start, atIndex);
-    runs.push([Math.max(0, atIndex, from + delta), Math.max(atIndex, end - 1 + delta) + 1]);
+    const from = Math.max(start, keptFrom);
+    if (end > from) runs.push([from + delta, end + delta]);
   }
   const rows = compactSelectionFromRuns(runs);
 

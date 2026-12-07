@@ -217,8 +217,7 @@ describe("offsetSelectionForRows (every row subset and rect of 6 rows, every ins
     expect(cases).toBe(21 * 7 * 14);
   });
 
-  // The store calls this for inserts only. A delete checks the row that slides into the deleted span when a deleted row was checked.
-  it.fails("drops a checked row that a delete removes, instead of checking the row that takes its place", () => {
+  it("drops a checked row that a delete removes, instead of checking the row that takes its place", () => {
     const next = offsetSelectionForRows(rowsOnly([1]), 1, -1);
     expect(next.rows.toArray()).toEqual([]);
   });

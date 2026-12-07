@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the internal shift of the checked rows for a row delete: a checked row that the delete removed stayed checked, as the row that took its place. No release path deletes through it yet; inserts and duplicates were right.
 - Fixed the sort of a `number` column that holds `-Infinity` or `Infinity`: such a pair fell back to text order, so `-Infinity` sorted after `-5`. The built-in number `compare` now returns the sign of the difference, and numbers past 1e300 take the fast keyed sort.
 - Fixed a `renderMarker`, `renderMarkerHeader` or `renderGroupLabel` passed after mount: it drew nothing until the next state change, for example the playground's Custom marker switch.
 - Fixed the top and bottom scroll shadows painting over the 1px border of the header and the pinned row bands. The edge shadows now sit under the header and the bands.

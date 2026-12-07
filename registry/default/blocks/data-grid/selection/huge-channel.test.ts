@@ -41,7 +41,7 @@ describe("offsetSelectionForRows over a huge row channel", () => {
       const members = randomMembers(random, 30);
       const atIndex = Math.floor(random() * 32);
       const delta = Math.floor(random() * 9) - 4;
-      const expected = [...new Set(members.filter((r) => r < atIndex).concat(members.filter((r) => r >= atIndex).map((r) => Math.max(atIndex, r + delta)).filter((r) => r >= 0)))].sort((a, b) => a - b);
+      const expected = [...new Set(members.filter((r) => r < atIndex).concat(members.filter((r) => r >= atIndex - Math.min(0, delta)).map((r) => r + delta)))].sort((a, b) => a - b);
       const next = offsetSelectionForRows(rowsSelection(CompactSelection.fromArray(members)), atIndex, delta);
       expect(next.rows.toArray(), `members ${members} at ${atIndex} by ${delta}`).toEqual(expected);
     }
