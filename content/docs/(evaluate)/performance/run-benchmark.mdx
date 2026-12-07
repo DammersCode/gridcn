@@ -15,7 +15,7 @@ You can run the benchmark in two ways. The first way runs in your browser and ne
 2. Select **Run benchmark**. The settings hide until the run ends, and only **Stop**, **Copy markdown**, and the grid stay at the top. A toast shows the current step with its frames per second and its slowest frame. The toast updates every 500 ms. Select **Stop** to end the run.
 3. When the run ends, the page scrolls to the results table, and the settings show again. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, update time, and grid work.
 
-A dropped frame doubles the slowest frame of a step. So a step runs again when one of its frames took 1.5 times its median frame or longer, up to five passes. It stops at the first pass without such a frame. The table shows the pass with the lowest slowest frame. A stall that comes back in every pass stays in the result.
+Each step first runs once without measuring, so it does not pay for cold code. A dropped frame doubles the slowest frame of a step. So a step runs again when one of its frames took 1.5 times its median frame or longer, up to five passes. It stops at the first pass without such a frame. The table shows the pass with the lowest slowest frame. A stall that comes back in every pass stays in the result.
 
 The worst frame, P99 frame, and janks of all passes show below the reported ones. A jank in any pass turns the jank count red. The totals and the finished toast show the worst frame too.
 

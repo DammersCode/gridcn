@@ -135,6 +135,7 @@ export function BenchmarkApp(): ReactNode {
         <ul className="mt-2 list-inside list-disc space-y-1 text-muted-foreground">
           <li>Each step resets the grid, waits {SETTLE_FRAMES} frames, and then samples every frame gap with requestAnimationFrame.</li>
           <li>After a grid mounts, an unmeasured warm-up scrolls, sorts, filters, and searches once, so the first step does not pay for cold code.</li>
+          <li>Each step also runs once unmeasured before its measured passes.</li>
           <li>
             A step runs again when one of its frames took 1.5 times its median frame or longer, up to {MAX_PASSES} passes. It stops at the first pass without such a frame. The table shows the pass
             with the lowest slowest frame. A dropped frame that comes back in every pass stays in the result. The worst frame, P99, and janks of all passes show below the
