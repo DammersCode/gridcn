@@ -36,7 +36,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Added `"auto"` as a result of `getRowHeight`, as in MUI X: the grid measures the cells of the row and lays the row out at that height, at least `rowHeight`. A row measures again when its content changes size.
 - While the user scrolls up, a row that grows at the top edge of the view no longer pushes the rows below it down: the first whole row stays still, as in TanStack Virtual. At rest and on other height changes the first visible row stays still, as before.
 - Added the `warnDevOnce` export to `data-grid-sdk` and the SDK helpers docs page, which lists the exports that had no page.
-- Changed the development warnings of `getRow` with a number, `autosizeColumns` with unknown ids, and the copy, paste, delete, fill, export, `record()`, and replace cut-offs: each prints once for each distinct text, for the first 100 texts. Add-on warnings carry the `[data-grid]` prefix.
+- Changed the development warnings of `getRow` with a number and the copy, paste, delete, fill, export, `record()`, and replace cut-offs: each prints once for each distinct text, for the first 100 texts. Add-on warnings carry the prefix of their add-on, such as `[data-grid-fill]`.
 - Changed the `unsupported` query errors: the message names the fix, such as answering the request in your own handler.
 - Fixed the calendar of the date cell: an engine without week info starts the week by a region table, not on Sunday.
 - Changed the development warning for an edit on controlled `data` without `onDataChange` or `onSave`: it says that the grid reverts the edit, and it names `onDataChange`, `defaultData`, and `readOnly` as the fixes.
