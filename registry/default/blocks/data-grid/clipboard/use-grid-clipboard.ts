@@ -128,17 +128,7 @@ function applyParsedPaste(
   if (!isThenable<string[][] | false>(gated)) return runPaste(s, actions, gated, target, latch, guard, storeApi);
 
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
-  latch.gate = "processPaste";
-  latch.run = run;
-  gates?.hold(run);
-  const finish = (): boolean => {
-    gates?.settle(run);
-    if (latch.run === run) {
-      latch.gate = null;
-      latch.run = null;
-    }
-    return !run.aborted;
-  };
+  const finish = holdPasteGate(latch, "processPaste", run, gates);
   const token = guard?.begin();
   const anchor = pasteAnchor(s, target);
   const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
@@ -164,6 +154,20 @@ function applyParsedPaste(
 
 type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | "createRow" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
 const pasteLatches = new WeakMap<object, PasteLatch>();
+
+function holdPasteGate(latch: PasteLatch, gate: NonNullable<PasteLatch["gate"]>, run: GateRun, gates: ReturnType<typeof gateTrackerOf>): () => boolean {
+  latch.gate = gate;
+  latch.run = run;
+  gates?.hold(run);
+  return () => {
+    gates?.settle(run);
+    if (latch.run === run) {
+      latch.gate = null;
+      latch.run = null;
+    }
+    return !run.aborted;
+  };
+}
 
 /** One latch per grid: the pending paste, whatever surface it comes from; a newer paste aborts it. */
 function pasteLatchOf(actions: DataGridActions): PasteLatch {
@@ -251,17 +255,7 @@ function runPaste(
   const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
   if (pending > 0) {
     const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
-    latch.gate = "processCellFromClipboard";
-    latch.run = run;
-    gates?.hold(run);
-    const finish = (): boolean => {
-      gates?.settle(run);
-      if (latch.run === run) {
-        latch.gate = null;
-        latch.run = null;
-      }
-      return !run.aborted;
-    };
+    const finish = holdPasteGate(latch, "processCellFromClipboard", run, gates);
     const token = gateToken ?? guard?.begin();
     const snapshot = snapshotBulkBatch(s, candidateRowIds(s, existingCandidates(s, candidates)));
     void settleCandidateValues(candidates).then(
@@ -309,20 +303,10 @@ function growForPaste(
   const rows = startCreatedRows(createRow, s.data.length, missing, { signal: run.signal, anchorRowId: lastIndex < 0 ? null : s.getRowId(s.data[lastIndex], lastIndex), position: "below", parentId: null, source: "paste" }, run);
   if (!rows) return false;
   if (allSync(rows)) return runPaste(s, actions, cells, target, latch, guard, storeApi, gateToken, true, rows);
-  latch.gate = "createRow";
-  latch.run = run;
-  gates?.hold(run);
+  const finish = holdPasteGate(latch, "createRow", run, gates);
   const token = gateToken ?? guard?.begin();
   const anchor = pasteAnchor(s, target);
   const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
-  const finish = (): boolean => {
-    gates?.settle(run);
-    if (latch.run === run) {
-      latch.gate = null;
-      latch.run = null;
-    }
-    return !run.aborted;
-  };
   void Promise.all(rows).then(
     (resolved) => {
       if (!finish()) return;
@@ -355,20 +339,10 @@ function holdForTexts(
     if (gates) gates.abortRun(latch.run, "superseded");
     else latch.run.cancel();
   }
-  latch.gate = "resolveTexts";
-  latch.run = run;
-  gates?.hold(run);
+  const finish = holdPasteGate(latch, "resolveTexts", run, gates);
   const token = gateToken ?? guard?.begin();
   const anchor = pasteAnchor(s, target);
   const snapshot = snapshotBulkBatch(s, anchor ? [anchor.rowId] : []);
-  const finish = (): boolean => {
-    gates?.settle(run);
-    if (latch.run === run) {
-      latch.gate = null;
-      latch.run = null;
-    }
-    return !run.aborted;
-  };
   void resolving.then(
     () => {
       if (!finish()) return;
