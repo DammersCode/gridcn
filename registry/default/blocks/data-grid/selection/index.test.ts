@@ -467,6 +467,17 @@ describe("offsetSelectionForRows", () => {
     expect(shifted.current?.range).toEqual({ x: 0, y: 3, width: 1, height: 2 });
   });
 
+  it("keeps the rows above a delete that starts inside the rect and runs past its last row", () => {
+    // rect rows 0-1, delete rows 1-2 -> row 0 stays
+    const sel: GridSelection = {
+      current: { cell: { col: 0, row: 0 }, range: { x: 0, y: 0, width: 1, height: 2 }, rangeStack: [] },
+      rows: CompactSelection.empty(),
+      columns: CompactSelection.empty(),
+    };
+    const shifted = offsetSelectionForRows(sel, 1, -2);
+    expect(shifted.current?.range).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
+
   it("leaves a range entirely before the insertion point untouched", () => {
     const sel: GridSelection = {
       current: { cell: { col: 0, row: 1 }, range: { x: 0, y: 0, width: 1, height: 2 }, rangeStack: [] },

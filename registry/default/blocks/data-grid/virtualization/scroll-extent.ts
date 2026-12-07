@@ -5,7 +5,7 @@ export type ScrollExtent = { realMax: number; virtualMax: number; viewport: numb
 export type ScrollScaler = {
   /** The content top for this tick's real top. */
   read: (real: number, extent: ScrollExtent) => number;
-  /** The real top for a content target; the next `read` returns the target. */
+  /** The real top for a content target; the next `read` returns the target, or the end of the range when the real top lands on it. */
   toReal: (virtual: number, extent: ScrollExtent) => number;
   /** Moves the content top by `delta` px without a real scroll. */
   shift: (delta: number) => void;
