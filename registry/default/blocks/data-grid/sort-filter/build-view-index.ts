@@ -2,7 +2,7 @@ import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../ty
 import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
-import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
+import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyCache, type SortKeyReader } from "./keyed-sort";
 import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -36,6 +36,8 @@ export type CellAccessor = {
    * without it sorts through `compare`.
    */
   sortKeys?(columnId: string): SortKeyReader | undefined;
+  /** Keeps each sorted column's keys between sorts, so a direction change or a new filter orders the rows without reading them again. */
+  sortKeyCache?: SortKeyCache | undefined;
   /** The column's `filter.match` predicate for `operator`, if one evaluates it; a throw of `filter.match` must fail the row inside it. */
   filterMatch?(columnId: string, operator: FilterSpec["operator"]): ((value: unknown, filter: FilterSpec) => boolean) | undefined;
   /** The column's `filter.compare`, ordering text against a filter bound. */
@@ -245,7 +247,7 @@ export function buildViewIndex(
 /** The stable multi-column sort of {@link buildViewIndex}, over `indices` (data indices below `rowCount`). */
 export function sortRows(indices: readonly number[], rowCount: number, accessor: CellAccessor, sorts: readonly SortSpec[]): number[] {
   if (indices.length >= KEYED_SORT_MIN_ROWS) {
-    const keyed = sortByKeys(indices, accessor, sorts);
+    const keyed = sortByKeys(indices, accessor, sorts, rowCount);
     if (keyed) return keyed;
   }
 

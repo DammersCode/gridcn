@@ -144,7 +144,7 @@ describe("keyed sort coverage", () => {
   const rows = makeRows(1000, 5);
   const accessor = textAccessorFor(columns, rows, builtinCellTypes as unknown as Record<string, CellType>);
   const indices = Array.from({ length: rows.length }, (_, i) => i);
-  const keyed = (columnId: string) => sortByKeys(indices, accessor, [spec(columnId, "asc")]) !== null;
+  const keyed = (columnId: string) => sortByKeys(indices, accessor, [spec(columnId, "asc")], rows.length) !== null;
 
   it("keys the built-in number and text columns and the untyped text column", () => {
     for (const columnId of ["name", "free", "digits", "int", "float"]) expect(keyed(columnId), columnId).toBe(true);
@@ -163,7 +163,7 @@ describe("keyed sort coverage", () => {
   });
 
   it("declines when any sort key is declined", () => {
-    expect(sortByKeys(indices, accessor, [spec("int", "asc"), spec("custom", "asc")])).toBeNull();
+    expect(sortByKeys(indices, accessor, [spec("int", "asc"), spec("custom", "asc")], rows.length)).toBeNull();
   });
 });
 
@@ -179,6 +179,20 @@ describe("keyed sort matches the comparator-chain sort", () => {
       }
     }
   }
+
+  it("matches with kept sort keys after a direction change and under a filter, on every column", () => {
+    const rows = makeRows(1500, 21);
+    const scope = {};
+    const kept = (sorts: SortSpec[], filters: FilterSpec[] = []) => computeViewIndex(rows, columns, sorts, filters, undefined, builtinCellTypes as unknown as Record<string, CellType>, null, undefined, null, scope);
+    const filters: FilterSpec[] = [{ columnId: "int", operator: "gte", value: "300" }];
+    for (const columnId of COLUMN_IDS) {
+      kept([spec(columnId, "asc")]);
+      expect(kept([spec(columnId, "desc")]), columnId).toEqual(expected(rows, [spec(columnId, "desc")]));
+      const two = [spec(columnId, "desc"), spec("name", "asc")];
+      expect(kept(two, filters), columnId).toEqual(expected(rows, two, filters));
+      expect(kept([spec(columnId, "asc")], filters), columnId).toEqual(expected(rows, [spec(columnId, "asc")], filters));
+    }
+  });
 
   it("matches for already-sorted and reversed input", () => {
     const rows = makeRows(1200, 11);

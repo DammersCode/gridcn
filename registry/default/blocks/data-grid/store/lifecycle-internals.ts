@@ -1,6 +1,7 @@
 import { claimPluginAttachments, mergePluginCommands, mergePluginKeymaps, pluginsListEqual, resolvePluginsList } from "./plugins";
 import { cancelSearchScan } from "./search-after-write";
 import { releaseDictionaries } from "./search-columns";
+import { releaseSortKeys } from "./sort-key-cache";
 import { releaseSearchViews } from "./search-view-cache";
 import { withoutMissingFeatures } from "./feature-slots";
 import { pruneFlashingCells, type createFlashCells } from "./flash-cells";
@@ -48,6 +49,7 @@ export function createLifecycleInternals(kit: StoreKit, syncPhase: ReturnType<ty
       dataWrite.frame.cancel();
       cancelSearchScan(dataWrite);
       releaseDictionaries(dataWrite);
+      releaseSortKeys(dataWrite);
       releaseSearchViews(dataWrite);
       dataWrite.abortConflicts?.();
       gates.abort();
