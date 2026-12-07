@@ -323,7 +323,8 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
           return;
         }
         if (change.source === "history") return;
-        if (recordedRef.current.has(change.source) && !rolledBack.has(change)) history.push(change);
+        if (!recordedRef.current.has(change.source) || rolledBack.has(change)) return;
+        history.push(change);
         forceUpdate((n) => n + 1);
       },
       commands: {
