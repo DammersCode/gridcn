@@ -362,3 +362,17 @@ describe("inline marker renderers", () => {
     expect(calls).toBe(after);
   });
 });
+
+describe("a renderMarker passed after mount", () => {
+  it("draws on the same render, before any other state changes", () => {
+    const grid = (marker?: typeof renderMarker) => <DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} rowMarkers="number" renderMarker={marker} />;
+    const { rerender } = render(grid());
+    expect(screen.queryAllByTestId("custom-row-marker")).toHaveLength(0);
+    rerender(grid(renderMarker));
+    expect(screen.getAllByTestId("custom-row-marker")).toHaveLength(3);
+    rerender(grid());
+    expect(screen.queryAllByTestId("custom-row-marker")).toHaveLength(0);
+    rerender(grid(renderMarker));
+    expect(screen.getAllByTestId("custom-row-marker")).toHaveLength(3);
+  });
+});

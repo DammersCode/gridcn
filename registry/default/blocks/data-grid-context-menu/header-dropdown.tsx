@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import type { AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridActions, useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
@@ -85,7 +86,8 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         data-grid-header-dropdown=""
         data-grid-header-menu-popup=""
         align="end"
-        className={className}
+        // size to the labels, not the chevron anchor, so no label wraps
+        className={cn("w-auto whitespace-nowrap", className)}
         // the trigger is a tab stop only at zero rows; openColumnMenu opens it from a focused header button or the active cell
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;

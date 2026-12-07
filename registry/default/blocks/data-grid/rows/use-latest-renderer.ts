@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * A stable-identity wrapper that calls the latest `renderer`. An inline renderer then leaves the
@@ -11,6 +11,9 @@ export function useLatestRenderer<Ctx>(renderer: ((ctx: Ctx) => React.ReactNode)
   useLayoutEffect(() => {
     latest.current = renderer;
   }, [renderer]);
-  const stable = useCallback((ctx: Ctx) => latest.current?.(ctx), []);
+  // latest is set only after the rows render, so a renderer passed after mount falls back to the one this wrapper was made for
+  const [base, setBase] = useState(() => renderer);
+  if ((renderer === undefined) !== (base === undefined)) setBase(() => renderer);
+  const stable = useCallback((ctx: Ctx) => (latest.current ?? base)?.(ctx), [base]);
   return renderer === undefined ? undefined : stable;
 }
