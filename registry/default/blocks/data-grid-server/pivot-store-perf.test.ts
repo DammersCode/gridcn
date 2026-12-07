@@ -40,6 +40,17 @@ describe("pivot store perf", () => {
       return layoutView(store, () => false, () => undefined);
     };
     for (let block = 0; block < blocks; block++) landOne(block);
+    // the regression this guards re-copied every held block per landing: the cells of the other blocks keep their identity
+    const heldBefore = top.entries.map((entry) => (entry as { cells?: Float64Array } | undefined)?.cells);
+    landOne(3);
+    let compared = 0;
+    top.entries.forEach((entry, row) => {
+      const cells = (entry as { cells?: Float64Array } | undefined)?.cells;
+      if (Math.floor(row / BLOCK) === 3 || !cells || !heldBefore[row]) return;
+      compared++;
+      expect(cells, `row ${row}`).toBe(heldBefore[row]);
+    });
+    expect(compared).toBeGreaterThan(BLOCK);
     let next = 0;
     let length = 0;
     const ratio = pairedMedian(
@@ -54,8 +65,8 @@ describe("pivot store perf", () => {
     expect(length).toBe(GROUPS);
     const bytes = top.entries.reduce<number>((total, entry) => total + ((entry as { cells?: Float64Array } | undefined)?.cells?.byteLength ?? 0), 0);
     expect(bytes).toBeLessThanOrEqual(MAX_PIVOT_CELLS * 8);
-    // Idle runs measured 1.8; a copy of every held pivot cell per landing measured 3.7.
-    expect(ratio, "landing / block copy and view rows").toBeLessThan(3);
+    // Idle runs measured 1.8 and a full-suite run up to 4.2, so the ratio only catches a gross slowdown; the identity check above guards the copy.
+    expect(ratio, "landing / block copy and view rows").toBeLessThan(6);
   });
 
   it("lands one 200-group child block 3 levels deep under 10,000 × 200 pivot rows, with eviction and layout, within a few times a same-run reference", () => {

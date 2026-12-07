@@ -10,7 +10,7 @@ function fakeDriver(): GridDriver {
 }
 
 describe("runTasks warm-up", () => {
-  it("runs a step once unmeasured before its measured passes", async () => {
+  it("runs a step once unmeasured before its measured passes", { timeout: 30_000 }, async () => {
     const run = vi.fn<Task["step"]["run"]>(({ signal }) => animate(signal, 30, () => {}));
     const task: Task = { kind: "flat", rows: 10_000, step: { id: "s", name: "s", kind: "flat", needs: [], run } };
     const results = await runTasks([task], { signal: new AbortController().signal, mountStage: async () => fakeDriver(), onProgress: () => {} });
