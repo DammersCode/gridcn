@@ -5,9 +5,9 @@ import type { FilterJoinOperator, FilterSpec, SortSpec } from "../types";
 import { createDataGridStore } from "./create-store";
 import type { InternalSyncProps } from "./types";
 
-type Row = { id: string; name: string | null; qty: number | null; tier: string | null };
+type Row = { id: string; name: string | null; qty: number | null; tier: string | null; note?: unknown };
 
-const RUNS = { seed: 20261207, numRuns: 150 };
+const RUNS = { seed: 20261207, numRuns: 300 };
 const NAMES = ["alpha", "Alpha", "alp", "beta", "item 2", "item 10", "Zoë", null];
 const TIERS = ["gold", "silver", "bronze"];
 
@@ -15,6 +15,9 @@ const columns = [
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
   { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
   { id: "tier", header: "Tier", accessorKey: "tier", type: "select", options: { choices: TIERS.map((value) => ({ value, label: value })) } },
+  { id: "score", header: "Score", accessorFn: (row: Row) => (row.qty ?? 0) * 2 + (row.tier === "gold" ? 1 : 0), type: "number" },
+  // writes the qty field through a column that reads another field
+  { id: "setQty", header: "Set qty", accessorKey: "note", type: "number", setValue: (row: Row, value: unknown): Row => ({ ...row, note: value, qty: typeof value === "number" ? value : null }) },
 ];
 
 const nameArb = fc.constantFrom(...NAMES);
@@ -27,13 +30,13 @@ const dataArb = fc
   .map((rows) => rows.map((row, i): Row => ({ id: `r${i}`, ...row })));
 
 const sortArb: fc.Arbitrary<SortSpec[]> = fc.uniqueArray(
-  fc.record({ columnId: fc.constantFrom("name", "qty", "tier"), direction: fc.constantFrom("asc" as const, "desc" as const) }),
+  fc.record({ columnId: fc.constantFrom("name", "qty", "tier", "score"), direction: fc.constantFrom("asc" as const, "desc" as const) }),
   { maxLength: 2, selector: (s) => s.columnId },
 );
 const filterArb: fc.Arbitrary<FilterSpec[]> = fc.array(
   fc.oneof(
     fc.record({ columnId: fc.constant("name"), operator: fc.constantFrom("contains", "startsWith", "equals"), value: fc.constantFrom("a", "al", "item", "Z") }),
-    fc.record({ columnId: fc.constant("qty"), operator: fc.constantFrom("gt", "lte", "equals"), value: fc.constantFrom("0", "1", "-1") }),
+    fc.record({ columnId: fc.constantFrom("qty", "score"), operator: fc.constantFrom("gt", "lte", "equals"), value: fc.constantFrom("0", "1", "-1") }),
     fc.record({ columnId: fc.constantFrom("name", "qty", "tier"), operator: fc.constantFrom("empty", "notEmpty") }),
     fc.record({ columnId: fc.constant("tier"), operator: fc.constant("isAnyOf"), value: fc.subarray(TIERS) }),
   ),
@@ -49,19 +52,23 @@ type Step =
   | { kind: "delete"; picks: number[] }
   | { kind: "duplicate"; picks: number[] }
   | { kind: "insert"; at: number; position: "above" | "below" }
-  | { kind: "reconcile" };
+  | { kind: "reconcile" }
+  | { kind: "resend"; spec: "sorts" | "filters" };
 
 const pickArb = fc.nat({ max: 1000 });
 const patchArb = fc.oneof(
   fc.record({ pick: pickArb, columnId: fc.constant("name"), value: nameArb }),
   fc.record({ pick: pickArb, columnId: fc.constant("qty"), value: qtyArb }),
   fc.record({ pick: pickArb, columnId: fc.constant("tier"), value: tierArb }),
+  fc.record({ pick: pickArb, columnId: fc.constant("setQty"), value: qtyArb }),
 );
 const stepArb: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ kind: fc.constant("sort" as const), sorts: sortArb }),
   fc.record({ kind: fc.constant("filter" as const), filters: filterArb }),
   fc.record({ kind: fc.constant("join" as const), join: fc.constantFrom("and" as const, "or" as const) }),
-  fc.record({ kind: fc.constant("search" as const), text: fc.constantFrom("", "a", "al", "alp", "alpha", "item", "item 1", "o", "gold") }),
+  ...Array.from({ length: 3 }, () =>
+    fc.record({ kind: fc.constant("search" as const), text: fc.constantFrom("", "", "", "a", "al", "alp", "alpha", "item", "item 1", "o", "gold") }),
+  ),
   ...Array.from({ length: 4 }, () =>
     fc.record({ kind: fc.constant("update" as const), patches: fc.array(patchArb, { minLength: 1, maxLength: 6 }), reorder: fc.constantFrom("immediate" as const, "defer" as const, "never" as const) }),
   ),
@@ -69,6 +76,7 @@ const stepArb: fc.Arbitrary<Step> = fc.oneof(
   fc.record({ kind: fc.constant("duplicate" as const), picks: fc.array(pickArb, { minLength: 1, maxLength: 2 }) }),
   fc.record({ kind: fc.constant("insert" as const), at: pickArb, position: fc.constantFrom("above" as const, "below" as const) }),
   fc.constant({ kind: "reconcile" as const }),
+  ...Array.from({ length: 3 }, () => fc.record({ kind: fc.constant("resend" as const), spec: fc.constantFrom("sorts" as const, "filters" as const) })),
 );
 
 function makeStore(data: readonly Row[]) {
@@ -120,15 +128,29 @@ function run(store: Store, step: Step): void {
     }
     case "reconcile":
       return actions.reconcileView();
+    case "resend": {
+      // a controlled spec re-creates equal arrays on every render
+      const { sortState, filterState } = store.getState();
+      return step.spec === "sorts" ? actions.setSorts(structuredClone(sortState)) : actions.setFilters(structuredClone(filterState));
+    }
   }
 }
 
-// reorder "never" asserts the touched column feeds no sort, filter, or search, so replay only honest uses of it
+// the view columns each patch column can move: score reads qty and tier, setQty writes qty
+const MOVES: Record<string, readonly string[]> = { name: ["name"], qty: ["qty", "score"], tier: ["tier", "score"], setQty: ["setQty", "qty", "score"] };
+
+/**
+ * Reorder "never" asserts the batch moves no row, so replay only honest uses of it. A "defer" batch that
+ * moves a view column only through a field takes "immediate", around the stale-view bug the repro below pins.
+ */
 function honest(store: Store, step: Step): Step {
-  if (step.kind !== "update" || step.reorder !== "never") return step;
+  if (step.kind !== "update" || step.reorder === "immediate") return step;
   const { sortState, filterState, searchText } = store.getState();
-  const fed = new Set([...sortState.map((s) => s.columnId), ...filterState.flatMap((f) => ("columnId" in f ? [f.columnId] : []))]);
-  return searchText !== "" || step.patches.some((p) => fed.has(p.columnId)) ? { ...step, reorder: "defer" } : step;
+  const viewColumns = new Set([...sortState.map((s) => s.columnId), ...filterState.flatMap((f) => ("columnId" in f ? [f.columnId] : []))]);
+  const named = step.patches.some((p) => viewColumns.has(p.columnId));
+  const moves = named || step.patches.some((p) => MOVES[p.columnId]?.some((id) => viewColumns.has(id)));
+  if (moves && !named) return { ...step, reorder: "immediate" };
+  return step.reorder === "never" && (moves || searchText !== "") ? { ...step, reorder: "defer" } : step;
 }
 
 function freshViewIds(store: Store) {
@@ -142,16 +164,53 @@ function freshViewIds(store: Store) {
   return viewIds(fresh);
 }
 
+// a "defer" or "never" write holds rows in place until a sort, filter, join, or search change or reconcileView; an unchanged join or search text is no change
+const SETTLING = new Set<Step["kind"]>(["sort", "filter", "join", "search", "reconcile", "resend"]);
+
 describe("view path independence", () => {
   it("any sequence of spec changes, cell writes, and row operations ends on the view a fresh grid builds from the final data and spec", () => {
     fc.assert(
-      fc.property(dataArb, fc.array(stepArb, { maxLength: 16 }), (data, steps) => {
+      fc.property(dataArb, sortArb, filterArb, fc.array(stepArb, { maxLength: 16 }), (data, sorts, filters, steps) => {
         const store = makeStore(data);
-        for (const step of steps) run(store, honest(store, step));
+        store.getState().actions.setSorts(sorts);
+        store.getState().actions.setFilters(filters);
+        let held = false;
+        steps.forEach((step, i) => {
+          const { filterJoin, searchText } = store.getState();
+          const unchanged = (step.kind === "join" && step.join === filterJoin) || (step.kind === "search" && step.text === searchText);
+          const replayed = honest(store, step);
+          run(store, replayed);
+          if (SETTLING.has(step.kind) && !unchanged) held = false;
+          if (replayed.kind === "update" && replayed.reorder !== "immediate") held = true;
+          if (!held) expect(viewIds(store), `after step ${i} (${step.kind})`).toEqual(freshViewIds(store));
+        });
         store.getState().actions.reconcileView();
         expect(viewIds(store)).toEqual(freshViewIds(store));
       }),
       RUNS,
     );
   });
+});
+
+describe("a deferred write that moves a sort column only through a field it reads", () => {
+  const derived = [
+    { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    { id: "score", header: "Score", accessorFn: (row: Row) => (row.qty ?? 0) * 2, type: "number" },
+    columns[4],
+  ];
+  function sortedAfterWrite(sortColumn: string, patchColumn: string, reorder: "defer" | "frame") {
+    const store = createDataGridStore({ defaultData: [{ id: "a", qty: 1 }, { id: "b", qty: 2 }, { id: "c", qty: 3 }], columns: derived, getRowId: (row: Row) => row.id, cellTypes: builtinCellTypes } as unknown as InternalSyncProps);
+    store.getState().actions.setSorts([{ columnId: sortColumn, direction: "asc" }]);
+    store.getState().actions.updateCells([{ rowId: "a", columnId: patchColumn, value: 9 }], { source: "stream", reorder });
+    store.getState().actions.reconcileView();
+    return viewIds(store).join("");
+  }
+  // known bug: resolveReorder downgrades these batches to "never" by column id, so reconcileView finds no stale view; "immediate" re-places them
+  for (const [sortColumn, patchColumn] of [["score", "qty"], ["qty", "setQty"], ["score", "setQty"]] as const) {
+    for (const reorder of ["defer", "frame"] as const) {
+      it.fails(`re-places the row on reconcileView: sort ${sortColumn}, write ${patchColumn}, ${reorder}`, () => {
+        expect(sortedAfterWrite(sortColumn, patchColumn, reorder)).toBe("bca");
+      });
+    }
+  }
 });
