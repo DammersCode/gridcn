@@ -306,10 +306,19 @@ function scanMs(rows, columnId) {
 }
 const results = [];
 let profiled = false;
-for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
-  const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
-  const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
-  for (const testCase of CASES) {
+const bases = new Map();
+const baseFor = (rowCount) => {
+  if (!bases.has(rowCount)) {
+    const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
+    const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
+    bases.set(rowCount, base);
+  }
+  return bases.get(rowCount);
+};
+// per case, every row count runs back to back, so the growth between sizes sees the same machine load
+for (const testCase of opts.live || opts.grouped ? [] : CASES) {
+  for (const rowCount of opts.rows) {
+    const base = baseFor(rowCount);
     if (opts.filter && !testCase.name.includes(opts.filter)) continue;
     const rows = orderRows(base, testCase.order, testCase.column, testCase.direction);
     const impls = baseline ? [baseline, current] : [current];

@@ -43,16 +43,22 @@ async function takeHeapSnapshotBytes(client) {
 
   const detachedIdx = nodeFields.indexOf("detachedness");
   let detachedNodes = 0;
+  const nameIdx = nodeFields.indexOf("name");
+  const detachedNames = new Map();
   let totalBytes = 0;
   const byType = new Map();
   for (let i = 0; i < nodes.length; i += stride) {
     const size = nodes[i + selfSizeIdx];
     totalBytes += size;
-    if (detachedIdx !== -1 && nodes[i + detachedIdx] === 2) detachedNodes++;
+    if (detachedIdx !== -1 && nodes[i + detachedIdx] === 2) {
+      detachedNodes++;
+      const name = parsed.strings[nodes[i + nameIdx]];
+      detachedNames.set(name, (detachedNames.get(name) ?? 0) + 1);
+    }
     const typeName = nodeTypes[nodes[i + typeIdx]] ?? String(nodes[i + typeIdx]);
     byType.set(typeName, (byType.get(typeName) ?? 0) + size);
   }
-  return { totalBytes, byType, detachedNodes, nodeCount: nodes.length / stride };
+  return { totalBytes, byType, detachedNodes, detachedNames, nodeCount: nodes.length / stride };
 }
 
 function fmtMB(bytes) {
@@ -97,9 +103,18 @@ async function sessionActions(page) {
   await search.fill("ab");
   await search.fill("");
   const cell = page.locator('[role="row"] [role="gridcell"]').nth(3);
-  await cell.dblclick({ timeout: 2000 }).catch(() => {});
+  const before = await cell.textContent();
+  await cell.dblclick({ timeout: 5000 });
+  await page.keyboard.press("Control+A");
   await page.keyboard.type("x");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  return (await cell.textContent()) !== before;
+}
+
+function fmtDetached(sample) {
+  const top = [...sample.detachedNames].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return top.map(([name, n]) => `${name}x${n}`).join(", ") || "none";
 }
 
 async function profileRowCount(browser, rowCount) {
@@ -134,19 +149,23 @@ async function profileRowCount(browser, rowCount) {
   await collectGarbage(client);
   const afterMountCycles = await takeHeapSnapshotBytes(client);
 
+  const sessionStart = SESSION_MS > 0 ? await takeHeapSnapshotBytes(client) : null;
+  let editsCommitted = 0;
+  let editsTried = 0;
   const session = [];
   for (let elapsed = 0; elapsed < SESSION_MS; elapsed += 60_000) {
     const until = Date.now() + 60_000;
     while (Date.now() < until) {
       await scrollBurst(page, SCROLL_BURST_TICKS);
-      await sessionActions(page);
+      editsTried++;
+      if (await sessionActions(page)) editsCommitted++;
     }
     await collectGarbage(client);
     session.push(await takeHeapSnapshotBytes(client));
   }
 
   await page.close();
-  return { rowCount, afterMount, afterScrollBurst, afterWarmup, afterMountCycles, session };
+  return { rowCount, afterMount, afterScrollBurst, afterWarmup, afterMountCycles, sessionStart, editsCommitted, editsTried, session };
 }
 
 async function main() {
@@ -165,7 +184,9 @@ async function main() {
       const leakDeltaBytes = result.afterMountCycles.totalBytes - baseline.totalBytes;
       const leakDeltaPct = (leakDeltaBytes / baseline.totalBytes) * 100;
       console.log(`  detached nodes:       mount ${result.afterMount.detachedNodes}, after cycles ${result.afterMountCycles.detachedNodes}`);
-      result.session.forEach((sample, minute) => console.log(`  session minute ${minute + 1}:     ${fmtMB(sample.totalBytes)}, detached ${sample.detachedNodes}`));
+      if (result.sessionStart) console.log(`  session minute 0:     ${fmtMB(result.sessionStart.totalBytes)}, detached ${result.sessionStart.detachedNodes} [${fmtDetached(result.sessionStart)}]`);
+      if (result.sessionStart) console.log(`  session edits committed: ${result.editsCommitted} of ${result.editsTried}`);
+      result.session.forEach((sample, minute) => console.log(`  session minute ${minute + 1}:     ${fmtMB(sample.totalBytes)}, detached ${sample.detachedNodes} [${fmtDetached(sample)}]`));
       console.log(`  mount-cycle delta:    ${leakDeltaBytes >= 0 ? "+" : ""}${fmtMB(leakDeltaBytes)} (${leakDeltaPct.toFixed(1)}%)`);
     }
   } finally {
