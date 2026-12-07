@@ -205,7 +205,8 @@ const CASES = [
 /** Reorders the rows so the case's column is already sorted (or reversed) in the input. */
 function orderRows(rows, orderKind, column, direction) {
   if (!orderKind) return rows;
-  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => rows[i]);
+  // copies are allocated in sorted order: data that arrives sorted sits contiguously, strings included; a reordered pointer list would walk memory at random
+  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => structuredClone(rows[i]));
   return orderKind === "sorted" ? sorted : sorted.reverse();
 }
 
@@ -291,21 +292,33 @@ function scanMs(rows, columnId) {
     scanSink ^= h;
   };
   for (let i = 0; i < 2; i++) scan();
+  const probe = performance.now();
+  scan();
+  const passes = Math.max(1, Math.ceil(20 / (performance.now() - probe))); // each sample spans at least 20 ms
   const times = [];
   for (let i = 0; i < Math.max(opts.runs, 5); i++) {
     globalThis.gc();
     const start = performance.now();
-    scan();
-    times.push(performance.now() - start);
+    for (let p = 0; p < passes; p++) scan();
+    times.push((performance.now() - start) / passes);
   }
   return median(times);
 }
 const results = [];
 let profiled = false;
-for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
-  const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
-  const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
-  for (const testCase of CASES) {
+const bases = new Map();
+const baseFor = (rowCount) => {
+  if (!bases.has(rowCount)) {
+    const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
+    const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
+    bases.set(rowCount, base);
+  }
+  return bases.get(rowCount);
+};
+// per case, every row count runs back to back, so the growth between sizes sees the same machine load
+for (const testCase of opts.live || opts.grouped ? [] : CASES) {
+  for (const rowCount of opts.rows) {
+    const base = baseFor(rowCount);
     if (opts.filter && !testCase.name.includes(opts.filter)) continue;
     const rows = orderRows(base, testCase.order, testCase.column, testCase.direction);
     const impls = baseline ? [baseline, current] : [current];

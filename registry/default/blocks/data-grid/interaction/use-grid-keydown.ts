@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import type { GridAction, Keymap, ViewCoord } from "../types";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
@@ -83,7 +83,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
   const { scrollRef, keymap, isMacRef, layoutRef, pendingActionFrameRef, markSelectionPointer, scrollActiveCellIntoView } = options;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
-  const lastKeyEvent = useRef<Event | null>(null);
+  // weak, so the last key event and its removed editor input are not kept alive
+  const [handledKeyEvents] = useState(() => new WeakSet<Event>());
   const [warnOnce] = useState(createWarnOnce);
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -91,8 +92,8 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       if (isComposingKey(event) || isForeignEvent(event)) return;
       if (!MODIFIER_KEYS.has(event.key)) markSelectionPointer("keyboard");
       // Base UI mounts its popup container through a React portal, so React dispatches a popup keydown twice.
-      if (lastKeyEvent.current === event.nativeEvent) return;
-      lastKeyEvent.current = event.nativeEvent;
+      if (handledKeyEvents.has(event.nativeEvent)) return;
+      handledKeyEvents.add(event.nativeEvent);
 
       const target = event.target instanceof HTMLElement ? event.target : null;
       const fromEditorInput = isFromEditorInput(event);
@@ -183,7 +184,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       }
       if (action) dispatch(action);
     },
-    [actions, isMacRef, keymap, layoutRef, markSelectionPointer, pendingActionFrameRef, scrollActiveCellIntoView, scrollRef, storeApi, warnOnce],
+    [actions, handledKeyEvents, isMacRef, keymap, layoutRef, markSelectionPointer, pendingActionFrameRef, scrollActiveCellIntoView, scrollRef, storeApi, warnOnce],
   );
   return onKeyDown;
 }

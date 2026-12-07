@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
@@ -62,9 +62,17 @@ type ImportSource = Pick<ImportContext, "fileName" | "sheetName" | "mapping">;
 /** Maximum characters of an `onImport` error message the dialog shows. */
 const MAX_ERROR_MESSAGE_LENGTH = 200;
 
+const unloadedByData = new WeakMap<readonly unknown[], boolean>();
+
+// cached on the data identity: the selector runs on every store write
 const hasUnloadedRows = (data: readonly unknown[]): boolean => {
-  for (let i = 0; i < data.length; i++) if (data[i] === undefined) return true;
-  return false;
+  let unloaded = unloadedByData.get(data);
+  if (unloaded === undefined) {
+    unloaded = false;
+    for (let i = 0; i < data.length && !unloaded; i++) unloaded = data[i] === undefined;
+    unloadedByData.set(data, unloaded);
+  }
+  return unloaded;
 };
 
 type AppendBlock = "importNeedsOnImport" | "importReadOnly";
@@ -75,8 +83,7 @@ const appendBlockOf = (state: { readOnly: boolean; totalRowCount?: number | null
 /** The label key that explains why import is unavailable: a read-only grid takes no import, and the default append needs a client grid, so a grid without `onImport` that holds a server result gets one. */
 export function useImportBlock(onImport: unknown, open = true): AppendBlock | null {
   const block = useDataGridSelector<unknown, AppendBlock | null>(appendBlockOf);
-  const data = useDataGridSelector<unknown, readonly unknown[]>((s) => s.data);
-  const sparse = useMemo(() => open && !onImport && hasUnloadedRows(data), [open, onImport, data]);
+  const sparse = useDataGridSelector<unknown, boolean>((s) => open && !onImport && appendBlockOf(s) === null && hasUnloadedRows(s.data));
   return onImport && block !== "importReadOnly" ? null : (block ?? (sparse ? "importNeedsOnImport" : null));
 }
 

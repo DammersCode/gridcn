@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getCellValue,
   useDataGridCellTypes,
@@ -34,6 +34,18 @@ export function useDataGridSelectionStats(): SelectionStats {
   const data = useDataGridSelector((s) => s.data);
   const groupLayout = useDataGridSelector((s) => s.groupLayout);
   const [stats, setStats] = useState(EMPTY_SELECTION_STATS);
+  const computeRef = useRef<() => void>(() => {});
+  const timerRef = useRef<number | undefined>(undefined);
+  const scopeRef = useRef<readonly unknown[]>([]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = undefined;
+    },
+    [],
+  );
+
 
   useEffect(() => {
     const columns: readonly AnyColumnDef[] = visibleColumns;
@@ -46,6 +58,8 @@ export function useDataGridSelectionStats(): SelectionStats {
     let area = 0;
     for (const rect of rects) area += rect.width * rect.height;
     if (area === 0) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = undefined;
       setStats(EMPTY_SELECTION_STATS);
       return;
     }
@@ -76,11 +90,22 @@ export function useDataGridSelectionStats(): SelectionStats {
     // Rect area is an upper bound on the union, so overlapping selections can defer to
     // the timer with a small real walk; an exact union count would cost the walk itself.
     if (area <= IMMEDIATE_SELECTION_CELL_LIMIT) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = undefined;
       compute();
       return;
     }
-    const timer = window.setTimeout(compute, SELECTION_STATS_SETTLE_MS);
-    return () => window.clearTimeout(timer);
+    computeRef.current = compute;
+    // only a selection or column change restarts the settle timer; a live data write keeps it, or a fast feed would starve the walk
+    const scope = [shownSelection, visibleColumns];
+    const scopeChanged = scope.some((value, index) => value !== scopeRef.current[index]);
+    scopeRef.current = scope;
+    if (timerRef.current !== undefined && !scopeChanged) return;
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = undefined;
+      computeRef.current();
+    }, SELECTION_STATS_SETTLE_MS);
   }, [shownSelection, shownViewIndex, checked, unloaded, visibleColumns, cellTypes, data, groupLayout]);
 
   return stats;

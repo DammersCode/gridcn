@@ -239,6 +239,16 @@ describe("useDataGridHistory", () => {
     expect(h.history().canUndo).toBe(false);
   });
 
+  it("does not re-render its host for a change it does not record", () => {
+    const h = setupHarness();
+    const before = h.history();
+    const prev = initialRows[0]!;
+    h.commit({
+      source: "stream",
+      ops: [{ type: "update", rowId: "a", row: { ...prev, name: "Tick" }, prev, cells: [{ columnId: "name", value: "Tick", prev: "Alice" }] }],
+    });
+    expect(h.history()).toBe(before);
+  });
   it("records source 'stream' when recordSources opts in", () => {
     const h = setupHarness({ recordSources: ["edit", "stream"] });
     const prev = initialRows[0]!;

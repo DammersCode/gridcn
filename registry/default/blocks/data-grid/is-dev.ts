@@ -30,7 +30,7 @@ export function createWarnOnce(): (key: string, message: string | (() => string)
 export const MAX_WARNED_TEXTS = 100;
 const warnedTexts = new Set<string>();
 
-/** A dev warning that prints once for each distinct text; `prefix` names the add-on. */
+/** A dev warning that prints once for each distinct text, for the first {@link MAX_WARNED_TEXTS} texts; `prefix` names the add-on. */
 export function warnDevOnce(message: string, prefix = "[data-grid]"): void {
   if (process.env.NODE_ENV === "production") return;
   const text = `${prefix} ${message}`;

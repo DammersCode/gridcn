@@ -46,6 +46,12 @@ describe("useDataGridHistory datasetKey from the spec", () => {
     act(() => t.actions().setSearch("bo"));
     expect(t.history().historySize).toBe(0);
   });
+  it("clears the stacks when only the filter join changes", () => {
+    const t = setup();
+    act(() => t.actions().commitCellValue({ rowId: "a", columnId: "name" }, "Ann"));
+    act(() => t.actions().setFilterJoin("or"));
+    expect(t.history().historySize).toBe(0);
+  });
 });
 
 describe("useDataGridState plugins", () => {

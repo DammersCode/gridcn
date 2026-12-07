@@ -202,7 +202,7 @@ export type DataGridStoreState = Omit<
    */
   editingRejectionCount: number;
   /**
-   * Post-commit server-rejection messages, keyed `"rowId:columnId"` — set via
+   * Post-commit server-rejection messages, keyed by `cellErrorKey(rowId, columnId)` — set via
    * `actions.setCellErrors` after an async `onDataChange` round-trip rejects (e.g. a 422), painted
    * with the SAME visual language as a sync `validate` rejection (ring/tint + message,
    * `aria-invalid`). Deliberately NOT part of the edit lifecycle: `setCellErrors`/`clearCellErrors`

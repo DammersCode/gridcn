@@ -260,7 +260,7 @@ export function useDataGridEditing(): DataGridStoreState["editing"] {
 }
 
 /**
- * Post-commit server-error map, keyed `"rowId:columnId"` — see `cellErrors`' doc
+ * Post-commit server-error map, keyed by `cellErrorKey(rowId, columnId)` — see `cellErrors`' doc
  * comment for the full auto-clear/history/zero-render contract. Reach for this to build a
  * consumer-side summary (an error count badge, a "N cells need attention" banner); a rendering
  * cell itself uses {@link useDataGridCellState}/{@link useDataGridRowCellState} instead,
