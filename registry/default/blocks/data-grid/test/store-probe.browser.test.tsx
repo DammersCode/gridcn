@@ -5,8 +5,8 @@ import { columns, makeRows } from "./perf-probe.test-helper";
 import { InstrumentedStoreProbe, type StoreProbeReading } from "./store-instrumentation.test-helper";
 import "@/app/global.css";
 
-// Measured marginal: ~1.7 per cell (the cell-types read + one row subscription per 3 cells).
-const MAX_LISTENERS_PER_CELL = 2;
+// Measured marginal: 1 with three columns (three row subscriptions per row; a cell adds none).
+const MAX_LISTENERS_PER_CELL = 1;
 
 async function mountAndMeasure(rowCount: number) {
   let probe: StoreProbeReading | undefined;

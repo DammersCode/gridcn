@@ -234,6 +234,17 @@ describe("a custom type's numeric and filter capabilities", () => {
     expect(container.querySelector('[role="gridcell"]')!.className).toContain("tabular-nums");
   });
 
+  it("a replaced cellTypes entry reaches the mounted cells", () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" }];
+    const data = [{ id: "1", fruit: null, qty: 3 }];
+    const marked = (mark: string) => ({ ...makeCustomType(), Cell: ({ value }: { value: unknown }) => <span>{`${mark}:${String(value)}`}</span> });
+    const grid = (mark: string) => <DataGrid data={data} columns={columns} getRowId={(r) => r.id} cellTypes={{ "custom-qty": marked(mark) }} />;
+    const { container, rerender } = render(grid("old"));
+    expect(container.querySelector('[role="gridcell"]')!.textContent).toBe("old:3");
+    rerender(grid("new"));
+    expect(container.querySelector('[role="gridcell"]')!.textContent).toBe("new:3");
+  });
+
   it("filter.match decides which rows a filter keeps", () => {
     const atLeast = { ...makeCustomType(), filter: { match: (value: unknown, filter: { value?: unknown }) => Number(value) >= Number(filter.value) } };
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } }) });

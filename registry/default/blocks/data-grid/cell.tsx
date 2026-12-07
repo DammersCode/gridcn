@@ -21,7 +21,7 @@ import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attribut
 import type { CellType, ViewCoord } from "./types";
 import { safeClass, type CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
-import { useDataGridCellTypes, useDataGridStoreApi, type AnyCellType, type AnyColumnDef } from "./store";
+import { useDataGridStoreApi, type AnyCellType, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
@@ -385,7 +385,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     tree,
     detail,
   } = props;
-  const { interaction, cellErrorScope } = useDataGridCellContext();
+  const { interaction, cellErrorScope, cellTypes: cellTypesRegistry } = useDataGridCellContext();
   const gateThrew = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
   const storeApi = useDataGridStoreApi();
@@ -448,7 +448,6 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     [storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
 
-  const cellTypesRegistry = useDataGridCellTypes();
   const textFallback: AnyCellType = defaultCellTypes.text;
   const cellType: CellType = cellTypesRegistry[column.type ?? "text"] ?? cellTypesRegistry["text"] ?? textFallback;
   const align = cellType.align ?? "start";

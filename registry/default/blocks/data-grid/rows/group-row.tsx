@@ -12,7 +12,6 @@ import { cellLayer, GRID_LAYER } from "../layers";
 import { useDataGridCellContext, type GroupLabelRenderer, type RenderedColumn } from "../layout-context";
 import { colRangesContain } from "../selection/selected-col-ranges-for-row";
 import {
-  useDataGridCellTypes,
   useDataGridGroupRow,
   useDataGridLabels,
   useDataGridRowCellState,
@@ -130,9 +129,8 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   const meta = useDataGridGroupRow(viewRowIndex);
   const cellState = useDataGridRowCellState(viewRowIndex);
   const labels = useDataGridLabels();
-  const { cellErrorScope } = useDataGridCellContext();
+  const { cellErrorScope, cellTypes } = useDataGridCellContext();
   const locale = useDataGridSelector((s) => s.locale);
-  const cellTypes = useDataGridCellTypes();
   const visibleColumns = useDataGridVisibleColumns();
   const pivot = useDataGridSelector((s) => s.pivot !== null);
   const columnHeader = useDataGridSelector((s) => {
