@@ -112,6 +112,45 @@ describe("useDataGridSelectionStats", () => {
     expect(result.current.stats).toBe(before);
   });
 
+  it("settles a large selection while a live feed writes faster than the settle time", () => {
+    // 100x100 of ones: 10,000 cells > IMMEDIATE_SELECTION_CELL_LIMIT, below the cap
+    type WideRow = { id: string } & { [key: string]: number | string };
+    const wideColumns: readonly ColumnDef<WideRow, unknown>[] = Array.from({ length: 100 }, (_, i) => ({
+      id: `c${i}`,
+      header: `C${i}`,
+      accessorKey: `c${i}`,
+      type: "number",
+    }));
+    const wideRows: WideRow[] = Array.from({ length: 100 }, (_, i) => {
+      const row: WideRow = { id: `w${i}` };
+      for (let c = 0; c < 100; c++) row[`c${c}`] = 1;
+      return row;
+    });
+
+    function WideProvider({ children }: { children: ReactNode }) {
+      return (
+        <DataGridProvider data={wideRows} columns={wideColumns} getRowId={(r) => r.id}>
+          {children}
+        </DataGridProvider>
+      );
+    }
+    
+
+    const { result } = renderHook(useProbe, { wrapper: WideProvider });
+    vi.useFakeTimers();
+    act(() => {
+      result.current.actions.selectCellAt({ row: 0, col: 0 });
+      result.current.actions.extendToAt({ row: 99, col: 99 });
+    });
+    for (let tick = 0; tick < 10; tick++) {
+      act(() => {
+        result.current.actions.updateCells([{ rowId: "w0", columnId: "c0", value: tick + 2 }], { source: "stream" });
+        vi.advanceTimersByTime(100);
+      });
+    }
+    expect(result.current.stats.cells).toBe(10_000);
+  });
+
   it("computes a large selection once, on the trailing settle timer", () => {
     // 100x100 of ones: 10,000 cells > IMMEDIATE_SELECTION_CELL_LIMIT, below the cap
     type WideRow = { id: string } & { [key: string]: number | string };
