@@ -92,7 +92,7 @@ async function scrollBurst(page, ticks) {
 // One round of what a user does besides scrolling: sort (header click cycles asc, desc, none), search typing and clearing, a cell edit.
 async function sessionActions(page) {
   await page.locator('[role="columnheader"]').first().click();
-  const search = page.getByPlaceholder("Suchen…").first();
+  const search = page.locator('input[placeholder*="earch" i], input[placeholder*="uchen" i]').first();
   await search.fill("a");
   await search.fill("ab");
   await search.fill("");
