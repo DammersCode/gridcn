@@ -26,6 +26,9 @@ async function demoOf(name: string): Promise<ComponentType> {
 }
 
 describe("every demo renders on the server", () => {
+  // the first demo import transforms the whole grid module graph; warm it here so each demo keeps its own budget
+  beforeAll(() => demoOf(demos[0]!), 180_000);
+
   it("finds the demos", () => {
     expect(demos.length).toBeGreaterThan(90);
     serverHtml.set("planted", renderToString(<Planted />));
