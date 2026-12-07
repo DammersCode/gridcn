@@ -89,6 +89,19 @@ async function scrollBurst(page, ticks) {
   await page.waitForTimeout(400);
 }
 
+// One round of what a user does besides scrolling: sort (header click cycles asc, desc, none), search typing and clearing, a cell edit.
+async function sessionActions(page) {
+  await page.locator('[role="columnheader"]').first().click();
+  const search = page.getByPlaceholder("Suchen…").first();
+  await search.fill("a");
+  await search.fill("ab");
+  await search.fill("");
+  const cell = page.locator('[role="row"] [role="gridcell"]').nth(3);
+  await cell.dblclick({ timeout: 2000 }).catch(() => {});
+  await page.keyboard.type("x");
+  await page.keyboard.press("Escape");
+}
+
 async function profileRowCount(browser, rowCount) {
   const page = await browser.newPage();
   const client = await page.context().newCDPSession(page);
@@ -102,7 +115,8 @@ async function profileRowCount(browser, rowCount) {
 
   await scrollBurst(page, SCROLL_BURST_TICKS);
   await collectGarbage(client);
-  let afterScrollBurst = await takeHeapSnapshotBytes(client);
+  const afterScrollBurst = await takeHeapSnapshotBytes(client);
+  let afterWarmup = afterScrollBurst;
 
   // 5 mount/unmount cycles (leak check): toggle row count away and back, forcing DevGrid's
   // key={rowCount} to unmount/remount the whole grid tree each time.
@@ -114,7 +128,7 @@ async function profileRowCount(browser, rowCount) {
   for (let i = 0; i < WARMUP_CYCLES; i++) await cycle();
   if (WARMUP_CYCLES > 0) {
     await collectGarbage(client);
-    afterScrollBurst = await takeHeapSnapshotBytes(client);
+    afterWarmup = await takeHeapSnapshotBytes(client);
   }
   for (let i = 0; i < MOUNT_CYCLES; i++) await cycle();
   await collectGarbage(client);
@@ -125,14 +139,14 @@ async function profileRowCount(browser, rowCount) {
     const until = Date.now() + 60_000;
     while (Date.now() < until) {
       await scrollBurst(page, SCROLL_BURST_TICKS);
-      await page.locator('[role="columnheader"]').first().click(); // cycles sort asc, desc, none
+      await sessionActions(page);
     }
     await collectGarbage(client);
     session.push(await takeHeapSnapshotBytes(client));
   }
 
   await page.close();
-  return { rowCount, afterMount, afterScrollBurst, afterMountCycles, session };
+  return { rowCount, afterMount, afterScrollBurst, afterWarmup, afterMountCycles, session };
 }
 
 async function main() {
@@ -147,7 +161,7 @@ async function main() {
       console.log(`  after mount:          ${fmtMB(result.afterMount.totalBytes)} (${result.afterMount.nodeCount.toLocaleString()} nodes)`);
       console.log(`  after scroll burst:   ${fmtMB(result.afterScrollBurst.totalBytes)} (${result.afterScrollBurst.nodeCount.toLocaleString()} nodes)`);
       console.log(`  after ${MOUNT_CYCLES} mount cycles: ${fmtMB(result.afterMountCycles.totalBytes)} (${result.afterMountCycles.nodeCount.toLocaleString()} nodes)`);
-      const baseline = WARMUP_CYCLES > 0 ? result.afterScrollBurst : result.afterMount;
+      const baseline = result.afterWarmup;
       const leakDeltaBytes = result.afterMountCycles.totalBytes - baseline.totalBytes;
       const leakDeltaPct = (leakDeltaBytes / baseline.totalBytes) * 100;
       console.log(`  detached nodes:       mount ${result.afterMount.detachedNodes}, after cycles ${result.afterMountCycles.detachedNodes}`);
@@ -159,11 +173,11 @@ async function main() {
   }
 
   console.log("\n=== Summary table (retained heap, MB) ===");
-  console.log("rows\t\tafter mount\tafter scroll\tafter 5 cycles\tcycle delta");
+  console.log("rows\t\tafter mount\tafter scroll\tafter warm-up\tafter cycles\tcycle delta");
   for (const r of results) {
-    const delta = r.afterMountCycles.totalBytes - r.afterMount.totalBytes;
+    const delta = r.afterMountCycles.totalBytes - r.afterWarmup.totalBytes;
     console.log(
-      `${r.rowCount.toLocaleString()}\t\t${fmtMB(r.afterMount.totalBytes)}\t${fmtMB(r.afterScrollBurst.totalBytes)}\t${fmtMB(r.afterMountCycles.totalBytes)}\t${delta >= 0 ? "+" : ""}${fmtMB(delta)}`,
+      `${r.rowCount.toLocaleString()}\t\t${fmtMB(r.afterMount.totalBytes)}\t${fmtMB(r.afterScrollBurst.totalBytes)}\t${fmtMB(r.afterWarmup.totalBytes)}\t${fmtMB(r.afterMountCycles.totalBytes)}\t${delta >= 0 ? "+" : ""}${fmtMB(delta)}`,
     );
   }
 }

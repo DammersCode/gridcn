@@ -63,7 +63,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 
 | Export | Shape | Meaning |
 | --- | --- | --- |
-| `warnDevOnce` | `(message) => void` | Prints a development warning once for each distinct text, for the first 100 texts. A new text after that stays silent. It does nothing in production. |
+| `warnDevOnce` | `(message, prefix?) => void` | Prints a development warning once for each distinct text, for the first 100 texts. A new text after that stays silent. It does nothing in production. |
 | `createWarnOnce` | `() => (key, message) => void` | Returns a development warning that prints once for each key. Each call makes its own memory. |
 
 ## Related

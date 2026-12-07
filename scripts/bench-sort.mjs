@@ -205,7 +205,7 @@ const CASES = [
 /** Reorders the rows so the case's column is already sorted (or reversed) in the input. */
 function orderRows(rows, orderKind, column, direction) {
   if (!orderKind) return rows;
-  // copies are allocated in sorted order: data that arrives sorted sits contiguously, (strings included) a reordered pointer list would walk memory at random
+  // copies are allocated in sorted order: data that arrives sorted sits contiguously, strings included; a reordered pointer list would walk memory at random
   const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => structuredClone(rows[i]));
   return orderKind === "sorted" ? sorted : sorted.reverse();
 }
@@ -292,12 +292,15 @@ function scanMs(rows, columnId) {
     scanSink ^= h;
   };
   for (let i = 0; i < 2; i++) scan();
+  const probe = performance.now();
+  scan();
+  const passes = Math.max(1, Math.ceil(20 / (performance.now() - probe))); // each sample spans at least 20 ms
   const times = [];
   for (let i = 0; i < Math.max(opts.runs, 5); i++) {
     globalThis.gc();
     const start = performance.now();
-    scan();
-    times.push(performance.now() - start);
+    for (let p = 0; p < passes; p++) scan();
+    times.push((performance.now() - start) / passes);
   }
   return median(times);
 }
