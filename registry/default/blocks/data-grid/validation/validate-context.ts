@@ -1,14 +1,15 @@
 import { getCellValue } from "../columns/column-helpers";
 import type { AnyColumnDef } from "../store/types";
+import type { ReadonlyRow } from "../types";
 
 /** The third argument of a function `validate`: the rows around the write, so a rule can compare a value with other rows. */
 export type CellValidateContext<TData = unknown, TValue = unknown> = {
   /** The grid's rows before the write; an unloaded row of a scroll-mode grid is `undefined`. */
   rows: readonly (TData | undefined)[];
   /** Every cell of this column that the same write sets, this one included: one entry for an edit, one per cell of a paste, fill, clear, import, or `updateCells`. */
-  batch: readonly { row: TData; value: TValue }[];
+  batch: readonly { row: ReadonlyRow<TData>; value: TValue }[];
   /** The column's value of a row, as the grid reads it. */
-  valueOf: (row: TData) => TValue;
+  valueOf: (row: ReadonlyRow<TData>) => TValue;
 };
 
 /** Builds one context per column of a write, shared by every cell of that column. */
@@ -46,7 +47,7 @@ export type UniqueOptions = {
  * A function `validate` that rejects a value another row of the column holds after the write, also a second cell of the same
  * paste or fill. Blank values (`null`, `undefined`, `""`) pass. It counts the rows once per write: `validate: unique()`.
  */
-export function unique<TData = unknown, TValue = unknown>(options: UniqueOptions = {}): (value: TValue, row: TData, ctx: CellValidateContext<TData, TValue>) => string | null {
+export function unique<TData = unknown, TValue = unknown>(options: UniqueOptions = {}): (value: TValue, row: ReadonlyRow<TData>, ctx: CellValidateContext<TData, TValue>) => string | null {
   const { message = "Must be unique", ignoreCase = false } = options;
   const keyOf = (value: unknown) => (ignoreCase && typeof value === "string" ? value.toLowerCase() : value);
   return (value, _row, ctx) => {

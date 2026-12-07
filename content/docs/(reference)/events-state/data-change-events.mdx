@@ -52,6 +52,41 @@ With `data`, you own the array and pass `next` back. Store `next` as it is. The 
 
 With `defaultData`, the grid has already applied the change and the callback only reports. Pass one of the two. If you pass both, `data` wins and development mode warns once. The grid ignores later changes to `defaultData`.
 
+### Read-only rows [#read-only-rows]
+
+The rows that the grid gives you are read-only. This covers `next` and the `DataChange` operations of `onDataChange`, and the `data` of `useDataGridSelector`. It also covers the `row` of every callback and context, such as `accessorFn`, `getRowId`, and `renderCell`. Their type is `ReadonlyRow<TData>`, so TypeScript refuses a write to a field of such a row. A callback that you type with your own row type still compiles.
+
+Never change a row object or the `data` array in place. The grid keeps the sort keys of each `data` array and uses them again while the array stays the same. A field that you change in place keeps its old sort position, and `reconcileView()` does not read it again. Change values in one of these two ways:
+
+- Call a write action, such as `updateCells`, `updateRows`, or `commitChange`. The grid writes a new array, records the change for undo, and calls `onDataChange`.
+- Pass a new `data` array with a new object for each changed row.
+
+```tsx
+import type { DataGridApi } from "@/components/data-grid/data-grid";
+
+type Row = { id: string; name: string };
+type SetRows = (update: (rows: readonly Row[]) => Row[]) => void;
+
+export function rename(api: DataGridApi<Row>, rows: Row[], setRows: SetRows) {
+  // Wrong: same array, same object. The sort keeps the old row position.
+  const row = rows.find((r) => r.id === "r5");
+  if (row) row.name = "Zoe";
+
+  // Right: a write action.
+  api.actions.updateCells(
+    [{ rowId: "r5", columnId: "name", value: "Zoe" }],
+    { source: "edit" },
+  );
+
+  // Right: a new array and a new row object.
+  setRows((current) =>
+    current.map((r) => (r.id === "r5" ? { ...r, name: "Zoe" } : r)),
+  );
+}
+```
+
+To read rows, use `api.getRow(rowId)`, `useDataGridRow`, or a selector of `useDataGridSelector`. TypeScript checks only the rows that the grid gives you. Type your own array as `readonly Readonly<Row>[]` to get the same check on it. An `accessorFn` must read only its row. A value from outside the row, such as a `Map` or a ref, keeps its old sort position. It moves when you pass a new `data` array.
+
 ### DataChange [#datachange]
 
 {/* props: DataChange */}

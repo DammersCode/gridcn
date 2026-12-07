@@ -1,5 +1,6 @@
 import type { ServerAggregate } from "./server-spec";
 import type { PivotView } from "./store/pivot-view";
+import type { ReadonlyRow } from "./types";
 
 /** The stored value a row group shares; `null` is the empty group (`null`, `undefined`, `""`, and an empty array). */
 export type GroupKey = string | number | boolean | null;
@@ -14,7 +15,7 @@ export type GroupPathSegment = { columnId: string; key: GroupKey };
 export type ExpandedState = { mode: "collapsed" | "expanded" | "rule"; ids: readonly string[] } | { mode: "depth"; depth: number; ids: readonly string[] };
 
 /** The argument of `isExpandedByDefault`: a group row or a tree parent, with its 1-based level. `row` is `undefined` for a group row. */
-export type ExpandedRuleCtx<TData = unknown> = { rowId: string; row: TData | undefined; level: number };
+export type ExpandedRuleCtx<TData = unknown> = { rowId: string; row: ReadonlyRow<TData> | undefined; level: number };
 
 /** Whether a group row or tree parent opens by default under `mode: "rule"`; only `true` opens it. */
 export type ExpandedRule<TData = unknown> = (ctx: ExpandedRuleCtx<TData>) => boolean;

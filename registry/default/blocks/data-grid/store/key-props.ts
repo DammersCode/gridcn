@@ -1,4 +1,4 @@
-import type { CellRef, DataGridApi, GridAction } from "../types";
+import type { CellRef, DataGridApi, GridAction, ReadonlyRow } from "../types";
 import type { ColumnDefOf } from "./types";
 
 /** The ctx of `onCellKeyDown`. */
@@ -12,7 +12,7 @@ export type DataGridKeyDownCtx<TData = unknown> = {
   /** The column of the focused header, else of the active cell; `null` without one. */
   column: ColumnDefOf<TData> | null;
   /** The data row of the active cell; `undefined` on a header, a group row, or an unloaded row. */
-  row: TData | undefined;
+  row: ReadonlyRow<TData> | undefined;
   /** Whether an edit session is open. */
   editing: boolean;
   /** The grid's imperative handle. */

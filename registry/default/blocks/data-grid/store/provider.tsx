@@ -367,7 +367,7 @@ export function useDataGridSelector<TData, TResult>(
 
 /**
  * Creates a typed raw store selector with `TData` fixed at the factory call: the returned hook
- * hands its selector `state.data` typed as `readonly TData[]` and infers the result type, so the
+ * hands its selector `state.data` typed as `readonly ReadonlyRow<TData>[]` and infers the result type, so the
  * common one-type-argument form compiles without a second annotation. `eq` (default `Object.is`)
  * controls re-renders, like `useStore`.
  */

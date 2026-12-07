@@ -11,6 +11,7 @@ import type {
   GridSelection,
   HeaderClickBehavior,
   Keymap,
+  ReadonlyRow,
   RowMarkersMode,
   CheckedRowsLifetime,
   SortSpec,
@@ -393,11 +394,11 @@ export function useDataGridIsSearchMatch(coord: ViewCoord): boolean {
 }
 
 /** The data row at a given view (display) row index; re-renders only when that row's identity changes. Annotate `TData` with the grid's row type (or let the return type infer it). */
-export function useDataGridRow<TData = unknown>(viewRowIndex: number): TData | undefined {
+export function useDataGridRow<TData = unknown>(viewRowIndex: number): ReadonlyRow<TData> | undefined {
   return useDataGridStore((s) => { // the store holds rows as unknown; the hook fixes TData
     const dataRowIndex = dataIndexAt(s, viewRowIndex);
     return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
-  }) as TData | undefined;
+  }) as ReadonlyRow<TData> | undefined;
 }
 
 /** Stable `getRowId` result for the row at a given view row index — a hole in `data` resolves to the index-derived placeholder id. Used as the React key so rows survive sort/filter/insert/delete. */

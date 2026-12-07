@@ -13,6 +13,9 @@ import type { ColumnDefOf } from "./store/types";
 
 export type { KeyBinding };
 
+/** A row as the grid hands it out: read it, never write it. Edit through `updateCells`/`commitChange` or pass a new `data` array; the grid keeps sort keys per `data` array. */
+export type ReadonlyRow<TData> = unknown extends TData ? TData : Readonly<TData>;
+
 export type { StandardSchemaV1, StandardSchemaV1Issue, StandardSchemaV1Result } from "./standard-schema";
 
 export type { CellEditorProps, CellTypeFilter, CellTypeValueInput, ColumnFilter, FilterValueInputProps } from "./cell-type-types";
@@ -147,17 +150,17 @@ export type DataOp<TData> =
   | {
       type: "update";
       rowId: string;
-      row: TData;
-      prev: TData;
+      row: ReadonlyRow<TData>;
+      prev: ReadonlyRow<TData>;
       /** Per-cell detail when known (cell edits, paste, fill); absent for whole-row updates. */
       cells?: { columnId: string; value: unknown; prev: unknown }[] | undefined;
     }
-  | { type: "insert"; rowId: string; row: TData; index: number }
-  | { type: "delete"; rowId: string; row: TData; index: number }
+  | { type: "insert"; rowId: string; row: ReadonlyRow<TData>; index: number }
+  | { type: "delete"; rowId: string; row: ReadonlyRow<TData>; index: number }
   | {
       type: "move";
       rowId: string;
-      row: TData;
+      row: ReadonlyRow<TData>;
       /** The row's position before the move. */
       from: number;
       /** The row's position after the move (final index; `applyChange` deletes by id and places the row at output slot `to`, `invertChange` swaps `from`/`to`). `from` and `to` index the loaded `data`, so on a paged grid they count from the first loaded row, not from the page. */
@@ -197,7 +200,7 @@ export type CellRenderProps<TData, TValue, TOptions = unknown> = {
   /** The resolved cell value (through the column's `accessorKey`/`accessorFn`). */
   value: TValue;
   /** The full data row this cell belongs to. */
-  row: TData;
+  row: ReadonlyRow<TData>;
   /** The row's `getRowId()` value — stable row identity (see {@link CellRef}). */
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
@@ -214,7 +217,7 @@ export type CellRenderProps<TData, TValue, TOptions = unknown> = {
 /** Context passed to the grid-level {@link ColumnDef}-agnostic `getCellClassName` prop. */
 export type CellClassNameCtx<TData, TValue> = {
   value: TValue;
-  row: TData;
+  row: ReadonlyRow<TData>;
   /** The row's `getRowId()` value — stable row identity (see {@link CellRef}). */
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
@@ -226,7 +229,7 @@ export type CellClassNameCtx<TData, TValue> = {
 
 /** Context passed to the grid-level `getRowClassName` prop; the row half of {@link CellClassNameCtx}. */
 export type RowClassNameCtx<TData> = {
-  row: TData;
+  row: ReadonlyRow<TData>;
   /** The row's `getRowId()` value. */
   rowId: string;
   /** Display (view-index) row index: the sorted/filtered position. */
@@ -247,7 +250,7 @@ export type GetCellClassName<TData> = (ctx: CellClassNameCtx<TData, unknown>) =>
 /** Context passed to `onCellClick`. Same shape as {@link CellClassNameCtx} plus the column's real index (not just its view row). */
 export type CellClickCtx<TData, TValue> = {
   value: TValue;
-  row: TData;
+  row: ReadonlyRow<TData>;
   column: ColumnDef<TData, TValue>;
   /** The row's `getRowId()` value — stable row identity (see {@link CellRef}). */
   rowId: string;
@@ -361,7 +364,7 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    * the column's own `validate` (beside a column Standard Schema, it receives no row). A Standard
    * Schema type `validate` applies only to a column without its own.
    */
-  validate?: ((value: TValue, row: TData, options?: TOptions, labels?: DataGridLabels) => string | null) | StandardSchemaV1<TValue> | undefined;
+  validate?: ((value: TValue, row: ReadonlyRow<TData>, options?: TOptions, labels?: DataGridLabels) => string | null) | StandardSchemaV1<TValue> | undefined;
   /**
    * The edit gestures ACTIVATE this cell in place instead of opening an editor: Enter/F2, a
    * stationary click, and double-click commit `activate(value, options)` through `commitCellValue`
@@ -399,9 +402,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * `accessorKey`/`setValue`) is read-only by construction: edits, pastes, and fills are dropped
    * for it. Pair it with `setValue` to make the computed value writable.
    */
-  accessorFn?: ((row: TData) => TValue) | undefined;
+  accessorFn?: ((row: ReadonlyRow<TData>) => TValue) | undefined;
   /** Immutable write-back; defaults to spreading `accessorKey`. Required for writability when `accessorKey` is absent. */
-  setValue?: BivariantMethod<(row: TData, value: TValue) => TData> | undefined;
+  setValue?: BivariantMethod<(row: ReadonlyRow<TData>, value: TValue) => TData> | undefined;
   /**
    * Cell type registry key; default "text". A column without a `type` sorts with the numeric-aware
    * text compare that ignores case and accents, instead of the `text` type's `compare`.
@@ -409,7 +412,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   type?: string | undefined;
   options?: unknown;
   /** Blocks edits; the function form decides per row. A function that throws makes the cell read-only. */
-  readOnly?: boolean | ((row: TData) => boolean) | undefined;
+  readOnly?: boolean | ((row: ReadonlyRow<TData>) => boolean) | undefined;
   /**
    * Rejects a value: the function form returns an error message (`null` accepts) and gets `ctx` (the rows before the write, the cells this write sets, `valueOf`; `unique()` uses it), or any
    * `StandardSchemaV1` for `TValue` (Zod/Valibot/ArkType/...) — detected at the call site via
@@ -419,9 +422,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * On success the COMMITTED value is `result.value`: a schema can transform, but its output type is its input type, so a transform to another type does not type-check.
    * `TValidate` keeps `defineColumns` columns with a narrow `TValue` assignable to the shared `ColumnDef<TData, unknown>` array; it erases only at the store boundary (see `AnyColumnDef`).
    */
-  validate?: ((value: TValidate, row: TData, ctx: CellValidateContext<TData, TValidate>) => string | null) | StandardSchemaV1<TValidate> | undefined;
+  validate?: ((value: TValidate, row: ReadonlyRow<TData>, ctx: CellValidateContext<TData, TValidate>) => string | null) | StandardSchemaV1<TValidate> | undefined;
   /** Validates every cell of this column that one write sets in one call (`null` accepts), after `validate`; one answer per cell, in order. Ignored beside a Standard Schema. */
-  validateMany?: ((cells: readonly { value: TValidate; row: TData }[]) => readonly (string | null)[]) | undefined;
+  validateMany?: ((cells: readonly { value: TValidate; row: ReadonlyRow<TData> }[]) => readonly (string | null)[]) | undefined;
   /**
    * What a `validate` rejection does. `"block"` (default): a single-cell commit is refused (the editor
    * stays open with the message); paste, fill, `updateCells`, import, Delete, and Cut drop or clear the value (Delete and Cut keep the cell as it is). `"warn"`:
@@ -615,7 +618,7 @@ export type GridCommandCtx<TData = unknown> = {
   /** The view (display) column index of the active cell, or `null` when no cell is active. */
   viewColumnIndex: number | null;
   /** The data row of the active cell, or `undefined` when none. */
-  row: TData | undefined;
+  row: ReadonlyRow<TData> | undefined;
   /** The grid's effective `readOnly` flag. */
   readOnly: boolean;
 };
