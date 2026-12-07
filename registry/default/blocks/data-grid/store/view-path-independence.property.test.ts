@@ -205,13 +205,21 @@ describe("a deferred write that moves a sort column only through a field it read
     store.getState().actions.reconcileView();
     return viewIds(store).join("");
   }
+  it("marks the view stale after an edit of a field a derived sort column reads, and re-places the row on reconcileView", () => {
+    const store = createDataGridStore({ defaultData: [{ id: "a", qty: 1 }, { id: "b", qty: 2 }, { id: "c", qty: 3 }], columns: derived, getRowId: (row: Row) => row.id, cellTypes: builtinCellTypes } as unknown as InternalSyncProps);
+    store.getState().actions.setSorts([{ columnId: "score", direction: "asc" }]);
+    store.getState().actions.commitCellValue({ rowId: "a", columnId: "qty" }, 9);
+    expect(store.getState().viewStale).toBe(true);
+    store.getState().actions.reconcileView();
+    expect(viewIds(store).join("")).toBe("bca");
+  });
+
   it("re-places the row at once with reorder immediate", () => {
     for (const [sortColumn, patchColumn] of [["score", "qty"], ["qty", "setQty"], ["score", "setQty"]] as const) expect(sortedAfterWrite(sortColumn, patchColumn, "immediate")).toBe("bca");
   });
-  // known bug: resolveReorder downgrades these batches to "never" by column id, so viewStale stays false and reconcileView does nothing
   for (const [sortColumn, patchColumn] of [["score", "qty"], ["qty", "setQty"], ["score", "setQty"]] as const) {
     for (const reorder of ["defer", "frame"] as const) {
-      it.fails(`re-places the row on reconcileView: sort ${sortColumn}, write ${patchColumn}, ${reorder}`, () => {
+      it(`re-places the row on reconcileView: sort ${sortColumn}, write ${patchColumn}, ${reorder}`, () => {
         expect(sortedAfterWrite(sortColumn, patchColumn, reorder)).toBe("bca");
       });
     }

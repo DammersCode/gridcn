@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed a write that moves a row only through a field a derived sort, filter or group column reads, such as a sort on `score = qty * 2` and a write to `qty`, or a `setValue` column that writes the sorted field. An `updateCells` with `reorder: "defer"` or `"frame"` and an edit, paste, fill or delete left the row in place for good: the view never went stale, so `reconcileView()` did nothing. Such a write now marks the view stale like a write to the sort column itself.
 - Fixed the internal shift of the checked rows for a row delete: a checked row that the delete removed stayed checked, as the row that took its place. No release path deletes through it yet; inserts and duplicates were right.
 - Fixed the sort of a `number` column that holds `-Infinity` or `Infinity`: such a pair fell back to text order, so `-Infinity` sorted after `-5`. The built-in number `compare` now returns the sign of the difference, and numbers past 1e300 take the fast keyed sort.
 - Fixed a `renderMarker`, `renderMarkerHeader` or `renderGroupLabel` passed after mount: it drew nothing until the next state change, for example the playground's Custom marker switch.

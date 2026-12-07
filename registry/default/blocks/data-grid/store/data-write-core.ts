@@ -200,7 +200,7 @@ export function viewIndexOf(s: DataGridStoreState, data = s.data): number[] {
  */
 export function reconcileAfterWrite(s: DataGridStoreState, nextData: readonly unknown[], ops: readonly DataOp<unknown>[]): Partial<DataGridStoreState> {
   const written = writtenCells(ops);
-  const touches = touchesViewInputs(written, viewInputSorts(s), viewFiltersOf(s)) || movesTreeCells(s, nextData, written);
+  const touches = touchesViewInputs(s.columns, written, viewInputSorts(s), viewFiltersOf(s)) || movesTreeCells(s, nextData, written);
   const viewStale = s.viewStale || touches;
   // A pivot rebuild follows a write that moves a row between groups or keys; refreshing first would paint a frame that matches neither state.
   const groups = touches && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, null, written);
@@ -217,7 +217,7 @@ const writtenCells = (ops: readonly DataOp<unknown>[]): CellPatch[] =>
 
 /** Whether `ops` move a row between the groups or keys of a client pivot, which then rebuilds at the next frame. */
 export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): boolean {
-  return s.groupLayout?.pivot !== undefined && touchesViewInputs(writtenCells(ops), viewInputSorts(s), viewFiltersOf(s));
+  return s.groupLayout?.pivot !== undefined && touchesViewInputs(s.columns, writtenCells(ops), viewInputSorts(s), viewFiltersOf(s));
 }
 
 /**

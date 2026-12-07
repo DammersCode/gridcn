@@ -179,29 +179,25 @@ export function diffRowIndex(
  */
 export function resolveReorder(
   requested: UpdateCellsOptions["reorder"],
+  columns: readonly AnyColumnDef[],
   patches: readonly CellPatch[],
   sortState: readonly SortSpec[],
   filterState: readonly FilterNode[],
 ): "defer" | "immediate" | "frame" | "never" {
   const mode = requested ?? "defer";
   if (mode !== "defer" && mode !== "frame") return mode;
-  return touchesViewInputs(patches, sortState, filterState) ? mode : "never";
+  return touchesViewInputs(columns, patches, sortState, filterState) ? mode : "never";
 }
 
-/** True when any patch writes a column that the active sort or filter reads. */
+/** True when a patch can move a row in the active sort or filter, also through a field a derived or `setValue` column reads or writes. */
 export function touchesViewInputs(
+  columns: readonly AnyColumnDef[],
   patches: readonly CellPatch[],
   sortState: readonly SortSpec[],
   filterState: readonly FilterNode[],
 ): boolean {
   if (sortState.length === 0 && filterState.length === 0) return false;
-  const viewColumns = new Set<string>();
-  for (const sort of sortState) viewColumns.add(sort.columnId);
-  forEachFilterSpec(filterState, (filter) => viewColumns.add(filter.columnId));
-  for (const patch of patches) {
-    if (viewColumns.has(patch.columnId)) return true;
-  }
-  return false;
+  return !patchesLeaveViewAlone(columns, patches, sortState, filterState);
 }
 
 /**
