@@ -31,7 +31,7 @@ describe("useImportBlock", () => {
       },
       {
         wrapper: ({ children }: { children: ReactNode }) => (
-          <DataGridProvider data={rows} columns={[{ id: "n", accessorKey: "n", type: "number" }]} getRowId={(row) => row.id}>
+          <DataGridProvider data={rows} columns={[{ id: "n", header: "N", accessorKey: "n", type: "number" }]} getRowId={(row) => row.id}>
             {children}
           </DataGridProvider>
         ),

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -18,7 +18,7 @@ export type UseDataGridHistoryOptions<TData> = {
   /**
    * Identity of the dataset; a change between renders clears both stacks, so undo after a dataset
    * swap cannot reinsert rows from the old dataset. A function receives the grid's sort, filters,
-   * and search text and returns the key, so `datasetKey: serverSpecKey` clears the stacks on every
+   * filter join, search text, group columns and pivot, and returns the key, so `datasetKey: serverSpecKey` clears the stacks on every
    * server spec change and needs no server hook result. Omit it and reset with `clear()` instead.
    */
   datasetKey?: string | number | ((spec: ServerSpec) => string | number) | undefined;
@@ -285,7 +285,18 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const sorts = useDataGridSortState();
       const filters = useDataGridFilterState();
       const searchText = useDataGridSearchText();
-      const specKey = useMemo(() => specKeyRef.current?.({ sorts, filters, searchText }), [sorts, filters, searchText]);
+      const filterJoin = useDataGridSelector((s) => s.filterJoin);
+      const groupBy = useDataGridSelector((s) => s.groupBy);
+      const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
+      const specKey = useMemo(
+        () =>
+          specKeyRef.current?.({
+            ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }),
+            ...(groupBy.length > 0 ? { groupBy } : null),
+            ...(pivotColumnIds.length > 0 ? { pivot: { columnIds: pivotColumnIds } } : null),
+          }),
+        [sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
+      );
       const lastSpecKey = useRef(specKey);
       useEffect(() => {
         if (lastSpecKey.current === specKey) return;
