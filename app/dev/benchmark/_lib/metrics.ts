@@ -144,11 +144,6 @@ export function observeLongTasks(): LongTaskObserver {
   };
 }
 
-export type MetricRow = {
-  metric: string;
-  value: string;
-};
-
 /**
  * A scroll tier is a repeating gesture: `burstFrames` of movement at `peakDelta`, decelerating
  * across the burst, then `settleFrames` of no movement at all.
