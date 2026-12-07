@@ -5,7 +5,7 @@ import { createSaveTracker } from "./save-tracker";
 import type { DataChange, GridBulkValidationError, GridValidationErrorEvent, ViewCoord } from "../types";
 import { emitAfterWrites, reconcileNow, resolveRefOrWarn, skippedBy, type DataWriteContext, type DataWriteDeps, type GetState, type SetState, type WriteEnv } from "./data-write-core";
 import { applyCellUpdatesImpl, deleteCellsById, deleteSelectionImpl } from "./bulk-writes";
-import { updateCellsImpl } from "./update-cells";
+import { updateCellsCore } from "./update-cells";
 import { insertRowsImpl } from "./row-inserts";
 import { deleteRowsImpl, deleteRowsAtImpl } from "./row-deletes";
 import { duplicateRowsImpl, duplicateRowsAtImpl } from "./row-duplicates";
@@ -96,7 +96,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     },
     _deleteCellsById: (rowIds, columnIds) => deleteCellsById(env, rowIds, columnIds),
     applyCellUpdates: (updates, source, rejected, warnings, appended) => applyCellUpdatesImpl(env, updates, source, { rejected, warnings, appended }),
-    updateCells: (patches, options) => updateCellsImpl(env, patches, options),
+    updateCells: (patches, options) => updateCellsCore(env, patches, options),
     updateRows(updates, options) {
       if (updates.length === 0) return { applied: 0, skipped: [], pending: false };
       const patches: CellPatch[] = [];

@@ -1,5 +1,6 @@
 import type { StoreApi } from "zustand/vanilla";
 import { cellErrorKey, EMPTY_CELL_ERRORS, flashCellKey, flashKeyRowId, mergeCellErrors, rowIdAtViewRow } from "./compute";
+import type { CellRef } from "../types";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 
 type Access = { set: StoreApi<DataGridStoreState>["setState"]; get: StoreApi<DataGridStoreState>["getState"] };
@@ -36,8 +37,9 @@ export function createFlashCells({ set, get }: Access) {
     replayKeys.clear();
     if (restored.size !== current.size) set({ flashingCells: restored });
   };
-  const flashCells: DataGridActions["flashCells"] = (cells, durationMs = 1400) => {
-    if (cells.length === 0) return;
+  /** Arms the expiry and replay of `cells` and returns the next `flashingCells`, or `null` for no cells; the caller writes it. */
+  const nextFlashingCells = (cells: readonly CellRef[], durationMs = 1400): ReadonlySet<string> | null => {
+    if (cells.length === 0) return null;
     const live = get().flashingCells;
     const next = new Set(live);
     const expiry = Date.now() + durationMs;
@@ -58,7 +60,11 @@ export function createFlashCells({ set, get }: Access) {
       sweepTimer = setTimeout(sweep, durationMs);
     }
     if (replayed && replayFrame === undefined) replayFrame = requestAnimationFrame(replay);
-    set({ flashingCells: next });
+    return next;
+  };
+  const flashCells: DataGridActions["flashCells"] = (cells, durationMs) => {
+    const next = nextFlashingCells(cells, durationMs);
+    if (next) set({ flashingCells: next });
   };
   const dispose = (): void => {
     clearTimeout(sweepTimer);
@@ -69,7 +75,7 @@ export function createFlashCells({ set, get }: Access) {
     replayKeys.clear();
     flashExpiry.clear();
   };
-  return { flashCells, dispose };
+  return { flashCells, nextFlashingCells, dispose };
 }
 
 /** Drops the flashes of the rows outside `keptViewRows`. */
