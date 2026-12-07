@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { cellErrorKey } from "./cell-errors";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
@@ -92,7 +93,7 @@ describe("validateRow", () => {
     const store = makeStore();
     store.getState().actions.updateCells([{ rowId: "b:x", columnId: "discount", value: 500 }], { source: "stream" });
     const errors = store.getState().cellErrors;
-    expect(errors.get("b:x:discount")).toBe("discount above price");
+    expect(errors.get(cellErrorKey("b:x", "discount"))).toBe("discount above price");
     expect(errors.size).toBe(1);
   });
 

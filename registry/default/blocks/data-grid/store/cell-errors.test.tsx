@@ -12,6 +12,7 @@ import {
   type DataGridSyncProps,
 } from "../store";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
+import { pruneCellErrors } from "./cell-errors";
 
 type Row = { id: string; name: string; age: number; active: boolean };
 
@@ -564,8 +565,8 @@ describe("pruning on row-shape changes", () => {
         result.current.actions.deleteRowsAt(viewIndexes([1])); // deletes rowId "t1:o8"
       });
 
-      expect(result.current.cellErrors.get("t1:o9:meta:sku")).toBe("rejected");
-      expect(result.current.cellErrors.has("t1:o8:meta:sku")).toBe(false);
+      expect(result.current.cellErrors.get(cellErrorKey("t1:o9", "meta:sku"))).toBe("rejected");
+      expect(result.current.cellErrors.has(cellErrorKey("t1:o8", "meta:sku"))).toBe(false);
     });
 
     it("an exact-key row probe does not report a colon-prefix rowId's error as its own", () => {
@@ -577,7 +578,7 @@ describe("pruning on row-shape changes", () => {
         result.current.actions.setCellErrors([{ rowId: "t1:o9", columnId: "meta:sku", message: "rejected" }]);
       });
 
-      expect(result.current.cellErrors.get("t1:o9:meta:sku")).toBe("rejected");
+      expect(result.current.cellErrors.get(cellErrorKey("t1:o9", "meta:sku"))).toBe("rejected");
       expect(result.current.t1HasError).toBe(false);
     });
 
@@ -603,7 +604,26 @@ describe("pruning on row-shape changes", () => {
         result.current.actions.deleteRowsAt(viewIndexes([0])); // deletes rowId "t1:o9" itself
       });
 
-      expect(result.current.cellErrors.has("t1:o9:meta:sku")).toBe(false);
+      expect(result.current.cellErrors.has(cellErrorKey("t1:o9", "meta:sku"))).toBe(false);
     });
+  });
+});
+
+describe("cellErrorKey with colons in the ids", () => {
+  it("gives two different cells two different keys", () => {
+    expect(cellErrorKey("a:b", "c")).not.toBe(cellErrorKey("a", "b:c"));
+    expect(cellErrorKey("a\\", "b")).not.toBe(cellErrorKey("a", "\b"));
+  });
+  it("keeps the plain rowId:columnId form for ids without a colon", () => {
+    expect(cellErrorKey("r1", "name")).toBe("r1:name");
+  });
+  it("prunes the error of a deleted child row whose parent id is a prefix", () => {
+    const errors = new Map([[cellErrorKey("t1:o9", "x"), "bad"], [cellErrorKey("t1", "meta:sku"), "bad"]]);
+    const pruned = pruneCellErrors(errors, [{ id: "t1" }], (row) => (row as { id: string }).id);
+    expect([...pruned.keys()]).toEqual([cellErrorKey("t1", "meta:sku")]);
+  });
+  it("keeps the error of a live row whose id and column id both hold colons", () => {
+    const errors = new Map([[cellErrorKey("t1:o9", "meta:sku"), "bad"]]);
+    expect(pruneCellErrors(errors, [{ id: "t1:o9" }], (row) => (row as { id: string }).id)).toBe(errors);
   });
 });
