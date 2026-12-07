@@ -10,10 +10,9 @@ export function cellErrorKey(rowId: string, columnId: string): string {
 function cellErrorKeyRowId(key: string): string {
   let rowId = "";
   for (let i = 0; i < key.length; i++) {
-    const char = key[i]!;
-    if (char === ":") return rowId;
-    if (char === "\\") i++;
-    rowId += key[i];
+    if (key[i] === ":") return rowId;
+    if (key[i] === "\\") i++;
+    rowId += key.charAt(i);
   }
   return rowId;
 }
