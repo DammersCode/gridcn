@@ -276,6 +276,30 @@ function sameOrder(a, b) {
 }
 
 const fmt = (x) => x.toFixed(1).padStart(8);
+const caseColumn = (testCase) => testCase.column ?? testCase.sorts[0]?.columnId ?? testCase.filters?.[0]?.columnId;
+const isTextColumn = (columnId) => ["text", undefined].includes(columnDefs.find((column) => column.id === columnId)?.type);
+
+// The amended scalability rule's reference: a bare pass reading every row string of the case's column, same rows, same run.
+let scanSink = 0;
+function scanMs(rows, columnId) {
+  const scan = () => {
+    let h = 0;
+    for (const row of rows) {
+      const s = row[columnId];
+      if (typeof s === "string") h = (h + s.length + (s.charCodeAt(0) | 0)) | 0;
+    }
+    scanSink ^= h;
+  };
+  for (let i = 0; i < 2; i++) scan();
+  const times = [];
+  for (let i = 0; i < Math.max(opts.runs, 5); i++) {
+    globalThis.gc();
+    const start = performance.now();
+    scan();
+    times.push(performance.now() - start);
+  }
+  return median(times);
+}
 const results = [];
 let profiled = false;
 for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
@@ -312,8 +336,8 @@ for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
       profiled = true;
     }
     const current_ = summarize(runs[impls.length - 1]);
-    const row = { rows: rowCount, case: testCase.name, ...current_ };
-    let line = `${String(rowCount).padStart(8)}  ${testCase.name.padEnd(34)} median ${fmt(current_.medianMs)} ms ±${current_.madMs.toFixed(1).padStart(6)} [${current_.minMs.toFixed(0)}-${current_.maxMs.toFixed(0)}]  peak +${current_.peakMb.toFixed(0)} MB  gc ${current_.gcPauseMs.toFixed(0)}ms/${current_.gcCount}`;
+    const row = { rows: rowCount, case: testCase.name, ...current_, scanMs: scanMs(rows, caseColumn(testCase)) };
+    let line = `${String(rowCount).padStart(8)}  ${testCase.name.padEnd(34)} median ${fmt(current_.medianMs)} ms ±${current_.madMs.toFixed(1).padStart(6)} [${current_.minMs.toFixed(0)}-${current_.maxMs.toFixed(0)}]  peak +${current_.peakMb.toFixed(0)} MB  gc ${current_.gcPauseMs.toFixed(0)}ms/${current_.gcCount}  scan ${row.scanMs.toFixed(1)} ms`;
     if (baseline) {
       const before = summarize(runs[0]);
       row.baseline = before;
@@ -323,6 +347,25 @@ for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
     }
     results.push(row);
     console.log(line);
+  }
+}
+
+// Growth per 10x rows between the smallest and largest count. Limit: 1.15; a text case gets max(1.15, scan e + 0.05).
+if (!opts.live && !opts.grouped && opts.rows.length > 1) {
+  const [small, large] = [Math.min(...opts.rows), Math.max(...opts.rows)];
+  const growth = (a, b) => Math.log10(b / a) / Math.log10(large / small);
+  console.log(`
+growth e per 10x rows, ${small} to ${large}:`);
+  for (const testCase of CASES) {
+    const [a, b] = [small, large].map((n) => results.find((r) => r.rows === n && r.case === testCase.name));
+    if (!a || !b) continue;
+    const e = growth(a.medianMs, b.medianMs);
+    const scanE = growth(a.scanMs, b.scanMs);
+    const text = isTextColumn(caseColumn(testCase));
+    const limit = text ? Math.max(1.15, scanE + 0.05) : 1.15;
+    const ok = e <= limit && b.medianMs <= 1000;
+    Object.assign(b, { e, scanE, limit, ok });
+    console.log(`  ${testCase.name.padEnd(34)} ${fmt(a.medianMs)} -> ${fmt(b.medianMs)} ms  e ${e.toFixed(2)}  scan e ${scanE.toFixed(2)}  limit ${limit.toFixed(2)}${text ? " (text)" : ""}  ${ok ? "ok" : "OVER"}`);
   }
 }
 
