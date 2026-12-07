@@ -1,7 +1,7 @@
 "use client";
 
 import { useImperativeHandle, type ReactNode, type Ref } from "react";
-import type { DataGridApi } from "./types";
+import type { DataGridApi, ReadonlyRow } from "./types";
 import {
   DataGridProvider,
   createDataGridSelector,
@@ -231,6 +231,7 @@ export type {
   CompactSelectionLike,
   DataOp,
   DataChange,
+  ReadonlyRow,
   CellRenderProps,
   CellEditorProps,
   CellType,
@@ -327,7 +328,7 @@ export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): 
 export function createDataGridHooks<TData>() {
   return {
     useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>, // fixes TData on the plain hooks, which are generic over the erased row type
-    useDataGridRow: useDataGridRow as (viewRowIndex: number) => TData | undefined, // same TData fix
+    useDataGridRow: useDataGridRow as (viewRowIndex: number) => ReadonlyRow<TData> | undefined, // same TData fix
     useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridSelector: createDataGridSelector<TData>(),

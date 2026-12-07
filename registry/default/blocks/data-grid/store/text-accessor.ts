@@ -9,6 +9,7 @@ import { reportTextThrow } from "../cell-types/display-text";
 import type { AnyColumnDef } from "./types";
 import { reportColumnOnce, reportOnce } from "./write-ack";
 import { dictionaryOf } from "./search-columns";
+import { sortKeyCacheOf } from "./sort-key-cache";
 
 const READ_THREW = Symbol("read threw");
 
@@ -205,6 +206,7 @@ export function textAccessorFor(
     };
     return { ...rest, read } as SortKeyReader; // rest plus read makes up the sort key reader
   };
+  if (errorScope) accessor.sortKeyCache = sortKeyCacheOf(errorScope, data, cellTypes, (columnId) => byId.get(columnId));
 
   accessor.isEmpty = (rowIndex, columnId) => {
     const column = byId.get(columnId);

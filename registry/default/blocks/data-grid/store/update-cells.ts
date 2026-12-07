@@ -121,32 +121,35 @@ type PatchWrite = {
   nextData: readonly unknown[];
 };
 
+/** What one patch write sets beside the data: its cell errors, its stale marks, and the flash of its cells. */
+type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null };
+
 /** Fast path: no view rebuild, so view-derived state keeps its identity; a grouped view still gets fresh aggregates. */
-function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, reorder: "defer" | "frame" | "never", write: { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows> }): void {
+function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, reorder: "defer" | "frame" | "never", write: WriteExtras): void {
   const { get, set, ctx } = env;
   // Recorded for `"never"` too, so a later reconcile stays correct when the caller's assertion was wrong.
   rememberDeferredRows(ctx, batch.touchedRows);
   // A pivot rebuild at the next frame replaces the cells; refreshing them first would paint a frame that matches neither state.
   const groups = reorder === "frame" && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, batch.touchedRows, patches);
   const search = searchAfterBatch(s, nextData, batch.touchedRows, get, set);
-  const { cellErrors, marks } = write;
+  const { cellErrors, marks, flash } = write;
   const stale = marks.state;
   writeThenEmit(ctx, s, { next: nextData, change: { source: options.source, ops: batch.ops } }, () =>
-    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search } : { data: nextData, cellErrors, ...stale, ...groups, ...search }),
+    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...flash } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...flash }),
   );
   if (reorder === "frame" && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(env, false));
   if (marks.touched && options.reorder !== "never") ctx.reshape?.("stale");
 }
 
 /** Re-places only touched and earlier deferred rows; the binary search trusts the rest of the order. */
-function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, write: { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows> }): void {
+function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, write: WriteExtras): void {
   const { set, ctx, followView } = env;
-  const { cellErrors, marks } = write;
+  const { cellErrors, marks, flash } = write;
   const change = { source: options.source, ops: batch.ops };
   // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
   const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
   if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFiltersOf(s))) {
-    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches) }));
+    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...flash }));
     return;
   }
   const viewIndex = resolveViewIndex(s, nextData, pendingRows(ctx, batch.touchedRows));
@@ -160,12 +163,13 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
       ...marks.state,
       ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
       ...computeSearchMatches(s, { data: nextData, viewIndex }),
+      ...flash,
     }),
   );
   if (marks.touched) requestReshape(ctx, warnDev);
 }
 
-function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: readonly CellErrorEntry[] | undefined): void {
+function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: readonly CellErrorEntry[] | undefined, flash: WriteExtras["flash"]): void {
   const { ctx } = env;
   const { s, patches, options, batch, nextData } = w;
   // Under a client pivot no row shows, so a write that moves a row between groups or keys rebuilds at the next frame.
@@ -174,8 +178,20 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
   const cellErrors = batchCellErrors(env, s, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
-  if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks });
-  else writeWithoutRebuild(env, w, reorder, { cellErrors, marks });
+  if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash });
+  else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash });
+}
+
+/** The flash of the cells a batch applied, in visible columns; it rides on the data write, so a tick notifies once. */
+function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], skippedPatches: readonly UpdateCellsSkip[]): WriteExtras["flash"] {
+  const skipped = new Set(skippedPatches.map((skip) => skip.patchIndex));
+  const visible = new Set(s.visibleColumns.map((column) => column.id));
+  const cells: CellRef[] = [];
+  patches.forEach((patch, patchIndex) => {
+    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: patch.rowId, columnId: patch.columnId });
+  });
+  const flashingCells = env.nextFlashingCells(cells);
+  return flashingCells ? { flashingCells } : null;
 }
 
 export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions, prevalidatedWarnings?: readonly CellErrorEntry[]): UpdateCellsVerdict {
@@ -191,28 +207,7 @@ export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], op
   const batch = computeCellPatchBatch(s, patches, rowIndex, skipValidation, options.source);
   const nextData = batch.nextData;
   const applied = nextData === null ? 0 : batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);
-  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings);
+  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings, options.flash && applied > 0 ? flashOf(env, s, patches, batch.skipped) : null);
   emitStreamRejections(env, patches, batch.rejected, options.source);
   return { applied, skipped: batch.skipped, pending: false };
-}
-
-function flashApplied(env: WriteEnv, patches: readonly CellPatch[], verdict: UpdateCellsVerdict): void {
-  if (verdict.applied === 0) return;
-  const state = env.get();
-  const skipped = new Set(verdict.skipped.map((skip) => skip.patchIndex));
-  const visible = new Set(state.visibleColumns.map((column) => column.id));
-  const cells: CellRef[] = [];
-  patches.forEach((patch, patchIndex) => {
-    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: patch.rowId, columnId: patch.columnId });
-  });
-  state.actions.flashCells(cells);
-}
-
-export function updateCellsImpl(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions): UpdateCellsVerdict {
-  const verdict = updateCellsCore(env, patches, options);
-  if (options?.flash) {
-    if (verdict.settled) void verdict.settled.then((settled) => flashApplied(env, patches, settled), () => {});
-    else flashApplied(env, patches, verdict);
-  }
-  return verdict;
 }

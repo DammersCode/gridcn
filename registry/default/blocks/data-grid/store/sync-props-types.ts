@@ -1,6 +1,6 @@
 import type { SelectionChangeDetails } from "./selection-change";
 import type { ExpandedState, PivotSpec, ServerGroupLayout } from "../group-types";
-import type { ViewCellRef, ViewCoord, AutosizeOptions, ColumnGroupDef, ColumnLayout, DataChange, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridCommand, GridEditEndEvent, CheckedRowsLifetime, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, RowMarkersMode, SelectionState, SearchMode, SortSpec } from "../types";
+import type { ViewCellRef, ViewCoord, AutosizeOptions, ColumnGroupDef, ColumnLayout, DataChange, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridCommand, ReadonlyRow, GridEditEndEvent, CheckedRowsLifetime, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, RowMarkersMode, SelectionState, SearchMode, SortSpec } from "../types";
 import type { DeepPartialLabels } from "../labels";
 import type { DataGridFeatureProps } from "./feature-props";
 import type { DataGridKeyProps } from "./key-props";
@@ -38,7 +38,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * Stable, unique id of a row. Defaults to the row's `id` field (string or number) and throws
    * for a row without one. Pass it when rows have no `id` or the id lives elsewhere.
    */
-  getRowId?: ((row: TData, dataRowIndex: number) => string) | undefined;
+  getRowId?: ((row: ReadonlyRow<TData>, dataRowIndex: number) => string) | undefined;
   /**
    * Disables every user write grid-wide, independent of any per-column `readOnly`: editing, delete, paste, fill, cut,
    * row operations, row id swaps, undo, and redo. Setting it to `true` cancels an open edit session.
@@ -51,7 +51,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   keymap?: Keymap | undefined;
   /** Fired once per change (a user gesture, an action, or a `"stream"` push) with the next data array and a row-id-based delta batch, after the grid stores that array. */
-  onDataChange?: ((next: readonly TData[], change: DataChange<TData>) => void) | undefined;
+  onDataChange?: ((next: readonly ReadonlyRow<TData>[], change: DataChange<TData>) => void) | undefined;
   /**
    * Saves a change on a server. Runs once per change after `onDataChange`, for every `source` except
    * `"rollback"` (the revert of a refusal), `"stream"` (a server push must not echo back), and `"id-swap"`. Return a promise
@@ -104,7 +104,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * when the row is gone, and when the grid unmounts; an aborted verdict is dropped. An id swap
    * (`replaceRowId`) cancels a pending verdict of the row and runs `validateRow` again for the swapped row.
    */
-  validateRow?: ((row: TData, rowId: string, ctx: GateContext) => Record<string, string> | null | Promise<Record<string, string> | null>) | undefined;
+  validateRow?: ((row: ReadonlyRow<TData>, rowId: string, ctx: GateContext) => Record<string, string> | null | Promise<Record<string, string> | null>) | undefined;
   /**
    * Custom cell types keyed by `ColumnDef.type`, merged OVER the built-in registry — built-ins
    * you do not name keep working. A `null` entry removes a built-in (or a previously provided
@@ -262,7 +262,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.
    */
-  duplicateRow?: ((row: TData, dataRowIndex: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
+  duplicateRow?: ((row: ReadonlyRow<TData>, dataRowIndex: number, ctx: GateContext & { parentId?: string | null | undefined }) => TData | Promise<TData>) | undefined;
   /**
    * Consumer-defined keyboard commands keyed by name — the dispatch target of keymap bindings
    * that name no built-in action (see {@link GridCommand}). A name that shadows a built-in action

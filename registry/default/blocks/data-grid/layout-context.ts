@@ -1,5 +1,6 @@
 import { createContext, use, useMemo, type CSSProperties, type ReactElement, type ReactNode, type RefObject } from "react";
 import type { GroupLabelCtx } from "./group-types";
+import type { CellType } from "./types";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { useDataGridColumnWidths, useDataGridRowMarkers, type AnyColumnDef } from "./store";
 import { resolveColumnWidth, columnMaxWidth, distributeFlexWidths, flexShares } from "./columns/resolve-column-width";
@@ -264,7 +265,10 @@ export function useDataGridRootContext(): DataGridRootContextValue {
 }
 
 /** The part of the root context that body rows and cells read; a column resize or a column window move leaves it unchanged. */
-export type DataGridCellContextValue = Pick<DataGridRootContextValue, "interaction" | "cellErrorScope">;
+export type DataGridCellContextValue = Pick<DataGridRootContextValue, "interaction" | "cellErrorScope"> & {
+  /** The resolved registry, read once in the root so that no cell subscribes to the store for it. */
+  cellTypes: Record<string, CellType>;
+};
 
 export const DataGridCellContext = createContext<DataGridCellContextValue | null>(null);
 

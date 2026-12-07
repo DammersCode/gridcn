@@ -167,6 +167,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
     remapEditing: scope.remapEditing,
     endEditSession: scope.edits.endSession,
     renameRowKeys: (oldId, newId) => { scope.rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
+    nextFlashingCells: flashes.nextFlashingCells,
   }));
   const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => scope.streamQueue.hold(patches, options, verdict));
   const checks = buildOnce(() => createCheckActions({ set, get, dataWrite, rowIndexCache: scope.rowIndexCache, warnOnce: scope.warnStoreOnce, announceChecked: scope.announceChecked, rowGestureAt, restartRowGesture: (s, target) => restartRowGesture(scope.rowIndexCache, s, target) }));

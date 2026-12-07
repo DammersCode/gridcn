@@ -286,6 +286,8 @@ export type DataWriteDeps = {
   endEditSession: (session: NonNullable<DataGridStoreState["editing"]>, write: () => void) => void;
   /** Moves the store's row-id keyed bookkeeping (row validation keys, in-flight verdicts, flash timers) from `oldId` to `newId`. */
   renameRowKeys: (oldId: string, newId: string) => void;
+  /** Arms the flash of `cells` and returns the next `flashingCells` for the write's own `set`, or `null` for no cells. */
+  nextFlashingCells: (cells: readonly CellRef[]) => ReadonlySet<string> | null;
 };
 
 /** The per-store state the write actions share: the store access, the factory's closures, and the gate slots of the held writes. */

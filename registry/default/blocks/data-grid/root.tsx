@@ -8,6 +8,7 @@ import type { GetCellClassName, GetRowClassName } from "./types";
 import type { DataGridRootProps, EmptyStateReason } from "./root-props";
 import {
   useDataGridActions,
+  useDataGridCellTypes,
   useDataGridInternalActions,
   useDataGridHasActiveCell,
   useDataGridInstanceId,
@@ -459,7 +460,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const classNames = useClassNameRevision({ getRowClassName: getRowClassName as GetRowClassName<unknown> | undefined, getCellClassName: getCellClassName as GetCellClassName<unknown> | undefined }, renderedRowsRef, enableCellErrorBoundary);
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;
-  const cellContextValue = useMemo(() => ({ interaction, cellErrorScope }), [interaction, cellErrorScope]);
+  const cellTypes = useDataGridCellTypes();
+  const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes }), [interaction, cellErrorScope, cellTypes]);
   const contextValue = useMemo(
     () => ({
       scrollRef,

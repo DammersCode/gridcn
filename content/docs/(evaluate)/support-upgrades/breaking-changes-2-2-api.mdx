@@ -23,6 +23,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 |---|---|---|---|
 | <span id="gate-false-cancels" />An `onBeforeDeleteRows` that returns `undefined`, or a promise of `undefined` | Cancels the delete | Deletes the rows. Only `false` cancels, as in `onBeforeEditStart`. | Return `false` to cancel. |
 | <span id="row-class-ctx" />The arguments of `getRowClassName` | `(row, viewRowIndex)` | One object: `{ row, rowId, viewRowIndex, dataRowIndex }` | Write `({ row, viewRowIndex }) => …`. |
+| <span id="rows-read-only" />A write to a row that the grid gives you, or a row changed in place in the same `data` array | Compiles, and the next sort reads the new value | TypeScript refuses the write. A row changed in place keeps its old sort position until a new `data` array arrives | Change values with `updateCells`, `updateRows`, or `commitChange`, or pass a new array with new row objects. See [read-only rows](/docs/events-state/data-change-events#read-only-rows). |
 
 ## Methods [#methods]
 

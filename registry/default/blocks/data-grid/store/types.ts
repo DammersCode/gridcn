@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { AutosizeFonts } from "../columns/autosize-columns";
 import type { ColumnGroupModel } from "../columns/column-groups";
 import type { GroupStoreState } from "../group-types";
-import type { ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnLayout, DataGridApi, FilterJoinOperator, FilterNode, GridAction, GridCommand, CheckedRowsLifetime, GridSelection, HeaderClickBehavior, Keymap, Resolved, RowMarkersMode, SearchMode, SearchOptions, SortSpec } from "../types";
+import type { ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnLayout, DataGridApi, FilterJoinOperator, FilterNode, GridAction, GridCommand, CheckedRowsLifetime, GridSelection, HeaderClickBehavior, Keymap, Resolved, RowMarkersMode, ReadonlyRow, SearchMode, SearchOptions, SortSpec } from "../types";
 import type { DataGridLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
@@ -64,7 +64,7 @@ export type ColumnDefOf<TData, TValue = unknown> = ColumnDef<TData, TValue, any>
 export type AnyColumnDef = ColumnDefOf<unknown>;
 
 /** The row and column that the clipboard callbacks share. */
-export type ClipboardProcessCtx<TData> = { row: TData; column: ColumnDefOf<TData> };
+export type ClipboardProcessCtx<TData> = { row: ReadonlyRow<TData>; column: ColumnDefOf<TData> };
 
 /** `processCellForClipboard`'s context. */
 export type ClipboardCopyCtx<TData> = ClipboardProcessCtx<TData> & {
@@ -376,8 +376,8 @@ export type DataGridStoreState = Omit<
   actions: DataGridActions;
 };
 
-/** `DataGridStoreState` with `data` typed as `readonly TData[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
-export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly TData[] };
+/** `DataGridStoreState` with `data` typed as `readonly ReadonlyRow<TData>[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
+export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly ReadonlyRow<TData>[] };
 
 export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 

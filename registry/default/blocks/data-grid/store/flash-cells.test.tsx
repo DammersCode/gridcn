@@ -168,6 +168,17 @@ describe("flashCells (transient write-pulse)", () => {
     vi.useRealTimers();
   });
 
+  it.each([undefined, "immediate"] as const)("a flash tick (reorder %s) writes the data and the flash in one store notification", (reorder) => {
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
+    const notifications: { data: boolean; flash: boolean }[] = [];
+    const unsubscribe = result.current.api.subscribe((state, prev) => notifications.push({ data: state.data !== prev.data, flash: state.flashingCells !== prev.flashingCells }));
+    act(() => {
+      result.current.actions.updateCells([{ rowId: "1", columnId: "age", value: 31 }], { source: "stream", flash: true, reorder });
+    });
+    unsubscribe();
+    expect(notifications).toEqual([{ data: true, flash: true }]);
+  });
+
   it("respects a custom duration", () => {
     vi.useFakeTimers();
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });

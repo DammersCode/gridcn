@@ -1,4 +1,4 @@
-import { aggregateRows } from "../aggregate";
+import { aggregateNumber, aggregateNumbers, aggregateRows } from "../aggregate";
 import type { AggregateReducer, GroupKey, GroupLayout, GroupNode, GroupPathSegment, ServerPivotLayout } from "../group-types";
 import { groupIdOf, groupKeyOf, groupKeyText, type OpenTest } from "../store/group-state";
 import type { CellAccessor } from "./build-view-index";
@@ -43,8 +43,13 @@ const rawSource = (accessor: CellAccessor): Source => {
 /** Each row's group key text at one column as a small id: `texts[ids[row]]`. */
 type KeyIds = { ids: Int32Array; texts: string[] };
 
-/** The columns of a build: `source` reads a value, `keyIdsOf` gives every row's group key id. */
-type DenseColumns = { source: Source; keyIdsOf: (columnId: string) => KeyIds };
+type NamedReducer = Extract<AggregateReducer, string>;
+
+/** Gives the number a named reducer reads from each row of one column, by data index. */
+type NumbersOf = (columnId: string, reducer: NamedReducer) => Float64Array;
+
+/** The columns of a build: `source` reads a value, `keyIdsOf` gives every row's group key id, `numbersOf` the numbers a reducer reads. */
+type DenseColumns = { source: Source; keyIdsOf: (columnId: string) => KeyIds; numbersOf: NumbersOf };
 
 /** Gets each column of `rows` through the accessor once, in data order, then answers from dense arrays. */
 function denseColumns(accessor: CellAccessor, rows: readonly number[]): DenseColumns {
@@ -66,7 +71,19 @@ function denseColumns(accessor: CellAccessor, rows: readonly number[]): DenseCol
     return values;
   };
   const keyIdsByColumn = new Map<string, KeyIds>();
+  const numbersByReducer = new Map<string, Float64Array>();
   return {
+    numbersOf: (columnId, reducer) => {
+      const key = `${reducer} ${columnId}`;
+      let numbers = numbersByReducer.get(key);
+      if (!numbers) {
+        const values = valuesOf(columnId);
+        numbers = new Float64Array(size).fill(Number.NaN);
+        for (let row = 0; row < size; row++) if (member[row] === 1) numbers[row] = aggregateNumber(reducer, values[row]);
+        numbersByReducer.set(key, numbers);
+      }
+      return numbers;
+    },
     source: (columnId) => {
       const values = valuesOf(columnId);
       return (rowIndex) => values[rowIndex];
@@ -98,11 +115,11 @@ function denseColumns(accessor: CellAccessor, rows: readonly number[]): DenseCol
   };
 }
 
-function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source): Record<string, unknown> {
+function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source, numbersOf?: NumbersOf): Record<string, unknown> {
   const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   for (const { columnId, reducer } of input.aggregates ?? []) {
     try {
-      out[columnId] = aggregateRows(reducer, rows, source(columnId), input.rowAt);
+      out[columnId] = numbersOf && typeof reducer === "string" ? aggregateNumbers(reducer, rows, numbersOf(columnId, reducer), source(columnId)) : aggregateRows(reducer, rows, source(columnId), input.rowAt);
     } catch (error) {
       input.onReducerError?.(columnId, error);
       out[columnId] = null;
@@ -152,7 +169,7 @@ function bucketLevel(rows: readonly number[], level: number, path: readonly Grou
       label: key === null ? "" : (input.labelOf?.(columnId, key, at(members, 0)) ?? groupKeyText(key)),
       count: members.length,
       childCount: children ? children.length : members.length,
-      aggregates: aggregatesOf(members, input, columns.source),
+      aggregates: aggregatesOf(members, input, columns.source, columns.numbersOf),
     };
     const bucket: GroupBucket = { node, parent: null, groups: children, leaves: innermost ? members : null };
     if (children) for (const child of children) child.parent = bucket;

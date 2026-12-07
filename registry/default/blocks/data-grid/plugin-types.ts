@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState } from "./types";
+import type { CellRef, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
 import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
@@ -31,9 +31,9 @@ export type DataGridApi<TData> = {
   /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */
   getSelectedRows(): DataGridSelectedRows;
   /** The data row with this row id, shown or not (a filter, a page, or a closed parent can hide it); `undefined` for an id not in `data`. */
-  getRow(rowId: string): TData | undefined;
+  getRow(rowId: string): ReadonlyRow<TData> | undefined;
   /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
-  getRowAt(viewRowIndex: number): TData | undefined;
+  getRowAt(viewRowIndex: number): ReadonlyRow<TData> | undefined;
   /**
    * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
    * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
@@ -105,7 +105,7 @@ export type DataGridPlugin<TData = unknown> = {
   /** Row-band contribution: which rows land in which band plus the painter. */
   rowBands?: PluginRowBands | undefined;
   /** Observes every data change after the store write and the consumer's `onDataChange`; a throw goes to `reportError` and does not stop the others. */
-  onDataChange?: BivariantMethod<(next: readonly TData[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
+  onDataChange?: BivariantMethod<(next: readonly ReadonlyRow<TData>[], change: DataChange<TData>, ctx: DataGridPluginCtx<TData>) => void> | undefined;
   /** This plugin's commands, merged into the grid's command map (the consumer's `commands` win; a built-in action name is dropped). */
   commands?: Record<string, GridCommand<TData>> | undefined;
   /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */

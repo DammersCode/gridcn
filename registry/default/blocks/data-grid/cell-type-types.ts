@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { BivariantMethod } from "./types";
+import type { BivariantMethod, ReadonlyRow } from "./types";
 import type { AnyColumnDef, ColumnDefOf } from "./store/types";
 import type { BuiltInFilterOperator, FilterOperator, CustomFilterOperator, FilterSpec, FilterValue } from "./filter-spec";
 
@@ -16,7 +16,7 @@ export type CellEditorProps<TData, TValue, TOptions = unknown> = {
   /** Initial text seed when editing started by typing (type-to-replace); undefined for Enter/F2. */
   initialText?: string | undefined;
   /** The full data row this cell belongs to. */
-  row: TData;
+  row: ReadonlyRow<TData>;
   /** The row's `getRowId()` value — stable row identity. */
   rowId: string;
   /** The id of the column being edited. */

@@ -3,6 +3,10 @@ import type { CellAccessor } from "./build-view-index";
 import { presortForCollator } from "./collator-presort";
 import { sortCollator } from "./sort-collator";
 import { at } from "../lib/typed";
+import { createWarnOnce } from "../is-dev";
+
+declare const process: { env: { NODE_ENV?: string | undefined } };
+const warnStaleOnce = createWarnOnce();
 
 /** Below this many rows the comparator-chain sort wins on setup cost, so the keyed sort stays out. */
 export const KEYED_SORT_MIN_ROWS = 256;
@@ -28,7 +32,14 @@ const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 /** Beyond this magnitude two finite numbers can differ by Infinity, which the comparator treats as unordered. */
 const NUMBER_LIMIT = 1e300;
 
-type Keys = { lo: Uint32Array; hi: Uint32Array | null; bytes: number };
+/** One column's sort keys by position. `emptyKey` is the key of an empty cell in a column without `hi`. */
+export type SortKeys = { lo: Uint32Array; hi: Uint32Array | null; bytes: number; emptyKey: number };
+type Keys = SortKeys;
+
+/** Keeps a column's ascending keys of every data row between sorts; the owner drops them when the rows, the column or the sort locale change. */
+export type SortKeyCache = { get(columnId: string): SortKeys | undefined; set(columnId: string, keys: SortKeys): void };
+
+const ALL_ONES = 0xffffffff;
 
 /**
  * Number keys: the IEEE-754 bits, flipped so unsigned integer order equals numeric order. Descending
@@ -71,7 +82,7 @@ function numberKeys(indices: readonly number[], read: (row: number) => unknown, 
     lo[position] = low;
     hi[position] = high;
   }
-  return { lo, hi, bytes: 8 };
+  return { lo, hi, bytes: 8, emptyKey: ALL_ONES };
 }
 
 /**
@@ -147,7 +158,7 @@ function textKeys(
     const id = ids[position] ?? 0;
     lo[position] = id === EMPTY_ID ? emptyKey : descending ? rank - (rankOfId[id] ?? 0) : (rankOfId[id] ?? 0);
   }
-  return { lo, hi: null, bytes: emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1 };
+  return { lo, hi: null, bytes: emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1, emptyKey };
 }
 
 // Typed-array reads below stay in range by construction; `?? 0` only answers noUncheckedIndexedAccess and never fires.
@@ -233,9 +244,68 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
   return { order, spareOrder, lo, spareLo, hi, spareHi };
 }
 
-function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortSpec): Keys | null {
+/** The keys of `rows` in one direction, from a column's ascending keys by data index. An empty cell keeps its key; a NaN key flips with the numbers. */
+function keysOfRows(ascending: Keys, rows: readonly number[], descending: boolean): Keys {
+  const count = rows.length;
+  const lo = new Uint32Array(count);
+  const highKeys = ascending.hi;
+  const hi = highKeys ? new Uint32Array(count) : null;
+  const { emptyKey } = ascending;
+  for (let position = 0; position < count; position++) {
+    const row = rows[position] ?? 0;
+    const low = ascending.lo[row] ?? 0;
+    if (highKeys && hi) {
+      const high = highKeys[row] ?? 0;
+      const flip = descending && !(low === ALL_ONES && high === ALL_ONES);
+      lo[position] = flip ? ~low : low;
+      hi[position] = flip ? ~high : high;
+    } else {
+      lo[position] = descending && low !== emptyKey ? emptyKey - 1 - low : low;
+    }
+  }
+  return { lo, hi, bytes: ascending.bytes, emptyKey };
+}
+
+function isEveryRow(indices: readonly number[], rowCount: number): boolean {
+  if (indices.length !== rowCount) return false;
+  for (let i = 0; i < rowCount; i++) if (indices[i] !== i) return false;
+  return true;
+}
+
+/** A column's keys for `indices`: from the accessor's kept ascending keys, which a sort of every row builds, else built for these rows. */
+function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortSpec, rowCount: number): Keys | null {
   const descending = sort.direction === "desc";
-  const reader = accessor.sortKeys?.(sort.columnId);
+  const cache = accessor.sortKeyCache;
+  if (!cache) return buildKeys(indices, accessor, sort.columnId, descending);
+  const everyRow = isEveryRow(indices, rowCount);
+  let ascending = cache.get(sort.columnId);
+  const kept = ascending !== undefined;
+  if (!ascending && everyRow) {
+    ascending = buildKeys(indices, accessor, sort.columnId, false) ?? undefined;
+    if (ascending) cache.set(sort.columnId, ascending);
+  }
+  if (!ascending || ascending.lo.length !== rowCount) return buildKeys(indices, accessor, sort.columnId, descending);
+  if (kept && process.env.NODE_ENV !== "production") warnIfStale(ascending, accessor, sort.columnId, rowCount);
+  return everyRow && !descending ? ascending : keysOfRows(ascending, indices, descending);
+}
+
+/** Dev only: rebuilds kept keys and warns once per column when a row changed in place; the order stays as in production. */
+function warnIfStale(kept: Keys, accessor: CellAccessor, columnId: string, rowCount: number): void {
+  const fresh = buildKeys(Array.from({ length: rowCount }, (_, row) => row), accessor, columnId, false);
+  if (fresh && sameKeys(fresh, kept)) return;
+  warnStaleOnce(columnId, `[data-grid] Rows of column "${columnId}" changed without a new \`data\` array, so the sort uses their old values. Change rows with updateCells, updateRows or commitChange, or pass a new data array (https://gridcn.vercel.app/docs/events-state/data-change-events#read-only-rows).`);
+}
+
+function sameKeys(a: Keys, b: Keys): boolean {
+  if (a.lo.length !== b.lo.length || a.emptyKey !== b.emptyKey || (a.hi === null) !== (b.hi === null)) return false;
+  for (let i = 0; i < a.lo.length; i++) {
+    if (a.lo[i] !== b.lo[i] || a.hi?.[i] !== b.hi?.[i]) return false;
+  }
+  return true;
+}
+
+function buildKeys(indices: readonly number[], accessor: CellAccessor, columnId: string, descending: boolean): Keys | null {
+  const reader = accessor.sortKeys?.(columnId);
   if (reader?.kind === "untyped") {
     const numbers = numberKeys(indices, reader.read, descending, false);
     if (numbers) return numbers;
@@ -244,7 +314,7 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
     return textKeys(
       indices.length,
       (position) => {
-        const text = accessor.getText(indices[position] ?? 0, sort.columnId);
+        const text = accessor.getText(indices[position] ?? 0, columnId);
         return text === "" ? null : text;
       },
       sortCollator(),
@@ -265,11 +335,11 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
       descending,
     );
   }
-  if (accessor.compare?.(sort.columnId)) return null;
+  if (accessor.compare?.(columnId)) return null;
   return textKeys(
     indices.length,
     (position) => {
-      const text = accessor.getText(indices[position] ?? 0, sort.columnId);
+      const text = accessor.getText(indices[position] ?? 0, columnId);
       return text === "" ? null : text;
     },
     sortCollator(),
@@ -283,13 +353,13 @@ function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortS
  * rows from the last sort column to the first. A tie on every key keeps data order. Returns `null`
  * when any column cannot be keyed exactly, and the caller then runs the comparator-chain sort.
  */
-export function sortByKeys(indices: readonly number[], accessor: CellAccessor, sorts: readonly SortSpec[]): number[] | null {
+export function sortByKeys(indices: readonly number[], accessor: CellAccessor, sorts: readonly SortSpec[], rowCount: number): number[] | null {
   if (!LITTLE_ENDIAN) return null;
   const count = indices.length;
   if (sorts.some((sort) => !accessor.sortKeys?.(sort.columnId) && accessor.compare?.(sort.columnId))) return null;
   const keys: Keys[] = [];
   for (const sort of sorts) {
-    const column = keysFor(indices, accessor, sort);
+    const column = keysFor(indices, accessor, sort, rowCount);
     if (!column) return null;
     keys.push(column);
   }

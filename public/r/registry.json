@@ -868,6 +868,11 @@
           "target": "components/data-grid/store/search-columns.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/sort-key-cache.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/sort-key-cache.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/search-view-cache.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/search-view-cache.ts"
