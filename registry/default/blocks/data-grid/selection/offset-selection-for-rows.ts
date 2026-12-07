@@ -10,7 +10,8 @@ export function offsetSelectionForRows(selection: GridSelection, atIndex: number
       const overlap = delta < 0 ? Math.max(0, Math.min(rect.y + rect.height, deletedSpanEnd) - rect.y) : 0;
       return { ...rect, y: Math.max(atIndex, rect.y + delta), height: Math.max(0, rect.height - overlap) };
     }
-    if (rect.y + rect.height > atIndex) return { ...rect, height: Math.max(0, rect.height + delta) };
+    // A delete span that runs past the rect's last row removes only the rows of the rect.
+    if (rect.y + rect.height > atIndex) return { ...rect, height: Math.max(atIndex - rect.y, rect.height + delta) };
     return rect;
   };
   const shiftCell = (cell: ViewCoord): ViewCoord =>
