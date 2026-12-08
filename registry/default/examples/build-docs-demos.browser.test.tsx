@@ -200,17 +200,23 @@ describe("build docs demos", () => {
     await expect.poll(() => document.querySelector('[role="columnheader"][data-column-id="internalNote"]')).toBeNull();
   });
 
-  it("remember-view: a sort and a search come back after the grid mounts again", async () => {
+  it("remember-view: a sort, a search, and a hidden column come back after the grid mounts again", async () => {
     const first = await render(<RememberViewDemo />);
     const ageHeader = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="age"]');
+    const roleHeader = () => document.querySelector('[role="columnheader"][data-column-id="role"]');
     await userEvent.click(ageHeader()!);
     await expect.poll(() => ageHeader()?.getAttribute("aria-sort")).toBe("ascending");
+    await userEvent.click(page.getByRole("button", { name: "Columns" }));
+    await userEvent.click(page.getByRole("menuitemcheckbox", { name: "Role" }));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(roleHeader).toBeNull();
     await page.getByRole("textbox", { name: "Search grid" }).fill("an");
     await expect.poll(() => localStorage.getItem("gridcn-remember-view-demo")).toContain('"search":"an"');
     await first.unmount();
     await render(<RememberViewDemo />);
     await expect.poll(() => ageHeader()?.getAttribute("aria-sort")).toBe("ascending");
     await expect.element(page.getByRole("textbox", { name: "Search grid" })).toHaveValue("an");
+    expect(roleHeader()).toBeNull();
   });
 
   it("plugin: a column button paints the band over that column only", async () => {
