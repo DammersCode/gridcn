@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Deprecated `useDataGridCellState` and `useDataGridCellEditingError`; each warns once in development. Each subscribes one cell to the store, so every write runs its selector once per mounted cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.
 - Deprecated `DataGridAggregateReporter` and `DataGridServerAggregateReporter`; each warns once in development. Pin `aggregateRow` or `serverAggregateRow` in a band, and read `serverAggregates` of `useDataGridPinnedRows`. To show a total outside the band, call `useDataGridAggregate` or `useDataGridServerAggregate` in a component under the provider.
 - Fixed `useDataGridKeybindings` with a changing `className`: each change made a new plugin, so the grid resolved its plugins again and mounted the dialog again. The plugin stays the same, and the open dialog takes the new class.
 - Fixed fill, undo and redo while `useDataGridServerRows` holds the rows of the previous spec. A fill ran `processFill` although the grid refused its write, and `canUndo` and `canRedo` stayed `true` although `undo` and `redo` did nothing. Fill, history and find and replace now ask one check, `sourceRefusal` from the sdk, which the core write paths use too.

@@ -68,8 +68,8 @@ Hooks that read the active cell and the edit session.
 | <a id="usedatagridactivecell"></a>`useDataGridActiveCell` | `ViewCoord \| null` | The active cell, or `null`. |
 | <a id="usedatagridactivecolumn"></a>`useDataGridActiveColumn` | `number \| null` | The view column of the active cell. Vertical moves do not re-render the subscriber. |
 | <a id="usedatagridediting"></a>`useDataGridEditing` | The open edit or `null` | The edit in progress, with its row id and column id. |
-| <a id="usedatagridcelleditingerror"></a>`useDataGridCellEditingError` | `string \| null` | The live validation error of the cell at a `ViewCoord` while that cell is in edit. Every other cell gets `null`. |
-| <a id="usedatagridcellstate"></a>`useDataGridCellState` | `DataGridCellState` | One subscription for one cell: `isActive`, `isSelected`, `isEditing`, `initialText`, `editSession`, `isSearchMatch`, and `cellError`. |
+| <a id="usedatagridcelleditingerror"></a>`useDataGridCellEditingError` | `string \| null` | Deprecated: one subscription per cell slows every write. Read `editingError` of `useDataGridRowCellState`. The live validation error of the cell at a `ViewCoord` while that cell is in edit. Every other cell gets `null`. |
+| <a id="usedatagridcellstate"></a>`useDataGridCellState` | `DataGridCellState` | Deprecated: one subscription per cell slows every write. Read `useDataGridRowCellState`, or `isActive` from the props of `renderCell`. One subscription for one cell: `isActive`, `isSelected`, `isEditing`, `initialText`, `editSession`, `isSearchMatch`, and `cellError`. |
 | <a id="usedatagridrowcellstate"></a>`useDataGridRowCellState` | `DataGridRowCellState` | One subscription for one view row. It covers the active and editing columns of the row, its `selectedColRanges`, its `saveStatus`, its `stale` flag, and its search match, error, and flashing columns. |
 | <a id="usedatagridcelltypes"></a>`useDataGridCellTypes` | `Record<string, CellType>` | The resolved cell type registry: the built-in cell types merged with your `cellTypes` prop. A `null` entry removes a built-in type. |
 

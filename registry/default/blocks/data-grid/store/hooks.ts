@@ -22,6 +22,7 @@ import { isSelectionEmpty, selectionContainsCell } from "../selection";
 import { colRangesEqual, selectedColRangesForRow, type ColRange } from "../selection/selected-col-ranges-for-row";
 import { cellErrorKey, completeColumnOrder, flashCellKey, getRangeValues, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
 import { apiHandleOf } from "./api";
+import { warnDevOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridStoreApi, useOptionalDataGridStore } from "./provider";
@@ -474,8 +475,12 @@ export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.columns.length > 0 || isRowInRangeChannel(s.selection, viewRowIndex));
 }
 
-/** `editingError` of the cell at `coord` while it is being edited; null for every other cell. */
+/**
+ * `editingError` of the cell at `coord` while it is being edited; null for every other cell.
+ * @deprecated Read `editingError` of {@link useDataGridRowCellState}, one subscription per row. Warns once in development.
+ */
 export function useDataGridCellEditingError(coord: ViewCoord): string | null {
+  warnDevOnce("`useDataGridCellEditingError` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
   return useDataGridStore((s) =>
     s.editing !== null && s.editing.coord.col === coord.col && s.editing.coord.row === coord.row ? s.editingError : null,
   );
@@ -486,8 +491,10 @@ export function useDataGridCellEditingError(coord: ViewCoord): string | null {
  * the individual cell hooks cost together — 7.4→2.7 store.subscribe registrations per mounted cell.
  * The 5-tuple object is genuinely fresh per relevant state change, so `useShallow` is the correct
  * tool here: it still bails when none of the 5 values changed.
+ * @deprecated Read {@link useDataGridRowCellState}, one subscription per row, or `isActive` from the props of `renderCell`. Warns once in development.
  */
 export function useDataGridCellState(coord: ViewCoord): DataGridCellState {
+  warnDevOnce("`useDataGridCellState` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
   return useDataGridStore(
     useShallow((s) => {
       const isActive = s.activeCell !== null && s.activeCell.col === coord.col && s.activeCell.row === coord.row;
