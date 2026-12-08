@@ -568,7 +568,7 @@ export const OPTION_GROUPS = [
       { names: ["dataRows","mapping","columns","cellTypes","createRow","processCellFromText","signal","existingRows","unreadableMessage","validateRow","getRowId"], owners: ["buildImportedRows"], page: "/docs/add-options/import-export/import-options#buildimportedrows" },
       { names: ["createRow","onImport","importDefaults","importLimits"], owners: ["DataGridImportButton","DataGridImportDialog"], page: "/docs/add-options/import-export/import-options#datagridimportdialogprops" },
       { names: ["onError","onImportError","parseFile","accept","csvEncoding","processImportRows","processCellFromText","file","checkImport","labels"], owners: ["DataGridImportButton","DataGridImportDialog"], page: "/docs/add-options/import-export/import-options#datagridimportdialogprops" },
-      { names: ["columnFallback","defaults","limits","parseFile","csvEncoding","onError"], owners: ["useDataGridImportPreview"], page: "/docs/add-options/import-export/import-options#usedatagridimportpreview" },
+      { names: ["columnFallback","defaults","limits","parseFile","csvEncoding","onError","labels"], owners: ["useDataGridImportPreview"], page: "/docs/add-options/import-export/import-options#usedatagridimportpreview" },
     ],
   },
   {

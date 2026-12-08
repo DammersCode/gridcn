@@ -28,4 +28,21 @@ describe("useDataGridImportPreview build() labels", () => {
     const built = await result.current.build({ createRow: (index) => ({ id: String(index), day: null }) });
     expect(built?.rejected[0]?.message).toBe("second");
   });
+
+  it("reports a failed checkImport with the checkFailed of the hook's own labels", async () => {
+    vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Day"], ["2026-01-02"]], delimiter: "," });
+    const onError = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={[] as Row[]} columns={columns} getRowId={(row) => row.id}>
+        {children}
+      </DataGridProvider>
+    );
+    const { result } = renderHook(() => useDataGridImportPreview({ labels: { checkFailed: "Prüfung fehlgeschlagen" }, onError }), { wrapper });
+    await act(async () => {
+      await result.current.loadFile(new File(["unused"], "a.csv", { type: "text/csv" }), [{ id: "day", header: "Day" }]);
+    });
+    const checkImport = () => Promise.reject(new Error("down"));
+    await result.current.build({ createRow: (index) => ({ id: String(index), day: null }), checkImport });
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "import-failed", message: "Prüfung fehlgeschlagen" }));
+  });
 });

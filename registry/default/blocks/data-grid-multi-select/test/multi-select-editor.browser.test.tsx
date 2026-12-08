@@ -574,8 +574,10 @@ describe("multiSelect creates a choice from the search text", () => {
 
   it("marks the combobox busy while the promise runs and aborts it when the editor closes", async () => {
     let signal: AbortSignal | undefined;
-    const onCreateChoice = vi.fn((ctx: { signal: AbortSignal }) => {
+    let payloadSignal: unknown;
+    const onCreateChoice = vi.fn((payload: { text: string }, ctx: { signal: AbortSignal }) => {
       signal = ctx.signal;
+      payloadSignal = Reflect.get({ ...payload }, "signal");
       return new Promise<null>(() => {});
     });
     const { onDataChange } = await setup({ columns: withCreate(onCreateChoice) });
@@ -583,6 +585,7 @@ describe("multiSelect creates a choice from the search text", () => {
     await userEvent.keyboard("Ops{Enter}");
     await vi.waitFor(() => expect(combobox()!.getAttribute("aria-busy")).toBe("true"));
     expect(signal!.aborted).toBe(false);
+    expect(payloadSignal).toBe(signal);
     await userEvent.keyboard("{Escape}");
     await expect.poll(combobox).toBeNull();
     expect(signal!.aborted).toBe(true);

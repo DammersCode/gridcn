@@ -20,7 +20,7 @@ export function typedComments() {
       const origin: "ack" | "remote" | "fetch" | "id-swap" | "remove" = source;
       void [first, count, origin];
     },
-    canEdit: ({ comment, user, signal }) => comment.author?.id === user?.id && !signal.aborted,
+    canEdit: ({ comment, user }, { signal }) => comment.author?.id === user?.id && !signal.aborted,
     canResolve: ({ action }) => action === "resolve",
     readOnly: false,
     enableResolve: true,

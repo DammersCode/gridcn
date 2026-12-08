@@ -1,4 +1,4 @@
-import { isThenable, reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isThenable, reportCallbackError, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { discardConflict, discardDraft, editDraftKey, newDraftKey, putDraft, type AckOutcome, type Conflict } from "./comment-state";
 import { callSafely, dispatchEvent, isBusy, refreshBounds, userOf, userState, type EngineCtx } from "./comment-context";
 import type { CommentEngine, WriteBase, WriteResult } from "./comment-engine";
@@ -45,14 +45,15 @@ export function rejectBeforeWrite(ctx: EngineCtx, action: CommentAction, reason:
 const gateKey = (spec: WriteSpec): string => spec.id ?? newDraftKey(spec.rowId, spec.columnId);
 
 function askGate(o: UseDataGridCommentsOptions, spec: WriteSpec, who: { user: CommentAuthor | undefined; prev: CellComment | undefined; signal: AbortSignal }): boolean | Promise<boolean> | "error" {
-  const { user, prev: comment, signal } = who;
-  if (spec.action === "create") return o.canCreate ? o.canCreate({ rowId: spec.rowId, columnId: spec.columnId, user, signal }) : true;
+  const { user, prev: comment } = who;
+  const ctx = { signal: who.signal };
+  if (spec.action === "create") return o.canCreate ? o.canCreate(withPayloadSignal({ rowId: spec.rowId, columnId: spec.columnId, user }, ctx), ctx) : true;
   if (comment === undefined) return "error";
   if (spec.action === "update" || spec.action === "delete") {
     const gate = spec.action === "update" ? o.canEdit : o.canDelete;
-    return gate ? gate({ comment, action: spec.action, user, signal }) : defaultCanModify(comment, user);
+    return gate ? gate(withPayloadSignal({ comment, action: spec.action, user }, ctx), ctx) : defaultCanModify(comment, user);
   }
-  return o.canResolve ? o.canResolve({ comment, action: spec.action, user, signal }) : true;
+  return o.canResolve ? o.canResolve(withPayloadSignal({ comment, action: spec.action, user }, ctx), ctx) : true;
 }
 
 async function runGate(ctx: EngineCtx, spec: WriteSpec, user: CommentAuthor | undefined, prev: CellComment | undefined): Promise<GateVerdict> {

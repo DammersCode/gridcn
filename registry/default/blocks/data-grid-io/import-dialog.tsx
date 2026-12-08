@@ -172,7 +172,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const returnFocusRef = useRef(false);
   const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
   const { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build } =
-    useDataGridImportPreview({ columnFallback: labels.io.columnFallback, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError });
+    useDataGridImportPreview({ labels: localLabels, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError });
   useDataGridMarkGatePending("import", isParsing || isValidating);
   // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
   const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));

@@ -1,5 +1,5 @@
 import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import type { GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import type { GateContext, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
@@ -26,7 +26,7 @@ export type LookupFetchRequest<TData = unknown> = {
 export type LookupResolveRequest = {
   /** The distinct pasted texts that no remembered option matches, trimmed. */
   labels: readonly string[];
-  /** Aborted when a newer paste supersedes this one. */
+  /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
   signal: AbortSignal;
 };
 
@@ -40,8 +40,9 @@ export type LookupOptions<TData = unknown> = {
   /**
    * Resolves pasted labels that no option listed, cell showed, or copy wrote yet: answer the options that match `labels` (exact label, case-insensitive; or key).
    * A paste calls it once with the distinct unknown labels, held as the `resolveTexts` gate. Labels it does not answer follow `unresolvedPaste`.
+   * `ctx.signal` aborts when a newer paste supersedes this one.
    */
-  resolveLabels?: ((request: LookupResolveRequest) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>) | undefined;
+  resolveLabels?: ((request: LookupResolveRequest, ctx: GateContext) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>) | undefined;
   /** Wait after the last keystroke before a request starts. Default: the grid's `inputDebounceMs`. */
   debounceMs?: number | undefined;
   /** Fewest typed characters that start a request. Default `0`: the default list loads on open. */

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { ChoiceChip, columnLabelText, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { ChoiceChip, columnLabelText, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, withValue, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
 
@@ -81,7 +81,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     const controller = new AbortController();
     createAbort.current = controller;
     setCreating(true);
-    new Promise<MultiSelectChoice | null>((resolve) => resolve(onCreateChoice({ text, column, signal: controller.signal })))
+    const ctx = { signal: controller.signal };
+    new Promise<MultiSelectChoice | null>((resolve) => resolve(onCreateChoice(withPayloadSignal({ text, column }, ctx), ctx)))
       .then((answer) => {
         if (controller.signal.aborted) return;
         setCreating(false);

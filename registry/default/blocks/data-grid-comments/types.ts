@@ -1,4 +1,4 @@
-import type { DataChange, DataGridPlugin, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import type { DataChange, DataGridPlugin, GateContext, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import type { DataGridCommentsLabels } from "./labels";
 
 /** Who wrote or resolved a comment. A per-record snapshot: the identity is `id`, and a later rename changes only new writes. */
@@ -82,11 +82,11 @@ export type CommentRejectedCtx = {
   error?: unknown;
 };
 
-/** Context of the `canEdit`, `canDelete`, and `canResolve` gates. `action` tells resolve from reopen. `user` is absent without `currentUser`. `signal` aborts on unmount or when the request is superseded. */
-export type CommentGateCtx = { comment: CellComment; action: CommentAction; user?: CommentAuthor | undefined; signal: AbortSignal };
+/** Payload of the `canEdit`, `canDelete`, and `canResolve` gates. `action` tells resolve from reopen. `user` is absent without `currentUser`. `ctx.signal`, the second argument, aborts on unmount or when the request is superseded. */
+export type CommentGateCtx = { comment: CellComment; action: CommentAction; user?: CommentAuthor | undefined; /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */ signal: AbortSignal };
 
-/** Context of the `canCreate` gate. `user` is absent without `currentUser`. */
-export type CommentCreateGateCtx = { rowId: string; columnId: string; user?: CommentAuthor | undefined; signal: AbortSignal };
+/** Payload of the `canCreate` gate. `user` is absent without `currentUser`. */
+export type CommentCreateGateCtx = { rowId: string; columnId: string; user?: CommentAuthor | undefined; /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */ signal: AbortSignal };
 
 /** Context of `fetchComments`. */
 export type CommentFetchCtx = { rowIds: readonly string[]; signal: AbortSignal };
@@ -151,13 +151,13 @@ export type UseDataGridCommentsOptions = {
   /** Broadcast seam: fires once per confirmed local write. It cannot refuse. */
   onCommentLocalChange?: ((change: CommentChange) => void) | undefined;
   /** Gate for creating a comment. Default: anyone. */
-  canCreate?: ((ctx: CommentCreateGateCtx) => boolean | Promise<boolean>) | undefined;
+  canCreate?: ((payload: CommentCreateGateCtx, ctx: GateContext) => boolean | Promise<boolean>) | undefined;
   /** Gate for editing. Default: the author, or anyone when the comment has no author. */
-  canEdit?: ((ctx: CommentGateCtx) => boolean | Promise<boolean>) | undefined;
+  canEdit?: ((payload: CommentGateCtx, ctx: GateContext) => boolean | Promise<boolean>) | undefined;
   /** Gate for deleting. Default: the author, or anyone when the comment has no author. */
-  canDelete?: ((ctx: CommentGateCtx) => boolean | Promise<boolean>) | undefined;
-  /** Gate for resolving and reopening; `ctx.action` tells them apart. Default: anyone. */
-  canResolve?: ((ctx: CommentGateCtx) => boolean | Promise<boolean>) | undefined;
+  canDelete?: ((payload: CommentGateCtx, ctx: GateContext) => boolean | Promise<boolean>) | undefined;
+  /** Gate for resolving and reopening; `payload.action` tells them apart. Default: anyone. */
+  canResolve?: ((payload: CommentGateCtx, ctx: GateContext) => boolean | Promise<boolean>) | undefined;
   /** Loads the comments of the rendered rows. */
   fetchComments?: ((ctx: CommentFetchCtx) => Promise<readonly CellComment[]>) | undefined;
   /** Called for a failed fetch request or for records dropped for a bound. Without it, `onError` receives a failed request as `comments-load-failed`. */
