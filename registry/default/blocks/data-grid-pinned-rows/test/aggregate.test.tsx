@@ -302,6 +302,22 @@ describe("DataGridAggregateReporter — effect stability", () => {
     expect(texts.filter((text) => text.includes("`DataGridAggregateReporter` is deprecated"))).toHaveLength(1);
   });
 
+  it("warns once per grid that the reporter is deprecated", () => {
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    const grid = () => (
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter specs={{ qty: "sum" }} onChange={() => {}} />
+        <DataGridAggregateReporter specs={{ qty: "avg" }} onChange={() => {}} />
+      </DataGrid>
+    );
+    render(grid());
+    render(grid());
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridAggregateReporter` is deprecated"))).toHaveLength(2);
+  });
+
   it("sends a throw of onChange to reportError and keeps the grid mounted", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);

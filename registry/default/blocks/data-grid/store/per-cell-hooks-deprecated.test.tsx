@@ -34,4 +34,24 @@ describe("per-cell store hooks", () => {
     expect(texts.filter((text) => text.includes("`useDataGridCellState` is deprecated"))).toHaveLength(1);
     expect(texts.filter((text) => text.includes("`useDataGridCellEditingError` is deprecated"))).toHaveLength(1);
   });
+
+  it("warn once per grid, so a second grid on the page warns again", () => {
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    const grid = () => (
+      <DataGridProvider data={rows} columns={columns} getRowId={(r: Row) => r.id}>
+        <Cell row={0} />
+        <Cell row={1} />
+      </DataGridProvider>
+    );
+    render(grid());
+    render(grid());
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`useDataGridCellState` is deprecated"))).toHaveLength(2);
+    const editingError = texts.filter((text) => text.includes("`useDataGridCellEditingError` is deprecated"));
+    expect(editingError).toHaveLength(2);
+    expect(editingError[0]).toContain("Read `editingError` of `useDataGridRowCellState`");
+    expect(editingError[0]).not.toContain("isActive");
+  });
 });

@@ -242,6 +242,22 @@ describe("DataGridServerAggregateReporter", () => {
     expect(texts.filter((text) => text.includes("`DataGridServerAggregateReporter` is deprecated"))).toHaveLength(1);
   });
 
+  it("warns once per grid that the reporter is deprecated", () => {
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    const grid = () => (
+      <DataGrid data={data} columns={columns} getRowId={(r) => r.id}>
+        <DataGridServerAggregateReporter fetchAggregates={() => new Promise(() => {})} onChange={() => {}} />
+        <DataGridServerAggregateReporter fetchAggregates={() => new Promise(() => {})} onChange={() => {}} />
+      </DataGrid>
+    );
+    render(grid());
+    render(grid());
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridServerAggregateReporter` is deprecated"))).toHaveLength(2);
+  });
+
   it("keeps reporting after a consumer onChange throws", async () => {
     const seen: string[] = [];
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});

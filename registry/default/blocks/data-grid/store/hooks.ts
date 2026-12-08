@@ -22,7 +22,7 @@ import { isSelectionEmpty, selectionContainsCell } from "../selection";
 import { colRangesEqual, selectedColRangesForRow, type ColRange } from "../selection/selected-col-ranges-for-row";
 import { cellErrorKey, completeColumnOrder, flashCellKey, getRangeValues, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
 import { apiHandleOf } from "./api";
-import { warnDevOnce } from "../is-dev";
+import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridStoreApi, useOptionalDataGridStore } from "./provider";
@@ -35,6 +35,15 @@ import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
 import { dataIndexAt } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
+
+const gridWarnings = new WeakMap<object, ReturnType<typeof createWarnOnce>>();
+
+/** A development warning once per grid and key, so each grid on a page reports its own misuse. */
+function warnOnce(store: object, key: string, message: string): void {
+  let once = gridWarnings.get(store);
+  if (!once) gridWarnings.set(store, (once = createWarnOnce()));
+  once(key, message);
+}
 
 /** The stable actions object for the current grid; never changes identity, so this hook never re-renders. */
 export function useDataGridActions(): DataGridActions {
@@ -480,7 +489,8 @@ export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
  * @deprecated Read `editingError` of {@link useDataGridRowCellState}, one subscription per row. Warns once in development.
  */
 export function useDataGridCellEditingError(coord: ViewCoord): string | null {
-  warnDevOnce("`useDataGridCellEditingError` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
+  const storeApi = useDataGridStoreApi();
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellEditingError", "`useDataGridCellEditingError` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read `editingError` of `useDataGridRowCellState`, one subscription per row.");
   return useDataGridStore((s) =>
     s.editing !== null && s.editing.coord.col === coord.col && s.editing.coord.row === coord.row ? s.editingError : null,
   );
@@ -494,7 +504,8 @@ export function useDataGridCellEditingError(coord: ViewCoord): string | null {
  * @deprecated Read {@link useDataGridRowCellState}, one subscription per row, or `isActive` from the props of `renderCell`. Warns once in development.
  */
 export function useDataGridCellState(coord: ViewCoord): DataGridCellState {
-  warnDevOnce("`useDataGridCellState` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
+  const storeApi = useDataGridStoreApi();
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellState", "`useDataGridCellState` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
   return useDataGridStore(
     useShallow((s) => {
       const isActive = s.activeCell !== null && s.activeCell.col === coord.col && s.activeCell.row === coord.row;
