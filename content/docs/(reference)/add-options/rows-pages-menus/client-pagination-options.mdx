@@ -114,7 +114,7 @@ export function CompactPager({ rows }: { rows: { id: string }[] }) {
 
 The hook slices `data` into pages for a list that is not a grid. To page a grid, set `pageSize` or `defaultPageSize` on `DataGridProvider`.
 
-<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-pagination.ts" name="UseDataGridPaginationClientOptions" />
+<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-pagination.ts" name="UseDataGridPaginationOptions" />
 
 `pageSizeOptions` defaults to `[10, 25, 50, 100]`. `DataGridProvider` takes `pageSizeOptions` too. The bar and `useDataGridPager` read it, and an option on the bar or the hook wins. Without `defaultPageSize`, the first size of `pageSizeOptions` applies. The page and the page size stay uncontrolled until you pass `page` or `pageSize`. A page-size change moves to the page that holds the first row of the current page.
 

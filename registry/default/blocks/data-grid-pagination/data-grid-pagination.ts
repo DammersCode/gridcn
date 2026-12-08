@@ -1,7 +1,7 @@
 /** Public entry point — the only module consumers/docs import from. */
 
-export { useDataGridPagination, type UseDataGridPaginationClientOptions, type UseDataGridPaginationServerOptions, type UseDataGridPaginationResult, type DataGridPaginationControls } from "./use-data-grid-pagination";
-export { useDataGridServerPager, type UseDataGridServerPagerOptions, type UseDataGridServerPagerResult } from "./use-data-grid-server-pager";
+export { useDataGridPagination, type UseDataGridPaginationOptions, type UseDataGridPaginationClientOptions, type UseDataGridPaginationResult, type DataGridPaginationControls } from "./use-data-grid-pagination";
+export { useDataGridServerPager, type UseDataGridServerPagerOptions, type UseDataGridPaginationServerOptions, type UseDataGridServerPagerResult } from "./use-data-grid-server-pager";
 export { useDataGridPager, type UseDataGridPagerOptions } from "./use-data-grid-pager";
 export {
   DataGridPaginationBar,

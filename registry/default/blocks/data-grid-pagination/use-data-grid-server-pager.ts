@@ -5,13 +5,29 @@ import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-gr
 import { callIsolated } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { usePagerStashPlugin } from "./pager-stash";
 import { clampPage, DEFAULT_PAGE_SIZES, pageCount } from "./pagination-math";
-import type { DataGridPaginationControls, UseDataGridPaginationServerOptions } from "./use-data-grid-pagination";
+import type { DataGridPaginationControls } from "./use-data-grid-pagination";
 
-/** The options of `useDataGridServerPager`. */
-export type UseDataGridServerPagerOptions = UseDataGridPaginationServerOptions & {
+/**
+ * Options of {@link useDataGridServerPager}: you own `page` and `pageSize` and fetch each page's rows. The hook computes the page window
+ * and the pager. `totalRowCount` is `null` when the server does not count rows; `hasMore` then says whether another page exists.
+ * A `page` outside `[1, pageCount]` calls `onPageChange` once with the clamped page, never while `totalRowCount` is 0.
+ * With a `null` count only a page below 1 is lifted. For a source that fetches, sorts, and filters for you, use `useDataGridServerRows`.
+ */
+export type UseDataGridServerPagerOptions = {
+  page: number;
+  pageSize: number;
+  totalRowCount: number | null;
+  /** Read only when `totalRowCount` is `null`. Default `false`. */
+  hasMore?: boolean | undefined;
+  onPageChange: (page: number) => void;
+  pageSizeOptions?: readonly number[] | undefined;
+  onPageSizeChange?: ((pageSize: number) => void) | undefined;
   /** What a page counts. Default `"rows"`. */
   unit?: "rows" | "groups" | "roots" | undefined;
 };
+
+/** @deprecated Use {@link UseDataGridServerPagerOptions}, which adds `unit`. */
+export type UseDataGridPaginationServerOptions = Omit<UseDataGridServerPagerOptions, "unit">;
 
 const NO_PAGE_SIZE_OPTIONS: readonly number[] = [];
 const noop = () => {};

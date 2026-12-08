@@ -577,7 +577,7 @@ export const OPTION_GROUPS = [
     props: "UseDataGridPagerOptions, DataGridServerAggregateReporterProps, UseDataGridAggregateOptions, AggregateRowOptions, ServerAggregateRowOptions",
     rows: [
       { names: ["data","defaultPageSize","pageSize","pageSizeOptions","defaultPage","page","onPageChange","onPageSizeChange"], owners: ["useDataGridPagination"], page: "/docs/add-options/rows-pages-menus/client-pagination-options" },
-      { names: ["page","pageSize","totalRowCount","hasMore","onPageChange","pageSizeOptions","onPageSizeChange"], owners: ["useDataGridServerPager"], page: "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager" },
+      { names: ["page","pageSize","totalRowCount","hasMore","onPageChange","pageSizeOptions","onPageSizeChange","unit"], owners: ["useDataGridServerPager"], page: "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager" },
       { names: ["pageSizeOptions"], owners: ["useDataGridPager"], page: "/docs/add-options/rows-pages-menus/client-pagination-options#grid-pager" },
       { names: ["className","labels","windowSize","children","pageSizeOptions","the fields of the pager"], owners: ["DataGridPaginationBar"], page: "/docs/add-options/rows-pages-menus/client-pagination-options" },
       { names: ["column","index","trigger","getHeaderMenuItems","className"], owners: ["DataGridHeaderDropdown"], page: "/docs/add-options/rows-pages-menus/context-menu-options" },

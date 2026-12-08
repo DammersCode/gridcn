@@ -2939,7 +2939,8 @@
         "onPageChange",
         "onPageSizeChange",
         "defaultPageSize",
-        "defaultPage"
+        "defaultPage",
+        "unit"
       ],
       "cells": {
         "L": {

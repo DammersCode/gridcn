@@ -825,7 +825,7 @@ function optionPurpose(row, name) {
 }
 
 const optionOwnerKey = (name) => name.toLowerCase().replace(/(props|options)$/, "").replace(/^use/, "").replace(/[^a-z]/g, "");
-const OPTION_TYPE_OWNER = { UseDataGridPaginationServerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
+const OPTION_TYPE_OWNER = { UseDataGridServerPagerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
 const RETURNED_PROPS = /(Provider|Root)Props$/;
 const optionTypeMatchesOwner = (type, ownerKey) => { const k = optionOwnerKey(OPTION_TYPE_OWNER[type] ?? type); return k === ownerKey || k.startsWith(ownerKey) || ownerKey.startsWith(k); };
 
