@@ -68,6 +68,9 @@ type GroupCellProps = {
   children?: ReactNode | undefined;
 };
 
+/** How far the label follows the horizontal scroll: never so far that less than 4rem of it stays inside its cells. */
+const LABEL_SCROLL_OFFSET = "max(0px, min(var(--grid-scroll-left, 0px), 100cqi - 4rem))";
+
 /** A group row cell: navigable and selectable, never editable. */
 function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, isSelected, isSearchMatch, pin, className, children }: GroupCellProps): ReactNode {
   const { interaction } = useDataGridCellContext();
@@ -85,6 +88,8 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
     // The label ranks with pinned cells, never above them, so a pinned column scrolled over it covers it and its ring.
     zIndex: span === undefined ? cellLayer(pin !== undefined, isActive) : GRID_LAYER.pinnedCell,
     ...pinnedInsetStyle(pin, col),
+    // the label reads its own width in cqi, so it follows the scroll only inside its cells
+    ...(span === undefined ? null : { containerType: "inline-size" }),
   };
   return (
     <div
@@ -174,7 +179,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
       >
         <span
           data-grid-group-label=""
-          style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${node.depth})`, insetInlineStart: "var(--grid-scroll-left, 0px)" }}
+          style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${node.depth})`, insetInlineStart: LABEL_SCROLL_OFFSET, maxWidth: `calc(100cqi - ${LABEL_SCROLL_OFFSET})` }}
           className={cn("relative flex min-w-0 items-center gap-1", GROUP_TINT, labelRangeSelected && GROUP_SELECTED_TINT)}
         >
           {expandable && <DataGridGroupToggle groupId={node.id} label={labelText} expanded={expanded} />}
