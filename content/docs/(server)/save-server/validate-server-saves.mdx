@@ -131,7 +131,7 @@ A write refusal `{ rowId, columnId?, code, message }` assigns to `SaveRejection`
 - Run all writes of one row id, or none of them.
 - Return `{ updates, deletes, moves }` with one row count per entry of the list of the same name.
 
-A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }` in place of its other refusals. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message. `console.error` logs the cause on the server.
+A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }` in place of the row's other refusals. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message. `console.error` logs the cause on the server.
 
 ## Save limits [#limits]
 
