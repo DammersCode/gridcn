@@ -342,10 +342,10 @@ function insertRowAtActive(d: Dispatch, action: "insertRowBelow" | "insertRowAbo
   const { state } = d;
   d.preventDefault();
   if (!state.activeCell) return;
-  // Without createRow, insertRow warns on every press; report the skip here instead.
+  // Without createRow, insertRowsAt warns on every press; report the skip here instead.
   if (state.readOnly) reportRowActionSkipped(state, "insertRows", "readOnly");
   else if (!state.createRow) reportRowActionSkipped(state, "insertRows", "no-factory");
-  else d.actions.insertRow(state.activeCell.row, action === "insertRowBelow" ? "below" : "above");
+  else d.actions.insertRowsAt(state.activeCell.row, 1, action === "insertRowBelow" ? "below" : "above");
 }
 
 function moveCheckedRows(d: Dispatch, action: "moveRowsUp" | "moveRowsDown"): void {
@@ -356,7 +356,7 @@ function moveCheckedRows(d: Dispatch, action: "moveRowsUp" | "moveRowsDown"): vo
   }
   let moved = false;
   runRowOperation(d, "moveRows", (rows) => {
-    moved = d.actions.moveRowsBy(rows, action === "moveRowsUp" ? -1 : 1);
+    moved = d.actions.moveRowsBy(rows, action === "moveRowsUp" ? -1 : 1).ok;
   }, { checkedWins: true });
   const active = d.storeApi.getState().activeCell;
   if (moved && active) d.scrollCellIntoView(active);

@@ -196,7 +196,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Held"));
     act(() => t.actions().startEditing({ rowId: "A0", columnId: "city" }));
     expect(t.state().editing).toBeNull();
-    expect(t.actions().reorderRows(4, 0)).toBe(false);
+    expect(t.actions().moveRowsAt(4, 0)).toMatchObject({ ok: false });
     expect(t.actions().selectAllMatching()).toEqual({ ok: false, reason: "server-held" });
     expect(t.cityOf("A0")).toBe("A-c0");
     await t.land();
@@ -226,11 +226,11 @@ describe("a write while the old rows are held", () => {
     },
     { name: "replace", run: (t) => t.actions().updateCells([{ rowId: "A0", columnId: "city", value: "Replaced" }], { source: "replace" }), wrote: changedCity, refused: { applied: 0, skipped: [{ patchIndex: 0, reason: "server-held" }], pending: false } },
     { name: "import", run: (t) => t.actions().commitChange({ source: "import", ops: [{ type: "insert", rowId: "I1", row: { id: "I1", region: "I", city: "I-c0", qty: 1 }, index: 7 }] }), wrote: hasRow("I1") },
-    { name: "insert rows", run: (t) => t.actions().insertRows(0, 1), wrote: (t) => t.hook().providerProps.data.some((row) => row?.region === "N"), refused: { ok: false, reason: "server-held" } },
+    { name: "insert rows", run: (t) => t.actions().insertRowsAt(0, 1), wrote: (t) => t.hook().providerProps.data.some((row) => row?.region === "N"), refused: { ok: false, reason: "server-held" } },
     { name: "duplicate rows", run: (t) => t.actions().duplicateRowsAt([0]), wrote: (t) => t.hook().providerProps.data.some((row) => row?.id.endsWith("-copy")), refused: { ok: false, reason: "server-held" } },
     { name: "delete rows by id", run: (t) => t.actions().deleteRows(["B2"]), wrote: (t) => !hasRow("B2")(t), refused: { ok: false, reason: "server-held" } },
     { name: "delete rows", run: (t) => t.actions().deleteRowsAt([0]), wrote: (t) => t.hook().providerProps.data.filter((row) => row !== undefined).length < 7, refused: { ok: false, reason: "server-held" } },
-    { name: "move rows", run: (t) => t.actions().reorderRows(1, 0), wrote: (t) => t.hook().providerProps.data[0]?.id !== "A0", refused: false },
+    { name: "move rows", run: (t) => t.actions().moveRowsAt(1, 0), wrote: (t) => t.hook().providerProps.data[0]?.id !== "A0", refused: { ok: false, reason: "server-held" } },
     { name: "undo", withHistory: true, before: editBefore, run: (t) => t.history().undo(), wrote: (t) => city(t) === "A-c0" },
     {
       name: "redo",

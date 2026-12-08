@@ -87,10 +87,10 @@ function run(store: Store, step: Step): void {
       actions.duplicateRows(step.picks.map(idAt));
       return;
     case "insert":
-      if (shown > 0) actions.insertRows(step.at % shown, step.count, step.position);
+      if (shown > 0) actions.insertRowsAt(step.at % shown, step.count, step.position);
       return;
     case "move":
-      if (shown > 0) actions.reorderRows(unique(step.picks.map((p) => p % shown)), step.to % (shown + 1));
+      if (shown > 0) actions.moveRowsAt(unique(step.picks.map((p) => p % shown)), step.to % (shown + 1));
       return;
     case "shift":
       if (shown > 0) actions.moveRowsBy(unique(step.picks.map((p) => p % shown)), step.delta);

@@ -22,7 +22,7 @@ it("moves the search match with the row it matched", () => {
   );
   expect(api!.getState().searchMatches.map((match) => match.row)).toEqual([0]);
 
-  act(() => api!.getState().actions.reorderRows(0, 3));
+  act(() => api!.getState().actions.moveRowsAt(0, 3));
 
   expect(api!.getState().searchMatches.map((match) => match.row)).toEqual([3]);
 });

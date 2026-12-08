@@ -193,7 +193,7 @@ describe("save acknowledgement", () => {
   it("a rejected row insert is removed again, a rejected delete comes back", async () => {
     const insert = deferred<SaveAck>();
     const m = mount(() => insert.promise, { createRow: () => ({ id: "n", name: "N", note: "n" }) });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     expect(m.state().data).toHaveLength(4);
     insert.resolve({ rejected: [{ rowId: "n" }] });
     await flush();
@@ -345,7 +345,7 @@ describe("save acknowledgement: refusals in sequence", () => {
       checkedRowsLifetime: "until-cleared",
       totalRowCount: 9,
     });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     act(() => m.state().actions.setRowCheckedAt(viewIndex(1), true));
     d.resolve({ rejected: [{ rowId: "n" }] });
     await flush();
@@ -634,7 +634,7 @@ describe("SaveRejection.current", () => {
   it("a refused insert removes the row and ignores current", async () => {
     const d = deferred<SaveAck>();
     const m = mount(() => d.promise, { createRow: () => ({ id: "n", name: "N", note: "n" }) });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     d.resolve({ rejected: [{ rowId: "n", current: { id: "n", name: "SERVER", note: "s" } }] });
     await flush();
     expect(m.state().data).toHaveLength(3);

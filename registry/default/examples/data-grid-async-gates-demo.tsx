@@ -30,7 +30,7 @@ const seedRows: SkuRow[] = [
 function AddRowButton(): ReactNode {
   const actions = useDataGridActions();
   return (
-    <Button size="sm" variant="outline" onClick={() => actions.insertRow(2, "below")}>
+    <Button size="sm" variant="outline" onClick={() => actions.insertRowsAt(2, 1, "below")}>
       Add row (server assigns the id)
     </Button>
   );

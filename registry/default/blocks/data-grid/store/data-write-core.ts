@@ -221,7 +221,7 @@ export function movesPivotRows(s: DataGridStoreState, ops: readonly DataOp<unkno
 }
 
 /**
- * The view bookkeeping a row write owes (`insertRows`/`deleteRows`/`duplicateRows` and `commitChange`):
+ * The view bookkeeping a row write owes (`insertRowsAt`/`deleteRows`/`duplicateRows` and `commitChange`):
  * the view index is rebuilt over `nextData`, `searchMatches` is recomputed against it, and `viewStale`
  * stays `true` only while pushed stale rows remain, mirroring `setColumnHidden`. The caller owns
  * `activeCell` (it follows or clears the cursor itself).

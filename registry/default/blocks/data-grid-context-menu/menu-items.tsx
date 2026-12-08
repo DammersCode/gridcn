@@ -242,7 +242,7 @@ export function useDefaultCellMenuItems(args: {
   const insertRow = (position: "above" | "below") => {
     const state = storeApi.getState();
     const anchor = rowId === undefined ? row : viewRowOfId(state, rowId);
-    if (anchor !== -1) actions.insertRow(anchor, position);
+    if (anchor !== -1) actions.insertRowsAt(anchor, 1, position);
   };
 
   // Row-op items act on every view row covered by the current selection, falling back to the

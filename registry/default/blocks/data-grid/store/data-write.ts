@@ -9,11 +9,12 @@ import { updateCellsCore } from "./update-cells";
 import { insertRowsImpl } from "./row-inserts";
 import { deleteRowsImpl, deleteRowsAtImpl } from "./row-deletes";
 import { duplicateRowsImpl, duplicateRowsAtImpl } from "./row-duplicates";
-import { moveRowsByImpl, reorderRowsImpl } from "./row-moves";
+import { moveRowsAtImpl, moveRowsByImpl, moveRowsImpl } from "./row-moves";
 import { commitCellEditImpl, commitValueAt } from "./cell-commits";
 import { commitChangeCore } from "./commit-change";
 import { replaceRowIdsImpl } from "./row-id-swap";
 import type { CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
+declare const process: { env: { NODE_ENV?: string | undefined } };
 export {
   createDataWriteContext,
   editEndOf,
@@ -38,12 +39,15 @@ export type DataWriteActions = Pick<
   | "reconcileView"
   | "insertRow"
   | "insertRows"
+  | "insertRowsAt"
   | "deleteRows"
   | "deleteRowsAt"
   | "duplicateRows"
   | "duplicateRowsAt"
   | "reorderRows"
   | "moveRowsBy"
+  | "moveRowsAt"
+  | "moveRows"
   | "commitChange"
   | "clearSaveStatus"
   | "replaceRowId"
@@ -78,6 +82,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     deleteSlot: { run: null },
     duplicateSlot: { run: null },
     emitBulkRejections: (source, rejected) => emitBulkRejections(get(), ctx, source, rejected),
+  };
+  const warnDeprecated = (name: string, replacement: string) => {
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce(`deprecated ${name}`, `${name} is deprecated: call ${replacement}`);
   };
   return {
     _commitCellEdit: (value, movement, verdict) => commitCellEditImpl(env, value, movement, { verdict }),
@@ -114,16 +121,25 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       reconcileNow(env, true);
     },
     insertRow(viewRowIndex, position) {
-      // single implementation path: the 1-row case of the batch action (same one undo step).
-      return get().actions.insertRows(viewRowIndex, 1, position);
+      warnDeprecated("insertRow", "insertRowsAt(viewRowIndex, 1, position)");
+      return insertRowsImpl(env, viewRowIndex, 1, position);
     },
-    insertRows: (viewRowIndex, count, position) => insertRowsImpl(env, viewRowIndex, count, position),
+    insertRows(viewRowIndex, count, position) {
+      warnDeprecated("insertRows", "insertRowsAt");
+      return insertRowsImpl(env, viewRowIndex, count, position);
+    },
+    insertRowsAt: (viewRowIndex, count = 1, position) => insertRowsImpl(env, viewRowIndex, count, position),
     deleteRowsAt: (viewRowIndexes) => deleteRowsAtImpl(env, viewRowIndexes),
     deleteRows: (rowIds, options) => deleteRowsImpl(env, rowIds, options),
     duplicateRows: (rowIds) => duplicateRowsImpl(env, rowIds),
     duplicateRowsAt: (viewRowIndexes) => duplicateRowsAtImpl(env, viewRowIndexes),
-    reorderRows: (rows, to) => reorderRowsImpl(env, rows, to),
+    reorderRows(rows, to) {
+      warnDeprecated("reorderRows", "moveRowsAt, which returns { ok, reason }");
+      return moveRowsAtImpl(env, rows, to).ok;
+    },
+    moveRowsAt: (rows, to) => moveRowsAtImpl(env, rows, to),
     moveRowsBy: (rows, delta) => moveRowsByImpl(env, rows, delta),
+    moveRows: (rowIds, target) => moveRowsImpl(env, rowIds, target),
     replaceRowId(oldId, row) {
       get().actions.replaceRowIds([{ oldId, row }]);
     },

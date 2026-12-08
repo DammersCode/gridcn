@@ -163,7 +163,7 @@ describe("replaceRowId", () => {
   it("does not alias a later row that reuses the old id", async () => {
     const m = mount({ onSave: (() => Promise.resolve(undefined)), createRow: () => ({ id: "tmp-1", name: "N", note: "n" }) });
     m.swap("tmp-1", server);
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     expect(m.ids()).toContain("tmp-1");
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "X"));
     await flush();
@@ -201,7 +201,7 @@ describe("replaceRowId", () => {
     });
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "X"));
     m.swap("tmp-1", server);
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     act(() => m.state().actions.commitCellValue({ rowId: "tmp-1", columnId: "note" }, "Y"));
     m.swap("tmp-1", { id: "43", name: "N", note: "Y" });
     acks.forEach((resolve) => resolve(undefined));

@@ -44,8 +44,8 @@ describe("row operations under a client groupBy", () => {
     const onRowActionSkipped = vi.fn();
     const m = mount({ onRowActionSkipped });
     const before = m.ids();
-    expect(m.s().actions.reorderRows(m.viewRowOf("a"), m.viewRowOf("d"))).toBe(false);
-    expect(m.s().actions.moveRowsBy([m.viewRowOf("c")], 1)).toBe(false);
+    expect(m.s().actions.moveRowsAt(m.viewRowOf("a"), m.viewRowOf("d"))).toMatchObject({ ok: false });
+    expect(m.s().actions.moveRowsBy([m.viewRowOf("c")], 1)).toMatchObject({ ok: false });
     expect(m.ids()).toEqual(before);
     expect(onRowActionSkipped).toHaveBeenCalledWith(expect.objectContaining({ action: "moveRows", reason: "view-ordered" }));
   });
@@ -54,7 +54,7 @@ describe("row operations under a client groupBy", () => {
     const m = mount();
     m.s().actions.setRowCheckedAt(m.viewRowOf("c"), true);
     m.s().actions.setRowCheckedAt(m.viewRowOf("d"), true);
-    m.s().actions.insertRows(m.viewRowOf("a"), 1, "above");
+    m.s().actions.insertRowsAt(m.viewRowOf("a"), 1, "above");
     expect(m.ids()).toHaveLength(5);
     expect(m.checkedIds().sort()).toEqual(["c", "d"]);
   });
@@ -78,7 +78,7 @@ describe("row operations under a client groupBy", () => {
     const romeGroup = recordKeyAt(m.s().viewIndex, m.viewRowOf("b") - 1);
     expect(typeof romeGroup).toBe("string");
     m.s().actions.selectCellAt({ row: m.viewRowOf("b") - 1, col: 0 });
-    m.s().actions.insertRows(m.viewRowOf("a"), 1, "above");
+    m.s().actions.insertRowsAt(m.viewRowOf("a"), 1, "above");
     expect(recordKeyAt(m.s().viewIndex, m.s().activeCell!.row)).toBe(romeGroup);
   });
 });

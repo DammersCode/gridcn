@@ -9,17 +9,6 @@ import type { CompactSelectionLike } from "../types";
 /** px of vertical pointer movement off the origin row before a marker press commits to a reorder drag. */
 const REORDER_THRESHOLD = 5;
 
-/**
- * Final view index of the first of the dragged `rows` (ascending) when they drop at the boundary half
- * of view index `over`: the boundary shifts up by the dragged rows above it.
- */
-export function predictBlockTarget(rows: readonly number[], over: number, position: "before" | "after"): number {
-  const boundary = position === "before" ? over : over + 1;
-  let above = 0;
-  for (const row of rows) if (row < boundary) above++;
-  return boundary - above;
-}
-
 /** Live reorder-drag UI state: the dragged rows and where the drop indicator renders. */
 export type RowReorderState = {
   /** The pressed row. */

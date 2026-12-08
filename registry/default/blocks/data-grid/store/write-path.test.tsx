@@ -276,15 +276,15 @@ describe("the delete gate", () => {
       onRowActionSkipped,
       createRow: (index) => (call++ === 0 ? first.promise : Promise.resolve({ id: `n${index}`, name: "N" })),
     });
-    act(() => void m.state().actions.insertRow(0, "below"));
-    act(() => void m.state().actions.insertRow(1, "below"));
+    act(() => void m.state().actions.insertRowsAt(0, 1, "below"));
+    act(() => void m.state().actions.insertRowsAt(1, 1, "below"));
     await flush();
     expect(onGateAborted).toHaveBeenCalledWith({ gate: "createRow", reason: "superseded" });
     expect(m.ids()).toHaveLength(4);
     first.reject(new Error("late"));
     await flush();
     const failing = mount({ onRowActionSkipped, createRow: () => Promise.reject(new Error("no")) });
-    act(() => void failing.state().actions.insertRow(0, "below"));
+    act(() => void failing.state().actions.insertRowsAt(0, 1, "below"));
     await flush();
     expect(onRowActionSkipped).toHaveBeenCalledWith({ action: "insertRows", reason: "gate-threw" });
   });
@@ -329,13 +329,13 @@ describe("a synchronous throw of a gate", () => {
         return { ...row, id: `${row.id}2` };
       },
     });
-    expect(m.state().actions.insertRow(0, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.state().actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "gate-threw" });
     expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "gate-threw" });
     expect(m.ids()).toEqual(["a", "b", "c"]);
     expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRows", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
     expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["create", "duplicate"]);
     fail = false;
-    act(() => void m.state().actions.insertRow(0, "below"));
+    act(() => void m.state().actions.insertRowsAt(0, 1, "below"));
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
     expect(m.ids()).toEqual(["a", "a2", "n1", "b", "c"]);
     vi.unstubAllGlobals();
@@ -353,7 +353,7 @@ describe("a synchronous throw of a gate", () => {
         throw new Error("create");
       },
     });
-    expect(m.state().actions.insertRows(0, 2, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.state().actions.insertRowsAt(0, 2, "below")).toEqual({ ok: false, reason: "gate-threw" });
     await flush();
     expect(signals[0]!.aborted).toBe(true);
     expect(m.state().gatesPending.size).toBe(0);

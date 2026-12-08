@@ -92,7 +92,7 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
   );
 }
 
-/** Why `insertRows` does nothing on `s`, or `null` when it can run. */
+/** Why `insertRowsAt` does nothing on `s`, or `null` when it can run. */
 function insertSkipped(env: WriteEnv, s: DataGridStoreState, count: number): RowActionResult | null {
   const refusal = gestureRefusal(s);
   if (refusal) return skippedBy(env, "insertRows", refusal);
@@ -102,7 +102,7 @@ function insertSkipped(env: WriteEnv, s: DataGridStoreState, count: number): Row
     return skippedBy(env, "insertRows", "no-factory");
   }
   if (count <= 0 || !Number.isInteger(count)) {
-    if (process.env.NODE_ENV !== "production" && count > 0) env.warnGateOnce("insertRows count", `insertRows: count must be an integer (got ${count})`);
+    if (process.env.NODE_ENV !== "production" && count > 0) env.warnGateOnce("insertRows count", `insertRowsAt: count must be an integer (got ${count})`);
     return skippedBy(env, "insertRows", "nothing-to-do");
   }
   return null;

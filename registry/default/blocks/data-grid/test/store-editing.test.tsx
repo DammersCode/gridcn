@@ -841,7 +841,7 @@ describe("validateRow verdict ownership across row deletion", () => {
 
     act(() => {
       result.current.actions.deleteRowsAt(viewIndexes([0]));
-      result.current.actions.insertRow(0, "above");
+      result.current.actions.insertRowsAt(0, 1, "above");
     });
     act(() => {
       result.current.actions.setCellErrors([{ rowId: "1", columnId: "name", message: "consumer error" }]);

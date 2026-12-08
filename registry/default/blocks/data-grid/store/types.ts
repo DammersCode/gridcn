@@ -368,7 +368,7 @@ export type DataGridStoreState = Omit<
   labels: DataGridLabels;
   /** The `locale` sync prop, `"en-US"` when absent. */
   locale: string;
-  /** The live-region text of the latest row move (drag, keyboard, or `reorderRows`); empty before the first. */
+  /** The live-region text of the latest row move (drag, keyboard, or a move action); empty before the first. */
   rowMoveAnnouncement: string;
   /** What the grid's live region announces next; the region formats it from the current labels. `seq` grows with every record, so a repeated text is announced again. `null` before the first. */
   liveAnnouncement: LiveAnnouncement | null;
@@ -381,7 +381,7 @@ export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | Data
 
 export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 
-export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
+export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, MoveRowsTarget, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions } from "./action-types";
 
 /** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
@@ -393,7 +393,7 @@ export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq:
 /** Full store shape: interaction state + the stable actions object. */
 export type DataGridStore = DataGridStoreState;
 
-/** The row actions that report through `onRowActionSkipped`; `deleteRowsAt` reports as `deleteRows`, and `reorderRows` and `moveRowsBy` as `moveRows`. */
+/** The row actions that report through `onRowActionSkipped`; `insertRowsAt` reports as `insertRows`, `deleteRowsAt` as `deleteRows`, `duplicateRowsAt` as `duplicateRows`, and `moveRowsAt` and `moveRowsBy` as `moveRows`. */
 export type RowActionName = "insertRows" | "duplicateRows" | "deleteRows" | "moveRows";
 
 export type { SyncInputs } from "./sync-inputs";

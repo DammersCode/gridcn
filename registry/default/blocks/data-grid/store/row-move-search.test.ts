@@ -18,7 +18,7 @@ describe("search matches after a row move", () => {
       searchText: "needle",
     } as unknown as InternalSyncProps);
     expect(store.getState().searchMatches.map((match) => match.row)).toEqual([0]);
-    store.getState().actions.reorderRows(0, 3);
+    store.getState().actions.moveRowsAt(0, 3);
     const rowOf = (viewRow: number) => (store.getState().data[store.getState().viewIndex[viewRow]!] as Row).name;
     expect(store.getState().searchMatches.map((match) => rowOf(match.row))).toEqual(["needle"]);
   });

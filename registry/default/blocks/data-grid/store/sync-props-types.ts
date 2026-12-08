@@ -97,7 +97,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * gesture's cells applied, so the verdict is independent of column order inside a paste. Return
    * `columnId -> message` to surface errors (they land in `cellErrors`, same display as server
    * errors), `null` when the row is fine. Values still commit either way. Not run on
-   * `insertRow`/`duplicateRows`/delete or on consumer `data` replacement. A promise does not hold the write:
+   * `insertRowsAt`/`duplicateRows`/delete or on consumer `data` replacement. A promise does not hold the write:
    * its verdict merges into `cellErrors` when it settles. A newer verdict for the same row
    * supersedes a pending one, and a verdict for a row that is gone is dropped. A
    * throw or a rejection adds no cell error. `signal` aborts when a newer run for the same row supersedes this one,
@@ -185,7 +185,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * (a gate waits for its promise).
    */
   gateTimeoutMs?: number | Partial<Record<Exclude<GateName, "import">, number>> | undefined;
-  /** Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason; the insert, duplicate, and delete actions also return it, and `reorderRows` and `moveRowsBy` (both report as `moveRows`) return `false`. `deleteRowsAt` reports as `deleteRows`, and its `source: "stream"` path never reports. Shortcuts and menu items run through the same actions, so one handler can toast every skip. */
+  /** Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason; the row actions also return it. `insertRowsAt` reports as `insertRows`, `moveRowsAt` and `moveRowsBy` as `moveRows`, and `deleteRowsAt` as `deleteRows`, and its `source: "stream"` path never reports. Shortcuts and menu items run through the same actions, so one handler can toast every skip. */
   onRowActionSkipped?: ((ctx: { action: RowActionName; reason: RowActionSkipReason; count?: number | undefined }) => void) | undefined;
   /**
    * Fires once for every async gate the grid stopped waiting for, with the gate's name and why: `"timeout"` (see `gateTimeoutMs`),
@@ -245,7 +245,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   locale?: string | undefined;
   /**
-   * Builds a new row for `insertRow` (`index` is the data index at request time); absent makes `insertRow` a dev-warning no-op (duplicateRows/deleteRows don't need it).
+   * Builds a new row for `insertRowsAt` (`index` is the data index at request time); absent makes `insertRowsAt` a dev-warning no-op (duplicateRows/deleteRows don't need it).
    * `ctx.anchorRowId` is the row the insert targets (null without one), and `ctx.position` its side. `ctx.source` is `"paste"` for a row that a paste past the last row adds, else `"insert"`.
    * In a tree, `ctx.parentId` is the anchor's parent id (null when the anchor shows at the top and outside a tree): a new row with that parent lands next to the anchor among its siblings.
    * A promise holds the insert until every row settles; a newer insert aborts a pending one (`"superseded"`)
@@ -257,7 +257,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * Builds a duplicated row's identity for `duplicateRows`: given the
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
    * UUID, so the copy's `getRowId()` never collides with its source's React key). Absent makes
-   * `duplicateRows` a dev-warning no-op — mirrors `createRow`/`insertRow`. A promise holds the
+   * `duplicateRows` a dev-warning no-op — mirrors `createRow`/`insertRowsAt`. A promise holds the
    * duplicate until every copy settles; a newer duplicate aborts a pending one (`"superseded"`) and a
    * throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, every source row is gone,
    * or the grid unmounts; an aborted result is dropped.

@@ -350,7 +350,7 @@ describe("hidden checked rows: row commits during an edit session", () => {
 
   it("an insert row operation under a filter keeps the checks on their records", () => {
     const m = editVisibleRow();
-    act(() => m.state().actions.insertRows(0, 1, "above"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "above"));
     expect(checkedViewIds(m)).toEqual(["d"]);
     expect(m.hiddenIds()).toEqual(["a", "b"]);
   });

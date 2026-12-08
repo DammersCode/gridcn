@@ -72,7 +72,7 @@ describe("a void callback that returns a rejecting promise", () => {
   });
 
   it.each([
-    ["onRowActionSkipped", { onRowActionSkipped: rejecting("failed") }, (s: DataGridStoreState) => void s.actions.insertRow(0, "below")],
+    ["onRowActionSkipped", { onRowActionSkipped: rejecting("failed") }, (s: DataGridStoreState) => void s.actions.insertRowsAt(0, 1, "below")],
     [
       "onGateAborted",
       { onBeforeEditStart: () => new Promise<boolean>(() => {}), onGateAborted: rejecting("failed") },

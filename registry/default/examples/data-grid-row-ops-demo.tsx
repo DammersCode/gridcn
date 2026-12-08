@@ -94,7 +94,7 @@ function RowOpsControls({
         size="sm"
         variant="outline"
         disabled={!enabled}
-        onClick={() => actions.insertRows(first, 1, "above")}
+        onClick={() => actions.insertRowsAt(first, 1, "above")}
       >
         Insert above
       </Button>
@@ -102,7 +102,7 @@ function RowOpsControls({
         size="sm"
         variant="outline"
         disabled={!enabled}
-        onClick={() => actions.insertRows(first, 1, "below")}
+        onClick={() => actions.insertRowsAt(first, 1, "below")}
       >
         Insert below
       </Button>

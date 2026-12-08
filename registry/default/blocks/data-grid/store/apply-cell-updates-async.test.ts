@@ -28,7 +28,7 @@ describe("applyCellUpdates held by an async schema", () => {
     const m = mount();
     m.s().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "new" }], "app");
     expect(m.s().gatesPending.has("validate")).toBe(true);
-    m.s().actions.reorderRows(0, 3);
+    m.s().actions.moveRowsAt(0, 3);
     await m.settle();
     expect(m.nameOf("a")).toBe("new");
     expect(m.nameOf("b")).toBe("B");

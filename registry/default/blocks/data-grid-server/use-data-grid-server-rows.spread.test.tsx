@@ -136,7 +136,7 @@ describe.each(["pages", "scroll"] as const)("an onDataChange prop that forwards 
     await waitFor(() => expect(server.gridProps.data[1]).toBeDefined());
     const before = server.gridProps.data.length;
     // Assert before the next frame: scroll mode refreshes after a local insert and drops an unsaved one.
-    act(() => void store.getState().actions.insertRow(0, "above"));
+    act(() => void store.getState().actions.insertRowsAt(0, 1, "above"));
     expect(server.gridProps.data.filter((row) => row?.id === "new")).toHaveLength(1);
     expect(server.gridProps.data.length - before).toBeLessThanOrEqual(1);
   });

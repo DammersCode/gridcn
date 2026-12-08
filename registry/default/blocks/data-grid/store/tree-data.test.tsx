@@ -259,9 +259,9 @@ describe("a tree grid", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, actions } = make();
     const data = state().data;
-    expect(actions.reorderRows(0, 2)).toBe(false);
+    expect(actions.moveRowsAt(0, 2)).toMatchObject({ ok: false });
     expect(state().data).toBe(data);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings."))).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings."))).toBe(true);
   });
 
   it("deletes exactly the given rows and their children become roots", () => {
@@ -350,7 +350,7 @@ describe("an insert in a tree", () => {
     };
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow, ...props });
     act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
-    act(() => void grid.actions.insertRow(grid.rowOf(anchorId), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf(anchorId), 1, position));
     const activeRowId = rowIdAtViewRow(grid.state(), grid.state().activeCell!.row);
     return { ...grid, calls, activeRowId };
   }

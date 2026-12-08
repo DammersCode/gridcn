@@ -195,7 +195,7 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
       const next = [...rows, ...added];
       return () => stage.setRows(next);
     },
-    insertRows: (viewRowIndex, count) => void actions().insertRows(viewRowIndex, count, "above"),
+    insertRows: (viewRowIndex, count) => void actions().insertRowsAt(viewRowIndex, count, "above"),
     deleteRows: (rowIds) => void actions().deleteRows(rowIds),
     duplicateRows: (rowIds) => void actions().duplicateRows(rowIds),
     checkAllRows: (checked) => actions().setAllRowsChecked(checked),

@@ -100,7 +100,7 @@ const cellTypeCases: Case[] = [
 
 const gateCases: Case[] = [
   { slot: "validateRow", want: "none", run: async (a) => { const g = grid({ validateRow: as(a, () => null) }); commitA(g); await settle(); return g.names(); } },
-  { slot: "createRow", want: "none", run: async (a) => { const g = grid({ createRow: as(a, () => ({ id: "new", name: "New", n: 0, g: "x" })) }); g.actions().insertRow(0, "above"); await settle(); return g.order(); } },
+  { slot: "createRow", want: "none", run: async (a) => { const g = grid({ createRow: as(a, () => ({ id: "new", name: "New", n: 0, g: "x" })) }); g.actions().insertRowsAt(0, 1, "above"); await settle(); return g.order(); } },
   { slot: "duplicateRow", want: "none", run: async (a) => { const g = grid({ duplicateRow: as(a, (row: Row) => ({ ...row, id: `${row.id}2` })) }); g.actions().duplicateRows(["a"]); await settle(); return g.order(); } },
   { slot: "onBeforeDeleteRows", want: "none", run: async (a) => { const g = grid({ onBeforeDeleteRows: as(a, () => true) }); g.actions().deleteRows(["a"]); await settle(); return g.order(); } },
   { slot: "onSave", want: "none", run: async (a) => { const g = grid({ onSave: as(a, () => undefined) }); commitA(g); await settle(); return [g.names(), g.s().saveStatus]; } },

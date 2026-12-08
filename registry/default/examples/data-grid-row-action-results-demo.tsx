@@ -73,7 +73,7 @@ export default function DataGridRowActionResultsDemo(): ReactNode {
         <Button type="button" size="xs" variant="outline" onClick={() => run("deleteRowsAt([1])", () => grid.current?.actions.deleteRowsAt(viewIndexes([1])))}>
           Delete second row
         </Button>
-        <Button type="button" size="xs" variant="outline" onClick={() => run('insertRow(0, "below")', () => grid.current?.actions.insertRow(0, "below"))}>
+        <Button type="button" size="xs" variant="outline" onClick={() => run("insertRowsAt(0)", () => grid.current?.actions.insertRowsAt(0))}>
           Insert row
         </Button>
         <Button type="button" size="xs" variant={readOnly ? "default" : "outline"} aria-pressed={readOnly} onClick={() => setReadOnly((value) => !value)}>

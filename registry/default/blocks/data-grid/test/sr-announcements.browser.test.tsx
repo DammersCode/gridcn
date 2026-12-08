@@ -207,7 +207,7 @@ describe("screen-reader announcements (live region)", () => {
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    store!.getState().actions.reorderRows(0, 2);
+    store!.getState().actions.moveRowsAt(0, 2);
     await expect.poll(() => statusTexts()[0], { timeout: 2000 }).toMatch(/1.*3.*8/);
   });
 

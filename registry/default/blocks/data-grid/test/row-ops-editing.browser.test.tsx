@@ -96,7 +96,7 @@ describe("row ops under an open edit session", () => {
     const input = await openEditorOnRow(2, "X"); // Person 2 (row-2), draft "Person 2X"
     expect(input.value).toBe("Person 2X");
 
-    store!.getState().actions.insertRows(1, 1, "above");
+    store!.getState().actions.insertRowsAt(1, 1, "above");
 
     // the edited row re-anchors at view row 3 and the input keeps its draft (rows are keyed by rowId)
     await vi.waitFor(() => {
@@ -169,9 +169,9 @@ describe("row ops under an open edit session", () => {
   });
 
   it.each([
-    ["insertRows below", (a: DataGridActions) => a.insertRows(3, 1, "below")],
+    ["insertRows below", (a: DataGridActions) => a.insertRowsAt(3, 1, "below")],
     ["duplicateRows of another row", (a: DataGridActions) => a.duplicateRowsAt(viewIndexes([3]))],
-    ["reorderRows of other rows", (a: DataGridActions) => a.reorderRows(3, 4)],
+    ["reorderRows of other rows", (a: DataGridActions) => a.moveRowsAt(3, 4)],
   ])("%s keeps the cursor on the surviving edit session", async (_name, op) => {
     let store: StoreApi<DataGridStoreState> | undefined;
     await renderGrid((s) => (store = s), { createRow: () => ({ id: "new", name: "New", age: 0 }), duplicateRow: (r) => ({ ...r, id: `${r.id}-copy` }) });
@@ -193,7 +193,7 @@ describe("row ops under an open edit session", () => {
 
     await openEditorOnRow(0, "X"); // Person 0 (row-0)
 
-    store!.getState().actions.reorderRows(0, 3); // row-0 lands at view position 3
+    store!.getState().actions.moveRowsAt(0, 3); // row-0 lands at view position 3
 
     await vi.waitFor(() => {
       expect(editorInput(3)?.value).toBe("Person 0X");

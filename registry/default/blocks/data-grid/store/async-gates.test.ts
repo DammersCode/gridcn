@@ -253,7 +253,7 @@ describe("createRow async", () => {
 
   it("a sync factory inserts in the same tick", () => {
     const m = mount({ createRow: create });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(m.ids()).toEqual(["a", "new-1", "b", "c"]);
   });
 
@@ -261,7 +261,7 @@ describe("createRow async", () => {
     const onDataChange = vi.fn();
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise, onDataChange });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     expect(m.ids()).toEqual(["a", "b", "c"]);
     d.resolve({ id: "x", name: "X" });
     await settle();
@@ -271,7 +271,7 @@ describe("createRow async", () => {
 
   it("builds several rows with a mix of sync and async results", async () => {
     const m = mount({ createRow: (i) => (i % 2 === 0 ? Promise.resolve({ id: `p${i}`, name: "P" }) : { id: `s${i}`, name: "S" }) });
-    m.state().actions.insertRows(0, 3, "below");
+    m.state().actions.insertRowsAt(0, 3, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "s1", "p2", "s3", "b", "c"]);
   });
@@ -281,9 +281,9 @@ describe("createRow async", () => {
     const d = deferred<Row>();
     const createRow = vi.fn(() => d.promise);
     const m = mount({ createRow });
-    m.state().actions.insertRow(0, "below");
-    m.state().actions.insertRow(0, "below");
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(createRow).toHaveBeenCalledTimes(3);
     d.resolve({ id: "x", name: "X" });
     await settle();
@@ -295,11 +295,11 @@ describe("createRow async", () => {
     const down = new Error("down");
     const results: Promise<Row>[] = [Promise.reject(down), Promise.resolve({ id: "x", name: "X" })];
     const m = mount({ createRow: () => results.shift()! });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
     expect(reportError.mock.calls).toEqual([[down]]);
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
   });
@@ -307,7 +307,7 @@ describe("createRow async", () => {
   it("drops the result when a server hold starts while the factory is pending", async () => {
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     m.sync({ serverHeld: true });
     d.resolve({ id: "x", name: "X" });
     await settle();
@@ -317,7 +317,7 @@ describe("createRow async", () => {
   it("drops the result when the grid went readOnly or the anchor row is gone, and follows a reorder", async () => {
     const ro = deferred<Row>();
     const m = mount({ createRow: () => ro.promise });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     m.sync({ readOnly: true });
     ro.resolve({ id: "x", name: "X" });
     await settle();
@@ -325,7 +325,7 @@ describe("createRow async", () => {
 
     const gone = deferred<Row>();
     const m2 = mount({ createRow: () => gone.promise });
-    m2.state().actions.insertRow(1, "below");
+    m2.state().actions.insertRowsAt(1, 1, "below");
     m2.sync({ data: rows(["a", "c"]) });
     gone.resolve({ id: "x", name: "X" });
     await settle();
@@ -333,7 +333,7 @@ describe("createRow async", () => {
 
     const moved = deferred<Row>();
     const m3 = mount({ createRow: () => moved.promise });
-    m3.state().actions.insertRow(0, "below");
+    m3.state().actions.insertRowsAt(0, 1, "below");
     m3.sync({ data: rows(["c", "b", "a"]) });
     moved.resolve({ id: "x", name: "X" });
     await settle();
@@ -343,7 +343,7 @@ describe("createRow async", () => {
   it("does not reorder rows locally under sortMode=\"server\"", async () => {
     const d = deferred<Row>();
     const m = mount({ sortMode: "server", sortState: [{ columnId: "name", direction: "desc" }] as never, createRow: () => d.promise });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     d.resolve({ id: "x", name: "A" });
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
@@ -357,7 +357,7 @@ describe("hostile rejections", () => {
   it("a createRow rejection without a string form is cancelled and leaves no unhandled rejection", async () => {
     warnings();
     const m = mount({ createRow: hostile });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
   });

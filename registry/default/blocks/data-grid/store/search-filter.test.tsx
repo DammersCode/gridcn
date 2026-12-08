@@ -139,7 +139,7 @@ describe("searchMode", () => {
     const s = store({ searchMode: "filter" });
     act(() => s.getState().actions.setSearch("oslo"));
     const before = s.getState().data;
-    act(() => s.getState().actions.reorderRows(0, 1));
+    act(() => s.getState().actions.moveRowsAt(0, 1));
     expect(s.getState().data).toBe(before);
   });
 });

@@ -324,7 +324,7 @@ describe("createRow signal", () => {
     const d = deferred<Row>();
     const createRow = vi.fn((_index: number, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ createRow });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     expect(createRow.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["createRow"]);
     d.resolve({ id: "x", name: "X" });
@@ -341,7 +341,7 @@ describe("createRow signal", () => {
         return { id: `n${i}`, name: "N" };
       },
     });
-    m.state().actions.insertRows(0, 3, "below");
+    m.state().actions.insertRowsAt(0, 3, "below");
     expect(signals.size).toBe(1);
     expect(m.state().gatesPending).toBe(EMPTY_GATES_PENDING);
   });
@@ -355,7 +355,7 @@ describe("createRow signal", () => {
         return d.promise;
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.unmount();
     expect(signal.aborted).toBe(true);
     d.resolve({ id: "x", name: "X" });
@@ -372,7 +372,7 @@ describe("createRow signal", () => {
         return d.promise;
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ readOnly: true });
     expect(signal.aborted).toBe(true);
     d.resolve({ id: "x", name: "X" });
@@ -389,10 +389,10 @@ describe("createRow signal", () => {
         return signals.length === 1 ? pending : { id: `n${i}`, name: "N" };
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ data: rows(["a", "c"]) });
     expect(signals[0]!.aborted).toBe(true);
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(m.ids()).toEqual(["a", "n1", "c"]);
   });
 
@@ -400,7 +400,7 @@ describe("createRow signal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.unmount();
     d.reject(new Error("aborted"));
     await settle();
@@ -654,7 +654,7 @@ describe("controlled data (server path)", () => {
     const onDataChange = vi.fn();
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise, onDataChange });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ readOnly: true, onDataChange });
     d.resolve({ id: "x", name: "X" });
     await settle();

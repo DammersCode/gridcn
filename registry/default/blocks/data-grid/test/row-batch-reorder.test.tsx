@@ -9,6 +9,7 @@ import {
   useDataGridInternalActions,
   useDataGridSelection,
   type DataGridSyncProps,
+  type RowActionResult,
 } from "../store";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
@@ -19,6 +20,7 @@ type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
 
 const makeRows = (n: number): Row[] => Array.from({ length: n }, (_, i) => ({ id: String(i), name: `Row ${i}` }));
+type Actions = ReturnType<typeof useDataGridInternalActions>;
 const idsOf = (data: readonly Row[]) => data.map((row) => row.id);
 
 function setup(n: number, overrides: Partial<DataGridSyncProps<Row>> = {}) {
@@ -37,11 +39,11 @@ function setup(n: number, overrides: Partial<DataGridSyncProps<Row>> = {}) {
   return { onDataChange, ...hook };
 }
 
-describe("reorderRows with a list", () => {
+describe("moveRowsAt with a list", () => {
   it("moves a block as one change with one move op per row and final indices", () => {
     const { onDataChange, result } = setup(8);
 
-    act(() => void result.current.actions.reorderRows([1, 3, 6], 4));
+    act(() => void result.current.actions.moveRowsAt([1, 3, 6], 4));
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [next, change] = onDataChange.mock.calls[0]!;
@@ -57,7 +59,7 @@ describe("reorderRows with a list", () => {
   it("dedupes the list and ignores its order", () => {
     const { onDataChange, result } = setup(5);
 
-    act(() => void result.current.actions.reorderRows([3, 1, 3], 0));
+    act(() => void result.current.actions.moveRowsAt([3, 1, 3], 0));
 
     expect(idsOf(onDataChange.mock.calls[0]![0])).toEqual(["1", "3", "0", "2", "4"]);
   });
@@ -67,10 +69,10 @@ describe("reorderRows with a list", () => {
     const { onDataChange, result } = setup(5);
 
     act(() => {
-      result.current.actions.reorderRows([], 0);
-      result.current.actions.reorderRows([1, 9], 0);
-      result.current.actions.reorderRows([3, 4], 4);
-      result.current.actions.reorderRows([1, 2], 1);
+      result.current.actions.moveRowsAt([], 0);
+      result.current.actions.moveRowsAt([1, 9], 0);
+      result.current.actions.moveRowsAt([3, 4], 4);
+      result.current.actions.moveRowsAt([1, 2], 1);
     });
 
     expect(onDataChange).not.toHaveBeenCalled();
@@ -81,7 +83,7 @@ describe("reorderRows with a list", () => {
   it("is a no-op with a dev warning under an active sort", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { onDataChange, result } = setup(5, { sortState: [{ columnId: "name", direction: "asc" }] });
-    act(() => void result.current.actions.reorderRows([0, 1], 3));
+    act(() => void result.current.actions.moveRowsAt([0, 1], 3));
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("sort"));
     warn.mockRestore();
@@ -91,17 +93,17 @@ describe("reorderRows with a list", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const onRowActionSkipped = vi.fn();
     const { onDataChange, result } = setup(5, { sortMode: "server", sortState: [{ columnId: "name", direction: "asc" }], onRowActionSkipped });
-    let moved = true;
-    act(() => void (moved = result.current.actions.reorderRows([0, 1], 3)));
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRowsAt([0, 1], 3)));
     act(() => void result.current.actions.moveRowsBy([0], 1));
-    expect(moved).toBe(false);
+    expect(verdict).toEqual({ ok: false, reason: "view-ordered" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(onRowActionSkipped).toHaveBeenNthCalledWith(2, { action: "moveRows", reason: "view-ordered" });
   });
 
   it("moves under sortMode=server without a sort, and under a server filter", () => {
     const unsorted = setup(5, { sortMode: "server" });
-    act(() => void unsorted.result.current.actions.reorderRows([0, 1], 3));
+    act(() => void unsorted.result.current.actions.moveRowsAt([0, 1], 3));
     expect(idsOf(unsorted.onDataChange.mock.calls[0]![0])).toEqual(["2", "3", "4", "0", "1"]);
     const filtered = setup(5, { filterMode: "server", filterState: [{ columnId: "name", operator: "contains", value: "Row" }] });
     act(() => void filtered.result.current.actions.moveRowsBy([0], 1));
@@ -121,7 +123,7 @@ describe("reorderRows with a list", () => {
         </DataGridProvider>
       ),
     });
-    act(() => void result.current.reorderRows([0, 1], 3));
+    act(() => void result.current.moveRowsAt([0, 1], 3));
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unloaded"));
     warn.mockRestore();
@@ -135,7 +137,7 @@ describe("reorderRows with a list", () => {
       result.current.actions.setRowCheckedAt(viewIndex(3), true);
     });
 
-    act(() => void result.current.actions.reorderRows([1, 3], 5));
+    act(() => void result.current.actions.moveRowsAt([1, 3], 5));
 
     expect(result.current.selection.rows.toArray()).toEqual([5, 6]);
     expect(result.current.activeCell).toEqual({ col: 0, row: 6 });
@@ -146,7 +148,7 @@ describe("reorderRows with a list", () => {
     const { onDataChange, result } = setup(6, { onDataChange: (_, change) => history.push(change) });
     void onDataChange;
 
-    act(() => void result.current.actions.reorderRows([0, 2, 4], 3));
+    act(() => void result.current.actions.moveRowsAt([0, 2, 4], 3));
     expect(history.size).toBe(1);
 
     const undo = history.undo()!;
@@ -160,7 +162,7 @@ describe("reorderRows with a list", () => {
 
   it("a controlled consumer applying the change through applyChange matches the grid", () => {
     const { onDataChange, result } = setup(8);
-    act(() => void result.current.actions.reorderRows([0, 5, 6], 2));
+    act(() => void result.current.actions.moveRowsAt([0, 5, 6], 2));
     const [next, change] = onDataChange.mock.calls[0]!;
     expect(idsOf(applyChange(makeRows(8), change, (r) => r.id))).toEqual(idsOf(next));
   });
@@ -195,55 +197,127 @@ describe("batch reorder cost at 100,000 rows", () => {
     const { onDataChange, result } = setup(100_000);
     const rows = Array.from({ length: 1000 }, (_, i) => i * 50);
     const start = performance.now();
-    act(() => void result.current.actions.reorderRows(rows, 40_000));
+    act(() => void result.current.actions.moveRowsAt(rows, 40_000));
     const ms = performance.now() - start;
     expect(onDataChange).toHaveBeenCalledTimes(1);
+    expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
+    expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
+  });
+
+  it("moves 1,000 rows by id in one change inside the budget", () => {
+    const { onDataChange, result } = setup(100_000);
+    const rowIds = Array.from({ length: 1000 }, (_, i) => String(i * 50));
+    const start = performance.now();
+    act(() => void result.current.actions.moveRows(rowIds, { afterRowId: "40000" }));
+    const ms = performance.now() - start;
     expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
     expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
   });
 });
 
 describe("skipped row moves report through onRowActionSkipped", () => {
-  it("reports view-ordered under a client sort, for reorderRows and moveRowsBy", () => {
+  it("reports view-ordered under a client sort, for moveRowsAt and moveRowsBy", () => {
     const onRowActionSkipped = vi.fn();
     const { result } = setup(5, { sortState: [{ columnId: "name", direction: "asc" }], onRowActionSkipped });
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    act(() => void result.current.actions.reorderRows(0, 2));
+    act(() => void result.current.actions.moveRowsAt(0, 2));
     act(() => void result.current.actions.moveRowsBy([1], 1));
 
     expect(onRowActionSkipped).toHaveBeenNthCalledWith(1, { action: "moveRows", reason: "view-ordered" });
     expect(onRowActionSkipped).toHaveBeenNthCalledWith(2, { action: "moveRows", reason: "view-ordered" });
   });
 
-  it("reports readOnly and nothing-to-do, and keeps the boolean return", () => {
+  it.each([
+    ["moveRowsAt under readOnly", { readOnly: true }, (a: Actions) => a.moveRowsAt(0, 2), "readOnly"],
+    ["moveRowsBy past the edge", {}, (a: Actions) => a.moveRowsBy([0], -1), "nothing-to-do"],
+    ["moveRowsBy under a sort", { sortState: [{ columnId: "name", direction: "asc" }] }, (a: Actions) => a.moveRowsBy([1], 1), "view-ordered"],
+  ] as const)("returns and reports the skip reason: %s", (_, props, run, reason) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const onRowActionSkipped = vi.fn();
-    const readOnly = setup(5, { readOnly: true, onRowActionSkipped });
-    let moved = true;
-    act(() => void (moved = readOnly.result.current.actions.reorderRows(0, 2)));
-    expect(moved).toBe(false);
-    expect(onRowActionSkipped).toHaveBeenLastCalledWith({ action: "moveRows", reason: "readOnly" });
-
-    const editable = setup(5, { onRowActionSkipped });
-    act(() => void (moved = editable.result.current.actions.moveRowsBy([0], -1)));
-    expect(moved).toBe(false);
-    expect(onRowActionSkipped).toHaveBeenLastCalledWith({ action: "moveRows", reason: "nothing-to-do" });
+    const { result } = setup(5, { ...props, onRowActionSkipped });
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = run(result.current.actions)));
+    expect(verdict).toEqual({ ok: false, reason });
+    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "moveRows", reason });
   });
 
-  it("does not report a move that ran", () => {
+  it("returns ok and does not report a move that ran", () => {
     const onRowActionSkipped = vi.fn();
     const { result } = setup(5, { onRowActionSkipped });
-    act(() => void result.current.actions.reorderRows(0, 2));
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRowsAt(0, 2)));
+    expect(verdict).toEqual({ ok: true });
     expect(onRowActionSkipped).not.toHaveBeenCalled();
   });
 });
 
-describe("reorderRows development warnings", () => {
+describe("moveRows by row id", () => {
+  it.each([
+    ["before", ["1", "3"], { beforeRowId: "6" }, ["0", "2", "4", "5", "1", "3", "6", "7"]],
+    ["after", ["1", "3"], { afterRowId: "6" }, ["0", "2", "4", "5", "6", "1", "3", "7"]],
+    ["to the top", ["5"], { beforeRowId: "0" }, ["5", "0", "1", "2", "3", "4", "6", "7"]],
+    ["to the end, skipping an unknown id", ["2", "x"], { afterRowId: "7" }, ["0", "1", "3", "4", "5", "6", "7", "2"]],
+  ] as const)("moves the rows as one block %s the anchor", (_, rowIds, anchor, expected) => {
+    const { onDataChange, result } = setup(8);
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRows(rowIds, anchor)));
+    expect(verdict).toEqual({ ok: true });
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+    expect(idsOf(onDataChange.mock.calls[0]![0])).toEqual(expected);
+  });
+
+  it.each([
+    ["an unknown anchor", {}, ["1"], { beforeRowId: "x" }, "nothing-to-do"],
+    ["no known row", {}, ["x"], { beforeRowId: "3" }, "nothing-to-do"],
+    ["rows already in place", {}, ["1", "2"], { afterRowId: "0" }, "nothing-to-do"],
+    ["a client sort", { sortState: [{ columnId: "name", direction: "asc" }] }, ["1"], { beforeRowId: "3" }, "view-ordered"],
+    ["readOnly", { readOnly: true }, ["1"], { beforeRowId: "3" }, "readOnly"],
+  ] as const)("skips with the reason for %s", (_, props, rowIds, anchor, reason) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onRowActionSkipped = vi.fn();
+    const { onDataChange, result } = setup(5, { ...props, onRowActionSkipped });
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRows(rowIds, anchor)));
+    expect(verdict).toEqual({ ok: false, reason });
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "moveRows", reason });
+  });
+
+  it("anchors to a row of the shown page on a paged grid and skips a row of another page", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { onDataChange, result } = setup(8, { pageSize: 4, defaultPage: 2 });
+    act(() => void result.current.actions.moveRows(["7"], { beforeRowId: "4" }));
+    expect(idsOf(onDataChange.mock.calls[0]![0])).toEqual(["0", "1", "2", "3", "7", "4", "5", "6"]);
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRows(["0"], { beforeRowId: "5" })));
+    expect(verdict).toEqual({ ok: false, reason: "nothing-to-do" });
+  });
+});
+
+describe("deprecated reorderRows", () => {
+  it("moves like moveRowsAt, keeps the boolean return, and warns once per grid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onRowActionSkipped = vi.fn();
+    const { onDataChange, result } = setup(5, { onRowActionSkipped });
+    let moved: boolean | undefined;
+    act(() => void (moved = result.current.actions.reorderRows(0, 2)));
+    expect(moved).toBe(true);
+    expect(idsOf(onDataChange.mock.calls[0]![0])).toEqual(["1", "2", "0", "3", "4"]);
+    act(() => void (moved = result.current.actions.reorderRows([0, 1], 0)));
+    expect(moved).toBe(false);
+    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "moveRows", reason: "nothing-to-do" });
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("reorderRows is deprecated"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
+describe("moveRowsAt development warnings", () => {
   it("warns once per grid while a sort owns the view order", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { result } = setup(4, { sortState: [{ columnId: "name", direction: "desc" }] });
-    act(() => void result.current.actions.reorderRows([0], 2));
-    act(() => void result.current.actions.reorderRows([1], 3));
+    act(() => void result.current.actions.moveRowsAt([0], 2));
+    act(() => void result.current.actions.moveRowsAt([1], 3));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("sort or filter is active"))).toHaveLength(1);
     warn.mockRestore();
   });
@@ -254,8 +328,8 @@ describe("reorderRows development warnings", () => {
     // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
     delete (sparse as (Row | undefined)[])[3];
     const { result } = setup(4, { data: sparse });
-    act(() => void result.current.actions.reorderRows([0], 1));
-    act(() => void result.current.actions.reorderRows([1], 2));
+    act(() => void result.current.actions.moveRowsAt([0], 1));
+    act(() => void result.current.actions.moveRowsAt([1], 2));
     expect(warn.mock.calls.filter(([message]) => String(message).includes("still unloaded"))).toHaveLength(1);
     warn.mockRestore();
   });

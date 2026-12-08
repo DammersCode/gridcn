@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { CompactSelection } from "../selection";
-import { predictBlockTarget, useRowReorder } from "./use-row-reorder";
+import { useRowReorder } from "./use-row-reorder";
+import { predictBlockTarget } from "./plan-row-moves";
 
 function pointerDown(overrides: { pointerId?: number; clientX?: number; clientY?: number } = {}) {
   return {
