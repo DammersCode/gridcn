@@ -354,12 +354,12 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** The quick-search text for a stored value; the default is `toText`. select declares the choice label. */
   toSearchText?: BivariantMethod<(value: TValue, options?: TOptions) => string> | undefined;
   /**
-   * Validation for every column of this type; same shape as {@link ColumnDef.validate}. Every
-   * validation path (commit, paste, fill, updateCells, import) runs the function form first, then
-   * the column's own `validate` (beside a column Standard Schema, it receives no row). A Standard
-   * Schema type `validate` applies only to a column without its own.
+   * Validation for every column of this type; the shape of {@link ColumnDef.validate}, and `ctx` adds the
+   * column's `options` and the grid `labels`. Every validation path (commit, paste, fill, updateCells, import)
+   * runs the function form first, then the column's own `validate` (beside a column Standard Schema, it
+   * receives no row and a `ctx` with only this cell). A Standard Schema type `validate` applies only to a column without its own.
    */
-  validate?: ((value: TValue, row: ReadonlyRow<TData>, options?: TOptions, labels?: DataGridLabels) => string | null) | StandardSchemaV1<TValue> | undefined;
+  validate?: ((value: TValue, row: ReadonlyRow<TData>, ctx: CellValidateContext<TData, TValue> & { options: TOptions | undefined; labels: DataGridLabels }) => string | null) | StandardSchemaV1<TValue> | undefined;
   /**
    * The edit gestures ACTIVATE this cell in place instead of opening an editor: Enter/F2, a
    * stationary click, and double-click commit `activate(value, options)` through `commitCellValue`

@@ -16,8 +16,8 @@ export const lonelyContext = (row: unknown, value: unknown): CellValidateContext
 export type ValidateResult = { error: string; thrown?: true | undefined } | { value: unknown };
 
 /** `first`, then `then` when `first` passes. Beside a Standard Schema, `first` runs inside the schema and receives no row. */
-export function composeValidate(first: (value: unknown, row: unknown) => string | null, then: NonNullable<CellValidate>): CellValidate {
-  if (!isStandardSchema(then)) return (value, row, ctx) => first(value, row) ?? then(value, row, ctx);
+export function composeValidate(first: (value: unknown, row: unknown, ctx?: CellValidateContext) => string | null, then: NonNullable<CellValidate>): CellValidate {
+  if (!isStandardSchema(then)) return (value, row, ctx) => first(value, row, ctx) ?? then(value, row, ctx);
   const standard = then["~standard"];
   return {
     "~standard": {

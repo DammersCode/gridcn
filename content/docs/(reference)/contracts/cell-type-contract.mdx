@@ -95,7 +95,7 @@ The built-in types differ: `""` is empty for `text`. For `number` and `checkbox`
 
 ### validate [#validate]
 
-`validate` takes a function `(value, row, options) => string | null` or a Standard Schema. `options` holds the `options` of the column, so the `longText` type reads `maxLength` from it. A function `validate` of the type runs first, then the `validate` of the column. A Standard Schema `validate` of the type applies only to a column without its own `validate`. Every [validation path](/docs/editing-cells/validation) does this.
+`validate` takes a function `(value, row, ctx) => string | null` or a Standard Schema. The `ctx` is the one a column `validate` gets, plus `options` and `labels`. `ctx.options` holds the `options` of the column, so the `longText` type reads `maxLength` from it. `ctx.labels` holds the grid labels for the message. A function `validate` of the type runs first, then the `validate` of the column. A Standard Schema `validate` of the type applies only to a column without its own `validate`. Every [validation path](/docs/editing-cells/validation) does this.
 
 ### activate [#activate]
 
