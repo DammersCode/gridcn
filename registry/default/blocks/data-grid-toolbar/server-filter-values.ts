@@ -95,14 +95,16 @@ export function useServerFilterValues(
 ): ServerFilterValues | null {
   const enabled = useServerFilterValuesEnabled(column);
   const storeApi = useDataGridStoreApi();
-  const blanks = useToolbarLabels().toolbar.headerFilterBlanks;
+  const { headerFilterBlanks: blanks, headerFilterError } = useToolbarLabels().toolbar;
   const [result, setResult] = useState<ServerFilterValues>({ status: "loading", options: [], known: new Map(), capped: false });
   const columnId = column.id;
   const pinnedRef = useRef(pinned);
   const onErrorRef = useRef(onError);
+  const errorTextRef = useRef(headerFilterError);
   useLayoutEffect(() => {
     pinnedRef.current = pinned;
     onErrorRef.current = onError;
+    errorTextRef.current = headerFilterError;
   });
 
   useEffect(() => {
@@ -111,7 +113,7 @@ export function useServerFilterValues(
     setResult((previous) => ({ ...previous, status: "loading" }));
     const fail = (error: unknown) => {
       setResult((previous) => ({ ...previous, status: "error" }));
-      emitAddonError(onErrorRef.current, storeApi, { code: "filter-values-load-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
+      emitAddonError(onErrorRef.current, storeApi, { code: "filter-values-load-failed", message: errorTextRef.current, columnId, error });
     };
     const load = async () => {
       try {
