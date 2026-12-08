@@ -7,11 +7,12 @@ import type { dateCellType as DateCellType } from "./date";
 describe("date display formatting", () => {
   let toDisplayText: NonNullable<typeof DateCellType.toDisplayText>;
 
+  // the first fresh import transforms the date graph; a full compiled run does that in every worker at once
   beforeEach(async () => {
     vi.resetModules();
     toDisplayText = (await import("./date")).dateCellType.toDisplayText!;
     vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
+  }, 60_000);
 
   afterEach(() => {
     vi.restoreAllMocks();
