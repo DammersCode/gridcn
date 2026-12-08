@@ -29,7 +29,6 @@ const columns = defineColumns<Task>()([
 export default function DataGridTreeChecksDemo(): ReactNode {
   const [checkSubtree, setCheckSubtree] = useState(true);
   const [checked, setChecked] = useState(0);
-  // The grid reads checkSubtree once at mount, so the key remounts it with no checks.
   const toggle = () => {
     setCheckSubtree((value) => !value);
     setChecked(0);
@@ -44,6 +43,7 @@ export default function DataGridTreeChecksDemo(): ReactNode {
         <span className="text-sm text-muted-foreground">{checked} rows checked. Check a closed parent, then open it.</span>
       </div>
       <DataGrid
+        // The grid reads checkSubtree once at mount, so the key remounts it with no checks.
         key={String(checkSubtree)}
         aria-label="Tasks"
         className="h-[280px] w-full"
