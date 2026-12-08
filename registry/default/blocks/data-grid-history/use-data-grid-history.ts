@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
 import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -134,7 +134,9 @@ export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source
 export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData> = {}): UseDataGridHistoryResult<TData> {
   const { capacity, datasetKey, recordSources } = opts;
   const onSkipRef = useRef(opts.onSkip);
-  onSkipRef.current = opts.onSkip;
+  useLayoutEffect(() => {
+    onSkipRef.current = opts.onSkip;
+  });
   const warnedSparseData = useRef(false);
   const warnedNotMounted = useRef(false);
   const [history] = useState(() => createHistory<TData>({ capacity }));
