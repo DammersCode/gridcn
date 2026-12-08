@@ -55,6 +55,23 @@ async function firstCell(columnId: string, testId: string) {
 
 const cellTexts = (columnId: string) => [...document.querySelectorAll(`[role="gridcell"][data-column-id="${columnId}"]`)].map((cell) => cell.textContent);
 
+// The cell of the n-th data row (0-based, view order) in a column.
+const cellAt = (row: number, columnId: string) =>
+  document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][data-column-id="${columnId}"]`);
+
+/** Clicks a cell, types over its value, and presses Enter; a locked cell opens no editor, so its value stays. */
+async function typeInto(row: number, columnId: string, text: string): Promise<void> {
+  const cell = await vi.waitFor(() => {
+    const found = cellAt(row, columnId);
+    if (!found) throw new Error(`no ${columnId} cell in row ${row}`);
+    return found;
+  });
+  cell.dataset["testid"] = `${columnId}-${row}`;
+  await userEvent.click(page.getByTestId(`${columnId}-${row}`));
+  await userEvent.keyboard(text);
+  await userEvent.keyboard("{Enter}");
+}
+
 describe("build docs demos", () => {
   let errors: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
@@ -155,6 +172,72 @@ describe("build docs demos", () => {
     await expect.element(page.getByText("1 checked")).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Mark shipped" }));
     await expect.poll(() => cellTexts("status")[0]).toBe("shipped");
+  });
+
+  it("editable-columns: a Total takes an edit, while the read-only Email, a locked row, and the frozen row refuse it", async () => {
+    await render(<EditableColumnsDemo />);
+    await typeInto(0, "email", "x");
+    await typeInto(0, "total", "2000");
+    await typeInto(1, "total", "1");
+    await typeInto(3, "total", "1");
+    await expect.poll(() => cellAt(0, "total")?.textContent).toBe("2000");
+    expect(cellAt(0, "email")?.textContent).toBe("ada@northwind.example");
+    expect(cellAt(1, "total")?.textContent).toBe("345.5");
+    expect(cellAt(3, "total")?.textContent).toBe("99.9");
+  });
+
+  it("role-lock: a member cannot edit a price, an admin can except on a locked order, and a guest loses the note column", async () => {
+    await render(<RoleLockDemo />);
+    await typeInto(0, "price", "999");
+    await expect.poll(() => cellAt(0, "price")?.textContent).toBe("1280");
+    await userEvent.click(page.getByRole("button", { name: "admin" }));
+    await typeInto(0, "price", "999");
+    await typeInto(1, "price", "1");
+    await expect.poll(() => cellAt(0, "price")?.textContent).toBe("999");
+    expect(cellAt(1, "price")?.textContent).toBe("345.5");
+    expect(document.querySelector('[role="columnheader"][data-column-id="internalNote"]')).not.toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "guest" }));
+    await expect.poll(() => document.querySelector('[role="columnheader"][data-column-id="internalNote"]')).toBeNull();
+  });
+
+  it("remember-view: a sort and a search come back after the grid mounts again", async () => {
+    const first = await render(<RememberViewDemo />);
+    const ageHeader = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="age"]');
+    await userEvent.click(ageHeader()!);
+    await expect.poll(() => ageHeader()?.getAttribute("aria-sort")).toBe("ascending");
+    await page.getByRole("textbox", { name: "Search grid" }).fill("an");
+    await expect.poll(() => localStorage.getItem("gridcn-remember-view-demo")).toContain('"search":"an"');
+    await first.unmount();
+    await render(<RememberViewDemo />);
+    await expect.poll(() => ageHeader()?.getAttribute("aria-sort")).toBe("ascending");
+    await expect.element(page.getByRole("textbox", { name: "Search grid" })).toHaveValue("an");
+  });
+
+  it("plugin: a column button paints the band over that column only", async () => {
+    await render(<PluginDemo />);
+    const band = () => [...document.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].find((el) => el.classList.contains("bg-primary/10"));
+    await expect.poll(() => cellTexts("age").length).toBeGreaterThan(0);
+    expect(band()).toBeUndefined();
+    await userEvent.click(page.getByRole("button", { name: "Age", exact: true }));
+    await expect.poll(() => band()).toBeDefined();
+    const header = document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="age"]')!.getBoundingClientRect();
+    const painted = band()!.getBoundingClientRect();
+    expect(Math.round(painted.left)).toBe(Math.round(header.left));
+    expect(Math.round(painted.width)).toBe(Math.round(header.width));
+  });
+
+  it("render-cell: the score draws as a bar, and the editor edits the raw number", async () => {
+    await render(<RenderCellDemo />);
+    const bar = () => cellAt(0, "score")?.querySelector<HTMLElement>(".bg-primary");
+    await expect.poll(() => bar()?.style.width).toBe("92%");
+    expect(cellAt(0, "score")?.querySelector(".sr-only")?.textContent).toBe("92");
+    cellAt(0, "score")!.dataset["testid"] = "first-score";
+    await userEvent.click(page.getByTestId("first-score"));
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelector<HTMLInputElement>('[role="grid"] input')?.value).toBe("92");
+    await userEvent.keyboard("{Escape}");
+    await typeInto(0, "score", "50");
+    await expect.poll(() => bar()?.style.width).toBe("50%");
   });
 
   it("tree-checks: checking a closed parent checks its six descendants", async () => {
