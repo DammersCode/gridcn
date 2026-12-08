@@ -5,6 +5,7 @@ import { warnDevOnce } from "../is-dev";
 import { holdInSlot, supersede } from "./gate-signal";
 import { reportCallbackError } from "./write-ack";
 import { forgetDeferredRows } from "./deferred-rows";
+import { writtenRowsAt } from "./row-index";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
 import type { DataChange } from "../types";
@@ -42,7 +43,7 @@ function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, w
   const { ctx, set, applyRowValidation } = env;
   const batch = computeRowEditsBatch(s, writes);
   if (batch) {
-    ctx.rowIndexCache.rebase(s.data, batch.nextData);
+    ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
     forgetDeferredRows(ctx);
     ctx.lastEmittedData = batch.nextData;
     const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
@@ -143,7 +144,7 @@ function updatedRect(s: DataGridStoreState, updates: readonly CellUpdate[]): Pic
 function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended: readonly unknown[] | undefined) {
   const grown = appended?.length ? withAppendedRows(s, appended) : null;
   const edits = computeRowEditsBatch(grown ?? s, updates);
-  return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown };
+  return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown, touchedRows: edits?.touchedRows ?? [] };
 }
 
 export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
@@ -153,10 +154,10 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, source, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, { source, rejected: r.rejected, warnings: r.warnings }) });
   // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
-  const { batch, grown } = cellUpdatesBatch(s, updates, appended);
+  const { batch, grown, touchedRows } = cellUpdatesBatch(s, updates, appended);
   if (!batch) return;
   if (grown) ctx.rowIndexCache.invalidate();
-  else ctx.rowIndexCache.rebase(s.data, batch.nextData);
+  else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
   const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);

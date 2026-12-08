@@ -3,7 +3,7 @@ import { gestureRefusal } from "./write-refusal";
 import type { ValidateResult } from "../validation/validate-cell";
 import { computeCommit, resolveEditTarget } from "./commit";
 import { forgetDeferredRows } from "./deferred-rows";
-import { resolveCellRef } from "./row-index";
+import { resolveCellRef, writtenRowsAt } from "./row-index";
 import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
 import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
@@ -35,7 +35,7 @@ export function commitValueAt(env: WriteEnv, coord: ViewCoord, value: unknown, {
     if (result.warnings) set({ cellErrors: mergeCellErrors(s.cellErrors, result.warnings) });
     return true;
   }
-  ctx.rowIndexCache.rebase(s.data, result.data);
+  ctx.rowIndexCache.rebaseUpdated(s.data, result.data, s.getRowId, writtenRowsAt(s.data, s.getRowId, [result.dataRowIndex]));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
   const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
@@ -107,7 +107,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
     emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
     return;
   }
-  ctx.rowIndexCache.rebase(s.data, result.data);
+  ctx.rowIndexCache.rebaseUpdated(s.data, result.data, s.getRowId, [[editing.rowId, result.dataRowIndex]]);
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
   const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);

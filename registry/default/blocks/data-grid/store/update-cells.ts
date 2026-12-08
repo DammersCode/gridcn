@@ -5,7 +5,7 @@ import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type 
 import { warnDev } from "../is-dev";
 import { reportCallbackError } from "./write-ack";
 import { pendingRows, rememberDeferredRows, resetDeferredRows } from "./deferred-rows";
-import { patchesLeaveViewAlone, resolveReorder } from "./row-index";
+import { patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
 import { movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
 import { searchAfterBatch } from "./search-after-write";
 import { markStaleRows, requestReshape } from "./server-stale";
@@ -174,7 +174,7 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   const { s, patches, options, batch, nextData } = w;
   // Under a client pivot no row shows, so a write that moves a row between groups or keys rebuilds at the next frame.
   const reorder = treeReorder(s, nextData, batch.touchedRows, options.reorder, resolveReorder(options.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), s.columns, patches, viewInputSorts(s), viewFiltersOf(s)));
-  ctx.rowIndexCache.rebase(s.data, nextData);
+  ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
   const cellErrors = batchCellErrors(env, s, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import { diffRowIndex } from "./row-index";
+import { dataIndexAt } from "./view-rows";
 import type { DataChange } from "../types";
 import type { InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; parent: string | null; city: string };
 const columns = [
+  { id: "id", header: "Id", accessorKey: "id" },
   { id: "name", header: "Name", accessorKey: "name" },
   { id: "city", header: "City", accessorKey: "city" },
 ];
@@ -57,8 +59,22 @@ describe.each(Object.entries(VIEWS))("the row index across writes (%s view)", (_
     };
     const row = (i: number) => grid.store.getState().data[i] as Row;
     const actions = () => grid.store.getState().actions;
+    const viewRowOf = (dataIndex: number) => {
+      const s = grid.store.getState();
+      return s.viewIndex.findIndex((_, viewRow) => dataIndexAt(s, viewRow) === dataIndex);
+    };
     act(() => actions().commitChange(update(row(3), { name: "x" })));
     act(() => actions().commitChange(update(row(4), { id: "moved-id" })));
+    act(() => {
+      actions().startEditing({ rowId: row(2).id, columnId: "id" });
+      actions().commitEditing("edited-id");
+    });
+    act(() => actions().commitCellValue({ rowId: row(5).id, columnId: "id" }, "value-id"));
+    act(() => actions().updateCells([{ rowId: row(7).id, columnId: "id", value: "streamed-id" }], { source: "stream" }));
+    act(() => actions().applyCellUpdates([{ viewRowIndex: viewRowOf(8), columnId: "id", value: "pasted-id" }], { source: "paste" }));
+    act(() => getInternalActions(grid.store)._deleteCellsById([row(9).id], ["id"]));
+    // a headless grouped store shows no row, so only the stream write lands there
+    expect([2, 5, 7, 8, 9].map((i) => row(i).id)).toEqual("groupBy" in view ? ["r2", "r5", "streamed-id", "r8", "r9"] : ["edited-id", "value-id", "streamed-id", "pasted-id", ""]);
     act(() => actions().commitChange({ source: "row-operation", ops: [{ type: "insert", rowId: "new", row: { id: "new", name: "new", parent: null, city: "c0" }, index: 2 }] }));
     act(() => actions().commitChange({ source: "row-operation", ops: [{ type: "delete", rowId: row(1).id, row: row(1), index: 1 }] }));
     act(() => actions().commitChange({ source: "row-operation", ops: [{ type: "move", rowId: row(0).id, row: row(0), from: 0, to: 5 }] }));

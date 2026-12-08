@@ -450,8 +450,8 @@ export function selectRowIdToViewRow(s: DataGridStoreState): ReadonlyMap<string,
  * actual row-identity change (sort/filter/insert/delete/reorder or a consumer `data`
  * replacement) or `getRowId` swap, never per streaming tick: a value-only write replaces `data`
  * (immutability) without moving any row, so the map keeps its reference and the host does not
- * re-render. Relies on `getRowId` returning stable ids across value-only writes (ids are
- * identity, not content) — the same invariant the store's rowId index cache holds. Consumers
+ * re-render. Relies on a value-only write keeping every row id: unlike the store's row index, which drops
+ * itself when a write changes an id, this map keeps an edited id field stale until the view changes. Consumers
  * needing view -> rowId (the other direction) already have {@link useDataGridRowId}/
  * {@link useDataGridRowIds}.
  */
