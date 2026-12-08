@@ -7,6 +7,7 @@
 import { use, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { shallow } from "zustand/vanilla/shallow";
 import { useDataGridInternalActions, useDataGridStoreApi as useDataGridStoreApiRaw } from "./store";
 import { gridStoreWrapper, setServerReshapeHandler } from "./store/api";
 import { nextAnnouncement } from "./store/announcements";
@@ -243,7 +244,10 @@ export type PluginOptionsStore<T> = Pick<StoreApi<T>, "getState" | "getInitialSt
  */
 export function usePluginOptions<T extends object>(options: T): PluginOptionsStore<T> {
   const [store] = useState(() => createStore<T>()(() => options));
-  useLayoutEffect(() => store.setState(options, true));
+  // hosts pass a fresh object each render, so an equal one must not notify every listener
+  useLayoutEffect(() => {
+    if (!shallow(store.getState(), options)) store.setState(options, true);
+  });
   return store;
 }
 
