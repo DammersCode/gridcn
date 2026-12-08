@@ -12,6 +12,8 @@ Before you start, finish [edit cells](/docs/learning-path/edit-cells). Then inst
 
 `defaultData` seeds the grid once, and the grid then owns the rows. When your code needs the rows, for example to save them, pass `data` instead. This step moves the rows into React state, then adds undo and redo.
 
+<ComponentPreview name="data-grid-learn-state-demo" />
+
 ## Pass data and onDataChange [#going-controlled]
 
 `data` puts the rows in your code. The grid shows an edit at once and calls `onDataChange` with the new array. Every edit, paste, fill, and delete reaches your array only through `onDataChange`. If you do not store the new array, the grid reverts the edit the next time it reads your `data`. A development build warns once when a write reaches controlled `data` and neither `onDataChange` nor `onSave` is set.

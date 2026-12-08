@@ -33,7 +33,7 @@ Every page has exactly one type. The type decides the budget and the template. A
 | Feature | How does this work and how do I use it? | 400 to 1,200 / 1,500 | 8 | 2 to 8 | Problem paragraph; demo; install; behavior; server mode; props tables; Related |
 | Concept | Why does it work this way? | 300 to 1,000 / 1,200 | 6 | 2 to 5 | The question the reader has; the model in short sentences; consequences; Related. No props table |
 | Task | How do I do X? | 200 to 800 / 1,000 | 6 | 2 to 8 | Goal sentence; prerequisites that are not obvious; numbered steps; result; Related |
-| Step | What is the next step of the path? | 200 to 600 / 800 | 5 | 2 to 6 | Before you start (prerequisites); outcome; steps; visible result; Next link, or Where next on the last step |
+| Step | What is the next step of the path? | 200 to 600 / 800 | 5 | 2 to 6 | Before you start (prerequisites); outcome; live demo of the result, when the step changes what the grid shows; steps; visible result; Next link, or Where next on the last step |
 | Reference | What is the exact contract? | 300 to 1,500 / 2,000 | 14 | 3 to 10 | Summary table; one H3 or table row with an id per symbol; caveats; Related |
 | Example | What does a working demo look like? | 100 to 500 / 800 | 6 | 0 to 5 | Live demo; what it shows; Related |
 | Cheatsheet | What is the value or key? | tables only / 1,200 | 12 | 2 to 10 | Tables with a one-line purpose each; every row links to its page |

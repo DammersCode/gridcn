@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-learn-columns-demo",
+  "title": "Data Grid Learn Columns Demo",
+  "author": "gridcn",
+  "description": "The Define columns step: a pinned Name, an Age with min and max, and a computed Group column with flex.",
+  "registryDependencies": [
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-learn-columns-demo.tsx",
+      "content": "\"use client\";\n\nimport type { ReactNode } from \"react\";\nimport { DataGrid, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\n\ntype Person = { id: string; name: string; age: number; active: boolean };\n\nconst columns = defineColumns<Person>()([\n  { id: \"name\", header: \"Name\", accessorKey: \"name\", type: \"text\", width: 200, pin: \"start\" },\n  { id: \"age\", header: \"Age\", accessorKey: \"age\", type: \"number\", width: 90, options: { min: 0, max: 120 } },\n  { id: \"active\", header: \"Active\", accessorKey: \"active\", type: \"checkbox\", width: 90 },\n  { id: \"group\", header: \"Group\", accessorFn: (person) => (person.age >= 18 ? \"Adult\" : \"Minor\"), flex: 1 },\n] as const);\n\nconst people: Person[] = [\n  { id: \"1\", name: \"Ada Lovelace\", age: 28, active: true },\n  { id: \"2\", name: \"Grace Hopper\", age: 34, active: true },\n  { id: \"3\", name: \"Margaret Hamilton\", age: 31, active: false },\n];\n\n/** The Define columns step: a pinned Name, an Age with limits, and a computed Group column that fills the leftover width. */\nexport default function DataGridLearnColumnsDemo(): ReactNode {\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">Type 12 in an Age cell and press Enter: Group turns to Minor. Type 500: the cell keeps 120.</p>\n      <DataGrid defaultData={people} columns={columns} aria-label=\"People\" className=\"h-[200px]\" />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-learn-columns-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

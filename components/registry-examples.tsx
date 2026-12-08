@@ -119,6 +119,22 @@ const EXAMPLES = {
   "data-grid-bulk-actions-demo": dynamic(() => import("@/registry/default/examples/data-grid-bulk-actions-demo")),
   "data-grid-plugin-demo": dynamic(() => import("@/registry/default/examples/data-grid-plugin-demo")),
   "data-grid-tree-checks-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-checks-demo")),
+  "data-grid-learn-columns-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-columns-demo")),
+  "data-grid-learn-edit-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-edit-demo")),
+  "data-grid-learn-state-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-state-demo")),
+  "data-grid-learn-toolbar-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-toolbar-demo")),
+  "data-grid-learn-style-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-style-demo")),
+  "data-grid-learn-server-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-server-rows-demo")),
+  "data-grid-learn-failures-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-failures-demo")),
+  "data-grid-learn-streaming-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-streaming-demo")),
+  "data-grid-save-revert-demo": dynamic(() => import("@/registry/default/examples/data-grid-save-revert-demo")),
+  "data-grid-push-verdict-demo": dynamic(() => import("@/registry/default/examples/data-grid-push-verdict-demo")),
+  "data-grid-broadcast-selection-demo": dynamic(() => import("@/registry/default/examples/data-grid-broadcast-selection-demo")),
+  "data-grid-refresh-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-refresh-rows-demo")),
+  "data-grid-url-pages-demo": dynamic(() => import("@/registry/default/examples/data-grid-url-pages-demo")),
+  "data-grid-selection-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-selection-query-demo")),
+  "data-grid-save-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-save-query-demo")),
+  "data-grid-cursor-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-cursor-query-demo")),
 } satisfies Record<string, ComponentType>;
 
 export type RegistryExampleName = keyof typeof EXAMPLES;

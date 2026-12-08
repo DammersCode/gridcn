@@ -95,6 +95,16 @@ describe("final-mode rules", () => {
     expect(runDemos({ root, strictRules: true }).failures.length).toBe(2);
   });
 
+  it("lets a step page show its result in one demo in strict mode", () => {
+    const root = fixture({
+      "components/registry-examples.tsx": 'const E = {\n  "d": dynamic(() => import("x")),\n};',
+      "registry/default/examples/d.tsx": "",
+      "registry.json": JSON.stringify({ items: [{ name: "d", type: "registry:example" }] }),
+      "content/docs/s.mdx": page("S", '<ComponentPreview name="d" />', "type: step\n"),
+    });
+    expect(runDemos({ root, strictRules: true }).failures).toEqual([]);
+  });
+
   it("requires Related and a type in final mode", () => {
     const root = fixture({ "content/docs/a.mdx": page("A", "Text.") });
     expect(runStructure({ root, base: "HEAD" }).failures).toEqual([]);
