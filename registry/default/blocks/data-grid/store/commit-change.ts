@@ -47,7 +47,7 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   }
   if (change.ops.length === 0) return;
   const movesRows = change.ops.some((op) => op.type !== "update");
-  // a cold index stays cold: building it would read every row id, also of each unloaded hole
+  // peek, not resolve: an app, stream or history change keeps a cold index cold; a user source builds it in markChangedRows
   const indexById = movesRows ? null : ctx.rowIndexCache.peek(s.data);
   const nextData = applyChangeWith(s.data, change, s.getRowId, { indexById: indexById ?? undefined });
   followStaleRows(ctx, change.ops);
