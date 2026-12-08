@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   DataGrid,
   defineColumns,
@@ -32,11 +32,11 @@ function pasteValue(text: string, ctx: ClipboardPasteCtx<Product>): unknown {
 
 const trimCells = ({ cells }: { cells: string[][] }): string[][] => cells.map((row) => row.map((cell) => cell.trim()));
 
-let nextId = 5;
-const createRow = (): Product => ({ id: `p-${nextId++}`, name: "", price: null });
-
 /** `processCellForClipboard` writes prices with a `$`, `processCellFromClipboard` reads it back, and `processPaste` trims every pasted cell. */
 export default function DataGridClipboardProcessDemo(): ReactNode {
+  const nextId = useRef(5);
+  const createRow = (): Product => ({ id: `p-${nextId.current++}`, name: "", price: null });
+
   return (
     <div className="flex w-full flex-col gap-2">
       <p className="m-0 text-sm text-muted-foreground">

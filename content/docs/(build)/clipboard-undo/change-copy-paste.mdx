@@ -36,8 +36,8 @@ const columns = defineColumns<Row>()([
   { id: "price", header: "Price", accessorKey: "price", type: "number" },
 ]);
 
-function copyText(value: unknown, { column, text }: ClipboardCopyCtx<Row>) {
-  return column.id === "price" ? `$${value}` : text;
+function copyText(_value: unknown, { column, text }: ClipboardCopyCtx<Row>) {
+  return column.id === "price" && text !== "" ? `$${text}` : text;
 }
 
 function pasteValue(text: string, ctx: ClipboardPasteCtx<Row>) {
