@@ -1,3 +1,4 @@
+import { warnDevOnce } from "../is-dev";
 import type { DataGridStoreState } from "./types";
 
 /** The consumer hooks that can answer with a promise; `import` is the import dialog's parse and build, `mapColumn` its column match, `processReplace` the find-replace panel's hook, `validate` an async column `validate` that holds a paste, fill, or clear. */
@@ -5,6 +6,16 @@ export type GateName = "processPaste" | "processCellFromClipboard" | "validateRo
 
 /** The last argument of an async gate: `signal` aborts when a newer run supersedes this one, the result can no longer apply, or the grid unmounts. */
 export type GateContext = { signal: AbortSignal };
+
+/** `payload` plus the 2.1 `payload.signal`, kept off its keys: a read returns the run's signal and warns once that `ctx.signal` replaces it. */
+export function withPayloadSignal<T extends object>(payload: T, run: { readonly signal: AbortSignal }, gate: string): T & { readonly signal: AbortSignal } {
+  return Object.defineProperty(payload, "signal", {
+    get() {
+      warnDevOnce(`${gate}: payload.signal is deprecated: read ctx.signal, the second argument`);
+      return run.signal;
+    },
+  }) as T & { readonly signal: AbortSignal };
+}
 
 /** Shared identity while no gate is pending, so a selector on `gatesPending` does not churn. */
 export const EMPTY_GATES_PENDING: ReadonlySet<GateName> = new Set<GateName>();

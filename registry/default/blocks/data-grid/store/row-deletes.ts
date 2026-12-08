@@ -2,7 +2,7 @@ import { pruneCellErrors } from "./compute";
 import { computeDeleteBatch } from "./commit";
 import { isThenable } from "./async-gate";
 import { reportRowActionSkipped } from "./row-action-skip";
-import { holdInSlot, supersede } from "./gate-signal";
+import { holdInSlot, supersede, withPayloadSignal } from "./gate-signal";
 import { reportCallbackError } from "./write-ack";
 import { NO_REMEMBERED_ROWS, withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { forgetDeferredRows } from "./deferred-rows";
@@ -62,7 +62,7 @@ function confirmThenDelete(env: WriteEnv, s: DataGridStoreState, dataRowIndexes:
   const run = ctx.gates.begin("onBeforeDeleteRows");
   let verdict: boolean | void | Promise<boolean | void>;
   try {
-    verdict = confirm({ rowIds, hiddenCount, signal: run.signal });
+    verdict = confirm(withPayloadSignal({ rowIds, hiddenCount }, run, "onBeforeDeleteRows"), run);
   } catch (error) {
     reportCallbackError("onBeforeDeleteRows threw, so the delete is cancelled:", error);
     return skippedBy(env, "deleteRows", "gate-threw");

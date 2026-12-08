@@ -19,7 +19,7 @@ import { isThenable } from "../store/async-gate";
 import { allSync } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
-import { GateRun } from "../store/gate-signal";
+import { GateRun, withPayloadSignal } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
 import { toSafeText } from "../cell-types/safe-text";
@@ -120,7 +120,7 @@ function applyParsedPaste(
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
-    gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal, ...pasteTargetIds(s, target, tiled) }) : tiled;
+    gated = s.processPaste ? s.processPaste(withPayloadSignal({ cells: tiled, target, ...pasteTargetIds(s, target, tiled) }, run, "processPaste"), run) : tiled;
   } catch (error) {
     run.cancel();
     reportCallbackError("processPaste threw, so the paste is cancelled:", error);

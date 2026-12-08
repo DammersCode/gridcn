@@ -101,7 +101,7 @@ describe("processPaste async", () => {
     const signals: AbortSignal[] = [];
     const pending = [first.promise, second.promise];
     const onGateAborted = vi.fn();
-    const m = mount({ processPaste: ({ signal }) => (signals.push(signal), pending.shift()!), onGateAborted });
+    const m = mount({ processPaste: (_payload, { signal }) => (signals.push(signal), pending.shift()!), onGateAborted });
     expect(m.paste("one")).toBe(true);
     expect(m.paste("two")).toBe(true);
     expect(signals[0]!.aborted).toBe(true);

@@ -92,7 +92,7 @@ function createFillOverlay(fillStore: FillStoreApi): ComponentType<OverlayPlugin
 /** The plugin's mount component: a fixed-identity wrapper over {@link FillMount} that reads the live options from the fill store. */
 function createFillMount(fillStore: FillStoreApi): ComponentType {
   // stable callbacks that call the latest options, so an inline processFill does not re-render the mount
-  const processFill: NonNullable<UseDataGridFillOptions["processFill"]> = (ctx) => fillStore.getState().options.processFill?.(ctx) ?? ctx.cells;
+  const processFill: NonNullable<UseDataGridFillOptions["processFill"]> = (payload, ctx) => fillStore.getState().options.processFill?.(payload, ctx) ?? payload.cells;
   const detectSeries: NonNullable<UseDataGridFillOptions["detectSeries"]> = (values) => (fillStore.getState().options.detectSeries ?? detectSeriesBuiltIn)(values);
   function FillMountComponent(): ReactNode {
     const disabled = useStore(fillStore, (s) => s.options.enableFill === false);

@@ -160,7 +160,7 @@ A server grid defaults to `checkedRowsLifetime="across-filters"` when it sets `t
 | `checkedRowsLifetime` | `CheckedRowsLifetime` | `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`. Without `totalRowCount`, a server-sorted or server-filtered grid treats `'across-filters'` as `'until-cleared'`. |
 | `totalRowCount` | `number \| null` | none |
 | `announceResults` | `boolean` | `false` |
-| `onBeforeDeleteRows` | `(ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean \| void \| Promise<boolean \| void>` | none |
+| `onBeforeDeleteRows` | `(payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean \| void \| Promise<boolean \| void>` | none |
 
 - `announceResults` reads the row count of the view after a filter or sort change. See [Screen reader support](/docs/accessibility/screen-reader-support).
 - `onBeforeDeleteRows` runs before every row delete, except a `source: "stream"` delete. A `false` result cancels the delete. See [Row operations](/docs/rows-pages-menus/row-operations).

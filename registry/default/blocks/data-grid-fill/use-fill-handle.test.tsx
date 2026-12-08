@@ -739,7 +739,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     const heldProcess = () => {
       const resolvers: ((cells: string[][] | false) => void)[] = [];
       const seen: { signal?: AbortSignal } = {};
-      const processFill = vi.fn((ctx: { cells: string[][]; signal: AbortSignal }) => {
+      const processFill = vi.fn((_payload: { cells: string[][] }, ctx: { signal: AbortSignal }) => {
         seen.signal = ctx.signal;
         return new Promise<string[][] | false>((r) => resolvers.push(r));
       });

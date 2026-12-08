@@ -44,7 +44,7 @@ export default function DataGridRowActionResultsDemo(): ReactNode {
     setLog((prev) => [{ id, line }, ...prev].slice(0, 8));
   };
 
-  const onBeforeDeleteRows = ({ rowIds, signal }: { rowIds: readonly string[]; signal: AbortSignal }): boolean | Promise<boolean> => {
+  const onBeforeDeleteRows = ({ rowIds }: { rowIds: readonly string[] }, { signal }: { signal: AbortSignal }): boolean | Promise<boolean> => {
     if (rowIds.some((id) => LOCKED_IDS.has(id))) return false;
     record(`onBeforeDeleteRows asks the server about ${rowIds.join(", ")} (${serverDelayMs} ms)`);
     return new Promise<boolean>((resolve) => {

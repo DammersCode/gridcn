@@ -37,6 +37,7 @@ import {
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { withPayloadSignal, type GateContext } from "@/registry/default/blocks/data-grid/store/gate-signal";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -86,7 +87,7 @@ export type ProcessFillContext = {
   target: GridRect;
   /** The fill text for `target`, before parsing and validation. */
   cells: string[][];
-  /** Aborts when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts. Pass it to the request an async `processFill` makes. */
+  /** @deprecated Read `ctx.signal`, the second argument; this one warns once in development. */
   signal: AbortSignal;
 };
 
@@ -99,9 +100,10 @@ export type UseFillHandleOptions = {
   /**
    * Runs before a fill writes (drag release, fill down, fill right). Return the text grid to write, which goes through each column's `fromText` and `validate` like a paste, or `false` to veto the
    * fill: nothing is written and the selection does not expand. A promise holds the fill as the `processFill` gate
-   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves.
+   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves. `ctx.signal` aborts
+   * when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts: pass it to the request an async `processFill` makes.
    */
-  processFill?: ((ctx: ProcessFillContext) => string[][] | false | Promise<string[][] | false>) | undefined;
+  processFill?: ((payload: ProcessFillContext, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
   /** Replaces the built-in series detector (`detectSeries`) â€” the add-on's default remains the built-in one. */
   detectSeries?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined;
   /** This add-on's local fill-preview store â€” owns the in-progress drag rect (kept out of core). */
@@ -420,7 +422,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const run = gates.begin("processFill", (now) => now.readOnly);
       let processed: ReturnType<NonNullable<typeof processFill>>;
       try {
-        processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
+        processed = processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, run, "processFill"), run) : filled;
       } catch (error) {
         run.cancel();
         reportCallbackError("processFill threw, so the fill is cancelled:", error);

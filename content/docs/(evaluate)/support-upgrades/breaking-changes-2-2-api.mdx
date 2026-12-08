@@ -28,6 +28,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 | <span id="cell-error-key-escape" />The keys of `useDataGridCellErrors` for a row id with a colon or a backslash | `"rowId:columnId"`, so two cells can share one key | The colon or backslash in the row id has a backslash before it | Build the key with `cellErrorKey(rowId, columnId)`. |
 | <span id="edit-rejected-callback" />A refused edit commit | `onEditEnd` fires with `result: "rejected"`, also for a refused checkbox toggle | `onEditRejected(cell)` fires. `onEditEnd` reports only `commit` and `cancel`. | Move the `rejected` branch of `onEditEnd` into `onEditRejected`. |
 | <span id="cell-type-validate-ctx" />The arguments of a cell type `validate` function | `(value, row, options?, labels?)` | `(value, row, ctx)`, the shape of a column `validate`. `ctx` adds `options` and `labels`. | Read `ctx.options` and `ctx.labels`. |
+| <span id="gate-ctx-signal" />Where `onBeforeDeleteRows`, `processPaste`, `processFill`, and `processReplace` take the signal | In the payload: `({ rowIds, hiddenCount, signal })` | In a second `ctx` argument, as every other gate: `({ rowIds, hiddenCount }, { signal })`. `payload.signal` still works and warns once in development. | Read `ctx.signal`. |
 
 A 2.1 click handler moves its event into the ctx:
 

@@ -488,10 +488,10 @@ describe("duplicateRow signal", () => {
 describe("onBeforeDeleteRows signal", () => {
   it("passes a signal and shows the gate pending until it settles", async () => {
     const d = deferred<boolean>();
-    const gate = vi.fn((_ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => d.promise);
+    const gate = vi.fn((_payload: { rowIds: readonly string[]; hiddenCount: number }, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ onBeforeDeleteRows: gate });
     m.state().actions.deleteRowsAt(viewIndexes([0]));
-    expect(gate.mock.calls[0]![0].signal.aborted).toBe(false);
+    expect(gate.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["onBeforeDeleteRows"]);
     d.resolve(true);
     await settle();
@@ -567,11 +567,11 @@ describe("processPaste signal", () => {
 
   it("passes a signal and shows the gate pending until it settles", async () => {
     const d = deferred<string[][] | false>();
-    const gate = vi.fn((_ctx: { cells: string[][]; signal: AbortSignal }) => d.promise);
+    const gate = vi.fn((_payload: { cells: string[][] }, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ processPaste: gate });
     m.state().actions.selectCellAt({ row: 0, col: 0 });
     paste(m, "x");
-    expect(gate.mock.calls[0]![0].signal.aborted).toBe(false);
+    expect(gate.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["processPaste"]);
     d.resolve([["server"]]);
     await settle();
@@ -583,7 +583,7 @@ describe("processPaste signal", () => {
     const d = deferred<string[][] | false>();
     let signal!: AbortSignal;
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -601,7 +601,7 @@ describe("processPaste signal", () => {
     const d = deferred<string[][] | false>();
     let signal!: AbortSignal;
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -619,7 +619,7 @@ describe("processPaste signal", () => {
     const signals: AbortSignal[] = [];
     const results = [new Promise<string[][] | false>(() => {}), Promise.resolve([["second"]])];
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signals.push(ctx.signal);
         return results.shift()!;
       },
@@ -637,7 +637,7 @@ describe("processPaste signal", () => {
   it("a sync gate gets a signal and never shows pending", () => {
     const signals: AbortSignal[] = [];
     const m = mount({
-      processPaste: ({ cells, signal }) => {
+      processPaste: ({ cells }, { signal }) => {
         signals.push(signal);
         return cells;
       },

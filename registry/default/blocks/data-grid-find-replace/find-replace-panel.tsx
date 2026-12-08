@@ -44,6 +44,7 @@ import {
   pageUnitsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import type { GateContext } from "@/registry/default/blocks/data-grid/store/gate-signal";
 import { useFindResultWalk } from "./use-find-result-walk";
 import type { ReplaceOptions, ReplacePlan } from "./plan-replace";
 import { applyReplace, refOfMatch, type ReplaceCtx, type Status } from "./apply-replace";
@@ -61,7 +62,7 @@ export type PanelStore = {
 
 /** Replace options plus the panel's own. */
 export type PanelOptions = ReplaceOptions & {
-  processReplace?: ((ctx: { plan: ReplacePlan; signal: AbortSignal }) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
+  processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; this one warns once in development. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
   className?: string | undefined;
   findScope?: "loaded" | "result" | undefined;
 };
