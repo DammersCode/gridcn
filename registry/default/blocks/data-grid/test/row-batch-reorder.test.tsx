@@ -284,6 +284,18 @@ describe("moveRows by row id", () => {
     expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "moveRows", reason });
   });
 
+  it("refuses unloaded rows before it resolves an id", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const sparse = makeRows(4);
+    // oxlint-disable-next-line typescript/no-array-delete -- the test needs a hole in the array
+    delete (sparse as (Row | undefined)[])[3];
+    // the default getRowId throws on a hole, so a resolve before the guard fails the test
+    const { result } = setup(4, { data: sparse });
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.actions.moveRows(["0"], { beforeRowId: "2" })));
+    expect(verdict).toEqual({ ok: false, reason: "unloaded-rows" });
+  });
+
   it("anchors to a row of the shown page on a paged grid and skips a row of another page", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { onDataChange, result } = setup(8, { pageSize: 4, defaultPage: 2 });

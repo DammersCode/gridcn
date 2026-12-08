@@ -30,7 +30,7 @@ Props of DataGrid, DataGridProvider.
 | `columns` | The column definitions of the grid. | [Define columns](/docs/learning-path/define-columns) |
 | `commands` | Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one. | [Plugin commands and shortcuts](/docs/plugins/plugin-commands-shortcuts) |
 | `copyHeaders` | Whether a copy or cut starts with one row of the column header texts, in the text and the HTML table. Default `false`. | [Clipboard](/docs/clipboard-undo/clipboard) |
-| `createRow` | Builds the new row for `insertRowsAt`. Without it, both return the reason `"no-factory"`. | [Row operations](/docs/rows-pages-menus/row-operations) |
+| `createRow` | Builds the new row for `insertRowsAt`. Without it, the action returns the reason `"no-factory"`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `data` | The rows, controlled by your code. | [Data change events](/docs/events-state/data-change-events#prop-data) |
 | `defaultCheckedRowIds` | Seeds the checked rows by row id once at store creation. | [Checked rows](/docs/selection-shortcuts/checked-rows#read-the-checked-rows) |
 | `defaultColumn` | Fields every column gets unless it sets them itself, such as `width`, `sortable`, or `resizable`. A column field replaces the default field whole. | [Column sizing](/docs/columns/column-sizing#default-column) |

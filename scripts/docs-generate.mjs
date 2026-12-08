@@ -527,7 +527,7 @@ const PURPOSE = {
   "DataGridSyncProps.filterMode": "Who filters: `\"client\"` filters `data`, `\"server\"` only tracks the filters. Default `\"server\"` with `totalRowCount`, else `\"client\"`.",
   "DataGridSyncProps.enableColumnReorder": "Enables drag-to-reorder columns grid-wide. Default `true`. `false` makes `setColumnOrder` do nothing.",
   "DataGridSyncProps.enableColumnPinning": "Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing.",
-  "DataGridSyncProps.createRow": "Builds the new row for `insertRowsAt`. Without it, both return the reason `\"no-factory\"`.",
+  "DataGridSyncProps.createRow": "Builds the new row for `insertRowsAt`. Without it, the action returns the reason `\"no-factory\"`.",
   "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
