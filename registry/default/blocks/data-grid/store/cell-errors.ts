@@ -6,15 +6,15 @@ export function cellErrorKey(rowId: string, columnId: string): string {
   return `${rowId.replace(/[\\:]/g, "\\$&")}:${columnId}`;
 }
 
-/** The rowId of a {@link cellErrorKey}. */
-function cellErrorKeyRowId(key: string): string {
+/** The rowId and the columnId of a {@link cellErrorKey}. */
+export function splitCellErrorKey(key: string): { rowId: string; columnId: string } {
   let rowId = "";
   for (let i = 0; i < key.length; i++) {
-    if (key[i] === ":") return rowId;
+    if (key[i] === ":") return { rowId, columnId: key.slice(i + 1) };
     if (key[i] === "\\") i++;
     rowId += key.charAt(i);
   }
-  return rowId;
+  return { rowId, columnId: "" };
 }
 
 /** Shared empty-Map identity for the no-server-errors state, so `setCellErrors`/`clearCellErrors` never allocate on the common empty path. */
@@ -64,7 +64,7 @@ export function pruneCellErrors(
   for (let i = 0; i < data.length; i++) liveRowIds.add(getRowId(data[i], i));
   let next: Map<string, string> | null = null;
   for (const key of cellErrors.keys()) {
-    if (liveRowIds.has(cellErrorKeyRowId(key))) continue;
+    if (liveRowIds.has(splitCellErrorKey(key).rowId)) continue;
     if (!next) next = new Map(cellErrors);
     next.delete(key);
   }

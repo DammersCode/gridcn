@@ -8,16 +8,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { RowMarkersMode } from "../types";
 import { GRID_LAYER } from "../layers";
 import { gridAttrSelector } from "../data-attributes";
-import type { MarkerCellRenderCtx, MarkerCellRenderer } from "../layout-context";
+import { useDataGridCellContext, type MarkerCellRenderCtx, type MarkerCellRenderer } from "../layout-context";
 import { isReorderMarkerMode, markerContent } from "./marker-width";
-import {
-  useDataGridActions,
-  useDataGridIsRowCellSelected,
-  useDataGridIsRowChannelSelected,
-  useDataGridIsRowSelected,
-  useDataGridLabels,
-} from "../store";
-import { useDataGridIsRowMixed } from "../store/hooks";
+import { useDataGridRawStore } from "../store";
 import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
@@ -42,6 +35,14 @@ export type DataGridMarkerCellProps = {
   cellErrorScope?: object | undefined;
   /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
   rowNumber?: number | undefined;
+  /** The rows channel holds this row. */
+  checked: boolean;
+  /** A tree parent under `checkSubtree` with a partly checked subtree. */
+  mixed: boolean;
+  /** A cell range covers this row. */
+  inCellRange: boolean;
+  /** A cell range or a selected column covers a cell of this row. */
+  cellSelected: boolean;
 };
 
 type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCellRenderCtx, "reorderHandleProps">; ownHandle: ReactNode };
@@ -83,16 +84,12 @@ function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): Reac
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope } = props;
+  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
-  const actions = useDataGridActions();
+  const storeApi = useDataGridRawStore();
+  const { labels } = useDataGridCellContext();
   // chrome (wrapper tint/data-row-selected) keeps the rows-or-range union; the built-in checkbox shows the checked rows only
-  const isSelected = useDataGridIsRowSelected(viewRowIndex);
-  // the renderer gets the channels apart: row selection vs cell selection
-  const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
-  const isMixed = useDataGridIsRowMixed(viewRowIndex);
-  const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);
-  const labels = useDataGridLabels();
+  const isSelected = isRowChannelSelected || inCellRange;
 
   const style: CSSProperties = {
     gridColumnStart: 1,
@@ -143,7 +140,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
           onCheckedChange={(checked, details) => {
             // a pointer Shift press already extended the range in onCheckboxPointerDown
             if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
-            actions.setRowChecked(rowId, checked === true);
+            storeApi.getState().actions.setRowChecked(rowId, checked === true);
           }}
           // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed.
           onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}

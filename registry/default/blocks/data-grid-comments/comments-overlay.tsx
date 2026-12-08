@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useLayoutEffect, useMemo, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { useDataGridVisibleColumns, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
@@ -100,10 +100,15 @@ export function createCommentsOverlay(engine: CommentEngine, getOptions: () => U
     const { rowTracks, clampRowStart, clampRowEnd, colOffset, pinTrack, splitRectByPinZones } = ctx;
     const revision = useStore(engine.store.ui, (s) => s.revision);
     const visibleColumns = useDataGridVisibleColumns();
+    const kept = useRef<{ viewIndex: unknown; data: unknown; getRowId: unknown; start: number; end: number; ids: readonly (string | undefined)[] } | null>(null);
     const rowIds = useDataGridSelector<unknown, readonly (string | undefined)[]>(
       useShallow((s) => {
+        const last = kept.current;
+        // a loaded hole changes `data`, so the ids are kept per view, data and getRowId
+        if (last && last.viewIndex === s.viewIndex && last.data === s.data && last.getRowId === s.getRowId && last.start === clampRowStart && last.end === clampRowEnd) return last.ids;
         const ids: (string | undefined)[] = [];
         for (let viewRow = clampRowStart; viewRow < clampRowEnd; viewRow += 1) ids.push(dataIndexAt(s, viewRow) === undefined ? undefined : rowIdAtViewRow(s, viewRow));
+        kept.current = { viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, start: clampRowStart, end: clampRowEnd, ids };
         return ids;
       }),
     );

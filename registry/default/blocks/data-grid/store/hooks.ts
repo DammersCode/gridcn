@@ -20,7 +20,7 @@ import type { DataGridLabels } from "../labels";
 import { hasFilterOnColumn, type SearchMatch } from "../sort-filter";
 import { isSelectionEmpty, selectionContainsCell } from "../selection";
 import { colRangesEqual, selectedColRangesForRow, type ColRange } from "../selection/selected-col-ranges-for-row";
-import { cellErrorKey, completeColumnOrder, flashCellKey, getRangeValues, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
+import { cellErrorKey, completeColumnOrder, flashKeyColumnId, flashKeyRowId, getRangeValues, splitCellErrorKey, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
 import { resolveRefOrWarn } from "./data-write-core";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
@@ -28,7 +28,7 @@ import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from 
 import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
 import type { RowSaveStatus } from "./write-ack";
-import { readSelectedRows, type DataGridSelectedRows } from "./selected-rows";
+import { readSelectedRows, sameSelectedRowsInputs, type DataGridSelectedRows } from "./selected-rows";
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
@@ -304,11 +304,17 @@ export function useDataGridVisibleColumns<TData = unknown>(): readonly ColumnDef
  * which excludes hidden columns. Same optional `TData` typed-narrowing as `useDataGridVisibleColumns`.
  */
 export function useDataGridAllColumns<TData = unknown>(): readonly ColumnDefOf<TData>[] {
+  const box = useRef<{ state: DataGridStoreState | undefined; value: readonly AnyColumnDef[] } | null>(null);
   return useDataGridStore( // same row-erased columns
     useShallow((s) => {
+      const last = box.current ?? (box.current = { state: undefined, value: [] });
+      const prev = last.state;
+      if (prev !== undefined && prev.columns === s.columns && prev.columnOrder === s.columnOrder && prev.columnGroupModel === s.columnGroupModel) return last.value;
       const orderedIds = completeColumnOrder(s.columns, s.columnOrder, s.columnGroupModel);
       const byId = new Map(s.columns.map((c) => [c.id, c] as const));
-      return orderedIds.map((id) => byId.get(id)).filter((c): c is AnyColumnDef => c != null);
+      last.state = s;
+      last.value = orderedIds.map((id) => byId.get(id)).filter((c): c is AnyColumnDef => c != null);
+      return last.value;
     }),
   ) as readonly ColumnDefOf<TData>[];
 }
@@ -538,47 +544,45 @@ function cellErrorAt(s: DataGridStoreState, viewRow: number, columnId: string): 
 
 const EMPTY_COL_RANGES: readonly ColRange[] = [];
 
-/**
- * This row's errored columns (view-col index -> message), or null when none — mirrors
- * `searchMatchRows`' null-not-empty-Set convention. Unlike search matches (precomputed once per
- * search-text change, since a hit set can be huge over 100k rows), `cellErrors` is expected to stay
- * small — a handful of post-commit server rejections, not a per-row scan target — so this resolves
- * the row's id once and does a plain `${rowId}:${columnId}` Map.get per visible column, gated
- * entirely behind the `cellErrors.size === 0` fast path that costs nothing when no error is active.
- */
-function rowErrorCols(s: DataGridStoreState, viewRow: number): ReadonlyMap<number, string> | null {
-  if (s.cellErrors.size === 0) return null;
-  const dataRowIndex = dataIndexAt(s, viewRow);
-  if (dataRowIndex === undefined) return null;
-  const row = s.data[dataRowIndex];
-  if (row === undefined) return null;
-  const rowId = s.getRowId(row, dataRowIndex);
-  let errorCols: Map<number, string> | null = null;
-  for (let col = 0; col < s.visibleColumns.length; col++) {
-    const column = s.visibleColumns[col];
-    if (!column) continue;
-    const message = s.cellErrors.get(cellErrorKey(rowId, column.id));
-    if (message === undefined) continue;
-    if (!errorCols) errorCols = new Map();
-    errorCols.set(col, message);
-  }
-  return errorCols;
+type RowColsIndex<V> = { columns: readonly AnyColumnDef[]; byRow: ReadonlyMap<string, V> };
+
+const flashingColsIndex = new WeakMap<ReadonlySet<string>, RowColsIndex<ReadonlySet<number>>>();
+const errorColsIndex = new WeakMap<ReadonlyMap<string, string>, RowColsIndex<ReadonlyMap<number, string>>>();
+
+function viewColumnIndexById(columns: readonly AnyColumnDef[]): Map<string, number> {
+  return new Map(columns.map((column, col) => [column.id, col] as const));
 }
 
-/** This row's currently-flashing columns (view-col index set), or null when no flash key covers the row — same null-not-empty-Set convention as `searchMatchRows`. */
-function flashingColsForRow(s: DataGridStoreState, viewRow: number): ReadonlySet<number> | null {
-  if (s.flashingCells.size === 0) return null;
-  const rowId = rowIdAtViewRow(s, viewRow);
-  if (rowId === undefined) return null;
-  let cols: Set<number> | null = null;
-  for (let col = 0; col < s.visibleColumns.length; col++) {
-    const column = s.visibleColumns[col];
-    if (!column) continue;
-    if (!s.flashingCells.has(flashCellKey(rowId, column.id))) continue;
-    if (!cols) cols = new Set();
-    cols.add(col);
+/** `flashingCells` grouped by row id into view-column Sets; built once per set and column list, like `searchMatchRows`, so a write reads one entry per row. */
+function flashingColsByRow(s: DataGridStoreState): ReadonlyMap<string, ReadonlySet<number>> {
+  const cached = flashingColsIndex.get(s.flashingCells);
+  if (cached?.columns === s.visibleColumns) return cached.byRow;
+  const colOf = viewColumnIndexById(s.visibleColumns);
+  const byRow = new Map<string, Set<number>>();
+  for (const key of s.flashingCells) {
+    const col = colOf.get(flashKeyColumnId(key));
+    if (col === undefined) continue;
+    const rowId = flashKeyRowId(key);
+    byRow.set(rowId, (byRow.get(rowId) ?? new Set<number>()).add(col));
   }
-  return cols;
+  flashingColsIndex.set(s.flashingCells, { columns: s.visibleColumns, byRow });
+  return byRow;
+}
+
+/** `cellErrors` grouped by row id into view-column to message Maps; built once like {@link flashingColsByRow}. */
+function errorColsByRow(s: DataGridStoreState): ReadonlyMap<string, ReadonlyMap<number, string>> {
+  const cached = errorColsIndex.get(s.cellErrors);
+  if (cached?.columns === s.visibleColumns) return cached.byRow;
+  const colOf = viewColumnIndexById(s.visibleColumns);
+  const byRow = new Map<string, Map<number, string>>();
+  for (const [key, message] of s.cellErrors) {
+    const { rowId, columnId } = splitCellErrorKey(key);
+    const col = colOf.get(columnId);
+    if (col === undefined) continue;
+    byRow.set(rowId, (byRow.get(rowId) ?? new Map<number, string>()).set(col, message));
+  }
+  errorColsIndex.set(s.cellErrors, { columns: s.visibleColumns, byRow });
+  return byRow;
 }
 
 function computeRowCellState(s: DataGridStoreState, viewRow: number): DataGridRowCellState {
@@ -594,20 +598,24 @@ function computeRowCellState(s: DataGridStoreState, viewRow: number): DataGridRo
   // One map lookup per row instead of a per-column Set scan: 29x faster at 100k rows by 8 columns.
   const searchMatchCols: ReadonlySet<number> | null = s.searchMatchRows.get(viewRow) ?? null;
 
-  const errorCols = rowErrorCols(s, viewRow);
-
-  const flashingCols = flashingColsForRow(s, viewRow);
-
   const selectionEmpty = isSelectionEmpty(s.selection);
   const selectedColRanges = selectionEmpty
     ? EMPTY_COL_RANGES
     : selectedColRangesForRow(s.selection, viewRow, s.visibleColumns.length);
 
-  const rowId = s.saveStatus.size === 0 && s.staleRowIds.size === 0 ? undefined : rowIdAtViewRow(s, viewRow);
+  const keyedByRowId = s.saveStatus.size > 0 || s.staleRowIds.size > 0 || s.flashingCells.size > 0 || s.cellErrors.size > 0;
+  const rowId = keyedByRowId ? rowIdAtViewRow(s, viewRow) : undefined;
+  const errorCols = rowId === undefined || s.cellErrors.size === 0 || dataIndexAt(s, viewRow) === undefined ? null : (errorColsByRow(s).get(rowId) ?? null);
+  const flashingCols = rowId === undefined || s.flashingCells.size === 0 ? null : (flashingColsByRow(s).get(rowId) ?? null);
   const saveStatus = rowId === undefined ? undefined : s.saveStatus.get(rowId);
   const stale = rowId !== undefined && s.staleRowIds.has(rowId);
 
-  return { activeCol, editingCol, editingInitialText, editingSession, editingError, editingRejectionCount, searchMatchCols, errorCols, flashingCols, selectedColRanges, saveStatus, stale };
+  const checked = s.selection.rows.hasIndex(viewRow);
+  const mixed = s.treeChecks?.view === s.viewIndex && s.treeChecks.mixed.hasIndex(viewRow);
+  const inCellRange = isRowInRangeChannel(s.selection, viewRow);
+  const cellSelected = inCellRange || s.selection.columns.length > 0;
+
+  return { activeCol, editingCol, editingInitialText, editingSession, editingError, editingRejectionCount, searchMatchCols, errorCols, flashingCols, selectedColRanges, saveStatus, stale, checked, mixed, inCellRange, cellSelected };
 }
 
 /** Content equality for two nullable `Set<number>`s — {@link computeRowCellState} allocates a fresh Set per call, so `searchMatchCols` needs content (not reference) comparison to stay referentially stable across unrelated store updates. */
@@ -638,6 +646,10 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
     a.editingRejectionCount === b.editingRejectionCount &&
     a.saveStatus === b.saveStatus &&
     a.stale === b.stale &&
+    a.checked === b.checked &&
+    a.mixed === b.mixed &&
+    a.inCellRange === b.inCellRange &&
+    a.cellSelected === b.cellSelected &&
     searchMatchColsEqual(a.searchMatchCols, b.searchMatchCols) &&
     errorColsEqual(a.errorCols, b.errorCols) &&
     searchMatchColsEqual(a.flashingCols, b.flashingCols) &&
@@ -655,12 +667,38 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
  * sanctioned cell re-render (aria-selected).
  */
 export function useDataGridRowCellState(viewRow: number): DataGridRowCellState {
-  const prev = useRef<DataGridRowCellState | undefined>(undefined);
+  const box = useRef<{ state: DataGridStoreState | undefined; viewRow: number; value: DataGridRowCellState | undefined } | null>(null);
   return useDataGridStore((s) => {
+    const last = box.current ?? (box.current = { state: undefined, viewRow, value: undefined });
+    if (last.value !== undefined && last.state !== undefined && last.viewRow === viewRow && sameRowCellInputs(last.state, s)) return last.value;
     const next = computeRowCellState(s, viewRow);
-    if (prev.current !== undefined && rowCellStateEqual(prev.current, next)) return prev.current;
-    return (prev.current = next);
+    last.state = s;
+    last.viewRow = viewRow;
+    if (last.value === undefined || !rowCellStateEqual(last.value, next)) last.value = next;
+    return last.value;
   });
+}
+
+/** True when every field {@link computeRowCellState} reads is the same object in `a` and `b`. */
+function sameRowCellInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
+  const keyedByRowId = b.saveStatus.size > 0 || b.staleRowIds.size > 0 || b.flashingCells.size > 0 || b.cellErrors.size > 0;
+  return (
+    a.activeCell === b.activeCell &&
+    a.editing === b.editing &&
+    a.editingError === b.editingError &&
+    a.editingRejectionCount === b.editingRejectionCount &&
+    a.searchMatchRows === b.searchMatchRows &&
+    a.selection === b.selection &&
+    a.visibleColumns === b.visibleColumns &&
+    a.saveStatus === b.saveStatus &&
+    a.staleRowIds === b.staleRowIds &&
+    a.flashingCells === b.flashingCells &&
+    a.cellErrors === b.cellErrors &&
+    a.viewIndex === b.viewIndex &&
+    a.treeChecks === b.treeChecks &&
+    // the data and getRowId matter only while a map keyed by row id is live
+    (!keyedByRowId || (a.data === b.data && a.getRowId === b.getRowId))
+  );
 }
 
 /** The resolved (defaulted) marker-column mode; see {@link RowMarkersMode}. */
@@ -695,26 +733,14 @@ export function useDataGridSelectionConfig(): {
  * to cover rows outside `data`. The value changes when the selection, the data, the view (sort, filter, search), or `totalRowCount` does.
  */
 export function useDataGridSelectedRows(): DataGridSelectedRows {
-  const rows = useDataGridStore((s) => s.selection.rows);
-  const hiddenCheckedRowIds = useDataGridStore((s) => s.hiddenCheckedRowIds);
-  const allMatching = useDataGridStore((s) => s.allMatching);
-  const viewIndex = useDataGridStore((s) => s.viewIndex);
-  const getRowId = useDataGridStore((s) => s.getRowId);
-  const totalRowCount = useDataGridStore((s) => s.totalRowCount);
-  const sortState = useDataGridStore((s) => s.sortState);
-  const filterState = useDataGridStore((s) => s.filterState);
-  const filterJoin = useDataGridStore((s) => s.filterJoin);
-  const searchText = useDataGridStore((s) => s.searchText);
-  const rowIdentityVersion = useDataGridStore((s) => s.rowIdentityVersion);
-  const serverHeld = useDataGridStore((s) => s.serverHeld);
-  const treeChecks = useDataGridStore((s) => s.treeChecks);
-  const storeApi = useDataGridRawStore();
-  // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
-  return useMemo(
-    () => readSelectedRows({ selection: { rows }, hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, treeChecks, storeApi],
-  );
+  const box = useRef<{ state: DataGridStoreState | undefined; value: DataGridSelectedRows | undefined } | null>(null);
+  return useDataGridStore((s) => {
+    const last = box.current ?? (box.current = { state: undefined, value: undefined });
+    if (last.value !== undefined && last.state !== undefined && sameSelectedRowsInputs(last.state, s)) return last.value;
+    last.state = s;
+    last.value = readSelectedRows(s);
+    return last.value;
+  });
 }
 
 /** The grid's `inputDebounceMs`: the wait in ms between the last keystroke and the commit of its text inputs. Default 200. */

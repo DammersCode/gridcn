@@ -673,3 +673,19 @@ describe("matchKeymap - bare punctuation ignores Shift", () => {
     expect(matchKeymap({ key: "a", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }, { openFind: ["a"] }, false)).toBeNull();
   });
 });
+describe("matchKeymap - parse cost", () => {
+  it("reads a keymap once per keymap object, not on every keydown", () => {
+    let reads = 0;
+    const keymap = new Proxy<Keymap>({ ...DEFAULT_KEYMAP }, {
+      get(target, key, receiver) {
+        reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const event = makeEvent({ key: "ArrowDown" });
+    expect(matchKeymap(event, keymap, false)).toBe("moveDown");
+    reads = 0;
+    expect(matchKeymap(event, keymap, false)).toBe("moveDown");
+    expect(reads).toBe(0);
+  });
+});
