@@ -8,8 +8,6 @@ aliases: ["virtual scroll"]
 
 A grid cannot mount 100,000 rows and stay fast. Virtualization draws only the rows and columns in view, plus overscan: a few extra rows and columns past the edge. A large grid then scrolls like a small one.
 
-<ComponentPreview name="data-grid-large-data-demo" />
-
 Virtualization is always on. No prop turns it off, and no row count switches it on.
 
 ## What the grid draws [#whats-virtualized]
@@ -78,3 +76,4 @@ The `overscan` option of scroll mode sets the extra rows that the hook fetches. 
 - [Row limits](/docs/performance/row-limits): the browser height limits
 - [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling): fetch rows on demand
 - [Pinned rows](/docs/rows-pages-menus/pinned-rows): bands that stay fixed
+- [Large data example](/docs/server-data-examples/large-data-example): scroll 100,000 rows in a live grid
