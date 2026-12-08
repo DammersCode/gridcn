@@ -50,6 +50,7 @@ export const onCellClick: CellMouseHandler<Row> = (ctx) => {
 | <span id="row-action-names" />The row actions that insert and move rows | `insertRow(viewRowIndex, position)`, `insertRows(viewRowIndex, count, position?)`, and `reorderRows(rows, to)`. `reorderRows` and `moveRowsBy` return `true` or `false`. | `insertRowsAt(viewRowIndex, count?, position?)` and `moveRowsAt(rows, to)`. `moveRowsAt` and `moveRowsBy` return a `RowActionResult`. `moveRows(rowIds, { beforeRowId })` moves rows by id. The old names warn once in development. | Rename the calls. Read `.ok` where you tested the boolean. |
 | <span id="read-state-plugins" />The resolved plugin list | `api.store.getState().plugins` and `pluginCellMenuItems(plugins, ctx)` of `data-grid-sdk` | No `plugins` field. `useDataGridPluginCellMenuItems()` returns `(ctx) => items`. | Read the plugin menu items with the hook. |
 | <span id="apply-cell-updates-options" />The arguments of `applyCellUpdates` | `(updates, source, rejected?, warnings?, appended?)` | `(updates, { source, rejected, warnings, appended })`. The old form still works and warns once in development. | Pass one options object. |
+| <span id="pivot-off" />Turning the pivot off with `setPivot` | `setPivot(undefined)` | `setPivot({ columnIds: [] })`, the value that the `pivot` prop and `onPivotChange` use. `undefined` still works and warns once in development. | Pass `{ columnIds: [] }`. |
 
 ## Sort, filter, and search names [#state-names]
 

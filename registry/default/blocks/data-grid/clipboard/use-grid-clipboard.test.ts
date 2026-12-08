@@ -8,6 +8,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { buildPasteWrites as buildPasteWritesRaw, pasteText, resolvePasteTarget, targetHeight, tileToSelection } from "./use-grid-clipboard";
 import { resolveCopyScope, serializeCopyScope, serializeRect } from "./copy-scope";
 import type { ViewCoord } from "../types";
+import type { ApplyCellUpdatesOptions } from "../store/action-types";
 import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/date-time-cell-type";
@@ -554,7 +555,8 @@ describe("pasteText", () => {
     const actions = fakeActions();
     // mirrors the store contract: applyCellUpdates reports rejected cells through onValidationError
     // after its own write (the report is queued behind the write's emit)
-    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, { rejected }) => {
+    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, options) => {
+      const { rejected } = options as unknown as ApplyCellUpdatesOptions;
       if (rejected && rejected.length > 0) onValidationError({ source: "paste", rejected: [...rejected] });
     });
     expect(pasteText(s, actions, "x\t-5")).toBe(true);
@@ -614,8 +616,9 @@ describe("pasteText", () => {
     });
     const actions = fakeActions();
     // mirrors the store contract: the rejection report lands with the write (after it emits)
-    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, { rejected }) => {
+    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, options) => {
       expect(onValidationError).not.toHaveBeenCalled();
+      const { rejected } = options as unknown as ApplyCellUpdatesOptions;
       if (rejected && rejected.length > 0) onValidationError({ source: "paste", rejected: [...rejected] });
     });
 

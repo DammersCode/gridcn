@@ -195,8 +195,10 @@ export type DataGridActions = {
   setGroupBy(next: readonly string[]): void;
   /** Adds the column as the innermost group level, or removes it. */
   toggleGroupBy(columnId: string): void;
-  /** Sets the pivot column, or turns the pivot off with `undefined`. */
-  setPivot(next: PivotSpec | undefined): void;
+  /** Sets the pivot column, or turns the pivot off with `{ columnIds: [] }`, the value `onPivotChange` reports. */
+  setPivot(next: PivotSpec): void;
+  /** @deprecated Turn the pivot off with `setPivot({ columnIds: [] })`. Warns once in development. */
+  setPivot(next: undefined): void;
   /** Sets the open groups, or the open parents of a tree. */
   setExpanded(next: ExpandedState): void;
   /** Opens a closed group and closes an open one; for a tree, takes the row id of a parent. */
@@ -259,8 +261,6 @@ export type DataGridActions = {
   flashCells(cells: readonly CellRef[], durationMs?: number): void;
   /** Clears every non-readOnly cell in the current selection to its type's clearValue(), as one batch DataChange. A selection over `maxWriteCells` cells changes nothing. */
   deleteSelection(): void;
-  /** @deprecated Pass one options object: `applyCellUpdates(updates, { source, rejected, warnings, appended })`. Warns once in development. */
-  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;
   /**
    * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRowIndex`) as
    * a single `source`-tagged DataChange batch. Dedupes multiple updates to the same row/column
@@ -270,6 +270,8 @@ export type DataGridActions = {
    * in order. With any of the three the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
    */
   applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions): void;
+  /** @deprecated Pass one options object: `applyCellUpdates(updates, { source, rejected, warnings, appended })`. Warns once in development. */
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;
   /**
    * The streaming write path: applies row-id-based {@link CellPatch}es in ONE `set()` and skips the
    * `computeViewIndex`/`computeSearchMatches` rebuild that a `data` prop replacement forces. This is

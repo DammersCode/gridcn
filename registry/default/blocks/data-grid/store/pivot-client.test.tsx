@@ -144,6 +144,22 @@ describe("client pivot", () => {
     expect(state().activeCell).toEqual({ row: 1, col: 1 });
   });
 
+  it("turns the pivot off with { columnIds: [] }, and still with the deprecated undefined, which warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state } = make({ defaultPivot: undefined });
+    state().actions.setPivot({ columnIds: ["year"] });
+    state().actions.setPivot({ columnIds: [] });
+    expect(state().pivot).toBeNull();
+    const pivotWarnings = () => warn.mock.calls.filter(([message]) => String(message).includes("setPivot(undefined)"));
+    expect(pivotWarnings()).toHaveLength(0);
+    state().actions.setPivot({ columnIds: ["year"] });
+    state().actions.setPivot(undefined);
+    state().actions.setPivot(undefined);
+    expect(state().pivot).toBeNull();
+    expect(pivotWarnings()).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("restores the column order, pins, widths, and hidden state when the pivot turns off", () => {
     const { state, ids } = make({ defaultPivot: undefined });
     state().actions.setColumnHidden("note", true);
@@ -153,7 +169,7 @@ describe("client pivot", () => {
     state().actions.setPivot({ columnIds: ["year"] });
     expect(ids()).toEqual(["region", id(2024), id(2025), id(null)]);
     state().actions.setColumnWidth(id(2024), 150);
-    state().actions.setPivot(undefined);
+    state().actions.setPivot({ columnIds: [] });
     expect(ids()).toEqual(without);
     expect(state().hiddenColumns).toEqual(["note"]);
     expect(state().columnWidths["city"]).toBe(222);
@@ -212,7 +228,7 @@ describe("pivot props", () => {
     });
     state().actions.setPivot({ columnIds: ["year"] });
     state().actions.setPivot({ columnIds: ["year"] });
-    state().actions.setPivot(undefined);
+    state().actions.setPivot({ columnIds: [] });
     expect(seen).toEqual([[{ columnIds: ["year"] }, "year"], [{ columnIds: [] }, null]]);
     expect(onPageChange).toHaveBeenCalledWith(1);
   });
@@ -456,7 +472,7 @@ describe("client pivot fix round", () => {
     live.state().actions.setPivot({ columnIds: ["year"] });
     live.state().actions.setPivot({ columnIds: [] });
     live.state().actions.setPivot({ columnIds: ["city"] });
-    live.state().actions.setPivot(undefined);
+    live.state().actions.setPivot({ columnIds: [] });
     expect(emitted).toEqual([{ columnIds: ["year"] }, { columnIds: [] }, { columnIds: ["city"] }, { columnIds: [] }]);
     const view = live.state().viewIndex;
     for (const pivot of emitted) {

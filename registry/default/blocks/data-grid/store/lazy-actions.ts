@@ -1,4 +1,5 @@
 import type { createWarnOnce } from "../is-dev";
+import type { PivotSpec } from "../group-types";
 import type { createCheckActions } from "./check-actions";
 import type { ApplyCellUpdatesAnyForm, DataWriteActions } from "./data-write";
 import type { createGroupActions } from "./group-actions";
@@ -75,7 +76,7 @@ export function lazyGroupActions(groups: () => ReturnType<typeof createGroupActi
   return {
     setGroupBy: (...args) => groups().setGroupBy(...args),
     toggleGroupBy: (...args) => groups().toggleGroupBy(...args),
-    setPivot: (...args) => groups().setPivot(...args),
+    setPivot: (next: PivotSpec | undefined) => (groups().setPivot as (next: PivotSpec | undefined) => void)(next),
     setExpanded: (...args) => groups().setExpanded(...args),
     toggleGroup: (...args) => groups().toggleGroup(...args),
     expandAll: (...args) => groups().expandAll(...args),
