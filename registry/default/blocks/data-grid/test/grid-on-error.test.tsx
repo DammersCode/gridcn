@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type GridErrorEvent } from "../data-grid";
-import { emitGridError } from "../data-grid-sdk";
+import { emitAddonError, emitGridError } from "../data-grid-sdk";
 import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
@@ -107,6 +107,46 @@ describe("grid onError", () => {
     emitGridError({ getState: () => ({ onError }) }, { code: "my-plugin-failed", message: "Could not sync.", error: null });
     await Promise.resolve();
     expect(onError).toHaveBeenCalledWith({ code: "my-plugin-failed", message: "Could not sync.", error: null });
+  });
+});
+
+describe("emitAddonError", () => {
+  const event = { code: "load-failed", message: "x", error: null } as const;
+
+  it("sends the event to the add-on's onError in place of the grid's", async () => {
+    const own = vi.fn();
+    const grid = vi.fn();
+    emitAddonError(own, { getState: () => ({ onError: grid }) }, event);
+    await Promise.resolve();
+    expect(own).toHaveBeenCalledWith(event);
+    expect(grid).not.toHaveBeenCalled();
+  });
+
+  it("sends the event to the grid's onError without an add-on onError, else runs the fallback", async () => {
+    const grid = vi.fn();
+    const fallback = vi.fn();
+    emitAddonError(undefined, { getState: () => ({ onError: grid }) }, event, fallback);
+    emitAddonError(undefined, null, event, fallback);
+    await Promise.resolve();
+    expect(grid).toHaveBeenCalledWith(event);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs a retry that the handler calls at once one microtask later", async () => {
+    const retry = vi.fn();
+    let callsInHandler = -1;
+    emitAddonError(
+      (received) => {
+        received.retry?.();
+        callsInHandler = retry.mock.calls.length;
+      },
+      null,
+      { ...event, retry },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callsInHandler).toBe(0);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });
 

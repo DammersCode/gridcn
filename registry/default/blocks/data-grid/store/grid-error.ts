@@ -51,7 +51,21 @@ const isErrorHandler = (value: unknown): value is (event: GridErrorEvent) => voi
  * code. A throw or a rejection of `onError` goes to `reportError`.
  */
 export function emitGridError(store: ErrorSink | null | undefined, input: GridErrorInput, fallback?: () => void): void {
-  const onError = store ? fieldOf(store.getState(), "onError") : undefined;
+  deliver(store ? fieldOf(store.getState(), "onError") : undefined, input, fallback);
+}
+
+/**
+ * Sends an add-on failure to the add-on's own `onError` when given, else to the grid's `onError` like {@link emitGridError}.
+ * `retry` waits one microtask, so a retry that a handler runs at once finds the failed operation settled.
+ */
+export function emitAddonError<E extends GridErrorEvent>(onError: ((event: E) => void) | undefined, store: ErrorSink | null | undefined, event: E, fallback?: () => void): void {
+  const { retry } = event;
+  const input = retry ? { ...event, retry: () => queueMicrotask(retry) } : event;
+  if (onError) deliver(onError, input, fallback);
+  else emitGridError(store, input, fallback);
+}
+
+function deliver<E extends GridErrorEvent>(onError: unknown, input: E, fallback: (() => void) | undefined): void {
   if (!isErrorHandler(onError)) {
     if (fallback) fallback();
     else if (process.env.NODE_ENV !== "production") console.warn(`[data-grid] ${input.code}: ${input.message}`, input.error);

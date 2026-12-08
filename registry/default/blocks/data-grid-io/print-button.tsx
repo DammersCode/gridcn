@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { useDataGridPrint } from "./use-data-grid-print";
 import type { PrintGridOptions } from "./print-grid";
@@ -41,11 +41,10 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     [],
   );
 
-  // The retry prints with the current options, never during a print, and nothing after unmount. It waits one microtask, so a retry that onError runs at once finds the failed print settled.
-  const retry = () =>
-    queueMicrotask(() => {
-      if (runRef.current === null) printRef.current?.();
-    });
+  // The retry prints with the current options, never during a print, and nothing after unmount.
+  const retry = () => {
+    if (runRef.current === null) printRef.current?.();
+  };
 
   const print = () => {
     runRef.current?.abort();
@@ -56,7 +55,7 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     printGrid({ ...options, signal })
       .catch((error: unknown) => {
         if (signal.aborted) return;
-        emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {
+        emitAddonError(onError, storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {
           if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] print failed", error);
         });
       })

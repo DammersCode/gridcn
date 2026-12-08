@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,13 +77,12 @@ export function DataGridExportButton<TData = unknown>(props: DataGridExportButto
           return;
         }
         if (tracked && current) setDone(labels.io.exportFailed);
-        // The retry runs the current options, never while an export runs, and nothing after unmount. It waits one microtask, so a retry that onError runs at once finds this export settled.
-        const retry = () =>
-          queueMicrotask(() => {
-            if (controllerRef.current === null) runRef.current?.(format, all);
-          });
+        // The retry runs the current options, never while an export runs, and nothing after unmount.
+        const retry = () => {
+          if (controllerRef.current === null) runRef.current?.(format, all);
+        };
         const event: ExportErrorEvent = { code: "export-failed", message: labels.io.exportFailed, error, retry, format };
-        emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, event, () => {
+        emitAddonError(onError, storeApi, event, () => {
           if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-io] ${format} export failed`, error);
         });
       })

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LABELS, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitGridError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -83,9 +83,8 @@ export type GridStores = Set<DataGridStoreWrapper>;
 /** Sends a failed request as `load-failed` to the hook's `onError`, else to the grid's `onError`. */
 export function reportLoadFailure(stores: GridStores, onError: ((event: GridErrorEvent) => void) | undefined, error: unknown, retry: () => void): void {
   const store = stores.values().next().value;
-  // One microtask later, so a retry that onError runs at once finds the failed request settled.
-  const event: GridErrorEvent = { code: "load-failed", message: (store?.getState().labels ?? DEFAULT_LABELS).grid.errorState, error, retry: () => queueMicrotask(retry) };
-  if (onError || store) emitGridError(onError ? { getState: () => ({ onError }) } : store, event);
+  const event: GridErrorEvent = { code: "load-failed", message: (store?.getState().labels ?? DEFAULT_LABELS).grid.errorState, error, retry };
+  if (onError || store) emitAddonError(onError, store, event);
 }
 
 /** The refresh guard first, then the consumer's plugins; the array keeps its identity while `own` does. */

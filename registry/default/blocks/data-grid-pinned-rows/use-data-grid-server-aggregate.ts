@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type GridErrorEvent, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitGridError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitAddonError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -145,7 +145,7 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
           if (controller.signal.aborted) return;
           setState((prev) => ({ ...prev, status: "error", error }));
           const { onError } = latest.current.options;
-          emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => {
+          emitAddonError(onError, storeApi, { code: "aggregate-failed", message: storeApi.getState().labels.grid.aggregateFailed, error, retry: () => {
             // a later request (a retry, a refresh, or a spec change) makes this event's retry stale
             if (requestRef.current === controller) setTick((t) => t + 1);
           } });

@@ -25,7 +25,7 @@ export type { CheckDecision, CheckRule, TreeCheckState, TreeChecks } from "./sto
 export type { PivotTextState, PivotView } from "./store/pivot-view";
 export type { RowGeometry } from "./virtualization/row-geometry";
 export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
-export { emitGridError, type ErrorSink, type GridErrorInput } from "./store/grid-error";
+export { emitAddonError, emitGridError, type ErrorSink, type GridErrorInput } from "./store/grid-error";
 export { callIsolated, reportCallbackError, reportCallbackErrorOnce, type Isolated } from "./store/write-ack";
 
 export {
