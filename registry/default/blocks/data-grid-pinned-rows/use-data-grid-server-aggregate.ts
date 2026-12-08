@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { serverSpecKey, type GridErrorEvent, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitAddonError, serverSpecOf, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitAddonError, serverSpecOf, useDataGridStoreApi, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -195,8 +195,10 @@ export type DataGridServerAggregateReporterProps = UseDataGridServerAggregateOpt
  * Bridges {@link useDataGridServerAggregate} out of the grid provider, like
  * `DataGridAggregateReporter`: render it as a child of the grid and keep the reported result in the
  * parent's state. Renders nothing.
+ * @deprecated Pin `serverAggregateRow(options)` in a band and read `serverAggregates` of `useDataGridPinnedRows`, or call {@link useDataGridServerAggregate} in a component under the provider. Warns once in development.
  */
 export function DataGridServerAggregateReporter(props: DataGridServerAggregateReporterProps): ReactNode {
+  warnDevOnce("`DataGridServerAggregateReporter` is deprecated: pin `serverAggregateRow(options)` in a band and read `serverAggregates`, or call `useDataGridServerAggregate` in a component under the provider.", "[data-grid-pinned-rows]");
   const { onChange, ...options } = props;
   const result = useDataGridServerAggregate(options);
   const onChangeRef = useRef(onChange);

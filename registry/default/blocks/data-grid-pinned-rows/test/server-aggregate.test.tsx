@@ -1,6 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, useDataGridActions, type ColumnDef, type DataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { resetWarnDevOnce } from "@/registry/default/blocks/data-grid/is-dev";
 import {
   DataGridServerAggregateReporter,
   useDataGridServerAggregate,
@@ -226,6 +227,21 @@ describe("useDataGridServerAggregate", () => {
 });
 
 describe("DataGridServerAggregateReporter", () => {
+  it("warns once in development that the reporter is deprecated", () => {
+    resetWarnDevOnce();
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    render(
+      <DataGrid data={data} columns={columns} getRowId={(r) => r.id}>
+        <DataGridServerAggregateReporter fetchAggregates={() => new Promise(() => {})} onChange={() => {}} />
+        <DataGridServerAggregateReporter fetchAggregates={() => new Promise(() => {})} onChange={() => {}} />
+      </DataGrid>,
+    );
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridServerAggregateReporter` is deprecated"))).toHaveLength(1);
+  });
+
   it("keeps reporting after a consumer onChange throws", async () => {
     const seen: string[] = [];
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});

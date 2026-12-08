@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { getCellValue, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { aggregateNumber, aggregateNumbers, aggregateValues, callIsolated, leafViewOf, useDataGridStoreApi, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { aggregateNumber, aggregateNumbers, aggregateValues, callIsolated, leafViewOf, useDataGridStoreApi, warnDevOnce, type AggregateReducer, type AggregateSpecs, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { shallowEqual } from "./pinned-row-source";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -169,8 +169,10 @@ export type DataGridAggregateReporterProps<TData = unknown> = {
  * `topRows`/`bottomRows`. A layout effect (not a passive one) reports the result before the browser paints,
  * so the parent's second render lands in the same frame as the first — no flash of an empty band.
  * Renders nothing.
+ * @deprecated Pin `aggregateRow(specs)` in a band, or call {@link useDataGridAggregate} in a component under the provider. Warns once in development.
  */
 export function DataGridAggregateReporter<TData = unknown>(props: DataGridAggregateReporterProps<TData>): ReactNode {
+  warnDevOnce("`DataGridAggregateReporter` is deprecated: pin `aggregateRow(specs)` in a band, or call `useDataGridAggregate` in a component under the provider.", "[data-grid-pinned-rows]");
   const { specs, options, onChange } = props;
   const row = useDataGridAggregate(specs, options);
   // Hold the latest callback in a ref and key the effect on `row` alone: an inline `onChange`

@@ -15,7 +15,7 @@ aliases: ["totals row options", "aggregate options", "totals band"]
 | [`serverAggregateRow`](#serveraggregaterow) | Declares a totals row from your server | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | [`useDataGridServerAggregate`](#usedatagridserveraggregateoptions) | Reads totals that your server computes | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | [`useDataGridAggregate`](#usedatagridaggregateoptions) | Reduces columns into a row | [Pinned rows](/docs/rows-pages-menus/pinned-rows#computing-a-totals-row) |
-| [`DataGridAggregateReporter`](#datagridaggregatereporterprops) | Carries the row out of the provider | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
+| [`DataGridAggregateReporter`](#datagridaggregatereporterprops) | Deprecated. Carries the row out of the provider | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
 
 ## useDataGridPinnedRows [#usedatagridpinnedrowsoptions]
 
@@ -45,7 +45,7 @@ The result is `{ plugin, serverAggregates }`, typed `UseDataGridPinnedRowsResult
 
 ## useDataGridServerAggregate [#usedatagridserveraggregateoptions]
 
-`useDataGridServerAggregate(options)` and `DataGridServerAggregateReporter` (the same options plus `onChange`) show totals that your server computes. The steps are on [Show totals from a server](/docs/data-modes/show-server-totals).
+`useDataGridServerAggregate(options)` shows totals that your server computes. The deprecated `DataGridServerAggregateReporter` takes the same options plus `onChange`. The steps are on [Show totals from a server](/docs/data-modes/show-server-totals).
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate.ts" name="UseDataGridServerAggregateOptions" />
 
@@ -77,7 +77,7 @@ The grid resolves values through `accessorKey` or `accessorFn`, so a computed co
 
 ## DataGridAggregateReporter [#datagridaggregatereporterprops]
 
-The reporter sits inside the provider and calls `onChange` with the row, so a component outside the provider can show it. It renders nothing.
+`DataGridAggregateReporter` is deprecated, and development builds warn once. Pin `aggregateRow(specs)` in a band, or call `useDataGridAggregate` in a component under the provider. The reporter sits inside the provider and calls `onChange` with the row. It renders nothing.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-pinned-rows/use-data-grid-aggregate.ts" name="DataGridAggregateReporterProps" />
 

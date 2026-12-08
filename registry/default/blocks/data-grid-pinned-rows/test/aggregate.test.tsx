@@ -2,6 +2,7 @@ import { useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, useDataGridActions, type ColumnDef, type DataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { resetWarnDevOnce } from "@/registry/default/blocks/data-grid/is-dev";
 import {
   DataGridAggregateReporter,
   useDataGridAggregate,
@@ -284,6 +285,21 @@ describe("DataGridAggregateReporter — effect stability", () => {
     const { getByTestId } = render(<Parent />);
     expect(getByTestId("totals").textContent).toBe("6");
     expect(onTotalsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns once in development that the reporter is deprecated", () => {
+    resetWarnDevOnce();
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    render(
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter specs={{ qty: "sum" }} onChange={() => {}} />
+        <DataGridAggregateReporter specs={{ qty: "avg" }} onChange={() => {}} />
+      </DataGrid>,
+    );
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridAggregateReporter` is deprecated"))).toHaveLength(1);
   });
 
   it("sends a throw of onChange to reportError and keeps the grid mounted", () => {
