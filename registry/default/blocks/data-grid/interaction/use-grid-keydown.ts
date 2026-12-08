@@ -17,6 +17,7 @@ import type { InteractionLayout } from "./pointer-geometry";
 import type { DataGridKeyDownCtx, OnCellKeyDown } from "../store/key-props";
 import { callOnce, reportOnce } from "../store/write-ack";
 import { isThenable } from "../store/async-gate";
+import { getCellValue } from "../columns/column-helpers";
 import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "../store/internal-actions";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
@@ -54,9 +55,16 @@ function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEv
   const active = state.activeCell;
   const column = (headerColumnId === undefined ? active && state.visibleColumns[active.col] : state.visibleColumns.find((candidate) => candidate.id === headerColumnId)) ?? null;
   if (!gridHook && !column?.onCellKeyDown) return false;
-  const { api, cell, row } = commandCtxOf(storeApi);
-  const onCell = headerColumnId === undefined;
-  const ctx: DataGridKeyDownCtx = { event, action, cell: onCell ? cell : null, column, row: onCell ? row : undefined, editing: state.editing !== null, api };
+  const { api, cell, row, viewRowIndex, viewColumnIndex } = commandCtxOf(storeApi);
+  const onDataCell = headerColumnId === undefined && cell !== null && row !== undefined && column !== null && viewRowIndex !== null && viewColumnIndex !== null;
+  const ctx: DataGridKeyDownCtx = {
+    event,
+    action,
+    cell: onDataCell ? { ...cell, row, column, viewRowIndex, viewColumnIndex, value: callOnce(storeApi, "accessorFn", () => getCellValue<unknown, typeof column>(row, column), () => undefined) } : null,
+    column,
+    editing: state.editing !== null,
+    api,
+  };
   const answer = (hook: OnCellKeyDown | undefined, name: string) => {
     const result = hook && callOnce(storeApi, name, () => hook(ctx), () => undefined);
     if (isThenable(result)) {
