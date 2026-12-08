@@ -379,7 +379,7 @@ describe("an insert in a tree", () => {
 
   it.each(["above", "below"] as const)("places a row inserted %s an open parent as its first child when createRow returns the anchor as the parent", (position) => {
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) });
-    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf("a1"), 1, position));
     expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
   });
 
@@ -396,7 +396,7 @@ describe("an insert in a tree", () => {
     ["below", ["a", "a1", "new", "a2", "a3", "b"]],
   ] as const)("inserts %s a closed parent next to it", (position, view) => {
     const grid = make({ defaultData: rows(), defaultExpanded: { mode: "expanded", ids: ["a1"] }, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.parentId, name: "New", n: 0 }) });
-    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf("a1"), 1, position));
     expect(grid.ids().slice(0, 6)).toEqual(view);
   });
 });

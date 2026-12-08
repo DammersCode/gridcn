@@ -343,8 +343,8 @@ function insertRowAtActive(d: Dispatch, action: "insertRowBelow" | "insertRowAbo
   d.preventDefault();
   if (!state.activeCell) return;
   // Without createRow, insertRowsAt warns on every press; report the skip here instead.
-  if (state.readOnly) reportRowActionSkipped(state, "insertRows", "readOnly");
-  else if (!state.createRow) reportRowActionSkipped(state, "insertRows", "no-factory");
+  if (state.readOnly) reportRowActionSkipped(state, "insertRowsAt", "readOnly");
+  else if (!state.createRow) reportRowActionSkipped(state, "insertRowsAt", "no-factory");
   else d.actions.insertRowsAt(state.activeCell.row, 1, action === "insertRowBelow" ? "below" : "above");
 }
 

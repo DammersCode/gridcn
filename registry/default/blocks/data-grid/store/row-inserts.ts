@@ -87,7 +87,7 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
     (error: unknown) => {
       if (!finish()) return;
       reportCallbackError("createRow rejected, so the insert is cancelled:", error);
-      skippedBy(env, "insertRows", "gate-threw");
+      skippedBy(env, "insertRowsAt", "gate-threw");
     },
   );
 }
@@ -95,15 +95,15 @@ function holdInsertedRows(env: WriteEnv, s: DataGridStoreState, run: GateRun, re
 /** Why `insertRowsAt` does nothing on `s`, or `null` when it can run. */
 function insertSkipped(env: WriteEnv, s: DataGridStoreState, count: number): RowActionResult | null {
   const refusal = gestureRefusal(s);
-  if (refusal) return skippedBy(env, "insertRows", refusal);
-  if (serverOwnsGroups(s)) return skippedBy(env, "insertRows", "server-groups");
+  if (refusal) return skippedBy(env, "insertRowsAt", refusal);
+  if (serverOwnsGroups(s)) return skippedBy(env, "insertRowsAt", "server-groups");
   if (!s.createRow) {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce("no createRow", "row insertion is a no-op because no `createRow` prop was provided");
-    return skippedBy(env, "insertRows", "no-factory");
+    return skippedBy(env, "insertRowsAt", "no-factory");
   }
   if (count <= 0 || !Number.isInteger(count)) {
     if (process.env.NODE_ENV !== "production" && count > 0) env.warnGateOnce("insertRows count", `insertRowsAt: count must be an integer (got ${count})`);
-    return skippedBy(env, "insertRows", "nothing-to-do");
+    return skippedBy(env, "insertRowsAt", "nothing-to-do");
   }
   return null;
 }
@@ -123,12 +123,12 @@ export function insertRowsImpl(env: WriteEnv, viewRowIndex: number, count: numbe
   if (skipped || !s.createRow) return skipped ?? OK;
   supersede(env.ctx.gates, env.createSlot);
   const anchor = dataIndexAt(s, viewRowIndex);
-  if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy(env, "insertRows", "group-row");
-  if (anchor !== undefined && touchesUnloadedRow(env, s, [anchor], "insertRows")) return skippedBy(env, "insertRows", "unloaded-rows");
+  if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy(env, "insertRowsAt", "group-row");
+  if (anchor !== undefined && touchesUnloadedRow(env, s, [anchor], "insertRows")) return skippedBy(env, "insertRowsAt", "unloaded-rows");
   const dataRowIndex = insertDataIndex(s, viewRowIndex, position);
   const run = env.ctx.gates.begin("createRow");
   const rows = startCreatedRows(s.createRow, dataRowIndex, count, insertGateContext(s, { viewRowIndex, anchor, position }, run.signal), run);
-  if (!rows) return skippedBy(env, "insertRows", "gate-threw");
+  if (!rows) return skippedBy(env, "insertRowsAt", "gate-threw");
   if (allSync(rows)) {
     commitInsertedRows(env, s, { viewRowIndex, position, rows });
     return OK;

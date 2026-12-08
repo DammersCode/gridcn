@@ -728,8 +728,8 @@ describe("useGridInteraction: onRowActionSkipped from shortcuts", () => {
     duplicate(hook);
     deleteRows(hook);
     expect(onRowActionSkipped.mock.calls.map(([ctx]) => ctx)).toEqual([
-      { action: "insertRows", reason: "readOnly" },
-      { action: "insertRows", reason: "readOnly" },
+      { action: "insertRowsAt", reason: "readOnly" },
+      { action: "insertRowsAt", reason: "readOnly" },
       { action: "duplicateRows", reason: "readOnly" },
       { action: "deleteRows", reason: "readOnly" },
     ]);
@@ -740,7 +740,7 @@ describe("useGridInteraction: onRowActionSkipped from shortcuts", () => {
     insertBelow(hook);
     duplicate(hook);
     expect(onRowActionSkipped.mock.calls.map(([ctx]) => ctx)).toEqual([
-      { action: "insertRows", reason: "no-factory" },
+      { action: "insertRowsAt", reason: "no-factory" },
       { action: "duplicateRows", reason: "no-factory" },
     ]);
   });

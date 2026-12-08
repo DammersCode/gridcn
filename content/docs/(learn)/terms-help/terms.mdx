@@ -26,7 +26,7 @@ A term row links to the page that explains it.
 | band | A fixed strip of rows above or below the body, such as pinned rows. A group row never enters a band. | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
 | blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The query layer gives it the meaning the grid gives it. | [Query layer reference](/docs/contracts/query-layer-reference#operators) |
 | block | The fixed-size slice of rows that scroll mode requests. | [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling) |
-| block move | Moving several rows so they land next to each other in their current order: `reorderRows(rows, to)`. `moveRowsBy(rows, delta)` shifts each row and keeps the gaps. | [Row order](/docs/rows-pages-menus/row-order) |
+| block move | Moving several rows so they land next to each other in their current order: `moveRowsAt(rows, to)`, or `moveRows(rowIds, { beforeRowId })` by id. `moveRowsBy(rows, delta)` shifts each row and keeps the gaps. | [Row order](/docs/rows-pages-menus/row-order) |
 | blocking rule | A column rule that stops the commit of a value it rejects. It is the default of `validationMode`. | [Validation](/docs/editing-cells/validation#soft-rules-oninvalid) |
 | cell type | The kind of value a column holds, for example `text` or `number`. | [Cell type model](/docs/concepts/cell-type-model) |
 | change | One `onDataChange` call: a batch of operations plus its `source`. | [Data change events](/docs/events-state/data-change-events#ondatachange) |

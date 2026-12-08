@@ -286,7 +286,7 @@ describe("the delete gate", () => {
     const failing = mount({ onRowActionSkipped, createRow: () => Promise.reject(new Error("no")) });
     act(() => void failing.state().actions.insertRowsAt(0, 1, "below"));
     await flush();
-    expect(onRowActionSkipped).toHaveBeenCalledWith({ action: "insertRows", reason: "gate-threw" });
+    expect(onRowActionSkipped).toHaveBeenCalledWith({ action: "insertRowsAt", reason: "gate-threw" });
   });
 
   it("a second duplicate supersedes a pending duplicateRow, and a rejection is reported", async () => {
@@ -332,7 +332,7 @@ describe("a synchronous throw of a gate", () => {
     expect(m.state().actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "gate-threw" });
     expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "gate-threw" });
     expect(m.ids()).toEqual(["a", "b", "c"]);
-    expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRows", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
+    expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRowsAt", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
     expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["create", "duplicate"]);
     fail = false;
     act(() => void m.state().actions.insertRowsAt(0, 1, "below"));

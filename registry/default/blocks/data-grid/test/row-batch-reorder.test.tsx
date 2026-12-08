@@ -258,6 +258,7 @@ describe("moveRows by row id", () => {
     ["after", ["1", "3"], { afterRowId: "6" }, ["0", "2", "4", "5", "6", "1", "3", "7"]],
     ["to the top", ["5"], { beforeRowId: "0" }, ["5", "0", "1", "2", "3", "4", "6", "7"]],
     ["to the end, skipping an unknown id", ["2", "x"], { afterRowId: "7" }, ["0", "1", "3", "4", "5", "6", "7", "2"]],
+    ["before an anchor inside the moved block", ["1", "3"], { beforeRowId: "3" }, ["0", "2", "1", "3", "4", "5", "6", "7"]],
   ] as const)("moves the rows as one block %s the anchor", (_, rowIds, anchor, expected) => {
     const { onDataChange, result } = setup(8);
     let verdict: RowActionResult | undefined;

@@ -230,7 +230,7 @@ describe("deprecated insertRow and insertRows", () => {
     act(() => void result.current.insertRow(0, "below"));
     expect(onDataChange).toHaveBeenCalledTimes(3);
     expect(verdict).toEqual({ ok: false, reason: "nothing-to-do" });
-    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "insertRows", reason: "nothing-to-do" });
+    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "insertRowsAt", reason: "nothing-to-do" });
     const deprecations = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("is deprecated"));
     expect(deprecations).toEqual([expect.stringContaining("insertRow is deprecated"), expect.stringContaining("insertRows is deprecated")]);
     warn.mockRestore();

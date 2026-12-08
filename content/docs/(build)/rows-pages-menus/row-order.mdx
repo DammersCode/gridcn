@@ -91,7 +91,7 @@ function MoveTools() {
 ```ts
 import type { DataGridActions } from "@/components/data-grid/data-grid";
 
-function moveToTop(actions: DataGridActions, rowIds: string[], id: string) {
+function moveBefore(actions: DataGridActions, rowIds: string[], id: string) {
   return actions.moveRows(rowIds, { beforeRowId: id });
 }
 ```
