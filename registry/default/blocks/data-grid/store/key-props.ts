@@ -1,4 +1,4 @@
-import type { CellRef, DataGridApi, GridAction, ReadonlyRow } from "../types";
+import type { CellCtx, DataGridApi, GridAction } from "../types";
 import type { ColumnDefOf } from "./types";
 
 /** The ctx of `onCellKeyDown`. */
@@ -7,12 +7,10 @@ export type DataGridKeyDownCtx<TData = unknown> = {
   event: KeyboardEvent;
   /** The action the grid runs for the key, after the RTL arrow swap and the Enter and Space translations; `null` when it runs none, as for a key that only moves the focus into, out of, or among the controls of a cell. */
   action: GridAction | null;
-  /** The active cell, or `null` for a key on a header or without an active cell. */
-  cell: CellRef | null;
+  /** The active cell, in the shape the mouse callbacks get; `null` on a header, a group row, an unloaded row, or without an active cell. */
+  cell: CellCtx<TData> | null;
   /** The column of the focused header, else of the active cell; `null` without one. */
   column: ColumnDefOf<TData> | null;
-  /** The data row of the active cell; `undefined` on a header, a group row, or an unloaded row. */
-  row: ReadonlyRow<TData> | undefined;
   /** Whether an edit session is open. */
   editing: boolean;
   /** The grid's imperative handle. */

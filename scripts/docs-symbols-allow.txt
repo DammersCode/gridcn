@@ -16,4 +16,4 @@ and or # filterJoin and filter group join values
 field # a column map option
 use-debounced-input.mdx: own # the parameter of getInputProps
 import-options.mdx: TRUE FALSE # the text of a boolean cell
-breaking-changes-2-2-api.mdx: pluginCellMenuItems # removed export
+breaking-changes-2-2-api.mdx: pluginCellMenuItems CellClickCtx # removed exports

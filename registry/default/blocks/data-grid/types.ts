@@ -247,11 +247,11 @@ export type GetRowClassName<TData> = (ctx: RowClassNameCtx<TData>) => string | u
 /** Grid-level cell class callback; same re-render rule as {@link GetRowClassName}. */
 export type GetCellClassName<TData> = (ctx: CellClassNameCtx<TData, unknown>) => string | undefined;
 
-/** Context passed to `onCellClick`. Same shape as {@link CellClassNameCtx} plus the column's real index (not just its view row). */
-export type CellClickCtx<TData, TValue> = {
+/** The cell part of every cell callback ctx: `onCellClick`, `onCellDoubleClick`, `onCellContextMenu` and the `cell` of `onCellKeyDown`. */
+export type CellCtx<TData, TValue = unknown> = {
   value: TValue;
   row: ReadonlyRow<TData>;
-  column: ColumnDef<TData, TValue>;
+  column: ColumnDefOf<TData, TValue>;
   /** The row's `getRowId()` value — stable row identity (see {@link CellRef}). */
   rowId: string;
   /** The column's id. With `rowId`, addresses this cell stably. */
@@ -262,13 +262,15 @@ export type CellClickCtx<TData, TValue> = {
   viewColumnIndex: number;
 };
 
+/** The ctx of `onCellClick`, `onCellDoubleClick` and `onCellContextMenu`: the cell plus the native mouse event. */
+export type CellMouseCtx<TData> = CellCtx<TData> & { event: MouseEvent };
+
 /**
- * Fired on a plain click on any non-skeleton, non-pinned-row cell — attached to the cell's own
- * existing DOM click handler (no new subscription). Fires alongside
- * whatever the click already does (select the cell, toggle a checkbox) — it's a pure
- * notification, never a veto point (contrast the `data-grid-fill` add-on's `processFill` gate).
+ * The type of `onCellClick`, `onCellDoubleClick` and `onCellContextMenu`. Each fires on a non-skeleton,
+ * non-pinned-row cell, alongside whatever the gesture already does (select the cell, toggle a checkbox,
+ * open an editor), and fires regardless of `readOnly`. It is a pure notification, never a veto point.
  */
-export type OnCellClick<TData> = (ctx: CellClickCtx<TData, unknown>, event: MouseEvent) => void;
+export type CellMouseHandler<TData> = (ctx: CellMouseCtx<TData>) => void;
 
 /**
  * Fired by `onEditEnd` when an edit session ends or a commit attempt is refused: `commit` after the
@@ -290,12 +292,6 @@ export type GridBulkValidationError = { rowId: string; columnId: string; viewRow
  * its validator's message.
  */
 export type GridValidationErrorEvent = { source: "paste" | "fill" | "stream" | "replace" | "delete" | "cut" | "edit"; rejected: GridBulkValidationError[] };
-
-/** Fired on a double-click on any non-pinned, non-skeleton cell — a pure notification in the {@link OnCellClick} sense (no veto), fired regardless of readOnly. */
-export type OnCellDoubleClick<TData> = (ctx: CellClickCtx<TData, unknown>, event: MouseEvent) => void;
-
-/** Fired when the user right-clicks any non-pinned, non-skeleton cell — a pure notification; the `data-grid-context-menu` add-on listens at the root and is unaffected. */
-export type OnCellContextMenu<TData> = (ctx: CellClickCtx<TData, unknown>, event: MouseEvent) => void;
 
 /**
  * Method-shorthand holder purely so {@link ColumnDef.cellClassName}'s function branch can pull its

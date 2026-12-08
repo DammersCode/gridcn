@@ -23,8 +23,22 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 |---|---|---|---|
 | <span id="gate-false-cancels" />An `onBeforeDeleteRows` that returns `undefined`, or a promise of `undefined` | Cancels the delete | Deletes the rows. Only `false` cancels, as in `onBeforeEditStart`. | Return `false` to cancel. |
 | <span id="row-class-ctx" />The arguments of `getRowClassName` | `(row, viewRowIndex)` | One object: `{ row, rowId, viewRowIndex, dataRowIndex }` | Write `({ row, viewRowIndex }) => …`. |
+| <span id="cell-mouse-ctx" />The arguments of `onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` | `(ctx, event)`. The types are `CellClickCtx`, `OnCellClick`, `OnCellDoubleClick`, and `OnCellContextMenu`. | One ctx that holds the mouse event as `ctx.event`. The types are `CellCtx`, `CellMouseCtx`, and `CellMouseHandler`. A handler with a second parameter gets `undefined` there, and development warns once. | Read the event from `ctx.event`, as the sample below shows. |
 | <span id="rows-read-only" />A write to a row that the grid gives you, or a row changed in place in the same `data` array | Compiles, and the next sort reads the new value | TypeScript refuses the write. A row changed in place keeps its old sort position until a new `data` array arrives | Change values with `updateCells`, `updateRows`, or `commitChange`, or pass a new array with new row objects. See [read-only rows](/docs/events-state/data-change-events#read-only-rows). |
 | <span id="cell-error-key-escape" />The keys of `useDataGridCellErrors` for a row id with a colon or a backslash | `"rowId:columnId"`, so two cells can share one key | The colon or backslash in the row id has a backslash before it | Build the key with `cellErrorKey(rowId, columnId)`. |
+
+A 2.1 click handler moves its event into the ctx:
+
+```tsx
+import type { CellMouseHandler } from "@/components/data-grid/data-grid";
+
+type Row = { id: string; name: string };
+
+// 2.1: (ctx, event) => { if (event.shiftKey) log(ctx.rowId); }
+export const onCellClick: CellMouseHandler<Row> = (ctx) => {
+  if (ctx.event.shiftKey) console.log(ctx.rowId);
+};
+```
 
 ## Methods [#methods]
 

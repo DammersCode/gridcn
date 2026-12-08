@@ -43,7 +43,7 @@ function mount({ columns = base, onCellKeyDown, direction, ...props }: { columns
       </DataGridRoot>
     </DataGridProvider>,
   );
-  const grid = screen.getByRole(props["tree"] ? "treegrid" : "grid");
+  const grid = screen.getByRole(props["tree"] || props["defaultGroupBy"] ? "treegrid" : "grid");
   const at = (col: number, row = 0) => act(() => store.getState().actions.selectCellAt({ col, row }));
   /** True when the grid left the browser default alone. */
   const press = (init: { key: string; shiftKey?: boolean; isComposing?: boolean }, target: Element = grid) => {
@@ -76,8 +76,19 @@ describe("onCellKeyDown", () => {
     grid.at(1, 2);
     grid.press({ key: "ArrowDown" });
     const ctx = hook.mock.calls[0]![0] as DataGridKeyDownCtx<Row>;
-    expect([ctx.action, ctx.cell, ctx.column?.id, ctx.row, ctx.editing, ctx.event.key]).toEqual(["moveDown", { rowId: "b", columnId: "note" }, "note", rows[2], false, "ArrowDown"]);
+    const { column, ...cell } = ctx.cell!;
+    expect([ctx.action, cell, column.id, ctx.column?.id, ctx.editing, ctx.event.key]).toEqual(["moveDown", { value: "z", row: rows[2], rowId: "b", columnId: "note", viewRowIndex: 2, viewColumnIndex: 1 }, "note", "note", false, "ArrowDown"]);
+    expect(ctx).not.toHaveProperty("row");
     expect(ctx.api.store.getState()).toBe(grid.store.getState());
+  });
+
+  it("reports a key on a group row with cell null and the active column", () => {
+    const hook = vi.fn();
+    const grid = mount({ onCellKeyDown: hook, defaultGroupBy: ["note"] });
+    grid.at(0, 0);
+    grid.press({ key: "ArrowDown" });
+    const ctx = hook.mock.calls[0]![0] as DataGridKeyDownCtx<Row>;
+    expect([ctx.cell, ctx.column?.id, ctx.action]).toEqual([null, "name", "moveDown"]);
   });
 
   it("names the logical action of an arrow under RTL", () => {
@@ -133,7 +144,7 @@ describe("onCellKeyDown", () => {
     const header = document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="note"]')!;
     act(() => void fireEvent.keyDown(header, { key: "ArrowDown", shiftKey: true, altKey: true }));
     const ctx = hook.mock.calls[0]![0] as DataGridKeyDownCtx<Row>;
-    expect([ctx.cell, ctx.column?.id, ctx.row, ctx.action]).toEqual([null, "note", undefined, "openColumnMenu"]);
+    expect([ctx.cell, ctx.column?.id, ctx.action]).toEqual([null, "note", "openColumnMenu"]);
   });
 
   it("never reports a composition key", () => {

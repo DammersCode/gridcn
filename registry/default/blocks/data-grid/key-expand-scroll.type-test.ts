@@ -14,7 +14,8 @@ const never = (x: never): never => x;
 
 export const keyHook: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
   onCellKeyDown: (ctx) => {
-    ctx.row?.name satisfies string | undefined;
+    ctx.cell?.row.name satisfies string | undefined;
+    ctx.cell?.viewColumnIndex satisfies number | undefined;
     ctx.event satisfies KeyboardEvent;
     ctx.editing satisfies boolean;
     ctx.api satisfies DataGridApi<Row>;
@@ -24,7 +25,7 @@ export const keyHook: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
 export const keyWrongRow: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
   // @ts-expect-error a hook typed for another row type is refused
   onCellKeyDown: (ctx: DataGridKeyDownCtx<{ zzz: number }>) =>
-    ctx.row?.zzz === 1,
+    ctx.cell?.row.zzz === 1,
 };
 export const keyString: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
   // @ts-expect-error the hook returns a boolean or nothing
@@ -44,7 +45,7 @@ export const columnKeyHook = defineColumns<Row>()([
     header: "Name",
     accessorKey: "name",
     onCellKeyDown: (ctx) => {
-      ctx.row?.n satisfies number | undefined;
+      ctx.cell?.row.n satisfies number | undefined;
       return false;
     },
   },

@@ -110,9 +110,9 @@ When a text field outside the grid holds focus, an active cell move does not tak
 
 ## Mouse events on a cell [#mouse-events-on-a-cell]
 
-`onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` receive a `CellClickCtx` and the native `MouseEvent`. The context holds `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`.
+`onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` receive one ctx of the type `CellMouseCtx`. It holds the cell fields `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`, and the native `MouseEvent` as `event`. The cell fields have the type `CellCtx`, which the `cell` of [`onCellKeyDown`](/docs/selection-shortcuts/veto-grid-keys#ctx) shares.
 
-These callbacks only report. They do not stop what the gesture does. Their types are `OnCellClick`, `OnCellDoubleClick`, and `OnCellContextMenu`. They skip pinned rows and loading placeholders. A double-click or right-click inside an open editor fires neither callback.
+These callbacks only report. They do not stop what the gesture does. All three have the type `CellMouseHandler`. They skip pinned rows and loading placeholders. A double-click or right-click inside an open editor fires neither callback.
 
 ### onCellClick [#oncellclick]
 
