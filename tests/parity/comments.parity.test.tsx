@@ -22,10 +22,10 @@ describe.each(ALL_MODES)("comments in mode %s", (mode) => {
     const { grid, handle } = await mountComments(mode, ["r0", "r1"]);
     const visible = grid.viewIds();
     expect(handle().getComments().map((c) => c.rowId).sort()).toEqual(["r0", "r1"]);
-    grid.setSorts([{ columnId: "n", direction: "desc" }] as never);
+    grid.setSortState([{ columnId: "n", direction: "desc" }] as never);
     await grid.settle();
     expect(handle().getComments()).toHaveLength(2);
-    grid.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as never);
+    grid.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as never);
     await grid.settle();
     const shown = grid.viewIds();
     for (const rowId of ["r0", "r1"]) {
@@ -45,7 +45,7 @@ describe.each(ALL_MODES)("comments in mode %s", (mode) => {
     });
     const { author: _author, ...anonymous } = seed("r0");
     expect(handle.applyRemote([{ kind: "upsert", comment: anonymous }]).applied).toBe(1);
-    grid.setSorts([{ columnId: "n", direction: "desc" }] as never);
+    grid.setSortState([{ columnId: "n", direction: "desc" }] as never);
     await grid.settle();
     expect(handle.getComments().map((c) => c.id)).toEqual(["c-r0"]);
     expect("author" in (handle.getComments()[0] ?? { author: 1 })).toBe(false);

@@ -67,9 +67,9 @@ describe.each(ALL_MODES)("saved views in mode %s", (mode) => {
 
   it("a saved view restores the spec after the grid changed", async () => {
     const { grid, views } = await mountViews(mode);
-    grid.setSorts([{ columnId: "n", direction: "asc" }]);
+    grid.setSortState([{ columnId: "n", direction: "asc" }]);
     grid.act(() => void views().saveView("Ascending"));
-    grid.setSorts([]);
+    grid.setSortState([]);
     await waitFor(() => expect(views().modified).toBe(true));
     const saved = views().views.find((v) => v.name === "Ascending")!;
     grid.act(() => views().selectView(saved.id));

@@ -25,7 +25,7 @@ describe.each(Object.entries(clientModes))("dateTime cell in mode %s", (_mode, m
   it("filters every case of the shared table to the rows data-grid-server-query keeps", async () => {
     const grid = await mount();
     for (const c of FILTER_CASES) {
-      grid.setFilters([{ filterId: "f", columnId: "at", operator: c.operator, value: c.value }]);
+      grid.setFilterState([{ filterId: "f", columnId: "at", operator: c.operator, value: c.value }]);
       await grid.settle();
       expect(grid.fullViewIds().map(idOf).sort((a, b) => a - b), `${c.operator} ${JSON.stringify(c.value)}`).toEqual(c.ids);
     }
@@ -33,7 +33,7 @@ describe.each(Object.entries(clientModes))("dateTime cell in mode %s", (_mode, m
 
   it("sorts by instant with empty cells last", async () => {
     const grid = await mount();
-    grid.setSorts([{ columnId: "at", direction: "desc" }]);
+    grid.setSortState([{ columnId: "at", direction: "desc" }]);
     await grid.settle();
     expect(grid.fullViewIds().map(idOf)).toEqual([10, 8, 7, 6, 5, 4, 3, 2, 1, 9]);
   });

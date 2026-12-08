@@ -40,7 +40,7 @@ describe.each(ALL_MODES)("row operations in mode %s", (mode) => {
   it("reorderRows is a no-op while a sort owns the order, in client and server sort modes", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     const before = grid.changes.length;
     let moved = true;
     grid.act(() => void (moved = grid.state().actions.reorderRows(0, 2)));
