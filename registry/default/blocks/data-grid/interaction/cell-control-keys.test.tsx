@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { StoreApi } from "zustand/vanilla";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string };
 const columns: ColumnDef<Row, unknown>[] = [
@@ -35,7 +35,7 @@ beforeAll(() => {
 function mount(props: Record<string, unknown> = {}) {
   let api!: StoreApi<DataGridStoreState>;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

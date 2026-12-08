@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { holeRowId } from "../data-grid-sdk";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import type { SaveAck } from "./write-ack";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
@@ -23,7 +23,7 @@ function sparse(): (Row | undefined)[] {
 function mount(props: Partial<DataGridSyncProps<Row>> = {}, data: readonly (Row | undefined)[] = dense()) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -386,7 +386,7 @@ describe("applyCellUpdates with an async schema", () => {
     const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } } as never }];
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(

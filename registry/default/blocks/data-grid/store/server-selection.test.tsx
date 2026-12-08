@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { holeRowId } from "../data-grid-sdk";
-import { DataGridProvider, useDataGridStoreApi, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
@@ -22,7 +22,7 @@ const PAGE_TWO = page(["d", "e", "f"]);
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -287,7 +287,7 @@ describe("useDataGridSelectedRows", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     let latest: ReturnType<typeof useDataGridSelectedRows> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       latest = useDataGridSelectedRows();
       return null;
     }

@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { dispatchGridAction } from "./use-grid-interaction";
 import type { GridAction } from "../types";
 
@@ -16,7 +16,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

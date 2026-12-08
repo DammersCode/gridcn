@@ -7,7 +7,7 @@ import type { GroupKey, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } 
 import { pivotColumnId } from "../pivot-columns";
 import type { ServerAggregate } from "../server-spec";
 import { getRangeValues } from "../store/compute";
-import { useDataGridStoreApi } from "../store/provider";
+import { useDataGridRawStore } from "../store/provider";
 
 type Row = { id: string; region: string; year: number; amount: number; units: number };
 
@@ -163,7 +163,7 @@ describe("readers of pivot cells", () => {
         {children}
       </DataGridProvider>
     );
-    const { result } = renderHook(() => ({ store: useDataGridStoreApi(), stats: useDataGridSelectionStats() }), { wrapper });
+    const { result } = renderHook(() => ({ store: useDataGridRawStore(), stats: useDataGridSelectionStats() }), { wrapper });
     const s = () => result.current.store.getState();
     expect(getRangeValues(s(), { x: 1, y: 0, width: 4, height: 2 })).toEqual([
       [1.5, null, 0, null],

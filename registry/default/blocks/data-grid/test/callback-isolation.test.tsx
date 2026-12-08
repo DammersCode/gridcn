@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef } from "../data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 
 type Row = { id: string; name: string };
 
@@ -20,7 +20,7 @@ const rejecting = (message: string) => () => Promise.reject(new Error(message));
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

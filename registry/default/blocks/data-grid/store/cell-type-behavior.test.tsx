@@ -6,7 +6,7 @@ import {
   DataGridProvider,
   useDataGridActions,
   useDataGridCellErrors,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type DataGridSyncProps,
 } from "../store";
 import { DataGrid } from "../data-grid";
@@ -66,7 +66,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
 function useHarness() {
   const actions = useDataGridActions();
   const cellErrors = useDataGridCellErrors();
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   return { actions, cellErrors, store };
 }
 

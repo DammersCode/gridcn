@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange, SelectionState } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { MAX_HIDDEN_CHECKED_ROWS, carryCheckedRows } from "./hidden-checked-rows";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
@@ -19,7 +19,7 @@ const onlyD = [{ filterId: "f", columnId: "name", operator: "equals", value: "D"
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (

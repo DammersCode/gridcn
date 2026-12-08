@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore } from "@/registry/default/blocks/data-grid/store";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { useDataGridExport } from "./use-data-grid-export";
 
@@ -23,7 +23,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 
 describe("export under checkSubtree", () => {
   it("an export of the checked rows of a server tree with unloaded descendants announces the left-out rows", async () => {
-    const { result } = renderHook(() => ({ io: useDataGridExport(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result } = renderHook(() => ({ io: useDataGridExport(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     act(() => result.current.store.getState().actions.setRowChecked("p", true));
     // a server tree reports count null while a checked row has unloaded descendants
     act(() => result.current.store.setState((s) => ({ treeChecks: { ...s.treeChecks!, count: null } })));
@@ -34,7 +34,7 @@ describe("export under checkSubtree", () => {
   });
 
   it("an export of the selection with a cell range beside unloaded checked rows announces the left-out rows", async () => {
-    const { result } = renderHook(() => ({ io: useDataGridExport(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result } = renderHook(() => ({ io: useDataGridExport(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     act(() => result.current.store.getState().actions.setRowChecked("p", true));
     act(() => result.current.store.setState((s) => ({ treeChecks: { ...s.treeChecks!, count: null } })));
     act(() => result.current.store.getState().actions.selectCellAt({ col: 0, row: 0 }));

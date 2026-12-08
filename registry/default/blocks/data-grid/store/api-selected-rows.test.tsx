@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridSelectedRows, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridSelectedRows, useDataGridRawStore, type DataGridStoreState } from ".";
 import { apiHandleOf } from "./api";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 
@@ -16,7 +16,7 @@ describe("api.getSelectedRows", () => {
     let store: StoreApi<DataGridStoreState> | null = null;
     let fromHook: unknown = null;
     function Probe() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       fromHook = useDataGridSelectedRows();
       return null;
     }

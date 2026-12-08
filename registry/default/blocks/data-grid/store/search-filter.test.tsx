@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "./create-store";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import type { InternalSyncProps } from "./types";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
@@ -97,7 +97,7 @@ describe("searchMode", () => {
   it("follows a controlled searchText and a searchMode change", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const grid = (props: Partial<DataGridSyncProps<Row>>) => (
@@ -116,7 +116,7 @@ describe("searchMode", () => {
   it("keeps an edited row that leaves the search through a controlled-data echo after a text change", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     function Controlled() {

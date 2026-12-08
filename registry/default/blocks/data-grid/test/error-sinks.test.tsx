@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { useDataGridViews, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
 import type { DataGridViewsStorage } from "@/registry/default/blocks/data-grid-views/view-storage";
@@ -46,7 +46,7 @@ function expectWarned(code: string) {
 function mountSaving(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

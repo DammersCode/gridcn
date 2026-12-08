@@ -6,7 +6,7 @@ import { textCellType } from "./cell-types/text";
 import { pasteText } from "./clipboard/use-grid-clipboard";
 import { resolveCopyScope, serializeCopyScope } from "./clipboard/copy-scope";
 import { createDataGridStore } from "./store/create-store";
-import { useDataGridStoreApi } from "./store";
+import { useDataGridRawStore } from "./store";
 import type { DataGridStoreState, InternalSyncProps } from "./store/types";
 import { generateFill } from "@/registry/default/blocks/data-grid-fill/generate-fill";
 import { detectSeries } from "@/registry/default/blocks/data-grid-fill/detect-series";
@@ -49,7 +49,7 @@ const commitA = (g: ReturnType<typeof grid>, value = "X") => g.actions().commitC
 function provider(props: Record<string, unknown>) {
   let api: (() => DataGridStoreState) | null = null;
   function Probe() {
-    const store = useDataGridStoreApi();
+    const store = useDataGridRawStore();
     api = () => store.getState();
     return null;
   }
@@ -159,7 +159,7 @@ const addOnCases: Case[] = [
       const fetchRows = vi.fn(async () => ({ rows: rows(), totalRowCount: 3 }));
       const policy = vi.fn(as(a, () => false) as () => boolean);
       function Edit() {
-        const store = useDataGridStoreApi();
+        const store = useDataGridRawStore();
         commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
         return null;
       }

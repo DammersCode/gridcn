@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 
 type Row = { id: string; name: string };
 
@@ -19,7 +19,7 @@ describe("a plain getRowId over unloaded rows", () => {
   it("never receives a hole", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const tree = (data: Row[]) => (

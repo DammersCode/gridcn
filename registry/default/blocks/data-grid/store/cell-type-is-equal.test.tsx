@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "@/registry/default/blocks/data-grid-history/use-data-grid-history";
 
@@ -27,7 +27,7 @@ function setup(isEqual: (a: readonly string[], b: readonly string[]) => boolean 
   let store!: StoreApi<DataGridStoreState>;
   let history!: UseDataGridHistoryResult<Row>;
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   function Harness() {

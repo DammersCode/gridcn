@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridClipboard } from "@/registry/default/blocks/data-grid/clipboard/use-data-grid-clipboard";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
@@ -28,7 +28,7 @@ function setup() {
   let store: StoreApi<DataGridStoreState> | null = null;
   let clipboard: ReturnType<typeof useDataGridClipboard> | null = null;
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     clipboard = useDataGridClipboard();
     return null;
   }

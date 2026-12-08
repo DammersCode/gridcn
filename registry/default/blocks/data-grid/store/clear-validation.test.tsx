@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, getInternalActions, useDataGridRawStore, type DataGridStoreState } from ".";
 
 type Row = { id: string; name: string; note: string };
 const required = (value: unknown) => (value ? null : "Required");
@@ -11,7 +11,7 @@ const rows = (): Row[] => [{ id: "a", name: "Ada", note: "x" }];
 function mount(nameColumn: Partial<ColumnDef<Row, unknown>>, extra: Record<string, unknown> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const columns: ColumnDef<Row, unknown>[] = [

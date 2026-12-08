@@ -21,7 +21,7 @@ import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "./data-attribut
 import type { CellType, ViewCoord } from "./types";
 import { safeClass, type CellClassNameReader } from "./rows/use-class-name-revision";
 import { getCellValue } from "./columns/column-helpers";
-import { useDataGridStoreApi, type AnyCellType, type AnyColumnDef } from "./store";
+import { useDataGridRawStore, type AnyCellType, type AnyColumnDef } from "./store";
 import { getInternalActions } from "./store/internal-actions";
 import { isColumnReadOnly } from "./store/compute";
 import { callIsolated, callOnce } from "./store/write-ack";
@@ -125,7 +125,7 @@ const TEXT_FIELD = 'input:not([type="checkbox"],[type="radio"],[type="button"],[
 
 /** A cell's focus handler: a control that takes the focus (Tab) makes the cell at `coord` active and keeps the selection, so its row stays mounted. */
 export function useControlFocus(coord: ViewCoord): (event: ReactFocusEvent<HTMLDivElement>) => void {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   return useCallback(
     (event: ReactFocusEvent<HTMLDivElement>) => {
       const { target, currentTarget } = event;
@@ -222,7 +222,7 @@ function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActiv
   return onEditorFocus;
 }
 
-type EditSessionInput = { storeApi: ReturnType<typeof useDataGridStoreApi>; column: CellColumn; cellType: CellType; value: unknown; isEditing: boolean; editSession: number | undefined };
+type EditSessionInput = { storeApi: ReturnType<typeof useDataGridRawStore>; column: CellColumn; cellType: CellType; value: unknown; isEditing: boolean; editSession: number | undefined };
 
 /** The editor callbacks of one cell: `onChange` and `commit` share the pending value, and an untouched edit closes without validating. */
 function useCellEditSession({ storeApi, column, cellType, value, isEditing, editSession }: EditSessionInput) {
@@ -388,7 +388,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
   const { interaction, cellErrorScope, cellTypes: cellTypesRegistry } = useDataGridCellContext();
   const gateThrew = use(CellBoundaryContext);
   const coord = useMemo(() => ({ col: viewColumnIndex, row: viewRowIndex }), [viewColumnIndex, viewRowIndex]);
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const { tree: treeFeature, detail: detailFeature } = storeApi.getState();
   const TreeLead = treeFeature?.Lead;
   const DetailToggle = detailFeature?.Toggle;

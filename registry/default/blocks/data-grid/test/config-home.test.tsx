@@ -16,7 +16,7 @@ import {
   type Keymap,
   type CellMouseHandler,
 } from "../data-grid";
-import { getInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { getInternalActions, useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -106,7 +106,7 @@ describe("config home: keymap", () => {
         </DataGridProvider>
       );
     }
-    const { result, rerender } = renderHook(() => useDataGridStoreApi(), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => useDataGridRawStore(), { wrapper: Wrapper });
     const store = result.current;
     const syncConfig = vi.spyOn(getInternalActions(store), "_syncConfig");
     const syncProps = vi.spyOn(getInternalActions(store), "_syncProps");

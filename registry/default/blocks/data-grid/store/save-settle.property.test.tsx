@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 
 type Row = { id: string; a: string; b: string };
 type Edit = { row: number; col: "a" | "b" | "both"; value: string };
@@ -32,7 +32,7 @@ function mount() {
   const pending: Pending[] = [];
   const refused: DataChange<Row>[] = [];
   function Probe() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   render(

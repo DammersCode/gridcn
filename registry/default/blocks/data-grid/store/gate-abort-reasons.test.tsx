@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "@/registry/default/blocks/data-grid/types";
 import { gateTrackerOf } from "./internal-actions";
-import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, getInternalActions, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "@/registry/default/blocks/data-grid/store";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -12,7 +12,7 @@ const rows: Row[] = [{ id: "a", name: "A" }, { id: "b", name: "B" }];
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const view = render(
@@ -100,7 +100,7 @@ describe("gate abort reasons", () => {
     const onGateAborted = vi.fn();
     let api!: StoreApi<DataGridStoreState>;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(

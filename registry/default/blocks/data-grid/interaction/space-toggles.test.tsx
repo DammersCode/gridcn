@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { StoreApi } from "zustand/vanilla";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/view-rows";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
@@ -25,7 +25,7 @@ beforeAll(() => {
 function mount(columns: ColumnDef<Row, unknown>[], props: Record<string, unknown>) {
   let store!: StoreApi<DataGridStoreState>;
   function Probe() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   render(

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; region: string; team: string };
 
@@ -21,7 +21,7 @@ let state: () => DataGridStoreState = () => {
 };
 
 function Probe(): null {
-  const api = useDataGridStoreApi();
+  const api = useDataGridRawStore();
   state = () => api.getState();
   return null;
 }

@@ -6,7 +6,7 @@ import { DataGridExportButton, DataGridImportButton, DataGridPrintButton } from 
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
 import type { LookupOption } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 import type { StoreApi } from "zustand/vanilla";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { resetWarnDevOnce } from "../is-dev";
 import "@/app/global.css";
 
@@ -309,7 +309,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     const onError = vi.fn();
     let store!: StoreApi<DataGridStoreState>;
     function Probe() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     await render(

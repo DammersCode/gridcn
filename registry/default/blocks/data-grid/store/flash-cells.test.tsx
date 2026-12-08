@@ -6,7 +6,7 @@ import {
   DataGridProvider,
   useDataGridInternalActions,
   useDataGridRowCellState,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type DataGridSyncProps,
 } from "../store";
 import { flashCellKey } from "./compute";
@@ -39,7 +39,7 @@ const key = (viewRow: number, columnId: string) => flashCellKey(cell(viewRow, co
 function useHarness() {
   return {
     actions: useDataGridInternalActions(),
-    api: useDataGridStoreApi(),
+    api: useDataGridRawStore(),
     rowCellState: useDataGridRowCellState(0),
   };
 }

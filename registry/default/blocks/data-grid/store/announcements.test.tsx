@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getInternalActions } from "./internal-actions";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string };
@@ -19,7 +19,7 @@ const onlyE = [{ filterId: "f", columnId: "name", operator: "equals", value: "E"
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -309,7 +309,7 @@ describe("liveAnnouncement (Escape, hidden rows, quiet results)", () => {
   it("an apply before the provider's mount effects stays quiet", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Applier() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       useEffect(() => api!.getState().actions.setFilterState(onlyD), []);
       return null;
     }

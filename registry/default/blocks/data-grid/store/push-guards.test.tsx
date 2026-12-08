@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import type { SaveAck } from "./write-ack";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 
@@ -33,7 +33,7 @@ function deferred<T>() {
 function mount(onSave?: (change: DataChange<Row>) => void | Promise<SaveAck<Row>>, extra: Record<string, unknown> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

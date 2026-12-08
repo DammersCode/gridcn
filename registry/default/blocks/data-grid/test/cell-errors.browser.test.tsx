@@ -13,7 +13,7 @@ import {
 } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
 import { frame } from "./frame-wait.test-helper";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 // real stylesheet so Tailwind's ring/tint utilities actually apply
 import "@/app/global.css";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
@@ -33,7 +33,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 
 /** Grabs the live store API from inside the provider (setCellErrors isn't wired to any UI gesture, so tests drive it directly, exactly like a real onDataChange `.catch()` handler would). */
 function StoreCapture({ onReady }: { onReady: (store: StoreApi<DataGridStoreState>) => void }) {
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   const firedRef = useRef(false);
   if (!firedRef.current) {
     firedRef.current = true;

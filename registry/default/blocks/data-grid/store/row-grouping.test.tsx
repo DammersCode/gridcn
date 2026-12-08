@@ -4,7 +4,7 @@ import type { ColumnDef } from "../types";
 import type { ExpandedState } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { fullViewOf, remapRowChannel } from "./compute";
 import { groupLayoutOfView, rowIdAtViewRow } from "./view-rows";
 import { COLLAPSED, EXPANDED } from "./group-state";
@@ -291,7 +291,7 @@ describe("controlled grouping", () => {
   function mount(initial: Controlled, callbacks: Callbacks = {}) {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (props: Controlled) => (
@@ -359,7 +359,7 @@ describe("a function seed", () => {
   it("groups after mount, like the function form of defaultSortState", () => {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     render(

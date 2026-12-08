@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 const load = vi.hoisted(() => ({ fail: true }));
 
@@ -16,7 +16,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "status", header: "St
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 

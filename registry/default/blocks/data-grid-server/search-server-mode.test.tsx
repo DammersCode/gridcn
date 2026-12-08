@@ -1,7 +1,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "../data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "../data-grid/store";
 import { dictionaryCount } from "../data-grid/store/search-columns";
 import { searchViewCount } from "../data-grid/store/search-view-cache";
 import type { ColumnDef } from "../data-grid/types";
@@ -15,7 +15,7 @@ function mountServerGrid() {
   const fetchRows = vi.fn(async ({ start, pageSize }: ServerRowsPageRequest<never>): Promise<ServerRowsAnswer<Row, never>> => ({ rows: Array.from({ length: pageSize }, (_, i) => ({ id: `r${start + i}`, name: i % 2 ? "Bold" : "Swift" })), totalRowCount: 40 }));
   let store!: StoreApi<DataGridStoreState>;
   function Grab() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   function Grid() {
@@ -60,7 +60,7 @@ describe("quick search under server filtering", () => {
     const rowsB: Row[] = [{ id: "c", name: "Swift Lion" }, { id: "d", name: "Bold Lion" }, { id: "e", name: "Bold Eagle" }];
     let store!: StoreApi<DataGridStoreState>;
     function Grab() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     const shown = () => Array.from(store.getState().viewIndex, (i) => (store.getState().data[i] as Row).id);
@@ -84,7 +84,7 @@ describe("quick search under server filtering", () => {
   it("keeps no client index or view for an uncontrolled search under filterMode=server", () => {
     let store!: StoreApi<DataGridStoreState>;
     function Grab() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     const rows: Row[] = [{ id: "a", name: "Bold Bear" }, { id: "b", name: "Swift Wolf" }];

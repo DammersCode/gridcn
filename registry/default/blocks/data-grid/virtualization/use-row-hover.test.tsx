@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "../store";
 import type { ColumnDef } from "../types";
 import { useRowHover } from "./use-row-hover";
 import { uniformGeometry } from "./row-geometry";
@@ -22,7 +22,7 @@ describe("useRowHover", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Host() {
       renders++;
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       const ref = useRef<HTMLElement | null>(null);
       useRowHover(ref, GEOMETRY);
       return null;

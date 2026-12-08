@@ -3,7 +3,7 @@ import { DataGrid } from "../data-grid";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, getInternalActions, useDataGridActions, useDataGridStoreApi, type DataGridSyncProps } from "../store";
+import { DataGridProvider, getInternalActions, useDataGridActions, useDataGridRawStore, type DataGridSyncProps } from "../store";
 import { useDataGridClipboard } from "./use-data-grid-clipboard";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -29,7 +29,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
 }
 
 /**
- * Renders `useDataGridActions`/`useDataGridStoreApi`/`useDataGridClipboard` off ONE mounted
+ * Renders `useDataGridActions`/`useDataGridRawStore`/`useDataGridClipboard` off ONE mounted
  * `DataGridProvider` (a fresh `renderHook` per hook would each mount its own provider instance,
  * i.e. its own store — selecting a cell on one would never be visible to another). Selects the
  * whole first cell so `pasteFromClipboard`/`cut` have a resolvable target/scope, and optionally
@@ -37,7 +37,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
  */
 function setUpGrid(wrapper: ReturnType<typeof makeWrapper>, opts: { readOnly?: boolean } = {}) {
   const { result } = renderHook(
-    () => ({ actions: useDataGridActions(), storeApi: useDataGridStoreApi(), clipboard: useDataGridClipboard() }),
+    () => ({ actions: useDataGridActions(), storeApi: useDataGridRawStore(), clipboard: useDataGridClipboard() }),
     { wrapper },
   );
   act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
@@ -594,10 +594,10 @@ describe("useDataGridClipboard.pasteFromClipboard from a surface that unmounts",
     const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: schema as never }];
     const onDataChange = vi.fn();
     let clip: ReturnType<typeof useDataGridClipboard> | null = null;
-    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    let store: ReturnType<typeof useDataGridRawStore> | null = null;
     function Menu() {
       clip = useDataGridClipboard();
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     const grid = (menu: boolean) => <DataGrid data={rows()} columns={asyncColumns} getRowId={(r: Row) => r.id} onDataChange={onDataChange} toolbar={menu ? <Menu /> : null} />;

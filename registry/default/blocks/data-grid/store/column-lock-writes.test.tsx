@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "./index";
+import { useDataGridRawStore, type DataGridStoreState } from "./index";
 
 type Row = { id: string; name: string; done: boolean; qty: number };
 const data: Row[] = [{ id: "r0", name: "a", done: false, qty: 0 }];
@@ -12,7 +12,7 @@ afterEach(cleanup);
 function mount(columns: readonly ColumnDef<Row, unknown>[], extra: Record<string, unknown> = {}) {
   let api!: StoreApi<DataGridStoreState>;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

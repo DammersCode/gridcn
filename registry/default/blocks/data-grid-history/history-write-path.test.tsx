@@ -8,7 +8,7 @@ import {
   type DataChange,
   type DataGridSyncProps,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryOptions, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
 type Row = { id: string; name: string; age: number };
@@ -39,7 +39,7 @@ function setup(historyOpts: UseDataGridHistoryOptions<Row> = {}, gridOpts: Parti
   let store: StoreApi<DataGridStoreState> | null = null;
 
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
 

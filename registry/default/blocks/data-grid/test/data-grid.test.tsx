@@ -5,7 +5,7 @@ import type { CellType, ColumnDef } from "../types";
 import { textCellType } from "../cell-types/cell-types";
 import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, useDataGridActions, useDataGridApi, useDataGridCellState, useDataGridRow, useDataGridScrollToCell, type DataGridApi } from "../data-grid";
 import { useDataGridStoreApi, GRID_ATTR, gridAttrSelector, type DataGridStoreState } from "../data-grid-sdk";
-import { useDataGridInternalActions, useDataGridStoreApi as useRawStoreApi } from "../store";
+import { useDataGridInternalActions, useDataGridRawStore as useRawStoreApi } from "../store";
 import type { StoreApi } from "zustand/vanilla";
 import "../cell-types/date-calendar";
 import { CommitProbe, useOnCommit } from "./commit-count.test-helper";

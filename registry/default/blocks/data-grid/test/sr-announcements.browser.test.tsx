@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import { defineColumns, DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { gridAttrSelector } from "../data-grid-sdk";
 import "@/app/global.css";
 
@@ -192,7 +192,7 @@ describe("screen-reader announcements (live region)", () => {
   it("a row move is announced", async () => {
     let store: StoreApi<DataGridStoreState> | undefined;
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     await render(

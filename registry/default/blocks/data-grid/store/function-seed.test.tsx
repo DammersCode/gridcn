@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { DataGridProvider, useDataGridStoreApi } from ".";
+import { DataGridProvider, useDataGridRawStore } from ".";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState } from "./types";
 import { plainSeed } from "./function-seed";
@@ -18,7 +18,7 @@ const columns = [
 function mount(props: Record<string, unknown>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (

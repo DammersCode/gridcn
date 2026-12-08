@@ -6,7 +6,7 @@
 
 import { use, useCallback, useEffect } from "react";
 import { useStore } from "zustand";
-import { useDataGridInternalActions, useDataGridStoreApi as useDataGridStoreApiRaw } from "./store";
+import { useDataGridInternalActions, useDataGridRawStore } from "./store";
 import { gridStoreWrapper, setServerReshapeHandler } from "./store/api";
 import { nextAnnouncement } from "./store/announcements";
 import type { GateTracker } from "./store/gate-signal";
@@ -142,7 +142,7 @@ export {
  * zustand's `useStore` for per-field subscriptions.
  */
 export function useDataGridStoreApi(): DataGridStoreWrapper {
-  return gridStoreWrapper(useDataGridStoreApiRaw());
+  return gridStoreWrapper(useDataGridRawStore());
 }
 
 /** The enclosing grid's read-only store view, or `null` outside a `DataGridProvider`. */
@@ -161,7 +161,7 @@ export function useDataGridFocusSearchRegistration(focus: () => void): void {
 
 /** Whether a search box registered with {@link useDataGridFocusSearchRegistration} is mounted, so the `focusSearch` action does something. */
 export function useDataGridHasSearch(): boolean {
-  return useStore(useDataGridStoreApiRaw(), (s) => s.focusSearchImpl !== null);
+  return useStore(useDataGridRawStore(), (s) => s.focusSearchImpl !== null);
 }
 
 /** Returns a stable function that sets many generated column widths in one write and returns the widths whose columns are not held; `resetOthers` drops the other generated widths. */
@@ -176,7 +176,7 @@ export function useDataGridFlaggedCommit(): (change: DataChange<unknown>, flags:
 
 /** Returns a stable function that collects the plugins' cell menu items for a cell, in plugin order; a throwing plugin adds none. */
 export function useDataGridPluginCellMenuItems(): (ctx: PluginCellMenuCtx) => PluginMenuItem[] {
-  const store = useDataGridStoreApiRaw();
+  const store = useDataGridRawStore();
   return useCallback((ctx) => pluginCellMenuItems(store.getState().plugins, ctx), [store]);
 }
 
@@ -196,7 +196,7 @@ export function useOptionalDataGridGateTracker(): GateTracker | null {
 
 /** Returns a stable function that sets the grid's live-region announcement; `partial` marks a count over loaded rows only. The detail kinds need a row label, so only the grid sends them. */
 export function useDataGridAnnounce(): (kind: Exclude<LiveAnnouncementKind, "detailOpened" | "detailClosed" | "columnMoved" | "columnResized">, count: number, partial?: boolean) => void {
-  const store = useDataGridStoreApiRaw();
+  const store = useDataGridRawStore();
   return useCallback(
     (kind, count, partial) => store.setState((s) => ({ liveAnnouncement: nextAnnouncement(s.liveAnnouncement, kind, count, partial) })),
     [store],
@@ -204,7 +204,7 @@ export function useDataGridAnnounce(): (kind: Exclude<LiveAnnouncementKind, "det
 }
 /** Whether the source can pivot: `true` on a client grid, `false` while the server layout says `pivotable: false`. */
 export function useDataGridSourcePivots(): boolean {
-  return useStore(useDataGridStoreApiRaw(), (s) => s.groupMode !== "server" || s.serverGroupLayout?.pivotable !== false);
+  return useStore(useDataGridRawStore(), (s) => s.groupMode !== "server" || s.serverGroupLayout?.pivotable !== false);
 }
 export { setCellValue } from "./columns/column-helpers";
 export { columnLabelText } from "./columns/column-format-helpers";

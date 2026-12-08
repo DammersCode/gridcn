@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import type { StoreApi } from "zustand/vanilla";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
 import { RenderBoundary } from "./render-boundary";
@@ -43,7 +43,7 @@ describe("CellBoundaryGate", () => {
     const throwing: ColumnDef<Row, unknown>[] = [columns[0]!, { ...columns[2]!, renderCell: ({ value }) => { if (value === "boom") throw new Error("bad cell"); return String(value); } }];
     let api!: StoreApi<DataGridStoreState>;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const { container } = render(
@@ -72,7 +72,7 @@ describe("CellBoundaryGate", () => {
   function mountUrl() {
     let api!: StoreApi<DataGridStoreState>;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const view = render(

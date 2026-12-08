@@ -391,6 +391,6 @@ export function createDataGridSelector<TData>() {
  * access in event handlers. Not for consumer use.
  * @internal
  */
-export function useDataGridStoreApi(): StoreApi<DataGridStoreState> {
+export function useDataGridRawStore(): StoreApi<DataGridStoreState> {
   return useDataGridStoreApiInternal();
 }

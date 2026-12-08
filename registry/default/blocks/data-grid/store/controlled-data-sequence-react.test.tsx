@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import { StrictMode, startTransition, useDeferredValue, useLayoutEffect, useState, type ReactNode } from "react";
-import { DataGridProvider, useDataGridRow, useDataGridStore, useDataGridStoreApi, useDataGridStoreProps } from "../store";
+import { DataGridProvider, useDataGridRow, useDataGridStore, useDataGridRawStore, useDataGridStoreProps } from "../store";
 import type { DataChange } from "../types";
 import type { DataGridStoreState } from "./types";
 
@@ -70,7 +70,7 @@ type Opts = {
 };
 
 function Capture({ probe, shown, renderCostMs = 0 }: { probe: Probe; shown: Rows; renderCostMs?: number | undefined }): ReactNode {
-  const store = useDataGridStoreApi() as unknown as StoreApi;
+  const store = useDataGridRawStore() as unknown as StoreApi;
   probe.store = store;
   // Runs inside a render, so a queued microtask lands at the first yield of a time-sliced render.
   activity += 1;

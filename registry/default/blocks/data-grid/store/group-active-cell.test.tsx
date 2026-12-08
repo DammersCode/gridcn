@@ -4,7 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import type { ServerGroupLayout, ServerGroupSlot } from "../group-types";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { recordKeyAt } from "./view-rows";
 import type { DataGridStoreState } from "./types";
 
@@ -22,7 +22,7 @@ const slot = (viewRow: number, keys: string[], childCount = 1): ServerGroupSlot 
 function mount(first: ServerGroupLayout, rows: Row[]) {
   let store!: StoreApi<DataGridStoreState>;
   const Probe = () => {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   };
   const tree = (groupLayout: ServerGroupLayout, data: Row[]) => (
@@ -92,7 +92,7 @@ describe("the active cell when its client group leaves the view", () => {
   function mountClient(rows: City[], extra: Record<string, unknown> = {}) {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (data: City[]) => (

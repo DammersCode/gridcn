@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGridProvider } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 
 type Row = { id: string; a: string; b: string; c: string };
 
@@ -31,7 +31,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (

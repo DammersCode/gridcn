@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { useDataGridStore, useDataGridStoreApi } from "../store";
+import { useDataGridStore, useDataGridRawStore } from "../store";
 import { getInternalActions } from "../store/internal-actions";
 import { dataIndexAt } from "../store/view-rows";
 import { batchedReports, observeSize } from "./measure-size";
@@ -17,7 +17,7 @@ const reportRowHeight = batchedReports((storeApi, reports) => getInternalActions
  * height, at least `minHeight`, and each change of it reaches the row geometry. It renders a hidden span in the row to find the row element.
  */
 export function AutoRowHeight({ row, rowId, viewRowIndex, minHeight }: { row: unknown; rowId: string; viewRowIndex: number; minHeight: number }): ReactNode {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const markerRef = useRef<HTMLSpanElement>(null);
   // read again only with a new geometry or row: a switch between "auto" and a number lays the rows out again
   const read = useRef<{ geometry: unknown; row: unknown; auto: boolean } | null>(null);

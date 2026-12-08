@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridStoreApi } from "../store";
+import { useDataGridActions, useDataGridInstanceId, useDataGridRow, useDataGridSelector, useDataGridRawStore } from "../store";
 import { GRID_ATTR } from "../data-attributes";
 import { isMacPlatform, matchKeymap } from "../keyboard";
 import { closestGridRoot } from "../interaction/closest-grid-root";
@@ -59,7 +59,7 @@ const DetailContent = memo(function DetailContent({ renderDetail, row, rowId, vi
 });
 
 /** After a focused detail row unmounted: focus moves to the cell of its row, or to the grid root when the row left the view; never while the grid unmounts or focus went elsewhere. */
-function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actions: ReturnType<typeof useDataGridActions>, rowId: string, root: HTMLElement | null): void {
+function handFocusToGrid(storeApi: ReturnType<typeof useDataGridRawStore>, actions: ReturnType<typeof useDataGridActions>, rowId: string, root: HTMLElement | null): void {
   const active = root?.ownerDocument.activeElement;
   if (!root?.isConnected || (active && active !== root.ownerDocument.body)) return;
   const s = storeApi.getState();
@@ -76,7 +76,7 @@ function handFocusToGrid(storeApi: ReturnType<typeof useDataGridStoreApi>, actio
 /** An open detail row: a sibling `role="row"` on the grid line of its data row, with one cell that spans every column. */
 export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex, rowId, gridLine, height, belowDataHeight, ariaRowIndex, level, colSpan, renderDetail, onFocusWithin, hidden }: DataGridDetailRowProps): ReactNode {
   const instanceId = useDataGridInstanceId();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const actions = useDataGridActions();
   const row = useDataGridRow(viewRowIndex);
   const dataRowIndex = useDataGridSelector((s) => dataIndexAt(s, viewRowIndex) ?? -1);

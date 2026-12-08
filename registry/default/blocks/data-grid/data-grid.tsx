@@ -8,7 +8,7 @@ import {
   useDataGridActions,
   useDataGridAllColumns,
   useDataGridRow,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridVisibleColumns,
   type ColumnDefOf,
   type DataGridActions,
@@ -317,7 +317,7 @@ export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>)
  * stable for the grid's lifetime, safe to close over.
  */
 export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): DataGridApi<TData> {
-  const api = apiHandleOf<TData>(useDataGridStoreApi());
+  const api = apiHandleOf<TData>(useDataGridRawStore());
   useImperativeHandle(ref, () => api, [api]);
   return api;
 }

@@ -20,7 +20,7 @@ import {
   useDataGridRowCount,
   useDataGridSelectionConfig,
   useDataGridStore,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridVisibleColumns,
 } from "./store";
 import { viewShapeOf } from "./store/view-shape";
@@ -375,7 +375,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
   // a boolean, not the full activeCell: a ViewCoord subscription would re-render the root on every cell move
   const hasActiveCell = useDataGridHasActiveCell();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // WAI-ARIA grid pattern: aria-multiselectable reflects whether more than one cell can be
   // selected at once — true whenever any multi-cell channel (range/row/column/multi-range) is on.
   const { enableRangeSelection, enableRowSelection, enableColumnSelection, enableMultiRange } = useDataGridSelectionConfig();

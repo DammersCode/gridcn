@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "../types";
 import { DataGrid, DataGridProvider, useDataGridActions, type CellMouseCtx, type DataGridSyncProps } from "../data-grid";
-import { useDataGridInternalActions, useDataGridSelector, useDataGridStoreApi } from "../store";
+import { useDataGridInternalActions, useDataGridSelector, useDataGridRawStore } from "../store";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -249,7 +249,7 @@ describe("onEditEnd", () => {
   it("fires cancel once when a commit discards a draft whose anchor went stale", () => {
     const onEditEnd = vi.fn();
     const onDataChange = vi.fn();
-    const { result } = renderHook(() => ({ ...useActionsAndEditing(), store: useDataGridStoreApi() }), {
+    const { result } = renderHook(() => ({ ...useActionsAndEditing(), store: useDataGridRawStore() }), {
       wrapper: makeWrapper({ onEditEnd, onDataChange }),
     });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
@@ -343,7 +343,7 @@ describe("onActiveCellChange", () => {
 
 describe("onActiveCellChange — columns, writes, and clamps", () => {
   function useActionsAndStore() {
-    return { actions: useDataGridActions(), store: useDataGridStoreApi() };
+    return { actions: useDataGridActions(), store: useDataGridRawStore() };
   }
 
   it("fires when hiding a column moves another column under the cursor", () => {

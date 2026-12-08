@@ -5,7 +5,7 @@ import { DataGridBody, DataGridHeader, DataGridRoot, type ColumnDef } from "../d
 import type { ExpandedState } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { getInternalActions } from "./internal-actions";
 import { fullViewOf } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
@@ -547,7 +547,7 @@ describe("a controlled tree", () => {
     let store!: StoreApi<DataGridStoreState>;
     const data = seed();
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (props: Controlled) => (
@@ -587,7 +587,7 @@ describe("a controlled tree", () => {
       { id: "r", parent: null, name: "R", n: 3 },
     ];
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (props: Record<string, unknown>) => (
@@ -619,7 +619,7 @@ describe("keys in a tree", () => {
     throw new Error("not mounted");
   };
   function Probe(): null {
-    const api = useDataGridStoreApi();
+    const api = useDataGridRawStore();
     state = () => api.getState();
     return null;
   }

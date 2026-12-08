@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type GridErrorEvent } from "../data-grid";
 import { emitAddonError, emitGridError } from "../data-grid-sdk";
-import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
 import { useDataGridServerAggregate, type ServerAggregateResult } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate";
@@ -28,7 +28,7 @@ afterEach(() => {
 function mountSaving(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
