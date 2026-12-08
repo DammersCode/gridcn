@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added to `data-grid-sdk`: `sourceRefusal` and `WriteRefusalReason`, the write check of the core; `usePluginOptions`, which holds the options of a hook that returns a stable plugin; `useStableByKey` and `objectIdOf`, which keep an identity across renders; and an optional `holeId` argument of `rowIdAtViewRow`, the id of an unloaded row.
 - Deprecated `useDataGridCellState` and `useDataGridCellEditingError`; each warns once in development. Each subscribes one cell to the store, so every write runs its selector once per mounted cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.
 - Deprecated `DataGridAggregateReporter` and `DataGridServerAggregateReporter`; each warns once in development. Pin `aggregateRow` or `serverAggregateRow` in a band, and read `serverAggregates` of `useDataGridPinnedRows`. To show a total outside the band, call `useDataGridAggregate` or `useDataGridServerAggregate` in a component under the provider.
 - Fixed `useDataGridKeybindings` with a changing `className`: each change made a new plugin, so the grid resolved its plugins again and mounted the dialog again. The plugin stays the same, and the open dialog takes the new class.

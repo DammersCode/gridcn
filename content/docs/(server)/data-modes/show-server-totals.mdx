@@ -114,7 +114,7 @@ To show the totals outside the band, call `useDataGridServerAggregate(options)` 
 
 ## Refresh after a save [#refresh-after-save]
 
-`serverAggregateRow`, `DataGridServerAggregateReporter`, and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
+`serverAggregateRow` and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
 
 A grid without `onSave` has no save to wait for. Call `totals.refresh()` after your own write lands. `totals` is an entry of `serverAggregates`.
 
