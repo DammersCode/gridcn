@@ -204,7 +204,7 @@ describe("useDataGridClipboard.pasteFromClipboard with an async schema", () => {
     const result = setUpGrid(wrapper);
 
     await act(() => result.current.clipboard.pasteFromClipboard());
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     await act(async () => {
       release("Z");
       await settled;
@@ -533,7 +533,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
     await act(async () => {
       const pending = result.current.clipboard.cut();
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "equals", value: "b" }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "equals", value: "b" }]));
       resolveWrite();
       await pending;
     });

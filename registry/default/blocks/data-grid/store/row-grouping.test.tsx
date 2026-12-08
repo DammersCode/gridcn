@@ -138,15 +138,15 @@ describe("a grid that groups", () => {
 
   it("orders the groups by a sort on the group column and the rows by a sort on another column", () => {
     const { actions, ids } = make({ defaultExpanded: EXPANDED });
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     expect(ids()).toEqual([SOUTH, "2", "5", NORTH, "1", "3", EMPTY, "4"]);
-    actions.setSorts([{ columnId: "qty", direction: "desc" }]);
+    actions.setSortState([{ columnId: "qty", direction: "desc" }]);
     expect(ids()).toEqual([NORTH, "3", "1", SOUTH, "5", "2", EMPTY, "4"]);
   });
 
   it("filters before grouping: an empty group disappears and counts cover the filtered rows", () => {
     const { actions, state, ids } = make();
-    actions.setFilters([{ columnId: "team", operator: "equals", value: "b" }] as never);
+    actions.setFilterState([{ columnId: "team", operator: "equals", value: "b" }] as never);
     expect(ids()).toEqual([NORTH, SOUTH]);
     expect(state().groupLayout!.rows.map((row) => [row.count, row.aggregates["qty"]])).toEqual([[1, 3], [1, 5]]);
   });
@@ -164,7 +164,7 @@ describe("a grid that groups", () => {
   it("keeps the cursor on a group row by its id through a regroup of the order", () => {
     const { actions, state } = make();
     actions.setActiveCellAt({ col: 0, row: 1 });
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     expect(rowIdAtViewRow(state(), state().activeCell!.row)).toBe(SOUTH);
     expect(state().activeCell!.row).toBe(0);
   });
@@ -178,7 +178,7 @@ describe("a grid that groups", () => {
   it("carries the row channel by group id for a group row and by record for a row", () => {
     const { actions, state } = make({ defaultExpanded: EXPANDED });
     const before = state().viewIndex;
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     const moved = remapRowChannel(CompactSelection.fromArray([0, 1]), before, state().viewIndex);
     expect(moved.toArray().map((row) => rowIdAtViewRow(state(), row))).toEqual([NORTH, "1"]);
   });

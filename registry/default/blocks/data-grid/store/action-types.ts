@@ -172,7 +172,10 @@ export type DataGridActions = {
   resetColumnLayout(): void;
   /** Steps the column to its next sort direction, or to no sort. `{ additive: true }` keeps the other sorts, as a Shift-click on the header does. */
   toggleSort(columnId: string, options?: { additive?: boolean | undefined }): void;
-  setSorts(sorts: SortSpec[]): void;
+  /** Sets the sort spec, primary sort first; unknown columns drop. Fires `onSortStateChange`; a controlled grid only emits. */
+  setSortState(sorts: readonly SortSpec[]): void;
+  /** @deprecated Use `setSortState`; this name warns once in development. */
+  setSorts(sorts: readonly SortSpec[]): void;
   /** Sets the group columns; unknown, `groupable: false`, and repeated ids drop. */
   setGroupBy(next: readonly string[]): void;
   /** Adds the column as the innermost group level, or removes it. */
@@ -196,10 +199,15 @@ export type DataGridActions = {
   expandToDepth(depth: number): GroupActionResult | { ok: false; reason: "invalid" };
   /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, and in a grid without a tree. */
   reveal(rowId: string): void;
-  setFilters(filters: FilterNode[]): void;
+  /** Sets the filter tree; unknown columns drop. Fires `onFilterStateChange`; a controlled grid only emits. */
+  setFilterState(filters: readonly FilterNode[]): void;
+  /** @deprecated Use `setFilterState`; this name warns once in development. */
+  setFilters(filters: readonly FilterNode[]): void;
   /** Sets how the top-level filters combine and emits `onFilterJoinChange`; a controlled grid only emits. */
   setFilterJoin(join: FilterJoinOperator): void;
   /** Sets quick-search text (and, when given, the search options) and recomputes `searchMatches`/`searchMatchSet`/`searchMatchesCapped` once; never touches `viewIndex`. Omitted options keep the current ones. */
+  setSearchText(text: string, options?: SearchOptions): void;
+  /** @deprecated Use `setSearchText`; this name warns once in development. */
   setSearch(text: string, options?: SearchOptions): void;
   /** Enters edit mode at the cell named by the stable {@link CellRef}, cancelling an open session first; no-op when the grid or column is readOnly, or its type is unregistered or declares `activate`. */
   startEditing(ref: CellRef, initialText?: string): void;

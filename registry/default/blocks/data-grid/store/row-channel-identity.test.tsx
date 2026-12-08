@@ -68,7 +68,7 @@ describe("row channel follows record identity", () => {
     const { store } = mount({ defaultData: rows(), onDataChange });
     check(store(), ["a", "c"]);
 
-    act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
     expect(checkedIds(store())).toEqual(["c", "a"]);
     act(() => store().getState().actions.deleteRowsAt(viewIndexes(getSelectedViewRows(store().getState().selection))));
@@ -93,7 +93,7 @@ describe("row channel follows record identity", () => {
     const { store } = mount({ defaultData: rows() });
     check(store(), ["a", "d"]);
 
-    act(() => store().getState().actions.setSorts([{ columnId: "age", direction: "desc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "age", direction: "desc" }]));
 
     expect(getSelectedRowIds(store().getState()).sort()).toEqual(["a", "d"]);
   });
@@ -102,17 +102,17 @@ describe("row channel follows record identity", () => {
     const { store } = mount({ defaultData: rows() });
     check(store(), ["c", "e"]);
 
-    act(() => store().getState().actions.setFilters([{ columnId: "age", operator: "gt", value: "25" }]));
+    act(() => store().getState().actions.setFilterState([{ columnId: "age", operator: "gt", value: "25" }]));
     expect(checkedIds(store())).toEqual(["c"]);
 
-    act(() => store().getState().actions.setFilters([]));
+    act(() => store().getState().actions.setFilterState([]));
     expect(checkedIds(store())).toEqual(["c"]);
   });
 
   it("moving filters into an or group keeps the checked records", () => {
     const { store } = mount({ defaultData: rows() });
     act(() =>
-      store().getState().actions.setFilters([
+      store().getState().actions.setFilterState([
         { columnId: "age", operator: "gt", value: "25" },
         { columnId: "name", operator: "contains", value: "a" },
       ]),
@@ -121,7 +121,7 @@ describe("row channel follows record identity", () => {
     check(store(), ["d"]);
 
     act(() =>
-      store().getState().actions.setFilters([
+      store().getState().actions.setFilterState([
         { join: "or", filters: [{ columnId: "age", operator: "gt", value: "25" }, { columnId: "name", operator: "contains", value: "a" }] },
       ]),
     );
@@ -147,7 +147,7 @@ describe("row channel follows record identity", () => {
 
   it("an immediate updateCells reorder keeps the checked records", () => {
     const { store } = mount({ defaultData: rows() });
-    act(() => store().getState().actions.setSorts([{ columnId: "age", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "age", direction: "asc" }]));
     check(store(), ["e"]);
 
     act(() => store().getState().actions.updateCells([{ rowId: "e", columnId: "age", value: 99 }], { source: "stream", reorder: "immediate" }));
@@ -158,7 +158,7 @@ describe("row channel follows record identity", () => {
 
   it("a reconciled deferred updateCells keeps the checked records", () => {
     const { store } = mount({ defaultData: rows() });
-    act(() => store().getState().actions.setSorts([{ columnId: "age", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "age", direction: "asc" }]));
     check(store(), ["e"]);
 
     act(() => store().getState().actions.updateCells([{ rowId: "e", columnId: "age", value: 99 }], { source: "stream" }));
@@ -191,7 +191,7 @@ describe("row channel remap cost", () => {
     const selection = api!.getState().selection;
     getRowId.mockClear();
 
-    act(() => api!.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => api!.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     view.rerender(
       <DataGridProvider data={data.slice().reverse()} columns={columns} getRowId={getRowId}>
         <Probe />
@@ -247,7 +247,7 @@ describe("the cursor range across a view rebuild", () => {
     act(() => store().getState().actions.selectCellAt({ row: 0, col: 0 }));
     check(store(), ["c", "d"]);
 
-    act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     deleteViaShortcut(store());
 
     const [, change] = onDataChange.mock.calls[0]!;
@@ -259,7 +259,7 @@ describe("the cursor range across a view rebuild", () => {
     act(() => store().getState().actions.selectCellAt({ row: 0, col: 0 }));
     const current = store().getState().selection.current;
 
-    act(() => store().getState().actions.setFilters([{ columnId: "age", operator: "gt", value: "25" }]));
+    act(() => store().getState().actions.setFilterState([{ columnId: "age", operator: "gt", value: "25" }]));
 
     expect(store().getState().selection.current).toBe(current);
   });
@@ -268,7 +268,7 @@ describe("the cursor range across a view rebuild", () => {
 describe("row ops under a sort keep the checked records", () => {
   it("insertRows keeps the row channel on its records", () => {
     const { store } = mount({ defaultData: rows(), createRow: () => ({ id: "new", name: "Aaron", age: 1 }) });
-    act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     check(store(), ["c", "d"]);
 
     act(() => store().getState().actions.insertRows(0, 1, "above"));
@@ -278,7 +278,7 @@ describe("row ops under a sort keep the checked records", () => {
 
   it("duplicateRows keeps the row channel on its records", () => {
     const { store } = mount({ defaultData: rows(), duplicateRow: (row) => ({ ...row, id: `${row.id}2` }) });
-    act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     check(store(), ["c", "d"]);
 
     act(() => store().getState().actions.duplicateRowsAt(viewIndexes([0])));

@@ -117,7 +117,7 @@ describe("isExpandedByDefault", () => {
     sync({ isExpandedByDefault: next });
     expect(state().viewIndex).toBe(view);
     expect(next).not.toHaveBeenCalled();
-    actions.setSorts([{ columnId: "name", direction: "desc" }]);
+    actions.setSortState([{ columnId: "name", direction: "desc" }]);
     expect(next).toHaveBeenCalled();
   });
 
@@ -135,7 +135,7 @@ describe("isExpandedByDefault", () => {
     const view = render(tree(startsWithA));
     const latest = vi.fn(() => false);
     view.rerender(tree(latest));
-    act(() => api!.getState().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => api!.getState().actions.setSortState([{ columnId: "name", direction: "desc" }]));
     expect(latest).toHaveBeenCalled();
     view.unmount();
   });

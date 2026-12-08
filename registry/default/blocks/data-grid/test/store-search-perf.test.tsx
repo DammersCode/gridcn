@@ -12,7 +12,7 @@ import {
 } from "../store";
 
 /**
- * Search-performance acceptance tests: `setSearch` computes `findSearchMatches` exactly once,
+ * Search-performance acceptance tests: `setSearchText` computes `findSearchMatches` exactly once,
  * stepping through matches never calls it again, `viewIndex` identity is untouched by search,
  * and the 1000-match cap is honored with an early exit.
  */
@@ -43,12 +43,12 @@ afterEach(() => {
 });
 
 describe("search performance", () => {
-  it("setSearch calls findSearchMatches exactly once", () => {
+  it("setSearchText calls findSearchMatches exactly once", () => {
     const spy = vi.spyOn(sortFilterModule, "findSearchMatches");
     const wrapper = makeWrapper(manyRows(50));
     const { result } = renderHook(() => useDataGridActions(), { wrapper });
 
-    act(() => result.current.setSearch("needle"));
+    act(() => result.current.setSearchText("needle"));
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -60,7 +60,7 @@ describe("search performance", () => {
       { wrapper },
     );
 
-    act(() => result.current.actions.setSearch("needle"));
+    act(() => result.current.actions.setSearchText("needle"));
     const spy = vi.spyOn(sortFilterModule, "findSearchMatches");
 
     // "stepping" here is the store-level equivalent: reading the precomputed matches slice and
@@ -71,7 +71,7 @@ describe("search performance", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("setSearch never changes viewIndex identity (search no longer filters rows)", () => {
+  it("setSearchText never changes viewIndex identity (search no longer filters rows)", () => {
     const wrapper = makeWrapper(manyRows(50));
     const { result, rerender } = renderHook(
       () => ({ actions: useDataGridActions(), viewIndex: useDataGridViewIndex() }),
@@ -79,7 +79,7 @@ describe("search performance", () => {
     );
     const before = result.current.viewIndex;
 
-    act(() => result.current.actions.setSearch("needle"));
+    act(() => result.current.actions.setSearchText("needle"));
     rerender();
 
     expect(result.current.viewIndex).toBe(before);
@@ -94,7 +94,7 @@ describe("search performance", () => {
       { wrapper },
     );
 
-    act(() => result.current.actions.setSearch("needle"));
+    act(() => result.current.actions.setSearchText("needle"));
 
     expect(result.current.matches.length).toBe(1000);
     expect(result.current.capped).toBe(true);
@@ -110,7 +110,7 @@ describe("search performance", () => {
       { wrapper },
     );
 
-    act(() => result.current.actions.setSearch("needle"));
+    act(() => result.current.actions.setSearchText("needle"));
 
     expect(result.current.matches.length).toBe(1000);
     expect(result.current.capped).toBe(false);
@@ -123,7 +123,7 @@ describe("search performance", () => {
       { wrapper },
     );
 
-    act(() => result.current.actions.setSearch("needle"));
+    act(() => result.current.actions.setSearchText("needle"));
 
     expect(result.current.matches.length).toBe(10);
     expect(result.current.capped).toBe(false);

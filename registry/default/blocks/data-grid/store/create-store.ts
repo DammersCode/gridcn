@@ -195,7 +195,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
       ...createColumnWidthActions(kit),
       ...createColumnLayoutActions(kit),
       ...createSpecActions(kit),
-      ...lazySearchActions(searches),
+      ...lazySearchActions(searches, scope.warnStoreOnce),
       ...createEditActions(kit),
       // The edit commits, the bulk writers, and the row operations.
       ...lazyWrites.actions,

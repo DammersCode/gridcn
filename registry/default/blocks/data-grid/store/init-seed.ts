@@ -57,9 +57,9 @@ type SpecEnv = { memory: SyncMemory; warnStoreOnce: WarnOnce; drops: Drops };
 
 /** Warns after mount when `totalRowCount` makes sort and filter server-side and nothing handles them; true when it warns. */
 function warnUnhandledSpecAtMount(init: InternalSyncProps): boolean {
-  const unhandled = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortChange === undefined && init.onFilterChange === undefined && init.sortState === undefined && init.filterState === undefined;
+  const unhandled = init.totalRowCount !== undefined && init.sortMode === undefined && init.filterMode === undefined && init.onSortStateChange === undefined && init.onFilterStateChange === undefined && init.sortState === undefined && init.filterState === undefined;
   if (process.env.NODE_ENV !== "production" && unhandled) {
-    queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortChange or onFilterChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
+    queueMicrotask(() => warnDev('totalRowCount makes sorting and filtering server-side by default, and nothing here handles onSortStateChange or onFilterStateChange, so the grid will not reorder or narrow its rows. Fetch rows for the spec, or set sortMode="client" and filterMode="client" to work on the loaded rows'));
   }
   return unhandled;
 }

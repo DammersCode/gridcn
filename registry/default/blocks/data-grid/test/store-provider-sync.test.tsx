@@ -159,7 +159,7 @@ describe("_syncProps recompute", () => {
 });
 
 describe("viewIndex reference reuse", () => {
-  it("re-applying an identical sort (setSorts with a new but content-equal spec) keeps the viewIndex reference", () => {
+  it("re-applying an identical sort (setSortState with a new but content-equal spec) keeps the viewIndex reference", () => {
     const wrapper = makeWrapper();
     const { result, rerender } = renderHook(
       () => ({ actions: useDataGridInternalActions(), viewIndex: useDataGridViewIndex() }),
@@ -167,7 +167,7 @@ describe("viewIndex reference reuse", () => {
     );
 
     act(() => {
-      result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]);
+      result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]);
     });
     rerender();
     const afterFirstSort = result.current.viewIndex;
@@ -175,7 +175,7 @@ describe("viewIndex reference reuse", () => {
 
     // A fresh array with the same spec content re-derives the identical index order.
     act(() => {
-      result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]);
+      result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]);
     });
     rerender();
 
@@ -318,7 +318,7 @@ describe("atomic hook re-render counts", () => {
       );
 
       act(() => {
-        result.current.actions.setFilters([{ filterId: "f1", columnId: "name", operator: "equals", value: "Alice" }]);
+        result.current.actions.setFilterState([{ filterId: "f1", columnId: "name", operator: "equals", value: "Alice" }]);
       });
       expect(result.current.map.size).toBe(1);
       expect(result.current.map.get("2")).toBe(0);
@@ -714,7 +714,7 @@ describe("hidden columns", () => {
 
     act(() => {
       // "40" only matches the hidden "age" column's value; visible "name" column never contains it.
-      result.current.actions.setSearch("40");
+      result.current.actions.setSearchText("40");
     });
 
     expect(result.current.matches).toEqual([]);
@@ -722,7 +722,7 @@ describe("hidden columns", () => {
 });
 
 describe("searchMode highlight never filters viewIndex", () => {
-  it("setSearch leaves viewIndex unchanged (highlight + navigate only)", () => {
+  it("setSearchText leaves viewIndex unchanged (highlight + navigate only)", () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
         {children}
@@ -739,7 +739,7 @@ describe("searchMode highlight never filters viewIndex", () => {
     const viewIndexBeforeSearch = result.current.viewIndex;
 
     act(() => {
-      result.current.actions.setSearch("Bob");
+      result.current.actions.setSearchText("Bob");
     });
     rerender();
 
@@ -768,7 +768,7 @@ describe("searchMode highlight never filters viewIndex", () => {
         <div>
           <div data-testid="vi">{viewIndex.join(",")}</div>
           <div data-testid="matches">{matches.map((m) => `${m.row}:${m.columnId}`).join(",")}</div>
-          <button onClick={() => actions.setSearch("40")}>search-40</button>
+          <button onClick={() => actions.setSearchText("40")}>search-40</button>
           <button onClick={() => actions.setColumnHidden("age", true)}>hide-age</button>
         </div>
       );

@@ -172,7 +172,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]));
     expect(result.current.editing).toBeNull();
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
@@ -181,7 +181,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.setSorts([{ columnId: "qty", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "qty", direction: "desc" }]));
     expect(result.current.editing).toMatchObject({ rowId: "1", coord: { col: 0, row: 2 } });
     expect(onEditEnd).not.toHaveBeenCalled();
   });
@@ -308,7 +308,7 @@ describe("onActiveCellChange", () => {
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(1);
     act(() => {
-      result.current.setSorts([{ columnId: "qty", direction: "desc" }]);
+      result.current.setSortState([{ columnId: "qty", direction: "desc" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 2, viewColumnIndex: 0 });
@@ -321,7 +321,7 @@ describe("onActiveCellChange", () => {
       result.current.selectCellAt({ col: 0, row: 2 });
     });
     act(() => {
-      result.current.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]);
+      result.current.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "3", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0 });
@@ -334,7 +334,7 @@ describe("onActiveCellChange", () => {
       result.current.selectCellAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]);
+      result.current.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith(null);
@@ -382,7 +382,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
     const { result } = renderHook(() => useDataGridActions(), { wrapper: makeWrapper({ onActiveCellChange }) });
     act(() => result.current.selectCellAt({ col: 0, row: 0 }));
     act(() => result.current.setColumnHidden("qty", true));
-    act(() => result.current.setSorts([{ columnId: "qty", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "qty", direction: "asc" }]));
     expect(onActiveCellChange).toHaveBeenCalledTimes(1);
   });
 
@@ -460,7 +460,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
   it("clears the selection's current range when a filter empties the view", () => {
     const { result } = renderHook(() => useActionsAndStore(), { wrapper: makeWrapper() });
     act(() => result.current.actions.selectCellAt({ col: 0, row: 1 }));
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]));
     const s = result.current.store.getState();
     expect(s.activeCell).toBeNull();
     expect(s.selection.current).toBeNull();
@@ -479,7 +479,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
   it("clamps the cursor when an immediate updateCells drops its row out of a filtered view", () => {
     const onActiveCellChange = vi.fn();
     const { result } = renderHook(() => useActionsAndStore(), { wrapper: makeWrapper({ onActiveCellChange }) });
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "qty", operator: "gt", value: "0" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "qty", operator: "gt", value: "0" }]));
     act(() => result.current.actions.selectCellAt({ col: 0, row: 1 }));
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "3", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
     act(() => {

@@ -64,10 +64,10 @@ describe("a search that extends the last one", () => {
       const spec = rand();
       // Changes between two searches that a narrowing must not carry over.
       if (spec < 0.05) actions.setColumnHidden("city", rand() < 0.5);
-      else if (spec < 0.1) actions.setFilters(rand() < 0.5 ? [] : [{ columnId: "qty", operator: "gt", value: "40" }]);
-      else if (spec < 0.15) actions.setSorts(rand() < 0.5 ? [] : [{ columnId: "city", direction: "asc" }]);
+      else if (spec < 0.1) actions.setFilterState(rand() < 0.5 ? [] : [{ columnId: "qty", operator: "gt", value: "40" }]);
+      else if (spec < 0.15) actions.setSortState(rand() < 0.5 ? [] : [{ columnId: "city", direction: "asc" }]);
       else if (spec < 0.2 && viewIndex[0] !== undefined) void actions.updateCells([{ rowId: `r${viewIndex[0]}`, columnId: "name", value: NAMES[step % NAMES.length]! }], { source: "edit" });
-      actions.setSearch(text, { matchCase });
+      actions.setSearchText(text, { matchCase });
       const s = store.getState();
       // A deferred edit keeps its row in place until the next rebuild, by design.
       if (s.viewStale) continue;
@@ -79,10 +79,10 @@ describe("a search that extends the last one", () => {
   it("gives the view a full rebuild gives after an edit that leaves the view stale", () => {
     const store = mount(rowsOf(50));
     const { actions } = store.getState();
-    actions.setSearch("bo");
+    actions.setSearchText("bo");
     const first = store.getState().viewIndex[0]!;
     void actions.updateCells([{ rowId: `r${first}`, columnId: "name", value: "Bolder" }], { source: "edit" });
-    actions.setSearch("bol");
+    actions.setSearchText("bol");
     const s = store.getState();
     expect(s.viewIndex).toEqual(viewIndexOf(s));
   });
@@ -94,9 +94,9 @@ describe("a search that extends the last one", () => {
     let rebuildMs = Number.POSITIVE_INFINITY;
     for (let round = 0; round < 12; round++) {
       // "qu" keeps a sixth of the rows; "qui" tests that sixth again.
-      actions.setSearch("qu");
+      actions.setSearchText("qu");
       let start = performance.now();
-      actions.setSearch("qui");
+      actions.setSearchText("qui");
       if (round >= 2) narrowMs = Math.min(narrowMs, performance.now() - start);
       start = performance.now();
       viewIndexOf(store.getState());

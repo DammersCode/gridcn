@@ -218,7 +218,7 @@ describe("processPaste async", () => {
     const sorted = deferred<string[][]>();
     const m2 = mount({ processPaste: () => sorted.promise });
     m2.paste("raw");
-    m2.store.getState().actions.setSorts([{ columnId: "name", direction: "desc" }] as never);
+    m2.store.getState().actions.setSortState([{ columnId: "name", direction: "desc" }] as never);
     sorted.resolve([["late"]]);
     await settle();
     expect(m2.names()).toEqual(["A", "B", "C"]);

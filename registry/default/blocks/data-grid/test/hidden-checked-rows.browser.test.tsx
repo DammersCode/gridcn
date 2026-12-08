@@ -47,7 +47,7 @@ function Harness(props: {
         rowMarkers="checkbox"
         checkedRowsLifetime="across-filters"
         filterState={filters}
-        onFilterChange={setFilters}
+        onFilterStateChange={setFilters}
         onDataChange={props.onDataChange}
         onBeforeDeleteRows={props.onBeforeDeleteRows}
       >

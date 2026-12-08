@@ -44,10 +44,10 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
       }),
     setAll: (checked: boolean) => act(() => state().actions.setAllRowsChecked(checked)),
     selectRowAt: (index: number, opts?: { additive?: boolean }) => act(() => state().actions.selectRowAt(index, opts)),
-    filters: (filters: unknown) => act(() => state().actions.setFilters(filters as never)),
-    sorts: (sorts: unknown) => act(() => state().actions.setSorts(sorts as never)),
-    joinIntoOrGroup: () => act(() => state().actions.setFilters([{ join: "or", filters: state().filterState }])),
-    search: (text: string) => act(() => state().actions.setSearch(text)),
+    filters: (filters: unknown) => act(() => state().actions.setFilterState(filters as never)),
+    sorts: (sorts: unknown) => act(() => state().actions.setSortState(sorts as never)),
+    joinIntoOrGroup: () => act(() => state().actions.setFilterState([{ join: "or", filters: state().filterState }])),
+    search: (text: string) => act(() => state().actions.setSearchText(text)),
     clear: () => act(() => state().actions.clearSelection()),
     selection: (rowIds: string[]) =>
       act(() => state().actions.setSelection({ anchor: null, range: null, rangeStack: [], rowIds, columnIds: [] })),
@@ -310,7 +310,7 @@ describe("liveAnnouncement (Escape, hidden rows, quiet results)", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Applier() {
       api = useDataGridStoreApi();
-      useEffect(() => api!.getState().actions.setFilters(onlyD), []);
+      useEffect(() => api!.getState().actions.setFilterState(onlyD), []);
       return null;
     }
     render(

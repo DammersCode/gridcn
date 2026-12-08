@@ -125,31 +125,31 @@ describe("a tree grid", () => {
 
   it("keeps the ancestors of a filter match and opens them without changing expanded", () => {
     const { state, actions, ids } = make();
-    act(() => actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    act(() => actions.setFilterState([{ columnId: "name", operator: "equals", value: "Axe" }]));
     expect(ids()).toEqual(["a", "a1", "a1x"]);
     expect(state().expanded).toEqual(COLLAPSED);
     expect(leafCountOf(state())).toBe(3);
-    act(() => actions.setFilters([]));
+    act(() => actions.setFilterState([]));
     expect(ids()).toEqual(["a", "b", "c"]);
   });
 
   it("sorts each sibling list and keeps the hierarchy", () => {
     const { actions, ids } = make({ defaultExpanded: EXPANDED });
-    act(() => actions.setSorts([{ columnId: "n", direction: "asc" }]));
+    act(() => actions.setSortState([{ columnId: "n", direction: "asc" }]));
     expect(ids()).toEqual(["b", "b1", "c", "a", "a2", "a1", "a1x"]);
   });
 
   it('keeps the data order of siblings under sortMode="server"', () => {
     const { actions, ids } = make({ defaultExpanded: EXPANDED, sortMode: "server" });
-    act(() => actions.setSorts([{ columnId: "n", direction: "asc" }]));
+    act(() => actions.setSortState([{ columnId: "n", direction: "asc" }]));
     expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
   });
 
   it('keeps every row under filterMode="server" and opens the parents while a filter is set', () => {
     const { actions, ids } = make({ filterMode: "server" });
-    act(() => actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    act(() => actions.setFilterState([{ columnId: "name", operator: "equals", value: "Axe" }]));
     expect(ids()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
-    act(() => actions.setFilters([]));
+    act(() => actions.setFilterState([]));
     expect(ids()).toEqual(["a", "b", "c"]);
   });
 
@@ -221,8 +221,8 @@ describe("a tree grid", () => {
   it("drops checks a filter hides without across-filters, and a cell click drops them under until-click", () => {
     const filtered = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "until-cleared" });
     act(() => filtered.actions.setRowChecked("b1", true));
-    act(() => filtered.actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
-    act(() => filtered.actions.setFilters([]));
+    act(() => filtered.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    act(() => filtered.actions.setFilterState([]));
     expect(readSelectedRows(filtered.state()).count).toBe(0);
     const clicked = make({ checkedRowsLifetime: "until-click" });
     act(() => clicked.actions.setAllRowsChecked(true));
@@ -291,7 +291,7 @@ describe("a tree grid", () => {
 describe("quick search in a tree", () => {
   it("finds and counts the hits under closed parents, keys every hit by row id, and highlights only the rows in view", () => {
     const { state, actions } = make({ searchMode: "highlight" });
-    act(() => actions.setSearch("e"));
+    act(() => actions.setSearchText("e"));
     expect(state().searchMatches).toEqual([
       { row: -1, columnId: "name", rowId: "a1" },
       { row: -1, columnId: "name", rowId: "a1x" },
@@ -305,7 +305,7 @@ describe("quick search in a tree", () => {
   it("keeps the index of each hit when reveal opens its parents", () => {
     const onExpandedChange = vi.fn();
     const { state, actions } = make({ onExpandedChange, searchMode: "highlight" });
-    act(() => actions.setSearch("e"));
+    act(() => actions.setSearchText("e"));
     act(() => actions.reveal(state().searchMatches[1]!.rowId!));
     expect(onExpandedChange).toHaveBeenCalledTimes(1);
     expect(state().searchMatches).toEqual([
@@ -319,8 +319,8 @@ describe("quick search in a tree", () => {
 
   it("finds every hit in view under a filter, which holds the kept parents open", () => {
     const { state, actions } = make({ searchMode: "highlight" });
-    act(() => actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
-    act(() => actions.setSearch("e"));
+    act(() => actions.setFilterState([{ columnId: "name", operator: "contains", value: "a" }]));
+    act(() => actions.setSearchText("e"));
     expect(state().searchMatches).toEqual([
       { row: 1, columnId: "name", rowId: "a1" },
       { row: 2, columnId: "name", rowId: "a1x" },
@@ -330,7 +330,7 @@ describe("quick search in a tree", () => {
 
   it("keeps full-view rows on a paged tree and highlights only the rows of the page", () => {
     const { state, actions } = make({ defaultPageSize: 1, searchMode: "highlight" });
-    act(() => actions.setSearch("e"));
+    act(() => actions.setSearchText("e"));
     expect(state().searchMatches.map((m) => [m.row, m.rowId])).toEqual([[-1, "a1"], [-1, "a1x"], [1, "b"], [2, "c"]]);
     expect(state().searchMatchSet.size).toBe(0);
     act(() => actions.setPage(2));
@@ -483,7 +483,7 @@ describe("a duplicate row id in a tree", () => {
     const store = createDataGridStore({ defaultData: data, columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId, defaultExpanded: EXPANDED } as unknown as InternalSyncProps);
     const s = store.getState();
     expect(s.viewIndex.map((_, row) => `${(s.data[s.viewIndex[row]!] as Row).name}:${viewPositionAt(s, row)?.level}`)).toEqual(["First:1", "Child:2", "Second:1"]);
-    act(() => store.getState().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => store.getState().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     const duplicate = warn.mock.calls.filter(([message]) => String(message).includes("getRowId returned one id for more than one row of the tree"));
     expect(duplicate).toHaveLength(1);
     expect(String(duplicate[0]![0])).toContain("so the children of that id show under the first of those rows. Return a unique id for every row.");
@@ -520,7 +520,7 @@ describe("an id swap of a tree parent", () => {
     act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
     expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
     expect(shape()).toEqual(fresh());
-    act(() => state().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => state().actions.setSortState([{ columnId: "name", direction: "desc" }]));
     expect(shape()).toEqual(["q:1", "px:1", "c:2"]);
   });
 
@@ -679,7 +679,7 @@ describe("keys in a tree", () => {
   it("moves to the parent under a filter instead of closing a parent the filter holds open", () => {
     const onExpandedChange = vi.fn();
     const grid = mount({ onExpandedChange });
-    act(() => state().actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]));
+    act(() => state().actions.setFilterState([{ columnId: "name", operator: "equals", value: "Axe" }]));
     expect(ids()).toEqual(["a", "a1", "a1x"]);
     act(() => state().actions.selectCellAt({ col: 0, row: 1 }));
     press(grid, "ArrowLeft");

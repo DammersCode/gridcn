@@ -89,7 +89,7 @@ describe("DataGridHeader composition props", () => {
   });
 
   it("ignores sort and select gestures that start on interactive content in renderHeaderCell", () => {
-    const onSortChange = vi.fn();
+    const onSortStateChange = vi.fn();
     const onSelectionChange = vi.fn();
     const renderHeaderCell: HeaderCellRenderer = (ctx, Default) => (
       <>
@@ -108,7 +108,7 @@ describe("DataGridHeader composition props", () => {
           columns={columns}
           getRowId={(r) => r.id}
           headerClickBehavior={behavior}
-          onSortChange={onSortChange}
+          onSortStateChange={onSortStateChange}
           onSelectionChange={onSelectionChange}
         >
           <DataGridRoot className="h-[400px]">
@@ -124,7 +124,7 @@ describe("DataGridHeader composition props", () => {
       fireEvent.pointerDown(screen.getByTestId(id));
       fireEvent.click(screen.getByTestId(id));
     }
-    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onSortStateChange).not.toHaveBeenCalled();
 
     rerender(<Harness behavior="select" />);
     for (const id of controls) fireEvent.pointerDown(screen.getByTestId(id));

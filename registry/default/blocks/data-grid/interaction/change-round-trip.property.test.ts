@@ -96,7 +96,7 @@ function run(store: Store, step: Step): void {
       if (shown > 0) actions.moveRowsBy(unique(step.picks.map((p) => p % shown)), step.delta);
       return;
     case "sort":
-      actions.setSorts(step.columnId ? [{ columnId: step.columnId, direction: "asc" }] : []);
+      actions.setSortState(step.columnId ? [{ columnId: step.columnId, direction: "asc" }] : []);
   }
 }
 

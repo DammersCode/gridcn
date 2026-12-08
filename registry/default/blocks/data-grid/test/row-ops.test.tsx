@@ -92,7 +92,7 @@ describe("insertRow", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     // sort by name ascending: view order becomes Alice(2), Bob(3), Charlie(1).
-    act(() => result.current.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.insertRow(0, "above"));
 
     const [next] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -300,7 +300,7 @@ describe("deleteRowsAt", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     // sort by name ascending: view order becomes Alice(2), Bob(3), Charlie(1); view row 0 is data row 1 (Alice).
-    act(() => result.current.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.deleteRowsAt(viewIndexes([0])));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -411,7 +411,7 @@ describe("duplicateRows", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     // sort by name ascending: view row 0 is data row 1 (Alice, id "2").
-    act(() => result.current.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.duplicateRowsAt(viewIndexes([0])));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -578,7 +578,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.reorderRows(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
@@ -592,7 +592,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.setFilters([{ columnId: "name", operator: "contains", value: "li" }]));
+    act(() => result.current.setFilterState([{ columnId: "name", operator: "contains", value: "li" }]));
     act(() => result.current.reorderRows(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
@@ -724,7 +724,7 @@ describe("row ops rebuild the view index", () => {
     );
 
     // name ascending: view is Alice(1), Bob(2), Charlie(0); active cell on Bob at view row 1.
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.actions.selectCellAt({ col: 0, row: 1 }));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
 
@@ -746,7 +746,7 @@ describe("row ops rebuild the view index", () => {
 
     // name ascending: view is Alice(1), Bob(2), Charlie(0); inserting above view row 0 lands the
     // new row ("New") at data index 1.
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.actions.insertRows(0, 1, "above"));
 
     // Alice(2), Bob(3), Charlie(0), New(1)
@@ -760,7 +760,7 @@ describe("row ops rebuild the view index", () => {
     });
 
     // name ascending: view row 0 is Alice (data index 1); deleting it leaves Bob(1), Charlie(0).
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.actions.deleteRowsAt(viewIndexes([0])));
 
     expect(result.current.viewIndex).toEqual([1, 0]);
@@ -773,7 +773,7 @@ describe("row ops rebuild the view index", () => {
     });
 
     // name ascending: duplicating view row 0 (Alice, data 1) inserts the copy at data index 2.
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() => result.current.actions.duplicateRowsAt(viewIndexes([0])));
 
     // Alice(1), Alice-copy(2), Bob(3), Charlie(0)

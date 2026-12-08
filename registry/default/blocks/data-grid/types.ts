@@ -447,7 +447,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   flex?: number | undefined;
   /** Initial pin side, applied when the column id first appears; `"start"` and `"end"` follow the inline axis, so both flip in a right-to-left page; change it at runtime through `setColumnPin` or the context menu. Pinned columns only reorder within their own pin zone. */
   pin?: ColumnPin | undefined;
-  /** Removes the column from click-to-sort (header clicks no longer sort it); programmatic `setSorts`/`toggleSort` still apply, and the header shows their arrow and `aria-sort`. Default true. */
+  /** Removes the column from click-to-sort (header clicks no longer sort it); programmatic `setSortState`/`toggleSort` still apply, and the header shows their arrow and `aria-sort`. Default true. */
   sortable?: boolean | undefined;
   /** Draws the built-in sort arrow in the header, for string and node headers alike. Set `false` when a node header draws its own arrow, such as `DataGridSortIndicator`. Default true. */
   sortIndicator?: boolean | undefined;

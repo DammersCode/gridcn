@@ -14,6 +14,8 @@ import { createDataGridStore } from "./create-store";
 import { watchClientViewOverHoles } from "./hole-view-guard";
 import { useStableLabels } from "./stable-labels";
 import { applyServerWiring } from "./server-wiring";
+import { withRenamedHandlers } from "./renamed-names";
+import { createWarnOnce } from "../is-dev";
 import { toInternalSyncProps } from "./types";
 import { withDefaultColumn } from "./default-column";
 import { useCheckedRowIds } from "./checked-row-ids";
@@ -150,6 +152,8 @@ const CONFIG_KEYS = [
   "createRow",
   "duplicateRow",
   "commands",
+  "onSortStateChange",
+  "onFilterStateChange",
   "onSortChange",
   "onFilterChange",
   "onFilterJoinChange",
@@ -214,7 +218,9 @@ function useGridStoreCore<TData>(
 ): { store: StoreApi<DataGridStoreState>; actions: DataGridActions } {
   const stableLabels = useStableLabels(props.labels);
   // defaultColumn folds into columns here, so an inline object with equal fields changes nothing.
-  const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }));
+  const [warnRenamedOnce] = useState(createWarnOnce);
+  // After the wiring: a hook's handler joins once, and an old-name prop after the spread joins it.
+  const internalInit = toInternalSyncProps(withRenamedHandlers(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }), warnRenamedOnce));
   // Lazy: a shell with an external store must not build the initial view over the full dataset.
   // StrictMode runs a useState initializer twice, so it only makes the thunk; one store, one view build.
   const [ownedStore] = useState(() => once(() => createDataGridStore(internalInit)));

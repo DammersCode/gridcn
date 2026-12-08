@@ -154,7 +154,7 @@ describe("export and print", () => {
 describe("find and replace", () => {
   it("finds pivot cells by their shown text, and replace plans no write", () => {
     const { state } = make(twoRows());
-    state().actions.setSearch("1,234.57");
+    state().actions.setSearchText("1,234.57");
     expect(state().searchMatches).toEqual([{ row: 0, columnId: state().visibleColumns[1]!.id }]);
     const plan = planReplace(state(), "3", "9");
     expect(plan.patches).toEqual([]);
@@ -162,7 +162,7 @@ describe("find and replace", () => {
 
   it("finds pivot cells in the grid locale", () => {
     const { state } = make(twoRows(), { locale: "de-DE" });
-    state().actions.setSearch("1.234,57");
+    state().actions.setSearchText("1.234,57");
     expect(state().searchMatches).toEqual([{ row: 0, columnId: state().visibleColumns[1]!.id }]);
   });
 

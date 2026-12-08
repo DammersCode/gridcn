@@ -483,7 +483,7 @@ describe("editing anchored to its row across view rebuilds", () => {
     });
     rerender();
     act(() => {
-      result.current.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }]);
+      result.current.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Alice" }]);
     });
     rerender();
 
@@ -505,7 +505,7 @@ describe("editing anchored to its row across view rebuilds", () => {
 
     // Keep only Alice: the edited row (Charlie) leaves the view.
     act(() => {
-      result.current.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }]);
+      result.current.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Alice" }]);
     });
     rerender();
     expect(result.current.editing).toBeNull();
@@ -524,7 +524,7 @@ describe("editing anchored to its row across view rebuilds", () => {
       result.current.actions.startEditingAt({ col: 1, row: 0 });
     });
     act(() => {
-      result.current.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }]);
+      result.current.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Alice" }]);
     });
     rerender();
     expect(result.current.editing).toBeNull();

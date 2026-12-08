@@ -49,7 +49,7 @@ const decimals: Row[] = [
 describe("cell-type compare wired into sorting (#85)", () => {
   it("sorts a number column by true numeric order, not by collated digit runs", () => {
     const { result } = harness(decimals);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => decimals[row]!.price)).toEqual([1.25, 1.5, 1.9, 2, 10.1]);
   });
 
@@ -61,7 +61,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "d", price: 0, when: null, untyped: 0 },
     ];
     const { result } = harness(negatives);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => negatives[row]!.price)).toEqual([-10, -5, 0, 3]);
   });
 
@@ -72,9 +72,9 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 1, when: null, untyped: 0 },
     ];
     const { result } = harness(withNulls);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => withNulls[row]!.price)).toEqual([1, 2, null]);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "desc" }]));
     expect(result.current.viewIndex.map((row) => withNulls[row]!.price)).toEqual([2, 1, null]);
   });
 
@@ -85,7 +85,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 0, when: "2026-01-02", untyped: 0 },
     ];
     const { result } = harness(dates);
-    act(() => result.current.actions.setSorts([{ columnId: "when", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "when", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => dates[row]!.when)).toEqual(["2026-01-02", "2026-12-31", null]);
   });
 
@@ -97,7 +97,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "b", price: 0, when: null, untyped: 2 },
     ];
     const { result } = harness(untyped);
-    act(() => result.current.actions.setSorts([{ columnId: "untyped", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "untyped", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => untyped[row]!.untyped)).toEqual([2, 10]);
   });
 
@@ -107,7 +107,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       number: { ...(builtinCellTypes.number as unknown as CellType), compare: (a, b) => (b as number) - (a as number) },
     };
     const { result } = harness(decimals, { cellTypes: reversed });
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => decimals[row]!.price)).toEqual([10.1, 2, 1.9, 1.5, 1.25]);
   });
 
@@ -121,7 +121,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 1, when: null, untyped: 0 },
     ] as Row[];
     const { result } = harness(mixed);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect([...result.current.viewIndex].sort()).toEqual([0, 1, 2]);
   });
 
@@ -146,7 +146,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       () => ({ actions: useDataGridActions(), viewIndex: useDataGridViewIndex() }),
       { wrapper: Wrapper },
     );
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // the text fallback is numeric-aware, so 2 still precedes 10 instead of the grid crashing
     expect(result.current.viewIndex.map((row) => numbersInText[row]!.label)).toEqual([2, 10]);
   });
@@ -178,14 +178,14 @@ describe("column-level sortCompare", () => {
 
   it("sorts by the derived row field, not the column's cell value", () => {
     const { result } = derivedHarness(rows, rankColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // rank order 1, 2, 3 -> zeta, mid, alpha (the cell text would order them alpha, mid, zeta)
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["zeta", "mid", "alpha"]);
   });
 
   it("applies the SortSpec direction to the comparator", () => {
     const { result } = derivedHarness(rows, rankColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "desc" }]));
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["alpha", "mid", "zeta"]);
   });
 
@@ -204,7 +204,7 @@ describe("column-level sortCompare", () => {
       },
     ];
     const { result } = derivedHarness(tieRows, tieColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // rank 0 goes first; the rank-1 tie falls back to the default compare over the cell text.
     expect(result.current.viewIndex.map((row) => tieRows[row]!.label)).toEqual(["c", "a", "b"]);
   });
@@ -222,7 +222,7 @@ describe("column-level sortCompare", () => {
       },
     ];
     const { result } = derivedHarness(rows, typedColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["zeta", "mid", "alpha"]);
   });
 });
@@ -249,7 +249,7 @@ describe("select sort order", () => {
     }
     const { result } = renderHook(() => ({ actions: useDataGridActions(), viewIndex: useDataGridViewIndex() }), { wrapper: Wrapper });
 
-    act(() => result.current.actions.setSorts([{ columnId: "fruit", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "fruit", direction: "asc" }]));
 
     expect(result.current.viewIndex).toEqual([2, 1, 0]);
   });
@@ -271,7 +271,7 @@ describe("select sort order", () => {
     }
     const { result } = renderHook(() => useDataGridActions(), { wrapper: Wrapper });
 
-    act(() => result.current.setSorts([{ columnId: "fruit", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "fruit", direction: "asc" }]));
 
     expect(compare).toHaveBeenCalledWith(expect.anything(), expect.anything(), { rank: 1 });
   });
@@ -292,7 +292,7 @@ describe("select sort cost", () => {
         cellTypes: builtinCellTypes,
       } as unknown as InternalSyncProps);
       const start = performance.now();
-      store.getState().actions.setSorts([{ columnId, direction: "asc" }]);
+      store.getState().actions.setSortState([{ columnId, direction: "asc" }]);
       return performance.now() - start;
     }
     time("fruit");

@@ -1368,6 +1368,11 @@
                "target": "components/data-grid/store/known-columns.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/renamed-names.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/renamed-names.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/hidden-checked-rows.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/hidden-checked-rows.ts"

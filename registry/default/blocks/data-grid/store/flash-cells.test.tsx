@@ -182,7 +182,7 @@ describe("flashCells (transient write-pulse)", () => {
   it("a flash tick that re-sorts on the full-rebuild path writes the data, the view and the flash in one store notification", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
     act(() => {
-      result.current.actions.setSorts([{ columnId: "age", direction: "asc" }]);
+      result.current.actions.setSortState([{ columnId: "age", direction: "asc" }]);
     });
     const notifications: { data: boolean; view: boolean; flash: boolean }[] = [];
     const unsubscribe = result.current.api.subscribe((state, prev) => notifications.push({ data: state.data !== prev.data, view: state.viewIndex !== prev.viewIndex, flash: state.flashingCells !== prev.flashingCells }));

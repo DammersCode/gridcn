@@ -26,7 +26,7 @@ describe("api.getSelectedRows", () => {
       </DataGridProvider>,
     );
     act(() => [0, 1].forEach((r) => store!.getState().actions.setRowCheckedAt(viewIndex(r), true)));
-    act(() => store!.getState().actions.setFilters([{ columnId: "name", operator: "equals", value: "a" }]));
+    act(() => store!.getState().actions.setFilterState([{ columnId: "name", operator: "equals", value: "a" }]));
     const api = apiHandleOf(store!);
     expect(api.getSelection().rowIds).toEqual(["a"]);
     expect(api.getSelectedRows()).toEqual({ mode: "ids", ids: ["a", "b"], excludedIds: [], count: 2 });

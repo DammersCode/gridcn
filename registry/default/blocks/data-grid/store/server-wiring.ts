@@ -18,8 +18,8 @@ export type ServerWiring = {
 const OBSERVERS = [
   ["onDataChange", null],
   ["onRenderedRowsChange", null],
-  ["onSortChange", "sortState"],
-  ["onFilterChange", "filterState"],
+  ["onSortStateChange", "sortState"],
+  ["onFilterStateChange", "filterState"],
   ["onFilterJoinChange", "filterJoin"],
   ["onSearchTextChange", "searchText"],
 ] as const;

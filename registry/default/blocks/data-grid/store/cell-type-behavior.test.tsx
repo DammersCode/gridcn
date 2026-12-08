@@ -132,14 +132,14 @@ describe("select quick search matches the choice label, not the stored value", (
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setSearch("Cherry");
+      result.current.actions.setSearchText("Cherry");
     });
     const byLabel = result.current.store.getState().searchMatches;
     expect(byLabel).toHaveLength(1);
     expect(byLabel[0]!.columnId).toBe("fruit");
 
     act(() => {
-      result.current.actions.setSearch("v1");
+      result.current.actions.setSearchText("v1");
     });
     expect(result.current.store.getState().searchMatches).toHaveLength(0);
   });
@@ -148,7 +148,7 @@ describe("select quick search matches the choice label, not the stored value", (
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setSearch("ragon");
+      result.current.actions.setSearchText("ragon");
     });
     expect(result.current.store.getState().searchMatches).toHaveLength(1);
   });
@@ -159,7 +159,7 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v2"] }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v2"] }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([1]);
   });
@@ -168,7 +168,7 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isNoneOf", value: ["v2"] }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isNoneOf", value: ["v2"] }]);
     });
     expect(result.current.store.getState().viewIndex).not.toContain(1);
     expect(result.current.store.getState().viewIndex).toContain(0);
@@ -178,12 +178,12 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "equals", value: "v1" }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "equals", value: "v1" }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([0]);
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "equals", value: "Cherry" }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "equals", value: "Cherry" }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([]);
   });
@@ -192,8 +192,8 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ searchMode: "highlight" }) });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v1", "v2"] }]);
-      result.current.actions.setSearch("Dragon");
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v1", "v2"] }]);
+      result.current.actions.setSearchText("Dragon");
     });
     expect(result.current.store.getState().viewIndex).toEqual([0, 1]);
     expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "fruit", rowId: "2" }]);
@@ -208,7 +208,7 @@ describe("quick search falls back to the cell type's toText", () => {
     });
 
     act(() => {
-      result.current.actions.setSearch("#7");
+      result.current.actions.setSearchText("#7");
     });
     expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "qty", rowId: "2" }]);
   });
@@ -249,7 +249,7 @@ describe("a custom type's numeric and filter capabilities", () => {
     const atLeast = { ...makeCustomType(), filter: { match: (value: unknown, filter: { value?: unknown }) => Number(value) >= Number(filter.value) } };
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } }) });
 
-    act(() => result.current.actions.setFilters([{ columnId: "qty", operator: "equals", value: "5" }]));
+    act(() => result.current.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "5" }]));
 
     expect(result.current.store.getState().viewIndex).toEqual([1]);
   });

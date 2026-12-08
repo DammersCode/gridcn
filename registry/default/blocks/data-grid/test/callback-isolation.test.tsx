@@ -53,7 +53,7 @@ describe("a void callback that returns a rejecting promise", () => {
   const cases: [string, Partial<DataGridSyncProps<Row>>, (s: DataGridStoreState) => void][] = [
     ["onDataChange", { onDataChange: rejecting("failed") }, (s) => s.actions.commitCellValue({ rowId: "a", columnId: "name" }, "X")],
     ["a plugin onDataChange", { plugins: [{ name: "obs", onDataChange: rejecting("failed") }] }, (s) => s.actions.commitCellValue({ rowId: "a", columnId: "name" }, "X")],
-    ["onSortChange", { onSortChange: rejecting("failed") }, (s) => s.actions.toggleSort("name")],
+    ["onSortStateChange", { onSortStateChange: rejecting("failed") }, (s) => s.actions.toggleSort("name")],
     ["onActiveCellChange", { onActiveCellChange: rejecting("failed") }, (s) => s.actions.setActiveCell({ rowId: "b", columnId: "name" })],
     ["onSelectionChange", { onSelectionChange: rejecting("failed") }, (s) => s.actions.selectCell({ rowId: "b", columnId: "name" })],
     ["onPageChange on a page reset", { defaultPageSize: 1, defaultPage: 2, onPageChange: rejecting("failed") }, (s) => s.actions.setFilterJoin("or")],

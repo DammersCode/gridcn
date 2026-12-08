@@ -44,7 +44,7 @@ describe("checkedRowIds", () => {
     const grid = mount({ onCheckedRowIdsChange });
     act(() => grid.state().actions.setRowChecked("b", true));
     expect(onCheckedRowIdsChange).toHaveBeenLastCalledWith(["b"]);
-    act(() => grid.state().actions.setFilters(hideBob));
+    act(() => grid.state().actions.setFilterState(hideBob));
     act(() => grid.state().actions.setRowChecked("c", true));
     expect(onCheckedRowIdsChange.mock.calls.map(([ids]) => [...ids].sort())).toEqual([["b"], ["b", "c"]]);
   });

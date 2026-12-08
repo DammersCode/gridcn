@@ -34,49 +34,49 @@ afterEach(() => {
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
 
 describe("consumer callbacks of the view actions", () => {
-  it("onSortChange sees the written sort in uncontrolled mode", () => {
+  it("onSortStateChange sees the written sort in uncontrolled mode", () => {
     let seen: unknown = null;
-    const state = mount({ onSortChange: () => (seen = state().sortState) });
+    const state = mount({ onSortStateChange: () => (seen = state().sortState) });
     act(() => state().actions.toggleSort("n"));
     expect(seen).toEqual([{ columnId: "n", direction: "asc" }]);
-    act(() => state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     expect(seen).toEqual([{ columnId: "n", direction: "desc" }]);
   });
 
-  it("a throwing onSortChange keeps the sort and reports the error", () => {
-    const state = mount({ onSortChange: boom });
-    expect(() => act(() => state().actions.setSorts([{ columnId: "n", direction: "desc" }]))).not.toThrow();
+  it("a throwing onSortStateChange keeps the sort and reports the error", () => {
+    const state = mount({ onSortStateChange: boom });
+    expect(() => act(() => state().actions.setSortState([{ columnId: "n", direction: "desc" }]))).not.toThrow();
     expect(state().sortState).toEqual([{ columnId: "n", direction: "desc" }]);
     expect(state().viewIndex[0]).toBe(9);
   });
 
-  it("controlled sort calls onSortChange once with the next value and writes nothing", () => {
-    const onSortChange = vi.fn();
-    const state = mount({ sortState: [], onSortChange });
+  it("controlled sort calls onSortStateChange once with the next value and writes nothing", () => {
+    const onSortStateChange = vi.fn();
+    const state = mount({ sortState: [], onSortStateChange });
     act(() => state().actions.toggleSort("n"));
-    expect(onSortChange.mock.calls).toEqual([[[{ columnId: "n", direction: "asc" }]]]);
+    expect(onSortStateChange.mock.calls).toEqual([[[{ columnId: "n", direction: "asc" }]]]);
     expect(state().sortState).toEqual([]);
   });
 
-  it("a throwing onFilterChange keeps the filter and still fires onPageChange", () => {
+  it("a throwing onFilterStateChange keeps the filter and still fires onPageChange", () => {
     const onPageChange = vi.fn();
-    const state = mount({ defaultPageSize: 3, defaultPage: 2, onFilterChange: boom, onPageChange });
+    const state = mount({ defaultPageSize: 3, defaultPage: 2, onFilterStateChange: boom, onPageChange });
     const filter: FilterNode = { columnId: "n", operator: "equals", value: "4" };
-    expect(() => act(() => state().actions.setFilters([filter]))).not.toThrow();
+    expect(() => act(() => state().actions.setFilterState([filter]))).not.toThrow();
     expect(state().filterState).toMatchObject([filter]);
     expect(state().page).toBe(1);
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });
 
-  it("onFilterChange and onPageChange see the written state", () => {
+  it("onFilterStateChange and onPageChange see the written state", () => {
     const seen: unknown[] = [];
     const state = mount({
       defaultPageSize: 3,
       defaultPage: 2,
-      onFilterChange: () => seen.push(state().filterState.length),
+      onFilterStateChange: () => seen.push(state().filterState.length),
       onPageChange: () => seen.push(state().page),
     });
-    act(() => state().actions.setFilters([{ columnId: "n", operator: "equals", value: "4" }]));
+    act(() => state().actions.setFilterState([{ columnId: "n", operator: "equals", value: "4" }]));
     expect(seen).toEqual([1, 1]);
   });
 
@@ -99,7 +99,7 @@ describe("consumer callbacks of the view actions", () => {
 
   it("a throwing onSearchTextChange keeps the search text", () => {
     const state = mount({ onSearchTextChange: boom });
-    expect(() => act(() => state().actions.setSearch("5"))).not.toThrow();
+    expect(() => act(() => state().actions.setSearchText("5"))).not.toThrow();
     expect(state().searchText).toBe("5");
   });
 
@@ -110,9 +110,9 @@ describe("consumer callbacks of the view actions", () => {
   });
 
   it.each([
-    ["onSortChange", (s: DataGridStoreState) => s.actions.setSorts([{ columnId: "n", direction: "desc" }])],
-    ["onFilterChange", (s: DataGridStoreState) => s.actions.setFilters([{ columnId: "n", operator: "equals", value: "4" }])],
-    ["onSearchTextChange", (s: DataGridStoreState) => s.actions.setSearch("5")],
+    ["onSortStateChange", (s: DataGridStoreState) => s.actions.setSortState([{ columnId: "n", direction: "desc" }])],
+    ["onFilterStateChange", (s: DataGridStoreState) => s.actions.setFilterState([{ columnId: "n", operator: "equals", value: "4" }])],
+    ["onSearchTextChange", (s: DataGridStoreState) => s.actions.setSearchText("5")],
     ["onColumnLayoutChange", (s: DataGridStoreState) => s.actions.setColumnWidth("n", 240)],
     ["onPageChange", (s: DataGridStoreState) => s.actions.setPage(2)],
   ] as const)("a throwing %s is reported under its own name", (name, act_) => {

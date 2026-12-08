@@ -34,8 +34,8 @@ afterEach(cleanup);
 
 describe("sortMode", () => {
   it('"server" cycles asc/desc/none in the store without reordering data', () => {
-    const onSortChange = vi.fn();
-    const { state } = mount({ sortMode: "server", onSortChange });
+    const onSortStateChange = vi.fn();
+    const { state } = mount({ sortMode: "server", onSortStateChange });
     const toggle = () => act(() => state().actions.toggleSort("name"));
 
     toggle();
@@ -45,7 +45,7 @@ describe("sortMode", () => {
     expect(state().sortState).toEqual([{ columnId: "name", direction: "desc" }]);
     toggle();
     expect(state().sortState).toEqual([]);
-    expect(onSortChange).toHaveBeenCalledTimes(3);
+    expect(onSortStateChange).toHaveBeenCalledTimes(3);
   });
 
   it('"server" with a controlled sortState shows the spec but keeps the fetched order', () => {

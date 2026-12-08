@@ -63,7 +63,7 @@ describe.skipIf(Reflect.get(window, "gc") === undefined)("scale bench", () => {
       const handle = handles[0];
       if (!handle) throw new Error("no api handle");
 
-      await act(async () => handle.actions.setSorts([{ columnId: "name", direction: "desc" }]));
+      await act(async () => handle.actions.setSortState([{ columnId: "name", direction: "desc" }]));
       gridBytes.push((((await heapMb()) - heapUnmounted) * 1048576) / count);
 
       const grid = document.querySelector<HTMLElement>('[role="grid"]');
@@ -81,7 +81,7 @@ describe.skipIf(Reflect.get(window, "gc") === undefined)("scale bench", () => {
       scroll.push(performance.now() - burstStart);
       expect(firstCell()).not.toBe(firstCellBefore);
 
-      await act(async () => handle.actions.setSorts([]));
+      await act(async () => handle.actions.setSortState([]));
       let t = performance.now();
       await act(async () => handle.actions.setGroupBy(["g1", "g2"]));
       group.push(performance.now() - t);

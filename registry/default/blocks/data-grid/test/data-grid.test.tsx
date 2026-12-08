@@ -1557,7 +1557,7 @@ describe("selection membership flips re-render only the affected cells (2026-09-
 
     const cellsAfterJump = totalCellRenders();
     act(() => {
-      actions().setSearch("no-such-value");
+      actions().setSearchText("no-such-value");
     });
     await act(async () => {});
     expect(totalCellRenders() - cellsAfterJump).toBe(0);
@@ -1711,7 +1711,7 @@ describe("DataGridApi (imperative handle)", () => {
 
   it("getRowAt and getViewRowIds read the current (sorted) view", () => {
     const { ref } = renderWithHandle({ data: unsorted });
-    act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => ref.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     // name-asc: Alice(0) view 0, Bob(1) view 1, Charlie(2) view 2 — data order is Charlie first
     expect(ref.current!.getViewRowIds()).toEqual(["0", "1", "2"]);
     expect(ref.current!.getViewRowIds({ loaded: true })).toEqual(["0", "1", "2"]);
@@ -1730,7 +1730,7 @@ describe("DataGridApi (imperative handle)", () => {
 
   it("setSelection applies the named selection at its resolved view cells; null clears", () => {
     const { ref } = renderWithHandle({ data: unsorted });
-    act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => ref.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() =>
       ref.current!.actions.setSelection({
         anchor: { rowId: "2", columnId: "qty" },

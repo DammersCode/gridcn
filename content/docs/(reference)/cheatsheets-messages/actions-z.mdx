@@ -73,16 +73,16 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setDetailExpanded` | Sets the open detail rows. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
 | `setExpanded` | Sets the open groups, or the open parents of a tree. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `setFilterJoin` | Sets how the top-level filters combine and emits `onFilterJoinChange`. A controlled grid only emits. | [Filtering](/docs/sort-filter-search/filtering#filter-join) |
-| `setFilters` | Replaces the filter tree. | [Filtering](/docs/sort-filter-search/filtering) |
+| `setFilterState` | Replaces the filter tree. | [Filtering](/docs/sort-filter-search/filtering) |
 | `setGroupBy` | Sets the group columns. Unknown, `groupable: false`, and repeated ids drop. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `setPage` | Shows a page of the view. Pages start at 1. Calls `onPageChange`. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `setPageSize` | Shows `pageSize` rows per page and keeps the first row of the page on screen. `null` shows every row for an uncontrolled page size. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `setPivot` | Sets the pivot column, or turns the pivot off with `undefined`. | [Pivot](/docs/rows-pages-menus/pivot#control) |
 | `setRowChecked` | Checks or unchecks one row by id. It sets the state and never toggles. | [State and view index](/docs/concepts/state-view-index) |
 | `setRowCheckedAt` | Checks or unchecks one row by view index. It sets the state and never toggles. | [State and view index](/docs/concepts/state-view-index) |
-| `setSearch` | Sets the quick-search text. With `options`, it also sets the search options. | [Quick search](/docs/sort-filter-search/quick-search) |
+| `setSearchText` | Sets the quick-search text. With `options`, it also sets the search options. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `setSelection` | Applies a whole `SelectionState` in `CellRef` terms. `null` clears the selection. | [Selection and cell events](/docs/events-state/selection-cell-events) |
-| `setSorts` | Replaces the active sorts. | [Sorting](/docs/sort-filter-search/sorting) |
+| `setSortState` | Replaces the active sorts. | [Sorting](/docs/sort-filter-search/sorting) |
 | `startEditing` | Opens an editor at a `CellRef`, with optional first text. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `startEditingAt` | Takes a `ViewCoord` in place of the `CellRef` of `startEditing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `toggleDetail` | Opens or closes the detail row of `rowId`. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |

@@ -67,10 +67,10 @@ describe("the column scan of a search", () => {
           const { actions } = store.getState();
           const roll = rand();
           if (roll < 0.1) actions.setColumnHidden(pick(["num", "pick", "calc"]), rand() < 0.5);
-          else if (roll < 0.2) actions.setSorts(rand() < 0.4 ? [] : [{ columnId: pick(["text", "num"]), direction: pick(["asc", "desc"] as const) }]);
-          else if (roll < 0.28) actions.setFilters(rand() < 0.5 ? [] : [{ columnId: "pick", operator: "contains", value: "v" }]);
+          else if (roll < 0.2) actions.setSortState(rand() < 0.4 ? [] : [{ columnId: pick(["text", "num"]), direction: pick(["asc", "desc"] as const) }]);
+          else if (roll < 0.28) actions.setFilterState(rand() < 0.5 ? [] : [{ columnId: "pick", operator: "contains", value: "v" }]);
           else if (roll < 0.4) void actions.updateCells([{ rowId: `r${Math.floor(rand() * count)}`, columnId: "text", value: pick(TEXTS) }], { source: "edit" });
-          actions.setSearch(pick(NEEDLES), { matchCase: rand() < 0.3, wholeCell: rand() < 0.3 });
+          actions.setSearchText(pick(NEEDLES), { matchCase: rand() < 0.3, wholeCell: rand() < 0.3 });
           const s = store.getState();
           if (s.viewStale) continue;
           expect(fullViewOf(s.viewIndex), `step ${step} "${s.searchText}"`).toEqual(fullScanView(s));
@@ -92,7 +92,7 @@ describe("the column scan of a search", () => {
       { id: "r3", text: null, num: 5, flag: null, pick: "v1", when: null, calc: "plain" },
     ];
     const { store } = mount(data);
-    store.getState().actions.setSearch(needle);
+    store.getState().actions.setSearchText(needle);
     const s = store.getState();
     expect([...fullViewOf(s.viewIndex)].map((row) => (data[row] as Row).id)).toEqual(ids);
   });
@@ -109,30 +109,30 @@ describe("search column dictionaries", () => {
     const data = rowsOf(50, (options) => options[0]);
     const { store, internal } = mount(data);
     const ctx = store.getState().dataWrite;
-    store.getState().actions.setSearch("bold");
+    store.getState().actions.setSearchText("bold");
     expect(dictionaryCount(ctx)).toBeGreaterThan(0);
     expect(searchViewCount(ctx)).toBeGreaterThan(0);
     internal._disposeWrites();
     expect(dictionaryCount(ctx)).toBe(0);
     expect(searchViewCount(ctx)).toBe(0);
     internal._armWrites();
-    store.getState().actions.setSearch("bol");
+    store.getState().actions.setSearchText("bol");
     expect(fullViewOf(store.getState().viewIndex)).toEqual(fullScanView(store.getState()));
   });
 
   it("keep views of at most the cap while a user types many searches", () => {
     const { store } = mount(rowsOf(60, (options) => options[Math.floor(Math.random() * options.length)]));
-    for (const needle of NEEDLES) store.getState().actions.setSearch(needle);
+    for (const needle of NEEDLES) store.getState().actions.setSearchText(needle);
     expect(searchViewCount(store.getState().dataWrite)).toBeLessThanOrEqual(MAX_CACHED_VIEWS);
   });
 
   it("serve a search typed before from the kept view", () => {
     const { store } = mount(rowsOf(80, (options) => options[Math.floor(Math.random() * options.length)]));
     const { actions } = store.getState();
-    actions.setSearch("bo");
+    actions.setSearchText("bo");
     const first = store.getState().viewIndex;
-    actions.setSearch("bold");
-    actions.setSearch("bo");
+    actions.setSearchText("bold");
+    actions.setSearchText("bo");
     expect(store.getState().viewIndex).toBe(first);
   });
 });

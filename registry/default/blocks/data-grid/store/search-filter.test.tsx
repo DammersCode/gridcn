@@ -31,33 +31,33 @@ const matchedIds = (s: StoreApi<DataGridStoreState>) => [...new Set(s.getState()
 describe("searchMode", () => {
   it("hides the rows without a match by default", () => {
     const s = store();
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect({ mode: s.getState().searchMode, shown: shownIds(s) }).toEqual({ mode: "filter", shown: ["a", "c", "d"] });
   });
 
   it("highlights without hiding rows in highlight mode", () => {
     const s = store({ searchMode: "highlight" });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(shownIds(s)).toEqual(["a", "b", "c", "d"]);
     expect(matchedIds(s)).toEqual(["a", "c", "d"]);
   });
 
   it("shows exactly the rows with a match in filter mode, under the search options", () => {
     const s = store({ searchMode: "filter" });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(shownIds(s)).toEqual(["a", "c", "d"]);
     expect(matchedIds(s)).toEqual(shownIds(s));
-    act(() => s.getState().actions.setSearch("Oslo", { matchCase: true }));
+    act(() => s.getState().actions.setSearchText("Oslo", { matchCase: true }));
     expect(shownIds(s)).toEqual(["a", "d"]);
-    act(() => s.getState().actions.setSearch("os", { matchCase: false, wholeCell: true }));
+    act(() => s.getState().actions.setSearchText("os", { matchCase: false, wholeCell: true }));
     expect(shownIds(s)).toEqual([]);
-    act(() => s.getState().actions.setSearch("", { wholeCell: false }));
+    act(() => s.getState().actions.setSearchText("", { wholeCell: false }));
     expect(shownIds(s)).toEqual(["a", "b", "c", "d"]);
   });
 
   it("searches the visible columns only, as the highlight does", () => {
     const s = store({ searchMode: "filter", defaultColumnLayout: { widths: {}, order: [], pins: {}, hidden: ["city"] } });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(shownIds(s)).toEqual(["d"]);
     act(() => s.getState().actions.setColumnHidden("city", false));
     expect(shownIds(s)).toEqual(["a", "c", "d"]);
@@ -71,7 +71,7 @@ describe("searchMode", () => {
   it("moves a paginated grid to page 1 when the search changes", () => {
     const onPageChange = vi.fn();
     const s = store({ searchMode: "filter", defaultPageSize: 1, defaultPage: 3, onPageChange });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(s.getState().page).toBe(1);
     expect(shownIds(s)).toEqual(["a"]);
     expect(onPageChange).toHaveBeenCalledWith(1);
@@ -84,13 +84,13 @@ describe("searchMode", () => {
       { id: "q", name: "Other", city: "Rome", parentId: null },
     ];
     const s = createDataGridStore({ defaultData: tree, columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parentId ?? null, defaultExpanded: { ids: ["p"] }, searchMode: "filter" } as unknown as InternalSyncProps);
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(shownIds(s)).toEqual(["p", "k"]);
   });
 
   it("leaves a server-filtered grid to the server", () => {
     const s = store({ searchMode: "filter", filterMode: "server" });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     expect(shownIds(s)).toEqual(["a", "b", "c", "d"]);
   });
 
@@ -128,8 +128,8 @@ describe("searchMode", () => {
       );
     }
     render(<Controlled />);
-    act(() => api!.getState().actions.setSearch("o"));
-    act(() => api!.getState().actions.setSearch("os"));
+    act(() => api!.getState().actions.setSearchText("o"));
+    act(() => api!.getState().actions.setSearchText("os"));
     expect(shownIds(api!)).toEqual(["a", "c", "d"]);
     act(() => void api!.getState().actions.updateCells([{ rowId: "a", columnId: "city", value: "Rome" }], { source: "edit" }));
     expect(shownIds(api!)).toEqual(["a", "c", "d"]);
@@ -137,7 +137,7 @@ describe("searchMode", () => {
 
   it("refuses a row move while the search hides rows", () => {
     const s = store({ searchMode: "filter" });
-    act(() => s.getState().actions.setSearch("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo"));
     const before = s.getState().data;
     act(() => s.getState().actions.reorderRows(0, 1));
     expect(s.getState().data).toBe(before);

@@ -52,13 +52,13 @@ describe("row geometry without getRowHeight", () => {
     const before = grid.state().rowGeometry;
     grid.sync();
     grid.actions().updateCells([{ rowId: "r1", columnId: "n", value: 9 }], { source: "stream" });
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.actions().setSortState([{ columnId: "n", direction: "desc" }]);
     expect(grid.state().rowGeometry).toBe(before);
   });
 
   it("follows the row count and the root row height", () => {
     const grid = makeStore();
-    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "3" }]);
+    grid.actions().setFilterState([{ columnId: "n", operator: "gt", value: "3" }]);
     expect(grid.state().rowGeometry.count).toBe(2);
     grid.actions()._setRowHeight(28);
     expect(grid.state().rowGeometry.total).toBe(56);
@@ -89,9 +89,9 @@ describe("row geometry with getRowHeight", () => {
     const fn = vi.fn((row: Row) => 20 + row.n * 10);
     const grid = makeStore({ getRowHeight: fn });
     const reads = fn.mock.calls.length;
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.actions().setSortState([{ columnId: "n", direction: "desc" }]);
     expect(offsets(grid.state())).toEqual([0, 70, 130, 180, 220, 250, 270]);
-    grid.actions().setFilters([{ columnId: "n", operator: "lt", value: "2" }]);
+    grid.actions().setFilterState([{ columnId: "n", operator: "lt", value: "2" }]);
     expect(offsets(grid.state())).toEqual([0, 30, 50]);
     expect(fn.mock.calls.length).toBe(reads);
   });

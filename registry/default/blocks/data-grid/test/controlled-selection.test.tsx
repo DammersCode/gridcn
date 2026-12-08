@@ -270,7 +270,7 @@ describe("the controlled selection prop", () => {
       expect(derived().rowIds).toEqual(["1"]);
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(derived().rowIds).toEqual(["1"]);
@@ -286,7 +286,7 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.selectRowAt(0)); // checks id "1"
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setFilters([{ columnId: "name", operator: "equals", value: "Dana" }]));
+      act(() => store().getState().actions.setFilterState([{ columnId: "name", operator: "equals", value: "Dana" }]));
 
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
       expect(derived().rowIds).toEqual([]);
@@ -299,7 +299,7 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.extendToAt({ row: 1, col: 0 })); // records {1, 2}
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
       // The rect no longer covers records {1, 2}: the range collapses onto the cursor's record (Charlie, view row 2).
@@ -316,7 +316,7 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.extendToAt({ row: 3, col: 1 })); // the whole grid
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       // The rect still covers every record: the range survives; only its corner refs re-project.
       expect(derived().range!.start).toEqual({ rowId: "2", columnId: "name" });
@@ -324,7 +324,7 @@ describe("the controlled selection prop", () => {
 
       onSelectionChange.mockClear();
       const selectionBefore = store().getState().selection;
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(store().getState().selection).toBe(selectionBefore);
     });
