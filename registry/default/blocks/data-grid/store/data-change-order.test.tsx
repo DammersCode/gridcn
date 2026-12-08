@@ -3,7 +3,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string; note: string };
@@ -31,7 +31,7 @@ function mount(mode: Mode, answerFrom: Answer = "onDataChange") {
   let answered = false;
   let armed = answerFrom === "onDataChange";
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const write = () => {
@@ -135,7 +135,7 @@ describe("echo detection after a foreign sync", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     let emitted: readonly Row[] | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const grid = (data: readonly Row[]) => (
@@ -285,7 +285,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write from a store subscr
     const emits: DataChange<Row>[] = [];
     let answered = false;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const onDataChange = (change: DataChange<Row>) => emits.push(change);

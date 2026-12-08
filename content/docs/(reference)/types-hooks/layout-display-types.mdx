@@ -10,7 +10,7 @@ The `data-grid` module exports these types for the column layout, the marker col
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `ColumnLayout` | `{ widths, order, pins, hidden }` | A snapshot of the column layout. It is the payload of `onColumnLayoutChange`. The `columnLayout` and `defaultColumnLayout` props take it in `Partial` form. |
+| `ColumnLayout` | `{ widths, order, pins, hidden }` | A snapshot of the column layout. It is the payload of `onColumnLayoutChange` and the return value of `api.getColumnLayout()`. The `columnLayout` and `defaultColumnLayout` props take it in `Partial` form. |
 | `RowMarkersMode` | `"none"`, `"number"`, `"checkbox"`, `"both"`, `"reorder"`, or `"reorder-"` plus a content name | What the marker column shows. |
 | `CheckedRowsLifetime` | `"until-click" \| "until-cleared" \| "across-filters"` | How long checked rows stay checked. It is the type of the `checkedRowsLifetime` prop. |
 | `HeaderClickBehavior` | `"select" \| "sort" \| "none"` | What a header click does. |

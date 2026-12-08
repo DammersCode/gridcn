@@ -2,7 +2,7 @@ import { act, render, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, cellErrorKey, getInternalActions, useDataGridInternalActions, useDataGridCellErrors, useDataGridActiveCell, useDataGridEditing, useDataGridRow, useDataGridSelection, useDataGridStore, useDataGridStoreApi, useDataGridViewIndex, useDataGridVisibleColumns, type DataGridStoreState } from "../store";
+import { DataGridProvider, cellErrorKey, getInternalActions, useDataGridInternalActions, useDataGridCellErrors, useDataGridActiveCell, useDataGridEditing, useDataGridRow, useDataGridSelection, useDataGridStore, useDataGridRawStore, useDataGridViewIndex, useDataGridVisibleColumns, type DataGridStoreState } from "../store";
 import type { SortSpec } from "../types";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, makeWrapper, makeConfigWrapper, type EditRow, editColumns, editRows, makeEditWrapper, makeUncontrolledWrapper } from "./store-setup.test-helper";
@@ -604,7 +604,7 @@ describe("consumer data swap while editing (exactly one sync)", () => {
     const onDataChange = vi.fn();
     let storeApi: import("zustand/vanilla").StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      storeApi = useDataGridStoreApi();
+      storeApi = useDataGridRawStore();
       return null;
     }
     const ui = (data: EditRow[]) => (
@@ -654,7 +654,7 @@ describe("consumer data swap while editing (exactly one sync)", () => {
   it("a controlled sortState change moves the selection anchor with the edit", () => {
     let storeApi: import("zustand/vanilla").StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      storeApi = useDataGridStoreApi();
+      storeApi = useDataGridRawStore();
       return null;
     }
     const data = editRows();

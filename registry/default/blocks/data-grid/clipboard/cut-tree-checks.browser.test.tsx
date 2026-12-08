@@ -3,7 +3,7 @@ import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridProvider, DataGridRoot, defineColumns } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { treeData } from "../tree-data";
 import "@/app/global.css";
 
@@ -23,7 +23,7 @@ const syntheticClipboard = new ClipboardEvent("cut", { clipboardData: probe }).c
 async function renderTree() {
   let store!: StoreApi<DataGridStoreState>;
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   await render(

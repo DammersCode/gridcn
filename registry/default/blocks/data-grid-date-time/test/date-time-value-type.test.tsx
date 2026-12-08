@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type AnyColumnDef, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
 import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
 import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
@@ -91,7 +91,7 @@ describe("dateTime with valueType date", () => {
     let history!: UseDataGridHistoryResult<Row>;
     let store!: StoreApi<DataGridStoreState>;
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     function Harness() {

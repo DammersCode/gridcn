@@ -18,7 +18,7 @@ import { isMacPlatform } from "../keyboard";
 import type { Keymap } from "../types";
 import { safeSetPointerCapture } from "./safe-set-pointer-capture";
 import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent } from "./event-ownership";
-import { useDataGridActions, useDataGridStoreApi } from "../store";
+import { useDataGridActions, useDataGridRawStore } from "../store";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { isCellEditorEvent, isForeignEvent, markPortaledPointerDown } from "./portaled-events";
 import { getInternalActions } from "../store/internal-actions";
@@ -398,7 +398,7 @@ function rootPointerDown(env: PressEnv, event: ReactPointerEvent<HTMLElement>): 
 export function useGridInteraction(options: UseGridInteractionOptions): GridInteractionHandlers {
   const { scrollRef, layout, keymap } = options;
   const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // Event-time values only: both refs are written in a layout effect (render-time ref writes
   // bail the React Compiler) and read exclusively inside the handlers below.
   const isMacRef = useRef(false);

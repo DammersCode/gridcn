@@ -1,11 +1,11 @@
 import { getSelectedViewRows } from "../selection";
 import { keepsCheckedRows, onlyHiddenRowsChecked } from "./hidden-checked-rows";
-import type { DataGridStoreState, RowActionSkipReason } from "./types";
+import type { DataGridStoreState, ReadableStoreState, RowActionSkipReason } from "./types";
 import { dataIndexOf } from "./view-rows";
 
 /** The store fields that decide which rows a row operation acts on. */
 export type TargetSource = Pick<DataGridStoreState, "checkedRowsLifetime" | "selection" | "hiddenCheckedRowIds" | "allMatching"> &
-  Partial<Pick<DataGridStoreState, "treeChecks" | "viewIndex" | "data" | "getRowId">>;
+  Partial<Pick<ReadableStoreState, "treeChecks" | "viewIndex" | "data" | "getRowId">>;
 
 /** The rows that a row operation acts on, as view rows or as row ids. */
 export type RowOperationTargets =

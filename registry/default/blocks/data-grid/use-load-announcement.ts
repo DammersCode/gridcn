@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useDataGridStoreApi } from "./store";
+import { useDataGridRawStore } from "./store";
 import { loadedRowCount, nextAnnouncement } from "./store/announcements";
 import { leafViewOf } from "./store/group-readers";
 import type { DataGridStoreState } from "./store";
@@ -20,7 +20,7 @@ const loadKey = (s: DataGridStoreState) =>
  * landed `data` first. A failed load stays with the alert overlay.
  */
 export function useLoadAnnouncement(loading: boolean, error: unknown): void {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const wasLoading = useRef(loading);
   const settledKey = useRef<string | null>(null);
   const failedBefore = useRef(false);

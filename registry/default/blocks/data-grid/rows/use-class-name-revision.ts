@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { getCellValue } from "../columns/column-helpers";
 import type { AnyColumnDef } from "../store";
-import { useDataGridStoreApi } from "../store";
+import { useDataGridRawStore } from "../store";
 import type { GetCellClassName, GetRowClassName, RowClassNameCtx } from "../types";
 import { dataIndexOf } from "../store/view-rows";
 import { callOnce } from "../store/write-ack";
@@ -51,7 +51,7 @@ function classNameSignature(
  * pass it to rows and cells to re-render them. With `catchThrows` false, a throw of a hook reaches the app.
  */
 export function useClassNameRevision(hooks: ClassNameHooks, renderedRef: RefObject<RenderedRows | null>, catchThrows: boolean) {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const latest = useRef(hooks);
   const previous = useRef(hooks);
   const [revision, setRevision] = useState(0);

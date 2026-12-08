@@ -8,7 +8,7 @@ import { isPrintableKey } from "./is-printable-key";
 import { useDataGridContainer } from "../interaction/use-data-grid-container";
 import {
   useDataGridKeymap,
-  useDataGridStoreApi,
+  useDataGridRawStore,
 } from "../store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -25,7 +25,7 @@ const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [r
  */
 export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void {
   const containerRef = useDataGridContainer();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const keymap = useDataGridKeymap();
 
   // content-based dep (not the `config` object) so an inline config doesn't recompute per render;

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { useDataGridStoreApi } from "../store";
+import { useDataGridRawStore } from "../store";
 
 export type StoreProbeReading = {
   liveListeners(): number;
@@ -46,7 +46,7 @@ export function instrumentStore<S>(store: StoreApi<S>): StoreProbeReading {
 
 /** Render before every sibling that subscribes, so the wrap lands ahead of their effects. */
 export function InstrumentedStoreProbe({ onReady }: { onReady: (probe: StoreProbeReading) => void }) {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const probeRef = useRef<StoreProbeReading | null>(null);
   if (probeRef.current === null) {
     probeRef.current = instrumentStore(storeApi);

@@ -85,7 +85,7 @@ Keep an `Overlay` paint-only. When a plugin needs pointer work, listeners, or ti
 An observer and a command receive `api`, the imperative handle of the grid. It reads every state value and writes only through actions:
 
 - `api.store` is a read-only view of the store. It has `getState()`, `getInitialState()`, and `subscribe()`. It has no `setState`.
-- `api.store.getState()` returns the live state objects. Its type, `DataGridReadState`, leaves out the internal slots and most `on*` callbacks of your props. Do not read or call the left-out values. Eleven `on*` callbacks stay: the save, gate, row action, and page callbacks, plus `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback props without the `on` prefix stay too, such as `createRow`. Never mutate the state objects.
+- `api.store.getState()` returns the live state objects. Its type, `DataGridReadState`, lists the state and the configuration that add-ons read. It leaves out the internal slots and every `on*` callback of your props. Of the other callback props, it keeps `createRow`, `duplicateRow`, `validateRow`, `processCellFromClipboard`, `fetchFilterValues`, and `getRowId`. Never mutate the state objects.
 - `api.actions` holds the public actions. A plugin writes data only through them.
 
 A plugin that needs a value the context does not carry subscribes to the store with `api.store.subscribe((state, prev) => ...)`.

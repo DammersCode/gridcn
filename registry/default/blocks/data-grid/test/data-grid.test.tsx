@@ -5,7 +5,7 @@ import type { CellType, ColumnDef } from "../types";
 import { textCellType } from "../cell-types/cell-types";
 import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, useDataGridActions, useDataGridApi, useDataGridCellState, useDataGridRow, useDataGridScrollToCell, type DataGridApi } from "../data-grid";
 import { useDataGridStoreApi, GRID_ATTR, gridAttrSelector, type DataGridStoreState } from "../data-grid-sdk";
-import { useDataGridInternalActions, useDataGridStoreApi as useRawStoreApi } from "../store";
+import { useDataGridInternalActions, useDataGridRawStore as useRawStoreApi } from "../store";
 import type { StoreApi } from "zustand/vanilla";
 import "../cell-types/date-calendar";
 import { CommitProbe, useOnCommit } from "./commit-count.test-helper";
@@ -1726,6 +1726,16 @@ describe("DataGridApi (imperative handle)", () => {
     const ref = { current: null as DataGridApi<Row> | null };
     render(<DataGrid ref={(api) => { ref.current = api; }} data={sparse} columns={columns} getRowId={(r) => r.id} />);
     expect(ref.current!.getViewRowIds()).toEqual(["0", "__lazy-unloaded-1", "2"]);
+  });
+
+  it("getColumnLayout returns the committed layout as a copy the caller can change", () => {
+    const { ref } = renderWithHandle();
+    act(() => ref.current!.actions.setColumnLayout({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] }));
+    const layout = ref.current!.getColumnLayout();
+    expect(layout).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
+    layout.order.reverse();
+    layout.widths["name"] = 1;
+    expect(ref.current!.getColumnLayout()).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
   });
 
   it("setSelection applies the named selection at its resolved view cells; null clears", () => {

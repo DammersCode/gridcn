@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { StrictMode, useEffect, useLayoutEffect } from "react";
 import { expect, it, vi } from "vitest";
 import { DataGrid, type ColumnDef } from "./data-grid";
-import { useDataGridStoreApi } from "./store";
+import { useDataGridRawStore } from "./store";
 import { textCellType } from "./cell-types/cell-types";
 import type { CellEditorProps, CellType } from "./types";
 
@@ -18,9 +18,9 @@ it.each([false, true])("keeps an onChange that the editor calls in its mount lay
   const seeding = { ...textCellType, Editor: SeedingEditor } as CellType;
   const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "seeding" }];
   const onDataChange = vi.fn();
-  let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+  let store: ReturnType<typeof useDataGridRawStore> | null = null;
   function Probe() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   const grid = <DataGrid defaultData={[{ id: "a", name: "old" }]} columns={columns} getRowId={(r: Row) => r.id} cellTypes={{ seeding }} onDataChange={onDataChange} toolbar={<Probe />} />;

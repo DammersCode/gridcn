@@ -24,7 +24,7 @@ import { cellErrorKey, completeColumnOrder, flashCellKey, getRangeValues, holeRo
 import { resolveRefOrWarn } from "./data-write-core";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
-import { useDataGridStore, useDataGridStoreApi, useOptionalDataGridStore } from "./provider";
+import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from "./provider";
 import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
 import type { RowSaveStatus } from "./write-ack";
@@ -42,7 +42,7 @@ export function useDataGridActions(): DataGridActions {
 
 /** @internal {@link useDataGridActions} plus the `_`-prefixed actions the core wiring calls — one stable object (the public table merged with the store-private internals table). */
 export function useDataGridInternalActions(): DataGridInternalActions & DataGridActions {
-  return getInternalActions(useDataGridStoreApi());
+  return getInternalActions(useDataGridRawStore());
 }
 
 /**
@@ -68,7 +68,7 @@ export function useDataGridCellTypes(): Record<string, CellType> {
  * resolves.
  */
 export function useDataGridScrollToCell(): (ref: CellRef) => void {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   return useCallback(
     (ref: CellRef) => {
       const s = storeApi.getState();
@@ -81,7 +81,7 @@ export function useDataGridScrollToCell(): (ref: CellRef) => void {
 
 /** View-index variant of {@link useDataGridScrollToCell} for callers that hold a {@link ViewCoord}. */
 export function useDataGridScrollToCellAt(): (coord: ViewCoord) => void {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   return useCallback((coord: ViewCoord) => storeApi.getState().scrollToCellImpl?.(coord), [storeApi]);
 }
 
@@ -219,7 +219,7 @@ export function useDataGridSelection(): GridSelection {
  * `useDataGridSelection()` (and re-render on every selection change) just to read them on click.
  */
 export function useDataGridGetSelectionValues(): () => unknown[][] {
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   return useCallback(() => {
     const s = storeApi.getState();
     const range = s.selection.current?.range;
@@ -334,7 +334,7 @@ export function useDataGridColumnWidths(columnIds: readonly string[]): (number |
 }
 
 /** The active multi-column sort spec. */
-export function useDataGridSortState(): SortSpec[] {
+export function useDataGridSortState(): readonly SortSpec[] {
   return useDataGridStore(useShallow((s) => s.sortState));
 }
 
@@ -359,7 +359,7 @@ export function useDataGridColumnFeatureFlags(): {
 }
 
 /** The active filter tree: top-level rows and groups. */
-export function useDataGridFilterState(): FilterNode[] {
+export function useDataGridFilterState(): readonly FilterNode[] {
   return useDataGridStore(useShallow((s) => s.filterState));
 }
 
@@ -378,7 +378,7 @@ export function useDataGridSearchText(): string {
  * Reads a slice the store recomputes once per change of the search text, the view rows (a sort,
  * filter, page, or regroup), the visible columns, or the written cell values, never per subscriber.
  */
-export function useDataGridSearchMatches(): SearchMatch[] {
+export function useDataGridSearchMatches(): readonly SearchMatch[] {
   return useDataGridStore(useShallow((s) => s.searchMatches));
 }
 
@@ -708,7 +708,7 @@ export function useDataGridSelectedRows(): DataGridSelectedRows {
   const rowIdentityVersion = useDataGridStore((s) => s.rowIdentityVersion);
   const serverHeld = useDataGridStore((s) => s.serverHeld);
   const treeChecks = useDataGridStore((s) => s.treeChecks);
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
   return useMemo(
     () => readSelectedRows({ selection: { rows }, hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),

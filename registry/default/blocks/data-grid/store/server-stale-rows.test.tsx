@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, FilterSpec, SortSpec } from "../data-grid";
-import { DataGridProvider, useDataGridInternalActions, useDataGridStoreApi, useDataGridViewStale } from "../store";
+import { DataGridProvider, useDataGridInternalActions, useDataGridRawStore, useDataGridViewStale } from "../store";
 
 type Row = { id: string; name: string; price: number };
 
@@ -29,7 +29,7 @@ type Props = {
 function renderGrid(initial: Props) {
   let props = initial;
   const hook = renderHook(
-    () => ({ actions: useDataGridInternalActions(), store: useDataGridStoreApi(), viewStale: useDataGridViewStale() }),
+    () => ({ actions: useDataGridInternalActions(), store: useDataGridRawStore(), viewStale: useDataGridViewStale() }),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
         <DataGridProvider

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { DataGridUrlState, useDataGridUrlState, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
 afterEach(() => {
@@ -27,7 +27,7 @@ const columns = defineColumns<Row>()([
 
 let api: StoreApi<DataGridStoreState>;
 function Capture() {
-  api = useDataGridStoreApi();
+  api = useDataGridRawStore();
   return null;
 }
 let applied: UseDataGridUrlStateResult;

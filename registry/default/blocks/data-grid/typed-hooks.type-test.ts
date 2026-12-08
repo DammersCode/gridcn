@@ -1,4 +1,5 @@
-import { createDataGridHooks, useDataGridViewIndex } from "./data-grid";
+import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridViewIndex, type DataChange, type DataGridActions, type FilterNode, type SearchMatch, type SortSpec } from "./data-grid";
+import { useDataGridSearchMatches } from "./data-grid-sdk";
 
 type Order = { id: string; total: number };
 
@@ -20,6 +21,27 @@ export function useTypedReads() {
   api.getRow(0);
   return { total, missing, columns, all, idList, first, byId };
 }
+const typedHooks = createDataGridHooks<Order>();
+
+export function useTypedWrites(other: DataChange<{ id: string; label: string }>) {
+  const actions = typedHooks.useDataGridActions();
+  const api = useDataGridApi();
+  const order: Order = { id: "o-2", total: 3 };
+  actions.replaceRowId("o-1", order);
+  api.actions.commitChange({ source: "app", ops: [{ type: "insert", rowId: "o-2", row: order, index: 0 }] });
+  api.actions.applyCellUpdates([], "edit", undefined, undefined, [order]);
+  // @ts-expect-error -- the row of an id swap has the grid's row type
+  actions.replaceRowId("o-1", { id: "o-2" });
+  // @ts-expect-error -- a change of another row type does not commit
+  api.actions.commitChange(other);
+  // @ts-expect-error -- appended rows have the grid's row type
+  api.actions.applyCellUpdates([], "edit", undefined, undefined, [{ id: "o-3" }]);
+  // @ts-expect-error -- the typed view hides the store's internal actions
+  const internal: unknown = actions._commitChange;
+  const erased: DataGridActions = actions;
+  return { erased, internal };
+}
+
 export function usePublicStateOnly() {
   const sortState = useDataGridSelector((state) => state.sortState);
   const internalKeys = useDataGridSelector((state) => {
@@ -30,6 +52,33 @@ export function usePublicStateOnly() {
     return [dataWrite, pointer];
   });
   return { sortState, internalKeys };
+}
+
+export function useReadonlyStateArrays() {
+  const api = useDataGridApi();
+  const state = api.store.getState();
+  // @ts-expect-error -- the view index is read-only
+  const viewIndex: number[] = state.viewIndex;
+  // @ts-expect-error -- the sort state is read-only
+  const sortState: SortSpec[] = state.sortState;
+  // @ts-expect-error -- the filter state is read-only
+  const filterState: FilterNode[] = state.filterState;
+  // @ts-expect-error -- the search matches are read-only
+  state.searchMatches.length = 0;
+  // @ts-expect-error -- the column order is read-only
+  const columnOrder: string[] | null = state.columnOrder;
+  const selected = useDataGridSelector((s) => {
+    // @ts-expect-error -- selector state arrays are read-only
+    const view: number[] = s.viewIndex;
+    return view;
+  });
+  // @ts-expect-error -- the hook returns the read-only sort state
+  const sorts: SortSpec[] = useDataGridSortState();
+  // @ts-expect-error -- the hook returns the read-only filter state
+  const filters: FilterNode[] = useDataGridFilterState();
+  // @ts-expect-error -- the hook returns the read-only search matches
+  const matches: SearchMatch[] = useDataGridSearchMatches();
+  return { viewIndex, sortState, filterState, columnOrder, selected, sorts, filters, matches };
 }
 
 export function useReadonlyViewIndex() {

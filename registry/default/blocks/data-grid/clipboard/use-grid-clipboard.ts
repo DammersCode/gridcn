@@ -10,7 +10,7 @@ import { closestGridRoot } from "../interaction/closest-grid-root";
 import { serializeCells } from "./serialize-cells";
 import { clipboardTextTooLarge, parseClipboard } from "./parse-clipboard";
 import { nextAnnouncement } from "../store/announcements";
-import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
+import { useDataGridActions, useDataGridInternalActions, useDataGridRawStore, type DataGridActions, type DataGridStoreState } from "../store";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce, warnDevOnce } from "../is-dev";
@@ -476,7 +476,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const { rootRef, sanitizeFormulas } = options;
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // One counter for this grid's paste surface: a second paste supersedes a still-validating first.
   const guard = useBulkGeneration();
   useEffect(() => {

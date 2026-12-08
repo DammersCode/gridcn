@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
-import { useDataGridActions, useDataGridStoreApi } from "../store";
+import { useDataGridActions, useDataGridRawStore } from "../store";
 import { gridAttrSelector } from "../data-attributes";
 import { wasPortaledPointerDown } from "./portaled-events";
 import { hasCellSelection } from "./dispatch-grid-action";
@@ -10,7 +10,7 @@ const KEEP_RANGE_SURFACES = (["cellEditor", "headerFilterPopup", "headerMenuPopu
 
 export function useClickOutsideClear(scrollRef: RefObject<HTMLElement | null>): void {
   const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // Click-outside clears the cell range and columns, never the checked rows; attached only while one exists.
   useEffect(() => {
     let attached = false;

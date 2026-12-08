@@ -17,7 +17,7 @@ import type {
   InteractionLayout,
   DataGridStoreState,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { getInternalActions, useDataGridStoreApi as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
+import { getInternalActions, useDataGridRawStore as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
 import type { LookupValue } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 import { createFillStore } from "./fill-store";

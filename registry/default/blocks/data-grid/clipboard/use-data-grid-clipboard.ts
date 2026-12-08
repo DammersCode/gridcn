@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { serializeCells } from "./serialize-cells";
-import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridActions, useDataGridInternalActions, useDataGridRawStore, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/compute";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
@@ -115,7 +115,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
   const { sanitizeFormulas } = options;
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const guard = useBulkGeneration();
 
   const copy = useCallback((): Promise<"ok" | "fallback" | "failed" | "no-selection"> => {

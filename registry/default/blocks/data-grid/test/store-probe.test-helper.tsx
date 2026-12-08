@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 /** Publishes the grid's own store api so a test can drive actions (e.g. `updateCells`) and read derived state. */
 export function StoreProbe({ onReady }: { onReady: (api: StoreApi<DataGridStoreState>) => void }) {
-  const api = useDataGridStoreApi();
+  const api = useDataGridRawStore();
   const readyRef = useRef(false);
   useEffect(() => {
     if (readyRef.current) return;

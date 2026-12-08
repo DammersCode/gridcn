@@ -461,7 +461,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * NaN, or thrown result defers that pair to the default text compare. `SortSpec` direction and
    * the empty-cell-last rule still apply.
    */
-  sortCompare?: ((a: TData, b: TData) => number) | undefined;
+  sortCompare?: ((a: ReadonlyRow<TData>, b: ReadonlyRow<TData>) => number) | undefined;
   /** Initial visibility, applied when the column id first appears; toggle at runtime through `setColumnHidden` or the columns menu. */
   hidden?: boolean | undefined;
   /** `false` disables the resize handle for this column; default true. */

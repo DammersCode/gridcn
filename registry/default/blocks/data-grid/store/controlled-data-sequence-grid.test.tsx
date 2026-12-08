@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { StrictMode, startTransition, useLayoutEffect, useState } from "react";
 import { DataGrid } from "../data-grid";
 import type { DataGridPlugin } from "../types";
-import { useDataGridStoreApi } from ".";
+import { useDataGridRawStore } from ".";
 import type { DataGridStoreState } from "./types";
 
 type Row = { id: string; a: number; b: number; c: number };
@@ -46,7 +46,7 @@ function mount(transition: boolean) {
   const plugin: DataGridPlugin = {
     name: "probe",
     Mount: function ProbeMount() {
-      probe.store = useDataGridStoreApi() as unknown as StoreApi;
+      probe.store = useDataGridRawStore() as unknown as StoreApi;
       return null;
     },
   };

@@ -13,7 +13,7 @@ import {
   type DataGridSyncProps,
 } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import type { DataChange } from "../types";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply (same convention as column-ux.browser.test.tsx)
 import "@/app/global.css";
@@ -32,7 +32,7 @@ const columns = defineColumns<Row>()([
 
 /** Grabs the live store API from inside the provider (row operations are driven exactly like a real consumer toolbar would). */
 function StoreCapture({ onReady }: { onReady: (store: StoreApi<DataGridStoreState>) => void }) {
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   const firedRef = useRef(false);
   if (!firedRef.current) {
     firedRef.current = true;

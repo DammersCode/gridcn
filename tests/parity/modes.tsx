@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { fullViewOf } from "@/registry/default/blocks/data-grid/store/compute";
 import type { ColumnDef, DataChange, FilterNode, SortSpec } from "@/registry/default/blocks/data-grid/types";
 import type { SaveAck } from "@/registry/default/blocks/data-grid/store/write-ack";
@@ -80,7 +80,7 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
   let loadRows: (start: number, end: number) => void = () => {};
 
   function Capture(): ReactNode {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const Probe = () => (

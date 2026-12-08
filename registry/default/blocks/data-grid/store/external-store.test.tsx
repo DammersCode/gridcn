@@ -6,7 +6,7 @@ import type { ColumnDef } from "../types";
 import {
   DataGridProvider,
   useDataGridActions,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridStoreProps,
   type DataGridStoreState,
 } from "../store";
@@ -57,7 +57,7 @@ describe("useDataGridStoreProps (external store ownership)", () => {
       external = r.store;
       return r;
     });
-    const consumer = renderHook(() => ({ actions: useDataGridActions(), api: useDataGridStoreApi() }), {
+    const consumer = renderHook(() => ({ actions: useDataGridActions(), api: useDataGridRawStore() }), {
       wrapper: function Wrapper({ children }: { children: ReactNode }) {
         return (
           <DataGridProvider store={external!}>

@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
-import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
+import type { CellRef, ColumnLayout, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
+import type { DataGridActions, ReadableStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
 import type { OverlayPluginCtx } from "./overlays";
@@ -12,8 +12,8 @@ import type { PluginCellMenuItems } from "./plugin-menu-types";
  * `<DataGridProvider ref>`, or from {@link useDataGridApi} anywhere under the provider.
  */
 export type DataGridApi<TData> = {
-  /** The same stable object `useDataGridActions` returns (public actions only). */
-  actions: DataGridActions;
+  /** The same stable object `useDataGridActions` returns (public actions only), with its row parameters typed as `TData`. */
+  actions: DataGridActions<TData>;
   /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` and `getRowAt` are the typed reads). */
   store: DataGridStoreWrapper;
   /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */
@@ -34,45 +34,35 @@ export type DataGridApi<TData> = {
   getRow(rowId: string): ReadonlyRow<TData> | undefined;
   /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
   getRowAt(viewRowIndex: number): ReadonlyRow<TData> | undefined;
+  /** A copy of the committed column layout (a resize drag counts once released); `actions.setColumnLayout` restores it. */
+  getColumnLayout(): ColumnLayout;
   /**
-   * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
-   * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
+   * The row id of every view row, in view order, like `useDataGridRowIds`; with `pageSize`, the rows of the shown page only. A group row gets its group id
+   * (`isGroupRowId`), and an unloaded row (a hole of a lazy source) its placeholder id, so entry `i` is the id of view row `i`. `{ loaded: true }` leaves the placeholders out.
    */
   getViewRowIds(options?: { loaded?: boolean | undefined }): readonly string[];
 };
 
 /**
- * The store state as plugins and the `api.store` handle see it: every state field except most of
- * the consumer's `on*` event callbacks and the core's internal slots (the `*Controlled` flags, the gesture
- * and pointer slots, the engine slots, the resolved `plugins` list). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
- * `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`, `onPageChange`, `onPageSizeChange`,
- * `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback
- * props without the `on` prefix stay too, such as `createRow`, `validateRow`, and `processPaste`. State reads return the
- * store's live objects (`data`, `selection`, `columns`) — they must not be mutated (no copy is
- * made; a copy per read would cost O(n) on the hot path).
+ * The store state as plugins and the `api.store` handle see it: an allowlist of the state and the configuration
+ * that add-ons read, with no `on*` callback of the props. A field that the store gains later stays out until it
+ * is listed here. State reads return the store's live objects (`data`, `selection`, `columns`);
+ * the arrays are `readonly`, and no field may be changed (a copy per read would cost O(n) on the hot path).
  */
-export type DataGridReadState = Omit<
-  DataGridStoreState,
-  | "onDataChange"
-  | "onValidationError"
-  | "onError"
-  | "onBeforeEditStart"
-  | "onEditEnd"
-  | "onSortStateChange"
-  | "onFilterStateChange"
-  | "onFilterJoinChange"
-  | "onSearchTextChange"
-  | "onColumnLayoutChange"
-  | "onColumnResizing"
-  | "onSelectionChange"
-  | "onActiveCellChange"
-  | "onCellDoubleClick"
-  | "onCellContextMenu"
-  | "onCellClick"
-  | "onCellKeyDown"
-  | "onRenderedRowsChange"
-  | "plugins"
-  | DataGridInternalStateKey
+export type DataGridReadState = Pick<
+  ReadableStoreState,
+  | "actions" | "activeCell" | "allMatching" | "announceResults" | "autosizeOnMount" | "cellErrors" | "cellTypes" | "checkSubtree"
+  | "checkedRowIds" | "checkedRowsLifetime" | "columnGroupModel" | "columnGroups" | "columnLayout" | "columnOrder" | "columnWidths" | "columns"
+  | "commands" | "copyHeaders" | "createRow" | "data" | "detailExpanded" | "detailToggleColumn" | "duplicateRow" | "editing"
+  | "editingError" | "enableColumnPinning" | "enableColumnReorder" | "enableColumnResize" | "enableColumnSelection" | "enableMultiRange" | "enablePasteNewRows" | "enableRangeSelection"
+  | "enableRowDelete" | "enableRowSelection" | "expanded" | "fetchFilterValues" | "filterJoin" | "filterMode" | "filterState" | "flashingCells"
+  | "gateTimeoutMs" | "gatesPending" | "getRowId" | "groupBy" | "groupLayout" | "groupMode" | "groupingEnabled"
+  | "headerClickBehavior" | "hiddenCheckedRowIds" | "hiddenColumns" | "inputDebounceMs" | "keepDetailsMounted" | "keymap" | "labels" | "liveAnnouncement"
+  | "locale" | "maxWriteCells" | "page" | "pageSize" | "pageSizeOptions" | "pendingSaveCount" | "pivot" | "pivotColumnIds"
+  | "processCellFromClipboard" | "readOnly" | "requestedGroupBy" | "rowGeometry" | "rowMarkers" | "rowMoveAnnouncement" | "sanitizeClipboardFormulas" | "saveStatus"
+  | "saveTimeoutMs" | "searchMatchRows" | "searchMatches" | "searchMatchesCapped" | "searchMode" | "searchOptions" | "searchText" | "selection"
+  | "serverHeld" | "sortLocale" | "sortMode" | "sortState" | "staleRowIds" | "totalRowCount" | "treeChecks" | "treeColumn"
+  | "validateRow" | "viewIndex" | "viewStale" | "visibleColumns"
 >;
 
 /**

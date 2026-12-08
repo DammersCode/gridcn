@@ -5,7 +5,7 @@ import { hydrateRoot } from "react-dom/client";
 import type { StoreApi } from "zustand/vanilla";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "./data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "./store";
+import { useDataGridRawStore, type DataGridStoreState } from "./store";
 import { textCellType } from "./cell-types/cell-types";
 import type { CellType } from "./types";
 import { isColumnReadOnly } from "./store/compute";
@@ -54,7 +54,7 @@ const flush = () => act(async () => await Promise.resolve());
 type Extra = Record<string, unknown> | undefined;
 function Grid({ columns, cellTypes, onProbe, provider, root }: { columns: ColumnDef<Row, unknown>[]; cellTypes?: Record<string, CellType> | undefined; onProbe?: ((api: StoreApi<DataGridStoreState>) => void) | undefined; provider?: Extra; root?: Extra }): ReactNode {
   function Probe() {
-    onProbe?.(useDataGridStoreApi());
+    onProbe?.(useDataGridRawStore());
     return null;
   }
   return (

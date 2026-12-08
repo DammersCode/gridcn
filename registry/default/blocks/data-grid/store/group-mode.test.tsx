@@ -5,7 +5,7 @@ import type { ColumnDef } from "../types";
 import type { ExpandedState, ServerGroupLayout, ServerGroupSlot } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { groupLayoutOfView, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { COLLAPSED, groupIdOf } from "./group-state";
 import { requestedGroupByOf } from "./group-sync";
@@ -211,7 +211,7 @@ describe("the layout prop", () => {
   function mount(first: ServerGroupLayout) {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (groupLayout: ServerGroupLayout, rows: Row[]) => (

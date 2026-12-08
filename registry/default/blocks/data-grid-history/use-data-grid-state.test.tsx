@@ -3,7 +3,7 @@ import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridState, type UseDataGridStateOptions } from "./use-data-grid-state";
 
 type Row = { id: string; name: string };
@@ -33,7 +33,7 @@ function setup(defaultRowsArg: readonly Row[] = defaultRows, opts: UseDataGridSt
   let store: StoreApi<DataGridStoreState> | null = null;
 
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
 
@@ -265,7 +265,7 @@ describe("useDataGridState plugins option", () => {
   it("a second grid that gets only the hook's data does not join the hook", () => {
     let preview: StoreApi<DataGridStoreState> | null = null;
     function CapturePreview() {
-      preview = useDataGridStoreApi();
+      preview = useDataGridRawStore();
       return null;
     }
     function TwoGrids() {

@@ -451,8 +451,8 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;
    /**
-    * Fires after a bulk paste, a fill, or an `updateCells` call settles, only when at least one cell
-    * was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
+    * Fires after a paste, a fill, a Delete or Cut clear, an `updateCells` call, a find and replace, or an
+    * `editRows` save or checkbox toggle settles, only when at least one cell was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
     */
    onValidationError?: ((event: GridValidationErrorEvent) => void) | undefined;
    /** Fired on a double-click on a cell. See {@link CellMouseHandler}. */
@@ -471,8 +471,6 @@ export type DataGridSyncProps<TData = unknown> = {
      * Useful for lazy-loading/prefetch/analytics add-ons; core has no fetching logic of its own.
      */
     onRenderedRowsChange?: ((range: { start: number; end: number }) => void) | undefined;
-    /** @internal `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */
-    serverHeld?: boolean | undefined;
     /**
      * Fires on every live width write during a resize drag (`actions.previewColumnWidth`, per drag
     * frame) — the in-progress counterpart to `onColumnLayoutChange`'s once-per-commit snapshot.

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { DataChange } from "../types";
 import { withFilterIds } from "../store/compute";
-import { DataGridProvider, createDataGridSelector, useDataGridInternalActions, useDataGridActiveCell, useDataGridEditing, useDataGridFilterState, useDataGridIsColumnFiltered, useDataGridRow, useDataGridSearchMatches, useDataGridSearchText, useDataGridSelection, useDataGridSortState, useDataGridStoreApi, useDataGridViewIndex, useDataGridViewStale, type DataGridStoreState, useDataGridSelector } from "../store";
+import { DataGridProvider, createDataGridSelector, useDataGridInternalActions, useDataGridActiveCell, useDataGridEditing, useDataGridFilterState, useDataGridIsColumnFiltered, useDataGridRow, useDataGridSearchMatches, useDataGridSearchText, useDataGridSelection, useDataGridSortState, useDataGridRawStore, useDataGridViewIndex, useDataGridViewStale, type DataGridStoreState, useDataGridSelector } from "../store";
 import type { FilterGroup, FilterNode, FilterSpec, SortSpec } from "../types";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, columns, rows, makeWrapper, makeConfigWrapper, type EditRow, makeUncontrolledWrapper } from "./store-setup.test-helper";
@@ -392,7 +392,7 @@ describe("useDataGridSelector / typed useDataGridRow", () => {
     let storeApi: import("zustand/vanilla").StoreApi<DataGridStoreState> | null = null;
     function Probe() {
       useOnCommit(() => renders++);
-      storeApi = useDataGridStoreApi();
+      storeApi = useDataGridRawStore();
       useDataGridSelector<Row, { n: number }>(
         (s) => ({ n: s.data.length }),
         (a, b) => a.n === b.n,

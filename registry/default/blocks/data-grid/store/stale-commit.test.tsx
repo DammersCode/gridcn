@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridActions, useDataGridStoreApi } from "../store";
+import { DataGridProvider, useDataGridActions, useDataGridRawStore } from "../store";
 
 type Row = { id: string; name: string; note: string };
 
@@ -30,7 +30,7 @@ function makeWrapper(onDataChange?: (next: readonly Row[], change: DataChange<Ro
 
 function useHarness() {
   const actions = useDataGridActions();
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   return { actions, store };
 }
 

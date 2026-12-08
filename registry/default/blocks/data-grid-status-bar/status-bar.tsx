@@ -15,7 +15,7 @@ import {
   selectCellType,
   type DataGridStatusBarLabels,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { forEachDataIndex, fullViewOf, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { forEachDataIndex, fullViewOf, matchingRowTotal, mergeLabelLayers, useDataGridSelector, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_STATUS_CELLS } from "./compute-selection-stats";
 import { useDataGridSelectionStats } from "./use-data-grid-selection-stats";
@@ -23,7 +23,7 @@ import { useDataGridSelectionStats } from "./use-data-grid-selection-stats";
 const dataRowCounts = new WeakMap<object, number>();
 
 /** The rows of the shown view; the group rows of a grouped view are not rows, except under pivot, where every row is a pivot row. */
-function dataRowsInView(s: Pick<DataGridStoreState, "viewIndex" | "groupLayout" | "pivot">): number {
+function dataRowsInView(s: Pick<DataGridReadState, "viewIndex" | "groupLayout" | "pivot">): number {
   if (!s.groupLayout || s.pivot) return s.viewIndex.length;
   const cached = dataRowCounts.get(s.viewIndex);
   if (cached !== undefined) return cached;

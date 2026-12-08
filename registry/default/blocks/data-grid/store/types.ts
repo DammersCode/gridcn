@@ -51,7 +51,7 @@ export type { SelectionChangeDetails, SelectionChangePhase } from "./selection-c
 // Past this boundary TData erases to unknown: a column and its row always come from the same typed
 // `data`, so the ColumnDef functions take the store's `row: unknown` with no cast.
 /** `DataGridSyncProps` cast to the store's internal row-agnostic shape; the one unsafe cast, applied once at the boundary. The grid never mutates the readonly sort and filter inputs. */
-export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail" | "sortState" | "defaultSortState" | "filterState" | "defaultFilterState"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined; sortState?: SortSpec[] | undefined; defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined; filterState?: FilterNode[] | undefined; defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined };
+export type InternalSyncProps = Omit<DataGridSyncProps<unknown>, "getRowId" | "tree" | "detail" | "sortState" | "defaultSortState" | "filterState" | "defaultFilterState"> & { getRowId: (row: unknown, dataRowIndex: number) => string; tree?: TreeFeature | undefined; detail?: DetailFeature | undefined; sortState?: SortSpec[] | undefined; defaultSortState?: SortSpec[] | (() => SortSpec[] | null | undefined) | undefined; filterState?: FilterNode[] | undefined; defaultFilterState?: FilterNode[] | (() => FilterNode[] | null | undefined) | undefined; /** `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */ serverHeld?: boolean | undefined };
 
 export type { PluginDataChangeObserver, ResolvedBandSegment, ResolvedPluginMount, ResolvedPluginOverlay, ResolvedPlugins } from "./resolved-plugins";
 /**
@@ -139,7 +139,7 @@ export type DataGridStoreState = Omit<
   | "readOnly"
   | "keymap" | "getRowHeight" | "detailHeight" | "hasDetail" | "defaultDetailExpanded"
 > & GroupStoreState & RowHeightsState & TreeCheckState & {
-  /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter (mutated in place by the commit actions). */
+  /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter. Each commit writes a new array and never writes a row in place. */
   data: readonly unknown[];
   /** Whether `data` is controlled (the `data` prop was defined on the last `_syncProps`/init) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */
   dataControlled: boolean;
@@ -354,7 +354,7 @@ export type DataGridStoreState = Omit<
    * context menu) goes through this field.
    */
   readOnly: boolean;
-  /** @internal The server hook holds the rows of the previous spec: user gestures that write are refused, consumer writes pass. Only write paths read it. */
+  /** `true` while the server hook holds the rows of the previous spec: user gestures that write are refused, consumer writes pass. Only `useDataGridServerRows` sets it. */
   serverHeld: boolean;
   /**
    * The effective keymap — `DEFAULT_KEYMAP` merged with the `keymap` sync prop — seeded at store
@@ -378,7 +378,13 @@ export type DataGridStoreState = Omit<
 };
 
 /** `DataGridStoreState` with `data` typed as `readonly ReadonlyRow<TData>[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
-export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly ReadonlyRow<TData>[] };
+export type DataGridStoreStateOf<TData> = Omit<ReadableStoreState, "data" | DataGridInternalStateKey> & { data: readonly ReadonlyRow<TData>[] };
+
+/** The state arrays that every read outside the store hands out as `readonly`: the store replaces them, a reader must not change them. */
+export type ReadonlyStateArrays = { columnOrder: readonly string[] | null; sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; searchMatches: readonly SearchMatch[]; viewIndex: readonly number[] };
+
+/** {@link DataGridStoreState} as readers see it: the {@link ReadonlyStateArrays} fields are `readonly`. A helper that only reads picks from this type. */
+export type ReadableStoreState = Omit<DataGridStoreState, keyof ReadonlyStateArrays> & ReadonlyStateArrays;
 
 export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 

@@ -5,7 +5,7 @@ import type { GridAction, Keymap, ViewCoord } from "../types";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
 import { isPrintableKey, matchKeymap, type KeymapEvent } from "../keyboard";
-import { useDataGridActions, useDataGridStoreApi } from "../store";
+import { useDataGridActions, useDataGridRawStore } from "../store";
 import { visualArrowKey } from "../virtualization/direction";
 import { isForeignEvent } from "./portaled-events";
 import { gridAttrSelector } from "../data-attributes";
@@ -90,7 +90,7 @@ type UseGridKeyDownOptions = {
 export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKeyboardEvent<HTMLElement>) => void {
   const { scrollRef, keymap, isMacRef, layoutRef, pendingActionFrameRef, markSelectionPointer, scrollActiveCellIntoView } = options;
   const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // weak, so the last key event and its removed editor input are not kept alive
   const [handledKeyEvents] = useState(() => new WeakSet<Event>());
   const [warnOnce] = useState(createWarnOnce);

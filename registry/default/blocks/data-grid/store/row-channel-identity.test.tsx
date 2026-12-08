@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { getSelectedViewRows } from "../selection/selected-view-rows";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { getSelectedRowIds } from "./compute";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
@@ -30,7 +30,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const getRowId = (row: Row) => row.id;
@@ -179,7 +179,7 @@ describe("row channel remap cost", () => {
     const getRowId = vi.fn((row: Row) => row.id);
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const data = bigRows();
@@ -207,7 +207,7 @@ describe("row channel over unloaded rows", () => {
   it("keeps select-all checks on unloaded rows when a page loads them", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const getRowId = (row: Row | undefined, index: number) => (row === undefined ? `__lazy-unloaded-${index}` : row.id);

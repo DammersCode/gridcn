@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, useDataGridActions, useDataGridSelectedRows, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
-import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore } from "@/registry/default/blocks/data-grid/store";
 import { DataGridStatusBar } from "./status-bar";
 
 afterEach(cleanup);
@@ -22,10 +22,10 @@ const rows: Row[] = [
 
 let actions: ReturnType<typeof useDataGridActions> | null = null;
 let selected: ReturnType<typeof useDataGridSelectedRows> | null = null;
-let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+let store: ReturnType<typeof useDataGridRawStore> | null = null;
 function Probe() {
   actions = useDataGridActions();
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   selected = useDataGridSelectedRows();
   return null;
 }

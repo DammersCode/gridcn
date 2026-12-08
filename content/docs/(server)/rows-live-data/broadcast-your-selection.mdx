@@ -129,7 +129,7 @@ The receiver resolves the ids against its own view. The receiver drops a row tha
 
 `getRowIds()` lists every selected row, and checked rows count too. A select-all of 100,000 rows sends 100,000 ids. Cap the list on the sender or on the server.
 
-- In scroll mode, `getRowIds()` skips unloaded rows. A peer paints only the loaded rows of the range. `getViewRowIds({ loaded: true })` on the grid ref lists the same loaded rows of the whole view.
+- In scroll mode, `getRowIds()` skips unloaded rows. A peer paints only the loaded rows of the range. `getViewRowIds({ loaded: true })` on the grid ref lists the loaded rows of the whole view, with the group ids of a grouped view. `isGroupRowId(id)` from `data-grid-sdk` tells a group id from a row id.
 - `getRowIds()` lists the rows of every range and the checked rows together. For several ranges, build the row ids of each range from its corners and the view order, and send one entry per range.
 - The sample waits 100 ms after the last change before it sends, because a drag fires one change for each step.
 

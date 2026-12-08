@@ -38,8 +38,8 @@ const choiceColumns = defineColumns<Row>()([
 
 type Probe = {
   views: UseDataGridViewsResult;
-  sort: SortSpec[];
-  filter: FilterNode[];
+  sort: readonly SortSpec[];
+  filter: readonly FilterNode[];
   search: string;
   actions: ReturnType<typeof useDataGridActions>;
   joinOf: () => string;

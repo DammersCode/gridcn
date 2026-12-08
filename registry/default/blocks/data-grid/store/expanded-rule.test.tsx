@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGridBody, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi } from ".";
+import { useDataGridRawStore } from ".";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createDataGridStore } from "./create-store";
@@ -122,9 +122,9 @@ describe("isExpandedByDefault", () => {
   });
 
   it("calls the rule of the latest render through the provider when only the function changed", () => {
-    let api: ReturnType<typeof useDataGridStoreApi> | null = null;
+    let api: ReturnType<typeof useDataGridRawStore> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const tree = (rule: (ctx: { row: unknown }) => boolean) => (

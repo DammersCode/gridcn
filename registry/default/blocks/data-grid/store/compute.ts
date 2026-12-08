@@ -43,6 +43,7 @@ import { pivotCellAt, pivotTextReader } from "./pivot-view";
 import type {
   AnyColumnDef,
   DataGridStoreState,
+  ReadableStoreState,
   InternalSyncProps,
   SelectionChangeDetails,
 } from "./types";
@@ -67,7 +68,7 @@ export function flashCellKey(rowId: string, columnId: string): string {
 
 /** True when a loaded row in the old view no longer sits at its position in the next view; holes and appended rows do not count. */
 export function viewRowsMoved(
-  s: Pick<DataGridStoreState, "viewIndex" | "data" | "getRowId">,
+  s: Pick<ReadableStoreState, "viewIndex" | "data" | "getRowId">,
   nextViewIndex: readonly number[],
   nextData: readonly unknown[],
   nextGetRowId: DataGridStoreState["getRowId"],

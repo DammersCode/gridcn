@@ -3,7 +3,7 @@
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { useShallow } from "zustand/react/shallow";
-import { useDataGridIsRowChannelSelected, useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
+import { useDataGridIsRowChannelSelected, useDataGridRowCellState, useDataGridStore, useDataGridRawStore } from "./store";
 import { dataIndexAt } from "./store/view-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
@@ -103,7 +103,7 @@ export const DataGridRow = memo(function DataGridRow({
     }),
   );
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   // Mount-time data part of a shared detail track, so the server HTML has it; body.tsx rewrites it imperatively.
   const [initialDataHeight] = useState(() => {
     const geometry = storeApi.getState().rowGeometry;

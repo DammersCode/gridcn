@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridActions, useDataGridColumnWidth, useDataGridColumnWidths, useDataGridStoreApi } from ".";
+import { DataGridProvider, useDataGridActions, useDataGridColumnWidth, useDataGridColumnWidths, useDataGridRawStore } from ".";
 
 type Row = Record<string, string>;
 
@@ -35,7 +35,7 @@ describe("column widths keyed by inherited Object property names", () => {
   it("keeps the def pin of a __proto__ column under a columnLayout without pins", () => {
     let pins: unknown = null;
     function Probe() {
-      pins = useDataGridStoreApi().getState().columnLayout.pins;
+      pins = useDataGridRawStore().getState().columnLayout.pins;
       return null;
     }
     const pinned = columns.map((column) => (column.id === "__proto__" ? { ...column, pin: "start" as const } : column));

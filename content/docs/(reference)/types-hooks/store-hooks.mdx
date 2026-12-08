@@ -166,7 +166,7 @@ export function TotalBadge() {
 
 ## createDataGridHooks [#createdatagridhooks]
 
-`createDataGridHooks<TData>()` returns `useDataGridApi`, `useDataGridRow`, `useDataGridVisibleColumns`, `useDataGridAllColumns`, and `useDataGridSelector`, with the row type fixed. Call it once at module scope:
+`createDataGridHooks<TData>()` returns `useDataGridApi`, `useDataGridActions`, `useDataGridRow`, `useDataGridVisibleColumns`, `useDataGridAllColumns`, and `useDataGridSelector`, with the row type fixed. The actions then take rows of that type, as in `commitChange` and `replaceRowId`. Call it once at module scope:
 
 ```tsx
 import { createDataGridHooks } from "@/components/data-grid/data-grid";

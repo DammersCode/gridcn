@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cellTypes, DataGridProvider, DataGridRoot, type AnyColumnDef, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { displayText, setFilterValuesOf, UnparseableTextError, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore } from "@/registry/default/blocks/data-grid/store";
 import { groupKeyOf } from "@/registry/default/blocks/data-grid/store/group-state";
 import { isCounted } from "@/registry/default/blocks/data-grid/aggregate";
 import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
@@ -261,10 +261,10 @@ describe("multiSelect in the grid pipelines", () => {
 describe("multiSelect writes", () => {
   function setup() {
     const onDataChange = vi.fn();
-    let store!: ReturnType<typeof useDataGridStoreApi>;
+    let store!: ReturnType<typeof useDataGridRawStore>;
     let history!: UseDataGridHistoryResult<Row>;
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     function Harness() {

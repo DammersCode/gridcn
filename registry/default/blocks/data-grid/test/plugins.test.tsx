@@ -16,7 +16,7 @@ import {
   type DataGridPlugin,
   type RowBandRenderCtx,
 } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { EMPTY_PLUGINS, pluginCellMenuItems, mergePluginCommands, mergePluginKeymaps, resolvePluginsList } from "../store/plugins";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
@@ -47,7 +47,7 @@ function editChange(rowId: string, next: Row, prev: Row): DataChange<Row> {
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 
@@ -512,7 +512,7 @@ describe("plugin identity across renders", () => {
     const plugin = { name: "moving", Overlay: () => null } as const;
     const stores: Record<string, StoreApi<DataGridStoreState>> = {};
     function Capture({ id }: { id: string }) {
-      stores[id] = useDataGridStoreApi();
+      stores[id] = useDataGridRawStore();
       return null;
     }
     const pair = (aPlugins: readonly DataGridPlugin[], bPlugins: readonly DataGridPlugin[]) => (
@@ -539,7 +539,7 @@ describe("plugin identity across renders", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const stores: StoreApi<DataGridStoreState>[] = [];
     function Capture() {
-      stores.push(useDataGridStoreApi());
+      stores.push(useDataGridRawStore());
       return null;
     }
     const list = [plugin];

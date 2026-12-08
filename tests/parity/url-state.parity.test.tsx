@@ -4,7 +4,7 @@ import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridUrlState } from "@/registry/default/blocks/data-grid-url-state/data-grid-url-state";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { serializeFilterState } from "@/registry/default/blocks/data-grid-url-state/filter-param";
 import type { ColumnDef } from "@/registry/default/blocks/data-grid/types";
 import { columns, makeRows, type Row } from "./modes";
@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 let api: StoreApi<DataGridStoreState> | null = null;
 function Capture() {
-  api = useDataGridStoreApi();
+  api = useDataGridRawStore();
   return null;
 }
 const state = () => api!.getState();

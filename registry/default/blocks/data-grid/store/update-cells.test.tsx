@@ -11,7 +11,7 @@ import {
   useDataGridSearchMatches,
   useDataGridSelection,
   useDataGridStore,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridViewIndex,
   useDataGridViewStale,
 } from "../store";
@@ -1012,7 +1012,7 @@ describe("controlled echo detection", () => {
         </DataGridProvider>
       );
     }
-    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     const registry = result.current.store.getState().cellTypes;
     const before = result.current.viewIndex;
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
@@ -1038,7 +1038,7 @@ describe("controlled echo detection", () => {
         </DataGridProvider>
       );
     }
-    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     expect(result.current.viewIndex).toEqual([1, 0, 2]);
     const registry = result.current.store.getState().cellTypes;
     registryProp = { price: byPriceDesc };
@@ -1454,7 +1454,7 @@ describe("row operations under sortMode server", () => {
         </DataGridProvider>
       );
     }
-    return renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    return renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
   }
 
   it("insertRow moves the active cell like an unsorted grid", () => {

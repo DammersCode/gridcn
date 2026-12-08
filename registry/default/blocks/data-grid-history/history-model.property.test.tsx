@@ -3,7 +3,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
 type Row = { id: string; name: string; qty: number | null; done: boolean; due: string | null; status: string | null };
@@ -55,7 +55,7 @@ function mount(start: readonly Row[]) {
   let store: StoreApi<DataGridStoreState> | null = null;
   let nextId = 0;
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   function Harness() {

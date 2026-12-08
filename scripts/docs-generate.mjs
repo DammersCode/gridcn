@@ -696,7 +696,7 @@ const ACTION_PURPOSE = {
 /** name -> JSDoc text of every member of `DataGridActions`, in source order. */
 function actionDocs() {
   const text = read(ACTIONS_FILE);
-  const start = text.indexOf("export type DataGridActions = {");
+  const start = text.search(/export type DataGridActions\b/);
   const body = text.slice(start, text.indexOf("\n};", start));
   const docs = new Map();
   for (const name of members(ACTIONS_FILE, "DataGridActions")) {

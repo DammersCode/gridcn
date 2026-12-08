@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
 type Row = { id: string; name: string };
@@ -14,7 +14,7 @@ function mount() {
   let store!: StoreApi<DataGridStoreState>;
   const changes: DataChange<Row>[] = [];
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   function Harness() {
@@ -77,7 +77,7 @@ describe("a save that refuses one cell of a change", () => {
     const onSave = (change: DataChange<Pair>) =>
       change.source === "paste" ? new Promise<{ rejected: { rowId: string; columnId: string }[] }>((resolve) => (refuseName = () => resolve({ rejected: [{ rowId: "a", columnId: "name" }] }))) : Promise.resolve();
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     function Harness() {

@@ -62,6 +62,31 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 const inferred = columnCallbacksStayCompatible();
 export const upperIsString: Equal<string, ReturnType<NonNullable<(typeof inferred)[2]["accessorFn"]>>> = true;
 
+export function sortAndConflictRowsAreReadOnly() {
+  const cols = defineColumns<Row>()([
+    {
+      id: "age",
+      header: "Age",
+      accessorKey: "age",
+      type: "number",
+      sortCompare: (a, b) => {
+        // @ts-expect-error sortCompare rows are read-only
+        a.age = 1;
+        return a.age - b.age;
+      },
+    },
+  ]);
+  DataGrid({
+    data: rows,
+    columns: cols,
+    resolveSaveConflict: (ctx) => {
+      // @ts-expect-error the grid's row in a save conflict is read-only
+      ctx.mine.age = 1;
+      return "mine";
+    },
+  });
+}
+
 export function apiReadsAreReadOnly(api: DataGridApi<Row>) {
   const row = api.getRow("a");
   // @ts-expect-error getRow rows are read-only

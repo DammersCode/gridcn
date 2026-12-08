@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, SelectionState } from "../types";
 import { DataGrid, DataGridProvider } from "../data-grid";
-import { getInternalActions, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { getInternalActions, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import * as selectionStateModule from "../store/selection-state";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -35,7 +35,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (

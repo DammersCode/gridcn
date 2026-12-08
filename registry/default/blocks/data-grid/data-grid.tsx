@@ -5,11 +5,13 @@ import type { DataGridApi, ReadonlyRow } from "./types";
 import {
   DataGridProvider,
   createDataGridSelector,
+  useDataGridActions,
   useDataGridAllColumns,
   useDataGridRow,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridVisibleColumns,
   type ColumnDefOf,
+  type DataGridActions,
   type DataGridProviderProps,
   type ExternalStoreProps,
   type OwnedStoreProps,
@@ -315,18 +317,19 @@ export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>)
  * stable for the grid's lifetime, safe to close over.
  */
 export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): DataGridApi<TData> {
-  const api = apiHandleOf<TData>(useDataGridStoreApi());
+  const api = apiHandleOf<TData>(useDataGridRawStore());
   useImperativeHandle(ref, () => api, [api]);
   return api;
 }
 
 /**
- * Types every row-reading hook once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
- * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows without a type argument at each call.
+ * Types every hook that reads or takes rows once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
+ * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows and passes them to the actions without a type argument at each call.
  */
 export function createDataGridHooks<TData>() {
   return {
     useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>, // fixes TData on the plain hooks, which are generic over the erased row type
+    useDataGridActions: useDataGridActions as () => DataGridActions<TData>, // same TData fix
     useDataGridRow: useDataGridRow as (viewRowIndex: number) => ReadonlyRow<TData> | undefined, // same TData fix
     useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[], // same TData fix

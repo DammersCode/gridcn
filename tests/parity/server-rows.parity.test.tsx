@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { useDataGridServerRows, type ServerRowsPageRequest, type ServerRowsAnswer } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import type { DataChange } from "@/registry/default/blocks/data-grid/types";
 import { columns, type Row } from "./modes";
 
@@ -32,7 +32,7 @@ async function mountServer(fetchRows: Fetch, onSave?: (change: DataChange<Row>) 
   let server!: ReturnType<typeof useDataGridServerRows<Row>>;
   let api: StoreApi<DataGridStoreState> | null = null;
   function Capture() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   function Tree() {

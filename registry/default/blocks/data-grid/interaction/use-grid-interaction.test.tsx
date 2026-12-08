@@ -5,7 +5,7 @@ import type { ColumnDef } from "../types";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import type { Keymap } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { DataGridProvider, useDataGridActions, useDataGridActiveCell, useDataGridSelection, useDataGridStoreApi } from "../store";
+import { DataGridProvider, useDataGridActions, useDataGridActiveCell, useDataGridSelection, useDataGridRawStore } from "../store";
 import { jumpToDataBoundary, pointerToCoord, useGridInteraction, type InteractionLayout } from "./use-grid-interaction";
 import type { DataGridStoreState } from "../store";
 import { uniformGeometry } from "../virtualization/row-geometry";
@@ -173,7 +173,7 @@ function renderInteraction(
       actions: useDataGridActions(),
       activeCell: useDataGridActiveCell(),
       selection: useDataGridSelection(),
-      storeApi: useDataGridStoreApi(),
+      storeApi: useDataGridRawStore(),
     }),
     { wrapper: Wrapper },
   );

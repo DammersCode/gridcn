@@ -13,7 +13,7 @@ import {
   useDataGridRowIds,
   useDataGridRowMarkers,
   useDataGridSelector,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type AnyColumnDef,
 } from "./store";
 import { selectRowIdToViewRow } from "./store/hooks";
@@ -108,7 +108,7 @@ export type DataGridBodyProps = {
 /** A data row under its own {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
 const gated = (scope: object | undefined, row: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{row}</CellBoundaryGate> : row);
 
-type StoreApiOf = ReturnType<typeof useDataGridStoreApi>;
+type StoreApiOf = ReturnType<typeof useDataGridRawStore>;
 
 /** Fires `onRenderedRowsChange` after the commit, only when the committed range moved; `measured` skips the fallback range useRowWindow replaces before paint. */
 function useRenderedRowsChange(start: number, end: number, measured: boolean, storeApi: StoreApiOf): void {
@@ -392,7 +392,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const root = useDataGridRootContext();
   const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef } = root;
   const readOnly = useDataGridReadOnly();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const rowMarkers = useDataGridRowMarkers();
   const rowCount = useDataGridRowCount();
   const activeCell = useDataGridActiveCell();

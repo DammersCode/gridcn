@@ -80,7 +80,7 @@ function completeUngroupedOrder(columns: readonly AnyColumnDef[], columnOrder: r
  */
 export function computeVisibleColumns(
   columns: readonly AnyColumnDef[],
-  columnOrder: string[] | null,
+  columnOrder: readonly string[] | null,
   hiddenColumns: readonly string[],
   groups?: ColumnGroupModel | null,
 ): readonly AnyColumnDef[] {

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { DataGrid, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi } from "../store";
+import { useDataGridRawStore } from "../store";
 
 type Row = { id: string; name: string };
 
@@ -21,9 +21,9 @@ beforeAll(() => {
 });
 
 function pressColumnKey(col: number, props: Record<string, unknown> = {}) {
-  let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+  let store: ReturnType<typeof useDataGridRawStore> | null = null;
   function Probe() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   render(<DataGrid defaultData={rows} columns={columns} getRowId={(r: Row) => r.id} aria-label="People" toolbar={<Probe />} {...props} />);

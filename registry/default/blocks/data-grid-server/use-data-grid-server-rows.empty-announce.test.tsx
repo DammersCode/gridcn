@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer } from "./use-data-grid-server-rows";
 
 type Row = { id: string; name: string };
@@ -37,7 +37,7 @@ describe.each(["pages", "scroll"] as const)("empty result with revalidateInterva
       );
     }
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       const live = api.getState().liveAnnouncement;
       if (live) announcements.add(live);
       return null;

@@ -4,7 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGrid } from "../data-grid";
 import { hasCellSelection } from "../interaction/dispatch-grid-action";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string };
 
@@ -20,7 +20,7 @@ afterEach(cleanup);
 function mountWithRange(buttonProps: Record<string, string>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const ref = { rowId: "1", columnId: "name" };

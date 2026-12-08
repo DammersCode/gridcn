@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type DataGridPlugin, type Keymap } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { enabledGlobalActions, resolveGlobalShortcut, type GlobalShortcutContext, type GlobalShortcutEvent } from "../keyboard/global-shortcuts";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
@@ -18,7 +18,7 @@ const getRowId = (row: Row) => row.id;
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 

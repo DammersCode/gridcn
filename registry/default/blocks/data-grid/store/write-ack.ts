@@ -1,4 +1,4 @@
-import type { DataChange, DataOp } from "../types";
+import type { DataChange, DataOp, ReadonlyRow } from "../types";
 import type { DataGridActions } from "./types";
 import { isThenable } from "./async-gate";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -123,7 +123,7 @@ export type SaveRejectedContext<TData> = {
 export type SaveConflictContext<TData> = {
   rowId: string;
   /** The row in the grid now. */
-  mine: TData;
+  mine: ReadonlyRow<TData>;
   /** The server's row (`SaveRejection.current`). */
   theirs: TData;
   /** The refused change `onSave` received. */

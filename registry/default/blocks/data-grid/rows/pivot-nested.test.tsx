@@ -9,7 +9,7 @@ import { createDataGridStore } from "../store/create-store";
 import { groupRowMetaAt } from "../store/group-positions";
 import { groupIdOf } from "../store/group-state";
 import { pivotCellText } from "../store/pivot-view";
-import { useDataGridStoreApi } from "../store/provider";
+import { useDataGridRawStore } from "../store/provider";
 import type { InternalSyncProps } from "../store/types";
 import { viewIndex } from "../types";
 
@@ -229,7 +229,7 @@ describe("autosize of the groupBy column on nested pivot rows", () => {
 describe("the group-row menu on nested pivot rows", () => {
   const specsAt = (row: number) => {
     const wrapper = ({ children }: { children: ReactNode }) => <DataGridProvider {...providerProps(openLayout, {})}>{children}</DataGridProvider>;
-    const { result } = renderHook(() => ({ specs: useDefaultGroupRowMenuItems(row), store: useDataGridStoreApi() }), { wrapper });
+    const { result } = renderHook(() => ({ specs: useDefaultGroupRowMenuItems(row), store: useDataGridRawStore() }), { wrapper });
     return result.current.specs.map((spec) => spec.id);
   };
 

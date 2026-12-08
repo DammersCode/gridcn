@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type AnyColumnDef, type ColumnDef, type GridErrorEvent } from "../data-grid";
-import { useDataGridStoreApi, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridSyncProps } from "../store";
 import { createDataGridStore } from "../store/create-store";
 import { textCellType } from "../cell-types/text";
 import { pasteText } from "../clipboard/use-grid-clipboard";
@@ -48,7 +48,7 @@ function Shell({ onError, plugins, children, props }: { onError?: Handlers["onEr
 async function editAndSettle(props: Partial<DataGridSyncProps<Row>>, onError: Handlers["onError"], rounds = 8) {
   let commit!: () => void;
   function Edit() {
-    const store = useDataGridStoreApi();
+    const store = useDataGridRawStore();
     commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
     return null;
   }

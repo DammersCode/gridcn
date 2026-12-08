@@ -7,7 +7,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { useDataGridServerRows, type ServerRowsPageRequest } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { columnsFromDrizzleTable, createDrizzleGridQuery } from "@/registry/default/blocks/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { columns, type Row } from "./modes";
 
 const items = sqliteTable("items", { id: text("id").primaryKey(), name: text("name"), n: integer("n").notNull() });
@@ -36,7 +36,7 @@ async function mountLayer(fetchRows: Fetch, mode: "pages" | "scroll") {
   let server!: ReturnType<typeof useDataGridServerRows<Row>>;
   let api: StoreApi<DataGridStoreState> | null = null;
   function Capture() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   function Tree() {

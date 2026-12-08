@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
 type Row = { id: string; name: string };
@@ -18,7 +18,7 @@ describe("a refused save with keep: true", () => {
     let store!: StoreApi<DataGridStoreState>;
     const onSave = (change: DataChange<Row>) => (change.source === "edit" ? Promise.resolve({ rejected: [{ rowId: "a", keep: true }] }) : Promise.resolve());
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     function Harness() {
