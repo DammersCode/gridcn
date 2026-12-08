@@ -10,11 +10,10 @@ import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolba
 import type { LoggedQuery, QueryDemoRow } from "./data-grid-server-query-demo-db";
 
 const columnDefs = defineColumns<QueryDemoRow>()([
-  { id: "id", header: "Id", accessorKey: "id", type: "number", width: 70 },
-  { id: "customer", header: "Customer", accessorKey: "customer", type: "text", width: 140, flex: 1 },
-  { id: "region", header: "Region", accessorKey: "region", type: "select", width: 100 },
-  { id: "make", header: "Make", accessorKey: "make", type: "select", width: 100 },
-  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 90 },
+  { id: "id", header: "Id", accessorKey: "id", type: "number", width: 60 },
+  { id: "customer", header: "Customer", accessorKey: "customer", type: "text", width: 120, flex: 1 },
+  { id: "region", header: "Region", accessorKey: "region", type: "select", width: 90 },
+  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 80 },
 ] as const);
 
 type Demo = Awaited<ReturnType<typeof import("./data-grid-server-query-demo-db").createQueryDemo>>;
@@ -83,12 +82,13 @@ function SelectionGrid({ demo, last }: { demo: Demo; last: LoggedQuery[] }): Rea
         fetchFilterValues={({ columnId, query, filters }) => demo.query.filterValues({ columnId, query, filters })}
         readOnly
         rowMarkers="checkbox"
+        checkedRowsLifetime="across-filters"
       >
         <p className="m-0 text-sm text-muted-foreground">
-          Filter a column, check the header checkbox, and pick Select all matching in the bar. Then ask the route which rows the selection holds.
+          Check a few rows, or filter a column and check the header checkbox to select every matching row. Then ask the route which rows the selection holds.
         </p>
         <div className="flex h-[300px] flex-col overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -129,7 +129,7 @@ function SelectionAnswer({ demo }: { demo: Demo }): ReactNode {
       <Button type="button" variant="outline" size="sm" onClick={() => void ask()}>
         Ask the route
       </Button>
-      <code role="status" className="min-w-0 flex-1 break-all text-xs text-muted-foreground">
+      <code role="status" aria-label="Route answer" className="min-w-0 flex-1 break-all text-xs text-muted-foreground">
         {answer ?? `selection mode: ${selection.mode}`}
       </code>
     </div>

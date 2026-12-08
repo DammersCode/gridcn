@@ -8,11 +8,10 @@ import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolba
 import type { LoggedQuery, QueryDemoRow } from "./data-grid-server-query-demo-db";
 
 const columnDefs = defineColumns<QueryDemoRow>()([
-  { id: "id", header: "Id", accessorKey: "id", type: "number", width: 70, readOnly: true },
-  { id: "customer", header: "Customer (40)", accessorKey: "customer", type: "text", width: 150, flex: 1 },
-  { id: "region", header: "Region", accessorKey: "region", type: "select", width: 100 },
-  { id: "model", header: "Model (20)", accessorKey: "model", type: "text", width: 110 },
-  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 90 },
+  { id: "id", header: "Id", accessorKey: "id", type: "number", width: 60, readOnly: true },
+  { id: "customer", header: "Customer (40)", accessorKey: "customer", type: "text", width: 120, flex: 1 },
+  { id: "model", header: "Model (20)", accessorKey: "model", type: "text", width: 100 },
+  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 80 },
 ] as const);
 
 type Demo = Awaited<ReturnType<typeof import("./data-grid-server-query-demo-db").createQueryDemo>>;
@@ -88,7 +87,7 @@ function SaveGrid({ demo, last }: { demo: Demo; last: LoggedQuery[] }): ReactNod
       </p>
       <div className="flex h-[300px] flex-col overflow-hidden rounded-md border border-border">
         <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters }) => demo.boundedQuery.filterValues({ columnId, query, filters })}>
-          <DataGridRoot className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

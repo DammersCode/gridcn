@@ -48,6 +48,9 @@ const DEMOS: readonly (readonly [string, ReactNode])[] = [
   ["cursor-query", <CursorQueryDemo key="cursor-query" />],
 ];
 
+// The tutorial pins a 200 px Name column, so on the narrow test viewport the other columns scroll past it.
+const MAY_OVERFLOW: ReadonlySet<string> = new Set(["learn-columns", "learn-edit", "learn-state", "learn-toolbar", "learn-style"]);
+
 const dataCells = () => document.querySelectorAll('[role="gridcell"][data-column-id]:not([data-skeleton])');
 
 describe("server and learning path demos mount", () => {
@@ -65,8 +68,86 @@ describe("server and learning path demos mount", () => {
       for (let i = 0; i < 5; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(document.querySelector('[role="grid"]')).not.toBeNull();
       expect(errors).not.toHaveBeenCalled();
+      if (MAY_OVERFLOW.has(name)) return;
+      for (const grid of document.querySelectorAll<HTMLElement>('[role="grid"]')) expect(grid.scrollWidth).toBeLessThanOrEqual(Math.ceil(grid.getBoundingClientRect().width) + 1);
     });
   }
+});
+
+// The first loaded cell of a column.
+const cellIn = (columnId: string, root: ParentNode = document) => root.querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]:not([data-skeleton])`);
+
+async function clickCell(cell: HTMLElement, testId: string): Promise<void> {
+  cell.dataset["testid"] = testId;
+  await userEvent.click(page.getByTestId(testId));
+}
+
+function scrollGridsToEnd(): void {
+  for (const el of document.querySelectorAll<HTMLElement>("*")) {
+    if (el.scrollHeight > el.clientHeight + 50 && getComputedStyle(el).overflowY !== "visible") el.scrollTop = el.scrollHeight;
+  }
+}
+
+describe("data-grid-save-revert-demo", () => {
+  it("refetches the server total after a save and reverts a refused quantity", async () => {
+    await render(<SaveRevertDemo />);
+    await expect.poll(() => cellIn("qty")?.textContent).toBe("2");
+    await clickCell(cellIn("qty")!, "qty");
+    await userEvent.keyboard("12");
+    await userEvent.keyboard("{Enter}");
+    // 12 oak desks at 349 with 10 % off
+    await expect.poll(() => cellIn("total")?.textContent, { timeout: 5000 }).toBe("3769.2");
+    await clickCell(cellIn("qty")!, "qty-again");
+    await userEvent.keyboard("60");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText(/Reverted: Oak desk: only 50 in stock/), { timeout: 5000 }).toBeInTheDocument();
+    expect(cellIn("qty")?.textContent).toBe("12");
+  });
+});
+
+describe("data-grid-broadcast-selection-demo", () => {
+  it("sends the selected cell and the peer grid paints it", async () => {
+    await render(<BroadcastSelectionDemo />);
+    const own = page.getByRole("grid", { name: "Your tasks" }).element();
+    await clickCell(cellIn("owner", own)!, "own-cell");
+    await expect.element(page.getByText(/"type":"selection"/)).toBeInTheDocument();
+    const peer = page.getByRole("grid", { name: "Tasks as a peer sees them" }).element();
+    await expect.poll(() => peer.querySelector("[data-grid-presence-overlay]")).not.toBeNull();
+  });
+});
+
+describe("data-grid-refresh-rows-demo", () => {
+  it("shows the imported orders at the top after the refresh", async () => {
+    await render(<RefreshRowsDemo />);
+    await expect.poll(() => cellIn("id")?.textContent).toBe("ord-0500");
+    await userEvent.click(page.getByRole("button", { name: "Import 5 orders" }));
+    await expect.element(page.getByText(/505 orders on the server/)).toBeInTheDocument();
+    await expect.poll(() => cellIn("id")?.textContent, { timeout: 5000 }).toBe("ord-0505");
+  });
+});
+
+describe("data-grid-selection-query-demo", () => {
+  it("answers the count of a checked row, then of every matching row", async () => {
+    await render(<SelectionQueryDemo />);
+    await expect.poll(() => dataCells().length, { timeout: 20_000 }).toBeGreaterThan(0);
+    const answer = page.getByRole("status", { name: "Route answer" });
+    await page.getByRole("checkbox", { name: /row 1/i }).first().click();
+    await userEvent.click(page.getByRole("button", { name: "Ask the route" }));
+    await expect.element(answer, { timeout: 10_000 }).toMatchTextContent(/"count":1,/);
+    await page.getByRole("checkbox", { name: /select all/i }).first().click();
+    await userEvent.click(page.getByRole("button", { name: "Ask the route" }));
+    await expect.element(answer, { timeout: 10_000 }).toMatchTextContent(/"count":5000,/);
+  });
+});
+
+describe("data-grid-cursor-query-demo", () => {
+  it("loads the next block after the cursor and runs no count", async () => {
+    await render(<CursorQueryDemo />);
+    await expect.element(page.getByText(/50 rows so far, more available/), { timeout: 20_000 }).toBeInTheDocument();
+    scrollGridsToEnd();
+    await expect.poll(() => Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0), { timeout: 10_000 }).toBeGreaterThan(50);
+    expect(document.body.textContent).not.toMatch(/count\(/i);
+  });
 });
 
 describe("data-grid-push-verdict-demo", () => {
@@ -91,5 +172,14 @@ describe("data-grid-save-query-demo", () => {
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("status", { name: "Save answer" }), { timeout: 10_000 }).toMatchTextContent("too-long");
     await expect.poll(() => firstModel()?.textContent).toBe(before);
+  });
+
+  it("refuses a fractional Price for the integer column", async () => {
+    await render(<SaveQueryDemo />);
+    await expect.poll(() => cellIn("price")?.textContent ?? "", { timeout: 20_000 }).not.toBe("");
+    await clickCell(cellIn("price")!, "first-price");
+    await userEvent.keyboard("1.5");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("status", { name: "Save answer" }), { timeout: 10_000 }).toMatchTextContent(/"columnId":"price"/);
   });
 });

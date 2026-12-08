@@ -9,10 +9,10 @@ import { createRemoteServer } from "./fake-remote-server";
 type Order = { id: string; customer: string; placedOn: string; total: number };
 
 const columns = defineColumns<Order>()([
-  { id: "id", header: "Order", accessorKey: "id", type: "text", width: 100 },
-  { id: "customer", header: "Customer", accessorKey: "customer", type: "text", width: 160, flex: 1 },
-  { id: "placedOn", header: "Placed on", accessorKey: "placedOn", type: "text", width: 120 },
-  { id: "total", header: "Total", accessorKey: "total", type: "number", width: 110 },
+  { id: "id", header: "Order", accessorKey: "id", type: "text", width: 90 },
+  { id: "customer", header: "Customer", accessorKey: "customer", type: "text", width: 110, flex: 1 },
+  { id: "placedOn", header: "Placed on", accessorKey: "placedOn", type: "text", width: 100 },
+  { id: "total", header: "Total", accessorKey: "total", type: "number", width: 80 },
 ] as const);
 
 const CUSTOMERS = ["Alder Bakery", "Brightline Studio", "Cobalt Freight", "Dune Outfitters", "Elm Street Clinic", "Fjord Coffee", "Granite Labs"];

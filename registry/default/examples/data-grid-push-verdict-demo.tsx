@@ -16,10 +16,10 @@ import {
 type Stock = { id: string; sku: string; onHand: number; price: number };
 
 const columns = defineColumns<Stock>()([
-  { id: "sku", header: "SKU", accessorKey: "sku", type: "text", width: 110 },
-  { id: "onHand", header: "On hand", accessorKey: "onHand", type: "number", width: 100, validate: (value) => (typeof value === "number" && value < 0 ? "Stock cannot be negative" : null) },
-  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 100, options: { decimals: 2 } },
-  { id: "value", header: "Stock value", accessorFn: (row) => Math.round(row.onHand * row.price * 100) / 100, type: "number", width: 120, flex: 1, options: { decimals: 2 } },
+  { id: "sku", header: "SKU", accessorKey: "sku", type: "text", width: 90 },
+  { id: "onHand", header: "On hand", accessorKey: "onHand", type: "number", width: 90, validate: (value) => (typeof value === "number" && value < 0 ? "Stock cannot be negative" : null) },
+  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 90, options: { decimals: 2 } },
+  { id: "value", header: "Stock value", accessorFn: (row) => Math.round(row.onHand * row.price * 100) / 100, type: "number", width: 100, flex: 1, options: { decimals: 2 } },
 ] as const);
 
 const ROWS: Stock[] = [

@@ -7,9 +7,9 @@ import { toPresenceEntries, useDataGridPresence, type PresenceHighlightEntry } f
 type Task = { id: string; title: string; owner: string; status: string };
 
 const columns = defineColumns<Task>()([
-  { id: "title", header: "Task", accessorKey: "title", type: "text", width: 180, flex: 2 },
-  { id: "owner", header: "Owner", accessorKey: "owner", type: "text", width: 110, flex: 1 },
-  { id: "status", header: "Status", accessorKey: "status", type: "text", width: 100, flex: 1 },
+  { id: "title", header: "Task", accessorKey: "title", type: "text", width: 170, flex: 2 },
+  { id: "owner", header: "Owner", accessorKey: "owner", type: "text", width: 90, flex: 1 },
+  { id: "status", header: "Status", accessorKey: "status", type: "text", width: 90, flex: 1 },
 ] as const);
 
 const columnIds: string[] = columns.map((column) => column.id);

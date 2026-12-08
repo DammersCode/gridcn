@@ -9,10 +9,10 @@ const MAX_QTY = 50;
 const LATENCY_MS = 600;
 
 const columns = defineColumns<Order>()([
-  { id: "item", header: "Item", accessorKey: "item", type: "text", width: 160, flex: 1 },
-  { id: "qty", header: `Qty (max ${MAX_QTY})`, accessorKey: "qty", type: "number", width: 110 },
-  { id: "unitPrice", header: "Unit price", accessorKey: "unitPrice", type: "number", width: 110, options: { decimals: 2 } },
-  { id: "total", header: "Total (server)", accessorKey: "total", type: "number", width: 130, readOnly: true, options: { decimals: 2 } },
+  { id: "item", header: "Item", accessorKey: "item", type: "text", width: 110, flex: 1 },
+  { id: "qty", header: `Qty (max ${MAX_QTY})`, accessorKey: "qty", type: "number", width: 90 },
+  { id: "unitPrice", header: "Unit price", accessorKey: "unitPrice", type: "number", width: 90, options: { decimals: 2 } },
+  { id: "total", header: "Total", accessorKey: "total", type: "number", width: 90, readOnly: true, options: { decimals: 2 } },
 ] as const);
 
 /** The server prices an order: 10 or more units get 10 % off. */
