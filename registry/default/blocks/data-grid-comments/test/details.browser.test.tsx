@@ -45,9 +45,6 @@ function Harness({ options = {}, data = rows, readOnly = false, labels }: { opti
 
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
-const frames = async (count: number): Promise<void> => {
-  for (let i = 0; i < count; i++) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-};
 const announcer = (): string => document.querySelector("[data-grid-comments-announcer]")?.textContent ?? "";
 
 afterEach(async () => {
