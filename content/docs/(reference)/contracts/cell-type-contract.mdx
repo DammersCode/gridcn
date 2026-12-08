@@ -99,7 +99,7 @@ The built-in types differ: `""` is empty for `text`. For `number` and `checkbox`
 
 ### activate [#activate]
 
-A type with `activate` has no editor session. Enter, F2, Space, a stationary click, and a double-click commit `activate(value, options)` directly. `onBeforeEditStart` runs first, and a `false` result or a pending promise holds the commit. `onEditEnd` then reports `commit` or `rejected`. The `checkbox` type declares `(value) => !value`.
+A type with `activate` has no editor session. Enter, F2, Space, a stationary click, and a double-click commit `activate(value, options)` directly. `onBeforeEditStart` runs first, and a `false` result or a pending promise holds the commit. `onEditEnd` reports `commit`, and `onEditRejected` a refusal. The `checkbox` type declares `(value) => !value`.
 
 ### href [#href]
 

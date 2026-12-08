@@ -59,6 +59,12 @@ describe("applyCellUpdates options object", () => {
     expect(onValidationError).toHaveBeenCalledWith(expect.objectContaining({ source: "fill" }));
   });
 
+  it("does not throw on a missing source", () => {
+    const { store } = makeStore({ readOnly: true });
+    expect(() => store.getState().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "price", value: 7 }], undefined as never)).not.toThrow();
+    expect((store.getState().data[1] as Row).price).toBe(20);
+  });
+
   it("still takes the positional form and warns once that it is deprecated", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { store } = makeStore();

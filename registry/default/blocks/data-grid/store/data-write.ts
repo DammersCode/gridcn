@@ -93,8 +93,9 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     if (process.env.NODE_ENV !== "production") env.warnGateOnce(`deprecated ${name}`, `${name} is deprecated: call ${replacement}`);
   };
   const applyCellUpdates: ApplyCellUpdatesAnyForm = (updates, options, rejected, warnings, appended) => {
-    if (typeof options !== "string") return applyCellUpdatesImpl(env, updates, options);
-    warnDeprecated("applyCellUpdates(updates, source, rejected, warnings, appended)", "applyCellUpdates(updates, { source, rejected, warnings, appended })");
+    if (typeof options === "object") return applyCellUpdatesImpl(env, updates, options);
+    // a missing source falls through to the source checks, as before the options form
+    if (typeof options === "string") warnDeprecated("applyCellUpdates(updates, source, rejected, warnings, appended)", "applyCellUpdates(updates, { source, rejected, warnings, appended })");
     applyCellUpdatesImpl(env, updates, { source: options, rejected, warnings, appended });
   };
   return {
