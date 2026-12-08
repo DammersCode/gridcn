@@ -97,6 +97,11 @@ export function flashKeyRowId(key: string): string {
   return key.slice(0, key.indexOf(FLASH_KEY_SEPARATOR));
 }
 
+/** The column id portion of a {@link flashCellKey}. */
+export function flashKeyColumnId(key: string): string {
+  return key.slice(key.indexOf(FLASH_KEY_SEPARATOR) + 1);
+}
+
 const HOLE_ROW_ID_PREFIX = "__lazy-unloaded-";
 
 /** Placeholder row id for a hole in `data` (an unloaded lazy row) — index-derived, stable only while the hole keeps its index. */
@@ -252,7 +257,7 @@ function allRowsSame(rect: GridRect, sameRecordAt: (viewRow: number) => boolean)
 
 export { rowIdAtViewRow, textAccessorFor };
 
-export { cellErrorKey, clearErrorsForOps, EMPTY_CELL_ERRORS, mergeCellErrors, pruneCellErrors } from "./cell-errors";
+export { cellErrorKey, clearErrorsForOps, splitCellErrorKey, EMPTY_CELL_ERRORS, mergeCellErrors, pruneCellErrors } from "./cell-errors";
 
 export {
   applyDefaultColumnLayout, carryRuntimePins, columnFlag, completeColumnOrder, computeColumnLayout, computeVisibleColumns, defHiddenColumnIds,
