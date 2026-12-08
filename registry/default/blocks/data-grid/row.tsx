@@ -3,7 +3,7 @@
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { useShallow } from "zustand/react/shallow";
-import { useDataGridIsRowChannelSelected, useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
+import { useDataGridRowCellState, useDataGridStore, useDataGridStoreApi } from "./store";
 import { dataIndexAt } from "./store/view-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
@@ -111,7 +111,6 @@ export const DataGridRow = memo(function DataGridRow({
   });
   // One subscription for the row's interactive cell state, stable across ticks that do not touch this row.
   const cellState = useDataGridRowCellState(viewRowIndex);
-  const isChecked = useDataGridIsRowChannelSelected(viewRowIndex);
   // marker column occupies grid track 1 when present, so every data column shifts one track right
   const markerColOffset = markerWidth > 0 ? 2 : 1;
   // A hole in `data` (lazy loading) renders skeleton cells; its load re-renders the row like any other row change.
@@ -133,7 +132,7 @@ export const DataGridRow = memo(function DataGridRow({
       {...(cellState.saveStatus === undefined ? undefined : { [GRID_ATTR.saveStatus]: cellState.saveStatus })}
       {...(cellState.stale ? { [GRID_ATTR.rowStale]: "" } : undefined)}
       {...(isRowChanged(storeApi.getState().actions, row) ? { [GRID_ATTR.rowChanged]: "" } : undefined)}
-      aria-selected={isChecked ? true : hasCheckboxMarker ? false : undefined}
+      aria-selected={cellState.checked ? true : hasCheckboxMarker ? false : undefined}
       // Named group: pinned and marker cells follow the row hover via CSS only, never React state.
       className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex }, classNameRevision ?? 0))}
       style={{
@@ -158,6 +157,10 @@ export const DataGridRow = memo(function DataGridRow({
           cellErrorScope={cellErrorScope}
           isReorderDragging={isRowReorderDragging}
           rowNumber={groupPosInSet}
+          checked={cellState.checked}
+          mixed={cellState.mixed}
+          inCellRange={cellState.inCellRange}
+          cellSelected={cellState.cellSelected}
         />
       )}
       {renderedColumns.map(({ column, index }) => {

@@ -604,7 +604,12 @@ function computeRowCellState(s: DataGridStoreState, viewRow: number): DataGridRo
   const saveStatus = rowId === undefined ? undefined : s.saveStatus.get(rowId);
   const stale = rowId !== undefined && s.staleRowIds.has(rowId);
 
-  return { activeCol, editingCol, editingInitialText, editingSession, editingError, editingRejectionCount, searchMatchCols, errorCols, flashingCols, selectedColRanges, saveStatus, stale };
+  const checked = s.selection.rows.hasIndex(viewRow);
+  const mixed = s.treeChecks?.view === s.viewIndex && s.treeChecks.mixed.hasIndex(viewRow);
+  const inCellRange = isRowInRangeChannel(s.selection, viewRow);
+  const cellSelected = inCellRange || s.selection.columns.length > 0;
+
+  return { activeCol, editingCol, editingInitialText, editingSession, editingError, editingRejectionCount, searchMatchCols, errorCols, flashingCols, selectedColRanges, saveStatus, stale, checked, mixed, inCellRange, cellSelected };
 }
 
 /** Content equality for two nullable `Set<number>`s — {@link computeRowCellState} allocates a fresh Set per call, so `searchMatchCols` needs content (not reference) comparison to stay referentially stable across unrelated store updates. */
@@ -635,6 +640,10 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
     a.editingRejectionCount === b.editingRejectionCount &&
     a.saveStatus === b.saveStatus &&
     a.stale === b.stale &&
+    a.checked === b.checked &&
+    a.mixed === b.mixed &&
+    a.inCellRange === b.inCellRange &&
+    a.cellSelected === b.cellSelected &&
     searchMatchColsEqual(a.searchMatchCols, b.searchMatchCols) &&
     errorColsEqual(a.errorCols, b.errorCols) &&
     searchMatchColsEqual(a.flashingCols, b.flashingCols) &&

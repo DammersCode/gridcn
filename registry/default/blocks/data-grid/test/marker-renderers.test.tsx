@@ -233,6 +233,14 @@ describe("renderMarker (custom row marker cell content)", () => {
     expect(checkbox).toHaveAttribute("aria-label", "Select row 1");
   });
 
+  it("new labels reach the mounted marker checkboxes", () => {
+    const grid = (locale: string) => <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" locale={locale} />;
+    const { rerender } = render(grid("ar-EG"));
+    expect(markerCells()[0]!.querySelector('[role="checkbox"]')).toHaveAttribute("aria-label", "Select row ١");
+    rerender(grid("en-US"));
+    expect(markerCells()[0]!.querySelector('[role="checkbox"]')).toHaveAttribute("aria-label", "Select row 1");
+  });
+
   it("renders the built-in row number when no renderMarker is passed (regression guard)", () => {
     render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="number" />);
     expect(markerCells()[0]!.querySelector(gridAttrSelector("markerNumber"))?.textContent).toBe("1");

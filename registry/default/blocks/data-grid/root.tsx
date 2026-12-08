@@ -362,7 +362,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (s.filterState.length > 0 || s.searchText !== ""));
   const hasError = error != null && error !== false;
   // labels.grid.emptyState is the translatable default; the emptyState prop (node or function) still wins when provided.
-  const gridLabels = useDataGridLabels().grid;
+  const labels = useDataGridLabels();
+  const gridLabels = labels.grid;
   const pivotNoteId = usePivotNoteId();
   const emptyReason: EmptyStateReason = dataLength === 0 && !serverFiltered ? "no-data" : "filtered";
   const emptyStateLabel = emptyReason === "filtered" ? gridLabels.noResults : gridLabels.emptyState;
@@ -461,7 +462,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;
   const cellTypes = useDataGridCellTypes();
-  const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes }), [interaction, cellErrorScope, cellTypes]);
+  const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({
       scrollRef,
