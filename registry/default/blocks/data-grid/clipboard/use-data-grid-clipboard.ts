@@ -6,7 +6,7 @@ import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, ty
 import { rowIdAtViewRow } from "../store/compute";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyCells, pasteGuards, pasteText } from "./use-grid-clipboard";
+import { copyCells, pasteGuards, pasteRefused, pasteText } from "./use-grid-clipboard";
 import { copyScopeCellIds, resolveCopyScope } from "./copy-scope";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
@@ -149,7 +149,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
 
   const pasteFromClipboard = useCallback(async (): Promise<PasteFromClipboardResult> => {
     const before = storeApi.getState();
-    if (before.readOnly || before.editing) return "refused";
+    if (pasteRefused(before)) return "refused";
     let text: string;
     try {
       text = await navigator.clipboard.readText();

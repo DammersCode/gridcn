@@ -21,6 +21,7 @@ import { reportCallbackError } from "../store/write-ack";
 import { GateRun } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
+import { sourceRefusal } from "../store/write-refusal";
 import { toSafeText } from "../cell-types/safe-text";
 import { resolveColumnTexts } from "./resolve-texts";
 import { pasteTargetIds } from "./paste-target-ids";
@@ -116,7 +117,7 @@ function applyParsedPaste(
   const tileCut = tiled !== cells && tiled.length < height;
   if (tileCut) warnPasteTruncated(tiled.length, height, cellCap(s));
   latch.tileCutCells = tileCut ? height * width : null;
-  const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
+  const run = new GateRun("processPaste", pasteRefused);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
     gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal, ...pasteTargetIds(s, target, tiled) }) : tiled;
@@ -151,6 +152,9 @@ function applyParsedPaste(
   );
   return true;
 }
+
+/** Whether a paste can no longer land: the core refuses its `"paste"` write, or a cell editor opened. */
+export const pasteRefused = (s: Pick<DataGridStoreState, "readOnly" | "serverHeld" | "editing">): boolean => sourceRefusal(s, "paste") !== null || Boolean(s.editing);
 
 type PasteLatch = { tileCutCells: number | null; gate: "processPaste" | "processCellFromClipboard" | "validate" | "resolveTexts" | "createRow" | null; run: GateRun | null; warnOnce: ReturnType<typeof createWarnOnce> };
 const pasteLatches = new WeakMap<object, PasteLatch>();
@@ -198,7 +202,7 @@ function stillPastable(
   token: number | undefined,
   snapshot: ReturnType<typeof snapshotBulkBatch>,
 ): ViewCoord | null {
-  if (current.readOnly || current.editing) return null;
+  if (pasteRefused(current)) return null;
   if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return null;
   if (!anchor) return target;
   const col = current.visibleColumns.findIndex((column) => column.id === anchor.columnId);
@@ -241,7 +245,7 @@ function runPaste(
   if (!warmed) latch.tileCutCells = null;
 
   if (!warmed) {
-    const textsRun = new GateRun("resolveTexts", (now) => now.readOnly || now.editing !== null);
+    const textsRun = new GateRun("resolveTexts", pasteRefused);
     const resolving = resolveColumnTexts(s, cappedCells, target, () => textsRun.signal);
     if (resolving) return holdForTexts(s, actions, cappedCells, target, latch, textsRun, resolving, guard, storeApi, gateToken);
   }
@@ -249,7 +253,7 @@ function runPaste(
   const missing = appended === undefined ? rowsMissingForPaste(s, cappedCells, target) : 0;
   if (missing > 0) return growForPaste(s, actions, cappedCells, target, missing, latch, guard, storeApi, gateToken);
 
-  const run = new GateRun("processCellFromClipboard", (now) => now.readOnly || now.editing !== null);
+  const run = new GateRun("processCellFromClipboard", pasteRefused);
   const grow = appended?.length ? { rows: appended, refit: (now: DataGridStoreState) => (rowsMissingForPaste(now, cappedCells, target, false) === appended.length ? withAppendedRows(now, appended) : null) } : undefined;
   const grown = grow ? withAppendedRows(s, grow.rows) : s;
   const { candidates, pending } = collectPasteCandidates(grown, cappedCells, target, latch.warnOnce, run);
@@ -262,7 +266,7 @@ function runPaste(
       (settled) => {
         if (!finish()) return;
         const current = storeApi?.getState() ?? s;
-        if (current.readOnly || current.editing) return;
+        if (pasteRefused(current)) return;
         if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
         const base = grow ? grow.refit(current) : current;
         if (base) applyResolution(base, actions, settled, guard, storeApi, token, true, grow);
@@ -296,7 +300,7 @@ function growForPaste(
   gateToken: number | undefined,
 ): boolean {
   const gates = storeApi ? gateTrackerOf(storeApi) : undefined;
-  const run = new GateRun("createRow", (now) => now.readOnly || now.editing !== null);
+  const run = new GateRun("createRow", pasteRefused);
   const createRow = s.createRow;
   if (!createRow) return false;
   const lastIndex = s.data.length - 1;
@@ -386,7 +390,7 @@ function applyResolution(
   const token = heldToken ?? guard?.begin();
   const snapshot = snapshotBulkBatch(s, candidateRowIds(s, grow ? existingCandidates(s, candidates, grow.rows.length) : candidates));
   const latch = pasteLatchOf(actions);
-  const run = holdValidateGate(storeApi, (now) => now.readOnly);
+  const run = holdValidateGate(storeApi, (now) => sourceRefusal(now, "paste") !== null);
   latch.gate = "validate";
   latch.run = run;
   const finish = (): boolean => {
@@ -400,7 +404,7 @@ function applyResolution(
     (resolved) => {
       if (!finish()) return;
       const current = storeApi?.getState() ?? s;
-      if (current.readOnly) return;
+      if (sourceRefusal(current, "paste")) return;
       if (guard && token !== undefined && !guard.isCurrent(token, current, snapshot)) return;
       const base = grow ? grow.refit(current) : current;
       if (base) write(reresolveBulkWrites(base, resolved.writes), resolved.rejected, resolved.warnings);
@@ -415,7 +419,7 @@ function applyResolution(
  * -> processPaste -> writes -> applyCellUpdates), for triggers outside a native ClipboardEvent
  * (context-menu Paste, programmatic paste). Text-only — no HTML-table fidelity, since there's no
  * `text/html` payload to prefer; parity with a plain-text native paste. Returns whether a paste
- * started (false while editing, on a `readOnly` grid, with no paste target, or after a sync `processPaste` veto); with an
+ * started (false while editing, on a `readOnly` grid, during a server hold, with no paste target, or after a sync `processPaste` veto); with an
  * async gate or schema the cells commit once it resolves, unless a newer paste supersedes it.
  */
 export function pasteText(
@@ -425,7 +429,7 @@ export function pasteText(
   guard?: BulkGeneration,
   storeApi?: PasteStore,
 ): boolean {
-  if (s.editing || s.readOnly) return false;
+  if (pasteRefused(s)) return false;
   const cells = parseClipboard({ text }, cellCap(s));
   if (cells.length === 0 && resolvePasteTarget(s)) refuseOversizedText(storeApi, text, cellCap(s));
   return applyParsedPaste(s, actions, cells, guard, storeApi);
@@ -505,7 +509,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
       if (!scope) return;
       event.preventDefault();
       writeClipboardEvent(event, copyCells(storeApi, s, scope), sanitizeFormulas ?? s.sanitizeClipboardFormulas);
-      if (s.readOnly) return;
+      if (sourceRefusal(s, "cut")) return;
       const { rowIds, columnIds } = copyScopeCellIds(s, scope);
       internalActions._deleteCellsById(rowIds, columnIds);
     },
@@ -515,7 +519,7 @@ export function useGridClipboard(options: UseGridClipboardOptions): void {
   const onPaste = useCallback(
     (event: ClipboardEvent, root: Element) => {
       const s = storeApi.getState();
-      if (s.editing || s.readOnly || !ownsClipboardEvent(event, root)) return;
+      if (pasteRefused(s) || !ownsClipboardEvent(event, root)) return;
       // resolvePasteTarget gates BEFORE parsing/preventDefault, so a no-target paste (nothing
       // selected/active) leaves the native paste behavior (e.g. into an unrelated focused input) intact.
       if (!resolvePasteTarget(s)) return;
