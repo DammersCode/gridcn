@@ -169,7 +169,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
     renameRowKeys: (oldId, newId) => { scope.rowValidation.renameRow(oldId, newId); rowHeights.detail.rename(oldId, newId); },
     nextFlashingCells: flashes.nextFlashingCells,
   }));
-  const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => scope.streamQueue.hold(patches, options, verdict));
+  const lazyWrites = lazyWriteActions(writes, (patches, options, verdict) => scope.streamQueue.hold(patches, options, verdict), scope.warnStoreOnce);
   const checks = buildOnce(() => createCheckActions({ set, get, dataWrite, rowIndexCache: scope.rowIndexCache, warnOnce: scope.warnStoreOnce, announceChecked: scope.announceChecked, rowGestureAt, restartRowGesture: (s, target) => restartRowGesture(scope.rowIndexCache, s, target) }));
   const groups = buildOnce(() => createGroupActions({ set, get, dataWrite, followView: scope.followView, memory: scope.memory }));
   const searches = buildOnce(() => createSearchActions({ set, get, dataWrite, memory: scope.memory, rebuildSpecView: scope.rebuildSpecView }));

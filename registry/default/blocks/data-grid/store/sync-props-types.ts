@@ -444,12 +444,12 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onBeforeEditStart?: ((cell: ViewCellRef, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
    /**
-    * Fired when an edit session ends or a commit attempt is refused — `commit` after the session
-    * closes, `cancel` when the draft is discarded (including a remap that drops the edited cell),
-    * `rejected` when validation refused a commit and the session stays open (fires per attempt).
-    * See {@link GridEditEndEvent}.
+    * Fired when an edit session ends — `commit` after the session closes, `cancel` when the draft is
+    * discarded (including a remap that drops the edited cell). See {@link GridEditEndEvent}.
     */
    onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;
+   /** Fired per refused commit attempt (validation, a schema, or an activation cell): the session stays open, so `onEditEnd` does not fire. */
+   onEditRejected?: ((cell: ViewCellRef) => void) | undefined;
    /**
     * Fires after a bulk paste, a fill, or an `updateCells` call settles, only when at least one cell
     * was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.

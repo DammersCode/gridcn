@@ -174,7 +174,7 @@ describe("_moveActiveCell", () => {
 });
 
 describe("actions object referential stability with new editing/delete actions", () => {
-  it("keeps the same actions identity across startEditing/commitCellEdit/deleteSelection", () => {
+  it("keeps the same actions identity across startEditing/commitEditing/deleteSelection", () => {
     const onDataChange = vi.fn();
     const wrapper = makeEditWrapper(onDataChange);
     const { result, rerender } = renderHook(() => useDataGridInternalActions(), { wrapper });
@@ -187,7 +187,7 @@ describe("actions object referential stability with new editing/delete actions",
     expect(result.current).toBe(firstActions);
 
     act(() => {
-      result.current.commitCellEdit("X");
+      result.current.commitEditing("X");
     });
     rerender();
     expect(result.current).toBe(firstActions);

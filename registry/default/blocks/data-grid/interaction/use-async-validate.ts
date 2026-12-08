@@ -11,7 +11,7 @@ import { formatIssues, isStandardSchema, type CellValidate } from "../validation
  * Intercepts a cell-type editor's `commit(movement)` to show an async Standard Schema `validate` as
  * pending in the editor, and hands the awaited answer to `_commitCellEdit`, so the store does not run
  * the schema again. A schema whose `~standard.validate` resolves synchronously (the function form, or a
- * sync schema) is forwarded to `commitCellEdit` immediately with ZERO behavior change.
+ * sync schema) is forwarded to `commitEditing` immediately with ZERO behavior change.
  *
  * When the schema returns a Promise, editing STAYS OPEN: `pending` flips true (the editor sets its
  * input `readOnly` — minimal, reduced-motion-safe treatment that still allows Escape to cancel),

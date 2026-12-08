@@ -365,7 +365,7 @@ export const ACTION_PAGES = {
   startEditing: "/docs/events-state/edit-validation-events",
   startEditingAt: "/docs/types-hooks/store-hooks#handle",
   cancelEditing: "/docs/events-state/edit-validation-events",
-  commitCellEdit: "/docs/types-hooks/store-hooks#handle",
+  commitEditing: "/docs/types-hooks/store-hooks#handle",
   commitCellValue: "/docs/types-hooks/store-hooks#handle",
   commitCellValueAt: "/docs/types-hooks/store-hooks#handle",
   setCellErrors: "/docs/save-server/show-errors-cells",

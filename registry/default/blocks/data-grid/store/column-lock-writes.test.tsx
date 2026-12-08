@@ -76,7 +76,7 @@ describe("a validateRow that throws", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const api = mount([{ id: "name", header: "Name", accessorKey: "name" }], { validateRow: throwing });
     api.getState().actions.startEditingAt({ row: 0, col: 0 });
-    expect(() => api.getState().actions.commitCellEdit("b")).not.toThrow();
+    expect(() => api.getState().actions.commitEditing("b")).not.toThrow();
     expect((api.getState().data[0] as Row).name).toBe("b");
     expect(api.getState().editing).toBeNull();
   });
@@ -89,7 +89,7 @@ describe("a validateRow that throws", () => {
       },
     });
     api.getState().actions.startEditingAt({ row: 0, col: 0 });
-    expect(() => api.getState().actions.commitCellEdit("z")).not.toThrow();
+    expect(() => api.getState().actions.commitEditing("z")).not.toThrow();
     expect((api.getState().data[0] as Row).name).toBe("z");
   });
 

@@ -101,7 +101,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write inside onDataChange
     const { store, consumerData } = mount(mode);
     act(() => store().getState().actions.startEditingAt({ row: 0, col: 0 }));
 
-    act(() => store().getState().actions.commitCellEdit("Changed"));
+    act(() => store().getState().actions.commitEditing("Changed"));
 
     const data = store().getState().data;
     expect(byId(data, "a").name).toBe("Changed");
@@ -182,10 +182,10 @@ const sites: Site[] = [
     check: (data) => expect(byId(data, "a").name).toBe(""),
   },
   {
-    site: "commitCellEdit",
+    site: "commitEditing",
     run: (store) => {
       store.getState().actions.startEditingAt({ row: 0, col: 0 });
-      store.getState().actions.commitCellEdit("Changed");
+      store.getState().actions.commitEditing("Changed");
     },
     check: (data) => expect(byId(data, "a").name).toBe("Changed"),
   },
@@ -269,7 +269,7 @@ describe("a write from a store subscriber during a commit", () => {
     act(() => store().getState().actions.startEditingAt({ row: 0, col: 0 }));
     arm();
 
-    act(() => store().getState().actions.commitCellEdit("Changed", { dx: 0, dy: 1 }));
+    act(() => store().getState().actions.commitEditing("Changed", { dx: 0, dy: 1 }));
 
     const data = store().getState().data;
     expect(byId(data, "a").name).toBe("Changed");

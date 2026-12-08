@@ -35,12 +35,12 @@ describe("useDataGridRowCellState editing error", () => {
     const { result } = renderHook(useHarness, { wrapper: Wrapper });
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
     expect(result.current.row0.editingError).toBe("Too big");
     expect(result.current.row0.editingRejectionCount).toBe(1);
     act(() => {
-      result.current.actions.commitCellEdit(98);
+      result.current.actions.commitEditing(98);
     });
     expect(result.current.row0.editingRejectionCount).toBe(2);
   });
@@ -52,10 +52,10 @@ describe("useDataGridRowCellState editing error", () => {
     expect(before.editingRejectionCount).toBe(0);
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
     act(() => {
-      result.current.actions.commitCellEdit(98);
+      result.current.actions.commitEditing(98);
     });
     act(() => {
       result.current.actions.setSearchText("1");
@@ -67,14 +67,14 @@ describe("useDataGridRowCellState editing error", () => {
     const { result } = renderHook(useHarness, { wrapper: Wrapper });
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
     const row0 = result.current.row0;
     const row1 = result.current.row1;
     act(() => {
       result.current.actions.cancelEditing();
       result.current.actions.startEditingAt({ row: 1, col: 0 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
     expect(result.current.row1.editingError).toBe("Too big");
     expect(result.current.row0).not.toBe(row0);
@@ -82,7 +82,7 @@ describe("useDataGridRowCellState editing error", () => {
     expect(result.current.row1).not.toBe(row1);
     const settledRow0 = result.current.row0;
     act(() => {
-      result.current.actions.commitCellEdit(97);
+      result.current.actions.commitEditing(97);
     });
     expect(result.current.row0).toBe(settledRow0);
   });

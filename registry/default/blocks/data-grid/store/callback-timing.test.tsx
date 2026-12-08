@@ -138,7 +138,7 @@ describe("consumer callbacks of store listeners", () => {
     const onEditEnd = vi.fn();
     const state = mount({ onDataChange: boom, onEditEnd });
     act(() => state().actions.startEditingAt({ col: 0, row: 0 }));
-    expect(() => act(() => state().actions.commitCellEdit("7"))).not.toThrow();
+    expect(() => act(() => state().actions.commitEditing("7"))).not.toThrow();
     expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ rowId: "r0", result: "commit" }));
   });
 });

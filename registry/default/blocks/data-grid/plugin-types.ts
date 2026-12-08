@@ -58,6 +58,7 @@ export type DataGridReadState = Omit<
   | "onError"
   | "onBeforeEditStart"
   | "onEditEnd"
+  | "onEditRejected"
   | "onSortStateChange"
   | "onFilterStateChange"
   | "onFilterJoinChange"

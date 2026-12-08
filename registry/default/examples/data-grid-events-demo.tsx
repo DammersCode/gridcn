@@ -117,7 +117,7 @@ function PresenceReadBackButton({
  * pretty-printing the latest payload per event source, most recent first. Wires every event source
  * from the page's numbered sections — onDataChange, onSelectionChange (with details.getValues()),
  * onSortStateChange, onFilterStateChange, onCellClick, onRenderedRowsChange, onColumnLayoutChange + onColumnResizing,
- * onBeforeEditStart/onEditEnd, onActiveCellChange, onValidationError, onCellDoubleClick/onCellContextMenu,
+ * onBeforeEditStart/onEditEnd/onEditRejected, onActiveCellChange, onValidationError, onCellDoubleClick/onCellContextMenu,
  * and presence read-back as the two-sided contrast.
  */
 export default function DataGridEventsDemo(): ReactNode {
@@ -211,6 +211,10 @@ export default function DataGridEventsDemo(): ReactNode {
     setLog((prev) => pushLog(prev, { source: "onEditEnd", at: Date.now(), payload: event }));
   }, []);
 
+  const onEditRejected = useCallback((cell: ViewCellRef) => {
+    setLog((prev) => pushLog(prev, { source: "onEditRejected", at: Date.now(), payload: cell }));
+  }, []);
+
   const onValidationError = useCallback((event: GridValidationErrorEvent) => {
     setLog((prev) => pushLog(prev, { source: "onValidationError", at: Date.now(), payload: event }));
   }, []);
@@ -242,6 +246,7 @@ export default function DataGridEventsDemo(): ReactNode {
             onActiveCellChange={onActiveCellChange}
             onBeforeEditStart={onBeforeEditStart}
             onEditEnd={onEditEnd}
+            onEditRejected={onEditRejected}
             onValidationError={onValidationError}
             onCellDoubleClick={onCellDoubleClick}
             onCellContextMenu={onCellContextMenu}

@@ -223,6 +223,7 @@ function configCallbacks(props: InternalSyncProps) {
     onActiveCellChange: props.onActiveCellChange,
     onBeforeEditStart: props.onBeforeEditStart,
     onEditEnd: props.onEditEnd,
+    onEditRejected: props.onEditRejected,
     onValidationError: props.onValidationError,
     onCellDoubleClick: props.onCellDoubleClick,
     onCellContextMenu: props.onCellContextMenu,

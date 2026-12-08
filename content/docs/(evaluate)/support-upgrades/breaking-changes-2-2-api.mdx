@@ -26,6 +26,7 @@ Most rows here change a default or a name. Code that compiled on 2.1 can compile
 | <span id="cell-mouse-ctx" />The arguments of `onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` | `(ctx, event)`. The types are `CellClickCtx`, `OnCellClick`, `OnCellDoubleClick`, and `OnCellContextMenu`. | One ctx that holds the mouse event as `ctx.event`. The types are `CellCtx`, `CellMouseCtx`, and `CellMouseHandler`. A handler with a second parameter gets `undefined` there, and development warns once. | Read the event from `ctx.event`, as the sample below shows. |
 | <span id="rows-read-only" />A write to a row that the grid gives you, or a row changed in place in the same `data` array | Compiles, and the next sort reads the new value | TypeScript refuses the write. A row changed in place keeps its old sort position until a new `data` array arrives | Change values with `updateCells`, `updateRows`, or `commitChange`, or pass a new array with new row objects. See [read-only rows](/docs/events-state/data-change-events#read-only-rows). |
 | <span id="cell-error-key-escape" />The keys of `useDataGridCellErrors` for a row id with a colon or a backslash | `"rowId:columnId"`, so two cells can share one key | The colon or backslash in the row id has a backslash before it | Build the key with `cellErrorKey(rowId, columnId)`. |
+| <span id="edit-rejected-callback" />A refused edit commit | `onEditEnd` fires with `result: "rejected"`, also for a refused checkbox toggle | `onEditRejected(cell)` fires. `onEditEnd` reports only `commit` and `cancel`. | Move the `rejected` branch of `onEditEnd` into `onEditRejected`. |
 
 A 2.1 click handler moves its event into the ctx:
 
@@ -51,6 +52,7 @@ export const onCellClick: CellMouseHandler<Row> = (ctx) => {
 | <span id="read-state-plugins" />The resolved plugin list | `api.store.getState().plugins` and `pluginCellMenuItems(plugins, ctx)` of `data-grid-sdk` | No `plugins` field. `useDataGridPluginCellMenuItems()` returns `(ctx) => items`. | Read the plugin menu items with the hook. |
 | <span id="apply-cell-updates-options" />The arguments of `applyCellUpdates` | `(updates, source, rejected?, warnings?, appended?)` | `(updates, { source, rejected, warnings, appended })`. The old form still works and warns once in development. | Pass one options object. |
 | <span id="pivot-off" />Turning the pivot off with `setPivot` | `setPivot(undefined)` | `setPivot({ columnIds: [] })`, the value that the `pivot` prop and `onPivotChange` use. `undefined` still works and warns once in development. | Pass `{ columnIds: [] }`. |
+| <span id="commit-editing-name" />The action that commits the open edit | `commitCellEdit(value, movement?)` | `commitEditing(value, movement?)`, beside `startEditing` and `cancelEditing`. The old name still works and warns once in development. | Rename the call. |
 
 ## Sort, filter, and search names [#state-names]
 

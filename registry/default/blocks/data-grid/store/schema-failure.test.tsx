@@ -35,22 +35,22 @@ function mount(validate: (value: unknown) => unknown, props: Partial<DataGridSyn
 }
 
 describe.each(failures)("a Standard Schema that %s blocks", (_name, validate) => {
-  it("commitCellEdit: the editor stays open with the message and the value stays", async () => {
-    const onEditEnd = vi.fn();
-    const m = mount(validate, { onEditEnd });
+  it("commitEditing: the editor stays open with the message and the value stays", async () => {
+    const onEditRejected = vi.fn();
+    const m = mount(validate, { onEditRejected });
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
-    act(() => m.state().actions.commitCellEdit("X"));
+    act(() => m.state().actions.commitEditing("X"));
     await flush();
     expect(m.state().editing).not.toBeNull();
     expect(m.state().editingError).toBe("schema failed");
     expect(m.row().name).toBe("A");
-    expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ result: "rejected" }));
+    expect(onEditRejected).toHaveBeenCalledWith(expect.objectContaining({ columnId: "name" }));
   });
 
-  it("commitCellEdit on a validationMode warn column: a failure still blocks", async () => {
+  it("commitEditing on a validationMode warn column: a failure still blocks", async () => {
     const m = mount(validate, { columns: [{ id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: schemaOf(validate) }] });
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
-    act(() => m.state().actions.commitCellEdit("X"));
+    act(() => m.state().actions.commitEditing("X"));
     await flush();
     expect(m.state().editingError).toBe("schema failed");
     expect(m.row().name).toBe("A");
@@ -65,13 +65,13 @@ describe.each(failures)("a Standard Schema that %s blocks", (_name, validate) =>
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
-  it("a checkbox toggle: the value stays and onEditEnd reports the rejection", async () => {
-    const onEditEnd = vi.fn();
-    const m = mount(validate, { onEditEnd });
+  it("a checkbox toggle: the value stays and onEditRejected reports the rejection", async () => {
+    const onEditRejected = vi.fn();
+    const m = mount(validate, { onEditRejected });
     act(() => m.internal()._activateCellAt({ col: 1, row: 0 }));
     await flush();
     expect(m.row().done).toBe(false);
-    expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ columnId: "done", result: "rejected" }));
+    expect(onEditRejected).toHaveBeenCalledWith(expect.objectContaining({ columnId: "done" }));
   });
 
   it("Delete: the cell keeps its value", async () => {
@@ -141,11 +141,11 @@ describe("an async Standard Schema on a direct write", () => {
     expect((m.state().data[1] as Row).name).toBe("B");
   });
 
-  it("commitCellEdit drops a late answer after the session ended", async () => {
+  it("commitEditing drops a late answer after the session ended", async () => {
     const schema = deferredSchema();
     const m = mount(schema.validate);
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
-    act(() => m.state().actions.commitCellEdit("X"));
+    act(() => m.state().actions.commitEditing("X"));
     expect(m.state().editing).not.toBeNull();
     act(() => m.state().actions.cancelEditing());
     await act(async () => schema.answers[0]!({ value: "X" }));
@@ -153,12 +153,12 @@ describe("an async Standard Schema on a direct write", () => {
     expect(m.state().editing).toBeNull();
   });
 
-  it("commitCellEdit twice in one session: the newest call wins, also when the older answer lands first", async () => {
+  it("commitEditing twice in one session: the newest call wins, also when the older answer lands first", async () => {
     const schema = deferredSchema();
     const m = mount(schema.validate);
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
-    act(() => m.state().actions.commitCellEdit("X"));
-    act(() => m.state().actions.commitCellEdit("Y"));
+    act(() => m.state().actions.commitEditing("X"));
+    act(() => m.state().actions.commitEditing("Y"));
     await act(async () => schema.answers[0]!({ value: "X" }));
     expect(m.row().name).toBe("A");
     expect(m.state().editing).not.toBeNull();
@@ -180,13 +180,13 @@ describe("an async Standard Schema on a direct write", () => {
     expect(onEditEnd).toHaveBeenCalledTimes(1);
   });
 
-  it("gateTimeoutMs aborts a held commitCellValue and commitCellEdit, and drops their late answers", async () => {
+  it("gateTimeoutMs aborts a held commitCellValue and commitEditing, and drops their late answers", async () => {
     const schema = deferredSchema();
     const onGateAborted = vi.fn();
     const m = mount(schema.validate, { gateTimeoutMs: 5, onGateAborted });
     act(() => m.state().actions.commitCellValue({ rowId: "b", columnId: "name" }, "X"));
     act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
-    act(() => m.state().actions.commitCellEdit("Y"));
+    act(() => m.state().actions.commitEditing("Y"));
     await flush();
     await waitFor(() => expect(onGateAborted).toHaveBeenCalledTimes(2));
     expect(onGateAborted).toHaveBeenCalledWith({ gate: "validate", reason: "timeout" });

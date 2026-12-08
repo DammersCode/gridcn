@@ -15,14 +15,14 @@ export function buildOnce<T>(make: () => T): () => T {
 }
 
 type WriteSeams = Pick<DataGridInternalActions, "_deleteCellsById" | "_skipRowAction" | "_commitCellEdit" | "_closeCellEdit" | "_commitChange">;
-/** The public write actions: the write cluster without its internal seams, plus `commitCellEdit`. */
-type PublicWriteActions = Omit<DataWriteActions, keyof WriteSeams | "_commitActivation"> & Pick<DataGridActions, "commitCellEdit">;
+/** The public write actions: the write cluster without its internal seams, plus `commitEditing`. */
+type PublicWriteActions = Omit<DataWriteActions, keyof WriteSeams | "_commitActivation"> & Pick<DataGridActions, "commitEditing" | "commitCellEdit">;
 
 /** The stream queue step that `updateCells` hands its verdict to. */
 type HoldUpdates = ReturnType<typeof createStreamQueue>["hold"];
 
 /** Write actions that build the write cluster on their first call; `updateCells` hands its result to `hold`. */
-export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdates): { actions: PublicWriteActions; seams: WriteSeams } {
+export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdates, warnOnce: ReturnType<typeof createWarnOnce>): { actions: PublicWriteActions; seams: WriteSeams } {
   return {
     actions: {
       commitCellValue: (...args) => writes().commitCellValue(...args),
@@ -48,7 +48,11 @@ export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdat
       clearSaveStatus: (...args) => writes().clearSaveStatus(...args),
       replaceRowId: (...args) => writes().replaceRowId(...args),
       replaceRowIds: (...args) => writes().replaceRowIds(...args),
-      commitCellEdit: (value, movement) => writes()._commitCellEdit(value, movement),
+      commitEditing: (value, movement) => writes()._commitCellEdit(value, movement),
+      commitCellEdit(value, movement) {
+        warnRenamed(warnOnce, "commitCellEdit", "commitEditing");
+        writes()._commitCellEdit(value, movement);
+      },
     },
     seams: {
       _deleteCellsById: (...args) => writes()._deleteCellsById(...args),

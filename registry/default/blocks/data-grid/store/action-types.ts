@@ -233,9 +233,11 @@ export type DataGridActions = {
   /** Discards the in-progress edit without emitting a change. */
   cancelEditing(): void;
   /**
-   * Validates and commits the in-progress edit; rejects (keeps editing, sets editingError) or emits
+   * Validates and commits the in-progress edit; rejects (keeps editing, sets editingError, fires `onEditRejected`) or emits
    * one DataChange and moves activeCell by `movement`. No-op in a read-only grid.
    */
+  commitEditing(value: unknown, movement?: { dx: number; dy: number }): void;
+  /** @deprecated Use `commitEditing`; the same arguments. Warns once in development. */
   commitCellEdit(value: unknown, movement?: { dx: number; dy: number }): void;
   /** Direct-write path for types with no edit mode (checkbox): validates and commits `value` at the cell named by the stable {@link CellRef} without requiring `startEditing` first, and never moves the active cell. No-op in a read-only grid. */
   commitCellValue(ref: CellRef, value: unknown): void;

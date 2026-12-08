@@ -6,7 +6,7 @@ import { forgetDeferredRows } from "./deferred-rows";
 import { resolveCellRef } from "./row-index";
 import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
-import { editEndOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
 
 type CommitOutcome = boolean | null | Promise<boolean | null>;
@@ -91,7 +91,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
   const restoreSelection = cursorAfterCommit(s, editing, movement);
   if ("error" in result) {
     set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
+    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
     return;
   }
   if ("noop" in result) {

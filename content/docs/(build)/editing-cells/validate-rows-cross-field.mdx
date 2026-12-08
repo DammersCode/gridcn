@@ -148,7 +148,7 @@ In a single-cell edit, the editor stays open while the schema resolves. The buil
 
 <kbd>Escape</kbd>, a newer commit, an unmounted cell, or a restarted edit on the same cell invalidates the pending check. The grid drops its result silently.
 
-A schema that throws, or whose promise rejects, refuses the value like a rejection, also with `validationMode: "warn"`. `commitCellEdit`, `commitCellValue`, and a checkbox toggle also wait for an async schema before they write. If the grid turns `readOnly`, or a newer write to the same cell starts, the grid drops the late answer.
+A schema that throws, or whose promise rejects, refuses the value like a rejection, also with `validationMode: "warn"`. `commitEditing`, `commitCellValue`, and a checkbox toggle also wait for an async schema before they write. If the grid turns `readOnly`, or a newer write to the same cell starts, the grid drops the late answer.
 
 ### On bulk paths [#on-bulk-paths]
 

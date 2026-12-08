@@ -749,14 +749,14 @@ describe("the public surface stays read-only", () => {
 });
 
 describe("write guards on a readOnly grid", () => {
-  it("commitChange, applyCellUpdates, commitCellEdit, and commitCellValueAt write nothing and emit nothing", () => {
+  it("commitChange, applyCellUpdates, commitEditing, and commitCellValueAt write nothing and emit nothing", () => {
     const onDataChange = vi.fn();
     const h = mountGrid([], { data: rows, onDataChange, readOnly: true });
     const before = h.store().getState().data;
     act(() => {
       h.actions().commitChange(editChange("0", { ...rows[0]!, name: "Changed" }, rows[0]!));
       h.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "edit" });
-      h.actions().commitCellEdit("Changed");
+      h.actions().commitEditing("Changed");
       h.actions().commitCellValueAt({ col: 0, row: 0 }, "Changed");
     });
     expect(h.store().getState().data).toBe(before);

@@ -49,7 +49,7 @@ afterEach(cleanup);
 const gestures: Record<string, (s: StoreApi<DataGridStoreState>) => void> = {
   edit: (s) => {
     s.getState().actions.startEditingAt({ row: 0, col: 0 });
-    s.getState().actions.commitCellEdit(["a", "b"]);
+    s.getState().actions.commitEditing(["a", "b"]);
   },
   paste: (s) => {
     s.getState().actions.selectCellAt({ row: 0, col: 0 });

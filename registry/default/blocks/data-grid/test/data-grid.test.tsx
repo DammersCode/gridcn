@@ -1763,7 +1763,7 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.store.getState().editing).toBeNull();
     expect(document.querySelector(gridAttrSelector("cellEditor"))).toBeNull();
     // the editor's Enter path
-    act(() => ref.current!.actions.commitCellEdit("changed", { dx: 0, dy: 1 }));
+    act(() => ref.current!.actions.commitEditing("changed", { dx: 0, dy: 1 }));
     expect(onDataChange).not.toHaveBeenCalled();
   });
 

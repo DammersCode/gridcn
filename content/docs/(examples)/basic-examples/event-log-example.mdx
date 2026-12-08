@@ -19,7 +19,7 @@ The grid reports each user action through a callback prop. In the demo, every ca
 - A drag over cells logs `onSelectionChange`. The panel shows the first five rows of `details.getValues()`.
 - A header click sorts and logs `onSortStateChange`. The filter menu logs `onFilterStateChange`.
 - A scroll logs `onRenderedRowsChange`. A column resize logs `onColumnResizing` on each drag frame and `onColumnLayoutChange` on release. A pin or a hide from the header menu logs `onColumnLayoutChange`.
-- A paste or fill that refuses a cell logs `onValidationError`. A single refused edit logs `onEditEnd` with `result: "rejected"`.
+- A paste or fill that refuses a cell logs `onValidationError`. A single refused edit logs `onEditRejected`.
 - A fill-handle drag logs one `onDataChange`.
 - Quick search logs no entry.
 - The Simulate presence highlight button calls `setPresenceHighlights` of `useDataGridPresence`. The panel logs the highlights that it sets.

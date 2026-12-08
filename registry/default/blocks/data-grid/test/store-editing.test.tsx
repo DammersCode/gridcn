@@ -22,7 +22,7 @@ describe("defaultData (uncontrolled mode)", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("Charlotte", { dx: 0, dy: 0 });
+      result.current.actions.commitEditing("Charlotte", { dx: 0, dy: 0 });
     });
     rerender();
 
@@ -36,7 +36,7 @@ describe("defaultData (uncontrolled mode)", () => {
 
     act(() => {
       result.current.startEditingAt({ col: 0, row: 0 });
-      result.current.commitCellEdit("Charlotte", { dx: 0, dy: 0 });
+      result.current.commitEditing("Charlotte", { dx: 0, dy: 0 });
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -55,7 +55,7 @@ describe("defaultData (uncontrolled mode)", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
-      result.current.actions.commitCellEdit("Charlotte", { dx: 0, dy: 0 });
+      result.current.actions.commitEditing("Charlotte", { dx: 0, dy: 0 });
     });
     rerender();
 
@@ -87,7 +87,7 @@ describe("defaultData (uncontrolled mode)", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
-      result.current.actions.commitCellEdit("Charlotte", { dx: 0, dy: 0 });
+      result.current.actions.commitEditing("Charlotte", { dx: 0, dy: 0 });
     });
     rerender();
     expect((result.current.row as EditRow).name).toBe("Charlotte");
@@ -133,12 +133,12 @@ describe("defaultData (uncontrolled mode)", () => {
 
     act(() => {
       result.current.startEditingAt({ col: 0, row: 0 });
-      result.current.commitCellEdit("Charlotte", { dx: 0, dy: 0 });
+      result.current.commitEditing("Charlotte", { dx: 0, dy: 0 });
     });
     rerender();
     act(() => {
       result.current.startEditingAt({ col: 1, row: 1 });
-      result.current.commitCellEdit(99, { dx: 0, dy: 0 });
+      result.current.commitEditing(99, { dx: 0, dy: 0 });
     });
     rerender();
 
@@ -147,7 +147,7 @@ describe("defaultData (uncontrolled mode)", () => {
   });
 });
 
-describe("commitCellEdit", () => {
+describe("commitEditing", () => {
   it("under an active sort, edits the correct data row and emits prev/rowId from data-space via viewIndex mapping", () => {
     const onDataChange = vi.fn();
     const wrapper = makeEditWrapper(onDataChange);
@@ -168,7 +168,7 @@ describe("commitCellEdit", () => {
       result.current.actions.startEditingAt({ col: 1, row: 1 });
     });
     act(() => {
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -195,7 +195,7 @@ describe("commitCellEdit", () => {
       result.current.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.commitCellEdit("Charlotte");
+      result.current.commitEditing("Charlotte");
     });
 
     const [next] = onDataChange.mock.calls[0] as [readonly EditRow[], DataChange<EditRow>];
@@ -226,7 +226,7 @@ describe("commitCellEdit", () => {
 
     // dy: +1 from the last row clamps back to the last row (3 rows -> max index 2).
     act(() => {
-      result.current.actions.commitCellEdit("Charlie", { dx: 0, dy: 1 });
+      result.current.actions.commitEditing("Charlie", { dx: 0, dy: 1 });
     });
     rerender();
 
@@ -250,7 +250,7 @@ describe("commitCellEdit", () => {
       result.current.actions.startEditingAt({ col: 1, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit(-5);
+      result.current.actions.commitEditing(-5);
     });
     rerender();
 
@@ -265,14 +265,14 @@ describe("commitCellEdit", () => {
     expect(result.current.editingError).toBe("must be >= 0");
   });
 
-  it("startEditing then commitCellEdit in the same tick commits", () => {
+  it("startEditing then commitEditing in the same tick commits", () => {
     const onDataChange = vi.fn();
     const wrapper = makeEditWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     act(() => {
       result.current.startEditingAt({ col: 0, row: 1 });
-      result.current.commitCellEdit("Zed", { dx: 0, dy: 0 });
+      result.current.commitEditing("Zed", { dx: 0, dy: 0 });
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -293,7 +293,7 @@ describe("commitCellEdit", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("Charlie", { dx: 0, dy: 1 });
+      result.current.actions.commitEditing("Charlie", { dx: 0, dy: 1 });
     });
     rerender();
 
@@ -355,7 +355,7 @@ describe("editing anchored to its row across view rebuilds", () => {
     });
 
     act(() => {
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -531,7 +531,7 @@ describe("editing anchored to its row across view rebuilds", () => {
 
     // The async layer resolves and commits the value it validated.
     act(() => {
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
     rerender();
 
@@ -586,7 +586,7 @@ describe("editing anchored to its row across view rebuilds", () => {
     });
 
     act(() => {
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly EditRow[], DataChange<EditRow>];
@@ -698,7 +698,7 @@ describe("consumer data swap while editing (exactly one sync)", () => {
 
     expect(grid.state().editing).toEqual({ coord: { col: 1, row: 2 }, rowId: "1", columnId: "age", initialText: undefined, session: expect.any(Number) });
     expect(grid.state().activeCell).toEqual({ col: 1, row: 2 });
-    act(() => grid.actions.commitCellEdit(99, { dx: 0, dy: 1 }));
+    act(() => grid.actions.commitEditing(99, { dx: 0, dy: 1 }));
     const [next, change] = grid.onDataChange.mock.calls[0] as [readonly EditRow[], DataChange<EditRow>];
     expect(next.map((r) => r.age)).toEqual([40, 25, 99]);
     expect(change.ops[0]).toMatchObject({ rowId: "1", cells: [{ columnId: "age", value: 99, prev: 30 }] });
@@ -711,7 +711,7 @@ describe("consumer data swap while editing (exactly one sync)", () => {
     grid.swapData([{ id: "0", name: "Zed", age: 1, active: false }, ...editRows()]);
 
     expect(grid.state().editing?.coord).toEqual({ col: 1, row: 1 });
-    act(() => grid.actions.commitCellEdit(99));
+    act(() => grid.actions.commitEditing(99));
     const [next] = grid.onDataChange.mock.calls[0] as [readonly EditRow[]];
     expect(next.map((r) => r.age)).toEqual([1, 99, 25, 40]);
   });
@@ -762,7 +762,7 @@ describe("Standard Schema validate", () => {
 
     act(() => {
       result.current.startEditingAt({ col: 0, row: 0 });
-      result.current.commitCellEdit(41.6, { dx: 0, dy: 0 });
+      result.current.commitEditing(41.6, { dx: 0, dy: 0 });
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -783,7 +783,7 @@ describe("Standard Schema validate", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit(41.6);
+      result.current.actions.commitEditing(41.6);
     });
     rerender();
 

@@ -1213,10 +1213,10 @@ describe("direct write paths — viewStale and searchMatches", () => {
     expect(result.current.viewStale).toBe(true);
   });
 
-  it("commitCellEdit flips viewStale when it writes a sort column", () => {
+  it("commitEditing flips viewStale when it writes a sort column", () => {
     const { result } = renderHarness({ sortState: sortByName });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("Zulu"));
+    act(() => result.current.actions.commitEditing("Zulu"));
     expect(result.current.viewStale).toBe(true);
   });
 
@@ -1262,11 +1262,11 @@ describe("direct write paths — viewStale and searchMatches", () => {
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
-  it("commitCellEdit recomputes searchMatches", () => {
+  it("commitEditing recomputes searchMatches", () => {
     const { result } = renderHarness({ searchMode: "highlight" });
     act(() => result.current.actions.setSearchText("Zulu"));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("Zulu"));
+    act(() => result.current.actions.commitEditing("Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
