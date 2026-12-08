@@ -10,8 +10,6 @@ The grid inserts, duplicates, and deletes rows through two factory props, keyboa
 
 <ComponentPreview name="data-grid-row-ops-demo" />
 
-The Read-only switch shows the operations in a `readOnly` grid. The context menu items turn off and name the reason in a tooltip, and the shortcuts do nothing.
-
 ## Enable the operations [#enable-props]
 
 Insert needs `createRow` and duplicate needs `duplicateRow`. Delete needs no prop. This grid enables all three operations:
@@ -98,7 +96,7 @@ What the operations do to the view:
 | Duplicate rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> | `duplicateRow` |
 | Delete rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | `deleteRows` |
 
-Insert works at the active cell. Duplicate and delete work on the selected rows. With no selection, they work on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys, and `enableRowDelete={false}` turns off the delete key and the Delete rows menu item. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
+Insert works at the active cell. Duplicate and delete work on the selected rows, else on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys and turns the menu items off, as the Read-only switch of the demo shows. `enableRowDelete={false}` turns off the delete key and the Delete rows menu item. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
 
 Remap or remove these keys in `keymap`, as [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) shows.
 
@@ -174,7 +172,7 @@ function GridWithConfirm() {
 }
 ```
 
-A newer delete aborts the pending one and runs instead. After the promise resolves, the grid reads its state again. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and calls `reportError`.
+A newer delete aborts the pending one and runs instead. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and calls `reportError`.
 
 Settle the promise on every path, also when the user dismisses the dialog. A promise that never settles waits until a newer delete replaces it. `gateTimeoutMs` aborts it. Without that prop, the grid warns once in development after 30 seconds.
 
