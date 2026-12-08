@@ -83,15 +83,16 @@ export function viewRowsByDataIndex(view: ArrayLike<number>): Int32Array {
   return inverse;
 }
 
-/** Row id shown at `viewRow`: the group id for a group row, `undefined` for a missing or unloaded row. */
+/** Row id shown at `viewRow`: the group id for a group row, `undefined` for a missing row, and `holeId(dataIndex)` for an unloaded row. */
 export function rowIdAtViewRow(
   s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] },
   viewRow: number,
+  holeId?: (dataIndex: number) => string,
 ): string | undefined {
   const dataIndex = dataIndexOf(s.viewIndex, viewRow);
   if (dataIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
   const row = s.data[dataIndex];
-  return row === undefined ? undefined : s.getRowId(row, dataIndex);
+  return row === undefined ? holeId?.(dataIndex) : s.getRowId(row, dataIndex);
 }
 
 /** The index into `groupLayout.rows` of the group row at `viewRow`; `undefined` for a data row or a missing row. */

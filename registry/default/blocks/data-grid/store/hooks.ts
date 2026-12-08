@@ -21,7 +21,7 @@ import { hasFilterOnColumn, type SearchMatch } from "../sort-filter";
 import { isSelectionEmpty, selectionContainsCell } from "../selection";
 import { colRangesEqual, selectedColRangesForRow, type ColRange } from "../selection/selected-col-ranges-for-row";
 import { cellErrorKey, completeColumnOrder, flashCellKey, getRangeValues, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
-import { resolveRefOrWarn } from "./data-write-core";
+import { apiHandleOf } from "./api";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridStoreApi, useOptionalDataGridStore } from "./provider";
@@ -32,7 +32,7 @@ import { readSelectedRows, type DataGridSelectedRows } from "./selected-rows";
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
-import { dataIndexAt, recordKeyAt } from "./view-rows";
+import { dataIndexAt } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
 
 /** The stable actions object for the current grid; never changes identity, so this hook never re-renders. */
@@ -68,15 +68,7 @@ export function useDataGridCellTypes(): Record<string, CellType> {
  * resolves.
  */
 export function useDataGridScrollToCell(): (ref: CellRef) => void {
-  const storeApi = useDataGridStoreApi();
-  return useCallback(
-    (ref: CellRef) => {
-      const s = storeApi.getState();
-      const coord = resolveRefOrWarn(s.dataWrite, s, ref);
-      if (coord) s.scrollToCellImpl?.(coord);
-    },
-    [storeApi],
-  );
+  return apiHandleOf(useDataGridStoreApi()).scrollTo;
 }
 
 /** View-index variant of {@link useDataGridScrollToCell} for callers that hold a {@link ViewCoord}. */
@@ -403,15 +395,7 @@ export function useDataGridRow<TData = unknown>(viewRowIndex: number): ReadonlyR
 
 /** Stable `getRowId` result for the row at a given view row index — a hole in `data` resolves to the index-derived placeholder id. Used as the React key so rows survive sort/filter/insert/delete. */
 export function useDataGridRowId(viewRowIndex: number): string | undefined {
-  return useDataGridStore((s) => rowIdOrHoleAt(s, viewRowIndex));
-}
-
-/** The row id at `viewRow`: the group id for a group row, the placeholder id for a hole, `undefined` for a missing row. */
-function rowIdOrHoleAt(s: DataGridStoreState, viewRow: number): string | undefined {
-  const dataRowIndex = dataIndexAt(s, viewRow);
-  if (dataRowIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
-  const row = s.data[dataRowIndex];
-  return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
+  return useDataGridStore((s) => rowIdAtViewRow(s, viewRowIndex, holeRowId));
 }
 
 /** The group row at a view row index with its level, position, and open state; `null` for any other row. Re-renders only when that group row changes. */
@@ -421,7 +405,7 @@ export function useDataGridGroupRow(viewRowIndex: number): GroupRowMeta | null {
 
 /** `getRowId` results for a set of view row indices, in the same order — one subscription, safe under a changing window size. */
 export function useDataGridRowIds(viewRowIndices: readonly number[]): (string | undefined)[] {
-  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdOrHoleAt(s, viewRowIndex))));
+  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdAtViewRow(s, viewRowIndex, holeRowId))));
 }
 
 type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getRowId"]; map: ReadonlyMap<string, number> };
