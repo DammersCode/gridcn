@@ -167,9 +167,9 @@ describe("row batches in one pass", () => {
     };
     const small = batchesOf(25_000);
     const large = batchesOf(100_000);
-    // Linear work grows 4 times; a splice per row grows 16 times.
-    expect(pairedMedian(small.remove, large.remove, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(8);
-    expect(pairedMedian(small.duplicate, large.duplicate, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(8);
+    // Linear work grows 4 times (idle runs measured 4.7-5.8, a full compiled run up to 9.6); a splice per row grows 16 times.
+    expect(pairedMedian(small.remove, large.remove, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(12);
+    expect(pairedMedian(small.duplicate, large.duplicate, (smallMs, largeMs) => largeMs / smallMs, 7)).toBeLessThan(12);
   });
 });
 
