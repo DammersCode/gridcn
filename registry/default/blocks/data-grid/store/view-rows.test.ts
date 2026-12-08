@@ -91,11 +91,13 @@ describe("a group row on the write paths", () => {
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
-  it("lists no row id for the group row and reads no row at it", () => {
-    const { store } = groupedStore();
+  it("lists the group id at the view index of each group row and reads no row at it", () => {
+    const data = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "A" }];
+    const store = createDataGridStore({ data, columns, getRowId, defaultGroupBy: ["name"], defaultExpanded: { mode: "expanded", ids: [] } } as InternalSyncProps);
     const api = apiHandleOf<Row>(store);
-    expect(api.getViewRowIds()).toEqual(["a", "b", "c"]);
-    expect(api.getRowAt(1)).toBeUndefined();
+    expect(api.getViewRowIds()).toEqual(["__group:name=A", "a", "c", "__group:name=B", "b"]);
+    expect(api.getViewRowIds({ loaded: true })).toEqual(["__group:name=A", "a", "c", "__group:name=B", "b"]);
+    expect(api.getRowAt(0)).toBeUndefined();
   });
 
   it("getRow reads a row by id, also one the view does not show, and warns on a number", () => {

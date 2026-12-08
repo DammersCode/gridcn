@@ -1728,14 +1728,6 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.getViewRowIds()).toEqual(["0", "__lazy-unloaded-1", "2"]);
   });
 
-  it("getViewRowIds gives a group row its group id, so entry i is the id of view row i", () => {
-    const ref = { current: null as DataGridApi<Row> | null };
-    const data = [{ id: "1", name: "A", qty: 1 }, { id: "2", name: "B", qty: 2 }, { id: "3", name: "A", qty: 3 }];
-    render(<DataGrid ref={(api) => { ref.current = api; }} data={data} columns={columns} getRowId={(r) => r.id} defaultGroupBy={["name"]} defaultExpanded={{ mode: "expanded", ids: [] }} />);
-    expect(ref.current!.getViewRowIds()).toEqual(["__group:name=A", "1", "3", "__group:name=B", "2"]);
-    expect(ref.current!.getViewRowIds({ loaded: true })).toEqual(["__group:name=A", "1", "3", "__group:name=B", "2"]);
-  });
-
   it("getColumnLayout returns the committed layout as a copy the caller can change", () => {
     const { ref } = renderWithHandle();
     act(() => ref.current!.actions.setColumnLayout({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] }));
