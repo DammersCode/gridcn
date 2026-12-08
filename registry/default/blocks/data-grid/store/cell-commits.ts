@@ -3,7 +3,7 @@ import { gestureRefusal } from "./write-refusal";
 import type { ValidateResult } from "../validation/validate-cell";
 import { computeCommit, resolveEditTarget } from "./commit";
 import { forgetDeferredRows } from "./deferred-rows";
-import { resolveCellRef, writtenRowsAt } from "./row-index";
+import { identityAfterWrite, resolveCellRef, writtenRowsAt } from "./row-index";
 import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
 import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
@@ -43,6 +43,7 @@ export function commitValueAt(env: WriteEnv, coord: ViewCoord, value: unknown, {
     set({
       data: result.data,
       cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
+      ...identityAfterWrite(s, result.data, [result.dataRowIndex]),
       ...reconcileAfterWrite(s, result.data, result.change.ops),
     }),
   );
@@ -120,6 +121,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
         // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
         cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
         ...restoreSelection,
+        ...identityAfterWrite(s, result.data, [result.dataRowIndex]),
         ...reconcileAfterWrite(s, result.data, result.change.ops),
       }),
     );

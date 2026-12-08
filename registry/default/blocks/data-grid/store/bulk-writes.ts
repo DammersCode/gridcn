@@ -5,7 +5,7 @@ import { warnDevOnce } from "../is-dev";
 import { holdInSlot, supersede } from "./gate-signal";
 import { reportCallbackError } from "./write-ack";
 import { forgetDeferredRows } from "./deferred-rows";
-import { writtenRowsAt } from "./row-index";
+import { identityAfterWrite, writtenRowsAt } from "./row-index";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
 import type { DataChange } from "../types";
@@ -52,6 +52,7 @@ function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, w
       set({
         data: batch.nextData,
         cellErrors,
+        ...identityAfterWrite(s, batch.nextData, batch.touchedRows),
         ...reconcileAfterWrite(s, batch.nextData, batch.ops),
       }),
     );
@@ -169,7 +170,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
       cellErrors,
       ...cursor,
       treeChecks: s.treeChecks,
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : { ...identityAfterWrite(s, batch.nextData, touchedRows), ...reconcileAfterWrite(s, batch.nextData, batch.ops) }),
     }, (next) => dropShownChecks(next, s))),
   );
   if (rejected) env.emitBulkRejections(source, rejected);

@@ -3,8 +3,9 @@ import { sourceRefusal } from "./write-refusal";
 import { warnFlagsForOps } from "./commit";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
-import { applyChangeWith } from "../interaction/history";
+import { applyChangeWith, firstIndexOfIds } from "../interaction/history";
 import { forgetDeferredRows } from "./deferred-rows";
+import { identityAfterWrite } from "./row-index";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
 import type { DataChange } from "../types";
@@ -48,20 +49,23 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   if (change.ops.length === 0) return;
   const movesRows = change.ops.some((op) => op.type !== "update");
   // peek, not resolve: an app, stream or history change keeps a cold index cold; a user source builds it in markChangedRows
-  const indexById = movesRows ? null : ctx.rowIndexCache.peek(s.data);
+  const warmIndex = movesRows ? null : ctx.rowIndexCache.peek(s.data);
+  // the same scan applyChangeWith runs on a cold index, kept to find the written rows
+  const indexById = movesRows ? null : (warmIndex ?? firstIndexOfIds(s.data, new Set(change.ops.map((op) => op.rowId)), s.getRowId));
   const nextData = applyChangeWith(s.data, change, s.getRowId, { indexById: indexById ?? undefined });
   followStaleRows(ctx, change.ops);
   if (!rowsChanged(s.data, nextData)) return;
-  if (indexById) ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRows(change, indexById));
+  if (warmIndex) ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRows(change, warmIndex));
   else ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
   env.pruneRowValidationKeys(nextData, s.getRowId);
   const cellErrors = changeCellErrors(env, s, change, { nextData, flags });
   const view = rebuildRowOpView(s, nextData);
-  if (!movesRows) {
+  if (indexById) {
+    const identity = identityAfterWrite(s, nextData, writtenRows(change, indexById).map(([, index]) => index));
     writeThenEmit(ctx, s, { next: nextData, change }, () =>
-      set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) }),
+      set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true), ...identity }),
     );
     return;
   }

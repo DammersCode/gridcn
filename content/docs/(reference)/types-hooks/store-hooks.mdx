@@ -56,7 +56,7 @@ Hooks that read rows. [State and view index](/docs/concepts/state-view-index) ex
 | <a id="usedatagridrow"></a>`useDataGridRow` | `TData \| undefined` | The row at a view index. Pass `TData` as a type argument. It re-renders only when that row changes. |
 | <a id="usedatagridrowid"></a>`useDataGridRowId` | `string \| undefined` | The row id at a view index. A row that scroll mode has not loaded returns a placeholder id. An index outside the view returns `undefined`. |
 | <a id="usedatagridrowids"></a>`useDataGridRowIds` | `(string \| undefined)[]` | The row ids for a list of view indexes, in one subscription. |
-| <a id="usedatagridrowidtoviewrow"></a>`useDataGridRowIdToViewRow` | `ReadonlyMap<string, number>` | A map from row id to view index. The map keeps its identity across writes that move no row. |
+| <a id="usedatagridrowidtoviewrow"></a>`useDataGridRowIdToViewRow` | `ReadonlyMap<string, number>` | A map from row id to view index. The map keeps its identity across writes that move no row and change no id. |
 
 ## Cells and editing [#cells]
 
