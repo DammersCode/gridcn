@@ -12,8 +12,8 @@ import type { PluginCellMenuItems } from "./plugin-menu-types";
  * `<DataGridProvider ref>`, or from {@link useDataGridApi} anywhere under the provider.
  */
 export type DataGridApi<TData> = {
-  /** The same stable object `useDataGridActions` returns (public actions only). */
-  actions: DataGridActions;
+  /** The same stable object `useDataGridActions` returns (public actions only), with its row parameters typed as `TData`. */
+  actions: DataGridActions<TData>;
   /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` and `getRowAt` are the typed reads). */
   store: DataGridStoreWrapper;
   /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */

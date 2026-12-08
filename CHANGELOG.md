@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- **Breaking:** `DataGridActions<TData>` types the rows the actions take, and `DataGridApi<TData>.actions` uses it: `commitChange` takes a `DataChange<TData>`, and `replaceRowId`, `replaceRowIds`, and the appended rows of `applyCellUpdates` take `TData` rows. `createDataGridHooks<TData>()` also returns `useDataGridActions` with these types. A `DataChange<unknown>` no longer compiles against a typed handle; build the change with your row type. <!-- row: typed-api-actions -->
 - **Breaking:** `api.getViewRowIds()` lists the group id of each group row of a grouped view, as `useDataGridRowIds` and MUI's sorted row ids do. It left the group rows out, so entry `i` was not the id of view row `i`. Skip the ids for which `isGroupRowId(id)` from `data-grid-sdk` is true where you need data rows only. <!-- row: view-row-ids-group-rows -->
 - Added `api.getColumnLayout()`, the read twin of `actions.setColumnLayout`, as AG Grid has `getColumnState()`. It returns a copy of the committed column layout, so an app can save the layout and restore it without `onColumnLayoutChange`.
 - Fixed the label of a group row and of a pivot row painting over the cells and lines next to it. It stays inside the columns it spans and ends in an ellipsis. While the grid scrolls sideways it follows the start edge of the view only until less than 4rem of its cells stays in view, then it scrolls away with them, as the column group headers do.

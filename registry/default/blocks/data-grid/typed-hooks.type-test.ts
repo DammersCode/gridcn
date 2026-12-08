@@ -1,4 +1,4 @@
-import { createDataGridHooks, useDataGridViewIndex } from "./data-grid";
+import { createDataGridHooks, useDataGridViewIndex, type DataChange, type DataGridActions } from "./data-grid";
 
 type Order = { id: string; total: number };
 
@@ -20,6 +20,27 @@ export function useTypedReads() {
   api.getRow(0);
   return { total, missing, columns, all, idList, first, byId };
 }
+const typedHooks = createDataGridHooks<Order>();
+
+export function useTypedWrites(other: DataChange<{ id: string; label: string }>) {
+  const actions = typedHooks.useDataGridActions();
+  const api = useDataGridApi();
+  const order: Order = { id: "o-2", total: 3 };
+  actions.replaceRowId("o-1", order);
+  api.actions.commitChange({ source: "app", ops: [{ type: "insert", rowId: "o-2", row: order, index: 0 }] });
+  api.actions.applyCellUpdates([], "edit", undefined, undefined, [order]);
+  // @ts-expect-error -- the row of an id swap has the grid's row type
+  actions.replaceRowId("o-1", { id: "o-2" });
+  // @ts-expect-error -- a change of another row type does not commit
+  api.actions.commitChange(other);
+  // @ts-expect-error -- appended rows have the grid's row type
+  api.actions.applyCellUpdates([], "edit", undefined, undefined, [{ id: "o-3" }]);
+  // @ts-expect-error -- the typed view hides the store's internal actions
+  actions._commitChange(other, []);
+  const erased: DataGridActions = actions;
+  return erased;
+}
+
 export function usePublicStateOnly() {
   const sortState = useDataGridSelector((state) => state.sortState);
   const internalKeys = useDataGridSelector((state) => {

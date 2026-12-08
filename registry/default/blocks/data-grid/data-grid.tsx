@@ -5,11 +5,13 @@ import type { DataGridApi, ReadonlyRow } from "./types";
 import {
   DataGridProvider,
   createDataGridSelector,
+  useDataGridActions,
   useDataGridAllColumns,
   useDataGridRow,
   useDataGridStoreApi,
   useDataGridVisibleColumns,
   type ColumnDefOf,
+  type DataGridActions,
   type DataGridProviderProps,
   type ExternalStoreProps,
   type OwnedStoreProps,
@@ -327,6 +329,7 @@ export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): 
 export function createDataGridHooks<TData>() {
   return {
     useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>, // fixes TData on the plain hooks, which are generic over the erased row type
+    useDataGridActions: useDataGridActions as () => DataGridActions<TData>, // same TData fix
     useDataGridRow: useDataGridRow as (viewRowIndex: number) => ReadonlyRow<TData> | undefined, // same TData fix
     useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[], // same TData fix

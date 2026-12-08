@@ -1,6 +1,6 @@
 import type { ColumnOrderResult } from "./column-order";
 import type { ExpandedState, GroupActionResult, PivotSpec } from "../group-types";
-import type { CellRef, ViewCoord, AutosizeOptions, ColumnLayout, ColumnPin, DataChange, FilterJoinOperator, FilterNode, GridBulkValidationError, SelectionState, SearchOptions, SortSpec } from "../types";
+import type { CellRef, ViewCoord, AutosizeOptions, ColumnLayout, ColumnPin, DataChange, ReadonlyRow, FilterJoinOperator, FilterNode, GridBulkValidationError, SelectionState, SearchOptions, SortSpec } from "../types";
 import type { ExtendDirection, SelectLineOptions } from "../selection";
 import type { CellPatch, RowPatch, UpdateCellsOptions, UpdateCellsVerdict } from "./update-cells-types";
 
@@ -35,8 +35,8 @@ export type RowActionResult = { ok: true } | { ok: false; reason: RowActionSkipR
 /** Where {@link DataGridActions.moveRows} drops the rows: directly before or directly after the row with this id. */
 export type MoveRowsTarget = { beforeRowId: string } | { afterRowId: string };
 
-/** Mutations for a single grid instance, nested under the stable `actions` key. */
-export type DataGridActions = {
+/** Mutations for a single grid instance, nested under the stable `actions` key. `TData` types the rows the actions take; the store holds one object for every row type. */
+export type DataGridActions<TData = unknown> = {
   /**
    * Moves ONLY the active cell to the cell named by the stable {@link CellRef}, leaving the selection
    * (range, row and column channels) untouched; `null` clears it. Fires NO `onSelectionChange` (contrast
@@ -97,12 +97,12 @@ export type DataGridActions = {
    * edit, cell errors, remembered checked rows, flashes, save status, saves still in flight and undo entries.
    * No-op on a `readOnly` grid; a development warning for an unknown `oldId` or a new id another row holds. `validateRow` runs again for the swapped row; flashes of the row end.
    */
-  replaceRowId(oldId: string, row: unknown): void;
+  replaceRowId(oldId: string, row: ReadonlyRow<TData>): void;
   /**
    * `replaceRowId` for many rows in one write: one `onDataChange` with one `"id-swap"` change, one pass over `data`. Use it
    * after a batch create. A swap that fails its checks is skipped with a development warning; the others apply.
    */
-  replaceRowIds(swaps: readonly { oldId: string; row: unknown }[]): void;
+  replaceRowIds(swaps: readonly { oldId: string; row: ReadonlyRow<TData> }[]): void;
   /** Clears the cell range and the column channel and keeps the checked rows. */
   clearCellSelection(): void;
   /**
@@ -257,7 +257,7 @@ export type DataGridActions = {
    * `appended` holds new rows that land after the last row in the same change; `updates` can address them by the view index they will have.
    * It needs a view that is the data in order, and with it the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
    */
-  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<TData>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly ReadonlyRow<TData>[]): void;
   /**
    * The streaming write path: applies row-id-based {@link CellPatch}es in ONE `set()` and skips the
    * `computeViewIndex`/`computeSearchMatches` rebuild that a `data` prop replacement forces. This is
@@ -353,7 +353,7 @@ export type DataGridActions = {
    * `validateRow` runs for every inserted and updated row, except in a `source: "stream"` change.
    * Except in a `source: "stream"` change, inserted and updated cells of `validationMode: "warn"` columns that fail their sync `validate` land in `cellErrors`.
    */
-  commitChange(change: DataChange<unknown>): void;
+  commitChange(change: DataChange<TData>): void;
   /** Reads every row height from `getRowHeight` and every detail height from `detailHeight` again; call it after a height changes without a new row object or a sampled row. */
   refreshRowHeights(): void;
   /** Sets the open detail rows. */
