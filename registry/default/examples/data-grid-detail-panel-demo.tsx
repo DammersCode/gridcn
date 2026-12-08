@@ -8,7 +8,7 @@ import {
   DataGridProvider,
   DataGridRoot,
   defineColumns,
-  type CellClickCtx,
+  type CellMouseCtx,
   type DataGridApi,
   type GridCommand,
 } from "@/registry/default/blocks/data-grid/data-grid";
@@ -46,7 +46,7 @@ export default function DataGridDetailPanelDemo(): ReactNode {
     [],
   );
 
-  const openFromClick = (ctx: CellClickCtx<DemoRow, unknown>) => {
+  const openFromClick = (ctx: CellMouseCtx<DemoRow>) => {
     if (ctx.columnId !== "active") setOpen(true);
   };
 

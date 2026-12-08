@@ -496,7 +496,7 @@ describe("onCellClick", () => {
 
     expect(onCellClick).toHaveBeenCalledTimes(1);
     const [ctx] = onCellClick.mock.calls[0]!;
-    expect(ctx).toMatchObject({ value: "Row 1", rowId: "1", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
+    expect(ctx).toMatchObject({ value: "Row 1", rowId: "1", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0, event: expect.any(MouseEvent) });
     expect(ctx.row).toEqual({ id: "1", name: "Row 1", qty: 1 });
     expect(ctx.column.id).toBe("name");
   });

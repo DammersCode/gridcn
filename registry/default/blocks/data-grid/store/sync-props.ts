@@ -103,6 +103,15 @@ type ConfigMerge = {
   commandsUpdated: boolean;
 };
 
+const CELL_MOUSE_HANDLERS = ["onCellClick", "onCellDoubleClick", "onCellContextMenu"] as const;
+
+/** Development only: a handler written for the 2.1 `(ctx, event)` form reads `undefined` as its event. */
+function warnMouseHandlerArity(props: InternalSyncProps, warnOnce: (key: string, message: string) => void): void {
+  for (const name of CELL_MOUSE_HANDLERS) {
+    if ((props[name]?.length ?? 0) > 1) warnOnce(`${name} arity`, `${name} declares a second parameter, but the grid passes one ctx: read the mouse event from ctx.event`);
+  }
+}
+
 function warnShadowedCommands(memory: SyncMemory, props: InternalSyncProps): void {
   if (!props.commands || memory.warnedCommandShadow || process.env.NODE_ENV === "production") return;
   const shadowed = Object.keys(props.commands).filter((name) => isBuiltInAction(name));
@@ -249,7 +258,10 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
   return {
     syncConfig(props: InternalSyncProps): void {
       memory.group.rule = props.isExpandedByDefault;
-      if (process.env.NODE_ENV !== "production") warnAsyncSlots(props, deps.warnStoreOnce);
+      if (process.env.NODE_ENV !== "production") {
+        warnAsyncSlots(props, deps.warnStoreOnce);
+        warnMouseHandlerArity(props, deps.warnStoreOnce);
+      }
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);
       warnConfigKeymap(env, props, merge);

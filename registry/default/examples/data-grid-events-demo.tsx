@@ -8,7 +8,7 @@ import {
   DataGridHeader,
   DataGridBody,
   defineColumns,
-  type CellClickCtx,
+  type CellMouseCtx,
   type ViewCellRef,
   type ColumnLayout,
   type DataChange,
@@ -169,7 +169,7 @@ export default function DataGridEventsDemo(): ReactNode {
   }, []);
 
   // The provider infers DemoRow from its own data prop, so the click callbacks are typed without a cast (see events-state.mdx).
-  const onCellClick = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellClick = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellClick",
@@ -179,7 +179,7 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onCellDoubleClick = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellDoubleClick = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellDoubleClick",
@@ -189,7 +189,7 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onCellContextMenu = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellContextMenu = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellContextMenu",

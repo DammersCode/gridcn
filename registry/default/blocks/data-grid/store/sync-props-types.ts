@@ -1,6 +1,6 @@
 import type { SelectionChangeDetails } from "./selection-change";
 import type { ExpandedState, PivotSpec, ServerGroupLayout } from "../group-types";
-import type { ViewCellRef, ViewCoord, AutosizeOptions, ColumnGroupDef, ColumnLayout, DataChange, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridCommand, ReadonlyRow, GridEditEndEvent, CheckedRowsLifetime, GridValidationErrorEvent, HeaderClickBehavior, Keymap, OnCellClick, OnCellContextMenu, OnCellDoubleClick, RowMarkersMode, SelectionState, SearchMode, SortSpec } from "../types";
+import type { ViewCellRef, ViewCoord, AutosizeOptions, ColumnGroupDef, ColumnLayout, DataChange, DataGridPlugin, FilterJoinOperator, FilterNode, FetchFilterValues, GridCommand, ReadonlyRow, GridEditEndEvent, CheckedRowsLifetime, GridValidationErrorEvent, HeaderClickBehavior, Keymap, CellMouseHandler, RowMarkersMode, SelectionState, SearchMode, SortSpec } from "../types";
 import type { DeepPartialLabels } from "../labels";
 import type { DataGridFeatureProps } from "./feature-props";
 import type { DataGridKeyProps } from "./key-props";
@@ -451,12 +451,12 @@ export type DataGridSyncProps<TData = unknown> = {
     * was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
     */
    onValidationError?: ((event: GridValidationErrorEvent) => void) | undefined;
-   /** Fired on a double-click on any non-pinned, non-skeleton cell — pure notification, no veto. See {@link OnCellDoubleClick}. */
-   onCellDoubleClick?: OnCellDoubleClick<TData> | undefined;
-   /** Fired when the user right-clicks any non-pinned, non-skeleton cell — pure notification. See {@link OnCellContextMenu}. */
-   onCellContextMenu?: OnCellContextMenu<TData> | undefined;
-    /** Fired on a plain click on any cell — see {@link OnCellClick}. An inline function is fine. */
-    onCellClick?: OnCellClick<TData> | undefined;
+   /** Fired on a double-click on a cell. See {@link CellMouseHandler}. */
+   onCellDoubleClick?: CellMouseHandler<TData> | undefined;
+   /** Fired on a right-click on a cell; the `data-grid-context-menu` add-on listens at the root and is unaffected. See {@link CellMouseHandler}. */
+   onCellContextMenu?: CellMouseHandler<TData> | undefined;
+    /** Fired on a plain click on a cell. See {@link CellMouseHandler}. An inline function is fine. */
+    onCellClick?: CellMouseHandler<TData> | undefined;
     /**
      * Fired after a row-window commit with the rendered view-row range `[start, end)` (inclusive
      * start, exclusive end — same convention as `useRowWindow`'s `RowWindow`). It is a data-row range

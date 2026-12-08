@@ -17,7 +17,7 @@ import type {
   ColumnDef,
   AnyCellType,
   AnyColumnDef,
-  CellClickCtx,
+  CellMouseCtx,
   CellType,
   CellPatch,
   CellRef,
@@ -383,17 +383,24 @@ assertEqual<HeaderMenuRenderer | undefined, DataGridProps<Row>["renderHeaderMenu
 assertEqual<HeaderFilterRenderer | undefined, DataGridRootProps["renderHeaderFilter"]>(true);
 assertEqual<HeaderFilterRenderer | undefined, DataGridProps<Row>["renderHeaderFilter"]>(true);
 
-const onCellClick: DataGridSyncProps<Row>["onCellClick"] = (ctx: CellClickCtx<Row, unknown>) => {
+const onCellClick: DataGridSyncProps<Row>["onCellClick"] = (ctx: CellMouseCtx<Row>) => {
   const name: string = ctx.row.name; // Row, no cast
   void name;
 };
 void onCellClick;
 
-const onCellClickWrongShape: DataGridSyncProps<Row>["onCellClick"] = (ctx: CellClickCtx<Row, unknown>) => {
+const onCellClickWrongShape: DataGridSyncProps<Row>["onCellClick"] = (ctx: CellMouseCtx<Row>) => {
   // @ts-expect-error - Row has no `totallyDifferentShape` field
   void ctx.row.totallyDifferentShape;
 };
 void onCellClickWrongShape;
+
+const onCellContextMenuEvent: DataGridSyncProps<Row>["onCellContextMenu"] = (ctx) => ctx.event satisfies MouseEvent;
+void onCellContextMenuEvent;
+
+// @ts-expect-error the event is `ctx.event`; a second parameter is refused
+const onCellDoubleClickTwoArgs: DataGridSyncProps<Row>["onCellDoubleClick"] = (_ctx: CellMouseCtx<Row>, _event: MouseEvent) => {};
+void onCellDoubleClickTwoArgs;
 
 // --- updateCells: patch shape + options -------------------------------------------------------
 // The patch is row-id-based by construction: `rowId` is the only row address, so a coordinate cannot be

@@ -425,7 +425,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       // A notification next to the select or toggle, read at click time so a new callback re-renders no cell.
       // Skeleton and pinned cells never attach this handler, so `row` and `value` are real.
       const { onCellClick } = storeApi.getState();
-      if (onCellClick) callIsolated("onCellClick threw:", () => onCellClick({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
+      if (onCellClick) callIsolated("onCellClick threw:", () => onCellClick({ value, row, column, rowId, columnId: column.id, viewRowIndex, viewColumnIndex, event: event.nativeEvent }));
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
@@ -435,7 +435,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
       if (isEditorEvent(event)) return;
       if (!fromInteractiveContent(event)) interaction.onCellDoubleClick(coord, event);
       const { onCellDoubleClick } = storeApi.getState();
-      if (onCellDoubleClick) callIsolated("onCellDoubleClick threw:", () => onCellDoubleClick({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
+      if (onCellDoubleClick) callIsolated("onCellDoubleClick threw:", () => onCellDoubleClick({ value, row, column, rowId, columnId: column.id, viewRowIndex, viewColumnIndex, event: event.nativeEvent }));
     },
     [interaction, coord, storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );
@@ -443,7 +443,7 @@ function DataGridCellImpl(props: DataGridCellProps): ReactNode {
     (event: ReactMouseEvent<HTMLDivElement>) => {
       if (isEditorEvent(event)) return;
       const { onCellContextMenu } = storeApi.getState();
-      if (onCellContextMenu) callIsolated("onCellContextMenu threw:", () => onCellContextMenu({ value, row, column, rowId, columnId: column.id, viewRowIndex: viewRowIndex, viewColumnIndex: viewColumnIndex }, event.nativeEvent));
+      if (onCellContextMenu) callIsolated("onCellContextMenu threw:", () => onCellContextMenu({ value, row, column, rowId, columnId: column.id, viewRowIndex, viewColumnIndex, event: event.nativeEvent }));
     },
     [storeApi, value, row, column, rowId, viewRowIndex, viewColumnIndex],
   );

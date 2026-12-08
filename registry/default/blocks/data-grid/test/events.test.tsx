@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "../types";
-import { DataGrid, DataGridProvider, useDataGridActions, type DataGridSyncProps } from "../data-grid";
+import { DataGrid, DataGridProvider, useDataGridActions, type CellMouseCtx, type DataGridSyncProps } from "../data-grid";
 import { useDataGridInternalActions, useDataGridSelector, useDataGridStoreApi } from "../store";
 
 type Row = { id: string; name: string; qty: number };
@@ -494,19 +494,18 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
 });
 
 describe("DOM cell events", () => {
-  it("onCellDoubleClick fires with the cell context and the native event", () => {
+  it("onCellDoubleClick fires with one cell ctx that holds the native event", () => {
     const onCellDoubleClick = vi.fn();
     const data = rows();
     render(<DataGrid data={data} columns={columns} getRowId={(r) => r.id} onCellDoubleClick={onCellDoubleClick} />);
     fireEvent.doubleClick(screen.getByRole("gridcell", { name: "Row 1" }));
     expect(onCellDoubleClick).toHaveBeenCalledTimes(1);
-    const [ctx, event] = onCellDoubleClick.mock.calls[0]! as [{ row: unknown; rowId: string; columnId: string; viewRowIndex: number; viewColumnIndex: number }, MouseEvent];
+    const args = onCellDoubleClick.mock.calls[0]!;
+    expect(args).toHaveLength(1);
+    const ctx = args[0] as CellMouseCtx<Row>;
+    expect(ctx).toMatchObject({ value: "Row 1", rowId: "2", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
     expect(ctx.row).toBe(data[1]);
-    expect(ctx.rowId).toBe("2");
-    expect(ctx.columnId).toBe("name");
-    expect(ctx.viewRowIndex).toBe(1);
-    expect(ctx.viewColumnIndex).toBe(0);
-    expect(event).toBeInstanceOf(MouseEvent);
+    expect(ctx.event).toBeInstanceOf(MouseEvent);
   });
 
   it("onCellDoubleClick fires even on a readOnly grid", () => {
@@ -516,15 +515,25 @@ describe("DOM cell events", () => {
     expect(onCellDoubleClick).toHaveBeenCalledTimes(1);
   });
 
-  it("onCellContextMenu fires with the cell context and the native event", () => {
+  it("onCellContextMenu fires with one cell ctx that holds the native event", () => {
     const onCellContextMenu = vi.fn();
     render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellContextMenu={onCellContextMenu} />);
     fireEvent.contextMenu(screen.getByRole("gridcell", { name: "Row 1" }));
     expect(onCellContextMenu).toHaveBeenCalledTimes(1);
-    const [ctx, event] = onCellContextMenu.mock.calls[0]! as [{ row: unknown; rowId: string; viewRowIndex: number }, MouseEvent];
-    expect(ctx.rowId).toBe("2");
-    expect(ctx.viewRowIndex).toBe(1);
-    expect(event).toBeInstanceOf(MouseEvent);
+    const args = onCellContextMenu.mock.calls[0]!;
+    expect(args).toHaveLength(1);
+    expect(args[0]).toMatchObject({ rowId: "2", viewRowIndex: 1, event: expect.any(MouseEvent) });
+  });
+
+  it("warns once in development when a mouse handler declares the event as a second parameter", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // a 2.1 handler `(ctx, event) => ...` that slipped past the types, as in plain JS
+    const legacy = Object.defineProperty(() => {}, "length", { value: 2 });
+    const { rerender } = render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellClick={legacy} />);
+    rerender(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellClick={legacy} onCellContextMenu={() => {}} />);
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("ctx.event"));
+    warn.mockRestore();
+    expect(messages).toEqual([expect.stringContaining("onCellClick")]);
   });
 
   it("onCellDoubleClick and onCellContextMenu ignore events the open editor owns", () => {

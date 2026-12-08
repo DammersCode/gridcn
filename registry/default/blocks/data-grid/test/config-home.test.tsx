@@ -14,7 +14,7 @@ import {
   type ColumnDef,
   type DataGridProviderProps,
   type Keymap,
-  type OnCellClick,
+  type CellMouseHandler,
 } from "../data-grid";
 import { getInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
 
@@ -180,7 +180,7 @@ describe("config home: onCellClick", () => {
       { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
     ];
     // Prop-driven: a no-props wrapper is compiler-cached at first render and would never see a change.
-    function Wrapper({ onCellClick }: { onCellClick: OnCellClick<Row> }) {
+    function Wrapper({ onCellClick }: { onCellClick: CellMouseHandler<Row> }) {
       return <DataGrid data={data} columns={cols} getRowId={getRowId} onCellClick={onCellClick} />;
     }
     const { rerender } = render(<Wrapper onCellClick={first} />);
