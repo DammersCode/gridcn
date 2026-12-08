@@ -58,6 +58,8 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | `useDataGridFocusSearchRegistration` | `(focus) => void` | Registers `focus` as what the `focusSearch` action runs while the caller is mounted. A custom search box calls it. |
 | `useDataGridHasSearch` | `() => boolean` | True while a search box is registered, so the `focusSearch` action does something. |
 | `mergeLabelLayers` | `(...layers) => labels` | Merges label sets left to right and skips `undefined` values. It gives a flat set, not a deep merge. |
+| `useStableByKey` | `(key, value) => value` | Returns the value of the last render with an equal key, so a new array or object with equal content keeps its first identity. |
+| `objectIdOf` | `(value) => number` | Returns a number that names an object for its lifetime. Join these numbers to build a key from identity. |
 
 ## Warnings [#warnings]
 

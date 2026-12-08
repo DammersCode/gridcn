@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
-import { registerServerWiring, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { objectIdOf, registerServerWiring, useStableByKey, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
@@ -49,30 +49,9 @@ export type UseDataGridStateResult<TData> = {
 const NO_PLUGINS: readonly never[] = [];
 const keepSave: ServerWiring["wrapSave"] = (save) => save;
 
-const entryIds = new WeakMap<object, number>();
-let nextEntryId = 0;
-
-function entryIdOf(entry: object): number {
-  let id = entryIds.get(entry);
-  if (id === undefined) entryIds.set(entry, (id = nextEntryId++));
-  return id;
-}
-
-class EntriesHolder<T> {
-  private key: string | null = null;
-  private entries: readonly T[] = [];
-
-  /** The entries held for `key`: the last entries with an equal key, so a new array of equal entries keeps the identity. */
-  hold(key: string, entries: readonly T[]): readonly T[] {
-    if (key !== this.key) [this.key, this.entries] = [key, entries];
-    return this.entries;
-  }
-}
-
-// Keyed by entry identity and held outside state, so a new inline entry on every render gives a new array instead of a render loop.
+// Keyed by entry identity, so a new inline entry on every render keeps the held array.
 function useStableEntries<T extends object>(entries: readonly T[]): readonly T[] {
-  const [holder] = useState(() => new EntriesHolder<T>());
-  return holder.hold(entries.map(entryIdOf).join(","), entries);
+  return useStableByKey(entries.map(objectIdOf).join(","), entries);
 }
 
 /**
