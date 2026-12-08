@@ -1,13 +1,13 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type DataGridToolbarLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
   columnLabelText,
@@ -24,7 +24,7 @@ import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, pl
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
-import { useToolbarLabels } from "./toolbar-labels";
+import { ToolbarLabelsContext, useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridHeaderFilter} — matches the core's `renderHeaderFilter` render-prop ctx exactly. */
 export type DataGridHeaderFilterProps = {
@@ -38,6 +38,8 @@ export type DataGridHeaderFilterProps = {
   setFilterOperator?: SetFilterOperatorChoice | undefined;
   /** Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. */
   onError?: ((event: GridErrorEvent) => void) | undefined;
+  /** Overrides the toolbar strings of this header filter, its popover, and its `filter-values-load-failed` message. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridToolbarLabels> | undefined;
 };
 
 function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "setFilterOperator" | "onError"> & { onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
@@ -205,7 +207,16 @@ function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "set
  * list of the column's distinct values. Wire via
  * `<DataGridRoot renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>`.
  */
-export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNode {
+export function DataGridHeaderFilter({ labels, ...props }: DataGridHeaderFilterProps): ReactNode {
+  const inherited = useContext(ToolbarLabelsContext);
+  return (
+    <ToolbarLabelsContext value={labels ?? inherited}>
+      <HeaderFilterTrigger {...props} />
+    </ToolbarLabelsContext>
+  );
+}
+
+function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): ReactNode {
   const { column, className } = props;
   const labels = useToolbarLabels().toolbar;
   const filtered = useDataGridIsColumnFiltered(column.id);

@@ -102,7 +102,7 @@ function demosIn(root, sources, slug, title) {
 
 /** Pages the perf-docs session writes under content/docs/performance/. The fleet leaves them out and the merge takes them from that branch. */
 const PERF_DOCS = new Set(["performance", "benchmark-results", "run-benchmark"]);
-const DEMO_RULE = { feature: "decide", task: "decide", example: "yes", step: "no", reference: "no", concept: "no", landing: "no", cheatsheet: "no" };
+const DEMO_RULE = { feature: "decide", task: "decide", example: "yes", step: "max 1, when the step changes what the grid shows", reference: "no", concept: "no", landing: "no", cheatsheet: "no" };
 const CODE_RULE = { feature: "yes", task: "yes", step: "yes", example: "yes", reference: "table+sample", concept: "no", landing: "no", cheatsheet: "no" };
 
 export function buildWorklist({ candidate, contentMap, urlMap, root = process.cwd(), batchWords = 7000, batchPages = 10 }) {

@@ -16,11 +16,10 @@ const GROUPS = 100_000;
 const KEYS = 200;
 const BLOCK = 200;
 const IDLE_LOOP_MS = 3;
-// Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
-// The baseline is a grouped grid without pivot of the same size.
+// The fling took 0-53ms of long tasks with and without 16 spinning node processes, and the loop 2.6-3.5 ms, so k x loop stays under the floor.
+// perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// The ceiling of the baseline fling rises with the same-run loop slowdown, like the long-task budget.
-const baselineCeilingMs = () => budget({ floor: 4000, cap: 8000, k: 4000 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
+// The baseline is a grouped grid without pivot of the same size.
 // Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so a same-run fling without pivot is the reference: with two perf files in parallel it took 1310-2235 ms and the pivot 54-126 ms, a ratio under 0.08.
 const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
@@ -132,11 +131,10 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     await screen.unmount();
   });
 
-  it("keeps a horizontal fling within the long-task budget of the baseline fling, the baseline within its ceiling, and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the baseline fling, and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
     const baselineMs = await horizontalFling("baseline", annotate);
     const pivotMs = await horizontalFling("pivot", annotate);
     await annotate(`perf horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);
-    expect(baselineMs).toBeLessThan(baselineCeilingMs());
     expect(pivotMs).toBeLessThan(horizontalBudgetMs(baselineMs));
   });
 

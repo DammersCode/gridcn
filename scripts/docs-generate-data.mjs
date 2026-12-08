@@ -522,7 +522,7 @@ export const OPTION_GROUPS = [
       { names: ["className","children","labels"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className"], owners: ["DataGridColumnsMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu" },
       { names: ["className","labels"], owners: ["DataGridSortList"], page: "/docs/add-options/sort-filter-search/sort-list-options" },
-      { names: ["column","index","className","setFilterOperator","onError"], owners: ["DataGridHeaderFilter"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter" },
+      { names: ["column","index","className","setFilterOperator","onError","labels"], owners: ["DataGridHeaderFilter"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter" },
       { names: ["scope","replaceAllLimit","processReplace","findScope","className","labels"], owners: ["useDataGridFindReplace"], page: "/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace" },
       { names: ["matchCase","wholeCell","only","skip","scope","replaceAllLimit"], owners: ["planReplace"], page: "/docs/add-options/sort-filter-search/find-replace-options#planreplace" },
       { names: ["storage","value","defaultValue","onValueChange","enableDefaultView","onError"], owners: ["useDataGridViews","DataGridViews"], page: "/docs/add-options/sort-filter-search/saved-views-options#options" },

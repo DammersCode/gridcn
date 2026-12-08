@@ -149,6 +149,22 @@ describe("undo over rows that are not loaded", () => {
     expect(h.data()[2]!.name).toBe("Cara");
   });
 
+  it("calls the onSkip of the latest render", () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    const opts: UseDataGridHistoryOptions<Row> = { onSkip: first };
+    const h = setup(opts, { getRowId: holeTolerantRowId });
+    const prev = initialRows[1]!;
+    h.commit(editChange("b", { ...prev, name: "Bobby" }, prev));
+    opts.onSkip = latest;
+    h.swapData(sparseWithout(1));
+
+    act(() => h.history().undo());
+
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledWith({ direction: "undo", reason: "rows-not-loaded", rowIds: ["b"] });
+  });
+
   it("isolates a throwing onSkip", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const h = setup({ onSkip: () => { throw new Error("boom"); } }, { getRowId: holeTolerantRowId });

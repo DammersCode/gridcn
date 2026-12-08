@@ -1,24 +1,24 @@
 | Batch | Wave | Slug | Page | Type | Action | Words | Code | Demo | Sources |
 |---|---|---|---|---|---|---|---|---|---|
 | B28 | 3 | `index` | Start here | landing | new | 300 | no | no | `index` |
-| B23 | 2 | `install` | Install gridcn | step | rewrite | 420 | yes | no | `installation`, `quick-start` |
-| B01 | 1 | `first-grid` | Render your first grid | step | split | 500 | yes | no | `quick-start` |
-| B23 | 2 | `learn-columns` | Define columns | step | new | 500 | yes | no | `quick-start`, `examples/**` |
-| B23 | 2 | `learn-edit` | Edit cells | step | new | 500 | yes | no | `quick-start`, `examples/**` |
-| B23 | 2 | `learn-state` | Keep edits in state | step | new | 600 | yes | no | `quick-start`, `examples/**` |
-| B23 | 2 | `learn-select` | Select and paste | step | new | 500 | yes | no | `quick-start`, `examples/**` |
-| B23 | 2 | `learn-sort` | Sort and filter rows | step | new | 500 | yes | no | `quick-start`, `examples/**` |
-| B23 | 2 | `learn-style` | Style the grid | step | new | 500 | yes | no | `quick-start`, `examples/**` |
+| B23 | 2 | `install` | Install gridcn | step | rewrite | 420 | yes | max 1, when the step changes what the grid shows | `installation`, `quick-start` |
+| B01 | 1 | `first-grid` | Render your first grid | step | split | 500 | yes | max 1, when the step changes what the grid shows | `quick-start` |
+| B23 | 2 | `learn-columns` | Define columns | step | new | 500 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
+| B23 | 2 | `learn-edit` | Edit cells | step | new | 500 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
+| B23 | 2 | `learn-state` | Keep edits in state | step | new | 600 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
+| B23 | 2 | `learn-select` | Select and paste | step | new | 500 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
+| B23 | 2 | `learn-sort` | Sort and filter rows | step | new | 500 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
+| B23 | 2 | `learn-style` | Style the grid | step | new | 500 | yes | max 1, when the step changes what the grid shows | `quick-start`, `examples/**` |
 | B28 | 3 | `server-path` | Server path | landing | new | 300 | no | no | none |
-| B24 | 2 | `sp-choose` | Compare data modes | step | new | 300 | yes | no | none |
-| B24 | 2 | `sp-load` | Load server rows | step | new | 350 | yes | no | none |
-| B24 | 2 | `sp-save` | Plan server saves | step | new | 350 | yes | no | none |
-| B24 | 2 | `sp-failures` | Handle failures | step | new | 300 | yes | no | none |
-| B24 | 2 | `sp-live` | Go live with streaming | step | new | 300 | yes | no | none |
+| B24 | 2 | `sp-choose` | Compare data modes | step | new | 300 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `sp-load` | Load server rows | step | new | 350 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `sp-save` | Plan server saves | step | new | 350 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `sp-failures` | Handle failures | step | new | 300 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `sp-live` | Go live with streaming | step | new | 300 | yes | max 1, when the step changes what the grid shows | none |
 | B28 | 3 | `extension-path` | Custom code path | landing | new | 300 | no | no | none |
-| B24 | 2 | `ep-choose` | Pick a code route | step | new | 300 | yes | no | none |
-| B24 | 2 | `ep-cell` | Plan a cell type | step | new | 350 | yes | no | none |
-| B24 | 2 | `ep-plugin` | Plan a plugin | step | new | 350 | yes | no | none |
+| B24 | 2 | `ep-choose` | Pick a code route | step | new | 300 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `ep-cell` | Plan a cell type | step | new | 350 | yes | max 1, when the step changes what the grid shows | none |
+| B24 | 2 | `ep-plugin` | Plan a plugin | step | new | 350 | yes | max 1, when the step changes what the grid shows | none |
 | B28 | 3 | `lookup-index` | Terms and help | landing | new | 250 | no | no | none |
 | G | 3 | `find-task` | Task finder | cheatsheet | new (generated) | 900 | no | no | none |
 | G | 3 | `terms` | Terms | cheatsheet | move (generated) | 1000 | no | no | `terms` |

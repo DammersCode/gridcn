@@ -10,7 +10,7 @@ export type DataGridToolbarProps = {
   "aria-label"?: string | undefined;
   className?: string | undefined;
   children?: ReactNode | undefined;
-  /** Overrides the strings of the toolbar and of the search, filter menu, and columns menu inside it. A key set to `undefined` keeps its default. */
+  /** Overrides the strings of the toolbar and of the search, filter menu, and columns menu inside it. A key set to `undefined` keeps its default. The header filter takes its own `labels`. The grid `labels` alone set `filterValueTrue` and `filterValueFalse` where the grid shows a checkbox as text: in group rows, tree labels, the header filter list, and display export. */
   labels?: DeepPartialLabels<DataGridToolbarLabels> | undefined;
 };
 

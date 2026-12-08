@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridHeaderFilter } from "./header-filter";
 import { DataGridToolbar } from "./toolbar";
 
 afterEach(cleanup);
@@ -26,5 +27,17 @@ describe("DataGridToolbar name", () => {
     cleanup();
     mount({ "aria-label": "Orders toolbar" });
     expect(screen.getByRole("group", { name: "Orders toolbar" })).toBeTruthy();
+  });
+});
+
+describe("DataGridHeaderFilter labels", () => {
+  it("applies its local labels to the trigger and the popover", async () => {
+    render(
+      <DataGridProvider data={[{ id: "a" }]} columns={columns} getRowId={(r) => r.id}>
+        <DataGridHeaderFilter column={columns[0]} index={0} labels={{ headerFilterAriaLabel: (column) => `Filtre ${column}`, headerFilterApply: "Appliquer" }} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filtre Id" }));
+    expect(await screen.findByRole("button", { name: "Appliquer" })).toBeTruthy();
   });
 });
