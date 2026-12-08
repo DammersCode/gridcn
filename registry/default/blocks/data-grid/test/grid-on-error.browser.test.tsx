@@ -333,4 +333,30 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     await frames();
     expect(onError).not.toHaveBeenCalled();
   });
+
+  it("sends a throw of getRowId in the default append to the onError of the button", async () => {
+    const onError = vi.fn();
+    const own = vi.fn();
+    const failure = new Error("no id");
+    const getRowId = (r: Row) => {
+      if (r.id === "i0") throw failure;
+      return r.id;
+    };
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={getRowId} onError={onError}>
+        <DataGridImportButton createRow={(): Row => ({ id: "i0", name: "" })} onError={own} />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["Name\nBob"], "people.csv", { type: "text/csv" }));
+    await expect.element(page.getByText("Bob")).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
+    await vi.waitFor(() => expect(own).toHaveBeenCalledTimes(1));
+    expect(eventOf(own)).toMatchObject({ code: "import-failed", error: failure });
+    expect(onError).not.toHaveBeenCalled();
+  });
 });

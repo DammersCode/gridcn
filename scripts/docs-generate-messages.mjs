@@ -687,7 +687,7 @@ export const OMITTED = [
   { file: `${B}/data-grid-comments/comment-fetch.ts`, line: "warn(key: string, message: string): void;", reason: "the type of the warning function that the engine passes in" },
   { file: `${B}/data-grid-server/parse-tree-selection.ts`, line: "throw new ServerSpecError(path, error.message.slice(", reason: "forwards a parseServerSpec reason under selection.spec" },
   { file: `${B}/data-grid-server/scroll-fetch.ts`, line: 'new Error("fetchRows rejected")', reason: "the message of the fetchRows rejected row" },
-  { file: `${B}/data-grid-io/import-dialog.tsx`, line: "throw new Error(labels.io[block]);", reason: "shows the importNeedsOnImport or importReadOnly label, which have their own rows" },
+  { file: `${B}/data-grid-io/import-dialog.tsx`, line: "throw new AppendBlockedError(labels.io[block]);", reason: "shows the importNeedsOnImport or importReadOnly label, which have their own rows" },
   { file: `${B}/data-grid/cell-types/formatter-cache.ts`, line: "warnDev(`${failureMessage}", reason: "forwards the date and number format messages that a row quotes" },
   { file: `${B}/data-grid/cell-types/lazy-part.ts`, line: "reportCallbackError(failure, error);", reason: "forwards the calendar and select editor load messages that a row quotes" },
   { file: `${B}/data-grid/interaction/dispatch-grid-action.ts`, line: "warnDev(message);", reason: FORWARD },

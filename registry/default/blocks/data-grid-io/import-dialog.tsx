@@ -80,6 +80,9 @@ type AppendBlock = "importNeedsOnImport" | "importReadOnly";
 const appendBlockOf = (state: { readOnly: boolean; totalRowCount?: number | null | undefined }): AppendBlock | null =>
   state.readOnly ? "importReadOnly" : state.totalRowCount !== undefined ? "importNeedsOnImport" : null;
 
+// the dialog shows a setup block; every other append failure goes to onError
+class AppendBlockedError extends Error {}
+
 /** The label key that explains why import is unavailable: a read-only grid takes no import, and the default append needs a client grid, so a grid without `onImport` that holds a server result gets one. */
 export function useImportBlock(onImport: unknown, open = true): AppendBlock | null {
   const block = useDataGridSelector<unknown, AppendBlock | null>(appendBlockOf);
@@ -97,7 +100,7 @@ export type DataGridImportDialogProps<TData> = {
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. Can be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
   onImport?: ((rows: TData[], ctx: ImportContext) => void | Promise<void>) | undefined;
-  /** Receives an `onImport` rejection or a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. The dialog stays open. */
+  /** Receives an `onImport` rejection, a throw in the default append, or a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. A refused default append shows only in the dialog. The dialog stays open. */
   onError?: ((event: GridErrorEvent) => void) | undefined;
   /** @deprecated Use `onError`, which receives an `import-failed` event. Called with the error of an `onImport` rejection or a refused default append; ignored when `onError` is set. */
   onImportError?: ((error: unknown) => void) | undefined;
@@ -263,7 +266,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           warnedMissingOnImportRef.current = true;
           console.warn("[data-grid-io] this grid holds a window of its result; pass onImport to send the rows to your server");
         }
-        throw new Error(labels.io[block]);
+        throw new AppendBlockedError(labels.io[block]);
       }
       const start = state.data.length;
       const flags = flagged.flatMap(({ rowIndex, gridColumnId, message }) => {
@@ -309,10 +312,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             setMergeFailed(true);
             setMergeMessage(error instanceof Error && error.message !== "" ? error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : null);
             if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
-            // Without onImport the failure is a block of the grid setup, such as importNeedsOnImport: the dialog shows it, onError does not get it.
-            else if (onImport) {
+            else if (!(error instanceof AppendBlockedError)) {
               emitAddonError(onError, storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
-                if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
+                if (onImport && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
               });
             }
           },
