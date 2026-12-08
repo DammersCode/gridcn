@@ -110,11 +110,11 @@ export function OrdersGrid() {
 }
 ```
 
-To place the totals row yourself, render `DataGridServerAggregateReporter` inside `DataGridProvider`. It takes the options of `serverAggregateRow` and an `onChange` that receives the result. Start the state from `PENDING_SERVER_AGGREGATE` and pass `totals.row` as a plain pinned row. Inside the grid, `useDataGridServerAggregate(options)` returns the same result.
+To show the totals outside the band, call `useDataGridServerAggregate(options)` in a component under `DataGridProvider`. It takes the options of `serverAggregateRow` and returns the same result. `serverAggregates` of `useDataGridPinnedRows` holds the result of each `serverAggregateRow` band. `DataGridServerAggregateReporter` is deprecated.
 
 ## Refresh after a save [#refresh-after-save]
 
-`serverAggregateRow`, `DataGridServerAggregateReporter`, and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
+`serverAggregateRow` and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
 
 A grid without `onSave` has no save to wait for. Call `totals.refresh()` after your own write lands. `totals` is an entry of `serverAggregates`.
 

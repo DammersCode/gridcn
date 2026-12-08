@@ -410,3 +410,30 @@ describe("a paste held by an async schema", () => {
     }
   });
 });
+
+describe("a paste during a server hold", () => {
+  it("runs no paste callback and writes nothing", () => {
+    const processPaste = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const processCellFromClipboard = vi.fn((text: string) => text);
+    const createRow = vi.fn((index: number) => ({ id: `n${index}`, name: "", note: "" }));
+    const m = mount({ processPaste, processCellFromClipboard, createRow, enablePasteNewRows: true });
+    m.store.setState({ serverHeld: true });
+    expect(m.paste("X\nY\nZ\nW")).toBe(false);
+    expect(processPaste).not.toHaveBeenCalled();
+    expect(processCellFromClipboard).not.toHaveBeenCalled();
+    expect(createRow).not.toHaveBeenCalled();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+  });
+
+  it("drops a paste whose async processPaste settles after the hold began", async () => {
+    const answer = deferred<string[][]>();
+    const processCellFromClipboard = vi.fn((text: string) => text);
+    const m = mount({ processPaste: () => answer.promise, processCellFromClipboard });
+    m.paste("X");
+    m.store.setState({ serverHeld: true });
+    answer.resolve([["X"]]);
+    await settle();
+    expect(processCellFromClipboard).not.toHaveBeenCalled();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+  });
+});

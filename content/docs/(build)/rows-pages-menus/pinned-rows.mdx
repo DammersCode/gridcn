@@ -149,7 +149,7 @@ const specs: AggregateSpecs<Row> = {
 
 ### Totals outside the band [#reading-the-totals-elsewhere]
 
-`useDataGridAggregate(specs)` returns the same `{ [columnId]: value }` object inside the grid provider. `DataGridAggregateReporter` reports that object through `onChange` to state of the parent. Use them to show a total outside the band, for example in a toolbar. A plain row object in a band reads its cells through each `accessorKey` or `accessorFn`, as a data row does. A result object therefore shows a total only where `accessorKey` equals the column id. `aggregateRow` reads each value by column id and has no such limit.
+`useDataGridAggregate(specs)` returns the same `{ [columnId]: value }` object inside the grid provider. Call it in a component under the provider to show a total outside the band, for example in a toolbar. `DataGridAggregateReporter` is deprecated. A plain row object in a band reads its cells through each `accessorKey` or `accessorFn`, as a data row does. A result object therefore shows a total only where `accessorKey` equals the column id. `aggregateRow` reads each value by column id and has no such limit.
 
 ### Own totals [#manual-computation]
 

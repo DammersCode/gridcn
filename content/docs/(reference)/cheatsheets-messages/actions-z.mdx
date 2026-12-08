@@ -15,10 +15,9 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | --- | --- | --- |
 | `applyCellUpdates` | Writes values at view coordinates as one change with the given `source`, and selects the touched cells. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `autosizeColumns` | Sizes columns to their content over the view and returns the measured widths. On a paged grid, it measures the shown page. | [Column sizing](/docs/columns/column-sizing) |
-| `cancelColumnResize` | Ends a resize drag without a commit and restores the width the drag started from. Fires `onColumnResizing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
+| `cancelColumnResize` | Ends a resize drag without a commit and restores the width the drag started from. Fires `onColumnResizing`. | [Column sizing](/docs/columns/column-sizing) |
 | `cancelEditing` | Discards the open edit. It writes nothing. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `canSetColumnOrder` | Returns the result that `setColumnOrder` returns for the same arguments, without the move. | [Exported types](/docs/types-hooks/exported-types) |
-| `checkRowRangeAt` | Checks or unchecks the rows from the anchor row to a target view index. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `clearCellErrors` | Clears the cell errors of `targets`. Without `targets`, it clears every cell error. | [Show errors on cells](/docs/save-server/show-errors-cells) |
 | `clearCellSelection` | Clears the cell ranges and the column selection, and keeps the checked rows. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `clearSaveStatus` | Drops the `"failed"` mark of each row whose save the server refused. A row that is still `"saving"` keeps its mark. | [Save edits](/docs/save-server/save-edits) |

@@ -112,7 +112,7 @@ function stepCheckedRows(d: Dispatch, targetOf: (edge: number) => number): boole
   if (!s.enableRowSelection || !s.enableRangeSelection || !isRowRangeLive(gesture, s.selection, s.viewIndex)) return false;
   if (gesture.current !== s.selection.current || !selectionIsCursorOnly(s.selection)) return false;
   const target = Math.max(0, Math.min(targetOf(gesture.edge), s.viewIndex.length - 1));
-  d.actions.checkRowRangeAt(target);
+  getInternalActions(d.storeApi)._checkRowRangeAt(target);
   moveAndScroll(d, { dx: 0, dy: target - (s.activeCell?.row ?? 0) }, { retain: true });
   return true;
 }

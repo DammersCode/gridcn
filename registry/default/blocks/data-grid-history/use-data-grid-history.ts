@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -93,9 +93,9 @@ export type UseDataGridHistoryResult<TData> = {
   undo: () => void;
   /** Imperative redo; see {@link UseDataGridHistoryResult.undo}. */
   redo: () => void;
-  /** `true` when `undo` would do something now: an entry exists and the grid is not `readOnly`. */
+  /** `true` when `undo` would do something now: an entry exists and the grid takes the write: not `readOnly`, and no server hook holds the rows. */
   canUndo: boolean;
-  /** `true` when `redo` would do something now: an entry exists and the grid is not `readOnly`. */
+  /** `true` when `redo` would do something now: an entry exists and the grid takes the write: not `readOnly`, and no server hook holds the rows. */
   canRedo: boolean;
   /** Number of entries on the undo stack, also while the grid is `readOnly`; 0 when there is nothing to undo. */
   historySize: number;
@@ -105,7 +105,7 @@ export type UseDataGridHistoryResult<TData> = {
    * Reverts `change` (the object an `onDataChange` handler received) after its save failed: applies the
    * inverse with `source: "rollback"` and drops the entry from the stacks, so no dead undo step remains.
    * A cell reverts only while it still holds the change's value, so later edits survive. A change the
-   * user already undid is dropped without a write. A cell that a later recorded edit wrote keeps that edit, also when it wrote the same value. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet or is read-only.
+   * user already undid is dropped without a write. A cell that a later recorded edit wrote keeps that edit, also when it wrote the same value. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet. A read-only grid and a server hold take the revert, as `commitChange` takes every `source: "rollback"` change.
    */
   rollback: (change: DataChange<TData>) => void;
   /**
@@ -172,7 +172,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   // command/observer ctx): the imperative `undo`/`redo`/`record` triggers below run through it.
   const apiRef = useRef<DataGridApi<TData> | null>(null);
   const announceRef = useRef<ReturnType<typeof useDataGridAnnounce> | null>(null);
-  const readOnlyRef = useRef(false);
+  const refusedRef = useRef(false);
 
   const warnNotMounted = useCallback((method: string) => {
     if (warnedNotMounted.current || process.env.NODE_ENV === "production") return;
@@ -195,8 +195,8 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const api = apiRef.current;
       if (!api) return warnNotMounted(direction);
       const state = api.store.getState();
-      // A read-only grid refuses the revert, so popping the entry would only lose it.
-      if (state.readOnly || state.serverHeld) return;
+      // A refused revert would only lose the popped entry.
+      if (sourceRefusal(state, "history")) return;
       const rebase = (entry: DataChange<TData>) => rebaseOntoCurrent(entry, state);
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
@@ -237,7 +237,8 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     (change: DataChange<TData>) => {
       const api = apiRef.current;
       if (!api) return warnNotMounted("rollback");
-      if (api.store.getState().readOnly) return;
+      // a read-only grid blocks the user, not the app reverting its own refused save
+      if (sourceRefusal(api.store.getState(), "rollback")) return;
       const part = history.rollbackPart(change);
       rolledBack.add(change);
       const undoSize = history.size;
@@ -256,7 +257,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         warnNotMounted("record");
         return false;
       }
-      if (api.store.getState().readOnly) return false;
+      if (sourceRefusal(api.store.getState(), "app")) return false;
       const fresh = withoutPresentInserts(api.store.getState(), { ...change, source: "app" });
       if (fresh.ops.length === 0) return false;
       // `source: "app"` tags the imperative entry, and the observer records it
@@ -276,12 +277,12 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     mountRef.current = function HistoryApiStash(): ReactNode {
       ref.current = useDataGridApi<TData>();
       announce.current = useDataGridAnnounce();
-      const readOnly = useDataGridSelector((s) => s.readOnly);
+      const refused = useDataGridSelector((s) => sourceRefusal(s, "history") !== null);
       useEffect(() => {
-        if (readOnlyRef.current === readOnly) return;
-        readOnlyRef.current = readOnly;
+        if (refusedRef.current === refused) return;
+        refusedRef.current = refused;
         forceUpdate((n) => n + 1);
-      }, [readOnly]);
+      }, [refused]);
       const sorts = useDataGridSortState();
       const filters = useDataGridFilterState();
       const searchText = useDataGridSearchText();
@@ -362,8 +363,8 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     plugin,
     undo,
     redo,
-    canUndo: history.canUndo && !readOnlyRef.current,
-    canRedo: history.canRedo && !readOnlyRef.current,
+    canUndo: history.canUndo && !refusedRef.current,
+    canRedo: history.canRedo && !refusedRef.current,
     historySize: history.size,
     clear,
     rollback,

@@ -130,7 +130,7 @@ export function stepDragFrame(session: DragSession): void {
   }
   if (drag.mode === "range") actions.extendToAt(clamped);
   else if (drag.mode === "row") {
-    if (state.enableRangeSelection) actions.checkRowRangeAt(clamped.row);
+    if (state.enableRangeSelection) getInternalActions(session.storeApi)._checkRowRangeAt(clamped.row);
   }
   else actions.selectColumnAt(clamped.col, { extendFromLast: true });
   scheduleDragFrame(session);

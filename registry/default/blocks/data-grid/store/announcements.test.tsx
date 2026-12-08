@@ -36,7 +36,7 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
     rerender: (next: Partial<DataGridSyncProps<Row>>) => view.rerender(tree({ ...props, ...next })),
     check: (...viewRows: number[]) => act(() => viewRows.forEach((r) => state().actions.setRowCheckedAt(viewIndex(r), true))),
     uncheck: (viewRow: number) => act(() => state().actions.setRowCheckedAt(viewIndex(viewRow), false)),
-    checkRange: (target: number, opts?: { commit?: boolean }) => act(() => state().actions.checkRowRangeAt(target, opts)),
+    checkRange: (target: number, opts?: { commit?: boolean }) => act(() => getInternalActions(api!)._checkRowRangeAt(target, opts)),
     cellRange: (height: number) =>
       act(() => {
         state().actions.selectCellAt({ col: 0, row: 0 });

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useStore } from "zustand";
 import { useDataGridRowIdToViewRow, useDataGridVisibleColumns, type DataGridPlugin, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, useDataGridStoreApi, usePluginOptions, viewRowsMoved, visibleColumnsMoved, type PluginOptionsStore } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   createPresenceStore,
   isRowIdPresenceHighlight,
@@ -72,21 +73,15 @@ export type UseDataGridPresenceResult = {
  */
 export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): UseDataGridPresenceResult {
   const [store] = useState(() => createPresenceStore());
-
-  // the plugin closures are memoized once; option callbacks read through refs so a new callback
-  // identity (a re-rendering consumer) never re-creates the plugin
-  const maxRectsRef = useRef(options.maxRects);
-  maxRectsRef.current = options.maxRects;
-  const onExcessRectsRef = useRef(options.onExcessRects);
-  onExcessRectsRef.current = options.onExcessRects;
+  const optionsStore = usePluginOptions(options);
 
   const plugin = useMemo<DataGridPlugin<unknown>>(
     () => ({
       name: "presence",
-      Overlay: createPresenceOverlay(store, maxRectsRef, onExcessRectsRef),
+      Overlay: createPresenceOverlay(store, optionsStore),
       Mount: createPresenceMount(store),
     }),
-    [store],
+    [store, optionsStore],
   );
 
   return {
@@ -101,8 +96,7 @@ export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): U
 /** The plugin's overlay component, closed over the add-on's local store; its hooks subscribe only `DataGridOverlays` (the component rendering it). */
 function createPresenceOverlay(
   store: PresenceStoreApi,
-  maxRectsRef: { current: number | undefined },
-  onExcessRectsRef: { current: ((ctx: ExcessRectsContext) => void) | undefined },
+  options: PluginOptionsStore<UseDataGridPresenceOptions>,
 ): ComponentType<OverlayPluginCtx> {
   // per-instance (per plugin closure) once-warns: the overlay re-runs on every DataGridOverlays
   // render, so a persistently hidden/unknown column must not re-warn on every render
@@ -122,7 +116,7 @@ function createPresenceOverlay(
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
-    callIsolated("useDataGridPresence onExcessRects threw:", () => onExcessRectsRef.current?.(ctx));
+    callIsolated("useDataGridPresence onExcessRects threw:", () => options.getState().onExcessRects?.(ctx));
   };
   const warnExcessRects = (entry: RowIdRangePresenceHighlight, kept: number, total: number): void => {
     const key = `excess:${entry.id}`;
@@ -137,7 +131,7 @@ function createPresenceOverlay(
     const visibleColumns = useDataGridVisibleColumns();
     // Memoized on the inputs' identity, so a local selection re-render keeps the rects that the
     // memoized overlay nodes compare. maxRects sits in the deps, so a live change re-resolves.
-    const maxRects = maxRectsRef.current;
+    const maxRects = useStore(options, (o) => o.maxRects);
     const { resolved, excess } = useMemo(() => {
       const excess: ExcessRectsContext[] = [];
       const resolved = resolveHighlights(

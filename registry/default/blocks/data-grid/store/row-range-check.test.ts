@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
+import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
@@ -21,6 +22,8 @@ function makeStore(count: number, extra: Partial<InternalSyncProps> = {}) {
 
 type Store = ReturnType<typeof makeStore>;
 
+const checkRange = (store: Store, target: number, opts?: { commit?: boolean }) => getInternalActions(store)._checkRowRangeAt(target, opts);
+
 const checked = (store: Store): number[] => store.getState().selection.rows.toArray();
 const range = (lo: number, hi: number): number[] => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
@@ -29,9 +32,9 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     expect(checked(store)).toEqual(range(1, 5));
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     expect(checked(store)).toEqual(range(1, 3));
     expect(store.getState().rowRangeGesture?.anchor).toBe(1);
   });
@@ -40,9 +43,9 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(5);
-    actions.checkRowRangeAt(1);
+    checkRange(store, 1);
     expect(checked(store)).toEqual(range(1, 5));
-    actions.checkRowRangeAt(8);
+    checkRange(store, 8);
     expect(checked(store)).toEqual(range(5, 8));
   });
 
@@ -51,9 +54,9 @@ describe("row range checking", () => {
     const { actions } = store.getState();
     actions.selectRowAt(1);
     actions.selectRowAt(8, { additive: true });
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     expect(checked(store)).toEqual([1, 5, 6, 7, 8]);
-    actions.checkRowRangeAt(9);
+    checkRange(store, 9);
     expect(checked(store)).toEqual([1, 8, 9]);
   });
 
@@ -63,9 +66,9 @@ describe("row range checking", () => {
     actions.setRowCheckedAt(viewIndex(2), true);
     actions.setRowCheckedAt(viewIndex(9), true);
     actions.setRowCheckedAt(viewIndex(4), false);
-    actions.checkRowRangeAt(7);
+    checkRange(store, 7);
     expect(checked(store)).toEqual([2, 9]);
-    actions.checkRowRangeAt(1);
+    checkRange(store, 1);
     expect(checked(store)).toEqual([9]);
   });
 
@@ -73,21 +76,21 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(5);
-    actions.checkRowRangeAt(8, { commit: true });
+    checkRange(store, 5);
+    checkRange(store, 8, { commit: true });
     expect(checked(store)).toEqual(range(1, 8));
-    actions.checkRowRangeAt(2);
+    checkRange(store, 2);
     expect(checked(store)).toEqual(range(1, 5));
   });
 
   it("starts from the active row without a gesture, else from the target", () => {
     const withActive = makeStore(12);
     withActive.getState().actions.selectCellAt({ row: 3, col: 0 });
-    withActive.getState().actions.checkRowRangeAt(6);
+    checkRange(withActive, 6);
     expect(checked(withActive)).toEqual(range(3, 6));
 
     const withoutActive = makeStore(12);
-    withoutActive.getState().actions.checkRowRangeAt(6);
+    checkRange(withoutActive, 6);
     expect(checked(withoutActive)).toEqual([6]);
   });
 
@@ -95,9 +98,9 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     store.setState({ viewIndex: range(1, 11) });
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     expect(store.getState().rowRangeGesture?.anchor).toBe(0);
   });
 
@@ -105,12 +108,12 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     actions.selectCellAt({ row: 2, col: 0 });
     actions.setAllRowsChecked(false);
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     expect(checked(store)).toEqual(range(2, 5));
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     expect(checked(store)).toEqual(range(2, 3));
   });
 
@@ -118,11 +121,11 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     actions.clearSelection();
     expect(store.getState().rowRangeGesture).toBeNull();
     actions.selectCellAt({ row: 6, col: 0 });
-    actions.checkRowRangeAt(8);
+    checkRange(store, 8);
     expect(checked(store)).toEqual(range(6, 8));
   });
 
@@ -131,7 +134,7 @@ describe("row range checking", () => {
     const { actions } = store.getState();
     actions.selectRowAt(2);
     expect(store.getState().rowRangeGesture?.edge).toBe(2);
-    actions.checkRowRangeAt(7);
+    checkRange(store, 7);
     expect(store.getState().rowRangeGesture?.edge).toBe(7);
   });
 
@@ -144,9 +147,9 @@ describe("row range checking", () => {
     expect([...hidden].sort()).toEqual(["0", "1", "2", "3", "4", "5"]);
     expect(store.getState().viewIndex.length).toBe(6);
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(4);
+    checkRange(store, 4);
     expect(checked(store)).toEqual([1, 2, 3, 4]);
-    actions.checkRowRangeAt(2);
+    checkRange(store, 2);
     expect(checked(store)).toEqual([1, 2]);
     expect(store.getState().hiddenCheckedRowIds).toBe(hidden);
   });
@@ -159,7 +162,7 @@ describe("row range checking", () => {
     store.setState({ data });
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     expect(checked(store)).toEqual([1, 2, 3]);
     actions.selectRowAt(2);
     expect(store.getState().rowRangeGesture?.anchorRowId).toBeUndefined();
@@ -169,12 +172,12 @@ describe("row range checking", () => {
     const store = makeStore(12);
     const { actions } = store.getState();
     actions.selectRowAt(1);
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     const listener = vi.fn();
     const unsubscribe = store.subscribe((state, prev) => {
       if (state.selection !== prev.selection) listener();
     });
-    actions.checkRowRangeAt(5);
+    checkRange(store, 5);
     unsubscribe();
     expect(listener).not.toHaveBeenCalled();
   });
@@ -185,8 +188,8 @@ describe("row range checking", () => {
     const toArray = vi.spyOn(CompactSelection.prototype, "toArray");
     const start = performance.now();
     actions.selectRowAt(0);
-    actions.checkRowRangeAt(99_999);
-    actions.checkRowRangeAt(50);
+    checkRange(store, 99_999);
+    checkRange(store, 50);
     const elapsed = performance.now() - start;
     expect(toArray).not.toHaveBeenCalled();
     toArray.mockRestore();
@@ -205,14 +208,14 @@ describe("row range checking", () => {
       selection,
       rowRangeGesture: { anchor: 1, edge: 1, anchorRowId: "1", base: CompactSelection.empty(), checked: true, rows: like, current: null, viewIndex: state.viewIndex },
     });
-    state.actions.checkRowRangeAt(5, { commit: true });
+    checkRange(store, 5, { commit: true });
     expect(toArray).not.toHaveBeenCalled();
     expect(store.getState().selection.rows.length).toBe(5);
   });
 
   it("ignores the target when row selection is off", () => {
     const store = makeStore(12, { enableRowSelection: false });
-    store.getState().actions.checkRowRangeAt(3);
+    checkRange(store, 3);
     expect(checked(store)).toEqual([]);
   });
 });

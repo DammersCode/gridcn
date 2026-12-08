@@ -60,9 +60,12 @@ export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdat
 }
 
 /** Check actions that build their factory on the first call. */
-export function lazyCheckActions(checks: () => ReturnType<typeof createCheckActions>): ReturnType<typeof createCheckActions> {
+export function lazyCheckActions(checks: () => ReturnType<typeof createCheckActions>): { actions: Omit<ReturnType<typeof createCheckActions>, "_checkRowRangeAt">; seams: Pick<DataGridInternalActions, "_checkRowRangeAt"> } {
+  return { actions: lazyPublicCheckActions(checks), seams: { _checkRowRangeAt: (...args) => checks()._checkRowRangeAt(...args) } };
+}
+
+function lazyPublicCheckActions(checks: () => ReturnType<typeof createCheckActions>): Omit<ReturnType<typeof createCheckActions>, "_checkRowRangeAt"> {
   return {
-    checkRowRangeAt: (...args) => checks().checkRowRangeAt(...args),
     setRowChecked: (...args) => checks().setRowChecked(...args),
     setRowCheckedAt: (...args) => checks().setRowCheckedAt(...args),
     setAllRowsChecked: (...args) => checks().setAllRowsChecked(...args),

@@ -20,8 +20,10 @@ import type { DataGridLabels } from "../labels";
 import { hasFilterOnColumn, type SearchMatch } from "../sort-filter";
 import { isSelectionEmpty, selectionContainsCell } from "../selection";
 import { colRangesEqual, selectedColRangesForRow, type ColRange } from "../selection/selected-col-ranges-for-row";
-import { cellErrorKey, completeColumnOrder, flashKeyColumnId, flashKeyRowId, getRangeValues, splitCellErrorKey, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
+import { cellErrorKey, completeColumnOrder, flashCellKey, flashKeyColumnId, flashKeyRowId, getRangeValues, splitCellErrorKey, holeRowId, rowIdAtViewRow, searchMatchKey } from "./compute";
 import { resolveRefOrWarn } from "./data-write-core";
+import { apiHandleOf } from "./api";
+import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from "./provider";
@@ -32,8 +34,19 @@ import { readSelectedRows, sameSelectedRowsInputs, type DataGridSelectedRows } f
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
-import { dataIndexAt, recordKeyAt } from "./view-rows";
+import { dataIndexAt } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
+
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const gridWarnings = new WeakMap<object, ReturnType<typeof createWarnOnce>>();
+
+/** A development warning once per grid and key, so each grid on a page reports its own misuse. */
+function warnOnce(store: object, key: string, message: string): void {
+  let once = gridWarnings.get(store);
+  if (!once) gridWarnings.set(store, (once = createWarnOnce()));
+  once(key, message);
+}
 
 /** The stable actions object for the current grid; never changes identity, so this hook never re-renders. */
 export function useDataGridActions(): DataGridActions {
@@ -68,15 +81,7 @@ export function useDataGridCellTypes(): Record<string, CellType> {
  * resolves.
  */
 export function useDataGridScrollToCell(): (ref: CellRef) => void {
-  const storeApi = useDataGridRawStore();
-  return useCallback(
-    (ref: CellRef) => {
-      const s = storeApi.getState();
-      const coord = resolveRefOrWarn(s.dataWrite, s, ref);
-      if (coord) s.scrollToCellImpl?.(coord);
-    },
-    [storeApi],
-  );
+  return apiHandleOf(useDataGridRawStore()).scrollTo;
 }
 
 /** View-index variant of {@link useDataGridScrollToCell} for callers that hold a {@link ViewCoord}. */
@@ -409,15 +414,7 @@ export function useDataGridRow<TData = unknown>(viewRowIndex: number): ReadonlyR
 
 /** Stable `getRowId` result for the row at a given view row index — a hole in `data` resolves to the index-derived placeholder id. Used as the React key so rows survive sort/filter/insert/delete. */
 export function useDataGridRowId(viewRowIndex: number): string | undefined {
-  return useDataGridStore((s) => rowIdOrHoleAt(s, viewRowIndex));
-}
-
-/** The row id at `viewRow`: the group id for a group row, the placeholder id for a hole, `undefined` for a missing row. */
-function rowIdOrHoleAt(s: DataGridStoreState, viewRow: number): string | undefined {
-  const dataRowIndex = dataIndexAt(s, viewRow);
-  if (dataRowIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
-  const row = s.data[dataRowIndex];
-  return row === undefined ? holeRowId(dataRowIndex) : s.getRowId(row, dataRowIndex);
+  return useDataGridStore((s) => rowIdAtViewRow(s, viewRowIndex, holeRowId));
 }
 
 /** The group row at a view row index with its level, position, and open state; `null` for any other row. Re-renders only when that group row changes. */
@@ -427,7 +424,7 @@ export function useDataGridGroupRow(viewRowIndex: number): GroupRowMeta | null {
 
 /** `getRowId` results for a set of view row indices, in the same order — one subscription, safe under a changing window size. */
 export function useDataGridRowIds(viewRowIndices: readonly number[]): (string | undefined)[] {
-  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdOrHoleAt(s, viewRowIndex))));
+  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdAtViewRow(s, viewRowIndex, holeRowId))));
 }
 
 type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getRowId"]; map: ReadonlyMap<string, number> };
@@ -496,8 +493,13 @@ export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
   return useDataGridStore((s) => s.selection.columns.length > 0 || isRowInRangeChannel(s.selection, viewRowIndex));
 }
 
-/** `editingError` of the cell at `coord` while it is being edited; null for every other cell. */
+/**
+ * `editingError` of the cell at `coord` while it is being edited; null for every other cell.
+ * @deprecated Read `editingError` of {@link useDataGridRowCellState}, one subscription per row. Warns once in development.
+ */
 export function useDataGridCellEditingError(coord: ViewCoord): string | null {
+  const storeApi = useDataGridRawStore();
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellEditingError", "`useDataGridCellEditingError` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read `editingError` of `useDataGridRowCellState`, one subscription per row.");
   return useDataGridStore((s) =>
     s.editing !== null && s.editing.coord.col === coord.col && s.editing.coord.row === coord.row ? s.editingError : null,
   );
@@ -508,8 +510,11 @@ export function useDataGridCellEditingError(coord: ViewCoord): string | null {
  * the individual cell hooks cost together — 7.4→2.7 store.subscribe registrations per mounted cell.
  * The 5-tuple object is genuinely fresh per relevant state change, so `useShallow` is the correct
  * tool here: it still bails when none of the 5 values changed.
+ * @deprecated Read {@link useDataGridRowCellState}, one subscription per row, or `isActive` from the props of `renderCell`. Warns once in development.
  */
 export function useDataGridCellState(coord: ViewCoord): DataGridCellState {
+  const storeApi = useDataGridRawStore();
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellState", "`useDataGridCellState` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
   return useDataGridStore(
     useShallow((s) => {
       const isActive = s.activeCell !== null && s.activeCell.col === coord.col && s.activeCell.row === coord.row;

@@ -42,6 +42,7 @@ import {
   pageOfFullRow,
   pageStartOf,
   pageUnitsOf,
+  sourceRefusal,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { useFindResultWalk } from "./use-find-result-walk";
@@ -138,7 +139,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const gridLabels = useDataGridLabels();
   const labels = gridLabels.findReplace;
   const readOnly = useDataGridReadOnly();
-  const serverHeld = useDataGridSelector<unknown, boolean>((state) => state.serverHeld);
+  const replaceRefused = useDataGridSelector<unknown, boolean>((state) => sourceRefusal(state, "replace") !== null);
   const instanceId = useDataGridInstanceId();
   const replaceRowId = useId();
   const matches = useDataGridSearchMatches();
@@ -257,7 +258,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     runSearch(find, next);
   };
 
-  const canReplace = !readOnly && !serverHeld && find.trim() !== "";
+  const canReplace = !replaceRefused && find.trim() !== "";
 
   const replaceCtx: ReplaceCtx = { api, panelStore, find, replacement, searchOptions, cursor, replacedRef, applyTokenRef, hookRunRef, gates, abortHook, setStatus, runSearch, goTo };
   const apply = (only: { rowId: string; columnId: string } | undefined, nextIndex = cursor) => applyReplace(replaceCtx, only, nextIndex);

@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { type GateRun, type GateTracker, dataIndexOf, fullViewOf, pageStartOf, reportCallbackError, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { type GateRun, type GateTracker, dataIndexOf, fullViewOf, pageStartOf, reportCallbackError, sourceRefusal, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplacePlan } from "./plan-replace";
 import type { PanelOptions, PanelStore } from "./find-replace-panel";
@@ -146,9 +146,11 @@ function runPlan(ctx: ReplaceCtx, job: ReplaceJob, finalPlan: ReplacePlan): void
   finish(verdict);
 }
 
+const replaceRefused = (s: GridState) => sourceRefusal(s, "replace") !== null || s.editing !== null;
+
 /** The plan `processReplace` returned, checked against the grid now; `null` cancels the replace. */
 function acceptProcessed(latest: GridState, before: GridState, result: ReplacePlan | false, limit: number): ReplacePlan | null {
-  if (latest.readOnly || latest.serverHeld || latest.editing !== null || result === false) return null;
+  if (replaceRefused(latest) || result === false) return null;
   if (!isUsablePlan(result, limit)) {
     if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled. Return a plan with at most replaceAllLimit patches, or false", "[data-grid-find-replace]");
     return null;
@@ -167,7 +169,7 @@ type Processing = { job: ReplaceJob; plan: ReplacePlan; before: GridState; proce
 function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace }: Processing): void {
   const { gates, applyTokenRef } = ctx;
   ctx.abortHook();
-  const hookRun = gates.begin("processReplace", (now) => now.readOnly || now.serverHeld || now.editing !== null);
+  const hookRun = gates.begin("processReplace", replaceRefused);
   ctx.hookRunRef.current = hookRun;
   const hookToken = ++applyTokenRef.current;
   ctx.setStatus({ kind: "validating" });
@@ -203,7 +205,7 @@ function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace 
 /** Replaces the hit `only`, or every hit when `only` is `undefined`, through `processReplace` when the panel has one. */
 export function applyReplace(ctx: ReplaceCtx, only: CellRef | undefined, nextIndex = ctx.cursor): void {
   const s = ctx.api.store.getState();
-  if (s.readOnly || s.serverHeld || s.editing !== null || ctx.find.trim() === "") return;
+  if (replaceRefused(s) || ctx.find.trim() === "") return;
   const replaced = ctx.replacedRef.current;
   const replacedAt = only ? refOfIndex(s, nextIndex) : null;
   const skip = only ? undefined : (ref: CellRef) => replaced.get(ref.rowId)?.has(ref.columnId) === true;

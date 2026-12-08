@@ -19,8 +19,9 @@ const IDLE_LOOP_MS = 3;
 // Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
 // The baseline is a grouped grid without pivot of the same size.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
+// The ceiling of the baseline fling rises with the same-run loop slowdown, like the long-task budget.
+const baselineCeilingMs = () => budget({ floor: 4000, cap: 8000, k: 4000 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
 // Load stretches the horizontal fling while the plain loop stays at 3-5 ms, so a same-run fling without pivot is the reference: with two perf files in parallel it took 1310-2235 ms and the pivot 54-126 ms, a ratio under 0.08.
-const baselineCeilingMs = () => budget({ floor: 4000, cap: 4000, ciFactor: 10 });
 const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
 const SUM = { columnId: "qty", reducer: "sum" } as const;

@@ -87,6 +87,7 @@ Call the width actions from your own resize controls:
 | Action | Writes | Fires |
 | --- | --- | --- |
 | `previewColumnWidth(id, width)` | a live width, clamped to the column limits | `onColumnResizing` |
+| `cancelColumnResize(id, renderedWidth)` | the width from before the first preview: it ends a drag without a commit | `onColumnResizing` with `renderedWidth` |
 | `setColumnWidth(id, width)` | the width, clamped to the column limits | `onColumnLayoutChange` once, when the width changed |
 | `resetColumnWidth(id)` | nothing: it drops the stored width, and the column takes the width of its definition | `onColumnLayoutChange` once, when a stored width existed |
 

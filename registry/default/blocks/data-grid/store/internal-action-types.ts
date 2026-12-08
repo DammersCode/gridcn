@@ -101,6 +101,12 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _registerFocusSearch(impl: () => void): () => void;
   /** @internal `DataGridRoot` registers/clears its autosize measure context (fonts, mounted row window, header-menu flag) on mount/unmount; `autosizeColumns` reads it lazily. Not part of the public hook surface. */
   _registerMeasureFonts(impl: (() => AutosizeMeasureContext | null) | null): void;
+  /**
+   * @internal The Shift press and drag of the row markers: checks (or unchecks) the span from the gesture's anchor to `target`, replacing the previous span of the same gesture.
+   * Without a live gesture the anchor is the former anchor row, else the active row, else `target`.
+   * `commit` keeps the rows checked so far as the base of the new span. No-op when `enableRowSelection` is false.
+   */
+  _checkRowRangeAt(target: number, opts?: { commit?: boolean | undefined }): void;
   /** @internal Sets held generated widths in one write, clamped as `setColumnWidth` clamps; `resetOthers` drops the rest. Returns the widths of columns not held. */
   _setPivotWidths(widths: Readonly<Record<string, number>>, options?: { resetOthers?: boolean | undefined }): Map<string, number>;
   /**

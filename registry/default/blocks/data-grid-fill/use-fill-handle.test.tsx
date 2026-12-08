@@ -735,6 +735,22 @@ describe("useFillHandle staleness guard — async fill held against a real store
     warn.mockRestore();
   });
 
+  it("runs no processFill while the server hook holds the rows, and fills again after the hold", () => {
+    const onDataChange = vi.fn();
+    const processFill = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill);
+
+    act(() => result.current.storeApi.setState({ serverHeld: true }));
+    act(() => result.current.fill.fillDown());
+    expect(processFill).not.toHaveBeenCalled();
+    expect(result.current.storeApi.getState().liveAnnouncement?.kind).toBe("writeHeld");
+
+    act(() => result.current.storeApi.setState({ serverHeld: false }));
+    act(() => result.current.fill.fillDown());
+    expect(processFill).toHaveBeenCalledTimes(1);
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+  });
+
   describe("async processFill", () => {
     const heldProcess = () => {
       const resolvers: ((cells: string[][] | false) => void)[] = [];

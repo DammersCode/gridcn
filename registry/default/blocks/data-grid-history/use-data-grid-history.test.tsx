@@ -624,6 +624,19 @@ describe("useDataGridHistory readOnly", () => {
     expect(h.history().historySize).toBe(0);
     expect(h.history().canRedo).toBe(false);
   });
+
+  it("rollback reverts a failed change on a grid that turned read-only during the save", () => {
+    const seen: DataChange<Row>[] = [];
+    const h = setupHarness({}, { onDataChange: (_next, change) => seen.push(change) });
+    h.commit(editChange("a", { id: "a", name: "Alicia", age: 30 }, initialRows[0]!));
+    h.setGridOpts({ readOnly: true });
+
+    act(() => h.history().rollback(seen[0]!));
+
+    expect(h.data()[0]!.name).toBe("Alice");
+    expect(seen.map((c) => c.source)).toEqual(["edit", "rollback"]);
+    expect(h.history().historySize).toBe(0);
+  });
   it("a refused acknowledged change is reverted by the grid and its history entry is dropped", async () => {
     const h = setupHarness({}, { onSave: (() => Promise.resolve({ rejected: [{ rowId: "a" }] })) });
     h.commit(editChange("a", { id: "a", name: "Alicia", age: 30 }, initialRows[0]!));

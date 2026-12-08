@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { useLayoutEffect, useMemo, useState, type ComponentType } from "react";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
 import { FindReplacePanel, type PanelStore } from "./find-replace-panel";
 import type { PanelOptions } from "./find-replace-panel";
@@ -34,10 +34,10 @@ export type UseDataGridFindReplaceResult = {
   close: () => void;
 };
 
-function createPanelStore(): PanelStore {
+function createPanelStore(initialOptions: PanelOptions): PanelStore {
   const listeners = new Set<() => void>();
   let state: { open: boolean; mode: "find" | "replace"; openCount: number } = { open: false, mode: "replace", openCount: 0 };
-  let options: PanelOptions = {};
+  let options = initialOptions;
   return {
     getOptions: () => options,
     setOptions(next) {
@@ -75,8 +75,8 @@ function createPanelStore(): PanelStore {
  * Pass `plugin` in the grid's `plugins`; `shift+alt+Enter` opens it with Replace and `mod+f` opens it with Find only.
  */
 export function useDataGridFindReplace(options: UseDataGridFindReplaceOptions = {}): UseDataGridFindReplaceResult {
-  const [panelStore] = useState(createPanelStore);
-  useEffect(() => {
+  const [panelStore] = useState(() => createPanelStore(options));
+  useLayoutEffect(() => {
     panelStore.setOptions(options);
   });
 

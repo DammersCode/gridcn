@@ -350,6 +350,8 @@ export type DataGridGridLabels = {
   historyRowsGone: string;
   /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
   tooManyCells: string;
+  /** Live-region text when a fill changes nothing because the server hook holds the rows of the previous spec. */
+  writeHeld: string;
   /** Live-region text after a key moves a column; `position` is its new 1-based place among the visible columns. */
   columnMoved: (label: string, position: number) => string;
   /** Live-region text after a key resizes a column; `width` is the new width in px. */

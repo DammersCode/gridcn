@@ -4,8 +4,10 @@
  * imports of this file are rewritten to the registry alias by scripts/fix-registry-imports.mjs at registry build.
  */
 
-import { use, useCallback, useEffect } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import { shallow } from "zustand/vanilla/shallow";
 import { useDataGridInternalActions, useDataGridRawStore } from "./store";
 import { gridStoreWrapper, setServerReshapeHandler } from "./store/api";
 import { nextAnnouncement } from "./store/announcements";
@@ -27,6 +29,7 @@ export type { RowGeometry } from "./virtualization/row-geometry";
 export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
 export { emitAddonError, emitGridError, type ErrorSink, type GridErrorInput } from "./store/grid-error";
 export { callIsolated, reportCallbackError, reportCallbackErrorOnce, type Isolated } from "./store/write-ack";
+export { sourceRefusal, type WriteRefusalReason } from "./store/write-refusal";
 
 export {
   applyInlineScrollDelta,
@@ -202,6 +205,52 @@ export function useDataGridAnnounce(): (kind: Exclude<LiveAnnouncementKind, "det
     [store],
   );
 }
+const objectIds = new WeakMap<object, number>();
+let nextObjectId = 0;
+
+/** A number that names `value` for its lifetime; for a key built from object identity. */
+export function objectIdOf(value: object): number {
+  let id = objectIds.get(value);
+  if (id === undefined) objectIds.set(value, (id = nextObjectId++));
+  return id;
+}
+
+class KeyedHolder<T> {
+  private key: string | null = null;
+  private value: T;
+  constructor(value: T) {
+    this.value = value;
+  }
+  hold(key: string, value: T): T {
+    if (key !== this.key) [this.key, this.value] = [key, value];
+    return this.value;
+  }
+}
+
+/** Returns the value of the last render with an equal `key`, so a new value with an equal key keeps the identity of the first. */
+export function useStableByKey<T>(key: string, value: T): T {
+  // held outside state, so a new value on every render cannot start a render loop
+  const [holder] = useState(() => new KeyedHolder(value));
+  return holder.hold(key, value);
+}
+
+/** The latest options of a plugin hook, as a read-only store for zustand's `useStore`. */
+export type PluginOptionsStore<T> = Pick<StoreApi<T>, "getState" | "getInitialState" | "subscribe">;
+
+/**
+ * Holds the latest `options` of a hook that returns a stable plugin: seeded on the first render and
+ * updated in a layout effect, so the plugin reads a callback with `getState()` when it runs, and a
+ * component of the plugin subscribes to a rendered option with `useStore(store, selector)`.
+ */
+export function usePluginOptions<T extends object>(options: T): PluginOptionsStore<T> {
+  const [store] = useState(() => createStore<T>()(() => options));
+  // hosts pass a fresh object each render, so an equal one must not notify every listener
+  useLayoutEffect(() => {
+    if (!shallow(store.getState(), options)) store.setState(options, true);
+  });
+  return store;
+}
+
 /** Whether the source can pivot: `true` on a client grid, `false` while the server layout says `pivotable: false`. */
 export function useDataGridSourcePivots(): boolean {
   return useStore(useDataGridRawStore(), (s) => s.groupMode !== "server" || s.serverGroupLayout?.pivotable !== false);

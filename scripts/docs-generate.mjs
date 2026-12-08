@@ -640,7 +640,6 @@ const ACTION_PURPOSE = {
   setRowChecked: "Checks or unchecks one row by id. It sets the state and never toggles.",
   setCheckedRowIds: "Checks exactly the rows with these ids and unchecks the others. A hidden id stays checked only with `checkedRowsLifetime='across-filters'`.",
   setRowCheckedAt: "Checks or unchecks one row by view index. It sets the state and never toggles.",
-  checkRowRangeAt: "Checks or unchecks the rows from the anchor row to a target view index.",
   setAllRowsChecked: "Checks or unchecks every row of the view, as the header checkbox does. On a paged grid, the view is the shown page. With `totalRowCount`, `checkedRowsLifetime='across-filters'`, and unloaded rows in the view, checking selects all matching.",
   selectAllMatching: "Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. It returns `{ ok: true }`, or `{ ok: false, reason }` and changes nothing.",
   setPageSize:"Shows `pageSize` rows per page and keeps the first row of the page on screen. `null` shows every row for an uncontrolled page size.",

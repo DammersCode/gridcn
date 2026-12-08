@@ -392,7 +392,7 @@ export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOption
 import type { DataGridActions } from "./action-types";
 
 /** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */
-export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells" | "clipboardTruncated" | "checkedRowsUnloaded" | "columnMoved" | "columnResized";
+export type LiveAnnouncementKind = "rowMove" | "rowsChecked" | "results" | "viewStale" | "saveRejected" | "historyBlocked" | "groupExpanded" | "groupCollapsed" | "groupFailed" | "groupTooManyOpen" | "detailOpened" | "detailClosed" | "tooManyCells" | "writeHeld" | "clipboardTruncated" | "checkedRowsUnloaded" | "columnMoved" | "columnResized";
 
 /** `count` is the new 1-based position or the new width in px of a column, the moved rows, the checked rows, the view's loaded rows, or the rows a save refused, the rows a blocked history step names, by `kind`; `partial` marks a result count that leaves out unloaded rows, a `rowsChecked` announcement of "all matching" for a result of unknown size (`count` is unused), or a `historyBlocked` step whose rows are not loaded yet (absent: the rows are gone). */
 export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq: number; partial?: true | undefined; /** The group a `groupExpanded`, `groupCollapsed`, or `groupFailed` announcement names, the row of a `detailOpened` or `detailClosed` announcement, or the column of a `columnMoved` or `columnResized` announcement. */ label?: string | undefined };
