@@ -62,7 +62,7 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `GateAbortReason` | Why a run stopped: `timeout`, `changed`, `superseded`, `cancelled`, or `reset`. |
 | `useDataGridMarkGatePending` | Marks a gate as pending in `useDataGridGatePending` while a flag is true. |
 | `isThenable` | True when a gate answered with a promise and not a plain value. |
-| `withPayloadSignal` | Adds the old `payload.signal` to a gate payload. Reading it warns once that `ctx.signal` replaces it. |
+| `withPayloadSignal` | `(payload, ctx)`. Copies the payload and sets the old `payload.signal` to `ctx.signal`, as a plain property that a spread keeps. |
 | `GateWatch` | `(now, prev) => boolean`. True when a store change makes the result of a run stale. |
 | `ErrorSink` | What `emitGridError` reads: a store, or any object whose state can hold an `onError` handler. |
 | `emitAddonError` | `(onError, store, event, fallback?)`. Sends an add-on failure to the add-on's own `onError`, else to the grid's. |

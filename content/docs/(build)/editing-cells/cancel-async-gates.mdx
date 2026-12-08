@@ -51,6 +51,8 @@ The grid drops an aborted gate result. A rejection after an abort adds no warnin
 | `processFill` | `({ source, target, cells }, { signal })` |
 | `resolveTexts` | `(texts, options, { signal })` |
 
+The add-on gates `processImportRows`, `canCreate`, `canEdit`, `canDelete`, `canResolve`, `resolveLabels`, and `onCreateChoice` take `(payload, { signal })` too.
+
 `gateTimeoutMs` covers every gate in the table. It also covers an async schema in `validate` that holds a paste, a fill, a clear, `commitCellValue`, `commitEditing`, or a checkbox toggle. That schema receives no signal, so the grid drops its late answer. A gate that ignores the extra argument keeps working.
 
 ## Stop waiting for a slow gate [#gate-timeout]

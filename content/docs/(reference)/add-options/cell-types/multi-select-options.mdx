@@ -55,11 +55,11 @@ export function Tickets({ tickets }: { tickets: Ticket[] }) {
 | `choices` | `readonly (string \| { value: string; label: string; color?: string })[]` | required | The choices of the column. A string is its own value and label. `color` is any CSS color, such as `var(--chart-1)`, and tints the chip of the choice. |
 | `maxChips` | `number` | 20 | The most chips that a cell shows, also in a wide column. A cell renders at most 20. A value that is not a whole number of `0` or more counts as the default of 20. |
 | `labels` | `Partial<MultiSelectLabels>` | English | The text of the editor and of the `+N` indicator. Each field that you leave out stays English. |
-| `onCreateChoice` | `(ctx: MultiSelectCreateContext) => MultiSelectChoice \| null \| Promise<MultiSelectChoice \| null>` | none | Lets the user create a choice from search text that equals no label or value, in any letter case. Return the new choice, or `null` to create nothing. Without it, the editor offers no create option. |
+| `onCreateChoice` | `(payload: MultiSelectCreateContext, ctx: GateContext) => MultiSelectChoice \| null \| Promise<MultiSelectChoice \| null>` | none | Lets the user create a choice from search text that equals no label or value, in any letter case. Return the new choice, or `null` to create nothing. Without it, the editor offers no create option. |
 
 The grid caches its lookups for each `choices` array. Pass a new array to change the choices, and never change the array in place.
 
-`onCreateChoice` receives `{ text, column, signal }`. `text` is the trimmed search text. `signal` aborts when the editor closes. The editor checks the new choice and keeps it until `choices` holds its value, so add the choice to `choices`. Paste, fill, and import never call `onCreateChoice`. If it throws or rejects, the editor creates nothing, and the grid reports the first error of each column to `reportError`.
+`onCreateChoice` receives `({ text, column }, { signal })`. `text` is the trimmed search text. `signal` aborts when the editor closes. The editor checks the new choice and keeps it until `choices` holds its value, so add the choice to `choices`. Paste, fill, and import never call `onCreateChoice`. If it throws or rejects, the editor creates nothing, and the grid reports the first error of each column to `reportError`.
 
 ## MultiSelectLabels [#multiselectlabels]
 
