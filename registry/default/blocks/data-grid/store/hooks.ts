@@ -33,7 +33,7 @@ import { readSelectedRows, sameSelectedRowsInputs, type DataGridSelectedRows } f
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt, rowIdsAtViewRows } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -423,7 +423,7 @@ export function useDataGridGroupRow(viewRowIndex: number): GroupRowMeta | null {
 
 /** `getRowId` results for a set of view row indices, in the same order — one subscription, safe under a changing window size. */
 export function useDataGridRowIds(viewRowIndices: readonly number[]): (string | undefined)[] {
-  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdAtViewRow(s, viewRowIndex, holeRowId))));
+  return useDataGridStore(useShallow((s) => rowIdsAtViewRows(s, viewRowIndices, holeRowId)));
 }
 
 type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getRowId"]; map: ReadonlyMap<string, number> };

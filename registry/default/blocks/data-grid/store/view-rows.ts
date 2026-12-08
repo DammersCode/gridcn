@@ -95,6 +95,18 @@ export function rowIdAtViewRow(
   return row === undefined ? holeId?.(dataIndex) : s.getRowId(row, dataIndex);
 }
 
+type RowIdsEntry = { viewIndex: ArrayLike<number>; data: readonly unknown[]; getRowId: DataGridStoreState["getRowId"]; ids: (string | undefined)[] };
+const rowIdsCache = new WeakMap<readonly number[], RowIdsEntry>();
+
+/** {@link rowIdAtViewRow} of each of `viewRows`, kept per `viewRows` array while the view, the data and `getRowId` stay; pass one `holeId` per array. */
+export function rowIdsAtViewRows(s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] }, viewRows: readonly number[], holeId: (dataIndex: number) => string): (string | undefined)[] {
+  const kept = rowIdsCache.get(viewRows);
+  if (kept?.viewIndex === s.viewIndex && kept.data === s.data && kept.getRowId === s.getRowId) return kept.ids;
+  const ids = viewRows.map((viewRow) => rowIdAtViewRow(s, viewRow, holeId));
+  rowIdsCache.set(viewRows, { viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, ids });
+  return ids;
+}
+
 /** The index into `groupLayout.rows` of the group row at `viewRow`; `undefined` for a data row or a missing row. */
 export function groupIndexAt(view: ArrayLike<number>, viewRow: number): number | undefined {
   const entry = view[viewRow];
