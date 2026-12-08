@@ -98,6 +98,7 @@ describe("a group row on the write paths", () => {
     expect(api.getViewRowIds()).toEqual(["__group:name=A", "a", "c", "__group:name=B", "b"]);
     expect(api.getViewRowIds({ loaded: true })).toEqual(["__group:name=A", "a", "c", "__group:name=B", "b"]);
     expect(api.getRowAt(0)).toBeUndefined();
+    expect(apiHandleOf<Row>(groupedStore().store).getViewRowIds()).toEqual(["a", "b", "c"]); // a group entry without its layout names no row
   });
 
   it("getRow reads a row by id, also one the view does not show, and warns on a number", () => {

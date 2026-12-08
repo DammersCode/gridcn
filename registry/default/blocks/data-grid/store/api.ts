@@ -109,7 +109,7 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
       s.viewIndex.forEach((dataRowIndex, viewRow) => {
         const id = rowIdAtViewRow(s, viewRow);
         if (id !== undefined) ids.push(id);
-        else if (!options?.loaded) ids.push(holeRowId(dataRowIndex));
+        else if (!options?.loaded && dataRowIndex >= 0) ids.push(holeRowId(dataRowIndex));
       });
       return ids;
     },

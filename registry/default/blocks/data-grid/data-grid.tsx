@@ -323,8 +323,8 @@ export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): 
 }
 
 /**
- * Types every row-reading hook once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
- * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows without a type argument at each call.
+ * Types every hook that reads or takes rows once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
+ * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows and passes them to the actions without a type argument at each call.
  */
 export function createDataGridHooks<TData>() {
   return {

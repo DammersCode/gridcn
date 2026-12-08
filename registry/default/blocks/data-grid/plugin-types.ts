@@ -56,7 +56,7 @@ export type DataGridReadState = Pick<
   | "commands" | "copyHeaders" | "createRow" | "data" | "detailExpanded" | "detailToggleColumn" | "duplicateRow" | "editing"
   | "editingError" | "enableColumnPinning" | "enableColumnReorder" | "enableColumnResize" | "enableColumnSelection" | "enableMultiRange" | "enablePasteNewRows" | "enableRangeSelection"
   | "enableRowDelete" | "enableRowSelection" | "expanded" | "fetchFilterValues" | "filterJoin" | "filterMode" | "filterState" | "flashingCells"
-  | "gateTimeoutMs" | "gatesPending" | "getParentId" | "getRowId" | "groupBy" | "groupLayout" | "groupMode" | "groupingEnabled"
+  | "gateTimeoutMs" | "gatesPending" | "getRowId" | "groupBy" | "groupLayout" | "groupMode" | "groupingEnabled"
   | "headerClickBehavior" | "hiddenCheckedRowIds" | "hiddenColumns" | "inputDebounceMs" | "keepDetailsMounted" | "keymap" | "labels" | "liveAnnouncement"
   | "locale" | "maxWriteCells" | "page" | "pageSize" | "pageSizeOptions" | "pendingSaveCount" | "pivot" | "pivotColumnIds"
   | "processCellFromClipboard" | "readOnly" | "requestedGroupBy" | "rowGeometry" | "rowMarkers" | "rowMoveAnnouncement" | "sanitizeClipboardFormulas" | "saveStatus"
