@@ -37,29 +37,32 @@ describe("store subscriptions of the shared hooks", () => {
     expect(mount(useDataGridSelectedRows).probe.liveListeners() - own).toBe(1);
   });
 
-  it("useDataGridRowIds reads no row id on a write that keeps the rows and the view", () => {
+  it("useDataGridRowIds reads no row id on a write that keeps the rows and the view, and only the new rows of a new window", () => {
     let reads = 0;
     const counted = (row: Row) => {
       reads++;
       return row.id;
     };
-    const indices = [0, 1, 2];
     let store: StoreApi<DataGridStoreState> | undefined;
-    function Probe() {
+    function Probe({ indices }: { indices: readonly number[] }) {
       store = useDataGridRawStore();
       useDataGridRowIds(indices);
       return null;
     }
-    render(
+    const grid = (indices: readonly number[]) => (
       <DataGridProvider columns={columns} getRowId={counted} data={rows}>
-        <Probe />
-      </DataGridProvider>,
+        <Probe indices={indices} />
+      </DataGridProvider>
     );
+    const view = render(grid([0, 1]));
     reads = 0;
     act(() => store!.setState({ liveAnnouncement: null }));
     expect(reads).toBe(0);
+    view.rerender(grid([0, 1, 2]));
+    expect(reads).toBe(1);
+    reads = 0;
     act(() => store!.setState({ data: rows.slice() }));
-    expect(reads).toBe(indices.length);
+    expect(reads).toBe(3);
   });
 
   it("useDataGridAllColumns reads no column on a write that keeps the columns", () => {
