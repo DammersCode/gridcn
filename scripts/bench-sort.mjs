@@ -315,9 +315,10 @@ const baseFor = (rowCount) => {
   }
   return bases.get(rowCount);
 };
-// per case, every row count runs back to back, so the growth between sizes sees the same machine load
-for (const testCase of opts.live || opts.grouped ? [] : CASES) {
-  for (const rowCount of opts.rows) {
+// per case, every row count runs back to back, so the growth between sizes sees the same machine load;
+// the size order alternates per case, so no size always runs with the copies of the other in the heap
+for (const [caseIndex, testCase] of (opts.live || opts.grouped ? [] : CASES).entries()) {
+  for (const rowCount of caseIndex % 2 === 0 ? opts.rows : [...opts.rows].reverse()) {
     const base = baseFor(rowCount);
     if (opts.filter && !testCase.name.includes(opts.filter)) continue;
     const rows = orderRows(base, testCase.order, testCase.column, testCase.direction);
