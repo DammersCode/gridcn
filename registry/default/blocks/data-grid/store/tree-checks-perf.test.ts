@@ -59,8 +59,8 @@ describe("tree checkboxes at scale", () => {
     const filters: FilterNode[][] = [[{ columnId: "name", operator: "contains", value: "9" }], []];
     let round = 0;
     const ratio = pairedMedian(
-      () => plainStore.getState().actions.setFilters(filters[round % 2]!),
-      () => checkedStore.getState().actions.setFilters(filters[round++ % 2]!),
+      () => plainStore.getState().actions.setFilterState(filters[round % 2]!),
+      () => checkedStore.getState().actions.setFilterState(filters[round++ % 2]!),
       (plainMs, checkedMs) => checkedMs / plainMs,
       6,
     );

@@ -73,8 +73,8 @@ describe("detail rows in the store", () => {
     vi.stubGlobal("Float64Array", new Proxy(Float64Array, { construct: (target, args) => (built++, Reflect.construct(target, args)) }));
     const grid = makeStore({ defaultDetailExpanded: open("r1") });
     built = 0;
-    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.actions().setFilterState([{ columnId: "n", operator: "gt", value: "2" }]);
+    grid.actions().setSortState([{ columnId: "n", direction: "desc" }]);
     expect(grid.state().rowGeometry.uniform).toBe(36);
     expect(built).toBe(0);
     expect(grid.state().detailExpanded).toEqual(open("r1"));
@@ -275,17 +275,17 @@ describe("detail rows in the store", () => {
 
   it("keeps the open rows by row id through a sort and a filter", () => {
     const grid = makeStore({ detailHeight: 50, defaultDetailExpanded: open("r1") });
-    grid.actions().setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.actions().setSortState([{ columnId: "n", direction: "desc" }]);
     expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
-    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
+    grid.actions().setFilterState([{ columnId: "n", operator: "gt", value: "2" }]);
     expect(grid.state().rowGeometry.uniform).toBe(36);
-    grid.actions().setFilters([]);
+    grid.actions().setFilterState([]);
     expect(detailsOf(grid.state())).toEqual([0, 0, 0, 0, 50, 0]);
   });
 
   it("allocates no geometry array for a write that keeps a view hiding every open row", () => {
     const grid = makeStore({ detailHeight: 50, defaultDetailExpanded: open("r1") });
-    grid.actions().setFilters([{ columnId: "n", operator: "gt", value: "2" }]);
+    grid.actions().setFilterState([{ columnId: "n", operator: "gt", value: "2" }]);
     const before = grid.state().rowGeometry;
     let built = 0;
     const counted = <T extends object>(Real: T) => new Proxy(Real, { construct: (target, args) => (built++, Reflect.construct(target as never, args)) });

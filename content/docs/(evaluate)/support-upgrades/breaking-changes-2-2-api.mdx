@@ -46,7 +46,18 @@ export const onCellClick: CellMouseHandler<Row> = (ctx) => {
 |---|---|---|---|
 | <span id="skip-reason-read-only" />The skip reason of a read-only write | `"readonly"` in the `skipped` list of `updateCells`, `updateRows`, `editRows`, and `planReplace` | `"readOnly"`, as in the row action reasons. A `source: "rollback"` write passes a `readOnly` grid in `updateCells`, as in `commitChange`. | Compare against `"readOnly"`. |
 | <span id="at-action-names" />The actions and the API read that take a view index | `selectRow`, `selectColumn`, `checkRowRange`, and `api.getRow(viewRowIndex)` | `selectRowAt`, `selectColumnAt`, `checkRowRangeAt`, and `api.getRowAt(viewRowIndex)`. `api.getRow` takes a row id. | Rename the calls. To read a row by id, call `api.getRow(rowId)`. |
+| <span id="state-stem-names" />The sort, filter, and quick-search props and actions | `onSortChange`, `onFilterChange`, `setSorts`, `setFilters`, and `setSearch` | One stem per pair, as in `groupBy` and `onGroupByChange`. The old names still work and warn once in development. The `gridProps` of `useDataGridServerRows` hold only the new names. | Rename them as the [name table](#state-names) shows. |
 | <span id="read-state-plugins" />The resolved plugin list | `api.store.getState().plugins` and `pluginCellMenuItems(plugins, ctx)` of `data-grid-sdk` | No `plugins` field. `useDataGridPluginCellMenuItems()` returns `(ctx) => items`. | Read the plugin menu items with the hook. |
+
+## Sort, filter, and search names [#state-names]
+
+| 2.1 | 2.2 |
+|---|---|
+| `onSortChange` | `onSortStateChange` |
+| `onFilterChange` | `onFilterStateChange` |
+| `actions.setSorts` | `actions.setSortState` |
+| `actions.setFilters` | `actions.setFilterState` |
+| `actions.setSearch` | `actions.setSearchText` |
 
 ## Add-on options [#addon-options]
 

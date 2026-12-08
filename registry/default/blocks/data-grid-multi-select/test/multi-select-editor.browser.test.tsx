@@ -405,9 +405,9 @@ describe("multiSelect across client modes", () => {
   });
 
   it("the header filter lists each value with its row count and writes isAnyOf through the UI", async () => {
-    const onFilterChange = vi.fn();
+    const onFilterStateChange = vi.fn();
     await render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onFilterChange={onFilterChange}>
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ multiSelect: multiSelectCellType }} onFilterStateChange={onFilterStateChange}>
         <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
           <DataGridBody />
@@ -422,8 +422,8 @@ describe("multiSelect across client modes", () => {
     expect(entries().map((entry) => entry.textContent)).toEqual(["(Blanks)1", "Bug1", "Docs1", "legacy1", "Perf1", "UI2"]);
     await userEvent.click(entries().find((entry) => entry.textContent === "UI2")!);
     await userEvent.click([...popup().querySelectorAll("button")].find((b) => b.textContent === "Apply")!);
-    await vi.waitFor(() => expect(onFilterChange).toHaveBeenCalled());
-    expect(onFilterChange.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ columnId: "tags", operator: "isAnyOf", value: expect.arrayContaining(["", "Bug", "docs", "legacy", "Perf"]) })]);
+    await vi.waitFor(() => expect(onFilterStateChange).toHaveBeenCalled());
+    expect(onFilterStateChange.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ columnId: "tags", operator: "isAnyOf", value: expect.arrayContaining(["", "Bug", "docs", "legacy", "Perf"]) })]);
     await expect.poll(names).toEqual(["one", "three", "four"]);
   });
 });

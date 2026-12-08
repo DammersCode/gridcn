@@ -19,7 +19,7 @@ describe.each(ALL_MODES)("paste in mode %s", (mode) => {
 
   it("follows the displayed order when the grid sorts, and the server order under sortMode server", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     const top = grid.viewIds()[0]!;
     paste(grid, "500");
     expect(grid.cell(top, "n")).toBe(500);

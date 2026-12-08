@@ -1368,6 +1368,11 @@
                "target": "components/data-grid/store/known-columns.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid/store/renamed-names.ts",
+               "type": "registry:component",
+               "target": "components/data-grid/store/renamed-names.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid/store/hidden-checked-rows.ts",
                "type": "registry:component",
                "target": "components/data-grid/store/hidden-checked-rows.ts"
@@ -4710,7 +4715,7 @@
          "name": "data-grid-events-demo",
          "type": "registry:example",
          "title": "Data Grid Events Demo",
-         "description": "Grid with a live inspector panel pretty-printing the latest payload per event: onDataChange, onSelectionChange, onSortChange, onFilterChange/join, onFill, onRenderedRowsChange, onColumnLayoutChange, and a presence read-back button.",
+         "description": "Grid with a live inspector panel pretty-printing the latest payload per event: onDataChange, onSelectionChange, onSortStateChange, onFilterStateChange/join, onFill, onRenderedRowsChange, onColumnLayoutChange, and a presence read-back button.",
          "author": "gridcn",
          "registryDependencies": [
             "DammersCode/gridcn/data-grid",

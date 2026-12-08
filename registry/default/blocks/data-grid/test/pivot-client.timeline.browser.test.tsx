@@ -81,7 +81,7 @@ describe("a client pivot paints no frame between the old and the new state", () 
 
   it("across a value write to a filtered column, which leaves the old cells until the next-frame rebuild", async () => {
     const { screen, api } = await mount();
-    api().actions.setFilters([{ columnId: "amount", operator: "lt", value: "100" }]);
+    api().actions.setFilterState([{ columnId: "amount", operator: "lt", value: "100" }]);
     await settled();
     const before = snapshot();
     const samples = await timeline(() => api().actions.updateCells([{ rowId: "r1", columnId: "amount", value: 500 }], { source: "stream" }));

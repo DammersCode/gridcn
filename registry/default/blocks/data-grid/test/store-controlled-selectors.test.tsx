@@ -30,12 +30,12 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       expect(result.current.viewIndex).toEqual([1, 2, 0]); // Alice, Bob, Charlie
     });
 
-    it("setFilters mutates filterState/viewIndex directly", () => {
+    it("setFilterState mutates filterState/viewIndex directly", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "contains", value: "a" }]));
       rerender();
-      // setFilters backfills a stable filterId for any row the caller didn't supply one for.
+      // setFilterState backfills a stable filterId for any row the caller didn't supply one for.
       expect(result.current.filterState).toEqual([
         { filterId: expect.any(String), columnId: "name", operator: "contains", value: "a" },
       ]);
@@ -46,7 +46,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
       act(() =>
-        result.current.actions.setFilters([{ columnId: "name", operator: "isAnyOf", value: ["Alice", "Bob"] }]),
+        result.current.actions.setFilterState([{ columnId: "name", operator: "isAnyOf", value: ["Alice", "Bob"] }]),
       );
       rerender();
       // rows() is Charlie/Alice/Bob — two of the three survive, in data order
@@ -56,15 +56,15 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     it("an isAnyOf filter with no choices selected keeps no rows", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "isAnyOf", value: [] }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "isAnyOf", value: [] }]));
       rerender();
       expect(result.current.viewIndex).toEqual([]);
     });
 
-    it("setSearch mutates searchText/searchMatches directly", () => {
+    it("setSearchText mutates searchText/searchMatches directly", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useSearchProbe, { wrapper });
-      act(() => result.current.actions.setSearch("Alice"));
+      act(() => result.current.actions.setSearchText("Alice"));
       rerender();
       expect(result.current.searchText).toBe("Alice");
       expect(result.current.searchMatches.length).toBeGreaterThan(0);
@@ -72,46 +72,46 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
   });
 
   describe("callback fires in uncontrolled mode too (React input convention: onXChange always fires on user-driven change)", () => {
-    it("onSortChange fires from toggleSort even though sortState prop is absent", () => {
-      const onSortChange = vi.fn();
-      const wrapper = makeConfigWrapper({ onSortChange });
+    it("onSortStateChange fires from toggleSort even though sortState prop is absent", () => {
+      const onSortStateChange = vi.fn();
+      const wrapper = makeConfigWrapper({ onSortStateChange });
       const { result } = renderHook(useSortProbe, { wrapper });
       act(() => result.current.actions.toggleSort("name"));
-      expect(onSortChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
+      expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
     });
 
-    it("onFilterChange fires from setFilters even though filterState prop is absent", () => {
-      const onFilterChange = vi.fn();
-      const wrapper = makeConfigWrapper({ onFilterChange });
+    it("onFilterStateChange fires from setFilterState even though filterState prop is absent", () => {
+      const onFilterStateChange = vi.fn();
+      const wrapper = makeConfigWrapper({ onFilterStateChange });
       const { result } = renderHook(useFilterProbe, { wrapper });
       const spec: FilterSpec[] = [{ columnId: "name", operator: "contains", value: "a" }];
-      act(() => result.current.actions.setFilters(spec));
+      act(() => result.current.actions.setFilterState(spec));
       // the callback receives the filterId-backfilled filters, not the caller's original array.
-      expect(onFilterChange).toHaveBeenCalledWith([{ filterId: expect.any(String), ...spec[0] }]);
+      expect(onFilterStateChange).toHaveBeenCalledWith([{ filterId: expect.any(String), ...spec[0] }]);
     });
 
-    it("onSearchTextChange fires from setSearch even though searchText prop is absent", () => {
+    it("onSearchTextChange fires from setSearchText even though searchText prop is absent", () => {
       const onSearchTextChange = vi.fn();
       const wrapper = makeConfigWrapper({ onSearchTextChange });
       const { result } = renderHook(useSearchProbe, { wrapper });
-      act(() => result.current.actions.setSearch("Alice"));
+      act(() => result.current.actions.setSearchText("Alice"));
       expect(onSearchTextChange).toHaveBeenCalledWith("Alice");
     });
 
-    it("an options-only setSearch does not fire onSearchTextChange with unchanged text", () => {
+    it("an options-only setSearchText does not fire onSearchTextChange with unchanged text", () => {
       const onSearchTextChange = vi.fn();
       const wrapper = makeConfigWrapper({ onSearchTextChange });
       const { result } = renderHook(useSearchProbe, { wrapper });
-      act(() => result.current.actions.setSearch("Alice"));
-      act(() => result.current.actions.setSearch("Alice", { matchCase: true }));
+      act(() => result.current.actions.setSearchText("Alice"));
+      act(() => result.current.actions.setSearchText("Alice", { matchCase: true }));
       expect(onSearchTextChange).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe("controlled sortState: prop drives view order, header-click fires onSortChange but doesn't reorder until the prop updates", () => {
-    it("toggleSort fires onSortChange and leaves viewIndex/sortState untouched (prop stays source of truth)", () => {
-      const onSortChange = vi.fn();
-      const wrapper = makeConfigWrapper({ sortState: [], onSortChange });
+  describe("controlled sortState: prop drives view order, header-click fires onSortStateChange but doesn't reorder until the prop updates", () => {
+    it("toggleSort fires onSortStateChange and leaves viewIndex/sortState untouched (prop stays source of truth)", () => {
+      const onSortStateChange = vi.fn();
+      const wrapper = makeConfigWrapper({ sortState: [], onSortStateChange });
       const { result, rerender } = renderHook(useSortProbe, { wrapper });
 
       expect(result.current.viewIndex).toEqual([0, 1, 2]); // original order, untouched by the click below
@@ -119,7 +119,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       act(() => result.current.actions.toggleSort("name"));
       rerender();
 
-      expect(onSortChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
+      expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
       // controlled: the store's sortState/viewIndex do NOT move just because the user clicked —
       // only the prop itself (via _syncProps) can move them (standard controlled-input semantics).
       expect(result.current.sortState).toEqual([]);
@@ -127,15 +127,15 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     });
 
     it("viewIndex updates once the sortState prop itself changes (consumer applies the callback's value)", () => {
-      // Mirrors a controlled consumer: mutating `sortState` + rerender() simulates the prop change, and onSortChange only records the pending value, like a queued setState.
+      // Mirrors a controlled consumer: mutating `sortState` + rerender() simulates the prop change, and onSortStateChange only records the pending value, like a queued setState.
       let currentSortState: SortSpec[] = [];
       let pendingSortState: SortSpec[] | null = null;
-      const onSortChange = vi.fn((next: SortSpec[]) => {
+      const onSortStateChange = vi.fn((next: SortSpec[]) => {
         pendingSortState = next;
       });
       function ControlledWrapper({ children }: { children: ReactNode }) {
         return (
-          <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} sortState={currentSortState} onSortChange={onSortChange}>
+          <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} sortState={currentSortState} onSortStateChange={onSortStateChange}>
             {children}
           </DataGridProvider>
         );
@@ -145,7 +145,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
 
       act(() => result.current.actions.toggleSort("name"));
       rerender();
-      expect(onSortChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
+      expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
       expect(result.current.viewIndex).toEqual([0, 1, 2]); // still unmoved — the prop hasn't changed yet
 
       currentSortState = pendingSortState!; // the consumer applies the callback's value
@@ -155,8 +155,8 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     });
 
     it("a callback-ignoring consumer's grid stays visually fixed (controlled-input semantics)", () => {
-      // sortState is always [] — the consumer never applies onSortChange's value.
-      const wrapper = makeConfigWrapper({ sortState: [], onSortChange: () => {} });
+      // sortState is always [] — the consumer never applies onSortStateChange's value.
+      const wrapper = makeConfigWrapper({ sortState: [], onSortStateChange: () => {} });
       const { result, rerender } = renderHook(useSortProbe, { wrapper });
       act(() => result.current.actions.toggleSort("name"));
       act(() => result.current.actions.toggleSort("age"));
@@ -167,16 +167,16 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
   });
 
   describe("controlled filterState", () => {
-    it("setFilters fires onFilterChange without touching store filterState/viewIndex", () => {
-      const onFilterChange = vi.fn();
-      const wrapper = makeConfigWrapper({ filterState: [], onFilterChange });
+    it("setFilterState fires onFilterStateChange without touching store filterState/viewIndex", () => {
+      const onFilterStateChange = vi.fn();
+      const wrapper = makeConfigWrapper({ filterState: [], onFilterStateChange });
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
       const spec: FilterSpec[] = [{ columnId: "name", operator: "contains", value: "a" }];
 
-      act(() => result.current.actions.setFilters(spec));
+      act(() => result.current.actions.setFilterState(spec));
       rerender();
 
-      expect(onFilterChange).toHaveBeenCalledWith([{ filterId: expect.any(String), ...spec[0] }]);
+      expect(onFilterStateChange).toHaveBeenCalledWith([{ filterId: expect.any(String), ...spec[0] }]);
       expect(result.current.filterState).toEqual([]);
       expect(result.current.viewIndex).toEqual([0, 1, 2]);
     });
@@ -190,10 +190,10 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
   });
 
   describe("filterId (backward-compat auto-assignment)", () => {
-    it("setFilters backfills a filterId for a row that omits one", () => {
+    it("setFilterState backfills a filterId for a row that omits one", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "contains", value: "a" }]));
       rerender();
       expect(result.current.filterState[0]!.filterId).toEqual(expect.any(String));
     });
@@ -201,7 +201,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     it("preserves a caller-supplied filterId instead of overwriting it", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
-      act(() => result.current.actions.setFilters([{ filterId: "custom-1", columnId: "name", operator: "contains", value: "a" }]));
+      act(() => result.current.actions.setFilterState([{ filterId: "custom-1", columnId: "name", operator: "contains", value: "a" }]));
       rerender();
       expect(result.current.filterState[0]!.filterId).toBe("custom-1");
     });
@@ -209,7 +209,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
     it("stays stable across an unrelated re-render (same object identity is not required, but the id itself doesn't change)", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "contains", value: "a" }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "contains", value: "a" }]));
       rerender();
       const firstId = result.current.filterState[0]!.filterId;
       rerender();
@@ -220,7 +220,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
       act(() =>
-        result.current.actions.setFilters([
+        result.current.actions.setFilterState([
           { columnId: "age", operator: "gt", value: "10" },
           { columnId: "age", operator: "lt", value: "50" },
         ]),
@@ -251,9 +251,9 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       ],
     });
 
-    it("setFilters keeps a group and fills ids at every level", () => {
+    it("setFilterState keeps a group and fills ids at every level", () => {
       const { result } = renderHook(useTreeProbe, { wrapper: makeWrapper() });
-      act(() => result.current.actions.setFilters([orGroup()]));
+      act(() => result.current.actions.setFilterState([orGroup()]));
       const [group] = result.current.filterState as FilterGroup[];
       expect(group!.filterId).toEqual(expect.any(String));
       expect(group!.join).toBe("or");
@@ -266,7 +266,7 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
         () => ({ ...useTreeProbe(), age: useDataGridIsColumnFiltered("age"), city: useDataGridIsColumnFiltered("city") }),
         { wrapper: makeWrapper() },
       );
-      act(() => result.current.actions.setFilters([orGroup()]));
+      act(() => result.current.actions.setFilterState([orGroup()]));
       expect(result.current.age).toBe(true);
       expect(result.current.city).toBe(false);
     });
@@ -294,11 +294,11 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       expect(inner.filters.some((n) => "filters" in n)).toBe(false);
     });
 
-    it("onFilterChange emits the tree", () => {
-      const onFilterChange = vi.fn();
-      const { result } = renderHook(useTreeProbe, { wrapper: makeConfigWrapper({ onFilterChange }) });
-      act(() => result.current.actions.setFilters([orGroup()]));
-      expect(onFilterChange).toHaveBeenCalledWith([expect.objectContaining({ join: "or", filters: expect.any(Array) })]);
+    it("onFilterStateChange emits the tree", () => {
+      const onFilterStateChange = vi.fn();
+      const { result } = renderHook(useTreeProbe, { wrapper: makeConfigWrapper({ onFilterStateChange }) });
+      act(() => result.current.actions.setFilterState([orGroup()]));
+      expect(onFilterStateChange).toHaveBeenCalledWith([expect.objectContaining({ join: "or", filters: expect.any(Array) })]);
     });
 
     it("a controlled tree narrows the view and backfills ids", () => {
@@ -310,12 +310,12 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
   });
 
   describe("controlled searchText", () => {
-    it("setSearch fires onSearchTextChange without touching store searchText/searchMatches", () => {
+    it("setSearchText fires onSearchTextChange without touching store searchText/searchMatches", () => {
       const onSearchTextChange = vi.fn();
       const wrapper = makeConfigWrapper({ searchText: "", onSearchTextChange });
       const { result, rerender } = renderHook(useSearchProbe, { wrapper });
 
-      act(() => result.current.actions.setSearch("Alice"));
+      act(() => result.current.actions.setSearchText("Alice"));
       rerender();
 
       expect(onSearchTextChange).toHaveBeenCalledWith("Alice");
@@ -348,7 +348,7 @@ describe("updateCells while an edit session is open", () => {
     );
 
     // sorted by name ascending: view order is Alice(1), Bob(2), Charlie(0).
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
 

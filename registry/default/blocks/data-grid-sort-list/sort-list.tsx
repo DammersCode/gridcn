@@ -77,7 +77,7 @@ function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
  * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
  * sensor (see {@link SortRow}'s `onKeyDown`). Precedence is array order in `SortSpec[]`; a
- * reorder round-trips through `setSorts` in the new order. Rows are keyed by index (not a stable
+ * reorder round-trips through `setSortState` in the new order. Rows are keyed by index (not a stable
  * id, unlike `FilterSpec`) since a column can appear at most once in the list.
  */
 export function DataGridSortList(props: DataGridSortListProps): ReactNode {
@@ -145,14 +145,14 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
 
   const updateSort = useCallback(
     (index: number, next: Partial<SortSpec>) => {
-      actions.setSorts(sorts.map((s, i) => (i === index ? { ...s, ...next } : s)));
+      actions.setSortState(sorts.map((s, i) => (i === index ? { ...s, ...next } : s)));
     },
     [actions, sorts],
   );
 
   const removeSort = useCallback(
     (index: number) => {
-      actions.setSorts(sorts.filter((_, i) => i !== index));
+      actions.setSortState(sorts.filter((_, i) => i !== index));
       const nextFocusId = sorts[index + 1]?.columnId ?? sorts[index - 1]?.columnId;
       if (nextFocusId) pendingFocusColumnIdRef.current = nextFocusId;
       else requestAnimationFrame(() => addButtonRef.current?.focus({ preventScroll: true }));
@@ -173,7 +173,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
     (fromIndex: number, toIndex: number, columnId: string) => {
       if (fromIndex === toIndex) return;
       const next = moveItem(sorts, fromIndex, toIndex);
-      actions.setSorts(next);
+      actions.setSortState(next);
       pendingFocusColumnIdRef.current = columnId;
       announceMove(columnId, toIndex, next.length);
     },
@@ -183,11 +183,11 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const addSort = useCallback(() => {
     const first = sortableColumns.find((c) => !sortedColumnIds.has(c.id));
     if (!first) return;
-    actions.setSorts([...sorts, { columnId: first.id, direction: "asc" }]);
+    actions.setSortState([...sorts, { columnId: first.id, direction: "asc" }]);
   }, [actions, sortableColumns, sortedColumnIds, sorts]);
 
   const resetSorting = useCallback(() => {
-    actions.setSorts([]);
+    actions.setSortState([]);
   }, [actions]);
 
   const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));

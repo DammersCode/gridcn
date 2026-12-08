@@ -58,7 +58,7 @@ describe("useDataGridRowCellState editing error", () => {
       result.current.actions.commitCellEdit(98);
     });
     act(() => {
-      result.current.actions.setSearch("1");
+      result.current.actions.setSearchText("1");
     });
     expect(result.current.row1).toBe(before);
   });

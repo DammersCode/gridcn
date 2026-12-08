@@ -46,8 +46,8 @@ function makeStore(data: readonly Row[]) {
 
 function view(data: readonly Row[], sorts: SortSpec[], filters: FilterNode[] = []): number[] {
   const store = makeStore(data);
-  store.getState().actions.setFilters(filters);
-  store.getState().actions.setSorts(sorts);
+  store.getState().actions.setFilterState(filters);
+  store.getState().actions.setSortState(sorts);
   return [...store.getState().viewIndex];
 }
 
@@ -143,7 +143,7 @@ describe("group invariants", () => {
       fc.property(dataArb, fc.constantFrom("name", "qty", "done", "tier"), fc.option(leafArb, { nil: undefined }), (data, groupBy, filter) => {
         const store = makeStore(data);
         const actions = store.getState().actions;
-        if (filter) actions.setFilters([filter]);
+        if (filter) actions.setFilterState([filter]);
         const filtered = new Set(store.getState().viewIndex);
         actions.setGroupBy([groupBy]);
         actions.expandAll();

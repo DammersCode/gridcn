@@ -271,13 +271,13 @@ export type DataGridSyncProps<TData = unknown> = {
   commands?: Record<string, GridCommand<TData>> | undefined;
   /**
    * Controlled multi-sort spec. Omitted (undefined), the grid owns the sort. Provided (even `[]`), this prop is the
-   * source of truth: `onSortChange` still fires on every user-driven change (header click, `setSorts`), but the
+   * source of truth: `onSortStateChange` still fires on every user-driven change (header click, `setSortState`), but the
    * displayed order moves only when the prop changes.
    */
   sortState?: readonly SortSpec[] | undefined;
   /**
    * Who orders the rows. `"client"`: the grid sorts `data` by `sortState`. `"server"`:
-   * the grid only tracks the spec (header click cycle, `aria-sort`, sort indicator, `onSortChange`)
+   * the grid only tracks the spec (header click cycle, `aria-sort`, sort indicator, `onSortStateChange`)
    * and never reorders `data`; the consumer fetches rows in that order, e.g. with `useDataGridServerRows`.
    * Default: `"server"` while `totalRowCount` is set (`data` is a window of the result), else `"client"`. Set `"client"` to sort the window locally.
    */
@@ -289,7 +289,9 @@ export type DataGridSyncProps<TData = unknown> = {
   sortLocale?: string | undefined;
   /** Seeds the sort ONCE at store creation (uncontrolled, like `defaultData`); later changes are ignored. `sortState` wins when both are given. A function runs once on the client after mount, never on the server, so it can read `localStorage` without a hydration mismatch. */
   defaultSortState?: readonly SortSpec[] | (() => readonly SortSpec[] | null | undefined) | undefined;
-  /** Fires after the user (or `actions.toggleSort`/`setSorts`) changes the sort: uncontrolled, after the grid writes it; controlled, with the next sort. See `sortState`. */
+  /** Fires after the user (or `actions.toggleSort`/`setSortState`) changes the sort: uncontrolled, after the grid writes it; controlled, with the next sort. See `sortState`. */
+  onSortStateChange?: ((next: SortSpec[]) => void) | undefined;
+  /** @deprecated Use `onSortStateChange`; this name still fires and warns once in development. */
   onSortChange?: ((next: SortSpec[]) => void) | undefined;
   /** Controlled group columns, outermost first. Unknown, `groupable: false`, and repeated ids drop; at most 4 levels. */
   groupBy?: readonly string[] | undefined;
@@ -323,20 +325,22 @@ export type DataGridSyncProps<TData = unknown> = {
   onFilterJoinChange?: ((next: FilterJoinOperator) => void) | undefined;
   /**
    * Who filters the rows. `"client"`: the grid filters `data` by `filterState`. `"server"`:
-   * the grid only tracks the spec (filter menu, header filters, `data-filtered`, `onFilterChange`) and
+   * the grid only tracks the spec (filter menu, header filters, `data-filtered`, `onFilterStateChange`) and
    * never filters `data`; the consumer fetches the matching rows, e.g. with `useDataGridServerRows`.
    * Default: `"server"` while `totalRowCount` is set, else `"client"`. Set `"client"` to filter the window locally.
    */
   filterMode?: "client" | "server" | undefined;
   /** Seeds the filters ONCE at store creation; see `defaultSortState`, also for the function form. */
   defaultFilterState?: readonly FilterNode[] | (() => readonly FilterNode[] | null | undefined) | undefined;
-  /** Fires after the user (or `actions.setFilters`) changes the filters: uncontrolled, after the grid writes them; controlled, with the next filters. See `filterState`. */
+  /** Fires after the user (or `actions.setFilterState`) changes the filters: uncontrolled, after the grid writes them; controlled, with the next filters. See `filterState`. */
+  onFilterStateChange?: ((next: FilterNode[]) => void) | undefined;
+  /** @deprecated Use `onFilterStateChange`; this name still fires and warns once in development. */
   onFilterChange?: ((next: FilterNode[]) => void) | undefined;
   /** Controlled quick-search text; same controlled/uncontrolled semantics as `sortState`. */
   searchText?: string | undefined;
   /** Seeds the quick-search text ONCE at store creation; see `defaultSortState`, also for the function form. */
   defaultSearchText?: string | (() => string | null | undefined) | undefined;
-  /** Fires after the user (or `actions.setSearch`) changes the search text: uncontrolled, after the grid writes it; controlled, with the next text. See `searchText`. */
+  /** Fires after the user (or `actions.setSearchText`) changes the search text: uncontrolled, after the grid writes it; controlled, with the next text. See `searchText`. */
   onSearchTextChange?: ((next: string) => void) | undefined;
   /** Whether the quick search hides the rows without a match (`"filter"`, default) or only highlights the matches (`"highlight"`); a tree keeps the parents of a match, and under `filterMode="server"` or a pivot it only highlights. */
   searchMode?: SearchMode | undefined;

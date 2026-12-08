@@ -148,8 +148,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
     },
     [setSpec],
   );
-  const onSortChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
-  const onFilterChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
+  const onSortStateChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
+  const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
   const onGroupByChange = useCallback((groupBy: readonly string[]) => changeSpec({ groupBy }), [changeSpec]);
@@ -179,7 +179,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   }, [spec, controlled]);
   const pivot = shown.pivot ?? PIVOT_OFF;
   const [gridStores] = useState<GridStores>(() => new Set());
-  return { spec: shown, ready, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange, gridStores };
+  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange, gridStores };
 }
 
 /** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */

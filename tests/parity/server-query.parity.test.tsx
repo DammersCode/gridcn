@@ -71,7 +71,7 @@ describe("the query layer in mode PS (server pagination)", () => {
 describe("the query layer in mode SS (sortMode server)", () => {
   it("a sort reaches the database and the grid shows its order", async () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
-    act(() => grid.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => grid.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect(ids(grid)[0]).toBe("r94"));
     expect(ids(grid).slice(0, 3)).toEqual(["r94", "r93", "r92"]);
   });
@@ -80,7 +80,7 @@ describe("the query layer in mode SS (sortMode server)", () => {
 describe("the query layer in mode FS (filterMode server)", () => {
   it("a filter tree reaches the database and narrows the count", async () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
-    act(() => grid.state().actions.setFilters([{ filterId: "f", columnId: "n", operator: "gte", value: "90" }] as never));
+    act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gte", value: "90" }] as never));
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(5));
     expect(ids(grid)).toEqual(["r90", "r91", "r92", "r93", "r94"].sort());
   });
@@ -92,7 +92,7 @@ describe("the query layer with a root or join", () => {
   it.each(["pages", "scroll"] as const)("joins the top-level filters with or in the database, %s mode", async (mode) => {
     const fetchRows = fetchFromLayer();
     const grid = await mountLayer(fetchRows, mode);
-    act(() => grid.state().actions.setFilters([low, high] as never));
+    act(() => grid.state().actions.setFilterState([low, high] as never));
     await waitFor(() => expect(grid.state().totalRowCount ?? grid.server().pager?.totalRowCount).toBe(0));
     act(() => grid.state().actions.setFilterJoin("or"));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0]).toMatchObject({ spec: { filterJoin: "or" } }));
@@ -106,7 +106,7 @@ describe("the query layer with a negated group", () => {
   it.each(["pages", "scroll"] as const)("negates the group in the database, %s mode", async (mode) => {
     const fetchRows = fetchFromLayer();
     const grid = await mountLayer(fetchRows, mode);
-    act(() => grid.state().actions.setFilters([group] as never));
+    act(() => grid.state().actions.setFilterState([group] as never));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0]).toMatchObject({ spec: { filters: [{ not: true }] } }));
     await grid.ready();
     await waitFor(() => expect(grid.state().totalRowCount ?? grid.server().pager?.totalRowCount).toBe(91));
@@ -117,10 +117,10 @@ describe("the query layer with a negated group", () => {
 describe("the query layer in mode C (controlled state)", () => {
   it("quick search narrows the result, and a half-built filter row keeps the client meaning", async () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
-    act(() => grid.state().actions.setSearch("Name 7"));
+    act(() => grid.state().actions.setSearchText("Name 7"));
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(11));
-    act(() => grid.state().actions.setSearch(""));
-    act(() => grid.state().actions.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "" }] as never));
+    act(() => grid.state().actions.setSearchText(""));
+    act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "" }] as never));
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(0));
   });
 });
@@ -130,7 +130,7 @@ describe("the query layer in mode Z (scroll mode)", () => {
     const fetchRows = fetchFromLayer();
     const grid = await mountLayer(fetchRows, "scroll");
     expect(grid.state().totalRowCount).toBe(95);
-    act(() => grid.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => grid.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0]).toMatchObject({ spec: { sorts: [{ columnId: "n", direction: "desc" }] }, start: 0 }));
     await grid.ready();
     expect(ids(grid)[0]).toBe("r94");

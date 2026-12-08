@@ -32,9 +32,9 @@ function Harness({ handles, paged }: { handles: Handles; paged: boolean }) {
 
 const ACTIONS: { name: string; run: (api: DataGridApi<Row>, handles: Handles) => void }[] = [
   { name: "page change", run: (api) => api.actions.setPage(2) },
-  { name: "sort", run: (api) => api.actions.setSorts([{ columnId: "qty", direction: "desc" }]) },
-  { name: "filter", run: (api) => api.actions.setFilters([{ columnId: "city", operator: "equals", value: "Oslo" }]) },
-  { name: "search", run: (api) => api.actions.setSearch("Name 1") },
+  { name: "sort", run: (api) => api.actions.setSortState([{ columnId: "qty", direction: "desc" }]) },
+  { name: "filter", run: (api) => api.actions.setFilterState([{ columnId: "city", operator: "equals", value: "Oslo" }]) },
+  { name: "search", run: (api) => api.actions.setSearchText("Name 1") },
   { name: "column pin", run: (api) => api.actions.setColumnPin("city", "start") },
   { name: "column reorder", run: (api) => void api.actions.setColumnOrder("qty", "name", "before") },
   { name: "column hide", run: (api) => api.actions.setColumnHidden("city", true) },
@@ -170,7 +170,7 @@ describe("a client grid paints no mixed frame across a change beyond the core vi
     const api = createRef<DataGridApi<Row>>();
     await expectNoFlash(
       box(<DataGrid ref={api} columns={columns} data={many} getRowId={(row) => row.id} className="h-100 w-150" aria-label="Client" />),
-      () => api.current!.actions.setFilters([{ columnId: "city", operator: "equals", value: "Bern" }]),
+      () => api.current!.actions.setFilterState([{ columnId: "city", operator: "equals", value: "Bern" }]),
       async () => {
         const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
         grid.scrollTop = grid.scrollHeight;
@@ -191,11 +191,11 @@ describe("a client grid paints no mixed frame across a change beyond the core vi
     grid.scrollTop = grid.scrollHeight;
     grid.dispatchEvent(new Event("scroll"));
     await frames(3);
-    api.current!.actions.setFilters([{ columnId: "city", operator: "equals", value: "Bern" }]);
+    api.current!.actions.setFilterState([{ columnId: "city", operator: "equals", value: "Bern" }]);
     await frames(3);
     const before = sampleGrid();
     let ticks = 0;
-    const samples = await recordAcross(() => api.current!.actions.setFilters([]), () => ++ticks > 3);
+    const samples = await recordAcross(() => api.current!.actions.setFilterState([]), () => ++ticks > 3);
     const after = sampleGrid();
     expect(after.rows.split("\n")[0]).toContain("Name 0");
     expect(flashesIn(samples, before, after).slice(0, 3)).toEqual([]);

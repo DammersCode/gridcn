@@ -374,8 +374,8 @@ describe("useDataGridSelectedRows", () => {
 describe("select all matching and the result spec", () => {
   it("a filter or search change leaves allMatching and unchecks the rows", () => {
     for (const change of [
-      (s: DataGridStoreState) => s.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never),
-      (s: DataGridStoreState) => s.actions.setSearch("a"),
+      (s: DataGridStoreState) => s.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never),
+      (s: DataGridStoreState) => s.actions.setSearchText("a"),
     ]) {
       const m = mount();
       act(() => m.state().actions.selectAllMatching());
@@ -389,7 +389,7 @@ describe("select all matching and the result spec", () => {
     const onSelectionChange = vi.fn();
     const m = mount({ onSelectionChange });
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
     const last = onSelectionChange.mock.calls.at(-1)![0] as { rows?: unknown[] } | undefined;
     expect(m.state().allMatching).toBe(false);
     expect(JSON.stringify(last)).not.toContain("[0,1,2]");

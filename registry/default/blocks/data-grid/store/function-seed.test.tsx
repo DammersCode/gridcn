@@ -44,8 +44,8 @@ describe("function seeds for the default sort, filters, search, and layout", () 
     const props = { defaultSortState: readSort, defaultFilterState: readFilters, defaultSearchText: readSearch, defaultColumnLayout: readLayout };
     renderToString(mount(props).tree);
     expect(readSort).not.toHaveBeenCalled();
-    const onSortChange = vi.fn();
-    const grid = mount({ ...props, onSortChange });
+    const onSortStateChange = vi.fn();
+    const grid = mount({ ...props, onSortStateChange });
     const view = render(grid.tree);
     view.rerender(grid.tree);
     expect(readSort).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe("function seeds for the default sort, filters, search, and layout", () 
     expect(grid.state().filterState).toMatchObject([{ columnId: "name", operator: "contains", value: "o" }]);
     expect(grid.state().searchText).toBe("b");
     expect(grid.state().hiddenColumns).toEqual(["age"]);
-    expect(onSortChange).toHaveBeenCalledWith([{ columnId: "age", direction: "asc" }]);
+    expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "age", direction: "asc" }]);
   });
 
   it("keeps the first state when a seed throws or returns nothing usable, and reports the throw", () => {

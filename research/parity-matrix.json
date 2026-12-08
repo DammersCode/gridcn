@@ -55,6 +55,7 @@
       "options": [
         "sortState",
         "defaultSortState",
+        "onSortStateChange",
         "onSortChange",
         "sortMode",
         "sortLocale",
@@ -123,6 +124,7 @@
       "options": [
         "filterState",
         "defaultFilterState",
+        "onFilterStateChange",
         "onFilterChange",
         "filterMode",
         "filterJoin",

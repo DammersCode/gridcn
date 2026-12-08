@@ -56,7 +56,7 @@ describe("search hits after updateCells", () => {
   ] as const) {
     it(`${label}: the hits follow the new values at once, after a frame, and after reconcileView`, () => {
       const { s, matchedIds } = mount(fruit(), extra as Partial<InternalSyncProps>);
-      s().actions.setSearch("apple");
+      s().actions.setSearchText("apple");
       expect(matchedIds()).toEqual(["a", "a"]);
       expect(s().actions.updateCells(flip, { source: "stream", reorder }).applied).toBe(2);
       const afterWrite = matchedIds();
@@ -70,7 +70,7 @@ describe("search hits after updateCells", () => {
   it("rescans more than the row limit once at the next frame", () => {
     const rows: Row[] = Array.from({ length: 1200 }, (_, i) => ({ id: `r${i}`, name: i % 3 === 0 ? "ab" : "x", city: "Oslo", qty: i }));
     const { s } = mount(rows);
-    s().actions.setSearch("ab");
+    s().actions.setSearchText("ab");
     s().actions.updateCells(rows.slice(0, 1001).map((row) => ({ rowId: row.id, columnId: "name", value: row.name === "ab" ? "x" : "ab" })), { source: "stream", reorder: "never" });
     expect(frames).toHaveLength(1);
     flushFrames();
@@ -80,7 +80,7 @@ describe("search hits after updateCells", () => {
 
   it("keeps the identity of the hits when a write changes none", () => {
     const { s } = mount(fruit());
-    s().actions.setSearch("apple");
+    s().actions.setSearchText("apple");
     const before = s().searchMatches;
     s().actions.updateCells([{ rowId: "c", columnId: "city", value: "Rome" }], { source: "stream", reorder: "never" });
     expect(s().searchMatches).toBe(before);
@@ -89,7 +89,7 @@ describe("search hits after updateCells", () => {
   it("rescans a capped result once at the next frame, and finds a hit past the cap once an earlier hit goes away", () => {
     const rows: Row[] = Array.from({ length: 1001 }, (_, i) => ({ id: `r${i}`, name: "x", city: "z", qty: i }));
     const { s } = mount(rows);
-    s().actions.setSearch("z");
+    s().actions.setSearchText("z");
     expect({ capped: s().searchMatchesCapped, last: s().searchMatches.at(-1)?.rowId }).toEqual({ capped: true, last: "r999" });
     s().actions.updateCells([{ rowId: "r0", columnId: "city", value: "y" }], { source: "stream", reorder: "never" });
     s().actions.updateCells([{ rowId: "r1", columnId: "name", value: "y" }], { source: "stream", reorder: "never" });
@@ -138,7 +138,7 @@ describe("search hits after a write equal a full scan", () => {
           qty: Math.floor(random() * 30),
         }));
         const { s } = mount(rows, extra(n));
-        s().actions.setSearch(label === "capped" ? "b" : pick(["ab", "b", "ca", "1"]), { matchCase: random() < 0.3 });
+        s().actions.setSearchText(label === "capped" ? "b" : pick(["ab", "b", "ca", "1"]), { matchCase: random() < 0.3 });
         for (let step = 0; step < 25; step++) {
           const rowId = `r${Math.floor(random() * n)}`;
           const columnId = pick(["name", "city", "qty"] as const);

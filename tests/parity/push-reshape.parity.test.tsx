@@ -8,7 +8,7 @@ const FILTER: FilterNode[] = [{ filterId: "f", columnId: "n", operator: "gte", v
 /** A push into the column the server spec reads: the row keeps its place and carries a stale mark. */
 function suite(mode: ModeId) {
   const mount = () => mountMode(mode, { props: { sortMode: "server", filterMode: "server" } });
-  const useSpec = (grid: Awaited<ReturnType<typeof mount>>) => (mode === "FS" ? grid.setFilters(FILTER) : grid.setSorts(SORT));
+  const useSpec = (grid: Awaited<ReturnType<typeof mount>>) => (mode === "FS" ? grid.setFilterState(FILTER) : grid.setSortState(SORT));
 
   it("marks a pushed row stale and keeps the view order", async () => {
     const grid = await mount();
@@ -82,7 +82,7 @@ describe("pushes in mode API (onSave write-through)", () => {
 describe("a consumer that delivers a new row object in mode C (controlled state)", () => {
   it("unmarks the stale row", async () => {
     const grid = await mountMode("C", { props: { sortMode: "server" } });
-    grid.setSorts(SORT);
+    grid.setSortState(SORT);
     grid.act(() => void grid.state().actions.updateCells([{ rowId: "r2", columnId: "n", value: 99 }], { source: "stream" }));
     expect([...grid.state().staleRowIds]).toEqual(["r2"]);
     grid.replaceData(grid.held().map((row) => ({ ...row })));

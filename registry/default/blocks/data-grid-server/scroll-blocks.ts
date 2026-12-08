@@ -114,7 +114,7 @@ export type { UseDataGridServerRowsScrollProviderProps, UseDataGridServerRowsScr
 
 /** Scroll mode of `useDataGridServerRows`: random access over a counted result, or a sequential chain of blocks. */
 export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor>, TData>, specState: ServerSpecState): UseDataGridServerRowsScrollResult<TData> {
-  const { spec, ready: specReady, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange } = specState;
+  const { spec, ready: specReady, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange } = specState;
   const { getEngine, guard, rows, count, loadedCount, skeletons, loading, error, held } = useScrollState(options, specState);
   const { plugins: guardPlugins, setSettleListener, setReshapeListener } = guard;
   const warn = useCallback((kind: string, message: string) => warnOnce(getEngine().env, kind, message), [getEngine]);
@@ -165,9 +165,9 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       sortMode: "server",
       filterMode: "server",
       sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onSortChange,
+      onSortStateChange,
       filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onFilterChange, onFilterJoinChange, filterJoin: spec.filterJoin ?? "and",
+      onFilterStateChange, onFilterJoinChange, filterJoin: spec.filterJoin ?? "and",
       searchText: spec.searchText,
       onSearchTextChange,
       totalRowCount: held ? held.count : count,
@@ -176,7 +176,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
       plugins,
       ...(held ? { serverHeld: true as const } : null),
     }),
-    [held, rows, count, spec, getRowId, onDataChange, onSave, onRenderedRowsChange, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins],
+    [held, rows, count, spec, getRowId, onDataChange, onSave, onRenderedRowsChange, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);

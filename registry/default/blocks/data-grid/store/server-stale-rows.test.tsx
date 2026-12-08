@@ -282,10 +282,10 @@ describe("stale row prune", () => {
 
   it("clears the marks when the grid sorts itself in uncontrolled state", () => {
     const grid = renderGrid({ data: seed(), sortMode: "server" });
-    act(() => grid.result.current.actions.setSorts(sortByName));
+    act(() => grid.result.current.actions.setSortState(sortByName));
     grid.push([{ rowId: "a", columnId: "name", value: "Aaron" }]);
     expect(grid.stale()).toEqual(["a"]);
-    act(() => grid.result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => grid.result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(grid.stale()).toEqual([]);
   });
 });

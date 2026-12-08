@@ -68,11 +68,11 @@ describe("expandToDepth in a tree", () => {
 
   it("keeps the parents that a filter holds open and counts the parents the filter hides", () => {
     const { actions, ids } = make();
-    actions.setFilters([{ columnId: "name", operator: "equals", value: "Axe" }]);
+    actions.setFilterState([{ columnId: "name", operator: "equals", value: "Axe" }]);
     actions.expandToDepth(0);
     expect(ids()).toEqual(["a", "a1", "a1x"]);
     actions.expandToDepth(1);
-    actions.setFilters([]);
+    actions.setFilterState([]);
     expect(ids()).toEqual(["a", "a1", "a2", "b", "b1", "c"]);
   });
 

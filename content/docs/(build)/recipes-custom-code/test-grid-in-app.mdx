@@ -70,7 +70,7 @@ it("renders the orders", () => {
   expect(api.current?.getViewRowIds()).toEqual(["1", "2", "3"]);
 
   act(() => {
-    api.current?.actions.setSorts([
+    api.current?.actions.setSortState([
       { columnId: "customer", direction: "desc" },
     ]);
   });

@@ -589,6 +589,8 @@ function propsZ() {
 
 // Callbacks that no events-state page has an anchor for, mapped to the page that explains them.
 const EVENT_PAGES = {
+  onSortStateChange: "/docs/events-state/sort-filter-events#onsortchange",
+  onFilterStateChange: "/docs/events-state/sort-filter-events#onfilterchange",
   onGateAborted: "/docs/editing-cells/cancel-async-gates#gate-timeout",
   onRowActionSkipped: "/docs/rows-live-data/handle-row-action-results#action-results",
   onPageChange: "/docs/rows-pages-menus/client-pagination#client-mode",
@@ -606,7 +608,7 @@ function eventsZ() {
   const rows = [];
   for (const src of PROP_SOURCES.slice(0, 2)) {
     for (const name of srcMembers(src)) {
-      if (!isCallback(name) || isInternal(srcJsdoc(src, name))) continue;
+      if (!isCallback(name) || isInternal(srcJsdoc(src, name)) || isDeprecated(srcJsdoc(src, name))) continue;
       const { entry, target: tableTarget } = propRow(src, name, index);
       const eventPage = [...pages.keys()].find((u) => u.startsWith("/docs/events-state/") && pages.get(u).anchors.has(name.toLowerCase()));
       const target = EVENT_PAGES[name] ?? (eventPage ? `${eventPage}#${name.toLowerCase()}` : tableTarget);
@@ -665,9 +667,9 @@ const ACTION_PURPOSE = {
   setColumnHidden: "Shows or hides a column.",
   setColumnLayout: "Applies a partial `ColumnLayout` as one commit. Omitted parts keep their value.",
   toggleSort: "Steps the sort of a column to the next direction or to no sort, as a header click does. `{ additive: true }` keeps the other sorts.",
-  setSorts: "Replaces the active sorts.",
-  setFilters: "Replaces the filter tree.",
-  setSearch: "Sets the quick-search text. With `options`, it also sets the search options.",
+  setSortState: "Replaces the active sorts.",
+  setFilterState: "Replaces the filter tree.",
+  setSearchText: "Sets the quick-search text. With `options`, it also sets the search options.",
   startEditing: "Opens an editor at a `CellRef`, with optional first text.",
   commitCellEdit: "Validates and commits the open edit. A refused value keeps the editor open. A commit moves the active cell by `movement`.",
   commitCellValue: "Validates and writes a value at a `CellRef` without an edit session, as a checkbox does.",
@@ -702,6 +704,7 @@ function actionDocs() {
 }
 
 const isInternal = (doc) => /@internal\b/.test(doc);
+const isDeprecated = (doc) => /@deprecated\b/.test(doc);
 
 const ACTION_REFERENCE = "/docs/types-hooks/store-hooks#handle";
 
@@ -709,7 +712,7 @@ function actionsZ() {
   const docs = actionDocs();
   const rows = [];
   for (const [name, doc] of [...docs].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (isInternal(doc)) continue;
+    if (isInternal(doc) || isDeprecated(doc)) continue;
     const target = ACTION_PAGES[name];
     if (!target) {
       problems.push(`actions: no page for DataGridActions.${name} in ACTION_PAGES`);

@@ -86,25 +86,25 @@ describe("checkSubtree on a client tree", () => {
     grid.actions.setRowChecked("a", true);
     grid.actions.setRowChecked("a2", false);
     expect(grid.state().treeChecks?.mixed.toArray()).toEqual([0]);
-    grid.actions.setFilters(hide("Avocado"));
+    grid.actions.setFilterState(hide("Avocado"));
     expect(grid.channel()).toEqual(["a", "a1", "a1x"]);
     expect(grid.state().treeChecks?.mixed.length).toBe(0);
   });
 
   it("checking a parent under a client filter leaves its filter-hidden children unchecked after the filter clears", () => {
     const grid = make({ defaultExpanded: EXPANDED });
-    grid.actions.setFilters(hide("Avocado"));
+    grid.actions.setFilterState(hide("Avocado"));
     grid.actions.setRowChecked("a", true);
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual(["a1", "a1x"]);
     expect(grid.view().filter((_, row) => grid.state().treeChecks?.mixed.hasIndex(row))).toEqual(["a"]);
   });
 
   it("a filter change after a check widens nothing: a child hidden at check time stays unchecked, and a child hidden later is remembered under across-filters", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
-    grid.actions.setFilters(hide("Avocado"));
+    grid.actions.setFilterState(hide("Avocado"));
     grid.actions.setRowChecked("a", true);
-    grid.actions.setFilters(hide("Axe"));
+    grid.actions.setFilterState(hide("Axe"));
     expect(grid.state().treeChecks?.remembered).toEqual(["a1x"]);
     expect(grid.selected()).toEqual(["a1", "a1x"]);
   });
@@ -112,15 +112,15 @@ describe("checkSubtree on a client tree", () => {
   it("with sortMode=server and across-filters, a filter that hides a child of a checked parent gives the child an unchecked decision, so the parent shows mixed after the filter clears", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters", sortMode: "server" });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState(hide("Banana"));
+    grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual([]);
     expect(grid.view().filter((_, row) => grid.state().treeChecks?.mixed.hasIndex(row))).toEqual(["b"]);
   });
 
   it("under a client search the header box checks only the shown rows, and the shown parents stay held open", () => {
     const grid = make({ defaultExpanded: EXPANDED });
-    grid.actions.setSearch("Banana");
+    grid.actions.setSearchText("Banana");
     expect(grid.view()).toEqual(["b", "b1"]);
     expect(treeParentsHeldOpen(grid.state())).toBe(true);
     grid.actions.setAllRowsChecked(true);
@@ -133,7 +133,7 @@ describe("checkSubtree on a client tree", () => {
     expect(grid.state().treeChecks?.all).toBe(true);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
     expect(allRowsSelectedState(grid.state())).toBe("checked");
-    grid.actions.setFilters(hide("Cherry"));
+    grid.actions.setFilterState(hide("Cherry"));
     expect(grid.state().treeChecks?.remembered).toEqual(["c"]);
   });
 
@@ -279,10 +279,10 @@ describe("checkSubtree row actions", () => {
     const onBeforeDeleteRows = vi.fn(() => true);
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters", onBeforeDeleteRows });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     dispatch(grid, "deleteRows");
     expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["b"], hiddenCount: 1 }));
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual(["b1"]);
   });
 
@@ -309,18 +309,18 @@ describe("checkSubtree row actions", () => {
   it("deleteRows of an unchecked row keeps a remembered child that inherited its check from a checked parent, and drops the shown checks", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     grid.actions.deleteRows(["c"]);
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual(["b1"]);
   });
 
   it("a filter-hidden unchecked child of a deleted checked parent becomes a root (guard)", () => {
     const grid = make({ defaultExpanded: EXPANDED });
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     grid.actions.setRowChecked("b", true);
     dispatch(grid, "deleteRows");
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState([]);
     expect(grid.view()).toContain("b1");
     expect(grid.view()).not.toContain("b");
   });
@@ -328,10 +328,10 @@ describe("checkSubtree row actions", () => {
   it("a paste over a checked tree keeps a remembered child that inherited its check from a checked parent, and drops the shown checks", async () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     await grid.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Alpine" }], { source: "paste" } as never);
     expect(grid.state().treeChecks?.checked).toEqual([]);
-    grid.actions.setFilters([]);
+    grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual(["b1"]);
   });
 
@@ -411,7 +411,7 @@ describe("checkSubtree spec changes", () => {
   it("a filter change freezes a checked parent, and a child that arrives with the next data shows unchecked", () => {
     const grid = make({ filterMode: "server", defaultExpanded: EXPANDED, createRow } as never);
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Zzz"));
+    grid.actions.setFilterState(hide("Zzz"));
     expect(grid.state().treeChecks?.decisions.get("b")).toBe(2);
     grid.actions.insertRow(grid.view().indexOf("b1"), "below");
     expect(grid.view()).toContain("b2");
@@ -421,7 +421,7 @@ describe("checkSubtree spec changes", () => {
   it("a sort change keeps the parent cascading", () => {
     const grid = make({ filterMode: "server", defaultExpanded: EXPANDED, createRow } as never);
     grid.actions.setRowChecked("b", true);
-    grid.actions.setSorts([{ columnId: "name", direction: "desc" }]);
+    grid.actions.setSortState([{ columnId: "name", direction: "desc" }]);
     grid.actions.insertRow(grid.view().indexOf("b1"), "below");
     expect(grid.selected()).toContain("b2");
   });
@@ -514,8 +514,8 @@ describe("checkSubtree derived channel sweep", () => {
     ["setSelection(value)", (g) => g.actions.setSelection({ rowIds: ["a1"], columnIds: [] } as never)],
     ["Ctrl+A", (g) => g.actions.selectAll()],
     ["a row delete", (g) => g.actions.deleteRows(["c"])],
-    ["a filter change", (g) => g.actions.setFilters(hide("Beta"))],
-    ["a sort change", (g) => g.actions.setSorts([{ columnId: "name", direction: "desc" }])],
+    ["a filter change", (g) => g.actions.setFilterState(hide("Beta"))],
+    ["a sort change", (g) => g.actions.setSortState([{ columnId: "name", direction: "desc" }])],
     ["a collapse", (g) => g.actions.toggleGroup("a")],
     ["a page change", (g) => g.actions.setPage(2)],
   ];
@@ -544,7 +544,7 @@ describe("checkSubtree lifetime changes", () => {
   it("a lifetime change that remembers no hidden rows drops the remembered checks at once", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     expect(grid.state().treeChecks?.remembered).toEqual(["b1"]);
     getInternalActions(grid.store)._syncConfig({ ...grid.init, checkedRowsLifetime: "until-cleared" });
     expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
@@ -562,7 +562,7 @@ describe("checkSubtree development warnings", () => {
     expect(warned(warn, "checkSubtree needs a tree view")).toBe(1);
     expect(grid.state().treeChecks).toBeNull();
     const windowed = make({ totalRowCount: 7 });
-    windowed.actions.setFilters(hide("Beta"));
+    windowed.actions.setFilterState(hide("Beta"));
     expect(warned(warn, "checkSubtree needs a tree view: with totalRowCount")).toBe(1);
   });
 
@@ -610,10 +610,10 @@ describe("checkSubtree cap", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const grid = make({ defaultData: rows, filterMode: "server" });
     grid.actions.setAllRowsChecked(true);
-    grid.actions.setFilters(hide("Zzz"));
+    grid.actions.setFilterState(hide("Zzz"));
     expect(grid.state().treeChecks).toBeNull();
     grid.actions.setAllRowsChecked(true);
-    grid.actions.setFilters(hide("Yyy"));
+    grid.actions.setFilterState(hide("Yyy"));
     expect(grid.state().treeChecks).toBeNull();
     expect(warn.mock.calls.filter(([message]) => String(message).includes("every check is cleared"))).toHaveLength(1);
     expect(warn.mock.calls.filter(([message]) => String(message).includes("so the grid ignores it"))).toHaveLength(1);
@@ -659,7 +659,7 @@ describe("checkSubtree controlled syncs", () => {
   it("a sync to sortMode=server drops the remembered tree checks at once", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
     grid.actions.setRowChecked("b", true);
-    grid.actions.setFilters(hide("Banana"));
+    grid.actions.setFilterState(hide("Banana"));
     expect(grid.state().treeChecks?.remembered).toEqual(["b1"]);
     getInternalActions(grid.store)._syncProps({ ...grid.init, sortMode: "server" });
     expect(grid.state().treeChecks?.remembered ?? []).toEqual([]);
@@ -686,7 +686,7 @@ describe("checkSubtree details.getRowIds", () => {
 describe("duplicateRows by id on a plain grid", () => {
   it("duplicateRows(ids) copies a filter-hidden row and moves no view row", () => {
     const grid = make({ checkSubtree: false, getParentId: undefined, tree: undefined, duplicateRow: (row: Row) => ({ ...row, id: `${row.id}-copy` }) } as never);
-    grid.actions.setFilters(hide("Beta"));
+    grid.actions.setFilterState(hide("Beta"));
     grid.actions.setActiveCellAt({ row: 0, col: 0 });
     grid.actions.duplicateRows(["b"]);
     expect((grid.state().data as Row[]).map((row) => row.id)).toContain("b-copy");
@@ -833,11 +833,11 @@ describe("checks on a tree without checkSubtree", () => {
     grid.actions.setAllRowsChecked(false);
     expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
-    grid.actions.setFilters(hide("Zzz"));
+    grid.actions.setFilterState(hide("Zzz"));
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     const frozen = flat({ defaultData: rows, filterMode: "server" });
     frozen.actions.setAllRowsChecked(true);
-    frozen.actions.setFilters(hide("Zzz"));
+    frozen.actions.setFilterState(hide("Zzz"));
     expect(readSelectedRows(frozen.state()).count).toBe(max + 3);
     expect(warn.mock.calls.filter(([message]) => /check decisions/.test(String(message)))).toHaveLength(0);
   });

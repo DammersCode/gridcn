@@ -99,9 +99,9 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
       }
       const { actions: grid } = api;
       grid.cancelEditing();
-      grid.setSorts([]);
-      grid.setFilters([]);
-      grid.setSearch("");
+      grid.setSortState([]);
+      grid.setFilterState([]);
+      grid.setSearchText("");
       grid.clearSelection();
       if (stage.kind === "grouped" || stage.kind === "pivot") {
         grid.setPivot(undefined);
@@ -123,10 +123,10 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
     rowCount: () => stage.api()?.store.getState().viewIndex.length ?? 0,
     rowHeight: () => DENSITY_PX[stage.density()],
     gridWork: () => work,
-    sort: (sorts) => actions().setSorts([...sorts]),
-    multiSort: (sorts) => actions().setSorts([...sorts]),
-    filter: (filters) => actions().setFilters(filters.map((filter) => ({ ...filter }))),
-    search: (text) => actions().setSearch(text),
+    sort: (sorts) => actions().setSortState([...sorts]),
+    multiSort: (sorts) => actions().setSortState([...sorts]),
+    filter: (filters) => actions().setFilterState(filters.map((filter) => ({ ...filter }))),
+    search: (text) => actions().setSearchText(text),
     setDensity: stage.setDensity,
     editCells: (cells) => void actions().updateCells(cells.map((cell) => ({ ...cell })), { source: "edit" }),
     bulkEdit: (cells) => void actions().updateCells(cells.map((cell) => ({ ...cell })), { source: "edit" }),

@@ -1,7 +1,9 @@
+import type { createWarnOnce } from "../is-dev";
 import type { createCheckActions } from "./check-actions";
 import type { DataWriteActions } from "./data-write";
 import type { createGroupActions } from "./group-actions";
 import type { createSearchActions } from "./search-actions";
+import { warnRenamed } from "./renamed-names";
 import type { createStreamQueue } from "./stream-queue";
 import type { DataGridActions, DataGridInternalActions } from "./types";
 
@@ -80,7 +82,13 @@ export function lazyGroupActions(groups: () => ReturnType<typeof createGroupActi
   };
 }
 
-/** The search action that builds its factory on the first call. */
-export function lazySearchActions(searches: () => ReturnType<typeof createSearchActions>): ReturnType<typeof createSearchActions> {
-  return { setSearch: (...args) => searches().setSearch(...args) };
+/** The search actions that build their factory on the first call. */
+export function lazySearchActions(searches: () => ReturnType<typeof createSearchActions>, warnOnce: ReturnType<typeof createWarnOnce>): Pick<DataGridActions, "setSearchText" | "setSearch"> {
+  return {
+    setSearchText: (...args) => searches().setSearchText(...args),
+    setSearch(...args) {
+      warnRenamed(warnOnce, "setSearch", "setSearchText");
+      searches().setSearchText(...args);
+    },
+  };
 }

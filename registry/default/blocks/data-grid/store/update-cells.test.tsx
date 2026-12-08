@@ -489,13 +489,13 @@ describe("updateCells — sort/filter reconciliation", () => {
   });
 
   it("a sort change reconciles the stale view naturally", () => {
-    // uncontrolled sort, so setSorts writes the store itself (a controlled sortState waits for the prop).
+    // uncontrolled sort, so setSortState writes the store itself (a controlled sortState waits for the prop).
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     expect(result.current.viewStale).toBe(true);
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(result.current.viewIndex).toEqual([0, 1, 2]);
     expect(result.current.viewStale).toBe(false);
   });
@@ -540,7 +540,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("reconcileView replays every deferred batch, not just the last one", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     act(() => result.current.actions.updateCells([{ rowId: "c", columnId: "name", value: "Zeta" }], { source: "stream" }));
@@ -552,7 +552,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("an immediate batch after a deferred one lands both rows correctly", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     act(() =>
       result.current.actions.updateCells([{ rowId: "c", columnId: "name", value: "Zeta" }], { source: "stream", reorder: "immediate" }),
@@ -565,7 +565,7 @@ describe("updateCells — incremental view maintenance", () => {
       defaultData: rows(),
       createRow: (index: number) => ({ id: `new-${index}`, name: "Aaa", price: 0 }),
     });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Yankee" }], { source: "stream" }));
     act(() => result.current.actions.insertRow(0, "above"));
     act(() => result.current.actions.reconcileView());
@@ -576,7 +576,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("stays correct after a user edit between two streaming ticks", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Yankee" }], { source: "stream" }));
     // commitCellValue writes a value outside updateCells, so the pending set can no longer be trusted.
     act(() => result.current.actions.commitCellValueAt({ col: 0, row: 0 }, "Xray"));
@@ -587,7 +587,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("a later immediate batch still places rows a wrong `never` assertion moved", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     // The caller asserts nothing view-relevant changed, but `name` IS the sort column.
     act(() =>
       result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream", reorder: "never" }),
@@ -605,7 +605,7 @@ describe("updateCells — incremental view maintenance", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { result } = renderHarness({ defaultData: rows() });
-      act(() => result.current.actions.setSorts(sortByName));
+      act(() => result.current.actions.setSortState(sortByName));
       for (const value of ["Aaron", "Mike", "Zeta", "Bravo"]) {
         act(() =>
           result.current.actions.updateCells([{ rowId: "a", columnId: "name", value }], { source: "stream", reorder: "immediate" }),
@@ -626,8 +626,8 @@ describe("updateCells — incremental view maintenance", () => {
     const randomSpy = vi.spyOn(Math, "random");
     try {
       const { result } = renderHarness({ defaultData: rows() });
-      act(() => result.current.actions.setSorts(sortByName));
-      buildSpy.mockClear(); // drop the setSorts rebuild — only the patch ticks below are under test
+      act(() => result.current.actions.setSortState(sortByName));
+      buildSpy.mockClear(); // drop the setSortState rebuild — only the patch ticks below are under test
 
       // below the rate: this tick samples, so the reference rebuild runs once more.
       randomSpy.mockReturnValueOnce(INCREMENTAL_VIEW_ASSERT_RATE - 0.01);
@@ -651,7 +651,7 @@ describe("updateCells — incremental view maintenance", () => {
       price: i,
     }));
     const { result } = renderHarness({ defaultData: many });
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "desc" }]));
     const patches: CellPatch[] = many.map((r, i) => ({ rowId: r.id, columnId: "price", value: many.length - i }));
     act(() => result.current.actions.updateCells(patches, { source: "stream", reorder: "immediate" }));
     // every price inverted, so desc-by-price is now ascending data order
@@ -1228,7 +1228,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("applyCellUpdates recomputes searchMatches for the value it just wrote", () => {
     const { result } = renderHarness({ searchMode: "highlight" });
-    act(() => result.current.actions.setSearch("Zulu"));
+    act(() => result.current.actions.setSearchText("Zulu"));
     expect(result.current.searchMatches).toHaveLength(0);
 
     act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
@@ -1239,7 +1239,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("applyCellUpdates drops a searchMatch whose cell no longer matches", () => {
     const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Charlie"));
+    act(() => result.current.actions.setSearchText("Charlie"));
     expect(result.current.searchMatches).toHaveLength(1);
 
     act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
@@ -1249,7 +1249,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("deleteSelection drops the searchMatch on the cleared cell", () => {
     const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Charlie"));
+    act(() => result.current.actions.setSearchText("Charlie"));
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
     act(() => result.current.actions.deleteSelection());
     expect(result.current.searchMatches).toHaveLength(0);
@@ -1257,14 +1257,14 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("commitCellValue recomputes searchMatches", () => {
     const { result } = renderHarness({ searchMode: "highlight" });
-    act(() => result.current.actions.setSearch("Zulu"));
+    act(() => result.current.actions.setSearchText("Zulu"));
     act(() => result.current.actions.commitCellValueAt({ col: 0, row: 0 }, "Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
   it("commitCellEdit recomputes searchMatches", () => {
     const { result } = renderHarness({ searchMode: "highlight" });
-    act(() => result.current.actions.setSearch("Zulu"));
+    act(() => result.current.actions.setSearchText("Zulu"));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions.commitCellEdit("Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);

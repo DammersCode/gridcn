@@ -74,7 +74,7 @@ describe("server tree view", () => {
 
   it("searches only the rows in the view", () => {
     const { state } = make();
-    state().actions.setSearch("c");
+    state().actions.setSearchText("c");
     expect(state().searchMatches).toEqual([{ row: 2, columnId: "id", rowId: "c" }]);
   });
 

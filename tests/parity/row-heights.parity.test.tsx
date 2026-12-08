@@ -34,10 +34,10 @@ describe.each(ALL_MODES)("row heights in mode %s", (mode) => {
 
   it("keeps each height with its row through a sort and a filter", async () => {
     const grid = await mount();
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     await grid.settle();
     expectHeightsFollowView(grid);
-    grid.setFilters([{ columnId: "n", operator: "gt", value: "1" }]);
+    grid.setFilterState([{ columnId: "n", operator: "gt", value: "1" }]);
     await grid.settle();
     expectHeightsFollowView(grid);
   });

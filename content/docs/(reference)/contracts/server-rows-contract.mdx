@@ -69,7 +69,7 @@ The [Server rows example](/docs/server-data-examples/server-rows-example) shows 
 ## The contract
 
 1. Read the spec from the grid. Use the store hooks (`useDataGridSortState`,
-   `useDataGridFilterState`) or the controlled pairs (`sortState` and `onSortChange`).
+   `useDataGridFilterState`) or the controlled pairs (`sortState` and `onSortStateChange`).
 2. Send the spec to your API. Make one request for each view state.
 3. Pass the answer as `data`. Pass the count to the pager as `totalRowCount`, and pass the same count to the provider as `totalRowCount` (`null` when the server sends none). A `totalRowCount` makes `sortMode` and `filterMode` default to `"server"`, so a spec restored at mount never sorts or filters the window on the client. Set `sortMode="client"` or `filterMode="client"` to override one. A grid without `totalRowCount` keeps the `"client"` default, so set both props to `"server"` there.
 
@@ -77,7 +77,7 @@ A header click sorts.
 
 ### Sort
 
-The grid shows the sort indicator and `aria-sort`, and it calls `onSortChange`. It never reorders
+The grid shows the sort indicator and `aria-sort`, and it calls `onSortStateChange`. It never reorders
 `data`. The order of your answer is the displayed order. When the spec changes, refetch:
 
 ```tsx
@@ -111,8 +111,8 @@ export function OrdersGrid({ first }: { first: Order[] }) {
       getRowId={(row) => row.id}
       sortMode="server"
       filterMode="server"
-      onSortChange={setSorts}
-      onFilterChange={setFilters}
+      onSortStateChange={setSorts}
+      onFilterStateChange={setFilters}
     >
       <DataGridRoot className="h-96">
         <DataGridHeader />

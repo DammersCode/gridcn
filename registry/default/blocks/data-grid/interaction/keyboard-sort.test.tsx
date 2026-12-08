@@ -44,10 +44,10 @@ it("leaves a sortable: false column unsorted", () => {
   expect(store.getState().sortState).toEqual([]);
 });
 
-it("asks the server through onSortChange under sortMode server", () => {
-  const onSortChange = vi.fn();
-  pressColumnKey(0, { sortMode: "server", onSortChange });
-  expect(onSortChange.mock.calls.at(-1)?.[0]).toEqual([{ columnId: "name", direction: "asc" }]);
+it("asks the server through onSortStateChange under sortMode server", () => {
+  const onSortStateChange = vi.fn();
+  pressColumnKey(0, { sortMode: "server", onSortStateChange });
+  expect(onSortStateChange.mock.calls.at(-1)?.[0]).toEqual([{ columnId: "name", direction: "asc" }]);
 });
 
 it("opens the header menu and keeps the sort when the grid has one", () => {

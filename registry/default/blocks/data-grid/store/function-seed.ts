@@ -42,7 +42,7 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   warnIgnoredSeeds(init);
   const { actions } = store.getState();
   const sorts = init.sortState === undefined ? readSeed("defaultSortState", init.defaultSortState) : undefined;
-  if (isList(sorts)) actions.setSorts(sorts);
+  if (isList(sorts)) actions.setSortState(sorts);
   const groupBy = init.groupBy === undefined ? readSeed("defaultGroupBy", init.defaultGroupBy) : undefined;
   if (isList(groupBy)) actions.setGroupBy(groupBy);
   const pivot = init.pivot === undefined ? readSeed("defaultPivot", init.defaultPivot) : undefined;
@@ -52,11 +52,11 @@ export function applyFunctionSeeds(store: StoreApi<DataGridStoreState>, init: In
   const detailExpanded = init.detailExpanded === undefined ? readSeed("defaultDetailExpanded", init.defaultDetailExpanded) : undefined;
   if (detailExpanded !== null && typeof detailExpanded === "object") actions.setDetailExpanded(detailExpanded);
   const filters = init.filterState === undefined ? readSeed("defaultFilterState", init.defaultFilterState) : undefined;
-  if (isList(filters)) actions.setFilters(filters);
+  if (isList(filters)) actions.setFilterState(filters);
   const filterJoin = init.filterJoin === undefined ? readSeed("defaultFilterJoin", init.defaultFilterJoin) : undefined;
   if (filterJoin === "or" || filterJoin === "and") actions.setFilterJoin(filterJoin);
   const search = init.searchText === undefined ? readSeed("defaultSearchText", init.defaultSearchText) : undefined;
-  if (typeof search === "string") actions.setSearch(search);
+  if (typeof search === "string") actions.setSearchText(search);
   const layout = init.columnLayout === undefined ? readSeed("defaultColumnLayout", init.defaultColumnLayout) : undefined;
   if (layout !== null && typeof layout === "object") actions.setColumnLayout(layout);
   const pageSize = init.pageSize === undefined ? readSeed("defaultPageSize", init.defaultPageSize) : undefined;

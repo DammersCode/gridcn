@@ -206,7 +206,7 @@ function SetValueInput(props: { column: AnyColumnDef; selected: readonly string[
  * Filter-row value input: renders the widget the filtered column's cell type declares in
  * `filter.valueInput` (a number, date, true/false, choices, or text input, or the type's own
  * component), with a type-name default, and debounces text/number/date keystrokes so typing never
- * triggers a `setFilters` view-index rebuild per character. `isBetween` renders two of the
+ * triggers a `setFilterState` view-index rebuild per character. `isBetween` renders two of the
  * column's typed input side by side instead of one.
  */
 export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): ReactNode {

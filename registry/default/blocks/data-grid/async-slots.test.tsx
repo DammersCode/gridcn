@@ -67,12 +67,12 @@ type Case = { slot: string; want: Want; run: (isAsync: boolean) => Promise<unkno
 const columnCases: Case[] = [
   { slot: "validate", want: "warn", run: async (a) => { const g = grid({ columns: withName({ validate: as(a, () => null) }) }); commitA(g); await settle(); return g.names(); } },
   { slot: "readOnly", want: "warn", run: async (a) => { const g = grid({ columns: withName({ readOnly: as(a, () => false) }) }); commitA(g); await settle(); return g.names(); } },
-  { slot: "accessorFn", want: "warn", run: (a) => { const g = grid({ columns: withName({ accessorKey: undefined, accessorFn: as(a, (row: Row) => row.name) }) }); g.actions().setSearch("Alpha"); return g.s().searchMatches.length; } },
-  { slot: "sortCompare", want: "warn", run: (a) => { const g = grid({ columns: withName({ sortCompare: as(a, (x: Row, y: Row) => y.name.localeCompare(x.name)) }) }); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "accessorFn", want: "warn", run: (a) => { const g = grid({ columns: withName({ accessorKey: undefined, accessorFn: as(a, (row: Row) => row.name) }) }); g.actions().setSearchText("Alpha"); return g.s().searchMatches.length; } },
+  { slot: "sortCompare", want: "warn", run: (a) => { const g = grid({ columns: withName({ sortCompare: as(a, (x: Row, y: Row) => y.name.localeCompare(x.name)) }) }); g.actions().setSortState([{ columnId: "name", direction: "asc" }]); return g.order(); } },
   { slot: "aggregate", want: "warn", run: (a) => { const g = grid({ columns: [name, { ...columns[1]!, aggregate: as(a, (values: readonly unknown[]) => values.length) }, columns[2]!] }); g.actions().setGroupBy(["g"]); return g.s().groupLayout!.rows.map((row) => (isThenable(row.aggregates["n"]) ? "<promise>" : row.aggregates["n"])); } },
   { slot: "setValue", want: "throw", run: async (a) => { const g = grid({ columns: withName({ setValue: as(a, (row: Row, value: unknown) => ({ ...row, name: value })) }) }); commitA(g); await settle(); return g.names(); } },
   { slot: "getRowId", want: "warn", run: async (a) => { const g = grid({ getRowId: as(a, (row: Row) => row.id) }); commitA(g); await settle(); return g.names(); } },
-  { slot: "column filter.match", want: "warn", run: (a) => { const g = grid({ columns: withName({ filter: { match: as(a, (value: unknown) => String(value).startsWith("A")) } }) }); g.actions().setFilters([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
+  { slot: "column filter.match", want: "warn", run: (a) => { const g = grid({ columns: withName({ filter: { match: as(a, (value: unknown) => String(value).startsWith("A")) } }) }); g.actions().setFilterState([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
   { slot: "processCellForClipboard", want: "warn", run: (a) => { const g = grid({ processCellForClipboard: as(a, (value: unknown) => `<${String(value)}>`) }); g.actions().selectCellAt({ col: 0, row: 0 }); return serializeCopyScope(g.s(), resolveCopyScope(g.s())!); } },
   {
     slot: "renderCell",
@@ -89,11 +89,11 @@ const columnCases: Case[] = [
 
 const cellTypeCases: Case[] = [
   { slot: "clearValue", want: "throw", run: (a) => { const g = grid(textWith({ clearValue: as(a, () => "") })); g.actions().selectCellAt({ col: 0, row: 0 }); g.actions().deleteSelection(); return g.names(); } },
-  { slot: "isEmpty", want: "warn", run: (a) => { const g = grid(textWith({ isEmpty: as(a, (value: unknown) => value === "Alpha") })); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
-  { slot: "compare", want: "warn", run: (a) => { const g = grid(textWith({ compare: as(a, (x: unknown, y: unknown) => String(y).localeCompare(String(x))) })); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); return g.order(); } },
-  { slot: "filter.match", want: "warn", run: (a) => { const g = grid(textWith({ filter: { ...textCellType.filter, match: as(a, (value: unknown) => String(value).startsWith("A")) } })); g.actions().setFilters([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
+  { slot: "isEmpty", want: "warn", run: (a) => { const g = grid(textWith({ isEmpty: as(a, (value: unknown) => value === "Alpha") })); g.actions().setSortState([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "compare", want: "warn", run: (a) => { const g = grid(textWith({ compare: as(a, (x: unknown, y: unknown) => String(y).localeCompare(String(x))) })); g.actions().setSortState([{ columnId: "name", direction: "asc" }]); return g.order(); } },
+  { slot: "filter.match", want: "warn", run: (a) => { const g = grid(textWith({ filter: { ...textCellType.filter, match: as(a, (value: unknown) => String(value).startsWith("A")) } })); g.actions().setFilterState([{ columnId: "name", operator: "contains", value: "a" }]); return g.order(); } },
   { slot: "toText", want: "warn", run: (a) => { const g = grid(textWith({ toText: as(a, (value: unknown) => String(value)) })); g.actions().selectCellAt({ col: 0, row: 0 }); return serializeCopyScope(g.s(), resolveCopyScope(g.s())!); } },
-  { slot: "toSearchText", want: "warn", run: (a) => { const g = grid(textWith({ toSearchText: as(a, (value: unknown) => `zz${String(value)}`) })); g.actions().setSearch("zzAlpha"); return g.s().searchMatches.length; } },
+  { slot: "toSearchText", want: "warn", run: (a) => { const g = grid(textWith({ toSearchText: as(a, (value: unknown) => `zz${String(value)}`) })); g.actions().setSearchText("zzAlpha"); return g.s().searchMatches.length; } },
   { slot: "isEqual", want: "warn", run: (a) => { const g = grid(textWith({ isEqual: as(a, (x: unknown, y: unknown) => String(x).toLowerCase() === String(y).toLowerCase()) })); const before = g.s().data; commitA(g, "alpha"); return g.s().data === before; } },
   { slot: "cell type validate", want: "warn", run: async (a) => { const g = grid(textWith({ validate: as(a, () => null) })); commitA(g); await settle(); return g.names(); } },
 ];
@@ -107,7 +107,7 @@ const gateCases: Case[] = [
   { slot: "processPaste", want: "none", run: async (a) => { const g = grid({ processPaste: as(a, ({ cells }: { cells: string[][] }) => cells) }); g.actions().selectCellAt({ col: 0, row: 0 }); pasteText(g.s(), g.actions(), "X", undefined, g.store); await settle(); return g.names(); } },
   { slot: "processCellFromClipboard", want: "none", run: async (a) => { const g = grid({ processCellFromClipboard: as(a, (text: string) => text.toLowerCase()) }); g.actions().selectCellAt({ col: 0, row: 0 }); pasteText(g.s(), g.actions(), "X", undefined, g.store); await settle(); return g.names(); } },
   { slot: "onDataChange", want: "none", run: async (a) => { const seen: number[] = []; const g = grid({ onDataChange: as(a, (next: readonly Row[]) => void seen.push(next.length)) }); commitA(g); await settle(); return seen; } },
-  { slot: "onSortChange", want: "none", run: async (a) => { const seen: number[] = []; const g = grid({ onSortChange: as(a, (next: readonly unknown[]) => void seen.push(next.length)) }); g.actions().setSorts([{ columnId: "name", direction: "asc" }]); await settle(); return seen; } },
+  { slot: "onSortStateChange", want: "none", run: async (a) => { const seen: number[] = []; const g = grid({ onSortStateChange: as(a, (next: readonly unknown[]) => void seen.push(next.length)) }); g.actions().setSortState([{ columnId: "name", direction: "asc" }]); await settle(); return seen; } },
 ];
 
 const seedCases: Case[] = (

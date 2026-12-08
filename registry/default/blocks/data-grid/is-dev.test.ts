@@ -95,7 +95,7 @@ describe("dev-only code on the Vite dev server", () => {
 
 describe("dev-only code in a Vite production bundle", () => {
   // one message behind a dev check, and one passed straight to a warn callback
-  const warnings = ["is bound to multiple actions", "nothing handles onSortChange"];
+  const warnings = ["is bound to multiple actions", "nothing handles onSortStateChange"];
 
   async function viteBundle(mode: "production" | "development"): Promise<string> {
     const block = (file: string) => JSON.stringify(path.resolve(process.cwd(), "registry/default/blocks/data-grid", file));

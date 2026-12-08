@@ -169,9 +169,9 @@ describe("the store on nested pivot rows", () => {
     const { state } = make();
     const key = state().visibleColumns[0];
     expect([0, 1, 2].map((row) => pivotCellText(state(), row, key))).toEqual(["EU", "DE", "FR"]);
-    state().actions.setSearch("FR");
+    state().actions.setSearchText("FR");
     expect(state().searchMatches).toEqual([{ row: 2, columnId: "region" }]);
-    state().actions.setSearch("9");
+    state().actions.setSearchText("9");
     expect(state().searchMatches).toEqual([{ row: 2, columnId: state().visibleColumns[1]!.id }]);
   });
 

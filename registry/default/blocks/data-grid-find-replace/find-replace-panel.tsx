@@ -198,7 +198,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- abortHook reads hookRunRef at call time, so the first closure is current
   }, []);
 
-  const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearch(text, searchOptions), { delayMs });
+  const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearchText(text, searchOptions), { delayMs });
   const find = findInput.inputValue;
   const jumpOnCommitRef = useRef<string | null>(null);
 
@@ -221,7 +221,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
 
   const runSearch = (text: string, options: { matchCase: boolean; wholeCell: boolean }) => {
     findInput.cancel();
-    api.actions.setSearch(text, options);
+    api.actions.setSearchText(text, options);
   };
 
   const goTo = useCallback((index: number) => goToHit({ api, scrollToCell, setCursor, setCursorHit }, index), [api, scrollToCell]);

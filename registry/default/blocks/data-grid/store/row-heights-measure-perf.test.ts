@@ -65,7 +65,7 @@ describe('measuring getRowHeight "auto" rows at 100k rows', () => {
 
   it("rebuilds a sorted view at most a few full prefix builds per batch", () => {
     const grid = makeStore();
-    grid.store.getState().actions.setSorts([{ columnId: "n", direction: "asc" }]);
+    grid.store.getState().actions.setSortState([{ columnId: "n", direction: "asc" }]);
     const ms = fastest({ subject: () => { for (let i = 0; i < BATCHES_PER_ROUND; i++) grid.measureBatch(); }, baseline: prefixOfAll });
     // A sorted view has no partial reuse, so each batch rebuilds the prefix from the cache: idle runs measured 1.7, a re-read of every height 24.
     const ratio = ms.subject / BATCHES_PER_ROUND / ms.baseline;

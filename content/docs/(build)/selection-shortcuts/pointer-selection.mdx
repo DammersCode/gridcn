@@ -57,7 +57,7 @@ The grid root sets `touch-action: manipulation`. A double-tap does not zoom the 
 | `"select"` | Selects the whole column. A press and drag selects adjacent columns. |
 | `"none"` | Does nothing. |
 
-Only `"select"` mode selects columns on a header press. In every mode, <kbd>Ctrl</kbd>+<kbd>Space</kbd> and the header menu select the column. When a sort list or your own UI drives the sort, set `"none"`. A column with `sortable: false` never sorts on click, and `useDataGridActions().setSorts()` still sorts it. [Sorting](/docs/sort-filter-search/sorting) covers the sort itself.
+Only `"select"` mode selects columns on a header press. In every mode, <kbd>Ctrl</kbd>+<kbd>Space</kbd> and the header menu select the column. When a sort list or your own UI drives the sort, set `"none"`. A column with `sortable: false` never sorts on click, and `useDataGridActions().setSortState()` still sorts it. [Sorting](/docs/sort-filter-search/sorting) covers the sort itself.
 
 The following example selects the column on a header click:
 

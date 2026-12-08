@@ -23,11 +23,11 @@ const popup = () => document.querySelector<HTMLElement>(gridAttrSelector("header
 const clearButton = () => [...popup()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Clear")!;
 const root = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 
-async function renderGrid(data: Row[], filterMode: "client" | "server", onFilterChange?: (next: FilterNode[]) => void) {
+async function renderGrid(data: Row[], filterMode: "client" | "server", onFilterStateChange?: (next: FilterNode[]) => void) {
   let api!: StoreApi<DataGridStoreState>;
   const filter: FilterNode[] = [{ filterId: "f", columnId: "city", operator: "isAnyOf", value: ["Nowhere"] }];
   await render(
-    <DataGridProvider data={data} columns={columns} getRowId={(r) => r.id} defaultFilterState={filter} filterMode={filterMode} onFilterChange={onFilterChange}>
+    <DataGridProvider data={data} columns={columns} getRowId={(r) => r.id} defaultFilterState={filter} filterMode={filterMode} onFilterStateChange={onFilterStateChange}>
       <StoreProbe onReady={(a) => (api = a)} />
       <button type="button">before</button>
       <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
@@ -60,15 +60,15 @@ describe("header filter trigger while the view has no rows", () => {
     expect(root()).toHaveAttribute("tabindex", "0");
   });
 
-  it("server: a zero-row page leaves the trigger reachable and the clear reaches onFilterChange", async () => {
-    const onFilterChange = vi.fn();
-    await renderGrid([], "server", onFilterChange);
+  it("server: a zero-row page leaves the trigger reachable and the clear reaches onFilterStateChange", async () => {
+    const onFilterStateChange = vi.fn();
+    await renderGrid([], "server", onFilterStateChange);
     expect(trigger()).toHaveAttribute("tabindex", "0");
     await tabToTrigger();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(popup()).toBeTruthy());
     await userEvent.click(clearButton());
-    await vi.waitFor(() => expect(onFilterChange).toHaveBeenLastCalledWith([]));
+    await vi.waitFor(() => expect(onFilterStateChange).toHaveBeenLastCalledWith([]));
   });
 
   it.each([

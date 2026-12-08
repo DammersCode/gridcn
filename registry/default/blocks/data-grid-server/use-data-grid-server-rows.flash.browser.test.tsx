@@ -103,10 +103,10 @@ const headerChanges = (before: FrameSample, after: FrameSample) => after.header 
 const pivoted = (setup: Setup) => setup.spec.pivot !== undefined || setup.pivot !== undefined;
 
 const ACTIONS: Action[] = [
-  { name: "sort", lands: (before, after, setup) => (setup.spec.groupBy ? null : rowsChange(before, after)), fetches: true, run: ({ api, grouped }) => api.actions.setSorts([{ columnId: grouped ? "region" : "qty", direction: "desc" }]) },
+  { name: "sort", lands: (before, after, setup) => (setup.spec.groupBy ? null : rowsChange(before, after)), fetches: true, run: ({ api, grouped }) => api.actions.setSortState([{ columnId: grouped ? "region" : "qty", direction: "desc" }]) },
   { name: "filter", fetches: true, run: ({ spec, setSpec }) => setSpec({ ...spec, filters: [{ columnId: "qty", operator: "gt", value: "0" }] }) },
-  { name: "search", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setSearch("a") },
-  { name: "search with no hit", lands: (_, after) => after.empty, fetches: true, run: ({ api }) => api.actions.setSearch("zzz") },
+  { name: "search", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setSearchText("a") },
+  { name: "search with no hit", lands: (_, after) => after.empty, fetches: true, run: ({ api }) => api.actions.setSearchText("zzz") },
   { name: "groupBy", lands: (before, after, setup) => (setup.mode === "pages" && !setup.spec.groupBy ? null : rowsChange(before, after)), fetches: (setup) => setup.mode === "scroll" || setup.spec.groupBy !== undefined, run: ({ api, grouped }) => api.actions.setGroupBy(grouped ? ["city"] : ["region"]) },
   { name: "ungroup", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setGroupBy([]), applies: (setup) => setup.spec.groupBy !== undefined },
   { name: "pivot column", lands: headerChanges, fetches: true, run: ({ spec, setSpec }) => setSpec({ ...spec, pivot: { columnIds: ["city"] } }), applies: (setup) => setup.spec.pivot !== undefined },
@@ -167,7 +167,7 @@ describe("a server grid whose answer to a new spec fails", () => {
       await vi.waitFor(() => expect(sampleGrid().busy || sampleGrid().rows === "").toBe(false));
       const before = sampleGrid();
       gate.hold();
-      handles.api.current!.actions.setSearch("a");
+      handles.api.current!.actions.setSearchText("a");
       await frames(4);
       gate.release(true);
       await vi.waitFor(() => expect(handles.server.current!.status).toBe("error"));
@@ -273,7 +273,7 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     grid.scrollTop = 6000;
     grid.dispatchEvent(new Event("scroll"));
     await vi.waitFor(() => expect(sampleGrid().busy || sampleGrid().placeholders > 0).toBe(false));
-    handles.api.current!.actions.setSearch("A c1");
+    handles.api.current!.actions.setSearchText("A c1");
     await vi.waitFor(() => expect(!sampleGrid().busy && sampleGrid().rows.split("\n").every((row) => row.startsWith("Ac1"))).toBe(true));
     await frames(3);
     const before = sampleGrid();
@@ -281,7 +281,7 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     let released = false;
     const samples = await recordAcross(
       () => {
-        handles.api.current!.actions.setSearch("");
+        handles.api.current!.actions.setSearchText("");
         void frames(4).then(() => {
           released = true;
           gate.release();

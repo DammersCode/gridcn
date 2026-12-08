@@ -19,8 +19,8 @@ describe("readonly sort and filter inputs", () => {
   });
 
   it("hands mutable arrays to the change callbacks", () => {
-    expectTypeOf<Parameters<NonNullable<Props["onSortChange"]>>[0]>().toEqualTypeOf<SortSpec[]>();
-    expectTypeOf<Parameters<NonNullable<Props["onFilterChange"]>>[0]>().toEqualTypeOf<FilterNode[]>();
+    expectTypeOf<Parameters<NonNullable<Props["onSortStateChange"]>>[0]>().toEqualTypeOf<SortSpec[]>();
+    expectTypeOf<Parameters<NonNullable<Props["onFilterStateChange"]>>[0]>().toEqualTypeOf<FilterNode[]>();
   });
 });
 

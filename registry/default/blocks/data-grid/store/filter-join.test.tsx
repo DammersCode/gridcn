@@ -85,9 +85,9 @@ describe("store", () => {
     expect(result.current.view).toEqual([]);
   });
 
-  it("keeps an or join when setFilters writes a new filter list", () => {
+  it("keeps an or join when setFilterState writes a new filter list", () => {
     const { result } = setup({ defaultFilterJoin: "or" });
-    act(() => result.current.actions.setFilters(two));
+    act(() => result.current.actions.setFilterState(two));
     expect(result.current.view).toEqual([0, 1, 2]);
   });
 

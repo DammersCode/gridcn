@@ -38,10 +38,10 @@ describe("the readers of a client pivot", () => {
 
   it("find the shown text of a pivot cell and the group label", () => {
     const grid = store();
-    grid.getState().actions.setSearch("1.5");
+    grid.getState().actions.setSearchText("1.5");
     const generated = grid.getState().visibleColumns[1]!.id;
     expect(grid.getState().searchMatches).toEqual([{ row: 1, columnId: generated }]);
-    grid.getState().actions.setSearch("US");
+    grid.getState().actions.setSearchText("US");
     expect(grid.getState().searchMatches).toEqual([{ row: 2, columnId: "region" }]);
   });
 });

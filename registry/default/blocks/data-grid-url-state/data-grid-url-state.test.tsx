@@ -340,7 +340,7 @@ describe("DataGridUrlState excluded columns", () => {
       </NuqsTestingAdapter>,
     );
     act(() => actions!.setColumnHidden("id", false));
-    act(() => actions!.setSorts([{ columnId: "id", direction: "desc" }]));
+    act(() => actions!.setSortState([{ columnId: "id", direction: "desc" }]));
     await act(async () => result!.applyFromUrl());
     expect(latest!.sort).toEqual([{ columnId: "id", direction: "desc" }]);
   });
@@ -409,7 +409,7 @@ describe("DataGridUrlState filter groups", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ searchParams: "?join=or", onUrlUpdate });
     await act(async () => {
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }, { join: "or", filters: [{ columnId: "name", operator: "equals", value: "A" }] }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }, { join: "or", filters: [{ columnId: "name", operator: "equals", value: "A" }] }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -424,7 +424,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -436,7 +436,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -448,8 +448,8 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSearch("a");
-      getActions().setSearch("ab");
+      getActions().setSearchText("a");
+      getActions().setSearchText("ab");
     });
     await vi.waitFor(() => {
       const written = onUrlUpdate.mock.calls.map((c) => (c[0] as UrlUpdateEvent).searchParams.get("q")).filter((q) => q !== null);
@@ -461,7 +461,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -473,7 +473,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ prefix: "orders", onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -513,23 +513,23 @@ describe("DataGridUrlState back and forward", () => {
 
   it("sends one sort change to a server-sorted grid on popstate", async () => {
     useThrottleClock();
-    const onSortChange = vi.fn();
+    const onSortStateChange = vi.fn();
     render(
       <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
-        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} sortMode="server" onSortChange={onSortChange}>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} sortMode="server" onSortStateChange={onSortStateChange}>
           <UrlStateProbe onResult={() => {}} />
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
     await flushThrottle();
-    onSortChange.mockClear();
+    onSortStateChange.mockClear();
     window.history.replaceState({}, "", "/?sort=age%3Adesc");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     window.history.replaceState({}, "", "/");
-    expect(onSortChange).toHaveBeenCalledTimes(1);
-    expect(onSortChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
+    expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
   });
 
   it("ignores a popstate that leaves the query unchanged, such as a hash-only navigation", async () => {
@@ -551,7 +551,7 @@ describe("DataGridUrlState back and forward", () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(probe.at(-1)!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
-    act(() => actions!.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => actions!.setSortState([{ columnId: "name", direction: "desc" }]));
     window.history.replaceState({}, "", "/?sort=age%3Adesc#notes");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -670,9 +670,9 @@ describe("DataGridUrlState spec", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate, spec: ["sort"] });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }]);
-      getActions().setSearch("alice");
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }]);
+      getActions().setSearchText("alice");
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -687,7 +687,7 @@ describe("DataGridUrlState spec", () => {
     let urlState: UseDataGridUrlStateResult | undefined;
     const { getState, getActions } = renderGrid({ searchParams: url, spec: ["sort"], exposeUrlState: (r) => (urlState = r) });
     await act(async () => {
-      getActions().setSearch("bob");
+      getActions().setSearchText("bob");
     });
     await act(async () => {
       urlState!.applyFromUrl();

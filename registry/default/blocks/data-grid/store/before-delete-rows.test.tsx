@@ -88,7 +88,7 @@ describe("onBeforeDeleteRows", () => {
     const gate = vi.fn<Gate>(() => true);
     const m = mount(gate, { checkedRowsLifetime: "across-filters" });
     act(() => [0, 1, 3].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRowsAt(viewIndexes(m.state().selection.rows.toArray())));
     expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 2, signal: expect.any(AbortSignal) });
     expect(m.dataIds()).toEqual(["a", "b", "c", "e"]);
@@ -261,7 +261,7 @@ describe("onBeforeDeleteRows", () => {
     const gate = vi.fn<Gate>(() => false);
     const m = mount(gate, { checkedRowsLifetime: "across-filters" });
     act(() => [0, 1].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRows(["a"]));
     expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) });
   });

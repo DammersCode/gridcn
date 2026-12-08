@@ -418,7 +418,7 @@ describe("a per-cell app function that throws during a render or a write", () =>
       return row.n;
     };
     const grid = mount([{ id: "name", header: "Name", accessorKey: "name" }, { id: "calc", header: "Calc", accessorFn: calc }]);
-    act(() => grid.api().actions.setSearch("1"));
+    act(() => grid.api().actions.setSearchText("1"));
     expect(grid.grids()).toBe(1);
     expect(grid.api().searchMatches.filter((match) => match.columnId === "calc").map((match) => match.rowId)).toEqual(["r0"]);
     await flush();
@@ -474,7 +474,7 @@ describe("a sort, filter, or write function that throws", () => {
   it("reports a throwing filter match once per grid across view builds", async () => {
     const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter: { match: throwsOnN1() } } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] } });
     await flush();
-    act(() => grid.api().actions.setFilters([{ columnId: "name", operator: "notEquals", value: "N0" }]));
+    act(() => grid.api().actions.setFilterState([{ columnId: "name", operator: "notEquals", value: "N0" }]));
     await flush();
     expect(reportError).toHaveBeenCalledTimes(1);
   });

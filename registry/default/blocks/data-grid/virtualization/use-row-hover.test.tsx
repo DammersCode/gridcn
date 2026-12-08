@@ -33,7 +33,7 @@ describe("useRowHover", () => {
       </DataGridProvider>,
     );
     const before = renders;
-    act(() => api!.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => api!.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(api!.getState().viewIndex).toEqual([1, 0]);
     expect(renders).toBe(before);
   });

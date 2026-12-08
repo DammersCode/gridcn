@@ -85,13 +85,13 @@ describe("controlled selection perf (100k rows)", () => {
     const iterations = 3;
     for (let i = 0; i < iterations; i++) {
       const t0 = performance.now();
-      plain.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
-      plain.getState().actions.setSorts([{ columnId: "v", direction: "desc" }]);
+      plain.getState().actions.setSortState([{ columnId: "v", direction: "asc" }]);
+      plain.getState().actions.setSortState([{ columnId: "v", direction: "desc" }]);
       plainMs += performance.now() - t0;
 
       const t1 = performance.now();
-      withSelection.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
-      withSelection.getState().actions.setSorts([{ columnId: "v", direction: "desc" }]);
+      withSelection.getState().actions.setSortState([{ columnId: "v", direction: "asc" }]);
+      withSelection.getState().actions.setSortState([{ columnId: "v", direction: "desc" }]);
       remapMs += performance.now() - t1;
     }
     plainMs /= iterations;
@@ -104,7 +104,7 @@ describe("controlled selection perf (100k rows)", () => {
   it("keeps an immediate updateCells tick with a 1,000-row channel selection near its 1k-row cost plus a few row array copies", () => {
     const tickOf = (count: number) => {
       const store = makeStore(makeRows(count));
-      store.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
+      store.getState().actions.setSortState([{ columnId: "v", direction: "asc" }]);
       store.setState({ selection: rowChannelSelection() });
       let value = 1_000_000_000;
       const ticks = () => {
@@ -144,13 +144,13 @@ describe("hidden checked rows perf (100k rows)", () => {
     const filter = [{ filterId: "f", columnId: "v", operator: "equals", value: 1000 }] as never;
 
     const t0 = performance.now();
-    store.getState().actions.setFilters(filter);
+    store.getState().actions.setFilterState(filter);
     const hideMs = performance.now() - t0;
     expect(store.getState().hiddenCheckedRowIds.size).toBe(ROW_COUNT);
     expect(store.getState().selection.rows.length).toBe(0);
 
     const t1 = performance.now();
-    store.getState().actions.setFilters([]);
+    store.getState().actions.setFilterState([]);
     const restoreMs = performance.now() - t1;
     expect(store.getState().hiddenCheckedRowIds.size).toBe(0);
     expect(store.getState().selection.rows.length).toBe(ROW_COUNT);
@@ -172,7 +172,7 @@ describe("hidden checked rows with streaming (100k rows)", () => {
     const plain = makeStore(makeRows(ROW_COUNT), undefined, { checkedRowsLifetime: "until-cleared" });
     const hidden = makeStore(makeRows(ROW_COUNT), undefined, { checkedRowsLifetime: "across-filters" });
     for (const store of [plain, hidden]) {
-      store.getState().actions.setSorts([{ columnId: "v", direction: "asc" }]);
+      store.getState().actions.setSortState([{ columnId: "v", direction: "asc" }]);
       store.getState().actions.setAllRowsChecked(true);
     }
     const plainMs = tick(plain, 20);

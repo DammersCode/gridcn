@@ -2,9 +2,11 @@ import { effectivePage, fullViewOf, nextDirection, toggleSortAdditive, withFilte
 import { emitAfterWrites } from "./data-write";
 import { freezeForSpec } from "./checked-rows";
 import { withMatchCase } from "./filter-match-case";
+import { warnRenamed } from "./renamed-names";
 import type { StoreKit } from "./store-kit";
 import { endAllMatching, filterSpecKey, sortSpecKey } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
+import type { FilterNode } from "../types";
 import { pageUnitsOf } from "./view-paging";
 
 function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView }: StoreKit, s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void {
@@ -12,7 +14,7 @@ function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView }: Stor
   if (!s.viewStale && sortSpecKey(sorts) === sortSpecKey(s.sortState)) return;
   // Controlled: _syncProps writes the consumer's next `sortState` prop.
   if (!s.sortControlled) set((s2) => ({ sortState: sorts, ...rebuildSpecView(s2, { sortState: sorts }) }));
-  emitAfterWrites(dataWrite, ["onSortChange", () => s.onSortChange?.(sorts)]);
+  emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)]);
 }
 
 function showAllRows({ set, get, dataWrite, rebuildPageView }: StoreKit): void {
@@ -39,7 +41,7 @@ function setPageSizeImpl(kit: StoreKit, pageSize: number | null): void {
   emitAfterWrites(dataWrite, ["onPageSizeChange", () => s.onPageSizeChange?.(size)], ["onPageChange", () => page !== s.page && s.onPageChange?.(page)]);
 }
 
-function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters, rebuildSpecView }: StoreKit, filters: Parameters<DataGridActions["setFilters"]>[0]): void {
+function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters, rebuildSpecView }: StoreKit, filters: FilterNode[]): void {
   const s = get();
   // backfills a filterId for any row the caller added without one (e.g. hand-built controlled updates).
   const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
@@ -57,10 +59,10 @@ function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters
       };
     });
   }
-  emitAfterWrites(dataWrite, ["onFilterChange", () => s.onFilterChange?.(withIds)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
+  emitAfterWrites(dataWrite, ["onFilterStateChange", () => s.onFilterStateChange?.(withIds)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
 }
 
-type SpecActions = Pick<DataGridActions, "toggleSort" | "setSorts" | "setPage" | "setPageSize" | "setFilters" | "setFilterJoin">;
+type SpecActions = Pick<DataGridActions, "toggleSort" | "setSortState" | "setSorts" | "setPage" | "setPageSize" | "setFilterState" | "setFilters" | "setFilterJoin">;
 
 /** The actions that sort, filter, and page the rows. */
 export function createSpecActions(kit: StoreKit): SpecActions {
@@ -72,7 +74,11 @@ export function createSpecActions(kit: StoreKit): SpecActions {
       const single = direction === null ? [] : [{ columnId, direction }];
       commitSorts(kit, s, additive ? toggleSortAdditive(s.sortState, columnId, direction) : single);
     },
-    setSorts: (sorts) => commitSorts(kit, get(), sorts),
+    setSortState: (sorts) => commitSorts(kit, get(), [...sorts]),
+    setSorts(sorts) {
+      warnRenamed(kit.warnStoreOnce, "setSorts", "setSortState");
+      commitSorts(kit, get(), [...sorts]);
+    },
     setPage(page) {
       const s = get();
       if (s.pageSize === null || !Number.isFinite(page)) return;
@@ -82,7 +88,11 @@ export function createSpecActions(kit: StoreKit): SpecActions {
       emitAfterWrites(dataWrite, ["onPageChange", () => s.onPageChange?.(next)]);
     },
     setPageSize: (pageSize) => setPageSizeImpl(kit, pageSize),
-    setFilters: (filters) => setFiltersImpl(kit, filters),
+    setFilterState: (filters) => setFiltersImpl(kit, [...filters]),
+    setFilters(filters) {
+      warnRenamed(kit.warnStoreOnce, "setFilters", "setFilterState");
+      setFiltersImpl(kit, [...filters]);
+    },
     setFilterJoin(join) {
       const s = get();
       const next = join === "or" ? "or" : "and";

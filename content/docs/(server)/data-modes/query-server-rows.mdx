@@ -110,7 +110,7 @@ export async function POST(request: Request) {
 
 ## Sort on the server [#sorting-a-scroll-grid]
 
-The grid shows the sort cycle, `aria-sort`, the sort indicator, and `DataGridSortList`. It calls `onSortChange` and never reorders `data`. The order of your answer is the displayed order.
+The grid shows the sort cycle, `aria-sort`, the sort indicator, and `DataGridSortList`. It calls `onSortStateChange` and never reorders `data`. The order of your answer is the displayed order.
 
 In scroll mode, a sort change drops the loaded rows, because fetched blocks hold the old order. The hook fetches block 0 again with the new spec.
 
@@ -120,7 +120,7 @@ Make the sort order unique, for example by adding the row id as the last sort ke
 
 ## Filter on the server [#filtering-a-scroll-grid]
 
-The grid tracks the filter spec: the filter menu, the header filters, and `data-filtered`. It calls `onFilterChange` and never removes a row from `data`.
+The grid tracks the filter spec: the filter menu, the header filters, and `data-filtered`. It calls `onFilterStateChange` and never removes a row from `data`.
 
 - **A filter change discards the loaded rows.** In scroll mode, fetched blocks hold rows of the old spec. The hook starts over at block 0 and takes the new row count from the answer.
 - **A newer spec wins.** The hook aborts the requests of the old spec and ignores their answers.

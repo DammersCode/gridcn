@@ -44,8 +44,8 @@ function mount(data: Row[], extra: Record<string, unknown> = {}) {
 
 const sortedView = (data: Row[], sorts: SortSpec[], prior: SortSpec[][] = []): number[] => {
   const { store } = mount(data);
-  for (const step of prior) store.getState().actions.setSorts(step);
-  store.getState().actions.setSorts(sorts);
+  for (const step of prior) store.getState().actions.setSortState(step);
+  store.getState().actions.setSortState(sorts);
   return [...store.getState().viewIndex];
 };
 
@@ -60,12 +60,12 @@ describe("kept sort keys", () => {
     expect(sortedView(data, two, [asc, [{ columnId: "a", direction: "asc" }]])).toEqual(sortedView(data, two));
 
     const { store } = mount(data);
-    store.getState().actions.setSorts(asc);
-    store.getState().actions.setFilters([{ columnId: "b", operator: "equals", value: "2" }]);
-    store.getState().actions.setSorts(desc);
+    store.getState().actions.setSortState(asc);
+    store.getState().actions.setFilterState([{ columnId: "b", operator: "equals", value: "2" }]);
+    store.getState().actions.setSortState(desc);
     const fresh = mount(data).store;
-    fresh.getState().actions.setFilters([{ columnId: "b", operator: "equals", value: "2" }]);
-    fresh.getState().actions.setSorts(desc);
+    fresh.getState().actions.setFilterState([{ columnId: "b", operator: "equals", value: "2" }]);
+    fresh.getState().actions.setSortState(desc);
     expect(store.getState().viewIndex).toEqual(fresh.getState().viewIndex);
     expect(store.getState().viewIndex).toHaveLength(COUNT / 4);
   });
@@ -74,9 +74,9 @@ describe("kept sort keys", () => {
     // the numbers differ only in the low half of their bits
     const data = rowsOf(COUNT).map((row, i) => ({ ...row, n: i === 301 ? null : 1 + i * 1e-9, t: i === 301 ? null : `w${String(i).padStart(4, "0")}` }));
     const { store } = mount(data);
-    store.getState().actions.setSorts([{ columnId, direction: "asc" }]);
+    store.getState().actions.setSortState([{ columnId, direction: "asc" }]);
     expect(store.getState().viewIndex.slice(0, 2)).toEqual([0, 1]);
-    store.getState().actions.setSorts([{ columnId, direction: "desc" }]);
+    store.getState().actions.setSortState([{ columnId, direction: "desc" }]);
     const view = store.getState().viewIndex;
     expect(view.slice(0, 3)).toEqual([599, 598, 597]);
     expect(view[COUNT - 1]).toBe(301);
@@ -85,22 +85,22 @@ describe("kept sort keys", () => {
   it("follow an edit of a sorted cell", () => {
     const data = rowsOf(COUNT).map((row, i) => ({ ...row, n: i }));
     const { store } = mount(data);
-    store.getState().actions.setSorts([{ columnId: "n", direction: "asc" }]);
+    store.getState().actions.setSortState([{ columnId: "n", direction: "asc" }]);
     store.getState().actions.updateCells([{ rowId: "r5", columnId: "n", value: 5000 }], { source: "stream" });
-    store.getState().actions.setSorts([{ columnId: "n", direction: "desc" }]);
+    store.getState().actions.setSortState([{ columnId: "n", direction: "desc" }]);
     expect(store.getState().viewIndex.slice(0, 2)).toEqual([5, 599]);
   });
 
   it(`hold at most ${MAX_SORT_KEY_COLUMNS} columns, none in server sort mode, and none after unmount`, () => {
     const { store, internal } = mount(rowsOf(COUNT));
     const { dataWrite: scope, data } = store.getState();
-    for (const columnId of ["n", "t", "a", "b", "c", "d"]) store.getState().actions.setSorts([{ columnId, direction: "asc" }]);
+    for (const columnId of ["n", "t", "a", "b", "c", "d"]) store.getState().actions.setSortState([{ columnId, direction: "asc" }]);
     expect(sortKeyColumnCount(scope, data)).toBe(MAX_SORT_KEY_COLUMNS);
     internal._disposeWrites();
     expect(sortKeyColumnCount(scope, data)).toBe(0);
 
     const server = mount(rowsOf(COUNT), { sortMode: "server" }).store;
-    server.getState().actions.setSorts([{ columnId: "t", direction: "asc" }]);
+    server.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]);
     expect(sortKeyColumnCount(server.getState().dataWrite, server.getState().data)).toBe(0);
   });
 
@@ -108,11 +108,11 @@ describe("kept sort keys", () => {
     vi.stubEnv("NODE_ENV", "production"); // the dev check rebuilds kept keys on purpose
     const data = rowsOf(100_000).map((row, i) => ({ ...row, t: `item-${(i * 7919) % 100_003}` }));
     const dirs = ["asc", "desc"] as const;
-    const first = bestMs(() => mount(data.slice()).store.getState().actions.setSorts([{ columnId: "t", direction: "asc" }]), 3);
+    const first = bestMs(() => mount(data.slice()).store.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]), 3);
     const { store } = mount(data);
-    store.getState().actions.setSorts([{ columnId: "t", direction: "asc" }]);
+    store.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]);
     let turn = 0;
-    const change = bestMs(() => store.getState().actions.setSorts([{ columnId: "t", direction: dirs[++turn % 2] ?? "asc" }]), 5);
+    const change = bestMs(() => store.getState().actions.setSortState([{ columnId: "t", direction: dirs[++turn % 2] ?? "asc" }]), 5);
     expect(first / change).toBeGreaterThan(3);
   });
 });
@@ -125,11 +125,11 @@ describe("kept sort keys in development", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { store } = mount(rowsOf(COUNT));
     const { actions } = store.getState();
-    actions.setSorts([{ columnId, direction: "asc" }]);
+    actions.setSortState([{ columnId, direction: "asc" }]);
     const row = store.getState().data[3] as Record<string, unknown>;
     row[columnId] = columnId === "n" ? -1_000 : "!";
-    actions.setSorts([{ columnId, direction: "desc" }]);
-    actions.setSorts([{ columnId, direction: "asc" }]);
+    actions.setSortState([{ columnId, direction: "desc" }]);
+    actions.setSortState([{ columnId, direction: "asc" }]);
     return { warn, view: [...store.getState().viewIndex] };
   };
 
@@ -150,11 +150,11 @@ describe("kept sort keys in development", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { store } = mount(rowsOf(COUNT));
     const { actions } = store.getState();
-    actions.setSorts([{ columnId: "n", direction: "asc" }]);
+    actions.setSortState([{ columnId: "n", direction: "asc" }]);
     actions.updateCells([{ rowId: "r3", columnId: "n", value: -1_000 }], { source: "edit" });
-    actions.setSorts([{ columnId: "n", direction: "desc" }]);
-    actions.setSorts([{ columnId: "t", direction: "asc" }]);
-    actions.setSorts([{ columnId: "t", direction: "desc" }]);
+    actions.setSortState([{ columnId: "n", direction: "desc" }]);
+    actions.setSortState([{ columnId: "t", direction: "asc" }]);
+    actions.setSortState([{ columnId: "t", direction: "desc" }]);
     expect(warn.mock.calls.filter(([text]) => String(text).includes("changed without a new"))).toEqual([]);
   });
 });

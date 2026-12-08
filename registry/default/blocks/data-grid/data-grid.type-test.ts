@@ -92,7 +92,7 @@ void group;
 declare const controlledProps: DataGridProps<Row>;
 type ControlledSlice = Pick<
   DataGridProps<Row>,
-  "sortState" | "onSortChange" | "filterState" | "onFilterChange" | "searchText" | "onSearchTextChange"
+  "sortState" | "onSortStateChange" | "filterState" | "onFilterStateChange" | "searchText" | "onSearchTextChange"
 >;
 const controlledSlice: ControlledSlice = controlledProps;
 void controlledSlice;

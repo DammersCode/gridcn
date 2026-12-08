@@ -343,7 +343,7 @@ describe("scroll mode, sequential: spec, aborts, and races", () => {
     await settled(result);
     report(result, view(10));
     await settled(result);
-    act(() => result.current.gridProps.onSortChange([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.gridProps.onSortStateChange([{ columnId: "name", direction: "asc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.some(([request]) => request.spec.sorts.length === 1)).toBe(true));
     expect(fetchRows.mock.calls.find(([request]) => request.spec.sorts.length === 1)![0]).toMatchObject({ start: 0, cursor: undefined });
     expect(result.current.gridProps).toMatchObject({ sortMode: "server", filterMode: "server", checkedRowsLifetime: "across-filters" });

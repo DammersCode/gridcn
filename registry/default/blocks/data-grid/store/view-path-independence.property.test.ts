@@ -105,13 +105,13 @@ function run(store: Store, step: Step): void {
   const length = rowsOf(store).length;
   switch (step.kind) {
     case "sort":
-      return actions.setSorts(step.sorts);
+      return actions.setSortState(step.sorts);
     case "filter":
-      return actions.setFilters(step.filters);
+      return actions.setFilterState(step.filters);
     case "join":
       return actions.setFilterJoin(step.join);
     case "search":
-      return actions.setSearch(step.text);
+      return actions.setSearchText(step.text);
     case "update":
       if (length > 0) {
         const patches = step.patches.map((p) => ({ rowId: idAt(store, p.pick), columnId: p.columnId, value: p.value }));
@@ -134,7 +134,7 @@ function run(store: Store, step: Step): void {
     case "resend": {
       // a controlled spec re-creates equal arrays on every render
       const { sortState, filterState } = store.getState();
-      return step.spec === "sorts" ? actions.setSorts(structuredClone(sortState)) : actions.setFilters(structuredClone(filterState));
+      return step.spec === "sorts" ? actions.setSortState(structuredClone(sortState)) : actions.setFilterState(structuredClone(filterState));
     }
   }
 }
@@ -157,9 +157,9 @@ function freshViewIds(store: Store) {
   const fresh = makeStore(rowsOf(store));
   const { actions } = fresh.getState();
   actions.setFilterJoin(s.filterJoin);
-  actions.setFilters(s.filterState);
-  actions.setSorts(s.sortState);
-  actions.setSearch(s.searchText);
+  actions.setFilterState(s.filterState);
+  actions.setSortState(s.sortState);
+  actions.setSearchText(s.searchText);
   return viewIds(fresh);
 }
 
@@ -171,8 +171,8 @@ describe("view path independence", () => {
     fc.assert(
       fc.property(dataArb, sortArb, filterArb, fc.array(stepArb, { maxLength: 16 }), (data, sorts, filters, steps) => {
         const store = makeStore(data);
-        store.getState().actions.setSorts(sorts);
-        store.getState().actions.setFilters(filters);
+        store.getState().actions.setSortState(sorts);
+        store.getState().actions.setFilterState(filters);
         let held = false;
         steps.forEach((step, i) => {
           const { filterJoin, searchText } = store.getState();
@@ -199,14 +199,14 @@ describe("a deferred write that moves a sort column only through a field it read
   ];
   function sortedAfterWrite(sortColumn: string, patchColumn: string, reorder: "defer" | "frame" | "immediate") {
     const store = createDataGridStore({ defaultData: [{ id: "a", qty: 1 }, { id: "b", qty: 2 }, { id: "c", qty: 3 }], columns: derived, getRowId: (row: Row) => row.id, cellTypes: builtinCellTypes } as unknown as InternalSyncProps);
-    store.getState().actions.setSorts([{ columnId: sortColumn, direction: "asc" }]);
+    store.getState().actions.setSortState([{ columnId: sortColumn, direction: "asc" }]);
     store.getState().actions.updateCells([{ rowId: "a", columnId: patchColumn, value: 9 }], { source: "stream", reorder });
     store.getState().actions.reconcileView();
     return viewIds(store).join("");
   }
   it("marks the view stale after an edit of a field a derived sort column reads, and re-places the row on reconcileView", () => {
     const store = createDataGridStore({ defaultData: [{ id: "a", qty: 1 }, { id: "b", qty: 2 }, { id: "c", qty: 3 }], columns: derived, getRowId: (row: Row) => row.id, cellTypes: builtinCellTypes } as unknown as InternalSyncProps);
-    store.getState().actions.setSorts([{ columnId: "score", direction: "asc" }]);
+    store.getState().actions.setSortState([{ columnId: "score", direction: "asc" }]);
     store.getState().actions.commitCellValue({ rowId: "a", columnId: "qty" }, 9);
     expect(store.getState().viewStale).toBe(true);
     store.getState().actions.reconcileView();

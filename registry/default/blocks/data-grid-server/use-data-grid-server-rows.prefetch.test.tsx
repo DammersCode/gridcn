@@ -155,7 +155,7 @@ describe("prefetchNextPage", () => {
   it("prefetches the next page with the server sort (sortMode server)", async () => {
     const s = server();
     const view = await mount(s);
-    act(() => view.result.current.gridProps.onSortChange([{ columnId: "name", direction: "desc" }]));
+    act(() => view.result.current.gridProps.onSortStateChange([{ columnId: "name", direction: "desc" }]));
     await advance(0);
     await advance(0);
     expect(s.calls.at(-1)!.request).toMatchObject({ page: 2, spec: { sorts: [{ columnId: "name", direction: "desc" }] } });
@@ -165,7 +165,7 @@ describe("prefetchNextPage", () => {
     const s = server();
     const view = await mount(s);
     const filter = { columnId: "name", operator: "contains" as const, value: "9" };
-    act(() => view.result.current.gridProps.onFilterChange([filter]));
+    act(() => view.result.current.gridProps.onFilterStateChange([filter]));
     await advance(0);
     await advance(0);
     expect(s.calls.at(-1)!.request).toMatchObject({ page: 2, spec: { filters: [expect.objectContaining(filter)] } });

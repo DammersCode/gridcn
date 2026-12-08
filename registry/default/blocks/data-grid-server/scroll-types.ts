@@ -18,9 +18,9 @@ export type UseDataGridServerRowsScrollProviderProps<TData> = {
   sortMode: "server";
   filterMode: "server";
   sortState: SortSpec[];
-  onSortChange: (next: SortSpec[]) => void;
+  onSortStateChange: (next: SortSpec[]) => void;
   filterState: FilterNode[];
-  onFilterChange: (next: FilterNode[]) => void;
+  onFilterStateChange: (next: FilterNode[]) => void;
   filterJoin: "and" | "or";
   onFilterJoinChange: (next: "and" | "or") => void;
   searchText: string;

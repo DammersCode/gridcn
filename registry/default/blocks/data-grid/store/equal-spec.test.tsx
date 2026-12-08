@@ -42,40 +42,40 @@ describe("an equal sort or filter spec", () => {
     expect(grid.state().filterState).toBe(before.filterState);
   });
 
-  it("controlled sortState under sortMode server: an equal new array fires no onSortChange and keeps the state", () => {
-    const onSortChange = vi.fn();
-    const grid = mount({ sortState: sorts(), sortMode: "server", onSortChange });
+  it("controlled sortState under sortMode server: an equal new array fires no onSortStateChange and keeps the state", () => {
+    const onSortStateChange = vi.fn();
+    const grid = mount({ sortState: sorts(), sortMode: "server", onSortStateChange });
     const before = grid.state().sortState;
-    grid.update({ sortState: sorts(), sortMode: "server", onSortChange });
+    grid.update({ sortState: sorts(), sortMode: "server", onSortStateChange });
     expect(grid.state().sortState).toBe(before);
-    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onSortStateChange).not.toHaveBeenCalled();
   });
 
-  it("setSorts with the current spec skips the callback and keeps viewIndex identity", () => {
-    const onSortChange = vi.fn();
-    const grid = mount({ defaultSortState: sorts(), onSortChange });
+  it("setSortState with the current spec skips the callback and keeps viewIndex identity", () => {
+    const onSortStateChange = vi.fn();
+    const grid = mount({ defaultSortState: sorts(), onSortStateChange });
     const before = grid.state().viewIndex;
-    act(() => grid.state().actions.setSorts(sorts()));
-    expect(onSortChange).not.toHaveBeenCalled();
+    act(() => grid.state().actions.setSortState(sorts()));
+    expect(onSortStateChange).not.toHaveBeenCalled();
     expect(grid.state().viewIndex).toBe(before);
   });
 
-  it("setSorts under sortMode server skips the callback for the current spec", () => {
-    const onSortChange = vi.fn();
-    const grid = mount({ defaultSortState: sorts(), sortMode: "server", onSortChange });
-    act(() => grid.state().actions.setSorts(sorts()));
-    expect(onSortChange).not.toHaveBeenCalled();
-    act(() => grid.state().actions.setSorts([]));
-    expect(onSortChange).toHaveBeenCalledTimes(1);
+  it("setSortState under sortMode server skips the callback for the current spec", () => {
+    const onSortStateChange = vi.fn();
+    const grid = mount({ defaultSortState: sorts(), sortMode: "server", onSortStateChange });
+    act(() => grid.state().actions.setSortState(sorts()));
+    expect(onSortStateChange).not.toHaveBeenCalled();
+    act(() => grid.state().actions.setSortState([]));
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
   });
 
-  it("setFilters with the current tree skips the callback and keeps viewIndex identity", () => {
-    const onFilterChange = vi.fn();
-    const grid = mount({ defaultFilterState: filters(), onFilterChange });
+  it("setFilterState with the current tree skips the callback and keeps viewIndex identity", () => {
+    const onFilterStateChange = vi.fn();
+    const grid = mount({ defaultFilterState: filters(), onFilterStateChange });
     const before = grid.state().viewIndex;
-    act(() => grid.state().actions.setFilters(grid.state().filterState));
-    act(() => grid.state().actions.setFilters(filters()));
-    expect(onFilterChange).not.toHaveBeenCalled();
+    act(() => grid.state().actions.setFilterState(grid.state().filterState));
+    act(() => grid.state().actions.setFilterState(filters()));
+    expect(onFilterStateChange).not.toHaveBeenCalled();
     expect(grid.state().viewIndex).toBe(before);
   });
 });

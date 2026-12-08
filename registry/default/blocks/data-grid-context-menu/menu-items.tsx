@@ -345,11 +345,11 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const specs: GridMenuItemSpec[] = [];
   if (sortable) {
     specs.push(
-      { id: "sort-asc", label: labels.contextMenu.sortAsc, icon: <ArrowUp className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts([{ columnId, direction: "asc" }]) },
-      { id: "sort-desc", label: labels.contextMenu.sortDesc, icon: <ArrowDown className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts([{ columnId, direction: "desc" }]) },
+      { id: "sort-asc", label: labels.contextMenu.sortAsc, icon: <ArrowUp className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState([{ columnId, direction: "asc" }]) },
+      { id: "sort-desc", label: labels.contextMenu.sortDesc, icon: <ArrowDown className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState([{ columnId, direction: "desc" }]) },
     );
     if (currentSort) {
-      specs.push({ id: "clear-sort", label: labels.contextMenu.clearSort, icon: <X className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts(sortState.filter((s) => s.columnId !== columnId)) });
+      specs.push({ id: "clear-sort", label: labels.contextMenu.clearSort, icon: <X className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState(sortState.filter((s) => s.columnId !== columnId)) });
     }
     specs.push({ id: "sep-sort", separator: true });
   }

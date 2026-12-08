@@ -231,7 +231,7 @@ describe("useDataGridAggregate — filter-awareness", () => {
     expect(results.at(-1)).toEqual({ qty: 15 });
 
     act(() => {
-      actions.setFilters([{ columnId: "qty", operator: "gt", value: "2" }]);
+      actions.setFilterState([{ columnId: "qty", operator: "gt", value: "2" }]);
     });
     // qty 3 + 4 + 5 = 12, not the unfiltered 15.
     expect(results.at(-1)).toEqual({ qty: 12 });
@@ -252,7 +252,7 @@ describe("useDataGridAggregate — filter-awareness", () => {
     expect(results.at(-1)).toEqual({ qty: 15 });
 
     act(() => {
-      actions.setFilters([{ columnId: "qty", operator: "gt", value: "2" }]);
+      actions.setFilterState([{ columnId: "qty", operator: "gt", value: "2" }]);
     });
     expect(results.at(-1)).toEqual({ qty: 15 });
   });

@@ -63,8 +63,8 @@ describe("action factories of features a grid has not used", () => {
     actions.setRowCheckedAt(1, true);
     actions.setGroupBy(["name"]);
     actions.setGroupBy([]);
-    actions.setSearch("Z");
-    actions.setSearch("");
+    actions.setSearchText("Z");
+    actions.setSearchText("");
     expect(createDataWriteActions).toHaveBeenCalledTimes(1);
     expect(createCheckActions).toHaveBeenCalledTimes(1);
     expect(createGroupActions).toHaveBeenCalledTimes(1);
@@ -79,7 +79,7 @@ describe("action factories of features a grid has not used", () => {
     expect(store.getState().data).toEqual([{ id: "a", name: "Z" }, { id: "b", name: "B" }]);
     actions.setRowChecked("1", true);
     expect(store.getState().selection.rows.hasIndex(1)).toBe(true);
-    actions.setSearch("B");
+    actions.setSearchText("B");
     expect(store.getState().searchText).toBe("B");
   });
 

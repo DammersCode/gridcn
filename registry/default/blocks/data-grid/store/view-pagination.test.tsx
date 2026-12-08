@@ -37,7 +37,7 @@ describe("paging the view", () => {
 
   it("a sort orders every page, not the shown one", () => {
     const m = mount();
-    act(() => m.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => m.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     expect(m.shown()).toEqual(["r9", "r8", "r7"]);
     act(() => m.state().actions.setPage(4));
     expect(m.shown()).toEqual(["r0"]);
@@ -47,7 +47,7 @@ describe("paging the view", () => {
     const onPageChange = vi.fn();
     const m = mount({ onPageChange });
     act(() => m.state().actions.setPage(3));
-    act(() => m.state().actions.setFilters([{ columnId: "n", operator: "gte", value: "5" }]));
+    act(() => m.state().actions.setFilterState([{ columnId: "n", operator: "gte", value: "5" }]));
     expect(m.state().page).toBe(1);
     expect(m.shown()).toEqual(["r5", "r6", "r7"]);
     expect(fullViewOf(m.state().viewIndex)).toHaveLength(5);
@@ -103,7 +103,7 @@ describe("paging the view, controlled size", () => {
 describe("paging the view: search and reorder", () => {
   it("quick search counts matches on every page and highlights the shown page", () => {
     const m = mount({ searchMode: "highlight" });
-    act(() => m.state().actions.setSearch("9"));
+    act(() => m.state().actions.setSearchText("9"));
     expect(m.state().searchMatches).toEqual([{ row: 9, columnId: "n", rowId: "r9" }]);
     expect(m.state().searchMatchSet.size).toBe(0);
     act(() => m.state().actions.setPage(4));
@@ -164,7 +164,7 @@ describe("paging the view: search and reorder", () => {
   it("reorderRows stays blocked while a sort is active", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount();
-    act(() => m.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => m.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     expect(m.state().actions.reorderRows(0, 1)).toBe(false);
   });
 });
@@ -181,25 +181,25 @@ describe("totalRowCount default modes", () => {
 
   it("warns once when a sort changes on a server-sorted grid that handles only the filters", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = mount({ defaultPageSize: undefined, totalRowCount: 100, onFilterChange: () => {} });
+    const m = mount({ defaultPageSize: undefined, totalRowCount: 100, onFilterStateChange: () => {} });
     await flush();
-    act(() => m.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
-    act(() => m.state().actions.setSorts([{ columnId: "n", direction: "asc" }]));
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("nothing handles onSortChange"))).toHaveLength(1);
+    act(() => m.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
+    act(() => m.state().actions.setSortState([{ columnId: "n", direction: "asc" }]));
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("nothing handles onSortStateChange"))).toHaveLength(1);
   });
 
   it("warns once when a filter changes on a server-filtered grid that handles only the sort", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = mount({ defaultPageSize: undefined, totalRowCount: 100, onSortChange: () => {} });
+    const m = mount({ defaultPageSize: undefined, totalRowCount: 100, onSortStateChange: () => {} });
     await flush();
-    act(() => m.state().actions.setFilters([{ columnId: "n", operator: "equals", value: "1" }]));
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("nothing handles onFilterChange"))).toHaveLength(1);
+    act(() => m.state().actions.setFilterState([{ columnId: "n", operator: "equals", value: "1" }]));
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("nothing handles onFilterStateChange"))).toHaveLength(1);
   });
 
   it("stays quiet with an explicit mode or a handler", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mount({ defaultPageSize: undefined, totalRowCount: 100, sortMode: "client" });
-    mount({ defaultPageSize: undefined, totalRowCount: 100, onSortChange: () => {} });
+    mount({ defaultPageSize: undefined, totalRowCount: 100, onSortStateChange: () => {} });
     await flush();
     expect(warn.mock.calls.filter((c) => String(c[0]).includes("server-side by default"))).toHaveLength(0);
   });

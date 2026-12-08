@@ -138,9 +138,9 @@ export type UseDataGridServerRowsProviderProps<TData> = {
   sortMode: "server";
   filterMode: "server";
   sortState: SortSpec[];
-  onSortChange: (next: SortSpec[]) => void;
+  onSortStateChange: (next: SortSpec[]) => void;
   filterState: FilterNode[];
-  onFilterChange: (next: FilterNode[]) => void;
+  onFilterStateChange: (next: FilterNode[]) => void;
   filterJoin: "and" | "or";
   onFilterJoinChange: (next: "and" | "or") => void;
   searchText: string;
@@ -228,7 +228,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     },
     grouping,
   );
-  const { spec, ready: specReady, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, gridStores } = specState;
+  const { spec, ready: specReady, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, gridStores } = specState;
   const [tree] = useState(() => treeEnabled(options));
   const grouped = grouping && (tree || (spec.groupBy?.length ?? 0) > 0);
   const chainKey = `${serverSpecKey(spec)}|${pageSize}`;
@@ -474,9 +474,9 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       sortMode: "server",
       filterMode: "server",
       sortState: spec.sorts as SortSpec[], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onSortChange,
+      onSortStateChange,
       filterState: spec.filters as FilterNode[], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onFilterChange,
+      onFilterStateChange,
       filterJoin: spec.filterJoin ?? "and",
       onFilterJoinChange,
       searchText: spec.searchText,
@@ -487,7 +487,7 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       plugins,
       ...(flatWaits ? { serverHeld: true as const } : null),
     }),
-    [flatWaits, shown.rows, shown.totalRowCount, spec, getRowId, onDataChange, onSave, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins],
+    [flatWaits, shown.rows, shown.totalRowCount, spec, getRowId, onDataChange, onSave, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);

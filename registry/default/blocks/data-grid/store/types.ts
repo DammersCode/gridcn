@@ -102,6 +102,7 @@ export function toInternalSyncProps<TData>(props: DataGridSyncProps<TData>): Int
 export type DataGridStoreState = Omit<
   InternalSyncProps,
   | "data"
+  | "onSortChange" | "onFilterChange"
   | "groupLayout" | "pivot" | "defaultPivot"
   | "defaultData"
   | "cellTypes"
@@ -261,12 +262,12 @@ export type DataGridStoreState = Omit<
   searchText: string;
   /** Mirrors the `searchMode` sync prop. */
   searchMode: SearchMode;
-  /** How `searchText` matches; set through `actions.setSearch` and kept across searches. */
+  /** How `searchText` matches; set through `actions.setSearchText` and kept across searches. */
   searchOptions: Resolved<SearchOptions>;
   /**
    * Whether `sortState`/`filterState`/`searchText` are controlled (their sync prop
-   * was defined on the last `_syncProps`), set once per sync and read by `toggleSort`/`setSorts`/
-   * `setFilters`/`setSearch` (server override). Controlled mode:
+   * was defined on the last `_syncProps`), set once per sync and read by `toggleSort`/`setSortState`/
+   * `setFilterState`/`setSearchText` (server override). Controlled mode:
    * the action still fires its `onXChange` callback but does NOT write the corresponding state
    * field itself — `_syncProps` is the only writer once the consumer's prop (and thus the store)
    * actually changes, standard controlled-input semantics (a callback-ignoring consumer's grid
@@ -298,7 +299,7 @@ export type DataGridStoreState = Omit<
   searchMatchRows: ReadonlyMap<number, ReadonlySet<number>>;
   /** True when more than 1000 cells match; `searchMatches` then holds the first 1000. */
   searchMatchesCapped: boolean;
-  /** Recomputed by _syncProps/toggleSort/setSorts/setFilters only — search does not affect it. With `groupBy` set, an entry below 0 names a group row (`groupLayout.rows[-entry - 1]`); read a row through `dataIndexAt`. */
+  /** Recomputed by _syncProps/toggleSort/setSortState/setFilterState only — search does not affect it. With `groupBy` set, an entry below 0 names a group row (`groupLayout.rows[-entry - 1]`); read a row through `dataIndexAt`. */
   viewIndex: number[];
   /**
    * Bumped at every row-moving or row-replacing write (insert/delete/duplicate/reorder, a

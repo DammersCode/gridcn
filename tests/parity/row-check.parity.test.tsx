@@ -26,7 +26,7 @@ describe("checked rows with client pagination", () => {
   it("across-filters checks a row again on the page a sort moved it to", async () => {
     const grid = await mountMode("PC", { props: { checkedRowsLifetime: "across-filters" } });
     grid.act(() => grid.state().actions.setRowCheckedAt(viewIndex(1), true));
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     expect([...grid.state().hiddenCheckedRowIds]).toEqual(["r1"]);
     grid.goToPage(2);
     expect(grid.state().selection.rows.toArray().map((i) => grid.viewIds()[i])).toEqual(["r1"]);

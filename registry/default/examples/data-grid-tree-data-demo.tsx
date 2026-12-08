@@ -68,7 +68,7 @@ function TreeControls(): ReactNode {
         placeholder="Filter by name, e.g. 4321"
         onChange={(event) => {
           const text = event.target.value.trim();
-          actions.setFilters(text ? [{ columnId: "name", operator: "contains", value: text }] : []);
+          actions.setFilterState(text ? [{ columnId: "name", operator: "contains", value: text }] : []);
         }}
       />
       <Button size="sm" variant="outline" onClick={() => actions.expandAll()}>

@@ -131,7 +131,7 @@ describe("a server tree in scroll mode", () => {
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r3"]));
     const shown = t.ids();
     parking = true;
-    act(() => t.view().onSortChange?.([{ columnId: "n", direction: "desc" }]));
+    act(() => t.view().onSortStateChange?.([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect(server.parked.map((gate) => gate.request.tree?.parentId)).toEqual([null]));
     expect(t.view().serverHeld).toBe(true);
     act(() => server.release());

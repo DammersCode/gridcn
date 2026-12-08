@@ -87,7 +87,7 @@ describe("useDataGridServerAggregate", () => {
   it("keeps old values as stale while a newer filter spec loads, and aborts the old request", async () => {
     const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
-    act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
+    act(() => s.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "1" }]));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
     expect(s.result.status).toBe("stale");
     expect(s.result.row).toEqual({ qty: 1 });
@@ -99,7 +99,7 @@ describe("useDataGridServerAggregate", () => {
 
   it("ignores a late answer of a superseded request", async () => {
     const s = await setup();
-    act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
+    act(() => s.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "1" }]));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
     await act(async () => s.call(0).resolve({ qty: 111 }));
     expect(s.result.row).toEqual({});
@@ -110,7 +110,7 @@ describe("useDataGridServerAggregate", () => {
   it("asks again when the quick-search text changes", async () => {
     const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
-    act(() => s.actions.setSearch("a"));
+    act(() => s.actions.setSearchText("a"));
     await vi.waitFor(() => expect(s.calls).toHaveLength(2));
     expect(s.call(1).req.spec.searchText).toBe("a");
   });
@@ -118,7 +118,7 @@ describe("useDataGridServerAggregate", () => {
   it("does not refetch on a sort change", async () => {
     const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));
-    act(() => s.actions.setSorts([{ columnId: "qty", direction: "asc" }]));
+    act(() => s.actions.setSortState([{ columnId: "qty", direction: "asc" }]));
     expect(s.calls).toHaveLength(1);
   });
 
@@ -212,8 +212,8 @@ describe("useDataGridServerAggregate", () => {
     vi.useFakeTimers();
     try {
       const s = await setup({ debounceMs: 100 });
-      act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "1" }]));
-      act(() => s.actions.setFilters([{ columnId: "qty", operator: "equals", value: "12" }]));
+      act(() => s.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "1" }]));
+      act(() => s.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "12" }]));
       expect(s.calls).toHaveLength(0);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(120);

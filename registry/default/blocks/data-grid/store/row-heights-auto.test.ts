@@ -30,7 +30,7 @@ describe('getRowHeight "auto"', () => {
   it("keeps the measured px across a sort, which moves the row", () => {
     const grid = makeStore(() => "auto");
     grid.internal()._measureRows(new Map([["r0", 72]]));
-    grid.store.getState().actions.setSorts([{ columnId: "note", direction: "desc" }]);
+    grid.store.getState().actions.setSortState([{ columnId: "note", direction: "desc" }]);
     expect(grid.heights()).toEqual([36, 36, 36, 72]);
   });
 

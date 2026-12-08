@@ -24,8 +24,8 @@ async function printedNames(grid: Mounted, options?: PrintGridOptions): Promise<
 describe.each(ALL_MODES)("export and print rows in mode %s", (mode) => {
   it("the view scope follows the displayed order and the mode's filter rules", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
-    grid.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
+    grid.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
     const names = firstColumn(buildExportRows(grid.state(), "view"));
     const expected: Record<string, string[]> = {
       PS: ["Name 3", "Name 2"],
@@ -51,15 +51,15 @@ describe.each(ALL_MODES)("export and print rows in mode %s", (mode) => {
 
   it("printGrid prints the rows of the view, every page of a paged grid", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     expect(await printedNames(grid)).toEqual(firstColumn(buildExportRows(grid.state(), "view")));
     expect(await printedNames(grid)).toEqual(grid.fullViewIds().map((id) => String(grid.cell(id, "name"))));
   });
 
   it("printGrid with a source hands the mode's spec and the printed column ids to the source and prints only its rows", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
-    grid.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
+    grid.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
     const source = vi.fn((_ctx: { spec: { sorts: unknown; filters: unknown }; columnIds: readonly string[] }) => [{ n: 1, name: "from-source" }]);
     expect(await printedNames(grid, { source })).toEqual(["from-source"]);
     const { spec, columnIds } = source.mock.calls[0]![0];
@@ -70,8 +70,8 @@ describe.each(ALL_MODES)("export and print rows in mode %s", (mode) => {
 
   it("a source export hands the mode's current spec to the source and exports only the source rows", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
-    grid.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
+    grid.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }]);
     let blob: Blob | undefined;
     vi.spyOn(URL, "createObjectURL").mockImplementation((b) => ((blob = b as Blob), "blob:x"));
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});

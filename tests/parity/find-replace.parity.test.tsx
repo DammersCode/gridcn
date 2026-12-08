@@ -7,7 +7,7 @@ const gt1 = [{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as co
 describe.each(ALL_MODES)("replace in mode %s", (mode) => {
   it("plans the cells of the rows the filter leaves and writes them by row id", async () => {
     const grid = await mountMode(mode);
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     const shown = grid.viewIds();
     const plan = planReplace(grid.state(), "Name", "Item");
     expect(plan.patches.map((patch) => patch.rowId).sort()).toEqual([...shown].sort());

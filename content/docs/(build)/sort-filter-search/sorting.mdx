@@ -65,7 +65,7 @@ By default, a plain header click cycles the column: ascending first, then descen
 
 A header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
 
-`sortable: false` on a column removes it from the header click and from the sort list. Code can still sort it with `actions.setSorts()`, and the header then shows the arrow and `aria-sort`. Read the sorts with `useDataGridSortState()`.
+`sortable: false` on a column removes it from the header click and from the sort list. Code can still sort it with `actions.setSortState()`, and the header then shows the arrow and `aria-sort`. Read the sorts with `useDataGridSortState()`.
 
 ## Sort order
 
@@ -112,15 +112,15 @@ Each move announces the new place through a polite live region. Set the text wit
 
 ## Controlled and initial sort
 
-`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes.
+`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortStateChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes.
 
 ## Server mode
 
-If your server orders the rows, set `sortMode="server"`. The grid tracks the sort spec and never reorders `data`. The header cycle, `aria-sort`, the sort arrow, the sort list, and `onSortChange` all work as in client mode.
+If your server orders the rows, set `sortMode="server"`. The grid tracks the sort spec and never reorders `data`. The header cycle, `aria-sort`, the sort arrow, the sort list, and `onSortStateChange` all work as in client mode.
 
 A grid with a `totalRowCount` prop defaults `sortMode` to `"server"`, because its `data` holds only part of the result. To sort the rows in `data` in the browser, set `sortMode="client"`.
 
-The request is the `SortSpec[]` that `onSortChange` receives. The answer is the rows, already in that order. `sortLocale` and `locale` do not reach the server: your server picks the collation of its own sort. The grid still uses `sortLocale` for the value lists of the header filter and the filter menu, and for text range filters under `filterMode="client"`.
+The request is the `SortSpec[]` that `onSortStateChange` receives. The answer is the rows, already in that order. `sortLocale` and `locale` do not reach the server: your server picks the collation of its own sort. The grid still uses `sortLocale` for the value lists of the header filter and the filter menu, and for text range filters under `filterMode="client"`.
 
 `useDataGridServerRows` sets `sortMode`, `filterMode`, and the controlled sort for you. It passes each fetch the spec as `request.spec.sorts`. Make that order total, because the hook keeps only the first row of a repeated row id. See [Query server rows](/docs/data-modes/query-server-rows) for the full flow.
 
@@ -128,5 +128,5 @@ The request is the `SortSpec[]` that `onSortChange` receives. The answer is the 
 
 - [Sort list options](/docs/add-options/sort-filter-search/sort-list-options): the full prop list
 - [Filtering](/docs/sort-filter-search/filtering): hide rows by value
-- [Sort and filter events](/docs/events-state/sort-filter-events): `onSortChange` and its siblings
+- [Sort and filter events](/docs/events-state/sort-filter-events): `onSortStateChange` and its siblings
 - [Query server rows](/docs/data-modes/query-server-rows): the server flow

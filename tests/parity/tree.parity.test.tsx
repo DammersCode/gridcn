@@ -73,7 +73,7 @@ describe.each(TREE_MODES)("tree data in mode %s", (mode) => {
 
   it("keeps the ancestors of a filter match", async () => {
     const grid = await mount({ defaultExpanded: undefined });
-    grid.setFilters([{ columnId: "name", operator: "equals", value: "axe" }]);
+    grid.setFilterState([{ columnId: "name", operator: "equals", value: "axe" }]);
     await grid.settle();
     // A server filter leaves the rows to the server; the grid keeps them all and opens the parents.
     expect(idsOf(grid)).toEqual(mode === "FS" ? ["r0", "r1", "r2", "r3", "r4"] : ["r0", "r1", "r2"]);
@@ -81,7 +81,7 @@ describe.each(TREE_MODES)("tree data in mode %s", (mode) => {
 
   it("orders siblings by a sort, and keeps the data order under sortMode server", async () => {
     const grid = await mount();
-    grid.setSorts([{ columnId: "n", direction: "asc" }]);
+    grid.setSortState([{ columnId: "n", direction: "asc" }]);
     await grid.settle();
     expect(idsOf(grid)).toEqual(mode === "SS" ? ["r0", "r1", "r2", "r3", "r4"] : ["r3", "r4", "r0", "r1", "r2"]);
   });

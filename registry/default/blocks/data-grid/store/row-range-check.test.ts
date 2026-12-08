@@ -139,7 +139,7 @@ describe("row range checking", () => {
     const store = makeStore(12, { checkedRowsLifetime: "across-filters" });
     const { actions } = store.getState();
     actions.setAllRowsChecked(true);
-    actions.setFilters([{ filterId: "f", columnId: "t", operator: "equals", value: "hi" }] as never);
+    actions.setFilterState([{ filterId: "f", columnId: "t", operator: "equals", value: "hi" }] as never);
     const hidden = store.getState().hiddenCheckedRowIds;
     expect([...hidden].sort()).toEqual(["0", "1", "2", "3", "4", "5"]);
     expect(store.getState().viewIndex.length).toBe(6);

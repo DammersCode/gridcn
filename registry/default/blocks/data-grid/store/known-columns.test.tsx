@@ -35,22 +35,22 @@ describe("a sort or filter on an unknown column", () => {
     expect(group.filters.map((f) => f.columnId)).toEqual(["name"]);
   });
 
-  it("setFilters and setSorts drop unknown columns and warn once", () => {
+  it("setFilterState and setSortState drop unknown columns and warn once", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const onFilterChange = vi.fn();
-    const store = create({ onFilterChange });
-    store.getState().actions.setFilters([ghostFilter]);
-    store.getState().actions.setSorts([{ columnId: "ghost", direction: "desc" }]);
+    const onFilterStateChange = vi.fn();
+    const store = create({ onFilterStateChange });
+    store.getState().actions.setFilterState([ghostFilter]);
+    store.getState().actions.setSortState([{ columnId: "ghost", direction: "desc" }]);
     expect(store.getState().viewIndex).toEqual([0, 1]);
-    expect(onFilterChange).not.toHaveBeenCalled();
+    expect(onFilterStateChange).not.toHaveBeenCalled();
     expect(warnings(warn)).toHaveLength(1);
   });
 
   it("drops the spec in server mode too, so the server never receives it", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const onSortChange = vi.fn();
-    const store = create({ sortMode: "server", filterMode: "server", onSortChange });
-    store.getState().actions.setSorts([{ columnId: "ghost", direction: "asc" }, { columnId: "name", direction: "asc" }]);
-    expect(onSortChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
+    const onSortStateChange = vi.fn();
+    const store = create({ sortMode: "server", filterMode: "server", onSortStateChange });
+    store.getState().actions.setSortState([{ columnId: "ghost", direction: "asc" }, { columnId: "name", direction: "asc" }]);
+    expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "name", direction: "asc" }]);
   });
 });

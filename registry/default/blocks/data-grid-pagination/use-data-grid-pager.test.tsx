@@ -30,7 +30,7 @@ describe("useDataGridPager", () => {
 
   it("the total follows a filter over every page", () => {
     const { result } = setup();
-    act(() => result.current.api.actions.setFilters([{ columnId: "n", operator: "gte", value: "20" }]));
+    act(() => result.current.api.actions.setFilterState([{ columnId: "n", operator: "gte", value: "20" }]));
     expect(result.current.pager).toMatchObject({ totalRowCount: 3, pageCount: 1 });
   });
 

@@ -169,7 +169,7 @@ describe("echo detection after a foreign sync", () => {
 
 type Site = { site: string; run: (store: StoreApi<DataGridStoreState>) => void; check: (data: readonly unknown[]) => void };
 
-const sortByName = (store: StoreApi<DataGridStoreState>) => store.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]);
+const sortByName = (store: StoreApi<DataGridStoreState>) => store.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]);
 const ids = (data: readonly unknown[]) => (data as readonly Row[]).map((row) => row.id);
 
 const sites: Site[] = [

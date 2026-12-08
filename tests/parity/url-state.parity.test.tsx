@@ -109,7 +109,7 @@ describe("URL state in mode API (write-through with onDataChange)", () => {
       await Promise.resolve();
     });
     expect(onUrlUpdate).not.toHaveBeenCalled();
-    await act(async () => state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    await act(async () => state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect((onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined)?.searchParams.get("sort")).toBe("n:desc"));
   });
 });

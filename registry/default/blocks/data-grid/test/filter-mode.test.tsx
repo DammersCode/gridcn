@@ -42,13 +42,13 @@ describe("viewFilters", () => {
 });
 
 describe("filterMode", () => {
-  it('"server" tracks the spec and fires onFilterChange without filtering the view', () => {
-    const onFilterChange = vi.fn();
-    const { state } = mount({ filterMode: "server", onFilterChange });
-    act(() => state().actions.setFilters(alice));
+  it('"server" tracks the spec and fires onFilterStateChange without filtering the view', () => {
+    const onFilterStateChange = vi.fn();
+    const { state } = mount({ filterMode: "server", onFilterStateChange });
+    act(() => state().actions.setFilterState(alice));
     expect(state().filterState).toEqual(alice);
     expect(state().viewIndex).toEqual([0, 1, 2]);
-    expect(onFilterChange).toHaveBeenCalledTimes(1);
+    expect(onFilterStateChange).toHaveBeenCalledTimes(1);
   });
 
   it('"server" mounted with a defaultFilterState keeps the identity view', () => {
@@ -89,7 +89,7 @@ describe("filterMode", () => {
 
   it('"client" (default) filters the rows', () => {
     const { state } = mount({});
-    act(() => state().actions.setFilters(alice));
+    act(() => state().actions.setFilterState(alice));
     expect(state().viewIndex).toEqual([1]);
   });
 });

@@ -131,7 +131,7 @@ describe("client pivot", () => {
 
   it("orders the keys by a sort on the pivot column", () => {
     const { state, ids } = make();
-    state().actions.setSorts([{ columnId: "year", direction: "desc" }]);
+    state().actions.setSortState([{ columnId: "year", direction: "desc" }]);
     expect(ids()).toEqual(["region", id(2025), id(2024), id(null)]);
   });
 
@@ -139,7 +139,7 @@ describe("client pivot", () => {
     const { state, ids } = make();
     state().actions.selectCellAt({ row: 1, col: 2 });
     expect(state().activeCell).toEqual({ row: 1, col: 2 });
-    state().actions.setFilters([{ columnId: "year", operator: "equals", value: "2025" }]);
+    state().actions.setFilterState([{ columnId: "year", operator: "equals", value: "2025" }]);
     expect(ids()).toEqual(["region", id(2025)]);
     expect(state().activeCell).toEqual({ row: 1, col: 1 });
   });

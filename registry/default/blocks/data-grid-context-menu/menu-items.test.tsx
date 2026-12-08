@@ -316,7 +316,7 @@ describe("delete-rows after a sort", () => {
     act(() => actions!.selectCellAt({ row: 0, col: 0 }));
     act(() => actions!.setRowCheckedAt(viewIndex(2), true));
     act(() => actions!.setRowCheckedAt(viewIndex(3), true));
-    act(() => actions!.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => actions!.setSortState([{ columnId: "name", direction: "asc" }]));
 
     act(() => item(specs, "delete-rows")!.onClick!());
 
@@ -344,7 +344,7 @@ describe("row items with only hidden checked rows", () => {
     );
     act(() => {
       actions.setRowCheckedAt(viewIndex(0), true);
-      actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Bob" }]);
+      actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Bob" }]);
     });
     await waitFor(() => expect(item(cell, "delete-rows")?.disabled).toBe(true));
     expect(item(cell, "duplicate-rows")?.disabled).toBe(true);
@@ -394,7 +394,7 @@ describe("Insert row anchor", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    await act(async () => api.getState().actions.setSorts([{ columnId: "score", direction: "desc" }]));
+    await act(async () => api.getState().actions.setSortState([{ columnId: "score", direction: "desc" }]));
     await act(async () => item(cell, "insert-row-below")?.onClick?.());
     expect((api.getState().data as Row[]).map((r) => r.id)).toEqual(["r0", "new", "r1"]);
   });

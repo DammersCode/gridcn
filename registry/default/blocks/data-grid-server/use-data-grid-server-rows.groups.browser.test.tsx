@@ -42,7 +42,7 @@ describe("a grouped server grid in a browser", () => {
     treegrid().dispatchEvent(new Event("scroll"));
     await settle();
     expect(treegrid().scrollTop).toBeGreaterThan(2000);
-    latest.gridProps.onSortChange?.([{ columnId: "qty", direction: "desc" }]);
+    latest.gridProps.onSortStateChange?.([{ columnId: "qty", direction: "desc" }]);
     await settle();
     expect(treegrid().scrollTop).toBeGreaterThan(2000);
     expect(treegrid().querySelector("[data-grid-group-row]")).not.toBeNull();

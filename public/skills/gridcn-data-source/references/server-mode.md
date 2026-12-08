@@ -83,12 +83,12 @@ function OrdersGrid() {
     onPageSizeChange: setPageSize,
   });
 
-  const onSortChange = (next: SortSpec[]) => {
+  const onSortStateChange = (next: SortSpec[]) => {
     setSorts(next);
     setPage(1);
   };
 
-  const onFilterChange = (next: FilterNode[]) => {
+  const onFilterStateChange = (next: FilterNode[]) => {
     setFilters(next);
     setPage(1);
   };
@@ -105,9 +105,9 @@ function OrdersGrid() {
         columns={columns}
         totalRowCount={total}
         sortState={sorts}
-        onSortChange={onSortChange}
+        onSortStateChange={onSortStateChange}
         filterState={filters}
-        onFilterChange={onFilterChange}
+        onFilterStateChange={onFilterStateChange}
         searchText={searchText}
         onSearchTextChange={onSearchTextChange}
       />

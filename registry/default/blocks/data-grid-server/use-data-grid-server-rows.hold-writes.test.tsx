@@ -183,7 +183,7 @@ describe("a write while the old rows are held", () => {
   const holdOnSort = async (t: ReturnType<typeof setup>, city = "A-c0") => {
     await waitFor(() => expect(t.cityOf("A0")).toBe(city));
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await settle();
     expect(t.hook().providerProps.serverHeld).toBe(true);
   };
@@ -296,7 +296,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().selectAllMatching());
     expect(t.selected()).toMatchObject({ mode: "allMatching", count: 7 });
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await settle();
     expect(t.selected()).toMatchObject({ mode: "allMatching", count: null });
     await t.land();
@@ -338,7 +338,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Saving"));
     expect(t.saves).toHaveLength(1);
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await t.land();
     expect(t.cityOf("A0")).toBe("Saving");
   });

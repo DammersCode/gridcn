@@ -249,7 +249,7 @@ describe("scroll mode: server filter", () => {
     let api!: StoreApi<DataGridStoreState>;
     await render(<ServerGrid fetchRows={fetchRows} onReady={(a) => (api = a)} />);
     await vi.waitFor(() => expect(document.body.textContent).toContain("Person 0"));
-    api.getState().actions.setFilters(spec);
+    api.getState().actions.setFilterState(spec);
     await vi.waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.filters).toHaveLength(1));
     await vi.waitFor(() => expect(api.getState().viewIndex).toHaveLength(10_000));
     document.querySelector<HTMLElement>('[role="grid"]')!.scrollTop = 500 * ROW_HEIGHT;
@@ -290,7 +290,7 @@ describe("scroll mode: checked rows across windows", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("Person 500"));
     expect(readSelectedRows(api.getState())).toMatchObject({ mode: "ids", ids: ["row-1", "row-2"] });
 
-    api.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]);
+    api.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]);
     await vi.waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.sorts).toHaveLength(1));
     await vi.waitFor(() => expect((api.getState().data as (Row | undefined)[]).some((row) => row?.id.startsWith("sorted-"))).toBe(true));
     expect(readSelectedRows(api.getState())).toMatchObject({ mode: "ids", ids: expect.arrayContaining(["row-1", "row-2"]) });

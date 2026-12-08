@@ -86,10 +86,10 @@ describe("useDataGridServerRows", () => {
     act(() => result.current.pager.onPageChange(4));
     await waitFor(() => expect(result.current.gridProps.loading).toBe(false));
     expect(result.current.pager.page).toBe(4);
-    act(() => result.current.gridProps.onFilterChange([{ filterId: "f", columnId: "id", operator: "contains", value: "1" }] as never));
+    act(() => result.current.gridProps.onFilterStateChange([{ filterId: "f", columnId: "id", operator: "contains", value: "1" }] as never));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.filters).toHaveLength(1));
     expect(fetchRows.mock.calls.at(-1)![0].page).toBe(1);
-    act(() => result.current.gridProps.onSortChange([{ columnId: "id", direction: "desc" }]));
+    act(() => result.current.gridProps.onSortStateChange([{ columnId: "id", direction: "desc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.sorts).toEqual([{ columnId: "id", direction: "desc" }]));
     act(() => result.current.gridProps.onSearchTextChange("zz"));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.searchText).toBe("zz"));
@@ -263,8 +263,8 @@ describe("useDataGridServerRows", () => {
       return [
         gridProps.getRowId,
         gridProps.onDataChange,
-        gridProps.onSortChange,
-        gridProps.onFilterChange,
+        gridProps.onSortStateChange,
+        gridProps.onFilterStateChange,
         gridProps.onSearchTextChange,
         providerProps.onDataChange,
         rootProps.onRetry,
@@ -474,7 +474,7 @@ describe("useDataGridServerRows", () => {
         vi.fn<Fetch>(() => new Promise(() => {})),
         { page: 3, onPageChange },
       );
-      act(() => result.current.gridProps.onSortChange([{ columnId: "id", direction: "desc" }]));
+      act(() => result.current.gridProps.onSortStateChange([{ columnId: "id", direction: "desc" }]));
       expect(onPageChange).not.toHaveBeenCalled();
     });
 

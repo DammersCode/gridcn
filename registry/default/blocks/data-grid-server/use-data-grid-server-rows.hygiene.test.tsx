@@ -592,7 +592,7 @@ describe("races and cleanup", () => {
   it("a spec change drops the waiting blocks and the timer, and nothing from the old spec lands", async () => {
     const t = await mount({ loadDelayMs: 100 });
     await t.report(100, 110);
-    act(() => t.server().gridProps.onSortChange([{ columnId: "name", direction: "asc" }] as never));
+    act(() => t.server().gridProps.onSortStateChange([{ columnId: "name", direction: "asc" }] as never));
     await t.advance(500);
     expect(t.starts().filter((start) => start === 100)).toHaveLength(0);
   });
@@ -600,7 +600,7 @@ describe("races and cleanup", () => {
   it("a spec change aborts the in-flight blocks", async () => {
     const t = await mount();
     await t.report(100, 110);
-    act(() => t.server().gridProps.onSortChange([{ columnId: "name", direction: "asc" }] as never));
+    act(() => t.server().gridProps.onSortStateChange([{ columnId: "name", direction: "asc" }] as never));
     expect(t.latest(100).signal.aborted).toBe(true);
   });
 

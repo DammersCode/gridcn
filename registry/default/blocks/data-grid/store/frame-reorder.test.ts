@@ -16,8 +16,8 @@ const SORTS: SortSpec[] = [{ columnId: "score", direction: "asc" }];
 function makeStore(extra: Record<string, unknown> = {}, filters: FilterSpec[] = []) {
   const data: Row[] = Array.from({ length: 600 }, (_, i) => ({ id: `r${i}`, age: 18 + (i % 50), score: (i * 7) % 90 }));
   const store = createDataGridStore({ data, columns, getRowId: (row: unknown) => (row as Row).id, cellTypes: builtinCellTypes, onDataChange: () => {}, ...extra });
-  store.getState().actions.setSorts(SORTS);
-  if (filters.length > 0) store.getState().actions.setFilters(filters);
+  store.getState().actions.setSortState(SORTS);
+  if (filters.length > 0) store.getState().actions.setFilterState(filters);
   return store;
 }
 
@@ -101,7 +101,7 @@ describe('reorder: "frame"', () => {
   it("cancels the pending frame when a sort change rebuilds the view", () => {
     const store = makeStore();
     tick(store, 3, 500);
-    store.getState().actions.setSorts([{ columnId: "score", direction: "desc" }]);
+    store.getState().actions.setSortState([{ columnId: "score", direction: "desc" }]);
     expect(frames.size).toBe(0);
   });
 

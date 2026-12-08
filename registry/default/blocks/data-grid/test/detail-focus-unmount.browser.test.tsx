@@ -100,7 +100,7 @@ describe("detail rows: focus when a focused detail row unmounts", () => {
   it.each([
     ["a delete of its row", async ({ api }: Ctx) => api.actions.deleteRows(["r2"])],
     ["a data prop without its row", async ({ rerender }: Ctx) => rerender({ data: rows.filter((r) => r.id !== "r2") })],
-    ["a filter that hides its row", async ({ api }: Ctx) => api.actions.setFilters([{ columnId: "name", operator: "equals", value: "Name 0" }])],
+    ["a filter that hides its row", async ({ api }: Ctx) => api.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Name 0" }])],
     ["a groupBy that folds its row away", async ({ rerender }: Ctx) => rerender({ group: true })],
   ])("moves focus to the grid root, which hands it to a cell, after %s", async (_, act) => {
     const ctx = await mountWithFocusIn("r2");

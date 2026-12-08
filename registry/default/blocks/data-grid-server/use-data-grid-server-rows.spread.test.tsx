@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const wiringWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([message]) => !String(message).includes("`pager`"));
 
-function mount(mode: "pages" | "scroll", after: { onDataChange?: () => void; onRenderedRowsChange?: () => void; onSortChange?: () => void; onFilterChange?: () => void; plugins?: readonly DataGridPlugin<unknown>[]; onSave?: () => Promise<void> }, hookOptions: { onSave?: () => Promise<void> } = {}) {
+function mount(mode: "pages" | "scroll", after: { onDataChange?: () => void; onRenderedRowsChange?: () => void; onSortStateChange?: () => void; onFilterStateChange?: () => void; plugins?: readonly DataGridPlugin<unknown>[]; onSave?: () => Promise<void> }, hookOptions: { onSave?: () => Promise<void> } = {}) {
   let server!: UseDataGridServerRowsResult<Row> | UseDataGridServerRowsScrollResult<Row>;
   let store!: StoreApi<DataGridStoreState>;
   function Probe() {
@@ -85,17 +85,17 @@ describe.each(["pages", "scroll"] as const)("a plugins prop after the gridProps 
   });
 });
 
-describe.each(["pages", "scroll"] as const)("onSortChange and onFilterChange props after the gridProps spread, %s mode", (mode) => {
+describe.each(["pages", "scroll"] as const)("onSortStateChange and onFilterStateChange props after the gridProps spread, %s mode", (mode) => {
   it("run next to the hook's, which still owns the spec", async () => {
-    const onSortChange = vi.fn();
-    const onFilterChange = vi.fn();
-    const t = mount(mode, { onSortChange, onFilterChange });
+    const onSortStateChange = vi.fn();
+    const onFilterStateChange = vi.fn();
+    const t = mount(mode, { onSortStateChange, onFilterStateChange });
     await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
-    act(() => t.state().actions.setSorts([{ columnId: "name", direction: "asc" }]));
-    expect(onSortChange).toHaveBeenCalledTimes(1);
+    act(() => t.state().actions.setSortState([{ columnId: "name", direction: "asc" }]));
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
     expect(t.server().spec.sorts).toHaveLength(1);
-    act(() => t.state().actions.setFilters([{ type: "condition", columnId: "name", operator: "contains", value: "x" } as never]));
-    expect(onFilterChange).toHaveBeenCalledTimes(1);
+    act(() => t.state().actions.setFilterState([{ type: "condition", columnId: "name", operator: "contains", value: "x" } as never]));
+    expect(onFilterStateChange).toHaveBeenCalledTimes(1);
     expect(t.server().spec.filters).toHaveLength(1);
   });
 });

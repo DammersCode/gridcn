@@ -17,21 +17,21 @@ function makeStore(extra: Partial<InternalSyncProps> = {}) {
 }
 
 describe("an explicit undefined reads as an omitted option", () => {
-  it("sortState: undefined leaves the sort uncontrolled, so defaultSortState seeds it and setSorts applies", () => {
+  it("sortState: undefined leaves the sort uncontrolled, so defaultSortState seeds it and setSortState applies", () => {
     const omitted = makeStore({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
     const explicit = makeStore({ sortState: undefined, defaultSortState: [{ columnId: "name", direction: "asc" }] });
     for (const store of [omitted, explicit]) {
       expect(store.getState().sortControlled).toBe(false);
       expect(store.getState().sortState).toEqual([{ columnId: "name", direction: "asc" }]);
-      store.getState().actions.setSorts([{ columnId: "name", direction: "desc" }]);
+      store.getState().actions.setSortState([{ columnId: "name", direction: "desc" }]);
       expect(store.getState().sortState).toEqual([{ columnId: "name", direction: "desc" }]);
     }
   });
 
-  it("setSearch keeps a search option that the call sets to undefined", () => {
+  it("setSearchText keeps a search option that the call sets to undefined", () => {
     const store = makeStore();
-    store.getState().actions.setSearch("a", { matchCase: true, wholeCell: true });
-    store.getState().actions.setSearch("a", { matchCase: undefined, wholeCell: false });
+    store.getState().actions.setSearchText("a", { matchCase: true, wholeCell: true });
+    store.getState().actions.setSearchText("a", { matchCase: undefined, wholeCell: false });
     expect(store.getState().searchOptions).toEqual({ matchCase: true, wholeCell: false });
   });
 });

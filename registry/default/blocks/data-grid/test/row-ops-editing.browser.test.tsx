@@ -209,7 +209,7 @@ describe("row ops under an open edit session", () => {
     await renderGrid((s) => (store = s));
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
-    store!.getState().actions.setSorts([{ columnId: "age", direction: "asc" }]);
+    store!.getState().actions.setSortState([{ columnId: "age", direction: "asc" }]);
     await vi.waitFor(() => expect(nameCell(0).textContent).toBe("Person 0")); // row-0 (age 20) is on top
 
     await openEditorOnRow(0, "X"); // row-0

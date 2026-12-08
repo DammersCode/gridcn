@@ -639,7 +639,7 @@ describe("DataGridFilterMenu", () => {
         columns={hiddenAgeColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "age", operator: "gt", value: "40" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
@@ -668,7 +668,7 @@ describe("DataGridFilterMenu", () => {
         columns={hiddenColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "age", operator: "equals", value }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
@@ -880,7 +880,7 @@ describe("DataGridFilterMenu typed value inputs", () => {
         columns={richColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "active", operator: "equals", value: "true" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
         labels={{ toolbar: { filterValueTrue: "Yes", filterValueFalse: "No" } }}
       >
         <DataGridToolbar>
@@ -903,7 +903,7 @@ describe("DataGridFilterMenu typed value inputs", () => {
         columns={richColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "role", operator: "equals", value: "admin" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
