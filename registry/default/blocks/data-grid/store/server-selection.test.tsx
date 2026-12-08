@@ -489,7 +489,7 @@ describe("onBeforeDeleteRows while all-matching is on", () => {
     m.rerender({ ...props, data: PAGE_TWO });
     expect(m.remembered()).toEqual(["b"]);
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 0 }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 0, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(m.state().allMatching).toBe(false);
   });
 });

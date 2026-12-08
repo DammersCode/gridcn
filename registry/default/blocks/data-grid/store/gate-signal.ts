@@ -1,4 +1,3 @@
-import { warnDevOnce } from "../is-dev";
 import type { DataGridStoreState } from "./types";
 
 /** The consumer hooks that can answer with a promise; `import` is the import dialog's parse and build, `mapColumn` its column match, `processReplace` the find-replace panel's hook, `validate` an async column `validate` that holds a paste, fill, or clear. */
@@ -7,15 +6,9 @@ export type GateName = "processPaste" | "processCellFromClipboard" | "validateRo
 /** The last argument of an async gate: `signal` aborts when a newer run supersedes this one, the result can no longer apply, or the grid unmounts. */
 export type GateContext = { signal: AbortSignal };
 
-/** `payload` plus the 2.1 `payload.signal`, kept off its keys: a read returns the run's signal and warns once that `ctx.signal` replaces it. */
-export function withPayloadSignal<T extends object>(payload: T, run: { readonly signal: AbortSignal }, gate: string): T & { readonly signal: AbortSignal } {
-  const legacy = {
-    get signal(): AbortSignal {
-      warnDevOnce(`${gate}: payload.signal is deprecated: read ctx.signal, the second argument`);
-      return run.signal;
-    },
-  };
-  return Object.assign(Object.defineProperty(legacy, "signal", { enumerable: false }), payload);
+/** A copy of `payload` with the 2.1 `payload.signal` set to `ctx.signal`, also when the payload holds a `signal`. A plain property, so a spread keeps it; removed in 3.0. */
+export function withPayloadSignal<T extends object>(payload: T, ctx: GateContext): Omit<T, "signal"> & { signal: AbortSignal } {
+  return { ...payload, signal: ctx.signal };
 }
 
 /** Shared identity while no gate is pending, so a selector on `gatesPending` does not churn. */
@@ -26,7 +19,7 @@ export type GateWatch = (now: DataGridStoreState, prev: DataGridStoreState) => b
 
 /**
  * One run of a gate. The `signal` getter creates its controller on first read, so a sync gate that
- * never reads it pays for no controller. The run itself is the `{ signal }` context of `validateRow`.
+ * never reads it pays for no controller. A gate gets a plain `{ signal }` ctx, never the run.
  */
 export class GateRun {
   private cancelled = false;

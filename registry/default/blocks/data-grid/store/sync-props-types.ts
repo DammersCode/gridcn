@@ -127,7 +127,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * paste. The cell cap applies to the settled grid. `ctx.signal` aborts when the grid goes read-only,
    * an edit starts, `gateTimeoutMs` runs out, or the grid unmounts; an aborted result is dropped.
    */
-  processPaste?: ((payload: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; /** @deprecated Read `ctx.signal`; this one warns once in development. */ signal: AbortSignal }, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
+  processPaste?: ((payload: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
   /**
    * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain numbers
    * exempt) with `'` in the clipboard text and HTML, for Ctrl+C/Ctrl+X and the context menu's
@@ -216,7 +216,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * the grid goes read-only, the rows or the checked rows change, or the grid unmounts; an aborted
    * result is dropped.
    */
-  onBeforeDeleteRows?: ((payload: { rowIds: readonly string[]; hiddenCount: number; /** @deprecated Read `ctx.signal`; this one warns once in development. */ signal: AbortSignal }, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
+  onBeforeDeleteRows?: ((payload: { rowIds: readonly string[]; hiddenCount: number; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
   /**
    * Supplies the values of the header filter popover and the `isAnyOf` input from a backend, one list
    * per search. Columns with `options.choices` keep their declared list. Without it, both lists come

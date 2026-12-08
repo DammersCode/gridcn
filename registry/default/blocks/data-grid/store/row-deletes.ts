@@ -62,7 +62,8 @@ function confirmThenDelete(env: WriteEnv, s: DataGridStoreState, dataRowIndexes:
   const run = ctx.gates.begin("onBeforeDeleteRows");
   let verdict: boolean | void | Promise<boolean | void>;
   try {
-    verdict = confirm(withPayloadSignal({ rowIds, hiddenCount }, run, "onBeforeDeleteRows"), run);
+    const gate = { signal: run.signal };
+    verdict = confirm(withPayloadSignal({ rowIds, hiddenCount }, gate), gate);
   } catch (error) {
     reportCallbackError("onBeforeDeleteRows threw, so the delete is cancelled:", error);
     return skippedBy(env, "deleteRows", "gate-threw");

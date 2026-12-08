@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import { createDataGridStore } from "./create-store";
-import { EMPTY_GATES_PENDING, createGateTracker, type GateName } from "./gate-signal";
+import { EMPTY_GATES_PENDING, createGateTracker, withPayloadSignal, type GateName } from "./gate-signal";
 import { getInternalActions } from "./internal-actions";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
@@ -112,6 +112,24 @@ describe("gate tracker", () => {
     expect([...published[0]!]).toEqual(["import"]);
     release();
     expect(published[1]).toBe(EMPTY_GATES_PENDING);
+  });
+});
+
+describe("withPayloadSignal", () => {
+  const ctx = { signal: new AbortController().signal };
+
+  it("adds the ctx signal as a plain property that a spread keeps", () => {
+    const payload = withPayloadSignal({ rowIds: ["a"] }, ctx);
+    expect(Object.getOwnPropertyDescriptor(payload, "signal")).toMatchObject({ value: ctx.signal, enumerable: true });
+    expect({ ...payload }.signal).toBe(ctx.signal);
+  });
+
+  it("takes a payload that already holds a signal, gives the ctx signal, and leaves the payload alone", () => {
+    const own = Object.freeze({ plan: 1, signal: new AbortController().signal });
+    const payload = withPayloadSignal(own, ctx);
+    expect(payload.signal).toBe(ctx.signal);
+    expect(payload.plan).toBe(1);
+    expect(own.signal).not.toBe(ctx.signal);
   });
 });
 
@@ -503,7 +521,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -520,7 +538,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -537,7 +555,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },

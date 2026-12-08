@@ -88,7 +88,7 @@ export type ProcessFillContext = {
   target: GridRect;
   /** The fill text for `target`, before parsing and validation. */
   cells: string[][];
-  /** @deprecated Read `ctx.signal`, the second argument; this one warns once in development. */
+  /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
   signal: AbortSignal;
 };
 
@@ -423,7 +423,8 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const run = gates.begin("processFill", (now) => now.readOnly);
       let processed: ReturnType<NonNullable<typeof processFill>>;
       try {
-        processed = processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, run, "processFill"), run) : filled;
+        const gate = { signal: run.signal };
+        processed = processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled;
       } catch (error) {
         run.cancel();
         reportCallbackError("processFill threw, so the fill is cancelled:", error);

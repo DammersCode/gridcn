@@ -120,7 +120,8 @@ function applyParsedPaste(
   const run = new GateRun("processPaste", (now) => now.readOnly || now.editing !== null);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
-    gated = s.processPaste ? s.processPaste(withPayloadSignal({ cells: tiled, target, ...pasteTargetIds(s, target, tiled) }, run, "processPaste"), run) : tiled;
+    const gate = { signal: run.signal };
+    gated = s.processPaste ? s.processPaste(withPayloadSignal({ cells: tiled, target, ...pasteTargetIds(s, target, tiled) }, gate), gate) : tiled;
   } catch (error) {
     run.cancel();
     reportCallbackError("processPaste threw, so the paste is cancelled:", error);

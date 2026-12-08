@@ -231,7 +231,7 @@ describe("the delete gate", () => {
     const signals: AbortSignal[] = [];
     const m = mount({
       onGateAborted,
-      onBeforeDeleteRows: ({ signal }) => {
+      onBeforeDeleteRows: (_payload, { signal }) => {
         signals.push(signal);
         return call++ === 0 ? first.promise : Promise.resolve(true);
       },

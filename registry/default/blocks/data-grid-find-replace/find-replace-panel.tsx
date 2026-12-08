@@ -64,7 +64,7 @@ export type PanelStore = {
 
 /** Replace options plus the panel's own. */
 export type PanelOptions = ReplaceOptions & {
-  processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; this one warns once in development. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
+  processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
   className?: string | undefined;
   findScope?: "loaded" | "result" | undefined;
   labels?: DeepPartialLabels<DataGridFindReplaceLabels> | undefined;

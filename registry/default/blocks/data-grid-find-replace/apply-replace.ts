@@ -179,7 +179,10 @@ function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace 
   });
   gates.hold(hookRun);
   void Promise.resolve()
-    .then(() => processReplace(withPayloadSignal({ plan }, hookRun, "processReplace"), hookRun))
+    .then(() => {
+      const gate = { signal: hookRun.signal };
+      return processReplace(withPayloadSignal({ plan }, gate), gate);
+    })
     .then(
       (result) => {
         gates.settle(hookRun);
