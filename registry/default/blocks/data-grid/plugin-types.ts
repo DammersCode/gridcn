@@ -37,8 +37,8 @@ export type DataGridApi<TData> = {
   /** A copy of the committed column layout (a resize drag counts once released); `actions.setColumnLayout` restores it. */
   getColumnLayout(): ColumnLayout;
   /**
-   * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
-   * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.
+   * The row id of every view row, in view order, like `useDataGridRowIds`; with `pageSize`, the rows of the shown page only. A group row gets its group id
+   * (`isGroupRowId`), and an unloaded row (a hole of a lazy source) its placeholder id, so entry `i` is the id of view row `i`. `{ loaded: true }` leaves the placeholders out.
    */
   getViewRowIds(options?: { loaded?: boolean | undefined }): readonly string[];
 };

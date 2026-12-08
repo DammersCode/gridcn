@@ -6,7 +6,7 @@ import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -106,12 +106,11 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
     getViewRowIds(options) {
       const s = read();
       const ids: string[] = [];
-      for (const dataRowIndex of s.viewIndex) {
-        if (dataRowIndex < 0) continue;
-        const row = s.data[dataRowIndex];
-        if (row !== undefined) ids.push(s.getRowId(row, dataRowIndex));
+      s.viewIndex.forEach((dataRowIndex, viewRow) => {
+        const id = rowIdAtViewRow(s, viewRow);
+        if (id !== undefined) ids.push(id);
         else if (!options?.loaded) ids.push(holeRowId(dataRowIndex));
-      }
+      });
       return ids;
     },
   };
