@@ -6,7 +6,7 @@ aliases: ["reorder rows", "drag rows", "drag and drop rows", "rearrange rows", "
 icon: GripVertical
 ---
 
-Some lists have a meaning in their order, such as a playlist or a priority queue. Users drag the handle in the [row marker](/docs/rows-pages-menus/row-markers) column to move a row. A thin line marks the drop target, and the row moves on release. Keyboard shortcuts and `reorderRows` do the same without a pointer.
+Some lists have a meaning in their order, such as a playlist or a priority queue. Users drag the handle in the [row marker](/docs/rows-pages-menus/row-markers) column to move a row. A thin line marks the drop target, and the row moves on release. Keyboard shortcuts and `moveRowsAt` do the same without a pointer.
 
 <ComponentPreview name="data-grid-row-reorder-demo" />
 
@@ -45,7 +45,7 @@ function Playlist() {
 | --- | --- | --- |
 | `rowMarkers` | `RowMarkersMode` | `"none"` |
 
-A `reorder` family mode arms the drag and the keyboard moves. A plain mode (`"number"`, `"checkbox"`, `"both"`) or `"none"` turns them off. `reorderRows` runs in every mode.
+A `reorder` family mode arms the drag and the keyboard moves. A plain mode (`"number"`, `"checkbox"`, `"both"`) or `"none"` turns them off. The move actions run in every mode.
 
 ## Drag a row
 
@@ -63,7 +63,7 @@ A row at the edge blocks the whole move. The keys need a reorder marker mode, an
 
 ## Move rows from code
 
-`reorderRows(rows, to)` and `moveRowsBy(rows, delta)` come from `useDataGridActions`. If rows moved, both return `true`. Both address view indexes:
+`moveRowsAt(rows, to)`, `moveRowsBy(rows, delta)`, and `moveRows(rowIds, target)` come from `useDataGridActions`. Each returns a `RowActionResult`: `{ ok: true }` if rows moved. The first two address view indexes:
 
 ```tsx
 import { useDataGridActions } from "@/components/data-grid/data-grid";
@@ -73,7 +73,7 @@ function MoveTools() {
 
   return (
     <>
-      <button type="button" onClick={() => actions.reorderRows(0, 3)}>
+      <button type="button" onClick={() => actions.moveRowsAt(0, 3)}>
         Row 1 to position 4
       </button>
       <button type="button" onClick={() => actions.moveRowsBy([4, 5], -1)}>
@@ -86,9 +86,19 @@ function MoveTools() {
 
 `rows` is one view index or a list. `to` is the final index of the first row. Moving row 0 to index 3 shifts rows 1 to 3 up. A list moves as one block: the rows keep their order and land next to each other. A repeated index counts once. `to` must leave room for the whole block. `moveRowsBy` shifts every listed row by `delta` and keeps the gaps.
 
-Under client pagination, `reorderRows` and `moveRowsBy` take page rows, and a move stays inside the shown page. A row, a `to`, or a shift that leaves the page counts as outside the grid, so the call returns `false`. `from` and `to` in `change.ops` are indices of the whole data array.
+`moveRows` takes row ids and drops them as one block next to another row. The target is `{ beforeRowId }` or `{ afterRowId }`. The grid skips an id that matches no row:
 
-These calls return `false`, change nothing, and report through [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results) with `action: "moveRows"`. The reason tells why:
+```ts
+import type { DataGridActions } from "@/components/data-grid/data-grid";
+
+function moveToTop(actions: DataGridActions, rowIds: string[], id: string) {
+  return actions.moveRows(rowIds, { beforeRowId: id });
+}
+```
+
+Under client pagination, the move actions take page rows, and a move stays inside the shown page. A row, a `to`, or a shift that leaves the page counts as outside the grid, so the call returns `"nothing-to-do"`. `moveRows` skips the rows of other pages. `from` and `to` in `change.ops` are indices of the whole data array.
+
+These calls return `{ ok: false, reason }`, change nothing, and report through [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results) with `action: "moveRows"`. The reason tells why:
 
 | Reason | When |
 | --- | --- |
@@ -97,7 +107,7 @@ These calls return `false`, change nothing, and report through [`onRowActionSkip
 | `"server-groups"` | The server lays out the groups. |
 | `"unloaded-rows"` | The grid holds unloaded rows in scroll mode. |
 | `"server-held"` | The spec changed, and the grid holds the old rows until the answers land. |
-| `"nothing-to-do"` | The drop leaves the rows where they are. The list is empty. An index or `to` is outside the grid. `moveRowsBy` shifts a row out of the grid. |
+| `"nothing-to-do"` | The drop leaves the rows where they are. The list is empty. An index or `to` is outside the grid. `moveRowsBy` shifts a row out of the grid. `moveRows` finds no row, or no target row. |
 
 In development, the grid also warns for `"view-ordered"` and `"unloaded-rows"`.
 

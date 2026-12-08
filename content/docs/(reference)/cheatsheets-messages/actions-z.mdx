@@ -40,15 +40,18 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `extendTo` | Extends the selection to the cell named by the stable `CellRef`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `extendToAt` | Takes a `ViewCoord` in place of the `CellRef` of `extendTo`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `flashCells` | Plays the fade pulse on the given cells. It is not a data change. | [Push live values](/docs/rows-live-data/stream-updates#flash-cells) |
-| `insertRow` | Inserts one row from `createRow` above or below a view index. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
-| `insertRows` | Inserts `count` rows from `createRow` above or below a view index, as one change. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
-| `moveRowsBy` | Shifts rows by `delta` and keeps the gaps between them. Returns whether rows moved. | [Row order](/docs/rows-pages-menus/row-order) |
+| `insertRow` | Deprecated: call `insertRowsAt(viewRowIndex, 1, position)`. Returns a `RowActionResult`. | [2.2 breaking changes: API](/docs/support-upgrades/breaking-changes-2-2-api) |
+| `insertRows` | Deprecated: call `insertRowsAt` with the same arguments. Returns a `RowActionResult`. | [2.2 breaking changes: API](/docs/support-upgrades/breaking-changes-2-2-api) |
+| `insertRowsAt` | Inserts `count` rows (default 1) from `createRow` above or below (default) a view index, as one change. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
+| `moveRows` | Moves the rows with the given ids as one block before or after a row id. Returns a `RowActionResult`. | [Row order](/docs/rows-pages-menus/row-order) |
+| `moveRowsAt` | Moves rows as one block to a view index. Returns a `RowActionResult`. | [Row order](/docs/rows-pages-menus/row-order) |
+| `moveRowsBy` | Shifts rows by `delta` and keeps the gaps between them. Returns a `RowActionResult`. | [Row order](/docs/rows-pages-menus/row-order) |
 | `previewColumnWidth` | Writes a column width while a resize drag moves. Fires `onColumnResizing`. | [Column sizing](/docs/columns/column-sizing) |
 | `pushRange` | Adds a new range at a `CellRef`, as a Ctrl or Cmd click does. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `pushRangeAt` | Takes a `ViewCoord` in place of the `CellRef` of `pushRange`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `reconcileView` | Rebuilds the view index that a deferred `updateCells` postponed, and clears `viewStale`. | [Push live values](/docs/rows-live-data/stream-updates) |
 | `refreshRowHeights` | Reads every row height from `getRowHeight` and every detail height from `detailHeight` again. Call it after a height changes without a new row object or a sampled row. | [Variable row heights](/docs/theme-style-language/variable-row-heights#refresh) |
-| `reorderRows` | Moves rows as one block to a view index. Returns whether rows moved. | [Row order](/docs/rows-pages-menus/row-order) |
+| `reorderRows` | Deprecated: call `moveRowsAt`. Returns whether rows moved. | [2.2 breaking changes: API](/docs/support-upgrades/breaking-changes-2-2-api) |
 | `replaceRowId` | Swaps the id of a row for the id that the server assigned, in one write. | [Save edits](/docs/save-server/save-edits) |
 | `replaceRowIds` | Swaps the ids of many rows in one write, with one `onDataChange`. | [Save edits](/docs/save-server/save-edits) |
 | `resetColumnLayout` | Restores the widths, order, pins, and hidden columns of the column definitions in one change. | [Save a column layout](/docs/columns/column-layout) |

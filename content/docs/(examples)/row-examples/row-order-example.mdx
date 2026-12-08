@@ -5,7 +5,7 @@ icon: GripVertical
 type: example
 ---
 
-Three paths reorder rows. Drag the handle in the marker column. Press <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageUp</kbd>. Or call `reorderRows` or `moveRowsBy`. Each path reports one change with one `move` operation per moved row. If the pressed row has a check, the drag moves every checked row. The rows land together at the drop line.
+Three paths reorder rows. Drag the handle in the marker column. Press <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageUp</kbd>. Or call `moveRowsAt`, `moveRowsBy`, or `moveRows`. Each path reports one change with one `move` operation per moved row. If the pressed row has a check, the drag moves every checked row. The rows land together at the drop line.
 
 <ComponentPreview name="data-grid-row-reorder-demo" />
 
@@ -85,7 +85,7 @@ The `onDataChange` prop after the spread runs after the handler of the hook, so 
 
 ## Drag and code compared [#marker-drag-vs-programmatic]
 
-| | Handle drag | `reorderRows(rows, to)` | `moveRowsBy(rows, delta)` |
+| | Handle drag | `moveRowsAt(rows, to)` | `moveRowsBy(rows, delta)` |
 | --- | --- | --- | --- |
 | Input | The pressed row. A pressed row with a check drags every checked row | View indexes and the final index of the first row | View indexes and an offset |
 | Rows land | Together at the drop line | Together, from `to` on | Each row moves by `delta`, and the gaps stay |
@@ -94,7 +94,7 @@ The `onDataChange` prop after the spread runs after the handler of the hook, so 
 
 ## When a move does nothing [#no-op-guards]
 
-`reorderRows` and `moveRowsBy` return `false` and change nothing in these cases:
+`moveRowsAt` and `moveRowsBy` return `{ ok: false, reason }` and change nothing in these cases:
 
 - The grid is `readOnly`.
 - A sort is active, or a client filter is active. With `sortMode="server"`, the next fetch puts a moved row back in the server order.

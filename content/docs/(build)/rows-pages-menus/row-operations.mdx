@@ -64,17 +64,16 @@ import { useDataGridActions } from "@/components/data-grid/data-grid";
 function AddRowButton() {
   const actions = useDataGridActions();
   return (
-    <button type="button" onClick={() => actions.insertRow(2, "below")}>
+    <button type="button" onClick={() => actions.insertRowsAt(2)}>
       Add row
     </button>
   );
 }
 ```
 
-`insertRow` and `insertRows` address view indexes, the positions the user sees. `duplicateRows` and `deleteRows` take row ids, and their `At` forms take view indexes.
+`insertRowsAt` addresses view indexes, the positions the user sees. `duplicateRows` and `deleteRows` take row ids, and their `At` forms take view indexes.
 
-- `insertRow(viewRowIndex, position)` inserts one row that `createRow` builds. `position` is `"above"` or `"below"`.
-- `insertRows(viewRowIndex, count, position)` inserts `count` rows as one change. `createRow` runs once per row. A `count` of 0 or less does nothing.
+- `insertRowsAt(viewRowIndex, count?, position?)` inserts `count` rows that `createRow` builds, as one change. `count` defaults to 1. `position` is `"above"` or `"below"`, the default. `createRow` runs once per row. A `count` of 0 or less does nothing.
 - `duplicateRows(rowIds)` puts each copy directly after its source row. `duplicateRowsAt(viewIndexes)` takes view row numbers.
 - `deleteRowsAt(viewIndexes)` deletes the rows at these view row numbers as one change.
 - `deleteRows(rowIds, options?)` deletes the rows with these ids as one change. The grid skips an id that matches no row. `{ source: "stream" }` deletes rows that the server removed. See [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view).
