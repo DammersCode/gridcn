@@ -24,7 +24,7 @@ const initialOrders: Order[] = [
 
 function OrderForm({ order, onSave }: { order: Order; onSave: (changes: Partial<Order>) => void }): ReactNode {
   const [customerName, setCustomerName] = useState(order.customerName);
-  const [price, setPrice] = useState(String(order.price));
+  const [price, setPrice] = useState(order.price.toString());
   const error = price.trim() === "" ? "Required" : priceRule(Number(price));
 
   const submit = (event: FormEvent) => {
