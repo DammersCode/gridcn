@@ -304,9 +304,10 @@ export function useDataGridVisibleColumns<TData = unknown>(): readonly ColumnDef
  * which excludes hidden columns. Same optional `TData` typed-narrowing as `useDataGridVisibleColumns`.
  */
 export function useDataGridAllColumns<TData = unknown>(): readonly ColumnDefOf<TData>[] {
-  const last = useRef<{ state: DataGridStoreState | undefined; value: readonly AnyColumnDef[] }>({ state: undefined, value: [] }).current;
+  const box = useRef<{ state: DataGridStoreState | undefined; value: readonly AnyColumnDef[] } | null>(null);
   return useDataGridStore( // same row-erased columns
     useShallow((s) => {
+      const last = (box.current ??= { state: undefined, value: [] });
       const prev = last.state;
       if (prev !== undefined && prev.columns === s.columns && prev.columnOrder === s.columnOrder && prev.columnGroupModel === s.columnGroupModel) return last.value;
       const orderedIds = completeColumnOrder(s.columns, s.columnOrder, s.columnGroupModel);
@@ -666,8 +667,9 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
  * sanctioned cell re-render (aria-selected).
  */
 export function useDataGridRowCellState(viewRow: number): DataGridRowCellState {
-  const last = useRef<{ state: DataGridStoreState | undefined; viewRow: number; value: DataGridRowCellState | undefined }>({ state: undefined, viewRow, value: undefined }).current;
+  const box = useRef<{ state: DataGridStoreState | undefined; viewRow: number; value: DataGridRowCellState | undefined } | null>(null);
   return useDataGridStore((s) => {
+    const last = (box.current ??= { state: undefined, viewRow, value: undefined });
     if (last.value !== undefined && last.state !== undefined && last.viewRow === viewRow && sameRowCellInputs(last.state, s)) return last.value;
     const next = computeRowCellState(s, viewRow);
     last.state = s;
@@ -731,8 +733,9 @@ export function useDataGridSelectionConfig(): {
  * to cover rows outside `data`. The value changes when the selection, the data, the view (sort, filter, search), or `totalRowCount` does.
  */
 export function useDataGridSelectedRows(): DataGridSelectedRows {
-  const last = useRef<{ state: DataGridStoreState | undefined; value: DataGridSelectedRows | undefined }>({ state: undefined, value: undefined }).current;
+  const box = useRef<{ state: DataGridStoreState | undefined; value: DataGridSelectedRows | undefined } | null>(null);
   return useDataGridStore((s) => {
+    const last = (box.current ??= { state: undefined, value: undefined });
     if (last.value !== undefined && last.state !== undefined && sameSelectedRowsInputs(last.state, s)) return last.value;
     last.state = s;
     last.value = readSelectedRows(s);
