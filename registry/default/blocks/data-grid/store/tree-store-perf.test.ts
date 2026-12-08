@@ -23,15 +23,16 @@ describe("the store's tree view at 100k rows, 10k parents", () => {
   // Measured inside each test, so a core switch between collection and the test does not skew the reference.
   const flatMs = () => bestMs(() => computeViewIndex(rows, columns, sorts, []), 3);
 
-  it("builds the tree index, the sorted siblings, and the open view within 1.5 same-run flat builds", ({ annotate }) => {
+  // idle runs measure 1.2-1.4 flat builds and a full compiled run up to 1.7; 2 still catches an algorithmic slowdown
+  it("builds the tree index, the sorted siblings, and the open view within 2 same-run flat builds", ({ annotate }) => {
     // A new getParentId each run, so every run builds the tree index again.
     const fresh = () => ({ ...grouping, tree: { ...tree, getParentId: (row: unknown) => (row as Row).parent } });
     const share = pairedMedian(
       () => computeViewIndex(rows, columns, sorts, []),
       () => computeViewIndex(rows, columns, sorts, [], undefined, undefined, null, undefined, fresh()),
-      (pairFlatMs, treeMs) => treeMs / budget({ floor: 60, cap: 5000, k: 1.5, reference: pairFlatMs }),
+      (pairFlatMs, treeMs) => treeMs / budget({ floor: 60, cap: 5000, k: 2, reference: pairFlatMs }),
     );
-    annotate(`median tree build ${share.toFixed(2)} of the budget (1.5 x the flat build of the same round)`);
+    annotate(`median tree build ${share.toFixed(2)} of the budget (2 x the flat build of the same round)`);
     expect(share).toBeLessThan(1);
   }, 60_000);
 
