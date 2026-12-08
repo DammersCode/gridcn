@@ -24,7 +24,7 @@ const columns = defineColumns<Order>()([
   { id: "status", header: "Status", accessorKey: "status", type: "text", width: 120 },
 ] as const);
 
-/** A bulk bar for the checked rows: one `editRows`, `deleteRows`, or `exportGrid` call per button, and one undo step each. */
+/** A bulk bar for the checked rows: one `editRows`, `deleteRows`, or `exportGrid` call per button; one undo step reverts the update or the delete. */
 export default function DataGridBulkActionsDemo(): ReactNode {
   const grid = useDataGridState(initialOrders);
   const gridRef = useRef<DataGridApi<Order> | null>(null);
@@ -77,7 +77,6 @@ export default function DataGridBulkActionsDemo(): ReactNode {
         ref={gridRef}
         columns={columns}
         rowMarkers="checkbox"
-        checkedRowsLifetime="until-cleared"
         onSelectionChange={(next) => setCheckedCount(next.rowIds.length)}
       />
       <Toaster />

@@ -92,7 +92,6 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
         ref={gridRef}
         columns={columns}
         rowMarkers="checkbox"
-        checkedRowsLifetime="until-cleared"
         onSelectionChange={(next) => setCheckedCount(next.rowIds.length)}
       />
     </>

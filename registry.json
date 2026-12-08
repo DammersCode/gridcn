@@ -6275,7 +6275,7 @@
       "name": "data-grid-bulk-actions-demo",
       "type": "registry:example",
       "title": "Data Grid Bulk Actions Demo",
-      "description": "A bulk bar for checked rows: mark shipped through editRows, delete through deleteRows, and export through exportGrid, each one undo step.",
+      "description": "A bulk bar for checked rows: mark shipped through editRows, delete through deleteRows, and export through exportGrid; one undo step reverts the update or the delete.",
       "author": "gridcn",
       "dependencies": [
         "sonner@^2.0.8"
