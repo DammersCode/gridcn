@@ -83,6 +83,17 @@ describe.each(Object.entries(VIEWS))("the row index across writes (%s view)", (_
   });
 });
 
+describe("the row index after an edit of the id field", () => {
+  it("does not let updateCells by the old id reach the renamed row", () => {
+    const grid = mount();
+    const actions = grid.store.getState().actions;
+    actions.startEditing({ rowId: "r3", columnId: "id" });
+    actions.commitEditing("z");
+    actions.updateCells([{ rowId: "r3", columnId: "name", value: "stale" }], { source: "stream" });
+    expect(grid.store.getState().data[3]).toMatchObject({ id: "z", name: makeRows(12)[3]!.name });
+  });
+});
+
 describe("the row index after a new getRowId on the same data", () => {
   it("answers with the new ids", () => {
     const grid = mount();

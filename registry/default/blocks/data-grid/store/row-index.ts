@@ -43,7 +43,7 @@ export type RowIndexCache = {
    * map holds for that index) and changed nothing else of `prevData`; every cell-write path calls it, so
    * a user edit between two stream ticks costs no O(n) rebuild. Invalidates instead when a pair is not in
    * the map or a written row no longer returns its old id (an edit of the field `getRowId` reads). Reads
-   * one id per written row, none when the cache is cold.
+   * the new id of each written row, and pulls `written` only while the cache is warm.
    */
   rebaseUpdated(prevData: readonly unknown[], nextData: readonly unknown[], getRowId: RowIdOf, written: Iterable<readonly [string, number]>): void;
 };

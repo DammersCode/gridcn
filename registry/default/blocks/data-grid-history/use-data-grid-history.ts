@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
 import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -285,15 +285,14 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const filterJoin = useDataGridSelector((s) => s.filterJoin);
       const groupBy = useDataGridSelector((s) => s.groupBy);
       const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
-      const specKeyOf = useSyncExternalStore(options.subscribe, () => options.getState().specKeyOf, () => options.getState().specKeyOf);
       const specKey = useMemo(
         () =>
-          specKeyOf?.({
+          options.getState().specKeyOf?.({
             ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }),
             ...(groupBy.length > 0 ? { groupBy } : null),
             ...(pivotColumnIds.length > 0 ? { pivot: { columnIds: pivotColumnIds } } : null),
           }),
-        [specKeyOf, sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
+        [sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
       );
       const lastSpecKey = useRef(specKey);
       useEffect(() => {

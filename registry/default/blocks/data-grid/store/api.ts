@@ -48,8 +48,8 @@ export function setServerReshapeHandler(wrapper: DataGridStoreWrapper, handler: 
 
 /**
  * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`). It reads
- * no row id while the row id map of the grid is current, and scans the loaded rows while it is not: after an insert, a delete, a move, a
- * write that changed a row id, or new `data`. The map can hold more ids than asked.
+ * no row id while the row id map of the grid is current, and scans the loaded rows while it is not, such as after an
+ * insert, a delete, a move or new `data`. The map can hold more ids than asked.
  */
 export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
   const s = storesByWrapper.get(store)?.getState();
