@@ -257,7 +257,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
     <div className="flex flex-col gap-3">
       <Toggle id="hooks-clean" label="Clean the rows" hint="processImportRows trims every cell and drops empty rows. A row it keeps as it came still reads the file's number formats." checked={clean} onChange={setClean} />
       <Toggle id="hooks-euro" label="Read “EUR 12,50” as a number" hint="processCellFromText parses the price column." checked={euro} onChange={setEuro} />
-      <Toggle id="hooks-fail" label="Server fails" hint="onImport rejects; onImportError and the dialog show why." checked={failing} onChange={setFailing} />
+      <Toggle id="hooks-fail" label="Server fails" hint="onImport rejects; onError and the dialog show why." checked={failing} onChange={setFailing} />
       <div className="flex items-center gap-2">
         <Label htmlFor="hooks-header-row">Header row index</Label>
         <Input id="hooks-header-row" type="number" min={0} max={9} value={headerRowText} onChange={(event) => setHeaderRowText(event.target.value)} className="h-8 w-16" />
@@ -275,7 +275,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
           </span>
           <span>mapping: {report.mapping}</span>
           <span>rejected: {report.rejected.length === 0 ? "none" : report.rejected.join("; ")}</span>
-          {serverError && <span className="text-destructive">onImportError: {serverError}</span>}
+          {serverError && <span className="text-destructive">onError: {serverError}</span>}
         </div>
       )}
       <DataGridImportDialog<Order>
@@ -287,7 +287,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
         processImportRows={clean ? ({ rows }) => rows.map(trimRow).filter((row) => row.some((cell) => cell !== "")) : undefined}
         processCellFromText={euro ? (text, { column, fromText }) => (column.id === "price" ? parseEuro(text) : fromText(text)) : undefined}
         onImport={onImport}
-        onImportError={(error) => setServerError(error instanceof Error ? error.message : String(error))}
+        onError={({ error }) => setServerError(error instanceof Error ? error.message : String(error))}
       />
     </div>
   );

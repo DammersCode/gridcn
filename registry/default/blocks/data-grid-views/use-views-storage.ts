@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, type DataGridReadState, type useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, type DataGridReadState, type useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_DOCUMENT_LENGTH, emptyViewsDocument, parseViewDocument, viewStateKey, type DataGridViewState, type DataGridViewsDocument, type ViewColumns } from "./view-state";
 import type { DataGridViewsStorage } from "./view-storage";
 
@@ -34,7 +34,7 @@ export function useViewsErrors(storeApi: StoreApi, latest: Ref<ViewsLatest>) {
       setFailed(kind);
       const { onError } = latest.current;
       const labels = storeApi.getState().labels.views;
-      emitGridError(onError ? { getState: () => ({ onError }) } : storeApi, { code: kind === "load" ? "views-load-failed" : "views-save-failed", message: kind === "load" ? labels.loadFailed : labels.saveFailed, error: cause, retry: () => retryRef.current() });
+      emitAddonError(onError, storeApi, { code: kind === "load" ? "views-load-failed" : "views-save-failed", message: kind === "load" ? labels.loadFailed : labels.saveFailed, error: cause, retry: () => retryRef.current() });
     },
     [storeApi, latest],
   );

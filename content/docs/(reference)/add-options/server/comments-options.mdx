@@ -78,7 +78,7 @@ With `fetchComments`, `next` is a partial cache. Save from `ctx.changes`, not fr
 | `{ rejected: { reason, message?, current? } }` | The add-on reverts the write and calls `onCommentRejected`. |
 | A thrown error | The add-on reverts the write. The outcome is unknown, so the popover offers Retry with the same `writeId`. |
 
-Without `onCommentRejected`, the grid's `onError` receives each reverted save as `comments-save-failed`: a `{ rejected }` answer, an answer that the add-on cannot read, and a thrown error. Without both, a thrown error goes to `reportError`.
+Without `onCommentRejected`, the `onError` option receives each reverted save as `comments-save-failed`, else the grid's `onError`. This covers a `{ rejected }` answer, an answer that the add-on cannot read, and a thrown error. Without a handler, a thrown error goes to `reportError`.
 
 A `stale` rejection shows Save my version and Discard. Save my version writes the text again on top of the version that the popover shows. A `forbidden` rejection shows Discard. Every other rejection and a thrown error show Retry and Discard.
 

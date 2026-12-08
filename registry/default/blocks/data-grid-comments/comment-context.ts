@@ -67,4 +67,4 @@ export function userState(ctx: EngineCtx): CommentUserState {
 
 export const userOf = (state: CommentUserState): CommentAuthor | undefined => (state.kind === "user" ? state.user : undefined);
 
-export const labelsOf = (ctx: EngineCtx): DataGridCommentsLabels => resolveCommentsLabels(ctx.grid?.gridLabels(), ctx.optionsOf().labels);
+export const labelsOf = (ctx: EngineBase): DataGridCommentsLabels => resolveCommentsLabels(ctx.grid?.gridLabels(), ctx.optionsOf().labels);

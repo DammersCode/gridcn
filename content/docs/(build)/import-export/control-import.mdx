@@ -38,7 +38,7 @@ Install `data-grid-io`. See [Import](/docs/import-export/import). `parseFile` an
 | `processCellFromText` | for each mapped cell | Returns the cell value instead of the column's `fromText`. The context holds `fromText`, the column's own parser. |
 | `checkImport` | after the build, before `onImport` | Checks the rows on your server. An answer with `rejected` entries opens a check step. See [checkImport](/docs/add-options/import-export/import-options#checkimport). |
 | `onImport` | after the build | Gets `rows` and `{ signal, rejected, flagged, fileName, sheetName, mapping }`. |
-| `onImportError` | when the import fails: an `onImport` rejection, or a refused default append | Gets the rejection. The dialog stays open. |
+| `onError` | when `onImport` rejects, the default append throws, or `checkImport` fails | Gets an `import-failed` event in place of the grid's `onError`. `event.error` holds the rejection. The dialog stays open. |
 
 The `createRow` prop receives `(index, { signal })` with the same `signal`.
 
@@ -68,7 +68,7 @@ export function ImportOrders({ refresh }: { refresh: () => void }) {
         await api.import(rows, { signal, fileName, skipped: rejected.length });
         refresh();
       }}
-      onImportError={(error) => console.error(error)}
+      onError={(event) => console.error(event.error)}
     />
   );
 }

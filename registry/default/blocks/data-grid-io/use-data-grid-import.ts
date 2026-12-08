@@ -19,8 +19,8 @@ import {
 import { applyImportOptions, resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
-import { DEFAULT_LABELS, type AnyCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DEFAULT_LABELS, type AnyCellType, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitAddonError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -131,6 +131,8 @@ export type UseDataGridImportPreviewOptions = {
   parseFile?: ParseFile | undefined;
   /** Decodes a CSV file with this `TextDecoder` label instead of UTF-8; see `IMPORT_CSV_ENCODINGS` for the accepted labels. */
   csvEncoding?: ImportCsvEncoding | undefined;
+  /** Receives a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 const MAX_SHEET_NAMES = 256;
@@ -181,7 +183,7 @@ export type BuildImportOptions<TData> = Omit<BuildImportedRowsOptions<TData>, "d
   cellTypes?: Record<string, AnyCellType> | undefined;
   /** Runs on the data rows before the mapping is applied. `false` cancels the import: `build()` resolves `null`. The result is checked against the import limits. */
   processImportRows?: ProcessImportRows | undefined;
-  /** Checks the built rows on your server before they are saved; the answer lands in `result.check`. A throw or a rejection gives `{ status: "failed" }` and goes to the grid's `onError` as `import-failed`. Absent: no check. */
+  /** Checks the built rows on your server before they are saved; the answer lands in `result.check`. A throw or a rejection gives `{ status: "failed" }` and goes to the hook's `onError`, else the grid's, as `import-failed`. Absent: no check. */
   checkImport?: CheckImport<TData> | undefined;
 };
 
@@ -284,9 +286,10 @@ type BuildContext = {
   storeApi: ReturnType<typeof useOptionalDataGridStoreApi>;
   checkFailedLabel: string;
   warnedNoPreviewRef: { current: boolean };
+  onErrorRef: { current: ((event: GridErrorEvent) => void) | undefined };
 };
 
-async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef }: BuildContext): Promise<ImportBuildResult<TData> | null> {
+async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef, onErrorRef }: BuildContext): Promise<ImportBuildResult<TData> | null> {
   if (!preview) {
     if (process.env.NODE_ENV !== "production" && !warnedNoPreviewRef.current) {
       warnedNoPreviewRef.current = true;
@@ -313,7 +316,7 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
     if (!checkImport) return built;
     const ctx = { signal, mapping: preview.mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
     const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)), (error) =>
-      emitGridError(storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
+      emitAddonError(onErrorRef.current, storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
         if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
       }),
     );
@@ -366,8 +369,10 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   // the header-row toggle as the async mapping steps read it; they cannot read a state updater's `prev`.
   const hasHeaderRowRef = useRef(initialHasHeaderRow);
   const parseFileRef = useRef(parseFile);
+  const onErrorRef = useRef(options.onError);
   useEffect(() => {
     parseFileRef.current = parseFile;
+    onErrorRef.current = options.onError;
   });
   const { maxFileBytes, maxRows, maxColumns, maxCells, maxDecompressedBytes } = limits;
   const limitOptions = useMemo(
@@ -573,7 +578,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const warnedNoPreviewRef = useRef(false);
   const build = useCallback(
     <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> =>
-      buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef }),
+      buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef, onErrorRef }),
     [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel],
   );
 

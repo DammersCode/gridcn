@@ -172,6 +172,22 @@ describe("local writes without onCommentSave", () => {
       expect(warn.mock.calls.some(([text]) => String(text).includes("comments-save-failed"))).toBe(!error);
     });
 
+    it.each([
+      ["with a grid", true],
+      ["without a grid", false],
+    ])("sends a reverted save to the onError of the comments in place of the grid's, %s", async (_label, withGrid) => {
+      const own = vi.fn();
+      const gridOnError = vi.fn();
+      const h = make({ onCommentSave: () => Promise.reject(new Error("offline")), onCommentRejected: undefined, onError: own }, { initial: [record()] });
+      if (withGrid) h.engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({}), reportError: (input, fallback) => emitGridError({ getState: () => ({ onError: gridOnError }) }, input, fallback) });
+      const edit = await h.engine.edit("c1", "mine");
+      if (edit.ok) await edit.settled;
+      await Promise.resolve();
+      expect(own.mock.calls).toEqual([[{ code: "comments-save-failed", message: "The comment could not be saved.", rowIds: ["r1"], columnId: "name", error: new Error("offline") }]]);
+      expect(gridOnError).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
     it("reports nothing when the save fails after dispose()", async () => {
       const onError = vi.fn();
       let fail!: (error: unknown) => void;

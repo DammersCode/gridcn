@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridLabels, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitAddonError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
@@ -85,15 +85,23 @@ export function useServerFilterValuesEnabled(column: AnyColumnDef): boolean {
  * The server set values of `column` for `search`, or `null` when the provider is absent or the column has
  * `choices`. A new `search`, a column switch, and unmount abort the request in flight; a stale result is dropped.
  */
-export function useServerFilterValues(column: AnyColumnDef, search: string, pinned?: ReadonlyMap<string, unknown>, excludeCustomLists = true): ServerFilterValues | null {
+export function useServerFilterValues(
+  column: AnyColumnDef,
+  search: string,
+  pinned?: ReadonlyMap<string, unknown>,
+  excludeCustomLists = true,
+  onError?: (event: GridErrorEvent) => void,
+): ServerFilterValues | null {
   const enabled = useServerFilterValuesEnabled(column);
   const storeApi = useDataGridStoreApi();
   const blanks = useDataGridLabels().toolbar.headerFilterBlanks;
   const [result, setResult] = useState<ServerFilterValues>({ status: "loading", options: [], known: new Map(), capped: false });
   const columnId = column.id;
   const pinnedRef = useRef(pinned);
+  const onErrorRef = useRef(onError);
   useLayoutEffect(() => {
     pinnedRef.current = pinned;
+    onErrorRef.current = onError;
   });
 
   useEffect(() => {
@@ -102,7 +110,7 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
     setResult((previous) => ({ ...previous, status: "loading" }));
     const fail = (error: unknown) => {
       setResult((previous) => ({ ...previous, status: "error" }));
-      emitGridError(storeApi, { code: "filter-values-load-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
+      emitAddonError(onErrorRef.current, storeApi, { code: "filter-values-load-failed", message: storeApi.getState().labels.toolbar.headerFilterError, columnId, error });
     };
     const load = async () => {
       try {

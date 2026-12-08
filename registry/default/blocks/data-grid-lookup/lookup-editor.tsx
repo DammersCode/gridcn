@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebouncedInput } from "@/registry/default/hooks/use-debounce";
 import { useCommitGuard, useDataGridLabels, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, emitGridError, isComposingKey, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, emitAddonError, isComposingKey, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   adoptOwner,
   resolveLookupLabels,
@@ -94,7 +94,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
         .catch((error: unknown) => {
           if (controller.signal.aborted) return;
           setFetched((prev) => ({ status: "error", options: prev.options }));
-          emitGridError(grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).loadFailed, columnId: target.current.columnId, error });
+          emitAddonError(latest.current?.onError, grid, { code: "lookup-load-failed", message: resolveLookupLabels(grid.getState(), latest.current?.labels).loadFailed, columnId: target.current.columnId, error });
         });
     // a microtask lets a StrictMode remount abort this run before it sends a request
     queueMicrotask(() => {

@@ -27,7 +27,7 @@ export type FetchDeps = {
   isDisposed(): boolean;
   warn(key: string, message: string): void;
   callSafely(fn: () => void): void;
-  /** Sends a failed fetch without `onCommentFetchError` to the grid's `onError`. */
+  /** Sends a failed fetch without `onCommentFetchError` to the `onError` of the comments, else the grid's. */
   reportFetchError(rowIds: readonly string[], error: unknown): void;
 };
 

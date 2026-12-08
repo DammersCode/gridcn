@@ -111,7 +111,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 
 `onError` receives one `GridErrorEvent` for each failed load, save, or add-on request. A throw in your own callback is no operational error: it goes to `reportError`, also with `onError` set. A throw of `onSave`, `checkImport`, or `onImport` fails its operation instead.
 
-- The `onError` of an add-on gets the same `GridErrorEvent`, with the same `code` and `retry`, so one handler fits all. The export button sends an `ExportErrorEvent`, which adds `format`.
+- An add-on `onError` gets the same `GridErrorEvent` in place of the grid's, so one handler fits all. The export button sends an `ExportErrorEvent`, which adds `format`.
 - Each failure has one receiver, and the callback of the operation wins. For example, with `onSaveRejected`, a refused save and the final refusal of a conflict do not reach `onError`.
 - A block of the grid setup, such as an import into a server grid without `onImport`, is no operational error. The dialog shows it, and `onError` does not get it.
 - `onError` replaces the development warning that the grid writes for a failure without a handler. Without `onSaveRejected` and `onError`, a throw or a rejection of `onSave` goes to `reportError` instead, also in a production build. The same holds for `onCommentSave` without `onCommentRejected` and `onError`. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
@@ -124,14 +124,14 @@ A function that the grid calls for each row, cell, or render reports only its fi
 | `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No | `grid.saveRejected` |
 | `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
 | `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
-| `comments-load-failed` | `fetchComments` fails | `onCommentFetchError` | Yes | `comments.loadFailed` |
-| `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected` | No | `comments.saveFailed` |
-| `lookup-load-failed` | `fetchOptions` of a lookup column fails | None | No | `lookup.loadFailed`, or the column `labels.loadFailed` |
-| `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | `onImportError`, for `onImport` only | No | `io.importMergeFailed`, `io.checkFailed` |
+| `comments-load-failed` | `fetchComments` fails | `onCommentFetchError`, then `onError` | Yes | `comments.loadFailed` |
+| `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected`, then `onError` | No | `comments.saveFailed` |
+| `lookup-load-failed` | `fetchOptions` of a lookup column fails | The column `onError` | No | `lookup.loadFailed`, or the column `labels.loadFailed` |
+| `import-failed` | The import's `onImport`, default append, or `checkImport` fails | The add-on `onError` | No | `io.importMergeFailed`, `io.checkFailed` |
 | `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
 | `print-failed` | A print of `DataGridPrintButton` fails | The `onError` prop of the button | Yes | `io.printFailed` |
 | `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes | `grid.aggregateFailed` |
-| `filter-values-load-failed` | `fetchFilterValues` rejects or answers without a `values` array | None | No | `toolbar.headerFilterError` |
+| `filter-values-load-failed` | `fetchFilterValues` rejects or answers without a `values` array | The add-on `onError` | No | `toolbar.headerFilterError` |
 | `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No | `grid.pasteResolveFailed` |
 
 A `GridErrorEvent` holds these fields:

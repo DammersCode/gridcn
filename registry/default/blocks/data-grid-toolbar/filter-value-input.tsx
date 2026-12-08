@@ -11,6 +11,7 @@ import {
   type AnyColumnDef,
   type FilterOperator,
   type GridCellTypes,
+  type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { resolveCustomFilterOperators, resolveFilterValueInput, resolveSelectChoices, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -34,6 +35,8 @@ export type DataGridFilterValueInputProps = {
   operator: FilterOperator;
   value: string | [string, string] | string[] | undefined;
   onValueChange: (value: string | [string, string] | string[]) => void;
+  /** Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 /** Debounces a single text/number/date input's keystrokes into one commit, with the provider's `inputDebounceMs`. */
@@ -140,14 +143,16 @@ function AnyOfValueInput(props: {
   );
 }
 
-function SetValueBody(props: { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void }): ReactNode {
-  const { column, selected, onValueChange } = props;
+type SetValueBodyProps = { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void; onError: DataGridFilterValueInputProps["onError"] };
+
+function SetValueBody(props: SetValueBodyProps): ReactNode {
+  const { column, selected, onValueChange, onError } = props;
   const labels = useDataGridLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const storeApi = useDataGridStoreApi();
   const listId = useId();
   const search = useDebouncedSearch();
-  const server = useServerFilterValues(column, search.query);
+  const server = useServerFilterValues(column, search.query, undefined, true, onError);
   const [localOptions] = useState<(SetFilterOption & { text: string })[]>(() =>
     server ? [] : distinctColumnValues(storeApi.getState(), column.id).values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)),
   );
@@ -184,7 +189,7 @@ function SetValueBody(props: { column: AnyColumnDef; selected: readonly string[]
 }
 
 /** The `isAnyOf`/`isNoneOf` input for a column without `choices`: a popover list of the column's distinct values, or of the `fetchFilterValues` answer. Values outside the list stay in the selection. */
-function SetValueInput(props: { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void; ariaLabel: string; summary: string }): ReactNode {
+function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: string }): ReactNode {
   const { ariaLabel, summary, ...body } = props;
   return (
     <Popover>
@@ -210,7 +215,7 @@ function SetValueInput(props: { column: AnyColumnDef; selected: readonly string[
  * column's typed input side by side instead of one.
  */
 export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): ReactNode {
-  const { column, operator, value, onValueChange } = props;
+  const { column, operator, value, onValueChange, onError } = props;
   const labels = useDataGridLabels();
   const cellTypes = useDataGridCellTypes();
   const valueInput = column ? resolveFilterValueInput(column, column.type ? cellTypes[column.type] : undefined) : "text";
@@ -232,6 +237,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
           column={column}
           selected={selected}
           onValueChange={onValueChange}
+          onError={onError}
           ariaLabel={labels.toolbar.filterValueAriaLabel}
           summary={labels.toolbar.filterValueAnyOfSummary(selected.length)}
         />

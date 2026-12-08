@@ -155,6 +155,23 @@ const cases: Case[] = [
     },
   },
   {
+    code: "comments-load-failed (onError)",
+    own: true,
+    run: async ({ onError, own }) => {
+      function Grid() {
+        const comments = useDataGridComments({ fetchComments: offline, onError: own });
+        return <Shell onError={onError} plugins={[comments.plugin]} />;
+      }
+      vi.useFakeTimers();
+      try {
+        render(<Grid />);
+        await act(() => vi.advanceTimersByTimeAsync(FETCH_DEBOUNCE_MS));
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  },
+  {
     code: "aggregate-failed",
     own: true,
     run: async ({ onError, own }) => {
@@ -185,10 +202,10 @@ const cases: Case[] = [
   },
   {
     code: "filter-values-load-failed",
-    own: false,
-    run: async ({ onError }) => {
+    own: true,
+    run: async ({ onError, own }) => {
       function Values() {
-        useServerFilterValues(columns[0] as AnyColumnDef, "");
+        useServerFilterValues(columns[0] as AnyColumnDef, "", undefined, true, own);
         return null;
       }
       render(

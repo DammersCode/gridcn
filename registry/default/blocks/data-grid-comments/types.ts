@@ -1,4 +1,4 @@
-import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import type { DataChange, DataGridPlugin, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import type { DataGridCommentsLabels } from "./labels";
 
 /** Who wrote or resolved a comment. A per-record snapshot: the identity is `id`, and a later rename changes only new writes. */
@@ -146,7 +146,7 @@ export type UseDataGridCommentsOptions = {
   onCommentsChange?: ((next: readonly CellComment[], ctx: CommentsChangeCtx) => void) | undefined;
   /** Saves one write. Return nothing to accept it as sent, `{ comment }` for the authoritative record, `{ rejected }` or throw to revert. */
   onCommentSave?: ((ctx: CommentSaveCtx) => CommentSaveResult) | undefined;
-  /** Called once per refused or reverted write. Without it, the grid's `onError` receives a reverted save as `comments-save-failed`. */
+  /** Called once per refused or reverted write. Without it, `onError` receives a reverted save as `comments-save-failed`. */
   onCommentRejected?: ((ctx: CommentRejectedCtx) => void) | undefined;
   /** Broadcast seam: fires once per confirmed local write. It cannot refuse. */
   onCommentLocalChange?: ((change: CommentChange) => void) | undefined;
@@ -160,8 +160,10 @@ export type UseDataGridCommentsOptions = {
   canResolve?: ((ctx: CommentGateCtx) => boolean | Promise<boolean>) | undefined;
   /** Loads the comments of the rendered rows. */
   fetchComments?: ((ctx: CommentFetchCtx) => Promise<readonly CellComment[]>) | undefined;
-  /** Called for a failed fetch request or for records dropped for a bound. Without it, the grid's `onError` receives a failed request as `comments-load-failed`. */
+  /** Called for a failed fetch request or for records dropped for a bound. Without it, `onError` receives a failed request as `comments-load-failed`. */
   onCommentFetchError?: ((ctx: CommentFetchErrorCtx) => void) | undefined;
+  /** Receives a reverted save without `onCommentRejected` and a failed fetch without `onCommentFetchError`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   /** Called when rows with comments are deleted. */
   onOrphanedComments?: ((ctx: OrphanedCommentsCtx) => void) | undefined;
   /** Default: `crypto.randomUUID` with a fallback outside secure contexts. */

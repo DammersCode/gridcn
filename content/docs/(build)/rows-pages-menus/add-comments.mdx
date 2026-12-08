@@ -123,7 +123,7 @@ A write shows at once as an optimistic write, and the comment reads "Saving" unt
 | `{ rejected }` | The add-on reverts the write and calls `onCommentRejected`. |
 | A thrown error | The add-on reverts the write and offers Retry. The outcome is unknown. |
 
-Without `onCommentRejected`, the grid's `onError` receives each reverted save as `comments-save-failed`. Without both, a thrown error goes to `reportError`.
+Without `onCommentRejected`, `onError` receives each reverted save as `comments-save-failed`. Without a handler, a thrown error goes to `reportError`.
 
 Accept a write only when its `baseVersion` equals the stored version. If your server stamps `createdAt`, `updatedAt`, `author`, or the version, answer `{ comment }`. Set `author` from the session on the server. A server can add an author to an anonymous comment once. The author never changes or goes away after that.
 

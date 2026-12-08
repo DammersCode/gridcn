@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type GridErrorEvent } from "../data-grid";
-import { emitGridError } from "../data-grid-sdk";
+import { emitAddonError, emitGridError } from "../data-grid-sdk";
 import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
 import { useDataGridServerAggregate, type ServerAggregateResult } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate";
 import { createCommentEngine } from "@/registry/default/blocks/data-grid-comments/comment-engine";
+import { createCommentsMount } from "@/registry/default/blocks/data-grid-comments/comments-mount";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -107,6 +108,63 @@ describe("grid onError", () => {
     emitGridError({ getState: () => ({ onError }) }, { code: "my-plugin-failed", message: "Could not sync.", error: null });
     await Promise.resolve();
     expect(onError).toHaveBeenCalledWith({ code: "my-plugin-failed", message: "Could not sync.", error: null });
+  });
+});
+
+describe("emitAddonError", () => {
+  const event = { code: "load-failed", message: "x", error: null } as const;
+
+  it("sends the event to the add-on's onError in place of the grid's", async () => {
+    const own = vi.fn();
+    const grid = vi.fn();
+    emitAddonError(own, { getState: () => ({ onError: grid }) }, event);
+    await Promise.resolve();
+    expect(own).toHaveBeenCalledWith(event);
+    expect(grid).not.toHaveBeenCalled();
+  });
+
+  it("sends the event to the grid's onError without an add-on onError, else runs the fallback", async () => {
+    const grid = vi.fn();
+    const fallback = vi.fn();
+    emitAddonError(undefined, { getState: () => ({ onError: grid }) }, event, fallback);
+    emitAddonError(undefined, null, event, fallback);
+    await Promise.resolve();
+    expect(grid).toHaveBeenCalledWith(event);
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs a retry that the handler calls at once one microtask later", async () => {
+    const retry = vi.fn();
+    let callsInHandler = -1;
+    emitAddonError(
+      (received) => {
+        received.retry?.();
+        callsInHandler = retry.mock.calls.length;
+      },
+      null,
+      { ...event, retry },
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callsInHandler).toBe(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a throw of the add-on's onError to reportError and not to the grid's onError", async () => {
+    const grid = vi.fn();
+    const failure = new Error("toast failed");
+    expect(() =>
+      emitAddonError(
+        () => {
+          throw failure;
+        },
+        { getState: () => ({ onError: grid }) },
+        event,
+      ),
+    ).not.toThrow();
+    await Promise.resolve();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    expect(grid).not.toHaveBeenCalled();
   });
 });
 
@@ -254,5 +312,31 @@ describe("add-on failures reach the grid's onError", () => {
       engine.dispose();
       vi.useRealTimers();
     }
+  });
+
+  it("comments without their own onError run a retry that the grid's handler calls at once one microtask later", async () => {
+    const retry = vi.fn();
+    let callsInHandler = -1;
+    const onError = (event: GridErrorEvent) => {
+      event.retry?.();
+      callsInHandler = retry.mock.calls.length;
+    };
+    const engine = createCommentEngine({ getOptions: () => ({}), controlled: false, initialComments: undefined, now: () => Date.now() });
+    const attachGrid = vi.spyOn(engine, "attachGrid");
+    const Mount = createCommentsMount(engine, () => ({}));
+    render(
+      <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={[]} onError={onError}>
+        <DataGridRoot aria-label="grid">
+          <Mount />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const adapter = attachGrid.mock.lastCall![0]!;
+    adapter.reportError!({ code: "comments-load-failed", message: "x", error: null, retry });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callsInHandler).toBe(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+    engine.dispose();
   });
 });

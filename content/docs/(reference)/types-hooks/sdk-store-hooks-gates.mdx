@@ -64,6 +64,7 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `isThenable` | True when a gate answered with a promise and not a plain value. |
 | `GateWatch` | `(now, prev) => boolean`. True when a store change makes the result of a run stale. |
 | `ErrorSink` | What `emitGridError` reads: a store, or any object whose state can hold an `onError` handler. |
+| `emitAddonError` | `(onError, store, event, fallback?)`. Sends an add-on failure to the add-on's own `onError`, else to the grid's. |
 | `Isolated` | What `callIsolated` returns for a callback that returns `T`: `T` or `undefined`, or a promise of it. |
 
 ## Plugin types [#plugins]

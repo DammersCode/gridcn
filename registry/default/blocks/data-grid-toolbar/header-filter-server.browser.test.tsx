@@ -81,6 +81,24 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
     await vi.waitFor(() => expect(status()).toBe("Could not load values."));
   });
 
+  it("sends a failed request to its onError in place of the grid's", async () => {
+    const gridOnError = vi.fn();
+    const onError = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} fetchFilterValues={() => Promise.reject(new Error("down"))} onError={gridOnError}>
+        <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} onError={onError} />}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await vi.waitFor(() => expect(trigger("city")).toBeTruthy());
+    await open("city");
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", columnId: "city" });
+    expect(gridOnError).not.toHaveBeenCalled();
+  });
+
   it("sends one debounced request per search, passes the text raw, and does not filter the answer locally", async () => {
     const fetchFilterValues = vi.fn<FetchFilterValues>(async () => ({ values: [{ value: "Fuzzy hit" }] }));
     await renderGrid(fetchFilterValues);
