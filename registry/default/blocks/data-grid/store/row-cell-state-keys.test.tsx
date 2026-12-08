@@ -67,6 +67,20 @@ describe("useDataGridRowCellState with live flashes and cell errors", () => {
     expect([...(result.current.rows[3]?.errorCols ?? [])]).toEqual([[0, "bad"]]);
   });
 
+  it("a write that changes none of the row's inputs computes no row state", () => {
+    let idCalls = 0;
+    const countingWrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={columns} getRowId={(r) => { idCalls++; return r.id; }}>{children}</DataGridProvider>
+    );
+    const { result } = renderHook(useHarness, { wrapper: countingWrapper });
+    act(() => result.current.api.getState().actions.flashCells([{ rowId: "r1", columnId: "c2" }], 60_000));
+    const before = result.current.rows;
+    idCalls = 0;
+    act(() => result.current.api.setState({}));
+    expect(idCalls).toBe(0);
+    expect(result.current.rows).toEqual(before);
+  });
+
   it("keeps a colon in a row id or a column id apart", () => {
     const { result } = renderHook(useHarness, { wrapper: Wrapper });
     act(() => result.current.api.getState().actions.setCellErrors([{ rowId: "r2:c1", columnId: "c3", message: "other" }]));

@@ -661,12 +661,37 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
  * sanctioned cell re-render (aria-selected).
  */
 export function useDataGridRowCellState(viewRow: number): DataGridRowCellState {
-  const prev = useRef<DataGridRowCellState | undefined>(undefined);
+  const last = useRef<{ state: DataGridStoreState | undefined; viewRow: number; value: DataGridRowCellState | undefined }>({ state: undefined, viewRow, value: undefined }).current;
   return useDataGridStore((s) => {
+    if (last.value !== undefined && last.state !== undefined && last.viewRow === viewRow && sameRowCellInputs(last.state, s)) return last.value;
     const next = computeRowCellState(s, viewRow);
-    if (prev.current !== undefined && rowCellStateEqual(prev.current, next)) return prev.current;
-    return (prev.current = next);
+    last.state = s;
+    last.viewRow = viewRow;
+    if (last.value === undefined || !rowCellStateEqual(last.value, next)) last.value = next;
+    return last.value;
   });
+}
+
+/** True when every field {@link computeRowCellState} reads is the same object in `a` and `b`. */
+function sameRowCellInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
+  const keyedByRowId = b.saveStatus.size > 0 || b.staleRowIds.size > 0 || b.flashingCells.size > 0 || b.cellErrors.size > 0;
+  return (
+    a.activeCell === b.activeCell &&
+    a.editing === b.editing &&
+    a.editingError === b.editingError &&
+    a.editingRejectionCount === b.editingRejectionCount &&
+    a.searchMatchRows === b.searchMatchRows &&
+    a.selection === b.selection &&
+    a.visibleColumns === b.visibleColumns &&
+    a.saveStatus === b.saveStatus &&
+    a.staleRowIds === b.staleRowIds &&
+    a.flashingCells === b.flashingCells &&
+    a.cellErrors === b.cellErrors &&
+    a.viewIndex === b.viewIndex &&
+    a.treeChecks === b.treeChecks &&
+    // the data and the ids are read only to resolve a row id for the id-keyed maps
+    (!keyedByRowId || (a.data === b.data && a.getRowId === b.getRowId))
+  );
 }
 
 /** The resolved (defaulted) marker-column mode; see {@link RowMarkersMode}. */
