@@ -6051,6 +6051,27 @@
       "categories": [
         "data"
       ]
+    },
+    {
+      "name": "data-grid-veto-keys-demo",
+      "type": "registry:example",
+      "title": "Data Grid Veto Keys Demo",
+      "description": "onCellKeyDown on a Notes column: Enter opens a notes panel instead of the cell editor, and F2 still edits.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-veto-keys-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-veto-keys-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
     }
   ],
   "files": []

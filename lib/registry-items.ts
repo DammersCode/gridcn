@@ -129,4 +129,5 @@ export type RegistryItemName =
   | "data-grid-validation-demo"
   | "data-grid-async-validation-demo"
   | "data-grid-error-toasts-demo"
-  | "dropzone";
+  | "dropzone"
+  | "data-grid-veto-keys-demo";
