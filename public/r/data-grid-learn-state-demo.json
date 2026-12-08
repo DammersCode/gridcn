@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-learn-state-demo",
+  "title": "Data Grid Learn State Demo",
+  "author": "gridcn",
+  "description": "The Keep edits in state step: useDataGridState holds the rows and the undo history, with Undo and Redo buttons.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history",
+    "button"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-learn-state-demo.tsx",
+      "content": "\"use client\";\n\nimport type { ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { DataGrid, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridState } from \"@/registry/default/components/data-grid-history/data-grid-history\";\n\ntype Person = { id: string; name: string; age: number; active: boolean };\n\nconst columns = defineColumns<Person>()([\n  { id: \"name\", header: \"Name\", accessorKey: \"name\", type: \"text\", width: 200, pin: \"start\", readOnly: (person) => !person.active },\n  {\n    id: \"age\",\n    header: \"Age\",\n    accessorKey: \"age\",\n    type: \"number\",\n    width: 90,\n    options: { min: 0, max: 120 },\n    validate: (value) => (typeof value === \"number\" && value < 18 ? \"Must be 18 or older\" : null),\n  },\n  { id: \"active\", header: \"Active\", accessorKey: \"active\", type: \"checkbox\", width: 90 },\n  { id: \"group\", header: \"Group\", accessorFn: (person) => (person.age >= 18 ? \"Adult\" : \"Minor\"), flex: 1 },\n] as const);\n\nconst initialPeople: Person[] = [\n  { id: \"1\", name: \"Ada Lovelace\", age: 28, active: true },\n  { id: \"2\", name: \"Grace Hopper\", age: 34, active: true },\n  { id: \"3\", name: \"Margaret Hamilton\", age: 31, active: false },\n];\n\n/** The Keep edits in state step: `useDataGridState` holds the rows and the undo history; `grid.history` drives the buttons. */\nexport default function DataGridLearnStateDemo(): ReactNode {\n  const grid = useDataGridState(initialPeople);\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <div className=\"flex items-center gap-2\">\n        <Button variant=\"outline\" size=\"sm\" disabled={!grid.history.canUndo} onClick={grid.history.undo}>\n          Undo\n        </Button>\n        <Button variant=\"outline\" size=\"sm\" disabled={!grid.history.canRedo} onClick={grid.history.redo}>\n          Redo\n        </Button>\n        <span className=\"text-sm text-muted-foreground\">Edit or paste, then press Ctrl+Z (Cmd+Z on Mac) or Undo.</span>\n      </div>\n      <DataGrid {...grid} columns={columns} aria-label=\"People\" className=\"h-[200px]\" />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-learn-state-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

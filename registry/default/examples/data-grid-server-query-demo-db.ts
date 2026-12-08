@@ -1,6 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { boolean, date, integer, pgTable, text } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/pglite";
+import type { SQL } from "drizzle-orm";
+import type { ApplyChange } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 import { DEALERSHIPS, MAKES, REGIONS, generateSales } from "./sales-data";
 import { columnsFromDrizzleTable, createDrizzleGridQuery } from "@/registry/default/blocks/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
 
@@ -50,8 +52,9 @@ export async function createQueryDemo(onQuery: (entry: LoggedQuery) => void) {
     throw error;
   }
   const db = drizzle(pg, { logger: { logQuery: (sql, params) => onQuery({ sql, params }) } });
+  const pick = ["id", "soldOn", "region", "dealership", "salesperson", "make", "model", "customer", "price", "discount", "financed"] as const;
   const columns = columnsFromDrizzleTable(carSales, {
-    pick: ["id", "soldOn", "region", "dealership", "salesperson", "make", "model", "customer", "price", "discount", "financed"],
+    pick: [...pick],
     overrides: {
       customer: { searchable: true },
       salesperson: { searchable: true },
@@ -63,5 +66,27 @@ export async function createQueryDemo(onQuery: (entry: LoggedQuery) => void) {
     },
   });
   const query = createDrizzleGridQuery<QueryDemoRow>({ db, table: carSales, columns });
-  return { query, columns, total: ROW_COUNT, close: () => pg.close() };
+  // A cursor needs a bounded key on every sortable text and select column, and the save checks read the same bounds.
+  const bounded = columnsFromDrizzleTable(carSales, {
+    pick: [...pick],
+    overrides: {
+      customer: { searchable: true, maxLength: 40 },
+      salesperson: { searchable: true, maxLength: 40 },
+      model: { searchable: true, maxLength: 20 },
+      region: { type: "select", choices: REGIONS, maxLength: 10 },
+      dealership: { type: "select", choices: DEALERSHIPS, maxLength: 40 },
+      make: { type: "select", choices: MAKES, maxLength: 20 },
+      price: { aggregate: "sum" },
+    },
+  });
+  const boundedQuery = createDrizzleGridQuery<QueryDemoRow>({ db, table: carSales, columns: bounded });
+  const cursorQuery = createDrizzleGridQuery<QueryDemoRow>({ db, table: carSales, columns: bounded, paging: "cursor" });
+  const applyWrites: ApplyChange<SQL> = (change) =>
+    db.transaction(async (tx) => {
+      if (change.inserts.length > 0 || change.deletes.length > 0 || change.moves.length > 0) throw new Error("The demo saves updates only");
+      const updates: number[] = [];
+      for (const write of change.updates) updates.push((await tx.update(carSales).set(write.values).where(write.where).returning({ id: carSales.id })).length);
+      return { updates, deletes: [], moves: [] };
+    });
+  return { query, boundedQuery, cursorQuery, applyWrites, columns, total: ROW_COUNT, close: () => pg.close() };
 }

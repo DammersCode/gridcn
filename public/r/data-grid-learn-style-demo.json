@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-learn-style-demo",
+  "title": "Data Grid Learn Style Demo",
+  "author": "gridcn",
+  "description": "The Style the grid step: comfortable density, getRowClassName that mutes inactive rows, and a shadow on the root.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history",
+    "@gridcn/data-grid-toolbar"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-learn-style-demo.tsx",
+      "content": "\"use client\";\n\nimport type { ReactNode } from \"react\";\nimport { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type GetRowClassName } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridState } from \"@/registry/default/components/data-grid-history/data-grid-history\";\nimport { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolbar } from \"@/registry/default/components/data-grid-toolbar/data-grid-toolbar\";\n\ntype Person = { id: string; name: string; age: number; active: boolean };\n\nconst columns = defineColumns<Person>()([\n  { id: \"name\", header: \"Name\", accessorKey: \"name\", type: \"text\", width: 200, pin: \"start\", readOnly: (person) => !person.active },\n  {\n    id: \"age\",\n    header: \"Age\",\n    accessorKey: \"age\",\n    type: \"number\",\n    width: 90,\n    options: { min: 0, max: 120 },\n    validate: (value) => (typeof value === \"number\" && value < 18 ? \"Must be 18 or older\" : null),\n  },\n  { id: \"active\", header: \"Active\", accessorKey: \"active\", type: \"checkbox\", width: 90 },\n  { id: \"group\", header: \"Group\", accessorFn: (person) => (person.age >= 18 ? \"Adult\" : \"Minor\"), flex: 1 },\n] as const);\n\nconst people: Person[] = [\n  { id: \"1\", name: \"Ada Lovelace\", age: 28, active: true },\n  { id: \"2\", name: \"Grace Hopper\", age: 34, active: true },\n  { id: \"3\", name: \"Margaret Hamilton\", age: 31, active: false },\n];\n\nconst dimInactive: GetRowClassName<Person> = ({ row }) => (row.active ? undefined : \"text-muted-foreground\");\n\n/** The Style the grid step: comfortable rows, a muted row for each inactive person, and a shadow on the root. */\nexport default function DataGridLearnStyleDemo(): ReactNode {\n  const grid = useDataGridState(people);\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <DataGridProvider {...grid} columns={columns}>\n        <DataGridToolbar>\n          <DataGridSearch />\n          <DataGridFilterMenu />\n          <DataGridColumnsMenu />\n        </DataGridToolbar>\n        <DataGridRoot aria-label=\"People\" className=\"h-[240px] shadow-sm\" density=\"comfortable\" getRowClassName={dimInactive}>\n          <DataGridHeader />\n          <DataGridBody />\n        </DataGridRoot>\n      </DataGridProvider>\n      <p className=\"m-0 text-sm text-muted-foreground\">Check Active for Margaret Hamilton: her row takes the normal text color.</p>\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-learn-style-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

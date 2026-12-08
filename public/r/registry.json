@@ -6051,6 +6051,456 @@
       "categories": [
         "data"
       ]
+    },
+    {
+      "name": "data-grid-learn-columns-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Columns Demo",
+      "description": "The Define columns step: a pinned Name, an Age with min and max, and a computed Group column with flex.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-columns-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-columns-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-edit-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Edit Demo",
+      "description": "The Edit cells step: readOnly as a function of the row and a validate that rejects an Age under 18.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-edit-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-edit-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-state-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn State Demo",
+      "description": "The Keep edits in state step: useDataGridState holds the rows and the undo history, with Undo and Redo buttons.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-history",
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-state-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-state-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-toolbar-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Toolbar Demo",
+      "description": "The Sort and filter rows step: the grid composed from its parts with quick search, a filter menu, and a columns menu.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-history",
+        "@gridcn/data-grid-toolbar"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-toolbar-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-toolbar-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-style-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Style Demo",
+      "description": "The Style the grid step: comfortable density, getRowClassName that mutes inactive rows, and a shadow on the root.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-history",
+        "@gridcn/data-grid-toolbar"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-style-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-style-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-server-rows-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Server Rows Demo",
+      "description": "The Load server rows step: useDataGridServerRows in pages mode over a fake API, with the pager.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-pagination"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-server-rows-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-server-rows-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-failures-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Failures Demo",
+      "description": "The Handle failures step: one onError reports a failed load and a refused save; switches break the fake API.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-pagination",
+        "switch"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-failures-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-failures-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-learn-streaming-demo",
+      "type": "registry:example",
+      "title": "Data Grid Learn Streaming Demo",
+      "description": "The Go live with streaming step: a timer stands in for a WebSocket and pushes prices into server pages with updateCells.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-pagination",
+        "switch"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-learn-streaming-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-learn-streaming-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-save-revert-demo",
+      "type": "registry:example",
+      "title": "Data Grid Save Revert Demo",
+      "description": "Rows in your own state: a refused batch reverts with onSaveRejected, and a saved edit refetches the totals the server computes.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-save-revert-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-save-revert-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-push-verdict-demo",
+      "type": "registry:example",
+      "title": "Data Grid Push Verdict Demo",
+      "description": "Pushes two batches with updateCells and lists the verdict: applied, and each skipped patch with its reason.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-push-verdict-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-push-verdict-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-broadcast-selection-demo",
+      "type": "registry:example",
+      "title": "Data Grid Broadcast Selection Demo",
+      "description": "onSelectionChange and toPresenceEntries send the local selection to a fake relay; a second grid paints it as a peer.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-presence"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-broadcast-selection-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-broadcast-selection-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-refresh-rows-demo",
+      "type": "registry:example",
+      "title": "Data Grid Refresh Rows Demo",
+      "description": "Scroll mode over a fake API: an import adds orders on the server, then server.refresh() fetches the rows in view again.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-refresh-rows-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-refresh-rows-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-url-pages-demo",
+      "type": "registry:example",
+      "title": "Data Grid URL Pages Demo",
+      "description": "A server-paged grid whose page and page size live in the URL: useDataGridUrlPagination spread into useDataGridServerRows.",
+      "author": "gridcn",
+      "dependencies": [
+        "nuqs@^2.10.1"
+      ],
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-pagination",
+        "@gridcn/data-grid-url-state"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-url-pages-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-url-pages-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/fake-remote-server.ts",
+          "type": "registry:example",
+          "target": "components/fake-remote-server.ts"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-selection-query-demo",
+      "type": "registry:example",
+      "title": "Data Grid Selection Query Demo",
+      "description": "query.selection over an in-browser PostgreSQL: the count and the first ids of a checkbox or select-all-matching selection.",
+      "author": "gridcn",
+      "dependencies": [
+        "@electric-sql/pglite@^0.5.15",
+        "drizzle-orm@>=0.45.0 <1"
+      ],
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-toolbar",
+        "@gridcn/data-grid-status-bar",
+        "@gridcn/data-grid-server-query",
+        "@gridcn/data-grid-server-query-drizzle",
+        "button"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-selection-query-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-selection-query-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/data-grid-server-query-demo-db.ts",
+          "type": "registry:example",
+          "target": "components/data-grid-server-query-demo-db.ts"
+        },
+        {
+          "path": "registry/default/examples/sales-data.ts",
+          "type": "registry:example",
+          "target": "components/sales-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-save-query-demo",
+      "type": "registry:example",
+      "title": "Data Grid Save Query Demo",
+      "description": "query.save(apply) over an in-browser PostgreSQL: valid writes run in one transaction, refused cells revert in the grid.",
+      "author": "gridcn",
+      "dependencies": [
+        "@electric-sql/pglite@^0.5.15",
+        "drizzle-orm@>=0.45.0 <1"
+      ],
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-toolbar",
+        "@gridcn/data-grid-server-query",
+        "@gridcn/data-grid-server-query-drizzle"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-save-query-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-save-query-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/data-grid-server-query-demo-db.ts",
+          "type": "registry:example",
+          "target": "components/data-grid-server-query-demo-db.ts"
+        },
+        {
+          "path": "registry/default/examples/sales-data.ts",
+          "type": "registry:example",
+          "target": "components/sales-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-cursor-query-demo",
+      "type": "registry:example",
+      "title": "Data Grid Cursor Query Demo",
+      "description": "paging: \"cursor\" on the query layer over an in-browser PostgreSQL: each block reads the rows after a keyset cursor, with no count.",
+      "author": "gridcn",
+      "dependencies": [
+        "@electric-sql/pglite@^0.5.15",
+        "drizzle-orm@>=0.45.0 <1"
+      ],
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server",
+        "@gridcn/data-grid-toolbar",
+        "@gridcn/data-grid-server-query",
+        "@gridcn/data-grid-server-query-drizzle"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-cursor-query-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-cursor-query-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/data-grid-server-query-demo-db.ts",
+          "type": "registry:example",
+          "target": "components/data-grid-server-query-demo-db.ts"
+        },
+        {
+          "path": "registry/default/examples/sales-data.ts",
+          "type": "registry:example",
+          "target": "components/sales-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
     }
   ],
   "files": []

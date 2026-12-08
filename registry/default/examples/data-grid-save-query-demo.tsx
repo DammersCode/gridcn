@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
+import { describeFilterOperators, withColumnMap } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
+import type { LoggedQuery, QueryDemoRow } from "./data-grid-server-query-demo-db";
+
+const columnDefs = defineColumns<QueryDemoRow>()([
+  { id: "id", header: "Id", accessorKey: "id", type: "number", width: 70, readOnly: true },
+  { id: "customer", header: "Customer (40)", accessorKey: "customer", type: "text", width: 150, flex: 1 },
+  { id: "region", header: "Region", accessorKey: "region", type: "select", width: 100 },
+  { id: "model", header: "Model (20)", accessorKey: "model", type: "text", width: 110 },
+  { id: "price", header: "Price", accessorKey: "price", type: "number", width: 90 },
+] as const);
+
+type Demo = Awaited<ReturnType<typeof import("./data-grid-server-query-demo-db").createQueryDemo>>;
+
+const loadDemo = (onQuery: (entry: LoggedQuery) => void) => import("./data-grid-server-query-demo-db").then(({ createQueryDemo }) => createQueryDemo(onQuery));
+
+/**
+ * An editable grid over an in-browser PostgreSQL. Each save goes through `query.save(apply)` of the query layer: it checks the change against
+ * the column map, runs the valid writes in one transaction, and answers `{ rejected }`, the cells that the grid reverts.
+ */
+export default function DataGridSaveQueryDemo(): ReactNode {
+  const [demo, setDemo] = useState<Demo | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const logRef = useRef<LoggedQuery[]>([]);
+  const [last, setLast] = useState<LoggedQuery[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let opening: Promise<Demo> | null = null;
+    // a microtask lets a StrictMode remount cancel this run before it opens a database
+    queueMicrotask(() => {
+      if (cancelled) return;
+      opening = loadDemo((entry) => {
+        logRef.current = [...logRef.current.slice(-1), entry];
+        setLast(logRef.current);
+      });
+      opening.then(
+        (ready) => {
+          if (!cancelled) setDemo(ready);
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
+        },
+      );
+    });
+    return () => {
+      cancelled = true;
+      void opening?.then((ready) => ready.close(), () => {});
+    };
+  }, []);
+
+  if (!demo) {
+    return (
+      <div role={failure === null ? undefined : "alert"} className="flex h-[420px] w-full items-center justify-center rounded-md border border-border text-sm text-muted-foreground">
+        {failure === null ? "Starting the in-browser database…" : `The in-browser database did not start: ${failure}`}
+      </div>
+    );
+  }
+  return <SaveGrid demo={demo} last={last} />;
+}
+
+function SaveGrid({ demo, last }: { demo: Demo; last: LoggedQuery[] }): ReactNode {
+  const columns = useMemo(() => withColumnMap(columnDefs, describeFilterOperators(demo.columns)), [demo.columns]);
+  const save = useMemo(() => demo.boundedQuery.save(demo.applyWrites), [demo]);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const server = useDataGridServerRows<QueryDemoRow>({
+    mode: "scroll",
+    getRowId: (row) => String(row.id),
+    blockSize: 50,
+    fetchRows: ({ signal, ...request }) => demo.boundedQuery.fetchRows(request, { signal }),
+    onSave: async (change) => {
+      // The body crosses the wire as JSON, and the route reads it as untrusted input.
+      const result = await save(JSON.parse(JSON.stringify({ ops: change.ops })));
+      setAnswer(JSON.stringify(result));
+      return result;
+    },
+  });
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <p className="m-0 text-sm text-muted-foreground">
+        Edit a Price or a Model: the route writes it. Type a Model over 20 characters, or a Price of 1.5: the route refuses the cell and the grid reverts it.
+      </p>
+      <div className="flex h-[300px] flex-col overflow-hidden rounded-md border border-border">
+        <DataGridProvider {...server.providerProps} columns={columns} fetchFilterValues={({ columnId, query, filters }) => demo.boundedQuery.filterValues({ columnId, query, filters })}>
+          <DataGridRoot className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </div>
+      <code role="status" aria-label="Save answer" className="break-all rounded-md bg-muted px-2 py-1 text-xs">
+        answer: {answer ?? "no save yet"}
+      </code>
+      <div className="rounded-md border border-border bg-muted/40 p-3 text-xs">
+        <p className="mb-1 font-medium text-foreground">Last statements</p>
+        {last.length === 0 ? <p className="text-muted-foreground">None yet.</p> : null}
+        {last.map((entry, index) => (
+          <div key={index} className="mb-2 last:mb-0">
+            <pre className="whitespace-pre-wrap break-all font-mono text-foreground">{entry.sql}</pre>
+            <pre className="whitespace-pre-wrap break-all font-mono text-muted-foreground">params: {JSON.stringify(entry.params)}</pre>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
