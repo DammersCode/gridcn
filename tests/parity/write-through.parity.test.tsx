@@ -4,7 +4,7 @@ import type { DataChange } from "@/registry/default/blocks/data-grid/types";
 
 const edit = (grid: Awaited<ReturnType<typeof mountMode>>, rowId: string, value: number) => {
   grid.act(() => grid.state().actions.startEditing({ rowId, columnId: "n" }));
-  grid.act(() => grid.state().actions.commitCellEdit(value));
+  grid.act(() => grid.state().actions.commitEditing(value));
 };
 
 describe.each(ALL_MODES)("onSave write-through in mode %s", (mode) => {
