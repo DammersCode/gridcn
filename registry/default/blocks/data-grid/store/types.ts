@@ -354,7 +354,7 @@ export type DataGridStoreState = Omit<
    * context menu) goes through this field.
    */
   readOnly: boolean;
-  /** @internal The server hook holds the rows of the previous spec: user gestures that write are refused, consumer writes pass. Only write paths read it. */
+  /** `true` while the server hook holds the rows of the previous spec: user gestures that write are refused, consumer writes pass. Only `useDataGridServerRows` sets it. */
   serverHeld: boolean;
   /**
    * The effective keymap — `DEFAULT_KEYMAP` merged with the `keymap` sync prop — seeded at store
