@@ -1728,6 +1728,16 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.getViewRowIds()).toEqual(["0", "__lazy-unloaded-1", "2"]);
   });
 
+  it("getColumnLayout returns the committed layout as a copy the caller can change", () => {
+    const { ref } = renderWithHandle();
+    act(() => ref.current!.actions.setColumnLayout({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] }));
+    const layout = ref.current!.getColumnLayout();
+    expect(layout).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
+    layout.order.reverse();
+    layout.widths["name"] = 1;
+    expect(ref.current!.getColumnLayout()).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
+  });
+
   it("setSelection applies the named selection at its resolved view cells; null clears", () => {
     const { ref } = renderWithHandle({ data: unsorted });
     act(() => ref.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));

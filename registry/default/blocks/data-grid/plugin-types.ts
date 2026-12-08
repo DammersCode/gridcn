@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
+import type { CellRef, ColumnLayout, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
 import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
@@ -34,6 +34,8 @@ export type DataGridApi<TData> = {
   getRow(rowId: string): ReadonlyRow<TData> | undefined;
   /** The data row at a view (display) row index — the same read `useDataGridRow` performs, without a subscription. */
   getRowAt(viewRowIndex: number): ReadonlyRow<TData> | undefined;
+  /** A copy of the committed column layout (a resize drag counts once released); `actions.setColumnLayout` restores it. */
+  getColumnLayout(): ColumnLayout;
   /**
    * The row id of every view row, in view order; with `pageSize`, the rows of the shown page only. An unloaded row (a hole of a lazy source) gets its placeholder id, like
    * `useDataGridRowIds`; `{ loaded: true }` leaves the placeholders out.

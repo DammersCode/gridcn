@@ -61,9 +61,10 @@ export function OrderGrid() {
 | `getSelectedRows()` | Returns the checked rows as a `DataGridSelectedRows` value, the same value as `useDataGridSelectedRows()`. It includes checked rows that a filter hides. |
 | `getRow()` | Reads a row by id, or `undefined`. |
 | `getRowAt()` | Reads the row at a view index, or `undefined`. |
+| `getColumnLayout()` | Returns a copy of the column layout: `widths`, `order`, `pins`, and `hidden`. A resize drag counts once it ends. Pass the value to `actions.setColumnLayout` to restore the layout. |
 | `getViewRowIds()` | Returns the row id of every view row, in view order. With `pageSize`, it returns the rows of the shown page only. `getViewRowIds({ loaded: true })` leaves the placeholder ids out. |
 
-- `getSelection`, `getRow`, `getRowAt`, and `getViewRowIds` read at call time. They never re-render the caller.
+- `getSelection`, `getRow`, `getRowAt`, `getColumnLayout`, and `getViewRowIds` read at call time. They never re-render the caller.
 - `getViewRowIds()[i]` is the id of view row `i`. In scroll mode, an unloaded row gets the placeholder id `__lazy-unloaded-<n>`, where `n` is its data index. `useDataGridRowIds(viewRowIndices)` returns the same ids for the view rows that you pass. `isPlaceholderRowId(id)` tells a placeholder id from a real id, so your code needs no prefix match.
 - `scrollTo`, `focus`, and `runShortcut` do nothing until a `DataGridRoot` mounts.
 

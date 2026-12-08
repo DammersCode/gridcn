@@ -99,6 +99,10 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
       const dataRowIndex = dataIndexAt(s, viewRowIndex);
       return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
     },
+    getColumnLayout() {
+      const { widths, order, pins, hidden } = read().columnLayout;
+      return { widths: { ...widths }, order: [...order], pins: { ...pins }, hidden: [...hidden] };
+    },
     getViewRowIds(options) {
       const s = read();
       const ids: string[] = [];

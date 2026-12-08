@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added `api.getColumnLayout()`, the read twin of `actions.setColumnLayout`, as AG Grid has `getColumnState()`. It returns a copy of the committed column layout, so an app can save the layout and restore it without `onColumnLayoutChange`.
 - Fixed the label of a group row and of a pivot row painting over the cells and lines next to it. It stays inside the columns it spans and ends in an ellipsis. While the grid scrolls sideways it follows the start edge of the view only until less than 4rem of its cells stays in view, then it scrolls away with them, as the column group headers do.
 - Fixed a write that moves a row only through a field a derived sort, filter or group column reads, such as a sort on `score = qty * 2` and a write to `qty`, or a `setValue` column that writes the sorted field. An `updateCells` with `reorder: "defer"` or `"frame"` and an edit, paste, fill or delete left the row in place for good: the view never went stale, so `reconcileView()` did nothing. Such a write now marks the view stale like a write to the sort column itself. With a sort, filter or group on an `accessorFn` or `sortCompare` column, the grid cannot tell which fields it reads, so every write marks the view stale.
 - Fixed the internal shift of the checked rows for a row delete: a checked row that the delete removed stayed checked, as the row that took its place. No release path deletes through it yet; inserts and duplicates were right.
