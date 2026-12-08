@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { CellRef, ColumnLayout, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
-import type { DataGridActions, DataGridInternalStateKey, ReadableStoreState, ReadonlyStateArrays } from "./store/types";
+import type { DataGridActions, ReadableStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
 import type { OverlayPluginCtx } from "./overlays";
@@ -44,38 +44,26 @@ export type DataGridApi<TData> = {
 };
 
 /**
- * The store state as plugins and the `api.store` handle see it: every state field except most of
- * the consumer's `on*` event callbacks and the core's internal slots (the `*Controlled` flags, the gesture
- * and pointer slots, the engine slots, the resolved `plugins` list). Eleven `on*` callbacks stay: `onSave`, `onSaveRejected`,
- * `onBeforeDeleteRows`, `onRowActionSkipped`, `onGateAborted`, `onPageChange`, `onPageSizeChange`,
- * `onGroupByChange`, `onPivotChange`, `onExpandedChange`, and `onDetailExpandedChange`. The callback
- * props without the `on` prefix stay too, such as `createRow`, `validateRow`, and `processPaste`. State reads return the
- * store's live objects (`data`, `selection`, `columns`) — they must not be mutated (no copy is
- * made; a copy per read would cost O(n) on the hot path).
+ * The store state as plugins and the `api.store` handle see it: an allowlist of the state and the configuration
+ * that add-ons read, with no `on*` callback of the props. A field that the store gains later stays out until it
+ * is listed here. State reads return the store's live objects (`data`, `selection`, `columns`);
+ * the arrays are `readonly`, and no field may be changed (a copy per read would cost O(n) on the hot path).
  */
-export type DataGridReadState = Omit<
+export type DataGridReadState = Pick<
   ReadableStoreState,
-  | "onDataChange"
-  | "onValidationError"
-  | "onError"
-  | "onBeforeEditStart"
-  | "onEditEnd"
-  | "onSortStateChange"
-  | "onFilterStateChange"
-  | "onFilterJoinChange"
-  | "onSearchTextChange"
-  | "onColumnLayoutChange"
-  | "onColumnResizing"
-  | "onSelectionChange"
-  | "onActiveCellChange"
-  | "onCellDoubleClick"
-  | "onCellContextMenu"
-  | "onCellClick"
-  | "onCellKeyDown"
-  | "onRenderedRowsChange"
-  | "plugins"
-  | DataGridInternalStateKey
-> & ReadonlyStateArrays;
+  | "actions" | "activeCell" | "allMatching" | "announceResults" | "autosizeOnMount" | "cellErrors" | "cellTypes" | "checkSubtree"
+  | "checkedRowIds" | "checkedRowsLifetime" | "columnGroupModel" | "columnGroups" | "columnLayout" | "columnOrder" | "columnWidths" | "columns"
+  | "commands" | "copyHeaders" | "createRow" | "data" | "detailExpanded" | "detailToggleColumn" | "duplicateRow" | "editing"
+  | "editingError" | "enableColumnPinning" | "enableColumnReorder" | "enableColumnResize" | "enableColumnSelection" | "enableMultiRange" | "enablePasteNewRows" | "enableRangeSelection"
+  | "enableRowDelete" | "enableRowSelection" | "expanded" | "fetchFilterValues" | "filterJoin" | "filterMode" | "filterState" | "flashingCells"
+  | "gateTimeoutMs" | "gatesPending" | "getParentId" | "getRowId" | "groupBy" | "groupLayout" | "groupMode" | "groupingEnabled"
+  | "headerClickBehavior" | "hiddenCheckedRowIds" | "hiddenColumns" | "inputDebounceMs" | "keepDetailsMounted" | "keymap" | "labels" | "liveAnnouncement"
+  | "locale" | "maxWriteCells" | "page" | "pageSize" | "pageSizeOptions" | "pendingSaveCount" | "pivot" | "pivotColumnIds"
+  | "processCellFromClipboard" | "readOnly" | "requestedGroupBy" | "rowGeometry" | "rowMarkers" | "rowMoveAnnouncement" | "sanitizeClipboardFormulas" | "saveStatus"
+  | "saveTimeoutMs" | "searchMatchRows" | "searchMatches" | "searchMatchesCapped" | "searchMode" | "searchOptions" | "searchText" | "selection"
+  | "serverHeld" | "sortLocale" | "sortMode" | "sortState" | "staleRowIds" | "totalRowCount" | "treeChecks" | "treeColumn"
+  | "validateRow" | "viewIndex" | "viewStale" | "visibleColumns"
+>;
 
 /**
  * The read-only store view behind `DataGridApi.store` and `useDataGridStoreApi`: `getState`, `getInitialState`, and

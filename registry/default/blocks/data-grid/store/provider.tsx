@@ -172,7 +172,7 @@ const CONFIG_KEYS = [
   "onCellClick",
   "onCellKeyDown",
   "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "treeColumn", "onDetailExpandedChange", "detailToggleColumn", "keepDetailsMounted", "renderDetail",
-] as const satisfies readonly (keyof DataGridSyncProps)[];
+] as const satisfies readonly (keyof InternalSyncProps)[];
 
 /** Fails the compile when a new sync prop lands in no slice list (a silently-unsynced prop). */
 const _syncSliceExhaustive: (Exclude<keyof DataGridSyncProps, (typeof RECOMPUTE_KEYS)[number] | (typeof SEED_KEYS)[number] | (typeof CONFIG_KEYS)[number]> extends never ? true : never) = true;

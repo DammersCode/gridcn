@@ -37,9 +37,9 @@ export function useTypedWrites(other: DataChange<{ id: string; label: string }>)
   // @ts-expect-error -- appended rows have the grid's row type
   api.actions.applyCellUpdates([], "edit", undefined, undefined, [{ id: "o-3" }]);
   // @ts-expect-error -- the typed view hides the store's internal actions
-  actions._commitChange(other, []);
+  const internal: unknown = actions._commitChange;
   const erased: DataGridActions = actions;
-  return erased;
+  return { erased, internal };
 }
 
 export function usePublicStateOnly() {
@@ -58,19 +58,19 @@ export function useReadonlyStateArrays() {
   const api = useDataGridApi();
   const state = api.store.getState();
   // @ts-expect-error -- the view index is read-only
-  state.viewIndex.sort();
+  const viewIndex: number[] = state.viewIndex;
   // @ts-expect-error -- the sort state is read-only
-  state.sortState.push({ columnId: "total", direction: "asc" });
+  const sortState: SortSpec[] = state.sortState;
   // @ts-expect-error -- the filter state is read-only
-  state.filterState.pop();
+  const filterState: FilterNode[] = state.filterState;
   // @ts-expect-error -- the search matches are read-only
   state.searchMatches.length = 0;
   // @ts-expect-error -- the column order is read-only
-  state.columnOrder?.reverse();
-  useDataGridSelector((s) => {
+  const columnOrder: string[] | null = state.columnOrder;
+  const selected = useDataGridSelector((s) => {
     // @ts-expect-error -- selector state arrays are read-only
-    s.viewIndex.reverse();
-    return 0;
+    const view: number[] = s.viewIndex;
+    return view;
   });
   // @ts-expect-error -- the hook returns the read-only sort state
   const sorts: SortSpec[] = useDataGridSortState();
@@ -78,7 +78,7 @@ export function useReadonlyStateArrays() {
   const filters: FilterNode[] = useDataGridFilterState();
   // @ts-expect-error -- the hook returns the read-only search matches
   const matches: SearchMatch[] = useDataGridSearchMatches();
-  return { sorts, filters, matches };
+  return { viewIndex, sortState, filterState, columnOrder, selected, sorts, filters, matches };
 }
 
 export function useReadonlyViewIndex() {

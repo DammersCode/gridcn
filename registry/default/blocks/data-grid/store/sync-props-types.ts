@@ -471,8 +471,6 @@ export type DataGridSyncProps<TData = unknown> = {
      * Useful for lazy-loading/prefetch/analytics add-ons; core has no fetching logic of its own.
      */
     onRenderedRowsChange?: ((range: { start: number; end: number }) => void) | undefined;
-    /** @internal `useDataGridServerRows` sets it while it holds the rows of the previous spec on screen. */
-    serverHeld?: boolean | undefined;
     /**
      * Fires on every live width write during a resize drag (`actions.previewColumnWidth`, per drag
     * frame) — the in-progress counterpart to `onColumnLayoutChange`'s once-per-commit snapshot.

@@ -125,7 +125,8 @@ export function featureTypesHaveNames(api: DataGridApi<Row>) {
   void api.store.getState().sortControlled;
   // @ts-expect-error the plugin read state hides the resolved plugin list
   void api.store.getState().plugins;
-  api.store.getState().onExpandedChange satisfies ((next: ExpandedState) => void) | undefined;
+  // @ts-expect-error the plugin read state hides the consumer callbacks
+  void api.store.getState().onExpandedChange;
 }
 
 export function errorChannelTypes(api: DataGridApi<Row>) {
