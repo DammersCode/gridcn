@@ -170,14 +170,20 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="oncreatechoice-multiselect-cell-type" />`onCreateChoice` | Creates a choice from search text that equals no label or value, in any letter case. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | <span id="ondatachange-usedatagridserverrows" />`onDataChange` | Fires after the hook keeps an edit, insert, delete, or revert. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="onerror-datagridexportbutton" />`onError` | Receives a failed export as an `export-failed` event with `format` and `retry`, in place of the grid's `onError`. | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
+| <span id="onerror-datagridfiltermenu" />`onError` | Receives a failed `fetchFilterValues` request of a value list as a `filter-values-load-failed` event, in place of the grid's `onError`. | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
+| <span id="onerror-datagridheaderfilter" />`onError` | Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
+| <span id="onerror-datagridimportbutton" />`onError` | Receives an `onImport` rejection or a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="onerror-datagridprintbutton" />`onError` | Receives a failed print as a `print-failed` event with `retry`, in place of the grid's `onError`. | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="onerror-serveraggregaterow" />`onError` | Receives each failed request as an `aggregate-failed` event with `retry`, in place of the grid's `onError`. | `serverAggregateRow` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#serveraggregaterow) |
+| <span id="onerror-usedatagridcomments" />`onError` | Receives a reverted save without `onCommentRejected` and a failed fetch without `onCommentFetchError`, in place of the grid's `onError`. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="onerror-usedatagridimportpreview" />`onError` | Receives a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
 | <span id="onerror-usedatagridserveraggregate" />`onError` | Receives each failed request as an `aggregate-failed` event with `retry`, in place of the grid's `onError`. | `useDataGridServerAggregate`, `DataGridServerAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridserveraggregateoptions) |
 | <span id="onerror-usedatagridserverrows" />`onError` | Receives a failed request as a `load-failed` event with `retry`, in place of the grid's `onError`. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="onerror-usedatagridviews" />`onError` | Receives a load or save failure as a `views-load-failed` or `views-save-failed` event with `retry`, in place of the grid's `onError`. | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
+| <span id="onerror-lookup-cell-type" />`onError` | Receives a failed `fetchOptions` request as a `lookup-load-failed` event, in place of the grid's `onError`. | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | <span id="onexcessrects-usedatagridpresence" />`onExcessRects` | Fires when a range highlight has more rectangles than the cap, with the number kept and the total. | `useDataGridPresence` | [Presence options](/docs/add-options/server/presence-options) |
 | <span id="onimport-datagridimportbutton" />`onImport` | Called with the fully-built rows on confirm. The consumer decides how to merge. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
-| <span id="onimporterror-datagridimportbutton" />`onImportError` | Called once when the import fails, with the error: an `onImport` rejection or a refused default append. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
+| <span id="onimporterror-datagridimportbutton" />`onImportError` | @deprecated Use `onError`, which receives an `import-failed` event. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="onloaded-usedatagridserverrows" />`onLoaded` | Fires after the rows of a request land, with the range they cover. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="only-planreplace" />`only` | Limits the plan to one cell. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="onopenchange-datagridimportdialog" />`onOpenChange` | Fires with the new open state when the dialog opens or closes. | `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
@@ -288,12 +294,12 @@ Options of the sort, filter, search, saved views, and URL add-ons.
 | --- | --- | --- |
 | `allColumns` | `DataGridSortList`, `DataGridFilterMenu` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options#allcolumns) |
 | `debounceMs`, `placeholder`, `className` | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
-| `className` | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
+| `className`, `onError` | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
 | aria-label | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className`, `children` | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className` | `DataGridColumnsMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu) |
 | `className` | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
-| `column`, `index`, `className`, `setFilterOperator` | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
+| `column`, `index`, `className`, `setFilterOperator`, `onError` | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
 | `scope`, `replaceAllLimit`, `processReplace`, `findScope`, `className` | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
 | `matchCase`, `wholeCell`, `only`, `skip`, `scope`, `replaceAllLimit` | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | `storage`, `value`, `defaultValue`, `onValueChange`, `enableDefaultView`, `onError` | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
@@ -317,7 +323,7 @@ Options of the add-on cell types. A `lookup`, `multiSelect`, or `dateTime` colum
 
 | Options | Used by | Page |
 | --- | --- | --- |
-| `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels`, `resolveLabels`, `labelCacheKey` | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
+| `fetchOptions`, `debounceMs`, `minQueryLength`, `maxResults`, `unresolvedPaste`, `labels`, `resolveLabels`, `labelCacheKey`, `onError` | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | `choices`, `maxChips`, `labels`, `onCreateChoice` | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | `timeZone`, `displayFormat`, `locale`, `labels` | `dateTime` (cell type) | [Date-time options](/docs/add-options/cell-types/date-time-options#datetimeoptions) |
 
@@ -338,8 +344,8 @@ Options of the file add-ons.
 | `csvDelimiter`, `sheetName`, `csvEncoding`, `signal`, `valueMode` | `parseImportFile` | [Import options](/docs/add-options/import-export/import-options#parseimportfile) |
 | `dataRows`, `mapping`, `columns`, `cellTypes`, `createRow`, `processCellFromText`, `signal`, `existingRows`, `unreadableMessage`, `validateRow`, `getRowId` | `buildImportedRows` | [Import options](/docs/add-options/import-export/import-options#buildimportedrows) |
 | `createRow`, `onImport`, `importDefaults`, `importLimits` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
-| `onImportError`, `parseFile`, `accept`, `csvEncoding`, `processImportRows`, `processCellFromText`, `file`, `checkImport` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
-| `columnFallback`, `defaults`, `limits`, `parseFile`, `csvEncoding` | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
+| `onError`, `onImportError`, `parseFile`, `accept`, `csvEncoding`, `processImportRows`, `processCellFromText`, `file`, `checkImport` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
+| `columnFallback`, `defaults`, `limits`, `parseFile`, `csvEncoding`, `onError` | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
 
 ### Rows, pages, and menus
 
@@ -384,7 +390,7 @@ Options of the server rows, presence, and comments add-ons.
 | `source`, `blockSize`, `overscan`, `loadDelayMs`, `maxConcurrentFetches`, `maxLoadedRows`, `plugins`, `onRenderedRowsChange` | `useDataGridServerRows` (scroll mode) | [Server rows options](/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions) |
 | `maxRects`, `onExcessRects` | `useDataGridPresence` | [Presence options](/docs/add-options/server/presence-options) |
 | `currentUser`, `comments`, `defaultComments`, `onCommentsChange`, `onCommentSave`, `onCommentRejected`, `onCommentLocalChange`, `canCreate`, `canEdit`, `canDelete`, `canResolve` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
-| `fetchComments`, `onCommentFetchError`, `onOrphanedComments`, `createId`, `normalizeText`, `maxTextLength`, `maxCommentsPerCell`, `maxComments`, `maxCachedRows`, `allowWhenReadOnly`, `readOnly`, `enableResolve`, `enableEdit`, `enableDelete`, `hideResolved`, `labels`, `className` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| `fetchComments`, `onCommentFetchError`, `onError`, `onOrphanedComments`, `createId`, `normalizeText`, `maxTextLength`, `maxCommentsPerCell`, `maxComments`, `maxCachedRows`, `allowWhenReadOnly`, `readOnly`, `enableResolve`, `enableEdit`, `enableDelete`, `hideResolved`, `labels`, `className` | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 
 ## Related
 
