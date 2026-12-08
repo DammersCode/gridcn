@@ -307,7 +307,7 @@ export function useDataGridAllColumns<TData = unknown>(): readonly ColumnDefOf<T
   const box = useRef<{ state: DataGridStoreState | undefined; value: readonly AnyColumnDef[] } | null>(null);
   return useDataGridStore( // same row-erased columns
     useShallow((s) => {
-      const last = (box.current ??= { state: undefined, value: [] });
+      const last = box.current ?? (box.current = { state: undefined, value: [] });
       const prev = last.state;
       if (prev !== undefined && prev.columns === s.columns && prev.columnOrder === s.columnOrder && prev.columnGroupModel === s.columnGroupModel) return last.value;
       const orderedIds = completeColumnOrder(s.columns, s.columnOrder, s.columnGroupModel);
@@ -669,7 +669,7 @@ function rowCellStateEqual(a: DataGridRowCellState, b: DataGridRowCellState): bo
 export function useDataGridRowCellState(viewRow: number): DataGridRowCellState {
   const box = useRef<{ state: DataGridStoreState | undefined; viewRow: number; value: DataGridRowCellState | undefined } | null>(null);
   return useDataGridStore((s) => {
-    const last = (box.current ??= { state: undefined, viewRow, value: undefined });
+    const last = box.current ?? (box.current = { state: undefined, viewRow, value: undefined });
     if (last.value !== undefined && last.state !== undefined && last.viewRow === viewRow && sameRowCellInputs(last.state, s)) return last.value;
     const next = computeRowCellState(s, viewRow);
     last.state = s;
@@ -735,7 +735,7 @@ export function useDataGridSelectionConfig(): {
 export function useDataGridSelectedRows(): DataGridSelectedRows {
   const box = useRef<{ state: DataGridStoreState | undefined; value: DataGridSelectedRows | undefined } | null>(null);
   return useDataGridStore((s) => {
-    const last = (box.current ??= { state: undefined, value: undefined });
+    const last = box.current ?? (box.current = { state: undefined, value: undefined });
     if (last.value !== undefined && last.state !== undefined && sameSelectedRowsInputs(last.state, s)) return last.value;
     last.state = s;
     last.value = readSelectedRows(s);
