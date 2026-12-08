@@ -8,7 +8,7 @@ import { useDataGridFindReplace } from "@/registry/default/blocks/data-grid-find
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { columnsFromDrizzleTable, createDrizzleGridQuery } from "@/registry/default/blocks/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { rowIdAtViewRow } from "@/registry/default/blocks/data-grid/store/compute";
 import { columns, type Row } from "./modes";
 
@@ -34,7 +34,7 @@ async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result
   let api!: StoreApi<DataGridStoreState>;
   let findReplace!: ReturnType<typeof useDataGridFindReplace>;
   function Capture() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   function Tree() {
