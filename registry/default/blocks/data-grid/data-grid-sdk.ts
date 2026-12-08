@@ -27,6 +27,7 @@ export type { RowGeometry } from "./virtualization/row-geometry";
 export { scrollContentBy } from "./virtualization/use-scroll-snapshot";
 export { emitAddonError, emitGridError, type ErrorSink, type GridErrorInput } from "./store/grid-error";
 export { callIsolated, reportCallbackError, reportCallbackErrorOnce, type Isolated } from "./store/write-ack";
+export { sourceRefusal, type WriteRefusalReason } from "./store/write-refusal";
 
 export {
   applyInlineScrollDelta,

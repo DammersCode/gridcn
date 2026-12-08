@@ -238,6 +238,7 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "shownColumnWidth",
   "snapshotBulkBatch",
   "sortCollator",
+  "sourceRefusal",
   "toSafeText",
   "treeRowLabel",
   "useBulkGeneration",

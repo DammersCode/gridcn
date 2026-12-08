@@ -62,6 +62,8 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `GateAbortReason` | Why a run stopped: `timeout`, `changed`, `superseded`, `cancelled`, or `reset`. |
 | `useDataGridMarkGatePending` | Marks a gate as pending in `useDataGridGatePending` while a flag is true. |
 | `isThenable` | True when a gate answered with a promise and not a plain value. |
+| `sourceRefusal` | `(state, source)`. Returns why the grid refuses a write with this source in this state: `"readOnly"`, `"server-held"`, or `null`. |
+| `WriteRefusalReason` | What `sourceRefusal` returns when it refuses: `"readOnly"` or `"server-held"`. |
 | `GateWatch` | `(now, prev) => boolean`. True when a store change makes the result of a run stale. |
 | `ErrorSink` | What `emitGridError` reads: a store, or any object whose state can hold an `onError` handler. |
 | `emitAddonError` | `(onError, store, event, fallback?)`. Sends an add-on failure to the add-on's own `onError`, else to the grid's. |

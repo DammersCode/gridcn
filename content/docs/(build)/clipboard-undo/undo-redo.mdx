@@ -110,7 +110,7 @@ The result has the members of `grid.history` above, plus `plugin`. `useDataGridH
 
 ## Read-only grids [#read-only-grids]
 
-A `readOnly` grid refuses writes, so it records nothing. The keys, `undo`, and `redo` do nothing and keep their entries. The grid still keeps the keys from the browser. `canUndo` and `canRedo` are `false` while the grid is `readOnly`. `historySize` still counts the entries.
+A `readOnly` grid refuses writes, so it records nothing. The keys, `undo`, and `redo` do nothing and keep their entries. The grid still keeps the keys from the browser. `canUndo` and `canRedo` are `false` while the grid is `readOnly`, and while `useDataGridServerRows` holds the rows of the previous spec. `historySize` still counts the entries.
 
 ## Server mode
 

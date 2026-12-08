@@ -34,6 +34,7 @@ import {
   type InteractionLayout,
   type DataGridReadState,
   GRID_ROLE_SELECTOR,
+  sourceRefusal,
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -42,6 +43,7 @@ import type { FillStoreApi } from "./fill-store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
+const fillRefused = (s: Parameters<typeof sourceRefusal>[0]) => sourceRefusal(s, "fill") !== null;
 const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error);
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
 /** Holds `run` as the fill in flight; the returned settle releases it and reports whether the run still counts. */
@@ -367,10 +369,10 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         const token = guard.begin();
         const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
         if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-        const settle = holdRun(gates, heldRun, gates.begin("validate", (now) => now.readOnly));
+        const settle = holdRun(gates, heldRun, gates.begin("validate", fillRefused));
         void resolution.then((resolved) => {
           const current = storeApi.getState();
-          if (!settle() || current.readOnly || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
@@ -406,6 +408,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const runFill = useCallback(
     (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
+      if (fillRefused(s)) return;
       // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
       const cells = source.width * source.height + strip.width * strip.height;
       const max = s.maxWriteCells ?? Infinity;
@@ -417,7 +420,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const { processFill, detectSeries } = callbacksRef.current;
       const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
       if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-      const run = gates.begin("processFill", (now) => now.readOnly);
+      const run = gates.begin("processFill", fillRefused);
       let processed: ReturnType<NonNullable<typeof processFill>>;
       try {
         processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
@@ -437,7 +440,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       void processed.then(
         (final) => {
           const current = storeApi.getState();
-          if (!settle() || final === false || current.readOnly || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
