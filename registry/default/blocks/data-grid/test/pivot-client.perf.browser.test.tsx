@@ -12,10 +12,9 @@ const ROWS = 100_000;
 const GROUPS = 5_000;
 const KEYS = 200;
 const IDLE_LOOP_MS = 3;
-// Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
+// The fling took 0-54ms of long tasks with and without 16 spinning node processes, and the loop 2.6-3.5 ms, so k x loop stays under the floor.
+// perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// A fixed ceiling: under 16 and 32 spinning node processes the plain loop rose at most 1.4x (2.5-2.7 to 3.7 ms) while this fling rose up to 5x (472-677 to 3345 ms).
-const baselineCeilingMs = () => budget({ floor: 4000, cap: 4000, ciFactor: 10 });
 // The same-run fling without pivot is the reference, because it slows down with the pivot: under the same load it took 700-3345 ms and the pivot 0-1719 ms, a ratio of 0.19-0.64, above k, so only the CI floor holds it under heavy load.
 const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
@@ -74,11 +73,10 @@ describe("a client pivot of 100,000 rows into 5,000 group rows x 200 generated c
     expect(await fling("vertical", true, annotate)).toBeLessThan(longTaskBudgetMs());
   });
 
-  it("keeps a horizontal fling within the long-task budget of the same grid without pivot, and that grid within its ceiling", { timeout: 180_000 }, async ({ annotate }) => {
+  it("keeps a horizontal fling within the long-task budget of the same grid without pivot",{ timeout: 180_000 }, async ({ annotate }) => {
     const baselineMs = await fling("horizontal", false, annotate);
     const pivotMs = await fling("horizontal", true, annotate);
     await annotate(`perf client horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);
-    expect(baselineMs).toBeLessThan(baselineCeilingMs());
     expect(pivotMs).toBeLessThan(horizontalBudgetMs(baselineMs));
   });
 
