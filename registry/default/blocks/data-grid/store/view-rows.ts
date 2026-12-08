@@ -95,6 +95,22 @@ export function rowIdAtViewRow(
   return row === undefined ? holeId?.(dataIndex) : s.getRowId(row, dataIndex);
 }
 
+type RowIdsEntry = { data: readonly unknown[]; getRowId: DataGridStoreState["getRowId"]; viewRows: readonly number[]; ids: (string | undefined)[] };
+// keyed on the view index, so a new window over the same view reuses the ids it already read
+const rowIdsCache = new WeakMap<ArrayLike<number>, RowIdsEntry>();
+
+/** {@link rowIdAtViewRow} of each of `viewRows`; the ids of the last window are kept while the view, the data and `getRowId` stay, so pass one `holeId` per grid. */
+export function rowIdsAtViewRows(s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] }, viewRows: readonly number[], holeId: (dataIndex: number) => string): (string | undefined)[] {
+  const kept = rowIdsCache.get(s.viewIndex);
+  const current = kept && kept.data === s.data && kept.getRowId === s.getRowId ? kept : null;
+  if (current?.viewRows === viewRows) return current.ids;
+  const known = new Map<number, string | undefined>();
+  current?.viewRows.forEach((viewRow, i) => known.set(viewRow, current.ids[i]));
+  const ids = viewRows.map((viewRow) => (known.has(viewRow) ? known.get(viewRow) : rowIdAtViewRow(s, viewRow, holeId)));
+  rowIdsCache.set(s.viewIndex, { data: s.data, getRowId: s.getRowId, viewRows, ids });
+  return ids;
+}
+
 /** The index into `groupLayout.rows` of the group row at `viewRow`; `undefined` for a data row or a missing row. */
 export function groupIndexAt(view: ArrayLike<number>, viewRow: number): number | undefined {
   const entry = view[viewRow];

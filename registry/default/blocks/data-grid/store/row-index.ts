@@ -9,8 +9,8 @@ import { viewRowsByDataIndex } from "./view-rows";
  * Building it costs O(n) (measured 10.1 ms at 100k rows), so a per-call rebuild would reintroduce
  * exactly the per-tick O(n) cost the direct-update API exists to remove. Instead every store path
  * that changes which row sits at which data index calls {@link RowIndexCache.invalidate}, and the
- * next `updateCells` rebuilds once. A pure value patch never moves a row, so the common streaming
- * tick keeps the cache warm forever.
+ * next `updateCells` rebuilds once. A value write never moves a row, so it keeps the cache through
+ * {@link RowIndexCache.rebaseUpdated}, which drops it when the write changed a row's id.
  *
  * The cache is deliberately keyed on the `data` array identity it was built from: any path that
  * replaces `data` without invalidating (a bug, or a future action) is caught on the next lookup
@@ -28,15 +28,24 @@ export type RowIndexCache = {
    * call and scans the rows it has not built yet, so the first stream tick of a large grid never builds the whole map.
    */
   resolveIncremental(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
+  /** The complete map when it was built for `data`, else `null`; reads no row id. */
+  peek(data: readonly unknown[]): ReadonlyMap<string, number> | null;
   /** Drops the cached map and a map in progress. Call from every path that inserts, deletes, reorders, or replaces rows. */
   invalidate(): void;
   /**
-   * Carries the cached map across a value-only edit that rebuilt the `data` array without moving any
-   * row (every cell-write path: `commitEditing`, `commitCellValue`, `deleteSelection`,
-   * `applyCellUpdates`, `updateCells`). Without this a single user edit between two streaming ticks
-   * would force a full O(n) rebuild on the next patch. No-op when the cache is already cold.
+   * Carries the cached map from `prevData` to `nextData` unchecked: only for a `nextData` that holds the
+   * same rows with the same ids at the same indexes. A write uses {@link RowIndexCache.rebaseUpdated}.
+   * No-op when the cache is cold or built from another array than `prevData`.
    */
-  rebase(nextData: readonly unknown[]): void;
+  rebase(prevData: readonly unknown[], nextData: readonly unknown[]): void;
+  /**
+   * Carries the map across an update that wrote the rows at `written` (`[oldId, dataIndex]`, the id the
+   * map holds for that index) and changed nothing else of `prevData`; every cell-write path calls it, so
+   * a user edit between two stream ticks costs no O(n) rebuild. Invalidates instead when a pair is not in
+   * the map or a written row no longer returns its old id (an edit of the field `getRowId` reads). Reads
+   * the new id of each written row, and pulls `written` only while the cache is warm.
+   */
+  rebaseUpdated(prevData: readonly unknown[], nextData: readonly unknown[], getRowId: RowIdOf, written: Iterable<readonly [string, number]>): void;
 };
 
 /** Rows that one {@link RowIndexCache.resolveIncremental} call adds to a map in progress. */
@@ -61,6 +70,15 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
     cachedMap = map;
     partial = null;
     return map;
+  };
+  const invalidate = () => {
+    cachedData = null;
+    cachedMap = null;
+    partial = null;
+  };
+  const rebase = (prevData: readonly unknown[], nextData: readonly unknown[]) => {
+    if (cachedMap && cachedData === prevData) cachedData = nextData;
+    if (partial?.data === prevData) partial.data = nextData;
   };
   return {
     resolve(data, getRowId) {
@@ -110,16 +128,26 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
       }
       return found;
     },
-    invalidate() {
-      cachedData = null;
-      cachedMap = null;
-      partial = null;
-    },
-    rebase(nextData) {
-      if (cachedMap) cachedData = nextData;
-      if (partial) partial.data = nextData;
+    peek: (data) => (cachedData === data ? cachedMap : null),
+    invalidate,
+    rebase,
+    rebaseUpdated(prevData, nextData, getRowId, written) {
+      const complete = cachedData === prevData;
+      const map = complete ? cachedMap : partial?.data === prevData ? partial.map : null;
+      if (!map) return;
+      const built = complete ? Infinity : (partial?.built ?? 0);
+      for (const [rowId, index] of written) {
+        // the map must hold each old id at its index; a duplicate or a wrong pair drops it
+        if ((index < built && map.get(rowId) !== index) || getRowId(nextData[index], index) !== rowId) return invalidate();
+      }
+      rebase(prevData, nextData);
     },
   };
+}
+
+/** `[oldId, dataIndex]` of each written row of `prevData`, read lazily, so a cold cache reads no id. */
+export function* writtenRowsAt(prevData: readonly unknown[], getRowId: RowIdOf, indexes: Iterable<number>): Generator<[string, number]> {
+  for (const index of indexes) yield [getRowId(prevData[index], index), index];
 }
 
 // `dataIndex -> viewRow` inverse, keyed on the viewIndex array: every rebuild returns a fresh array, so the identity key never goes stale.

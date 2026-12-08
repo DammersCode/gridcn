@@ -24,7 +24,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
  * verdict, so the freshest per-cell signal wins.
  */
 export type CommitResult =
-  | { data: readonly unknown[]; change: DataChange<unknown>; warnings?: readonly CellErrorEntry[] | undefined }
+  | { data: readonly unknown[]; change: DataChange<unknown>; dataRowIndex: number; warnings?: readonly CellErrorEntry[] | undefined }
   | { error: string }
   | { noop: true; warnings?: readonly CellErrorEntry[] | undefined }
   | { pending: Promise<ValidateResult> };
@@ -246,8 +246,8 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     ],
   };
   return warning === undefined
-    ? { data: nextData, change }
-    : { data: nextData, change, warnings: [{ rowId, columnId: column.id, message: warning }] };
+    ? { data: nextData, change, dataRowIndex }
+    : { data: nextData, change, dataRowIndex, warnings: [{ rowId, columnId: column.id, message: warning }] };
 }
 
 /** Whether a write of `next` over `prev` changes nothing: `Object.is`, else the cell type's `isEqual`; `resolved` is the column's cell type when the caller has it. */
@@ -297,7 +297,7 @@ export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): Ret
 export function computeRowEditsBatch(
   s: DataGridStoreState,
   writes: { viewRowIndex: number; columnId: string; value: unknown }[],
-): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null {
+): { nextData: readonly unknown[]; ops: DataOp<unknown>[]; touchedRows: number[] } | null {
   const rowEdits = new Map<number, RowEdit>();
   const columnById = new Map(s.visibleColumns.map((column) => [column.id, column] as const));
 
@@ -341,7 +341,7 @@ export function computeRowEditsBatch(
       cells: Array.from(cells.values()),
     });
   }
-  return { nextData, ops };
+  return { nextData, ops, touchedRows: [...rowEdits.keys()] };
 }
 
 /**

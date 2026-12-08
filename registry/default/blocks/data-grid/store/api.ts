@@ -6,6 +6,7 @@ import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
+import { firstIndexOfIds } from "../interaction/history";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -43,6 +44,17 @@ export function gridStoreWrapper(store: StoreApi<DataGridStoreState>): DataGridS
 export function setServerReshapeHandler(wrapper: DataGridStoreWrapper, handler: ((trigger: "urgent" | "stale") => void) | null): void {
   const store = storesByWrapper.get(wrapper);
   if (store) store.getState().dataWrite.reshape = handler;
+}
+
+/**
+ * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`). It reads
+ * no row id while the row id map of the grid is current, and scans the loaded rows while it is not, such as after an
+ * insert, a delete, a move or new `data`. The map can hold more ids than asked.
+ */
+export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
+  const s = storesByWrapper.get(store)?.getState();
+  if (!s) return new Map();
+  return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
 }
 
 /**

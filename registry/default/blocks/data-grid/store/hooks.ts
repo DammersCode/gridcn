@@ -33,7 +33,7 @@ import { readSelectedRows, sameSelectedRowsInputs, type DataGridSelectedRows } f
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
-import { dataIndexAt } from "./view-rows";
+import { dataIndexAt, rowIdsAtViewRows } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -423,7 +423,7 @@ export function useDataGridGroupRow(viewRowIndex: number): GroupRowMeta | null {
 
 /** `getRowId` results for a set of view row indices, in the same order — one subscription, safe under a changing window size. */
 export function useDataGridRowIds(viewRowIndices: readonly number[]): (string | undefined)[] {
-  return useDataGridStore(useShallow((s) => viewRowIndices.map((viewRowIndex) => rowIdAtViewRow(s, viewRowIndex, holeRowId))));
+  return useDataGridStore(useShallow((s) => rowIdsAtViewRows(s, viewRowIndices, holeRowId)));
 }
 
 type RowIdToViewRowEntry = { version: number; getRowId: DataGridStoreState["getRowId"]; map: ReadonlyMap<string, number> };
@@ -450,8 +450,8 @@ export function selectRowIdToViewRow(s: DataGridStoreState): ReadonlyMap<string,
  * actual row-identity change (sort/filter/insert/delete/reorder or a consumer `data`
  * replacement) or `getRowId` swap, never per streaming tick: a value-only write replaces `data`
  * (immutability) without moving any row, so the map keeps its reference and the host does not
- * re-render. Relies on `getRowId` returning stable ids across value-only writes (ids are
- * identity, not content) — the same invariant the store's rowId index cache holds. Consumers
+ * re-render. Relies on a value-only write keeping every row id: unlike the store's row index, which drops
+ * itself when a write changes an id, this map keeps an edited id field stale until the view changes. Consumers
  * needing view -> rowId (the other direction) already have {@link useDataGridRowId}/
  * {@link useDataGridRowIds}.
  */

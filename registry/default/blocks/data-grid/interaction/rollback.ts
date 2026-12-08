@@ -4,14 +4,26 @@ import { firstIndexOfIds, invertChange } from "./history";
 import { at as itemAt, fieldOf } from "../lib/typed";
 
 /** What {@link buildRollback} reads from the store. */
-export type RollbackSource<TData> = { data: readonly unknown[]; getRowId: (row: TData, index: number) => string; columns: readonly { id: string }[] };
+export type RollbackSource<TData> = {
+  data: readonly unknown[];
+  getRowId: (row: TData, index: number) => string;
+  columns: readonly { id: string }[];
+  /** The data index of each id the change names (`dataIndexesOf`); without it, the rows are found by a scan. */
+  indexById?: ReadonlyMap<string, number> | undefined;
+};
 
 /** The current row of each id that `change` names: the first row with that id. */
 function rowsById<TData>(s: RollbackSource<TData>, change: DataChange<TData>): Map<string, TData> {
   // the store holds rows as unknown; getRowId and the change share the caller's row type
   const data = s.data as readonly TData[];
   const rowById = new Map<string, TData>();
-  for (const [id, index] of firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), s.getRowId)) rowById.set(id, itemAt(data, index));
+  const ids = new Set(change.ops.map((op) => op.rowId));
+  const indexById = s.indexById ?? firstIndexOfIds(data, ids, s.getRowId);
+  for (const id of ids) {
+    const index = indexById.get(id);
+    // the grid's index also names unloaded holes
+    if (index !== undefined && data[index] !== undefined) rowById.set(id, itemAt(data, index));
+  }
   return rowById;
 }
 

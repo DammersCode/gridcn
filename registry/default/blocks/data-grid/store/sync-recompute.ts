@@ -115,7 +115,10 @@ function syncRows({ memory, deps }: SyncEnv, { s, props }: Base) {
   const nextGetParentId = keepsParents ? s.getParentId : props.getParentId;
   const heightsStale = rowHeights.adopt(props, s.activeCell ? (dataIndexAt(s, s.activeCell.row) ?? -1) : -1);
   const nextDetailExpanded = rowHeights.detail.sync(s.detailExpanded, props.detailExpanded);
-  if (idsSwapped) warnRowIdSwap(memory, s.dataControlled);
+  if (idsSwapped) {
+    warnRowIdSwap(memory, s.dataControlled);
+    deps.rowIndexCache.invalidate();
+  }
   // A foreign array can move or drop rows, so prune errors and rebuild the id map; our own echo keeps both.
   const nextCellErrors = foreignData ? pruneCellErrors(s.cellErrors, nextData, props.getRowId) : s.cellErrors;
   if (foreignData) {
