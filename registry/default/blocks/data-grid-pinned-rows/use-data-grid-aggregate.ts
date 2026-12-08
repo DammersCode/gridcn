@@ -137,7 +137,7 @@ function computeAggregate<TData>(owner: object, state: DataGridReadState, specs:
 export function useDataGridAggregate<TData = unknown>(specs: AggregateSpecs<TData>, options: UseDataGridAggregateOptions = {}): Record<string, unknown> {
   const { scope = "view" } = options;
   const storeApi = useDataGridStoreApi();
-  const cache = useRef<{ viewIndex: number[]; data: readonly unknown[]; scope: string; specs: AggregateSpecs<TData>; result: Record<string, unknown> } | null>(null);
+  const cache = useRef<{ viewIndex: readonly number[]; data: readonly unknown[]; scope: string; specs: AggregateSpecs<TData>; result: Record<string, unknown> } | null>(null);
   const numbers = useRef<NumberCache | null>(null);
 
   return useStore(storeApi, (state) => {

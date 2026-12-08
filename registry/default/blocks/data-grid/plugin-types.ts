@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 import type { CellRef, ColumnLayout, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
-import type { DataGridActions, DataGridInternalStateKey, DataGridStoreState } from "./store/types";
+import type { DataGridActions, DataGridInternalStateKey, ReadableStoreState, ReadonlyStateArrays } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
 import type { OverlayPluginCtx } from "./overlays";
@@ -54,7 +54,7 @@ export type DataGridApi<TData> = {
  * made; a copy per read would cost O(n) on the hot path).
  */
 export type DataGridReadState = Omit<
-  DataGridStoreState,
+  ReadableStoreState,
   | "onDataChange"
   | "onValidationError"
   | "onError"
@@ -75,7 +75,7 @@ export type DataGridReadState = Omit<
   | "onRenderedRowsChange"
   | "plugins"
   | DataGridInternalStateKey
->;
+> & ReadonlyStateArrays;
 
 /**
  * The read-only store view behind `DataGridApi.store` and `useDataGridStoreApi`: `getState`, `getInitialState`, and

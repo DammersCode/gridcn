@@ -1,4 +1,5 @@
-import { createDataGridHooks, useDataGridViewIndex, type DataChange, type DataGridActions } from "./data-grid";
+import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridViewIndex, type DataChange, type DataGridActions, type FilterNode, type SearchMatch, type SortSpec } from "./data-grid";
+import { useDataGridSearchMatches } from "./data-grid-sdk";
 
 type Order = { id: string; total: number };
 
@@ -51,6 +52,33 @@ export function usePublicStateOnly() {
     return [dataWrite, pointer];
   });
   return { sortState, internalKeys };
+}
+
+export function useReadonlyStateArrays() {
+  const api = useDataGridApi();
+  const state = api.store.getState();
+  // @ts-expect-error -- the view index is read-only
+  state.viewIndex.sort();
+  // @ts-expect-error -- the sort state is read-only
+  state.sortState.push({ columnId: "total", direction: "asc" });
+  // @ts-expect-error -- the filter state is read-only
+  state.filterState.pop();
+  // @ts-expect-error -- the search matches are read-only
+  state.searchMatches.length = 0;
+  // @ts-expect-error -- the column order is read-only
+  state.columnOrder?.reverse();
+  useDataGridSelector((s) => {
+    // @ts-expect-error -- selector state arrays are read-only
+    s.viewIndex.reverse();
+    return 0;
+  });
+  // @ts-expect-error -- the hook returns the read-only sort state
+  const sorts: SortSpec[] = useDataGridSortState();
+  // @ts-expect-error -- the hook returns the read-only filter state
+  const filters: FilterNode[] = useDataGridFilterState();
+  // @ts-expect-error -- the hook returns the read-only search matches
+  const matches: SearchMatch[] = useDataGridSearchMatches();
+  return { sorts, filters, matches };
 }
 
 export function useReadonlyViewIndex() {

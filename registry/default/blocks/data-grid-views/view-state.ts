@@ -94,7 +94,7 @@ function stripFilterIds(nodes: readonly FilterNode[], depth: number): FilterNode
 }
 
 /** Copies grid state into a view state without the transient `filterId`s. */
-export function captureViewState(source: DataGridViewState): DataGridViewState {
+export function captureViewState(source: Omit<DataGridViewState, "sorts" | "filters"> & { sorts: readonly SortSpec[]; filters: readonly FilterNode[] }): DataGridViewState {
   const { widths, order, pins, hidden } = source.columnLayout;
   return {
     sorts: source.sorts.map((s) => ({ columnId: s.columnId, direction: s.direction })),

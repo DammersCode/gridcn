@@ -62,7 +62,7 @@ export type DataGridSortListProps = {
 type SortRowDragData = { index: number; columnId: string };
 
 /** Moves the item at `fromIndex` to `toIndex`, returning a new array (no mutation of `list`). */
-function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
+function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): readonly T[] {
   const next = list.slice();
   const [moved] = next.splice(fromIndex, 1);
   if (moved === undefined) return list;

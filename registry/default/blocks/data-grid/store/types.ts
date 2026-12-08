@@ -378,7 +378,13 @@ export type DataGridStoreState = Omit<
 };
 
 /** `DataGridStoreState` with `data` typed as `readonly ReadonlyRow<TData>[]` — the state view {@link useDataGridSelector} hands its selector. Every row in `data` originated from the grid's own `TData`-typed `data`/`defaultData` prop, so the widening is safe. */
-export type DataGridStoreStateOf<TData> = Omit<DataGridStoreState, "data" | DataGridInternalStateKey> & { data: readonly ReadonlyRow<TData>[] };
+export type DataGridStoreStateOf<TData> = Omit<ReadableStoreState, "data" | DataGridInternalStateKey> & { data: readonly ReadonlyRow<TData>[] };
+
+/** The state arrays that every read outside the store hands out as `readonly`: the store replaces them, a reader must not change them. */
+export type ReadonlyStateArrays = { columnOrder: readonly string[] | null; sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; searchMatches: readonly SearchMatch[]; viewIndex: readonly number[] };
+
+/** {@link DataGridStoreState} as readers see it: the {@link ReadonlyStateArrays} fields are `readonly`. A helper that only reads picks from this type. */
+export type ReadableStoreState = Omit<DataGridStoreState, keyof ReadonlyStateArrays> & ReadonlyStateArrays;
 
 export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 

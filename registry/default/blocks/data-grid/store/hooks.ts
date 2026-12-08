@@ -334,7 +334,7 @@ export function useDataGridColumnWidths(columnIds: readonly string[]): (number |
 }
 
 /** The active multi-column sort spec. */
-export function useDataGridSortState(): SortSpec[] {
+export function useDataGridSortState(): readonly SortSpec[] {
   return useDataGridStore(useShallow((s) => s.sortState));
 }
 
@@ -359,7 +359,7 @@ export function useDataGridColumnFeatureFlags(): {
 }
 
 /** The active filter tree: top-level rows and groups. */
-export function useDataGridFilterState(): FilterNode[] {
+export function useDataGridFilterState(): readonly FilterNode[] {
   return useDataGridStore(useShallow((s) => s.filterState));
 }
 
@@ -378,7 +378,7 @@ export function useDataGridSearchText(): string {
  * Reads a slice the store recomputes once per change of the search text, the view rows (a sort,
  * filter, page, or regroup), the visible columns, or the written cell values, never per subscriber.
  */
-export function useDataGridSearchMatches(): SearchMatch[] {
+export function useDataGridSearchMatches(): readonly SearchMatch[] {
   return useDataGridStore(useShallow((s) => s.searchMatches));
 }
 
