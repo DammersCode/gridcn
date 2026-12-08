@@ -50,7 +50,12 @@ describe("row index cache (every id list of up to 4 rows over 3 ids, chunks of 1
                 for (const id of IDS) expect(found.get(id), label).toBe(first(id));
               }
             }
-            for (const id of IDS) expect(cache.resolveOne(data, getRowId, id), `${ids} chunk ${chunk}: ${ops} at the end`).toBe(data.includes(id) ? data.indexOf(id) : undefined);
+            const kept = cache.peek(data);
+            for (const id of IDS) {
+              const label = `${ids} chunk ${chunk}: ${ops} at the end`;
+              if (kept) expect(kept.get(id), label).toBe(data.includes(id) ? data.indexOf(id) : undefined);
+              expect(cache.resolveOne(data, getRowId, id), label).toBe(data.includes(id) ? data.indexOf(id) : undefined);
+            }
             sequences++;
           }
         }

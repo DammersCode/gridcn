@@ -6,6 +6,7 @@ import { getInternalActions } from "./internal-actions";
 import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
+import { firstIndexOfIds } from "../interaction/history";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -46,19 +47,20 @@ export function setServerReshapeHandler(wrapper: DataGridStoreWrapper, handler: 
 }
 
 /**
+ * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`). It reads
+ * no row id while the row id map of the grid is current, and scans the loaded rows while it is not. The map can hold more ids than asked.
+ */
+export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
+  const s = storesByWrapper.get(store)?.getState();
+  if (!s) return new Map();
+  return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
+}
+
+/**
  * The grid's imperative handle, one identity per store. Its DOM gestures run through the impls
  * the mounted `DataGridRoot` registers, so it works anywhere under the provider.
  * @internal
  */
-/**
- * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`), read
- * through the row id map of the grid: no row id is read while the map is current, and one scan while it is not. The map can hold more ids than asked.
- */
-export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
-  const s = storesByWrapper.get(store)?.getState();
-  return s ? s.dataWrite.rowIndexCache.resolveMany(s.data, s.getRowId, rowIds) : new Map();
-}
-
 export function apiHandleOf<TData>(storeApi: StoreApi<DataGridStoreState>): DataGridApi<TData> {
   let api = handles.get(storeApi);
   if (!api) {

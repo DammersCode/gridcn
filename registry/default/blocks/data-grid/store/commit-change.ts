@@ -47,8 +47,9 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   }
   if (change.ops.length === 0) return;
   const movesRows = change.ops.some((op) => op.type !== "update");
-  const indexById = movesRows ? undefined : ctx.rowIndexCache.resolveIncremental(s.data, s.getRowId, change.ops.map((op) => op.rowId));
-  const nextData = applyChangeWith(s.data, change, s.getRowId, { indexById });
+  // a cold index stays cold: building it would read every row id, also of each unloaded hole
+  const indexById = movesRows ? null : ctx.rowIndexCache.peek(s.data);
+  const nextData = applyChangeWith(s.data, change, s.getRowId, { indexById: indexById ?? undefined });
   followStaleRows(ctx, change.ops);
   if (!rowsChanged(s.data, nextData)) return;
   if (indexById) ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRows(change, indexById));

@@ -28,6 +28,8 @@ export type RowIndexCache = {
    * call and scans the rows it has not built yet, so the first stream tick of a large grid never builds the whole map.
    */
   resolveIncremental(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
+  /** The complete map when it was built for `data`, else `null`; reads no row id. */
+  peek(data: readonly unknown[]): ReadonlyMap<string, number> | null;
   /** Drops the cached map and a map in progress. Call from every path that inserts, deletes, reorders, or replaces rows. */
   invalidate(): void;
   /**
@@ -121,6 +123,7 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
       }
       return found;
     },
+    peek: (data) => (cachedData === data ? cachedMap : null),
     invalidate,
     rebase,
     rebaseUpdated(prevData, nextData, getRowId, written) {
