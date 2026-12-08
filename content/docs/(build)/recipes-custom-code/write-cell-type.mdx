@@ -151,7 +151,7 @@ The `cellTypes` prop merges over the built-ins, so the `text` column keeps worki
 The sample keeps these rules:
 
 - It caches the `Intl.NumberFormat` by currency, so scrolling builds no formatter per cell.
-- `filter` lists every operator: its list replaces the defaults.
+- `filter` lists every operator. Its list replaces the defaults.
 - It pins the locale to `"en-US"`. A default locale can differ between server and browser and break hydration.
 - `Cell` and `Editor` can follow the grid with [`useDataGridSelector`](/docs/types-hooks/store-hooks#createdatagridhooks)`((s) => s.locale)`. `toDisplayText` gets no locale.
 
