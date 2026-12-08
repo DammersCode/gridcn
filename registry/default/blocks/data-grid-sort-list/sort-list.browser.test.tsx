@@ -323,7 +323,7 @@ describe("DataGridSortList", () => {
       { id: "age", header: "Age", accessorKey: "age", type: "number", width: 100, hidden: true },
     ] as const);
     await render(
-      <DataGridProvider data={makeRows()} columns={hiddenAgeColumns} getRowId={(r) => r.id} sortState={[{ columnId: "age", direction: "asc" }]} onSortChange={() => {}}>
+      <DataGridProvider data={makeRows()} columns={hiddenAgeColumns} getRowId={(r) => r.id} sortState={[{ columnId: "age", direction: "asc" }]} onSortStateChange={() => {}}>
         <DataGridToolbar>
           <DataGridSortList />
         </DataGridToolbar>

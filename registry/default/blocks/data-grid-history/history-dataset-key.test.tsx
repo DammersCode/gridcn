@@ -43,7 +43,7 @@ describe("useDataGridHistory datasetKey from the spec", () => {
   it("clears the stacks when the spec changes", () => {
     const t = setup();
     act(() => t.actions().commitCellValue({ rowId: "a", columnId: "name" }, "Ann"));
-    act(() => t.actions().setSearch("bo"));
+    act(() => t.actions().setSearchText("bo"));
     expect(t.history().historySize).toBe(0);
   });
   it("clears the stacks when only the filter join changes", () => {

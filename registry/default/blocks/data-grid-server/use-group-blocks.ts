@@ -77,7 +77,7 @@ export function groupsEnabled(options: { spec?: { groupBy?: unknown } | undefine
  */
 export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptions<TData, TCursor>, specState: ServerSpecState, active: boolean, source: GroupSource<TData, TCursor>) {
   const pagesIn = source.pages;
-  const { spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot: pivotSpec, onPivotChange } = specState;
+  const { spec, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot: pivotSpec, onPivotChange } = specState;
   const groupBy = spec.groupBy ?? NO_GROUPS;
   const [treeMode] = useState(() => treeEnabled(options));
   const treeStore = treeMode && groupBy.length === 0;
@@ -259,9 +259,9 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
       sortMode: "server",
       filterMode: "server",
       sortState: spec.sorts as UseDataGridServerRowsScrollProviderProps<TData>["sortState"], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onSortChange,
+      onSortStateChange,
       filterState: spec.filters as UseDataGridServerRowsScrollProviderProps<TData>["filterState"], // the result type keeps a mutable array for compatibility; the grid never writes it
-      onFilterChange,
+      onFilterStateChange,
       filterJoin: spec.filterJoin ?? "and",
       onFilterJoinChange,
       searchText: spec.searchText,
@@ -282,7 +282,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
       groupLayout,
       ...(treeShown ? { getParentId: options.getParentId } : null),
     }),
-    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, rule, groupLayout, treeShown, options.getParentId],
+    [view, getRowId, onDataChange, onSave, onRenderedRowsChange, spec, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, plugins, groupBy, onGroupByChange, pivotSpec, onPivotChange, expanded, setExpanded, rule, groupLayout, treeShown, options.getParentId],
   );
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);

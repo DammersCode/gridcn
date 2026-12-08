@@ -134,12 +134,12 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
       setApplyBlocked(true);
       return;
     }
-    if (fresh.status === "apply") actions.setFilters(fresh.filters);
+    if (fresh.status === "apply") actions.setFilterState(fresh.filters);
     onClose();
   };
 
   const clear = () => {
-    actions.setFilters(pruneFilterSpecs(storeApi.getState().filterState, (filter) => filter.columnId !== column.id));
+    actions.setFilterState(pruneFilterSpecs(storeApi.getState().filterState, (filter) => filter.columnId !== column.id));
     onClose();
   };
 

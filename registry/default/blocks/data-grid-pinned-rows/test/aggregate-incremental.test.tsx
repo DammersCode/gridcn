@@ -74,7 +74,7 @@ describe("useDataGridAggregate after stream writes", () => {
         (cells, ticks, sort, spec) => {
           const data: Row[] = cells.map(([qty, price, when], i) => ({ id: `r${i}`, qty, price, when }));
           const grid = mount(data, spec);
-          if (sort !== "none") act(() => grid.actions.setSorts([{ columnId: "qty", direction: sort }]));
+          if (sort !== "none") act(() => grid.actions.setSortState([{ columnId: "qty", direction: sort }]));
           for (const tick of ticks) {
             const patches = tick.map(([row, columnId, value]) => ({ rowId: `r${row % data.length}`, columnId, value }));
             act(() => void grid.actions.updateCells(patches, { source: "stream", reorder: "immediate" }));

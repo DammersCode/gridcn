@@ -36,7 +36,7 @@ async function open(storage = createMemoryViewsStorage(doc())) {
 
 function OverLimitSearch() {
   const actions = useDataGridActions();
-  useEffect(() => actions.setSearch("s".repeat(501)), [actions]);
+  useEffect(() => actions.setSearchText("s".repeat(501)), [actions]);
   return null;
 }
 

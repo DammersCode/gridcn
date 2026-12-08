@@ -239,17 +239,17 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
       return false;
     }, true);
     // On mount an absent param keeps the grid's initial state; a re-apply mirrors the URL, so a removed param clears its state.
-    if (syncSort && (sorts.length > 0 || !keepMountDefaults)) actions.setSorts(sorts);
+    if (syncSort && (sorts.length > 0 || !keepMountDefaults)) actions.setSortState(sorts);
     if (syncGroup && storeApi.getState().groupingEnabled && (groups.length > 0 || !keepMountDefaults)) actions.setGroupBy(groups);
     const pivotId = parseGroupBy(params.pivot)[0];
     const pivot = pivotId !== undefined && groupableIds.has(pivotId) && !groups.includes(pivotId) ? pivotId : undefined;
     if (process.env.NODE_ENV !== "production" && pivotId !== undefined && pivot === undefined) warnDev(`dropped URL pivot for removed, ungroupable, or grouped column "${pivotId}"`);
     if (syncGroup && storeApi.getState().groupingEnabled && (pivot !== undefined || !keepMountDefaults)) actions.setPivot({ columnIds: pivot === undefined ? [] : [pivot] });
     if (syncFilter && (filters.length > 0 || rootJoin === "or" || !keepMountDefaults)) {
-      actions.setFilters(filters);
+      actions.setFilterState(filters);
       actions.setFilterJoin(rootJoin);
     }
-    if (syncSearch && (params.q || !keepMountDefaults)) actions.setSearch(params.q.slice(0, MAX_SPEC_SEARCH_LENGTH));
+    if (syncSearch && (params.q || !keepMountDefaults)) actions.setSearchText(params.q.slice(0, MAX_SPEC_SEARCH_LENGTH));
 
     if (Object.keys(layoutPatch).length > 0) actions.setColumnLayout(layoutPatch);
   }, [actions, allColumns, operatorInput, storeApi, syncSort, syncGroup, syncFilter, syncSearch, layoutParts]);

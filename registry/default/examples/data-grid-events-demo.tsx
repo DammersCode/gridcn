@@ -116,7 +116,7 @@ function PresenceReadBackButton({
  * Events & state showcase (docs/events-state): grid on the left, live inspector on the right
  * pretty-printing the latest payload per event source, most recent first. Wires every event source
  * from the page's numbered sections — onDataChange, onSelectionChange (with details.getValues()),
- * onSortChange, onFilterChange, onCellClick, onRenderedRowsChange, onColumnLayoutChange + onColumnResizing,
+ * onSortStateChange, onFilterStateChange, onCellClick, onRenderedRowsChange, onColumnLayoutChange + onColumnResizing,
  * onBeforeEditStart/onEditEnd, onActiveCellChange, onValidationError, onCellDoubleClick/onCellContextMenu,
  * and presence read-back as the two-sided contrast.
  */
@@ -148,12 +148,12 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onSortChange = useCallback((next: SortSpec[]) => {
-    setLog((prev) => pushLog(prev, { source: "onSortChange", at: Date.now(), payload: next }));
+  const onSortStateChange = useCallback((next: SortSpec[]) => {
+    setLog((prev) => pushLog(prev, { source: "onSortStateChange", at: Date.now(), payload: next }));
   }, []);
 
-  const onFilterChange = useCallback((next: FilterNode[]) => {
-    setLog((prev) => pushLog(prev, { source: "onFilterChange", at: Date.now(), payload: next }));
+  const onFilterStateChange = useCallback((next: FilterNode[]) => {
+    setLog((prev) => pushLog(prev, { source: "onFilterStateChange", at: Date.now(), payload: next }));
   }, []);
 
   const onRenderedRowsChange = useCallback((range: { start: number; end: number }) => {
@@ -235,8 +235,8 @@ export default function DataGridEventsDemo(): ReactNode {
             columns={columns}
             onDataChange={onDataChange}
             onSelectionChange={onSelectionChange}
-            onSortChange={onSortChange}
-            onFilterChange={onFilterChange}
+            onSortStateChange={onSortStateChange}
+            onFilterStateChange={onFilterStateChange}
             onColumnLayoutChange={onColumnLayoutChange}
             onColumnResizing={onColumnResizing}
             onActiveCellChange={onActiveCellChange}

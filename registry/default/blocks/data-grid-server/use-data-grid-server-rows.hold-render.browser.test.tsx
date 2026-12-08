@@ -55,7 +55,7 @@ describe("the start of a hold", () => {
       return { cells, flagged };
     };
     const refresh = await hold(() => hook.refresh());
-    const held = await hold(() => hook.gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    const held = await hold(() => hook.gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     expect([refresh.flagged, held.flagged, hook.providerProps.serverHeld]).toEqual([false, true, undefined]);
     expect(held.cells).toBe(0);
     expect(held.cells).toBeLessThanOrEqual(refresh.cells);

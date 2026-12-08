@@ -52,7 +52,7 @@ type ScrollExtra = Partial<UseDataGridServerRowsScrollOptions<Row>>;
 
 type Server = {
   providerProps: object;
-  gridProps: { onSortChange: (sorts: SortSpec[]) => void; onRenderedRowsChange?: (range: RowRange) => void };
+  gridProps: { onSortStateChange: (sorts: SortSpec[]) => void; onRenderedRowsChange?: (range: RowRange) => void };
   reshape: () => void;
   refresh: () => void;
   pager?: { onPageChange: (page: number) => void };
@@ -268,7 +268,7 @@ describe.each([
     const grid = await mount(s, { reshapeDelayMs: 1000 });
     grid.push("r1");
     await advance(500);
-    act(() => grid.server().gridProps.onSortChange([]));
+    act(() => grid.server().gridProps.onSortStateChange([]));
     await advance(0);
     const afterSpecChange = s.fetchRows.mock.calls.length;
     expect(afterSpecChange).toBe(2);

@@ -48,15 +48,15 @@ type GridOptions = {
   defaultFilterState?: FilterNode[];
   cols?: typeof columns;
   width?: number;
-  onFilterChange?: (next: FilterNode[]) => void;
+  onFilterStateChange?: (next: FilterNode[]) => void;
   onContextMenu?: () => void;
   sortMode?: "client" | "server";
 };
 
-async function renderGrid({ rows = makeRows(), headerClickBehavior, defaultFilterState, cols = columns, width, onFilterChange, onContextMenu, sortMode }: GridOptions = {}) {
+async function renderGrid({ rows = makeRows(), headerClickBehavior, defaultFilterState, cols = columns, width, onFilterStateChange, onContextMenu, sortMode }: GridOptions = {}) {
   let api!: StoreApi<DataGridStoreState>;
   await render(
-    <DataGridProvider data={rows} columns={cols} getRowId={(r) => r.id} headerClickBehavior={headerClickBehavior} defaultFilterState={defaultFilterState} onFilterChange={onFilterChange} sortMode={sortMode}>
+    <DataGridProvider data={rows} columns={cols} getRowId={(r) => r.id} headerClickBehavior={headerClickBehavior} defaultFilterState={defaultFilterState} onFilterStateChange={onFilterStateChange} sortMode={sortMode}>
       <StoreProbe onReady={(a) => (api = a)} />
       <div style={width ? { width } : undefined} onContextMenu={onContextMenu}>
         <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
@@ -188,12 +188,12 @@ describe("DataGridHeaderFilter", () => {
   });
 
   it("Apply without a change does not write the filters", async () => {
-    const onFilterChange = vi.fn();
-    await renderGrid({ onFilterChange });
+    const onFilterStateChange = vi.fn();
+    await renderGrid({ onFilterStateChange });
     await openFilter("city");
     await userEvent.click(button("Apply"));
     await vi.waitFor(() => expect(popup()).toBeNull());
-    expect(onFilterChange).not.toHaveBeenCalled();
+    expect(onFilterStateChange).not.toHaveBeenCalled();
   });
 
   it("Select all is a checkbox that shows the none, some and all states", async () => {
@@ -449,13 +449,13 @@ describe("DataGridHeaderFilter", () => {
   });
 
   it("applies the same filter through a controlled filterState", async () => {
-    const onFilterChange = vi.fn();
-    await renderGrid({ onFilterChange });
+    const onFilterStateChange = vi.fn();
+    await renderGrid({ onFilterStateChange });
     await openFilter("city");
     await userEvent.click(options()[0]!);
     await userEvent.click(button("Apply"));
-    await vi.waitFor(() => expect(onFilterChange).toHaveBeenCalledTimes(1));
-    expect(onFilterChange.mock.calls[0]![0]).toEqual([expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Berlin"] })]);
+    await vi.waitFor(() => expect(onFilterStateChange).toHaveBeenCalledTimes(1));
+    expect(onFilterStateChange.mock.calls[0]![0]).toEqual([expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Berlin"] })]);
     await vi.waitFor(() => expect(popup()).toBeNull());
   });
 });

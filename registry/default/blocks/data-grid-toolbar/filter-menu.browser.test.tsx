@@ -60,7 +60,7 @@ describe("DataGridFilterMenu column change", () => {
     ];
     let filters: unknown = null;
     await render(
-      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} onFilterChange={(next) => (filters = next)}>
+      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} onFilterStateChange={(next) => (filters = next)}>
         <DataGridFilterMenu />
       </DataGridProvider>,
     );

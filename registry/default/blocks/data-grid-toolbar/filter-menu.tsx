@@ -127,7 +127,7 @@ type FilterMenuContext = {
  * slot), plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's
  * own keyboard sensor (see `gripKeyDown`). Nodes are keyed by `filterId` (stable identity independent of
  * array position) since multiple rows on the same column are allowed and meaningful; a reorder moves
- * a node among its siblings only and persists through `setFilters`.
+ * a node among its siblings only and persists through `setFilterState`.
  */
 /** Focus target that no filter row owns: the pending-focus effect falls back to the Add button. */
 const ADD_BUTTON_FOCUS = "add-button";
@@ -273,14 +273,14 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     operatorsFor,
     customFor,
     labels,
-    onUpdate: (filterId, next) => actions.setFilters(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
+    onUpdate: (filterId, next) => actions.setFilterState(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
     rootJoin,
-    onNotChange: (groupId, not) => actions.setFilters(updateNode(latest(), groupId, (node) => (isFilterGroup(node) ? withNot(node, not) : node))),
-    onJoinChange: (parentId, join) => (parentId === undefined ? actions.setFilterJoin(join) : actions.setFilters(updateNode(latest(), parentId, (node) => (isFilterGroup(node) ? { ...node, join } : node)))),
+    onNotChange: (groupId, not) => actions.setFilterState(updateNode(latest(), groupId, (node) => (isFilterGroup(node) ? withNot(node, not) : node))),
+    onJoinChange: (parentId, join) => (parentId === undefined ? actions.setFilterJoin(join) : actions.setFilterState(updateNode(latest(), parentId, (node) => (isFilterGroup(node) ? { ...node, join } : node)))),
     onRemove: (filterId) => {
       const current = latest();
       const at = locateNode(current, filterId);
-      actions.setFilters(removeNode(current, filterId));
+      actions.setFilterState(removeNode(current, filterId));
       // focus follows deletion: a sibling's drag handle, else the Add button.
       // A sole row takes its group with it: walk up to the first level that keeps a sibling.
       let near = at;
@@ -292,17 +292,17 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     onAddFilter: (parent) => {
       const row = newRow();
       if (row) rememberFilterIds();
-      if (row) actions.setFilters(appendChild(latest(), parent?.filterId, row));
+      if (row) actions.setFilterState(appendChild(latest(), parent?.filterId, row));
     },
     onAddGroup: (parent) => {
       const row = newRow();
       if (row) rememberFilterIds();
-      if (row) actions.setFilters(appendChild(latest(), parent?.filterId, { join: oppositeJoin(parent, rootJoin), filters: [row] }));
+      if (row) actions.setFilterState(appendChild(latest(), parent?.filterId, { join: oppositeJoin(parent, rootJoin), filters: [row] }));
     },
     onReorder: (parentId, fromIndex, toIndex, filterId) => {
       if (fromIndex === toIndex) return;
       const next = moveSibling(latest(), parentId, fromIndex, toIndex);
-      actions.setFilters(next);
+      actions.setFilterState(next);
       pendingFocusFilterIdRef.current = filterId;
       setAnnouncement(reorderAnnouncement(next, filterId, toIndex) ?? "");
     },
@@ -350,7 +350,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
             <ButtonGroup>
               <MenuAction label={labels.toolbar.addFilter} text={labels.toolbar.addFilterShort} icon={<Plus />} buttonRef={addButtonRef} onClick={() => context.onAddFilter(undefined)} disabled={noColumns} />
               <MenuAction label={labels.toolbar.addFilterGroup} text={labels.toolbar.addFilterGroupShort} icon={<FolderPlus />} onClick={() => context.onAddGroup(undefined)} disabled={noColumns} />
-              {filters.length > 0 && <MenuAction label={labels.toolbar.clearFilters} text={labels.toolbar.clearFiltersShort} icon={<Eraser />} onClick={() => actions.setFilters([])} />}
+              {filters.length > 0 && <MenuAction label={labels.toolbar.clearFilters} text={labels.toolbar.clearFiltersShort} icon={<Eraser />} onClick={() => actions.setFilterState([])} />}
             </ButtonGroup>
           </div>
           {filters.length === 0 && <p className="text-sm text-muted-foreground">{labels.toolbar.noFiltersApplied}</p>}

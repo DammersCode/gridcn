@@ -44,7 +44,7 @@ describe("checkSubtree on a server tree", () => {
     const t = mount();
     await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
     t.grid().getState().actions.setRowChecked("r0", true);
-    act(() => t.grid().getState().actions.setFilters([{ columnId: "name", operator: "contains", value: "root" }]));
+    act(() => t.grid().getState().actions.setFilterState([{ columnId: "name", operator: "contains", value: "root" }]));
     t.sync();
     expect(t.selected()).toMatchObject({ mode: "tree", all: false, exactIds: ["r0"] });
   });
@@ -53,7 +53,7 @@ describe("checkSubtree on a server tree", () => {
     const t = mount();
     await waitFor(() => expect(t.hook.result.current.gridProps.data).toHaveLength(2));
     t.grid().getState().actions.setRowChecked("r0", true);
-    act(() => t.grid().getState().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => t.grid().getState().actions.setSortState([{ columnId: "name", direction: "desc" }]));
     t.sync();
     expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], exactIds: [] });
   });

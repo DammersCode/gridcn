@@ -246,13 +246,13 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
       const pivotNow = storeApi.getState().pivotColumnIds[0];
       // the grid ignores a pivot on a groupBy column, or without groupBy, and warns, so such a pivot goes off before the regroup
       if (wanted.group !== now.group && pivotNow !== undefined && (clean.groupBy.length === 0 || clean.groupBy.includes(pivotNow))) actions.setPivot({ columnIds: [] });
-      if (wanted.sorts !== now.sorts) actions.setSorts(clean.sorts);
+      if (wanted.sorts !== now.sorts) actions.setSortState(clean.sorts);
       if (wanted.group !== now.group) actions.setGroupBy(clean.groupBy);
       if (wanted.filters !== now.filters) {
-        actions.setFilters(clean.filters);
+        actions.setFilterState(clean.filters);
         actions.setFilterJoin(clean.filterJoin ?? "and");
       }
-      if (wanted.search !== now.search) actions.setSearch(clean.searchText, clean.searchOptions);
+      if (wanted.search !== now.search) actions.setSearchText(clean.searchText, clean.searchOptions);
       if (wanted.layout !== now.layout) actions.setColumnLayout(clean.columnLayout);
       const s = storeApi.getState();
       const groupBy = requestedGroupByOf(s);

@@ -835,7 +835,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     const result = setUpFill(wrapper);
 
     act(() => result.current.fill.fillDown());
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     release(2);
     await settle();
 

@@ -37,7 +37,7 @@ describe("quick search under server filtering", () => {
     const { fetchRows, store } = mountServerGrid();
     await waitFor(() => expect(fetchRows).toHaveBeenCalled());
     for (const text of ["bo", "bol", ""]) {
-      act(() => store().getState().actions.setSearch(text));
+      act(() => store().getState().actions.setSearchText(text));
       await waitFor(() => expect(searchTexts(fetchRows).at(-1)).toBe(text));
     }
     expect([...new Set(searchTexts(fetchRows))]).toEqual(["", "bo", "bol"]);
@@ -48,7 +48,7 @@ describe("quick search under server filtering", () => {
     const { fetchRows, store } = mountServerGrid();
     await waitFor(() => expect(fetchRows).toHaveBeenCalled());
     for (const text of ["bo", "bol", "bo", ""]) {
-      act(() => store().getState().actions.setSearch(text));
+      act(() => store().getState().actions.setSearchText(text));
       await waitFor(() => expect(searchTexts(fetchRows).at(-1)).toBe(text));
     }
     const { dataWrite } = store().getState();
@@ -89,7 +89,7 @@ describe("quick search under server filtering", () => {
     }
     const rows: Row[] = [{ id: "a", name: "Bold Bear" }, { id: "b", name: "Swift Wolf" }];
     render(<DataGridProvider data={rows} columns={columns} getRowId={(row: Row) => row.id} filterMode="server"><Grab /></DataGridProvider>);
-    for (const text of ["bold", "bo", ""]) act(() => store.getState().actions.setSearch(text));
+    for (const text of ["bold", "bo", ""]) act(() => store.getState().actions.setSearchText(text));
     expect({ shown: store.getState().viewIndex.length, dictionaries: dictionaryCount(store.getState().dataWrite), views: searchViewCount(store.getState().dataWrite) }).toEqual({ shown: 2, dictionaries: 0, views: 0 });
   });
 });

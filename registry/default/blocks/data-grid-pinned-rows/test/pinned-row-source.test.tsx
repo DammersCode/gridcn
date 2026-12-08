@@ -185,7 +185,7 @@ describe("serverAggregateRow", () => {
     rerender(<InlineGrid tag="third" />);
     await flush();
     expect(seen).toEqual(["first"]);
-    await act(async () => actions.setSearch("a"));
+    await act(async () => actions.setSearchText("a"));
     await flush();
     expect(seen).toEqual(["first", "third"]);
   });

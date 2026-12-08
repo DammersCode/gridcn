@@ -371,7 +371,7 @@ describe("useDataGridServerRows scroll mode: aborts and races", () => {
     );
     const { result } = renderHook(() => useDataGridServerRows<Row>(optionsOf(fetchRows, {})));
     await waitFor(() => expect(pending).toHaveLength(1));
-    act(() => result.current.gridProps.onSortChange([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.gridProps.onSortStateChange([{ columnId: "name", direction: "asc" }]));
     await waitFor(() => expect(pending).toHaveLength(2));
     await act(async () => pending[0]!.resolve());
     expect(result.current.loading).toBe(true);
@@ -461,7 +461,7 @@ describe("useDataGridServerRows scroll mode: spec and refresh", () => {
     expect(after.retry).toBe(before.retry);
     expect(after.evict).toBe(before.evict);
     expect(after.getLoadedRanges).toBe(before.getLoadedRanges);
-    for (const key of ["getRowId", "onDataChange", "onRenderedRowsChange", "onSortChange", "onFilterChange", "onSearchTextChange"] as const) {
+    for (const key of ["getRowId", "onDataChange", "onRenderedRowsChange", "onSortStateChange", "onFilterStateChange", "onSearchTextChange"] as const) {
       expect(after.gridProps[key]).toBe(before.gridProps[key]);
     }
     expect(after.gridProps).toBe(before.gridProps);

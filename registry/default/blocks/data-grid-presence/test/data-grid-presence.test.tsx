@@ -290,7 +290,7 @@ describe("multiplayer presence: rowId-native highlight resolution", () => {
     render(<Harness />);
     act(() => {
       // row "3" (name "Row 3") is filtered out by this "name equals Row 0" filter.
-      actionsRef!.setFilters([{ columnId: "name", operator: "equals", value: "Row 0" }]);
+      actionsRef!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 0" }]);
     });
     act(() => {
       setPresenceHighlights!([{ id: "user-1", color: "rgb(1,2,3)", rowId: "3", columnId: "qty" }]);
@@ -402,7 +402,7 @@ describe("multiplayer presence: rowId-native range highlight resolution", () => 
     render(<Harness />);
     act(() => {
       // every row except "Row 0" is filtered out; the range's rows "1" and "2" are both gone
-      actionsRef!.setFilters([{ columnId: "name", operator: "equals", value: "Row 0" }]);
+      actionsRef!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 0" }]);
     });
     act(() => {
       setPresenceHighlights!([{ id: "user-1", color: "rgb(1,2,3)", rowIds: ["1", "2"], columnIds: ["name"] }]);
@@ -963,19 +963,19 @@ describe("stale view-space entry warning (plugin Mount)", () => {
 
     const second = render(<Harness data={REVERSED} />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.setFilters([{ columnId: "name", operator: "equals", value: "Row 1" }]));
+    act(() => actions!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 1" }]));
     expect(warn).toHaveBeenCalledTimes(2);
     second.unmount();
 
     render(<Harness data={REVERSED} />);
     act(() =>
-      actions!.setFilters([
+      actions!.setFilterState([
         { columnId: "name", operator: "equals", value: "Row 1" },
         { columnId: "qty", operator: "gt", value: "0" },
       ]),
     );
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.setFilters([{ join: "or", filters: [{ columnId: "name", operator: "equals", value: "Row 1" }, { columnId: "qty", operator: "gt", value: "0" }] }]));
+    act(() => actions!.setFilterState([{ join: "or", filters: [{ columnId: "name", operator: "equals", value: "Row 1" }, { columnId: "qty", operator: "gt", value: "0" }] }]));
     expect(warn).toHaveBeenCalledTimes(3);
     warn.mockRestore();
   });

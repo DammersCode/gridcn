@@ -78,7 +78,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
 
   const providerDebounceMs = useDataGridInputDebounce();
   // the input value is decoupled from the store's debounced searchText, so typing never stalls.
-  const input = useDebouncedInput(searchText, (text) => actions.setSearch(text), { delayMs: debounceMs ?? providerDebounceMs });
+  const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text), { delayMs: debounceMs ?? providerDebounceMs });
   const [storedIndex, setMatchIndex] = useState(0);
   // The active hit follows its cell when a write adds or drops an earlier hit.
   const [activeHit, setActiveHit] = useState<{ rowId: string; columnId: string } | null>(null);
@@ -164,7 +164,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       event.preventDefault();
       jumpOnCommitRef.current = null;
       input.cancel();
-      actions.setSearch("");
+      actions.setSearchText("");
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (input.inputValue !== searchText) {

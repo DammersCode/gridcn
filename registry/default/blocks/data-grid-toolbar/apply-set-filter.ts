@@ -97,7 +97,7 @@ function placeSetEntry(filters: readonly FilterNode[], existing: readonly Filter
 }
 
 /**
- * Plans the `setFilters` write for one column's set filter: replaces every `isAnyOf`/`isNoneOf`
+ * Plans the `setFilterState` write for one column's set filter: replaces every `isAnyOf`/`isNoneOf`
  * entry of the column with the shorter of the checked and unchecked lists, using only operators
  * the column allows, and keeps every other filter.
  */
