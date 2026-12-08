@@ -8,6 +8,8 @@ aliases: ["paging cursor", "nextcursor", "bad-cursor", "seek paging"]
 
 An offset page makes the database skip every row before `start`, and the route counts the result. A keyset cursor reads the rows after the last row of the page before, and the route runs no count. Set `paging: "cursor"` on the factory of the [query layer](/docs/data-modes/query-layer). The grid loads the pages as the cursor chain of [Load without row count](/docs/scroll-mode/load-without-row-count).
 
+<ComponentPreview name="data-grid-cursor-query-demo" />
+
 ## Set up cursor paging [#set-up]
 
 1. Set `maxLength` on every sortable text and `select` column. On Prisma, set `sortable: false` on a native enum.

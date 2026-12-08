@@ -6,31 +6,29 @@ type: task
 aliases: ["validatechange", "save route", "write validation", "not-found", "query.save"]
 ---
 
-`onSave` posts a `DataChange` from the browser, so the save route reads untrusted input. `query.save(apply)` of the [query layer](/docs/data-modes/query-layer) checks the change against the column map and `rowScope`. It hands the valid writes to your `apply` function and answers `{ rejected }`, the refusals that the grid reverts. The grid side is [Save edits](/docs/save-server/save-edits).
+`onSave` posts a `DataChange` from the browser, so the save route reads untrusted input. `query.save(apply)` of the [query layer](/docs/data-modes/query-layer) checks the change against the column map and `rowScope`. It hands the valid writes to your `apply` function and answers `{ rejected }`, the refusals that the grid reverts.
+
+<ComponentPreview name="data-grid-save-query-demo" />
 
 ## Add the save route [#route]
 
-1. Write `apply`. It runs the writes of a validated change and returns one row count for each write.
-2. In the route, read the session. Answer 401 when there is none.
+1. Write `apply`. It runs the writes of a validated change and returns a row count per write.
+2. In the route, authenticate the request: read the session, and answer 401 when there is none.
 3. Pass `query.save(apply)` and the session as `context` to `handleGridRequest`.
 4. In `onSave`, post `{ ops: change.ops }` and return the answer.
 
-The route writes to your database, so it must authenticate the request. `ordersQuery` sets `rowScope`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). `rowScope` receives the session, and `apply` receives it as `context` in its second argument.
+`ordersQuery` sets `rowScope`, as in [Limit rows to a tenant](/docs/data-modes/query-layer#row-scope). `rowScope` receives the session, and `apply` receives it as `context` in its second argument.
 
-This route saves the changes of an orders grid with Drizzle on PostgreSQL, through a driver with async transactions:
+This route saves orders with Drizzle on PostgreSQL and a driver with async transactions:
 
 ```ts title="app/api/orders/save/route.ts" fragment="db is your Drizzle client, which types tx"
 import type { SQL } from "drizzle-orm";
-import {
-  handleGridRequest,
-  type ApplyChange,
-} from "@/components/data-grid-server-query/data-grid-server-query";
+import { handleGridRequest, type ApplyChange }
+  from "@/components/data-grid-server-query/data-grid-server-query";
 import { db } from "./db";
 import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";
-import { getSession } from "./session";
-
-type Session = { tenantId: number };
+import { getSession, type Session } from "./session";
 
 const applyOrderWrites: ApplyChange<SQL, Session> = (change) =>
   db.transaction(async (tx) => {
@@ -60,7 +58,7 @@ export const POST = async (req: Request) => {
 };
 ```
 
-A synchronous driver, such as better-sqlite3, refuses a transaction callback that returns a promise. Each save then answers a 500. With such a driver, run the writes with `.run()` and `.all()` in a synchronous callback. `apply` itself still returns a promise:
+A synchronous driver, such as better-sqlite3, refuses a transaction callback that returns a promise, and each save answers a 500. Run the writes with `.run()` and `.all()` in a synchronous callback. `apply` itself still returns a promise:
 
 ```ts title="app/api/orders/save/apply-sqlite.ts"
 import type { SQL } from "drizzle-orm";
@@ -89,19 +87,15 @@ export const applyOrderWrites: ApplyChange<SQL, { tenantId: number }> =
     });
 ```
 
-This grid posts each change to the route:
+This `save` is the `onSave` of the grid:
 
-```tsx
-"use client";
+```ts title="save.ts"
+import type { DataChange, SaveAck } from "@/components/data-grid/data-grid";
+import type { Order } from "./orders";
 
-import {
-  DataGrid,
-  type DataChange,
-  type SaveAck,
-} from "@/components/data-grid/data-grid";
-import { columns, type Order } from "./orders";
-
-async function save(change: DataChange<Order>): Promise<SaveAck<Order>> {
+export async function save(
+  change: DataChange<Order>,
+): Promise<SaveAck<Order>> {
   const response = await fetch("/api/orders/save", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -109,13 +103,6 @@ async function save(change: DataChange<Order>): Promise<SaveAck<Order>> {
   });
   if (!response.ok) throw new Error(`Save failed: ${response.status}`);
   return response.json();
-}
-
-export function OrdersGrid({ rows }: { rows: Order[] }) {
-  return (
-    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
-      onSave={save} />
-  );
 }
 ```
 
@@ -127,12 +114,12 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 - The physical `field` keys `values`. The route skips unmapped and `serverOnly` keys and never writes them.
 - An update writes its `cells`. Without `cells`, it writes the keys of `row` that differ from `prev`.
 - In an update, a `cells` entry or a changed `row` value for the key or a `rowScope` column is `not-writable`. So is one for a column that shares the field of such a column.
-- An insert never writes the key, so the database assigns it. The answer holds no id for the new row, so the grid keeps its client id. An insert writes the `rowScope` values of the call, whatever tenant the row names. A missing `required` column refuses it.
-- A cell passes the checks of an import cell: kind, `required`, `choices`, integer range, `scale`, finite floats, and `maxLength`. A text over `maxLength`, or else over `maxValueLength`, is `too-long`.
+- An insert never writes the key, so the database assigns it. The answer holds no id for it, so the grid keeps its client id. An insert writes the `rowScope` values of the call, whatever tenant the row names. A missing `required` column refuses it.
+- A cell passes the import cell checks: kind, `required`, `choices`, integer range, `scale`, finite floats, and `maxLength`. A text over `maxLength`, or else over `maxValueLength`, is `too-long`.
 - A refused cell drops every entry of its column from a `cells` update, and every other column of its field. Any refusal drops a whole-row update or an insert.
 - An update, delete, or move whose row id or neighbor id gives no key is `not-an-id`. The rest of the change goes on.
 
-A write refusal is `{ rowId, columnId?, code, message }`, and it assigns to `SaveRejection`. Without `columnId`, the grid reverts the whole row. The codes are the import codes, `not-writable`, and `not-found`. `message` is English, so a route can map `code` to its own language.
+A write refusal `{ rowId, columnId?, code, message }` assigns to `SaveRejection`. Without `columnId`, the grid reverts the whole row. The codes are the import codes, `not-writable`, and `not-found`. `message` is English, so a route can map `code` to its own language.
 
 ## Requirements of apply [#apply]
 
@@ -142,13 +129,13 @@ A write refusal is `{ rowId, columnId?, code, message }`, and it assigns to `Sav
 - Run all writes of one row id, or none of them.
 - Return `{ updates, deletes, moves }` with one row count for each entry of the list of the same name.
 
-A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }`. It takes the place of the other refusals of that row id. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message. `console.error` logs the cause on the server.
+A count of 0 for any write of a row id answers one `{ rowId, code: "not-found" }` in place of the other refusals of that row id. A deleted row, a row outside `rowScope`, and a move with a lost neighbor count 0. A count above 1 means that the primary key is not unique. If the route refuses every operation, `apply` still runs. A throw of `apply`, or counts that do not match the writes, answer a 500 with no message. `console.error` logs the cause on the server.
 
 ## Save limits [#limits]
 
 - `maxChangeOps` (default 10,000) bounds the operations of one change. A longer change answers `limit-exceeded`.
 - The grid takes at most 10,000 refusals in one answer. If the refusals plus the written row ids without a refusal pass 10,000, the route answers `limit-exceeded` before `apply` runs.
-- `save` reads a body up to `maxChangeBytes` (default 8 MiB). A larger body answers `payload-too-large` (413). Each update carries `row` and `prev`, so a wide paste of 10,000 rows can pass 8 MiB. For such pastes, raise `maxChangeBytes`.
+- `save` reads a body up to `maxChangeBytes` (default 8 MiB). A larger body answers `payload-too-large` (413). Each update carries `row` and `prev`, so a wide paste of 10,000 rows can pass 8 MiB and needs a higher `maxChangeBytes`.
 - A number text over `maxNumberLength` characters answers `limit-exceeded` for the whole change. So does a date text over `maxValueLength`.
 - A malformed change answers `invalid-request`. A column map without one `primaryKey` answers `unsupported`.
 

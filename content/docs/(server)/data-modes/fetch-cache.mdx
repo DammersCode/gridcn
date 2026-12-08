@@ -8,6 +8,8 @@ aliases: ["react query", "swr", "tanstack query"]
 
 The grid does not care where its rows come from. A fetch library plugs into one place in each data mode. Its cache then serves repeat requests. gridcn installs no fetch library, so add `@tanstack/react-query` or `swr` to your app first. TanStack Query also needs a `QueryClientProvider` above the grid.
 
+<ComponentPreview name="data-grid-pagination-react-query-demo" />
+
 ## Cache a whole array
 
 `useQuery` fetches the rows. `onDataChange` writes each change into the same `queryKey`, and `onSave` sends it to the API through one `useMutation`:

@@ -8,6 +8,8 @@ aliases: ["share selection", "send selection"]
 
 The receiving side is the `data-grid-presence` add-on, which [Show presence](/docs/rows-live-data/show-presence) covers. This page covers the other direction. You send the local selection to a websocket, and the server relays a snapshot of all peers.
 
+<ComponentPreview name="data-grid-broadcast-selection-demo" />
+
 ## Wire the websocket and send the selection [#wiring-a-real-websocket]
 
 `onSelectionChange` on the grid fires on every committed change: a click, a drag-extend step, a row, column, or all selection, and a clear. Its first argument is the stable `SelectionState`. It holds row ids and column ids and no view positions. The second argument has `getRowIds()`, which lists every selected row in view order.

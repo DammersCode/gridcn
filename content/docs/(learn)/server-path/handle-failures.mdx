@@ -7,6 +7,8 @@ type: step
 
 Before you start, [plan server saves](/docs/server-path/plan-server-saves). Your server can fail in two places. A load can fail, and a save can fail. One callback reports both, and neither needs a custom screen.
 
+<ComponentPreview name="data-grid-learn-failures-demo" />
+
 ## Report both failures [#report-both-failures]
 
 1. Pass `onError` to the grid. It runs once for each failed load and each refused save, after the grid reverted the change. The event carries a `message` from `labels`, and `retry` for a load.

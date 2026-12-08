@@ -7,6 +7,8 @@ type: step
 
 Before you start, [handle failures](/docs/server-path/handle-failures). Your server can push new values while the user watches the grid. `updateCells` writes them into the rows that the grid holds. It needs no refetch.
 
+<ComponentPreview name="data-grid-learn-streaming-demo" />
+
 ## Write pushed values [#write-pushed-values]
 
 1. Keep a `ref` to the grid. A socket handler runs after the grid mounted, so it reaches the actions through the ref.
