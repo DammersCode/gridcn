@@ -6,8 +6,7 @@ import { useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type 
 import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
-import { useDataGridPrint } from "./use-data-grid-print";
-import type { PrintGridOptions } from "./print-grid";
+import { printGrid, type PrintGridOptions } from "./print-grid";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -32,7 +31,6 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
   const gridLabels = useDataGridLabels();
   const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const storeApi = useDataGridStoreApi();
-  const { printGrid } = useDataGridPrint();
   const [busy, setBusy] = useState(false);
   const runRef = useRef<AbortController | null>(null);
   const printRef = useRef<(() => void) | null>(null);
@@ -56,7 +54,7 @@ export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode 
     runRef.current = run;
     const signal = options?.signal ? AbortSignal.any([options.signal, run.signal]) : run.signal;
     setBusy(true);
-    printGrid({ ...options, signal })
+    printGrid({ ...storeApi.getState(), labels }, { ...options, signal })
       .catch((error: unknown) => {
         if (signal.aborted) return;
         emitAddonError(onError, storeApi, { code: "print-failed", message: labels.io.printFailed, error, retry }, () => {

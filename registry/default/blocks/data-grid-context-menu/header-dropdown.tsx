@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useRef, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useContext, useRef, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridActions, useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   DataGridHeaderMenuItemsContext,
@@ -16,6 +16,7 @@ import {
   useDefaultHeaderMenuItems,
   type HeaderMenuItemsResolver,
 } from "./menu-items";
+import { useContextMenuLabels } from "./context-menu-labels";
 
 /** Props for {@link DataGridHeaderDropdown} — matches the core's `renderHeaderMenu` render-prop ctx exactly. */
 export type DataGridHeaderDropdownProps = {
@@ -23,7 +24,7 @@ export type DataGridHeaderDropdownProps = {
   column: AnyColumnDef;
   /** The column's visible-column index. */
   index: number;
-  /** The core's own ghost-chevron trigger element (styling/aria-label owned by `header-cell.tsx`). */
+  /** The core's own ghost-chevron trigger element, styled by `header-cell.tsx`; its `aria-label` comes from the `DataGridContextMenu` labels around it. */
   trigger: ReactElement;
   /**
    * Resolves this dropdown's item set the same way `DataGridContextMenu`'s `getHeaderMenuItems`
@@ -65,6 +66,7 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   const scrollRoot = useDataGridContainer();
   const inheritedResolver = useContext(DataGridHeaderMenuItemsContext);
   const api = useDataGridApi();
+  const labels = useContextMenuLabels();
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
 
@@ -78,7 +80,7 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
       }}
     >
-      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuTrigger render={isValidElement<HTMLAttributes<HTMLElement>>(trigger) ? cloneElement(trigger, { "aria-label": labels.contextMenu.columnMenuAriaLabel(columnLabelText(column)) }) : trigger} />
       {/* data-grid-header-menu-popup marks this a portal (React-tree-only bubble target) so
           header-cell.tsx's own pointerdown/click handlers can ignore events that originate here
           (its label press otherwise reassigns e.g. a "Hide column" click into a column-select). */}

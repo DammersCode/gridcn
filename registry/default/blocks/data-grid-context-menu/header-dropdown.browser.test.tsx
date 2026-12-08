@@ -8,7 +8,7 @@ import {
   DataGridBody,
   defineColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridHeaderDropdown } from "./data-grid-context-menu";
+import { DataGridContextMenu, DataGridHeaderDropdown } from "./data-grid-context-menu";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`group-hover` utilities actually apply
 import "@/app/global.css";
@@ -57,6 +57,21 @@ describe("DataGridHeaderDropdown", () => {
     await userEvent.keyboard(keys);
     await vi.waitFor(() => expect(menuItem("Sort")).toBeDefined());
     expect(document.querySelectorAll('[aria-selected="true"]').length).toBe(0);
+  });
+
+  it("labels the trigger with the columnMenuAriaLabel of the enclosing DataGridContextMenu", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+        <DataGridContextMenu labels={{ columnMenuAriaLabel: (header) => `Menü ${header}` }}>
+          <DataGridRoot className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const triggers = [...document.querySelectorAll<HTMLElement>(gridAttrSelector("headerMenuTrigger"))];
+    expect(triggers.map((trigger) => trigger.getAttribute("aria-label"))).toEqual(["Menü Name", "Menü Email"]);
   });
 
   it("merges className into the menu content", async () => {

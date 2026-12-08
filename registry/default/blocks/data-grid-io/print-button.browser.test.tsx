@@ -89,6 +89,26 @@ describe("DataGridPrintButton (browser)", () => {
     }
   });
 
+  it("writes the cut-off note with the button's own labels", async () => {
+    const { spy, restore } = stubIframePrint();
+    try {
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridPrintButton options={{ maxRows: 1 }} labels={{ printTruncated: (shown, total) => `Nur ${shown} von ${total}` }} />
+          <DataGridRoot className="h-[200px]">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Print" }));
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+      expect(document.querySelector("iframe")!.contentDocument!.body.textContent).toContain("Nur 1 von 2");
+    } finally {
+      restore();
+    }
+  });
+
   it("prints the rows an API-fed grid holds, as text, and not the rest of the server result", async () => {
     const { spy, restore } = stubIframePrint();
     const hostile = "<img src=x onerror=alert(1)>";
