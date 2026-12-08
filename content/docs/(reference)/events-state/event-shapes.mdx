@@ -127,7 +127,7 @@ A function that the grid calls for each row, cell, or render reports only its fi
 | `comments-load-failed` | `fetchComments` fails | `onCommentFetchError`, then `onError` | Yes | `comments.loadFailed` |
 | `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected`, then `onError` | No | `comments.saveFailed` |
 | `lookup-load-failed` | `fetchOptions` of a lookup column fails | The column `onError` | No | `lookup.loadFailed`, or the column `labels.loadFailed` |
-| `import-failed` | `onImport` of the import dialog rejects, or `checkImport` fails | The add-on `onError` | No | `io.importMergeFailed`, `io.checkFailed` |
+| `import-failed` | `onImport` of the import dialog rejects, its default append throws, or `checkImport` fails | The add-on `onError` | No | `io.importMergeFailed`, `io.checkFailed` |
 | `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
 | `print-failed` | A print of `DataGridPrintButton` fails | The `onError` prop of the button | Yes | `io.printFailed` |
 | `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes | `grid.aggregateFailed` |
