@@ -150,6 +150,15 @@ export function* writtenRowsAt(prevData: readonly unknown[], getRowId: RowIdOf, 
   for (const index of indexes) yield [getRowId(prevData[index], index), index];
 }
 
+/** A `rowIdentityVersion` bump when a write changed the id of a loaded row at `indexes`, so the caches by row id rebuild; two id reads per row. */
+export function identityAfterWrite(s: Pick<DataGridStoreState, "data" | "getRowId" | "rowIdentityVersion">, nextData: readonly unknown[], indexes: Iterable<number>): Partial<Pick<DataGridStoreState, "rowIdentityVersion">> {
+  for (const index of indexes) {
+    const prev = s.data[index];
+    if (prev !== undefined && s.getRowId(prev, index) !== s.getRowId(nextData[index], index)) return { rowIdentityVersion: s.rowIdentityVersion + 1 };
+  }
+  return {};
+}
+
 // `dataIndex -> viewRow` inverse, keyed on the viewIndex array: every rebuild returns a fresh array, so the identity key never goes stale.
 const viewInverseCache = new WeakMap<readonly number[], Int32Array>();
 

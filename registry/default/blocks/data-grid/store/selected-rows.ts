@@ -150,7 +150,7 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
   };
 }
 
-/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; value writes keep the row ids, so `data` counts through `rowIdentityVersion`. */
+/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; a value write that changes a row id bumps `rowIdentityVersion`, so `data` counts through it. */
 export function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
   return (
     a.selection.rows === b.selection.rows &&

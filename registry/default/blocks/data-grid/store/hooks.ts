@@ -447,11 +447,10 @@ export function selectRowIdToViewRow(s: DataGridStoreState): ReadonlyMap<string,
  * Full `rowId -> view row index` map for the current view; a duplicate row id maps to its first
  * view row, and an unloaded row is left out. The map is cached per `viewIndex`
  * array, `rowIdentityVersion`, and `getRowId` identity, so the O(n) build cost is paid once per
- * actual row-identity change (sort/filter/insert/delete/reorder or a consumer `data`
- * replacement) or `getRowId` swap, never per streaming tick: a value-only write replaces `data`
- * (immutability) without moving any row, so the map keeps its reference and the host does not
- * re-render. Relies on a value-only write keeping every row id: unlike the store's row index, which drops
- * itself when a write changes an id, this map keeps an edited id field stale until the view changes. Consumers
+ * actual row-identity change (sort/filter/insert/delete/reorder, a consumer `data`
+ * replacement, or a value write that changes a row id) or `getRowId` swap, never per streaming tick:
+ * a value-only write that keeps every id replaces `data` (immutability) without moving any row, so
+ * the map keeps its reference and the host does not re-render. Consumers
  * needing view -> rowId (the other direction) already have {@link useDataGridRowId}/
  * {@link useDataGridRowIds}.
  */

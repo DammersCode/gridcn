@@ -5,7 +5,7 @@ import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type 
 import { warnDev } from "../is-dev";
 import { reportCallbackError } from "./write-ack";
 import { pendingRows, rememberDeferredRows, resetDeferredRows } from "./deferred-rows";
-import { patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
+import { identityAfterWrite, patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
 import { movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
 import { searchAfterBatch } from "./search-after-write";
 import { markStaleRows, requestReshape } from "./server-stale";
@@ -121,8 +121,8 @@ type PatchWrite = {
   nextData: readonly unknown[];
 };
 
-/** What one patch write sets beside the data: its cell errors, its stale marks, and the flash of its cells. */
-type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null };
+/** What one patch write sets beside the data: its cell errors, its stale marks, the flash of its cells, and an id-change bump. */
+type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null; identity: Partial<Pick<DataGridStoreState, "rowIdentityVersion">> };
 
 /** Fast path: no view rebuild, so view-derived state keeps its identity; a grouped view still gets fresh aggregates. */
 function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, reorder: "defer" | "frame" | "never", write: WriteExtras): void {
@@ -132,10 +132,10 @@ function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextDa
   // A pivot rebuild at the next frame replaces the cells; refreshing them first would paint a frame that matches neither state.
   const groups = reorder === "frame" && s.groupLayout?.pivot ? {} : refreshedGroups(s, nextData, batch.touchedRows, patches);
   const search = searchAfterBatch(s, nextData, batch.touchedRows, get, set);
-  const { cellErrors, marks, flash } = write;
+  const { cellErrors, marks, flash, identity } = write;
   const stale = marks.state;
   writeThenEmit(ctx, s, { next: nextData, change: { source: options.source, ops: batch.ops } }, () =>
-    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...flash } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...flash }),
+    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity }),
   );
   if (reorder === "frame" && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(env, false));
   if (marks.touched && options.reorder !== "never") ctx.reshape?.("stale");
@@ -144,12 +144,12 @@ function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextDa
 /** Re-places only touched and earlier deferred rows; the binary search trusts the rest of the order. */
 function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, write: WriteExtras): void {
   const { set, ctx, followView } = env;
-  const { cellErrors, marks, flash } = write;
+  const { cellErrors, marks, flash, identity } = write;
   const change = { source: options.source, ops: batch.ops };
   // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
   const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
   if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFiltersOf(s))) {
-    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...flash }));
+    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...flash, ...identity }));
     return;
   }
   const viewIndex = resolveViewIndex(s, nextData, pendingRows(ctx, batch.touchedRows));
@@ -164,6 +164,7 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
       ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
       ...computeSearchMatches(s, { data: nextData, viewIndex }),
       ...flash,
+      ...identity,
     }),
   );
   if (marks.touched) requestReshape(ctx, warnDev);
@@ -178,8 +179,9 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
   const cellErrors = batchCellErrors(env, s, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
-  if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash });
-  else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash });
+  const identity = identityAfterWrite(s, nextData, batch.touchedRows);
+  if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash, identity });
+  else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash, identity });
 }
 
 /** The flash of the cells a batch applied, in visible columns; it rides on the data write, so a tick notifies once. */
