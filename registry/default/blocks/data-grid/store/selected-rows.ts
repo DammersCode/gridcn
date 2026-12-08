@@ -149,3 +149,25 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
     spec: serverSpecOf(s),
   };
 }
+
+/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; value writes keep the row ids, so `data` counts through `rowIdentityVersion`. */
+export function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
+  return (
+    a.selection.rows === b.selection.rows &&
+    a.hiddenCheckedRowIds === b.hiddenCheckedRowIds &&
+    a.allMatching === b.allMatching &&
+    a.viewIndex === b.viewIndex &&
+    a.getRowId === b.getRowId &&
+    a.totalRowCount === b.totalRowCount &&
+    a.sortState === b.sortState &&
+    a.filterState === b.filterState &&
+    a.filterJoin === b.filterJoin &&
+    a.searchText === b.searchText &&
+    a.rowIdentityVersion === b.rowIdentityVersion &&
+    a.serverHeld === b.serverHeld &&
+    a.treeChecks === b.treeChecks &&
+    a.groupLayout === b.groupLayout &&
+    a.groupMode === b.groupMode &&
+    a.checkSubtree === b.checkSubtree
+  );
+}

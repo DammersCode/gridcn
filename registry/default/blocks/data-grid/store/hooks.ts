@@ -28,7 +28,7 @@ import { useDataGridStore, useDataGridStoreApi, useOptionalDataGridStore } from 
 import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
 import type { RowSaveStatus } from "./write-ack";
-import { readSelectedRows, type DataGridSelectedRows } from "./selected-rows";
+import { readSelectedRows, sameSelectedRowsInputs, type DataGridSelectedRows } from "./selected-rows";
 import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
@@ -738,28 +738,6 @@ export function useDataGridSelectedRows(): DataGridSelectedRows {
     last.value = readSelectedRows(s);
     return last.value;
   });
-}
-
-/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; value writes keep the row ids, so `data` counts through `rowIdentityVersion`. */
-function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
-  return (
-    a.selection.rows === b.selection.rows &&
-    a.hiddenCheckedRowIds === b.hiddenCheckedRowIds &&
-    a.allMatching === b.allMatching &&
-    a.viewIndex === b.viewIndex &&
-    a.getRowId === b.getRowId &&
-    a.totalRowCount === b.totalRowCount &&
-    a.sortState === b.sortState &&
-    a.filterState === b.filterState &&
-    a.filterJoin === b.filterJoin &&
-    a.searchText === b.searchText &&
-    a.rowIdentityVersion === b.rowIdentityVersion &&
-    a.serverHeld === b.serverHeld &&
-    a.treeChecks === b.treeChecks &&
-    a.groupLayout === b.groupLayout &&
-    a.groupMode === b.groupMode &&
-    a.checkSubtree === b.checkSubtree
-  );
 }
 
 /** The grid's `inputDebounceMs`: the wait in ms between the last keystroke and the commit of its text inputs. Default 200. */
