@@ -7,7 +7,7 @@ demos: none
 aliases: ["persist column layout", "save column widths", "remember column order"]
 ---
 
-A user resizes, reorders, pins, and hides columns. Store that layout when it changes, and give it back to the grid on the next visit. `onColumnLayoutChange` reports the layout, and `columnLayout` or `defaultColumnLayout` restores it.
+A user resizes, reorders, pins, and hides columns. Store that layout when it changes, and give it back to the grid on the next visit. `onColumnLayoutChange` reports the layout, and `columnLayout` or `defaultColumnLayout` restores it. To read the layout without the callback, call `getColumnLayout()` on the [grid ref](/docs/components-props/data-grid-ref).
 
 A `ColumnLayout` holds four parts:
 
@@ -26,7 +26,7 @@ A `ColumnLayout` holds four parts:
 
 ## Steps
 
-1. Pass `onColumnLayoutChange`. It receives a `ColumnLayout` snapshot after every committed change. Store the snapshot.
+1. Pass `onColumnLayoutChange`. It receives a `ColumnLayout` snapshot after every committed change. Store the snapshot. To save only on demand, such as from a Save button, call `api.getColumnLayout()` instead. A resize drag counts once it ends.
 2. Load the stored snapshot on the next visit.
 3. Give it to the grid. If the first render already has the layout, for example from a cookie, pass it as `defaultColumnLayout`. The grid reads that prop once, at mount. The prop also takes a function that returns the layout, `null`, or `undefined`. The function runs once in the browser after mount, never on the server.
 4. If the layout loads after the first render, pass it as `columnLayout`.
