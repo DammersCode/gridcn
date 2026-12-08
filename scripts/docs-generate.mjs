@@ -589,6 +589,8 @@ function propsZ() {
 
 // Callbacks that no events-state page has an anchor for, mapped to the page that explains them.
 const EVENT_PAGES = {
+  onSortStateChange: "/docs/events-state/sort-filter-events#onsortchange",
+  onFilterStateChange: "/docs/events-state/sort-filter-events#onfilterchange",
   onGateAborted: "/docs/editing-cells/cancel-async-gates#gate-timeout",
   onRowActionSkipped: "/docs/rows-live-data/handle-row-action-results#action-results",
   onPageChange: "/docs/rows-pages-menus/client-pagination#client-mode",

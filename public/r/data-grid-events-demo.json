@@ -3,7 +3,7 @@
   "name": "data-grid-events-demo",
   "title": "Data Grid Events Demo",
   "author": "gridcn",
-  "description": "Grid with a live inspector panel pretty-printing the latest payload per event: onDataChange, onSelectionChange, onSortChange, onFilterChange/join, onFill, onRenderedRowsChange, onColumnLayoutChange, and a presence read-back button.",
+  "description": "Grid with a live inspector panel pretty-printing the latest payload per event: onDataChange, onSelectionChange, onSortStateChange, onFilterStateChange/join, onFill, onRenderedRowsChange, onColumnLayoutChange, and a presence read-back button.",
   "registryDependencies": [
     "@gridcn/data-grid",
     "@gridcn/data-grid-toolbar",
