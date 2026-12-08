@@ -4,7 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { formatShortcut, useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridLabels, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitGridError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CommentPopoverHost } from "./comment-popover";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments } from "./comment-state";
@@ -146,7 +146,7 @@ export function createCommentsMount(engine: CommentEngine, getOptions: () => Use
         readOnly: () => gridState.readOnly,
         saveStatus: (rowId) => api.store.getState().saveStatus.get(rowId),
         open: (ref, by) => openCell(engine, api, scrollRef.current, ref, by),
-        reportError: (input, fallback) => emitGridError(api.store, input, fallback),
+        reportError: (input, fallback) => emitAddonError(undefined, api.store, input, fallback),
         gridLabels: () => {
           const { locale, labels } = api.store.getState();
           return { locale, comments: labels.comments };

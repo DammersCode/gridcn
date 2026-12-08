@@ -9,6 +9,7 @@ import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-serve
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
 import { useDataGridServerAggregate, type ServerAggregateResult } from "@/registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate";
 import { createCommentEngine } from "@/registry/default/blocks/data-grid-comments/comment-engine";
+import { createCommentsMount } from "@/registry/default/blocks/data-grid-comments/comments-mount";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -294,5 +295,31 @@ describe("add-on failures reach the grid's onError", () => {
       engine.dispose();
       vi.useRealTimers();
     }
+  });
+
+  it("comments without their own onError run a retry that the grid's handler calls at once one microtask later", async () => {
+    const retry = vi.fn();
+    let callsInHandler = -1;
+    const onError = (event: GridErrorEvent) => {
+      event.retry?.();
+      callsInHandler = retry.mock.calls.length;
+    };
+    const engine = createCommentEngine({ getOptions: () => ({}), controlled: false, initialComments: undefined, now: () => Date.now() });
+    const attachGrid = vi.spyOn(engine, "attachGrid");
+    const Mount = createCommentsMount(engine, () => ({}));
+    render(
+      <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={[]} onError={onError}>
+        <DataGridRoot aria-label="grid">
+          <Mount />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const adapter = attachGrid.mock.lastCall![0]!;
+    adapter.reportError!({ code: "comments-load-failed", message: "x", error: null, retry });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(callsInHandler).toBe(0);
+    expect(retry).toHaveBeenCalledTimes(1);
+    engine.dispose();
   });
 });
