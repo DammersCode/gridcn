@@ -304,11 +304,16 @@ export function useDataGridVisibleColumns<TData = unknown>(): readonly ColumnDef
  * which excludes hidden columns. Same optional `TData` typed-narrowing as `useDataGridVisibleColumns`.
  */
 export function useDataGridAllColumns<TData = unknown>(): readonly ColumnDefOf<TData>[] {
+  const last = useRef<{ state: DataGridStoreState | undefined; value: readonly AnyColumnDef[] }>({ state: undefined, value: [] }).current;
   return useDataGridStore( // same row-erased columns
     useShallow((s) => {
+      const prev = last.state;
+      if (prev !== undefined && prev.columns === s.columns && prev.columnOrder === s.columnOrder && prev.columnGroupModel === s.columnGroupModel) return last.value;
       const orderedIds = completeColumnOrder(s.columns, s.columnOrder, s.columnGroupModel);
       const byId = new Map(s.columns.map((c) => [c.id, c] as const));
-      return orderedIds.map((id) => byId.get(id)).filter((c): c is AnyColumnDef => c != null);
+      last.state = s;
+      last.value = orderedIds.map((id) => byId.get(id)).filter((c): c is AnyColumnDef => c != null);
+      return last.value;
     }),
   ) as readonly ColumnDefOf<TData>[];
 }
@@ -726,25 +731,34 @@ export function useDataGridSelectionConfig(): {
  * to cover rows outside `data`. The value changes when the selection, the data, the view (sort, filter, search), or `totalRowCount` does.
  */
 export function useDataGridSelectedRows(): DataGridSelectedRows {
-  const rows = useDataGridStore((s) => s.selection.rows);
-  const hiddenCheckedRowIds = useDataGridStore((s) => s.hiddenCheckedRowIds);
-  const allMatching = useDataGridStore((s) => s.allMatching);
-  const viewIndex = useDataGridStore((s) => s.viewIndex);
-  const getRowId = useDataGridStore((s) => s.getRowId);
-  const totalRowCount = useDataGridStore((s) => s.totalRowCount);
-  const sortState = useDataGridStore((s) => s.sortState);
-  const filterState = useDataGridStore((s) => s.filterState);
-  const filterJoin = useDataGridStore((s) => s.filterJoin);
-  const searchText = useDataGridStore((s) => s.searchText);
-  const rowIdentityVersion = useDataGridStore((s) => s.rowIdentityVersion);
-  const serverHeld = useDataGridStore((s) => s.serverHeld);
-  const treeChecks = useDataGridStore((s) => s.treeChecks);
-  const storeApi = useDataGridStoreApi();
-  // Value writes keep the row ids, so `data` is read at compute time and is not a dependency.
-  return useMemo(
-    () => readSelectedRows({ selection: { rows }, hiddenCheckedRowIds, allMatching, data: storeApi.getState().data, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, groupLayout: storeApi.getState().groupLayout, groupMode: storeApi.getState().groupMode, serverHeld, treeChecks, checkSubtree: storeApi.getState().checkSubtree }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-    [rows, hiddenCheckedRowIds, allMatching, viewIndex, getRowId, totalRowCount, sortState, filterState, filterJoin, searchText, rowIdentityVersion, serverHeld, treeChecks, storeApi],
+  const last = useRef<{ state: DataGridStoreState | undefined; value: DataGridSelectedRows | undefined }>({ state: undefined, value: undefined }).current;
+  return useDataGridStore((s) => {
+    if (last.value !== undefined && last.state !== undefined && sameSelectedRowsInputs(last.state, s)) return last.value;
+    last.state = s;
+    last.value = readSelectedRows(s);
+    return last.value;
+  });
+}
+
+/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; value writes keep the row ids, so `data` counts through `rowIdentityVersion`. */
+function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
+  return (
+    a.selection.rows === b.selection.rows &&
+    a.hiddenCheckedRowIds === b.hiddenCheckedRowIds &&
+    a.allMatching === b.allMatching &&
+    a.viewIndex === b.viewIndex &&
+    a.getRowId === b.getRowId &&
+    a.totalRowCount === b.totalRowCount &&
+    a.sortState === b.sortState &&
+    a.filterState === b.filterState &&
+    a.filterJoin === b.filterJoin &&
+    a.searchText === b.searchText &&
+    a.rowIdentityVersion === b.rowIdentityVersion &&
+    a.serverHeld === b.serverHeld &&
+    a.treeChecks === b.treeChecks &&
+    a.groupLayout === b.groupLayout &&
+    a.groupMode === b.groupMode &&
+    a.checkSubtree === b.checkSubtree
   );
 }
 
