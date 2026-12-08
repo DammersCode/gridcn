@@ -136,6 +136,21 @@ describe("DataGridFilterValueInput", () => {
     expect(onValueChange).toHaveBeenCalledWith(["Paris", "Rome", "gone"]);
   });
 
+  it("sends a failed provider request to its onError in place of the grid's", async () => {
+    const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city" }];
+    const gridOnError = vi.fn();
+    const onError = vi.fn();
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} fetchFilterValues={() => Promise.reject(new Error("down"))} onError={gridOnError}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={[]} onValueChange={vi.fn()} onError={onError} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", message: "Could not load values.", columnId: "city" });
+    expect(gridOnError).not.toHaveBeenCalled();
+  });
+
   it("shows the label of a coded value and stores its code", async () => {
     const columns: readonly ColumnDef<{ id: string; country: string }, unknown>[] = [{ id: "country", header: "Country", accessorKey: "country" }];
     const fetchFilterValues = vi.fn(async () => ({ values: [{ value: "DE", label: "Germany" }, { value: "FR", label: "France" }] }));

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, columnLabelText, emitGridError, reportCallbackError, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated, columnLabelText, emitAddonError, reportCallbackError, warnDevOnce, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
   DialogClose,
@@ -97,7 +97,9 @@ export type DataGridImportDialogProps<TData> = {
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. Can be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
   onImport?: ((rows: TData[], ctx: ImportContext) => void | Promise<void>) | undefined;
-  /** Called once when the import fails, with the error: an `onImport` rejection or a refused default append. The dialog stays open. Without it, an `onImport` rejection goes to the grid's `onError` as `import-failed`. */
+  /** Receives an `onImport` rejection or a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. The dialog stays open. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
+  /** @deprecated Use `onError`, which receives an `import-failed` event. Called with the error of an `onImport` rejection or a refused default append; ignored when `onError` is set. */
   onImportError?: ((error: unknown) => void) | undefined;
   /** Consumer-configurable preselection defaults (delimiter, header row, skip columns, mapping). Omit to keep the built-in detection. */
   importDefaults?: ImportDefaults | undefined;
@@ -139,7 +141,12 @@ type CheckStep<TData> = {
  * rejected cells are listed in {@link buildImportedRows}'s `rejected` result.
  */
 export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TData>): ReactNode {
-  const { open, onOpenChange, createRow, onImport, onImportError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport } = props;
+  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport } = props;
+  const onImportError = onError ? undefined : props.onImportError;
+  const hasLegacyOnImportError = props.onImportError !== undefined;
+  useEffect(() => {
+    if (hasLegacyOnImportError) warnDevOnce("`onImportError` is deprecated; pass `onError`, which receives an `import-failed` event", "[data-grid-io]");
+  }, [hasLegacyOnImportError]);
   const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
   const labels = useDataGridLabels();
   const locale = useDataGridSelector((s) => s.locale);
@@ -158,7 +165,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const returnFocusRef = useRef(false);
   const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
   const { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build } =
-    useDataGridImportPreview({ columnFallback: labels.io.columnFallback, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding });
+    useDataGridImportPreview({ columnFallback: labels.io.columnFallback, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError });
   useDataGridMarkGatePending("import", isParsing || isValidating);
   // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
   const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));
@@ -304,14 +311,14 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
             // Without onImport the failure is a block of the grid setup, such as importNeedsOnImport: the dialog shows it, onError does not get it.
             else if (onImport) {
-              emitGridError(storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
+              emitAddonError(onError, storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
                 if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);
               });
             }
           },
         );
     },
-    [onImport, onImportError, appendRows, actions, onOpenChange, storeApi, labels],
+    [onImport, onImportError, onError, appendRows, actions, onOpenChange, storeApi, labels],
   );
 
   const onConfirm = useCallback(() => {

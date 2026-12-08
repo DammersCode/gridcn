@@ -1,4 +1,4 @@
-import { emitGridError, reportCallbackError, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { emitAddonError, reportCallbackError, type GridErrorInput } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { confirmedSnapshot, MAX_REMOTE_BATCH, type DraftInput, type Emit } from "./comment-state";
 import { callSafely, dispatchEvent, isBusy, labelsOf, refreshBounds, userState, type EngineBase, type EngineCtx } from "./comment-context";
@@ -8,7 +8,7 @@ import { createDraftActions, createWriteActions } from "./comment-writes";
 import { authorLabelName } from "./default-gate";
 import { createCommentStore, type CommentStore } from "./comment-store";
 import { createWriteIdGenerator } from "./create-id";
-import { resolveCommentsLabels, type DataGridCommentsLabels, type GridCommentsLabelLayer } from "./labels";
+import type { DataGridCommentsLabels, GridCommentsLabelLayer } from "./labels";
 import type { ApplyRemoteVerdict, CellComment, CommentAuthor, CommentChange, CommentRejectedCtx, CommentRejectReason, UseDataGridCommentsOptions } from "./types";
 import { resolveBounds, validateChange, type Bounds } from "./validate";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -147,8 +147,14 @@ function reportSaveFailure(ctx: EngineCtx, rejected: CommentRejectedCtx): void {
   const input: GridErrorInput = { code: "comments-save-failed", message: labelsOf(ctx).saveFailed, rowIds: [rowId], columnId, error: failed ? rejected.error : null };
   // a throw or a rejection of onCommentSave is a fault of the app, so it outlives production builds
   const fallback = failed ? () => reportCallbackError("onCommentSave failed, so the comment rolls back:", rejected.error) : undefined;
-  if (ctx.grid?.reportError) ctx.grid.reportError(input, fallback);
-  else emitGridError(null, input, fallback);
+  reportFailure(ctx, input, fallback);
+}
+
+/** Sends a failure to the `onError` of the comments, else through the grid adapter to the grid's `onError`. */
+function reportFailure(ctx: EngineBase, input: GridErrorInput, fallback?: () => void): void {
+  const { onError } = ctx.optionsOf();
+  if (!onError && ctx.grid?.reportError) ctx.grid.reportError(input, fallback);
+  else emitAddonError(onError, null, input, fallback);
 }
 
 function noteRemoteAdded(ctx: EngineCtx, emit: Extract<Emit, { t: "change" }>): void {
@@ -190,8 +196,8 @@ function createFetcher(ctx: EngineBase): FetchScheduler {
     warn: ctx.warnOnce,
     callSafely,
     reportFetchError: (rowIds, error) => {
-      const { grid } = ctx;
-      return grid?.reportError?.({ code: "comments-load-failed", message: resolveCommentsLabels(grid.gridLabels(), ctx.optionsOf().labels).loadFailed, rowIds, error, retry: () => {
+      if (!ctx.optionsOf().onError && !ctx.grid?.reportError) return;
+      reportFailure(ctx, { code: "comments-load-failed", message: labelsOf(ctx).loadFailed, rowIds, error, retry: () => {
         for (const rowId of rowIds) fetcher.retryFetch(rowId);
       } });
     },

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useDataGridActions, useDataGridApi, useDataGridCellTypes, useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridActions, useDataGridApi, useDataGridCellTypes, useDataGridLabels, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
   columnLabelText,
@@ -35,10 +35,12 @@ export type DataGridHeaderFilterProps = {
   className?: string | undefined;
   /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. A server or partial value list on a column with several set rows also keeps the operator of each row. Default `"auto"`. */
   setFilterOperator?: SetFilterOperatorChoice | undefined;
+  /** Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
-function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: SetFilterOperatorChoice | undefined; onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
-  const { column, onClose, searchRef, setFilterOperator } = props;
+function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "setFilterOperator" | "onError"> & { onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
+  const { column, onClose, searchRef, setFilterOperator, onError } = props;
   const labels = useDataGridLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const cellTypes = useDataGridCellTypes();
@@ -67,7 +69,7 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const search = useDebouncedSearch();
   const { query } = search;
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const server = useServerFilterValues(column, query, overrides, false);
+  const server = useServerFilterValues(column, query, overrides, false, onError);
   const localOptions = useMemo<SetFilterOption[]>(
     () => loaded.values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)),
     [loaded.values, labels.headerFilterBlanks],
@@ -258,7 +260,7 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
           return false;
         }}
       >
-        <HeaderFilterBody column={column} setFilterOperator={props.setFilterOperator} onClose={() => setOpen(false)} searchRef={searchRef} />
+        <HeaderFilterBody column={column} setFilterOperator={props.setFilterOperator} onError={props.onError} onClose={() => setOpen(false)} searchRef={searchRef} />
       </PopoverContent>
     </Popover>
   );

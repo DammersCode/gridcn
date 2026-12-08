@@ -1,4 +1,5 @@
 import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
@@ -51,6 +52,8 @@ export type LookupOptions<TData = unknown> = {
   unresolvedPaste?: "reject" | "clear" | "keep" | undefined;
   /** Remembered labels drop when this value changes (a new tenant, a renamed record set). Default: labels stay for the life of the grid. */
   labelCacheKey?: string | number | undefined;
+  /** Receives a failed `fetchOptions` request as a `lookup-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
   labels?: { [K in keyof LookupLabels]?: LookupLabels[K] | undefined } | undefined;
 };
 

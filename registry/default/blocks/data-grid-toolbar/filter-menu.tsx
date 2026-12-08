@@ -22,6 +22,7 @@ import {
   type FilterNode,
   type FilterOperator,
   type FilterSpec,
+  type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   MAX_FILTER_GROUP_DEPTH,
@@ -87,6 +88,8 @@ export type DataGridFilterMenuProps = {
    * this flag says.
    */
   allColumns?: boolean | undefined;
+  /** Receives a failed `fetchFilterValues` request of a value list as a `filter-values-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 /** Drag payload of a filter row or group. */
@@ -114,6 +117,7 @@ type FilterMenuContext = {
   gripRef: (filterId: string, el: HTMLButtonElement | null) => void;
   lockRootScroll: () => void;
   unlockRootScroll: () => void;
+  onError: DataGridFilterMenuProps["onError"];
 };
 
 /**
@@ -134,7 +138,7 @@ const ADD_BUTTON_FOCUS = "add-button";
 
 /** The filter menu of the toolbar: it adds, edits, and removes the filters of the grid. */
 export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
-  const { className, allColumns = false } = props;
+  const { className, allColumns = false, onError } = props;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const filters = useDataGridFilterState();
@@ -268,6 +272,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const latest = () => storeApi.getState().filterState;
 
   const context: FilterMenuContext = {
+    onError,
     allColumns: gridColumns,
     filterableColumns,
     operatorsFor,
@@ -689,7 +694,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
       </Select>
       <div data-grid-filter-value="" className={VALUE_SEGMENT}>
         {operatorHasValue(filter.operator, custom) ? (
-          <DataGridFilterValueInput column={column} operator={filter.operator} value={filter.value} onValueChange={(value) => ctx.onUpdate(filterId, { value })} />
+          <DataGridFilterValueInput column={column} operator={filter.operator} value={filter.value} onValueChange={(value) => ctx.onUpdate(filterId, { value })} onError={ctx.onError} />
         ) : (
           <div className="h-8 w-full border border-input" />
         )}

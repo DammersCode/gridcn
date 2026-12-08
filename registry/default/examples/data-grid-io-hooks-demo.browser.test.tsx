@@ -84,7 +84,7 @@ describe("data-grid-io-hooks-demo", () => {
     await expect.element(page.getByText("Plan: 0 cells")).toBeInTheDocument();
   });
 
-  it("shows the server error in the dialog and in onImportError", async () => {
+  it("shows the server error in the dialog and in onError", async () => {
     await render(<DataGridIOHooksDemo />);
     await userEvent.click(page.getByRole("button", { name: "Import", exact: true, pressed: false }));
     await userEvent.click(page.getByRole("switch", { name: /Server fails/ }));
@@ -92,7 +92,7 @@ describe("data-grid-io-hooks-demo", () => {
     await expect.element(page.getByText(/Showing \d+ of \d+ rows/)).toBeInTheDocument();
     await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
     await expect.element(page.getByText("The import failed: 409 Conflict: order B-1 already exists")).toBeInTheDocument();
-    await expect.element(page.getByText("onImportError: 409 Conflict: order B-1 already exists")).toBeInTheDocument();
+    await expect.element(page.getByText("onError: 409 Conflict: order B-1 already exists")).toBeInTheDocument();
   });
 
   it("gives the rows of a second sample import ids of their own", async () => {

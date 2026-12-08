@@ -7,6 +7,7 @@ import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/looku
 import type { LookupOption } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 import type { StoreApi } from "zustand/vanilla";
 import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { resetWarnDevOnce } from "../is-dev";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -157,6 +158,24 @@ describe("UI add-on failures reach the grid's onError", () => {
     expect(eventOf(onError)).toMatchObject({ code: "lookup-load-failed", message: "Could not load options.", columnId: "customer" });
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
   });
+
+  it("lookup-load-failed goes to the onError of the column options in place of the grid's", async () => {
+    type LookupRow = { id: string; customer: LookupOption };
+    const onError = vi.fn();
+    const own = vi.fn();
+    const lookupColumns: readonly ColumnDef<LookupRow, unknown>[] = [
+      { id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options: { fetchOptions: () => Promise.reject(new Error("offline")), debounceMs: 0, onError: own }, width: 200 },
+    ];
+    await render(
+      <div style={{ width: 400, height: 240 }}>
+        <DataGrid aria-label="Rows" data={[{ id: "r1", customer: { value: "c1", label: "Acme" } }]} columns={lookupColumns} getRowId={(r) => r.id} cellTypes={{ lookup: lookupCellType }} onError={onError} />
+      </div>,
+    );
+    await userEvent.dblClick(page.getByRole("gridcell").filter({ hasText: "Acme" }).first());
+    await vi.waitFor(() => expect(own).toHaveBeenCalled());
+    expect(eventOf(own)).toMatchObject({ code: "lookup-load-failed", columnId: "customer" });
+    expect(onError).not.toHaveBeenCalled();
+  });
 });
 
 describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
@@ -242,7 +261,30 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("leaves an import failure to onImportError", async () => {
+  it("leaves an import failure to the onError of the button", async () => {
+    const onError = vi.fn();
+    const own = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onError={onError}>
+        <DataGridImportButton createRow={(): Row => ({ id: "i0", name: "" })} onImport={() => Promise.reject(new Error("offline"))} onError={own} />
+        <DataGridRoot aria-label="Rows" className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(["Name\nBob"], "people.csv", { type: "text/csv" }));
+    await expect.element(page.getByText("Bob")).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
+    await vi.waitFor(() => expect(own).toHaveBeenCalledTimes(1));
+    expect(eventOf(own)).toMatchObject({ code: "import-failed", message: "The import could not be completed. Try again." });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("still calls the deprecated onImportError, and warns once in development that it moved to onError", async () => {
+    resetWarnDevOnce();
+    const warn = warnSpy();
     const onError = vi.fn();
     const own = vi.fn();
     await render(
@@ -260,6 +302,7 @@ describe("io buttons: own callbacks, aborts, retries, and setup blocks", () => {
     await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
     await vi.waitFor(() => expect(own).toHaveBeenCalledTimes(1));
     expect(onError).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("`onImportError` is deprecated"))).toHaveLength(1);
   });
 
   it("keeps a setup block of the default append in the dialog and out of onError", async () => {
