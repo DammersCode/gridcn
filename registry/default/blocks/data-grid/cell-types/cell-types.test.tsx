@@ -738,9 +738,10 @@ function DateEditorProvider({ children }: { children: ReactNode }) {
 }
 
 describe("dateCellType.Editor lifecycle", () => {
+  // one transform of the calendar graph; a full compiled run transforms in every worker at once
   beforeAll(async () => {
     await import("./date-calendar");
-  }, 60_000);
+  }, 180_000);
 
   it("opens a popover with a typed-input and a calendar", { timeout: 15_000 }, async () => {
     const { onChange, commit, commitValue, cancel } = editorSpies();
