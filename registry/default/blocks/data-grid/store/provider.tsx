@@ -166,6 +166,7 @@ const CONFIG_KEYS = [
   "onActiveCellChange",
   "onBeforeEditStart",
   "onEditEnd",
+  "onEditRejected",
   "onValidationError",
   "onCellDoubleClick",
   "onCellContextMenu",

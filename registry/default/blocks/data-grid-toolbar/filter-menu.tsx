@@ -14,7 +14,6 @@ import {
   useDataGridAllColumns,
   useDataGridCellTypes,
   useDataGridFilterState,
-  useDataGridLabels,
   useDataGridVisibleColumns,
   type AnyColumnDef,
   type DataGridLabels,
@@ -41,6 +40,7 @@ import { appendChild, locateNode, moveSibling, oppositeJoin, removeNode, updateN
 import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } from "./operators-for-column-type";
 
 import { DataGridFilterValueInput } from "./filter-value-input";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** The id the store gives every filter node; a node without one is a store bug. */
 function assignedId(node: FilterNode): string {
@@ -146,7 +146,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const visibleColumns = useDataGridVisibleColumns();
   const gridColumns = useDataGridAllColumns();
   const columns = allColumns ? gridColumns : visibleColumns;
-  const labels = useDataGridLabels();
+  const labels = useToolbarLabels();
   const cellTypes = useDataGridCellTypes();
   const filterableColumns = columns.filter((c) => c.filterable !== false);
   const rowCount = countFilterSpecs(filters);

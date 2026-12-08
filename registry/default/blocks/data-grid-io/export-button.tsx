@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
-import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ export type ExportErrorEvent = GridErrorEvent & { format: ExportFormat };
 /** Props for {@link DataGridExportButton}. */
 export type DataGridExportButtonProps<TData = unknown> = {
   className?: string | undefined;
+  /** Overrides the strings of the button and its menu. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridIOLabels> | undefined;
   /** The formats the button offers; one format exports on click, several open a menu. Default `["xlsx", "csv"]`. */
   formats?: readonly ExportFormat[] | undefined;
   /** Export options applied to both formats besides `format` itself, including `columns`, `formatCell`, and `output`; default `{ scope: 'view', includeHeaders: true }`. With `source`, the menu adds "all rows" items that export the source's rows; the plain items export the rows the grid holds. */
@@ -39,8 +42,9 @@ export type DataGridExportButtonProps<TData = unknown> = {
  * {@link useDataGridExport}. `size-8` + ghost variant matches the toolbar's other icon buttons.
  */
 export function DataGridExportButton<TData = unknown>(props: DataGridExportButtonProps<TData>): ReactNode {
-  const { className, formats = ["xlsx", "csv"], options, onError } = props;
-  const labels = useDataGridLabels();
+  const { className, formats = ["xlsx", "csv"], options, onError, labels: localLabels } = props;
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const storeApi = useDataGridStoreApi();
   const { exportGrid } = useDataGridExport();
   const { source, ...loadedOptions } = options ?? {};

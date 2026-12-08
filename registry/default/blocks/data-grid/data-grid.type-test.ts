@@ -186,7 +186,7 @@ assertEqual<(change: DataChange<unknown>) => void, typeof wActions.commitChange>
 
 assertEqual<"until-click" | "until-cleared" | "across-filters" | undefined, DataGridSyncProps<Row>["checkedRowsLifetime"]>(true);
 assertEqual<boolean | undefined, DataGridSyncProps<Row>["announceResults"]>(true);
-assertEqual<((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeDeleteRows"]>(true);
+assertEqual<((payload: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeDeleteRows"]>(true);
 
 // Disjoint: a sync prop that also exists on the root would be ambiguous about which home reads it.
 assertEqual<never, Extract<keyof DataGridSyncProps<Row>, keyof DataGridRootProps<Row>>>(true);
@@ -560,9 +560,9 @@ export {};
 
 // --- Async gates: each widened prop accepts the sync and the promise form ----------------------
 assertEqual<((row: Readonly<Row>, rowId: string, ctx: { signal: AbortSignal }) => Record<string, string> | null | Promise<Record<string, string> | null>) | undefined, DataGridSyncProps<Row>["validateRow"]>(true);
-assertEqual<((ctx: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined, DataGridSyncProps<Row>["processPaste"]>(true);
+assertEqual<((payload: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; signal: AbortSignal }, ctx: { signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined, DataGridSyncProps<Row>["processPaste"]>(true);
 assertEqual<((cell: ViewCellRef, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined, DataGridSyncProps<Row>["onBeforeEditStart"]>(true);
-assertEqual<((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["createRow"]>(true);
+assertEqual<((index: number, ctx: { signal: AbortSignal } & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["createRow"]>(true);
 assertEqual<((row: Readonly<Row>, index: number, ctx: { signal: AbortSignal } & { parentId?: string | null | undefined }) => Row | Promise<Row>) | undefined, DataGridSyncProps<Row>["duplicateRow"]>(true);
 const asyncGateProps: DataGridSyncProps<Row> = {
   columns: [],

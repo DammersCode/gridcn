@@ -49,13 +49,13 @@ afterEach(cleanup);
 const gestures: Record<string, (s: StoreApi<DataGridStoreState>) => void> = {
   edit: (s) => {
     s.getState().actions.startEditingAt({ row: 0, col: 0 });
-    s.getState().actions.commitCellEdit(["a", "b"]);
+    s.getState().actions.commitEditing(["a", "b"]);
   },
   paste: (s) => {
     s.getState().actions.selectCellAt({ row: 0, col: 0 });
     pasteText(s.getState(), s.getState().actions, "a, b");
   },
-  fill: (s) => s.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "tags", value: ["a", "b"] }], "fill"),
+  fill: (s) => s.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "tags", value: ["a", "b"] }], { source: "fill" }),
   updateCells: (s) => {
     expect(s.getState().actions.updateCells([{ rowId: "1", columnId: "tags", value: ["a", "b"] }], { source: "edit" }).skipped).toEqual([{ patchIndex: 0, reason: "no-op" }]);
   },
@@ -82,7 +82,7 @@ describe("CellType.isEqual", () => {
 
   it("writes a value that isEqual reports as different", () => {
     const grid = setup();
-    act(() => grid.store().getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "tags", value: ["a"] }], "fill"));
+    act(() => grid.store().getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "tags", value: ["a"] }], { source: "fill" }));
     expect(grid.onDataChange).toHaveBeenCalledTimes(1);
     expect(grid.history().canUndo).toBe(true);
   });

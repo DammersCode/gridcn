@@ -29,7 +29,7 @@ describe("the first edit after mount", () => {
     const store = createDataGridStore({ defaultData: data, columns, getRowId, ...(save ? { onSave: () => {} } : {}) } as InternalSyncProps);
     counter.reads = 0;
     store.getState().actions.startEditing({ rowId: "r2", columnId: "name" });
-    store.getState().actions.commitCellEdit("Edited");
+    store.getState().actions.commitEditing("Edited");
     expect((store.getState().data[2] as Row | undefined)?.name).toBe("Edited");
     expect(counter.reads).toBeLessThanOrEqual(ROW_COUNT + 10);
   });
@@ -41,7 +41,7 @@ describe("the first edit after mount", () => {
     const store = createDataGridStore(props as unknown as InternalSyncProps);
     counter.reads = 0;
     store.getState().actions.startEditing({ rowId: "r2", columnId: "name" });
-    store.getState().actions.commitCellEdit("Edited");
+    store.getState().actions.commitEditing("Edited");
     getInternalActions(store)._syncProps({ ...props, data: echoed } as unknown as InternalSyncProps);
     expect((store.getState().data[2] as Row | undefined)?.name).toBe("Edited");
     expect(counter.reads).toBeLessThanOrEqual(ROW_COUNT + 10);

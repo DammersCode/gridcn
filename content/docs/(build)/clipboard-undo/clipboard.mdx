@@ -112,7 +112,7 @@ Three props replace one step of copy or paste. [Change copy and paste](/docs/cli
 | `sanitizeClipboardFormulas` | `boolean` | `true` |
 | `processCellForClipboard` | `(value, ctx) => string` | none |
 | `processCellFromClipboard` | `(text, ctx) => unknown` | none |
-| `processPaste` | `({ cells, target, columnIds, rowIds, signal }) => string[][] \| false \| Promise<string[][] \| false>` | none |
+| `processPaste` | `({ cells, target, columnIds, rowIds }, { signal }) => string[][] \| false \| Promise<string[][] \| false>` | none |
 
 ## Copy and paste from code [#copy-and-paste-from-code]
 

@@ -213,8 +213,8 @@ describe("a write while the old rows are held", () => {
   const gestures: { name: string; withHistory?: boolean; before?: (t: Setup) => void; run: (t: Setup) => unknown; wrote: (t: Setup) => boolean; refused?: unknown }[] = [
     { name: "edit commit", run: (t) => t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Typed"), wrote: changedCity },
     { name: "edit start", run: (t) => t.actions().startEditing({ rowId: "A0", columnId: "city" }), wrote: (t) => t.state().editing !== null },
-    { name: "paste", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Pasted" }], "paste"), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Pasted") },
-    { name: "fill", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Filled" }], "fill"), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Filled") },
+    { name: "paste", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Pasted" }], { source: "paste" }), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Pasted") },
+    { name: "fill", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Filled" }], { source: "fill" }), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Filled") },
     { name: "cut", run: (t) => t.internal()._deleteCellsById(["A0"], ["city"]), wrote: changedCity },
     {
       name: "delete",

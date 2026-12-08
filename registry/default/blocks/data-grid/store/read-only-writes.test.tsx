@@ -58,18 +58,18 @@ describe("store writes in a read-only grid", () => {
     expect(store.getState().editing).toBeNull();
     expect(onEditEnd).toHaveBeenCalledTimes(1);
     expect(onEditEnd).toHaveBeenCalledWith(expect.objectContaining({ rowId: "a", columnId: "name", result: "cancel" }));
-    act(() => store.getState().actions.commitCellEdit("Changed"));
+    act(() => store.getState().actions.commitEditing("Changed"));
     expect(onDataChange).not.toHaveBeenCalled();
     expect((store.getState().data[0] as Row).name).toBe("Alpha");
   });
 
-  it("commitCellEdit writes nothing when the session outlives the readOnly flip", () => {
+  it("commitEditing writes nothing when the session outlives the readOnly flip", () => {
     const onDataChange = vi.fn();
     const store = mount({ onDataChange });
     act(() => store.getState().actions.startEditingAt({ row: 0, col: 0 }));
 
     act(() => store.setState({ readOnly: true }));
-    act(() => store.getState().actions.commitCellEdit("Changed"));
+    act(() => store.getState().actions.commitEditing("Changed"));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect((store.getState().data[0] as Row).name).toBe("Alpha");

@@ -1,10 +1,13 @@
 import type { ComponentType } from "react";
 import type { AnyColumnDef } from "../store/types";
-import type { DataGridLabels } from "../labels";
+import { DEFAULT_LABELS, type DataGridLabels } from "../labels";
+import type { CellValidateContext } from "../validation/validate-context";
 import type { BuiltInFilterOperator, CellType, CellTypeValueInput, CustomFilterOperator, FilterOperator, FilterOperatorInput, FilterSpec, FilterValueInputProps } from "../types";
 import { isBuiltInOperator } from "../sort-filter/matches-filter";
 import { reportColumnOnce } from "../store/write-ack";
-import { composeValidate, type CellValidate } from "../validation/validate-cell";
+import { composeValidate, lonelyContext, type CellValidate } from "../validation/validate-cell";
+
+type TypeValidateContext = CellValidateContext & { options: unknown; labels: DataGridLabels };
 import { withValidateMany } from "../validation/validate-batch";
 
 /** Text/general operators offered for every column type. */
@@ -153,7 +156,14 @@ function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cell
   const cached = boundTypeValidates.get(column);
   if (cached?.source === typeValidate && cached.columnSource === column.validate && cached.labels === labels) return cached.bound;
   // validation always receives the cell's own value, so the TValue-narrowed function takes the unknown-input form
-  const typeBound = (value: unknown, row: unknown) => (typeValidate as (value: unknown, row: unknown, options: unknown, labels?: DataGridLabels) => string | null)(value, row, column.options, labels);
+  const run = typeValidate as (value: unknown, row: unknown, ctx: TypeValidateContext) => string | null;
+  // one extended ctx per write and column, as the plain ctx is
+  const typeContexts = new WeakMap<CellValidateContext, TypeValidateContext>();
+  const typeBound = (value: unknown, row: unknown, ctx: CellValidateContext = lonelyContext(row, value)) => {
+    let typeCtx = typeContexts.get(ctx);
+    if (!typeCtx) typeContexts.set(ctx, (typeCtx = { ...ctx, options: column.options, labels: labels ?? DEFAULT_LABELS }));
+    return run(value, row, typeCtx);
+  };
   const bound = column.validate ? composeValidate(typeBound, column.validate) : typeBound;
   boundTypeValidates.set(column, { source: typeValidate, columnSource: column.validate, labels, bound });
   return bound;

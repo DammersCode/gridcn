@@ -45,7 +45,7 @@ async function mountScrollEditUnmount(): Promise<Held> {
   if (!api) throw new Error("store api never published");
   api.getState().actions.startEditingAt({ row: 5000, col: 1 });
   await frame();
-  api.getState().actions.commitCellEdit("edited");
+  api.getState().actions.commitEditing("edited");
   await frame();
   expect(api.getState().data).not.toBe(data);
   const held = { store: new WeakRef(api), data: new WeakRef(data), grid: new WeakRef(grid) };

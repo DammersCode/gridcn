@@ -231,7 +231,7 @@ describe("the delete gate", () => {
     const signals: AbortSignal[] = [];
     const m = mount({
       onGateAborted,
-      onBeforeDeleteRows: ({ signal }) => {
+      onBeforeDeleteRows: (_payload, { signal }) => {
         signals.push(signal);
         return call++ === 0 ? first.promise : Promise.resolve(true);
       },
@@ -395,7 +395,7 @@ describe("applyCellUpdates with an async schema", () => {
       </DataGridProvider>,
     );
     const name = () => (api!.getState().data as Row[])[0]!.name;
-    api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste");
+    api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], { source: "paste" });
     expect(name()).toBe("A");
     await flush();
     expect(name()).toBe("Z");
@@ -403,7 +403,7 @@ describe("applyCellUpdates with an async schema", () => {
 
   it("a synchronous schema applies at once", () => {
     const m = mount();
-    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste"));
+    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], { source: "paste" }));
     expect(m.name()).toBe("Z");
   });
 });

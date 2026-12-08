@@ -1,4 +1,4 @@
-import type { AnyColumnDef, GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AnyColumnDef, GateContext, GridCellTypes } from "@/registry/default/blocks/data-grid/data-grid";
 import { canonicalLocale, mergeLabelLayers, resolveSelectChoices, toSafeText, UnparseableTextError, type DataGridMultiSelectLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Text the editor and the cell show; each field falls back to English. */
@@ -17,14 +17,14 @@ export type MultiSelectOptions = {
    * Lets the user create a choice from search text that equals no label or value, in any letter case. Return the new choice, or `null` to create nothing. The editor
    * keeps the choice until `choices` holds its value, so add it to `choices`. Paste, fill, and import never call it.
    */
-  onCreateChoice?: ((ctx: MultiSelectCreateContext) => MultiSelectChoice | null | Promise<MultiSelectChoice | null>) | undefined;
+  onCreateChoice?: ((payload: MultiSelectCreateContext, ctx: GateContext) => MultiSelectChoice | null | Promise<MultiSelectChoice | null>) | undefined;
 };
 
 /** One entry of `choices`: a string is its own value and label. */
 export type MultiSelectChoice = MultiSelectOptions["choices"][number];
 
-/** What `onCreateChoice` receives: the trimmed search text, the column, and a signal that aborts when the editor closes. */
-export type MultiSelectCreateContext = { text: string; column: AnyColumnDef; signal: AbortSignal };
+/** The payload of `onCreateChoice`: the trimmed search text and the column. `ctx.signal`, the second argument, aborts when the editor closes. */
+export type MultiSelectCreateContext = { text: string; column: AnyColumnDef; /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */ signal: AbortSignal };
 
 /** A `multiSelect` cell stores the checked choice values in choice order; `[]` is empty. */
 export type MultiSelectValue = readonly string[];

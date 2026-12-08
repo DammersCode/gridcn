@@ -38,6 +38,8 @@ import {
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -88,7 +90,7 @@ export type ProcessFillContext = {
   target: GridRect;
   /** The fill text for `target`, before parsing and validation. */
   cells: string[][];
-  /** Aborts when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts. Pass it to the request an async `processFill` makes. */
+  /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
   signal: AbortSignal;
 };
 
@@ -101,9 +103,10 @@ export type UseFillHandleOptions = {
   /**
    * Runs before a fill writes (drag release, fill down, fill right). Return the text grid to write, which goes through each column's `fromText` and `validate` like a paste, or `false` to veto the
    * fill: nothing is written and the selection does not expand. A promise holds the fill as the `processFill` gate
-   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves.
+   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves. `ctx.signal` aborts
+   * when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts: pass it to the request an async `processFill` makes.
    */
-  processFill?: ((ctx: ProcessFillContext) => string[][] | false | Promise<string[][] | false>) | undefined;
+  processFill?: ((payload: ProcessFillContext, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
   /** Replaces the built-in series detector (`detectSeries`) â€” the add-on's default remains the built-in one. */
   detectSeries?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined;
   /** This add-on's local fill-preview store â€” owns the in-progress drag rect (kept out of core). */
@@ -376,13 +379,13 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, "fill", resolved.rejected, resolved.warnings);
+          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
         }, settle).catch(fillThrew);
       } else {
         const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
-        actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
+        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
         actions.flashCells(flashed);
       }
 
@@ -428,7 +431,8 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       const run = gates.begin("processFill", fillRefused);
       let processed: ReturnType<NonNullable<typeof processFill>>;
       try {
-        processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
+        const gate = { signal: run.signal };
+        processed = processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled;
       } catch (error) {
         run.cancel();
         reportCallbackError("processFill threw, so the fill is cancelled:", error);

@@ -195,7 +195,7 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
 }
 
 /**
- * Shared value-write path for both `commitCellEdit` (editing session) and `commitCellValue` (direct
+ * Shared value-write path for both `commitEditing` (editing session) and `commitCellValue` (direct
  * write, e.g. checkbox toggle). It runs `validate` unless `verdict` carries an answer already
  * awaited for `value`; a schema that answers with a promise returns `pending`, and the caller
  * calls again with the settled verdict.

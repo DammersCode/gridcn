@@ -26,7 +26,7 @@ function mount() {
 describe("applyCellUpdates held by an async schema", () => {
   it("writes the row it targeted when the rows move before the schema answers", async () => {
     const m = mount();
-    m.s().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "new" }], "app");
+    m.s().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "new" }], { source: "app" });
     expect(m.s().gatesPending.has("validate")).toBe(true);
     m.s().actions.moveRowsAt(0, 3);
     await m.settle();
@@ -37,7 +37,7 @@ describe("applyCellUpdates held by an async schema", () => {
 
   it("drops the write when its row is gone before the schema answers", async () => {
     const m = mount();
-    m.s().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "new" }], "app");
+    m.s().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "new" }], { source: "app" });
     m.s().actions.deleteRows(["a"]);
     await m.settle();
     expect((m.s().data as Row[]).map((row) => row.name)).toEqual(["B", "C"]);

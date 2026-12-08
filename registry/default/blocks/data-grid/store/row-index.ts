@@ -32,7 +32,7 @@ export type RowIndexCache = {
   invalidate(): void;
   /**
    * Carries the cached map across a value-only edit that rebuilt the `data` array without moving any
-   * row (every cell-write path: `commitCellEdit`, `commitCellValue`, `deleteSelection`,
+   * row (every cell-write path: `commitEditing`, `commitCellValue`, `deleteSelection`,
    * `applyCellUpdates`, `updateCells`). Without this a single user edit between two streaming ticks
    * would force a full O(n) rebuild on the next patch. No-op when the cache is already cold.
    */

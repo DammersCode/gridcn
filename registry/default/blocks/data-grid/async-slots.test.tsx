@@ -280,7 +280,7 @@ describe.each(["development", "production"])("a promise where the grid writes a 
     ["commitCellValue held by an async schema", (g: ReturnType<typeof grid>) => void commitA(g), {}, { validate: schema }],
     ["an editor commit held by an async schema", (g: ReturnType<typeof grid>) => {
       g.actions().startEditing({ rowId: "a", columnId: "name" });
-      g.actions().commitCellEdit("X");
+      g.actions().commitEditing("X");
     }, {}, { validate: schema }],
     ["a Delete held by an async schema", (g: ReturnType<typeof grid>) => {
       g.actions().selectAll();

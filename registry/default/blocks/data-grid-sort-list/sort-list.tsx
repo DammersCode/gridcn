@@ -15,8 +15,11 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
   type DataGridLabels,
+  type DataGridSortLabels,
+  type DeepPartialLabels,
   type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { columnLabelText, reportCallbackError, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 type SortableModule = typeof import("./sortable");
@@ -56,6 +59,8 @@ export type DataGridSortListProps = {
    * whatever this flag says.
    */
   allColumns?: boolean | undefined;
+  /** Overrides the strings of the sort list. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridSortLabels> | undefined;
 };
 
 /** Drag payload of a sort row. */
@@ -81,12 +86,13 @@ function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): re
  * id, unlike `FilterSpec`) since a column can appear at most once in the list.
  */
 export function DataGridSortList(props: DataGridSortListProps): ReactNode {
-  const { className, allColumns = false } = props;
+  const { className, allColumns = false, labels: localLabels } = props;
   const actions = useDataGridActions();
   const sorts = useDataGridSortState();
   const visibleColumns = useDataGridVisibleColumns();
   const gridColumns = useDataGridAllColumns();
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "sort", localLabels), [gridLabels, localLabels]);
   const pivotColumnId = useDataGridSelector((s) => (s.pivot === null ? undefined : s.pivotColumnIds[0]));
   // Under a pivot the pivot column is hidden, and its sort orders the generated columns.
   const pivotColumn = useMemo(() => {

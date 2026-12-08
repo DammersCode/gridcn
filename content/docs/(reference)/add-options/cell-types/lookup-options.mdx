@@ -60,7 +60,7 @@ export function Orders({ orders }: { orders: Order[] }) {
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `fetchOptions` | `(request: LookupFetchRequest<TData>) => readonly LookupOption[] \| PromiseLike<readonly LookupOption[]>` | required | Resolves the options that match `query`. |
-| `resolveLabels` | `(request: LookupResolveRequest) => readonly LookupOption[] \| PromiseLike<readonly LookupOption[]>` | none | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once. See [LookupResolveRequest](#lookupresolverequest). |
+| `resolveLabels` | `(request: LookupResolveRequest, ctx: GateContext) => readonly LookupOption[] \| PromiseLike<readonly LookupOption[]>` | none | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once. See [LookupResolveRequest](#lookupresolverequest). |
 | `debounceMs` | `number` | the grid's `inputDebounceMs` | The wait after the last keystroke before a request starts. |
 | `minQueryLength` | `number` | `0` | The fewest typed characters that start a request. With `0`, an opened editor loads the default list. |
 | `maxResults` | `number` | `50` | The most options that the editor shows. The editor uses at most `200`. |
@@ -87,7 +87,7 @@ The editor treats the answer of `fetchOptions` as untrusted input:
 | Prop | Type | Description |
 | --- | --- | --- |
 | `labels` | `readonly string[]` | The distinct pasted texts that no remembered option matches, trimmed. |
-| `signal` | `AbortSignal` | If a newer paste replaces this one, the signal aborts. |
+| `signal` | `AbortSignal` | Deprecated: read `ctx.signal`, the second argument. Removed in 3.0. |
 
 ## LookupFetchRequest [#lookupfetchrequest]
 

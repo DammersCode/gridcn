@@ -43,9 +43,35 @@ describe("readOnly write paths", () => {
 describe("applyCellUpdates validation", () => {
   it("rejects a value that fails the column validate when the caller passes no results", () => {
     const { store, onValidationError } = makeStore();
-    store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: -1 }, { viewRowIndex: 1, columnId: "price", value: 7 }], "paste");
+    store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: -1 }, { viewRowIndex: 1, columnId: "price", value: 7 }], { source: "paste" });
     expect((store.getState().data[0] as Row).price).toBe(10);
     expect((store.getState().data[1] as Row).price).toBe(7);
     expect(onValidationError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("applyCellUpdates options object", () => {
+  it("takes source and rejected in one options object", () => {
+    const { store, onValidationError } = makeStore();
+    const rejected = [{ rowId: "a", columnId: "price", viewRowIndex: 0, value: -1, message: "no" }];
+    store.getState().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "price", value: 7 }], { source: "fill", rejected });
+    expect((store.getState().data[1] as Row).price).toBe(7);
+    expect(onValidationError).toHaveBeenCalledWith(expect.objectContaining({ source: "fill" }));
+  });
+
+  it("does not throw on a missing source", () => {
+    const { store } = makeStore({ readOnly: true });
+    expect(() => store.getState().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "price", value: 7 }], undefined as never)).not.toThrow();
+    expect((store.getState().data[1] as Row).price).toBe(20);
+  });
+
+  it("still takes the positional form and warns once that it is deprecated", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { store } = makeStore();
+    store.getState().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "price", value: 7 }], "paste");
+    store.getState().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "price", value: 8 }], "paste");
+    expect((store.getState().data[1] as Row).price).toBe(8);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("applyCellUpdates"))).toHaveLength(1);
+    warn.mockRestore();
   });
 });

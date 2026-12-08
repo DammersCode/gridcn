@@ -21,7 +21,8 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const NO_PIVOT: readonly string[] = [];
 
-type GroupActions = Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setPivot" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll" | "expandToDepth" | "reveal">;
+// setPivot takes both forms in one signature, so the lazy wrapper forwards it without picking an overload
+type GroupActions = Pick<DataGridActions, "setGroupBy" | "toggleGroupBy" | "setExpanded" | "toggleGroup" | "expandAll" | "collapseAll" | "expandToDepth" | "reveal"> & { setPivot(next: PivotSpec | undefined): void };
 
 type Deps = {
   set: StoreApi<DataGridStoreState>["setState"];
@@ -106,6 +107,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitPivot = (requested: PivotSpec | undefined): void => {
     const s = get();
+    if (process.env.NODE_ENV !== "production" && requested === undefined) warnGroupOnce(s.dataWrite, "pivot undefined", "setPivot(undefined) is deprecated: call setPivot({ columnIds: [] }) to turn the pivot off");
     const pivotColumnIds = normalizePivot(requested, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(pivotColumnIds, s.pivotColumnIds)) return;
     const emitted = { columnIds: pivotColumnIds };

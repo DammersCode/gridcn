@@ -670,7 +670,7 @@ const ACTION_PURPOSE = {
   setFilterState: "Replaces the filter tree.",
   setSearchText: "Sets the quick-search text. With `options`, it also sets the search options.",
   startEditing: "Opens an editor at a `CellRef`, with optional first text.",
-  commitCellEdit: "Validates and commits the open edit. A refused value keeps the editor open. A commit moves the active cell by `movement`.",
+  commitEditing: "Validates and commits the open edit. A refused value keeps the editor open and fires `onEditRejected`. A commit moves the active cell by `movement`.",
   commitCellValue: "Validates and writes a value at a `CellRef` without an edit session, as a checkbox does.",
   setCellErrors: "Merges server errors into the cell errors. It is not a data change.",
   flashCells: "Plays the fade pulse on the given cells. It is not a data change.",
@@ -824,7 +824,7 @@ function optionPurpose(row, name) {
 }
 
 const optionOwnerKey = (name) => name.toLowerCase().replace(/(props|options)$/, "").replace(/^use/, "").replace(/[^a-z]/g, "");
-const OPTION_TYPE_OWNER = { UseDataGridPaginationServerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
+const OPTION_TYPE_OWNER = { UseDataGridServerPagerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
 const RETURNED_PROPS = /(Provider|Root)Props$/;
 const optionTypeMatchesOwner = (type, ownerKey) => { const k = optionOwnerKey(OPTION_TYPE_OWNER[type] ?? type); return k === ownerKey || k.startsWith(ownerKey) || ownerKey.startsWith(k); };
 

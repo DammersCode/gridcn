@@ -77,7 +77,7 @@ describe("a grouped server source after a save", () => {
     await waitFor(() => expect(t.slots()).toHaveLength(2));
     await t.openGroup("A");
     const before = t.server.calls.length;
-    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], "edit"));
+    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], { source: "edit" }));
     expect(t.hook().gridProps.data[1]?.region).toBe("B");
     await waitFor(() => expect(t.slots().map((slot) => slot.childCount)).toEqual([5, 5]));
     expect(t.saved).toHaveLength(1);
@@ -94,7 +94,7 @@ describe("a grouped server source after a save", () => {
     await waitFor(() => expect(t.slots()).toHaveLength(2));
     await t.openGroup("A");
     const before = t.server.calls.length;
-    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "qty", value: 5 }], "edit"));
+    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "qty", value: 5 }], { source: "edit" }));
     await waitFor(() => expect(t.slots().map((slot) => slot.aggregates?.["qty"])).toEqual([10, 4]));
     const refetched = t.server.calls.slice(before);
     expect(refetched.length).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("a grouped server source after a save", () => {
     await t.openGroup("A");
     const before = t.server.calls.length;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "city", value: "elsewhere" }], "edit"));
+    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "city", value: "elsewhere" }], { source: "edit" }));
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(t.saved).toHaveLength(1);
     expect(t.server.calls.length).toBe(before);
@@ -119,7 +119,7 @@ describe("a grouped server source after a save", () => {
     const t = setup({ answer: (row) => ({ rejected: [{ rowId: row.id }] }) });
     await waitFor(() => expect(t.slots()).toHaveLength(2));
     await t.openGroup("A");
-    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], "edit"));
+    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], { source: "edit" }));
     await waitFor(() => expect(t.hook().gridProps.data[1]?.region).toBe("A"));
     expect(t.hook().gridProps.data[1]?.id).toBe("A0");
     await waitFor(() => expect(t.hook().loading).toBe(false));
@@ -148,7 +148,7 @@ describe("a grouped server source after a save", () => {
     await t.openGroup("A");
     const requests = t.server.calls.length;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], "edit"));
+    act(() => t.store().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "region", value: "B" }], { source: "edit" }));
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(t.saved).toHaveLength(1);
     expect(t.server.calls.length).toBe(requests);

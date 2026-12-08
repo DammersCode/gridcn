@@ -23,10 +23,10 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `clearSaveStatus` | Drops the `"failed"` mark of each row whose save the server refused. A row that is still `"saving"` keeps its mark. | [Save edits](/docs/save-server/save-edits) |
 | `clearSelection` | Clears the cell ranges, the column selection, and the checked rows. | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | `collapseAll` | Closes every group, or every parent of a tree. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
-| `commitCellEdit` | Validates and commits the open edit. A refused value keeps the editor open. A commit moves the active cell by `movement`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `commitCellValue` | Validates and writes a value at a `CellRef` without an edit session, as a checkbox does. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `commitCellValueAt` | Takes a `ViewCoord` in place of the `CellRef` of `commitCellValue`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `commitChange` | Applies a whole `DataChange` in one write and fires `onDataChange` once. | [Data change events](/docs/events-state/data-change-events) |
+| `commitEditing` | Validates and commits the open edit. A refused value keeps the editor open and fires `onEditRejected`. A commit moves the active cell by `movement`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `deleteRows` | Deletes the rows with the given ids, as one change. The grid skips an id that matches no row. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `deleteRowsAt` | Deletes the rows at the given view indexes, as one change. Returns a `RowActionResult`. | [Row operations](/docs/rows-pages-menus/row-operations) |
 | `deleteSelection` | Clears every editable cell of the selection to its empty value, as one change. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
@@ -76,7 +76,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setGroupBy` | Sets the group columns. Unknown, `groupable: false`, and repeated ids drop. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `setPage` | Shows a page of the view. Pages start at 1. Calls `onPageChange`. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
 | `setPageSize` | Shows `pageSize` rows per page and keeps the first row of the page on screen. `null` shows every row for an uncontrolled page size. | [Client pagination](/docs/rows-pages-menus/client-pagination) |
-| `setPivot` | Sets the pivot column, or turns the pivot off with `undefined`. | [Pivot](/docs/rows-pages-menus/pivot#control) |
+| `setPivot` | Sets the pivot column, or turns the pivot off with `{ columnIds: [] }`, the value `onPivotChange` reports. | [Pivot](/docs/rows-pages-menus/pivot#control) |
 | `setRowChecked` | Checks or unchecks one row by id. It sets the state and never toggles. | [State and view index](/docs/concepts/state-view-index) |
 | `setRowCheckedAt` | Checks or unchecks one row by view index. It sets the state and never toggles. | [State and view index](/docs/concepts/state-view-index) |
 | `setSearchText` | Sets the quick-search text. With `options`, it also sets the search options. | [Quick search](/docs/sort-filter-search/quick-search) |

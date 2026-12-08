@@ -45,7 +45,6 @@ import {
   useDataGridApi,
   useDataGridClipboard,
   useDataGridKeymap,
-  useDataGridLabels,
   useDataGridReadOnly,
   useDataGridSelection,
   useDataGridColumnWidth,
@@ -54,6 +53,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
+import { useContextMenuLabels } from "./context-menu-labels";
 import { useTreeRowMenuItems } from "./tree-menu-items";
 
 /** Ids of the built-in menu items. */
@@ -199,7 +199,7 @@ function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string)
 export function useDefaultGroupRowMenuItems(row: number): GridMenuItemSpec[] {
   const actions = useDataGridActions();
   const clipboard = useDataGridClipboard();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const meta = useDataGridGroupRow(row);
   const groupMode = useDataGridSelector((s) => s.groupMode);
   const specs: GridMenuItemSpec[] = [{ id: "copy", label: labels.contextMenu.copy, icon: <Copy className="size-4 text-muted-foreground" />, shortcut: "mod+c", onClick: () => void clipboard.copy() }];
@@ -230,7 +230,7 @@ export function useDefaultCellMenuItems(args: {
   const targets = useRowOperationTargets(row);
   const clipboard = useDataGridClipboard();
   const readOnly = useDataGridReadOnly();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const keymap = useDataGridKeymap();
   const commands = useDataGridCommands();
   const selectionPointer = useDataGridSelectionPointer();
@@ -325,7 +325,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const visibleColumns = useDataGridVisibleColumns();
   const savedWidth = useDataGridColumnWidth(columnId);
   const { enableColumnPinning, enableColumnResize, enableColumnReorder } = useDataGridColumnFeatureFlags();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const groupBy = useDataGridSelector((s) => s.groupBy);
   const pivotColumnId = useDataGridSelector((s) => s.pivotColumnIds[0]);
   // A server pivots only with aggregates, and its layer refuses a pivot column that cannot sort.

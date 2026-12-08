@@ -258,7 +258,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
       <span className="text-sm font-medium text-foreground">{labels.io.mapColumns}</span>
       <div className="min-w-0 overflow-hidden rounded-md border border-border">
         {/* fixed layout gives every column an identical track — keeps selects and preview cells aligned */}
-        <Table className="table-fixed" style={{ minWidth: `${preview.importHeaders.length * 9}rem` }}>
+        <Table className="table-fixed" aria-label={labels.io.preview} style={{ minWidth: `${preview.importHeaders.length * 9}rem` }}>
           <TableHeader>
             <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
               {preview.importHeaders.map((header, importColumnIndex) => (

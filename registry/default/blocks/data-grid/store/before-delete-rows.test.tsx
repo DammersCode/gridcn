@@ -12,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name
 
 const rows = (ids = ["a", "b", "c", "d", "e"]): Row[] => ids.map((id) => ({ id, name: id.toUpperCase() }));
 
-type Gate = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | void | Promise<boolean | void>;
+type Gate = (payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>;
 
 function mount(onBeforeDeleteRows: Gate | undefined, props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
@@ -90,7 +90,7 @@ describe("onBeforeDeleteRows", () => {
     act(() => [0, 1, 3].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
     act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRowsAt(viewIndexes(m.state().selection.rows.toArray())));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 2, signal: expect.any(AbortSignal) });
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 2, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(m.dataIds()).toEqual(["a", "b", "c", "e"]);
   });
 
@@ -263,7 +263,18 @@ describe("onBeforeDeleteRows", () => {
     act(() => [0, 1].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
     act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRows(["a"]));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) });
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  });
+
+  it("keeps the deprecated payload signal through a spread and hands a plain { signal } ctx", () => {
+    const seen: [unknown, object][] = [];
+    const m = mount((payload, ctx) => void seen.push([Reflect.get({ ...payload }, "signal"), ctx]));
+    act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
+    expect(seen).toHaveLength(1);
+    const [payloadSignal, ctx] = seen[0]!;
+    expect(Object.keys(ctx)).toEqual(["signal"]);
+    expect(Object.getPrototypeOf(ctx)).toBe(Object.prototype);
+    expect(payloadSignal).toBe(Reflect.get(ctx, "signal"));
   });
 
   it("reports each repeated throw, since each is a separate delete", () => {
@@ -284,10 +295,10 @@ describe("gateTimeoutMs and onGateAborted", () => {
     try {
       const onGateAborted = vi.fn();
       let signal: AbortSignal | undefined;
-      const gate = vi.fn<Gate>(((ctx: { signal: AbortSignal }) => {
+      const gate = vi.fn<Gate>((_payload, ctx) => {
         signal = ctx.signal;
         return new Promise<boolean>(() => {});
-      }) as unknown as Gate);
+      });
       const m = mount(gate, { gateTimeoutMs: 500, onGateAborted });
       act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
       expect(m.state().gatesPending.has("onBeforeDeleteRows")).toBe(true);

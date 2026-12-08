@@ -14,10 +14,16 @@ import { commitCellEditImpl, commitValueAt } from "./cell-commits";
 import { commitChangeCore } from "./commit-change";
 import { replaceRowIdsImpl } from "./row-id-swap";
 import type { CellPatch, DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
+import type { ApplyCellUpdatesOptions, CellErrorEntry } from "./action-types";
+
+type CellUpdates = { viewRowIndex: number; columnId: string; value: unknown }[];
+/** Both forms of `applyCellUpdates` in one signature, for the wrappers that forward it. */
+export type ApplyCellUpdatesAnyForm = (updates: CellUpdates, options: ApplyCellUpdatesOptions | DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]) => void;
 declare const process: { env: { NODE_ENV?: string | undefined } };
 export {
   createDataWriteContext,
   editEndOf,
+  editRejectedOf,
   emitAfterWrites,
   emitFromListener,
   resolveRefOrWarn,
@@ -32,7 +38,6 @@ export type DataWriteActions = Pick<
   | "commitCellValue"
   | "commitCellValueAt"
   | "deleteSelection"
-  | "applyCellUpdates"
   | "updateCells"
   | "updateRows"
   | "editRows"
@@ -53,6 +58,7 @@ export type DataWriteActions = Pick<
   | "replaceRowId"
   | "replaceRowIds"
 > & Pick<DataGridInternalActions, "_commitCellEdit" | "_closeCellEdit" | "_commitChange" | "_skipRowAction"> & {
+  applyCellUpdates: ApplyCellUpdatesAnyForm;
   /** Clears every `rowIds` x `columnIds` cell still in view, as one `delete` batch (the cut-capture seam). */
   _deleteCellsById(rowIds: readonly string[], columnIds: readonly string[]): void;
   /** Commits an `activate` result like `commitCellValueAt`, and reports a validator rejection through `onValidationError`: `true` committed, `false` refused, `null` did nothing; a promise of it while an async schema answers. */
@@ -86,6 +92,12 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   const warnDeprecated = (name: string, replacement: string) => {
     if (process.env.NODE_ENV !== "production") env.warnGateOnce(`deprecated ${name}`, `${name} is deprecated: call ${replacement}`);
   };
+  const applyCellUpdates: ApplyCellUpdatesAnyForm = (updates, options, rejected, warnings, appended) => {
+    if (typeof options === "object") return applyCellUpdatesImpl(env, updates, options);
+    // a missing source falls through to the source checks, as before the options form
+    if (typeof options === "string") warnDeprecated("applyCellUpdates(updates, source, rejected, warnings, appended)", "applyCellUpdates(updates, { source, rejected, warnings, appended })");
+    applyCellUpdatesImpl(env, updates, { source: options, rejected, warnings, appended });
+  };
   return {
     _commitCellEdit: (value, movement, verdict) => commitCellEditImpl(env, value, movement, { verdict }),
     _closeCellEdit: (movement) => commitCellEditImpl(env, undefined, movement, { untouched: true }),
@@ -102,7 +114,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
       skippedBy(env, action, reason);
     },
     _deleteCellsById: (rowIds, columnIds) => deleteCellsById(env, rowIds, columnIds),
-    applyCellUpdates: (updates, source, rejected, warnings, appended) => applyCellUpdatesImpl(env, updates, source, { rejected, warnings, appended }),
+    applyCellUpdates,
     updateCells: (patches, options) => updateCellsCore(env, patches, options),
     updateRows(updates, options) {
       if (updates.length === 0) return { applied: 0, skipped: [], pending: false };

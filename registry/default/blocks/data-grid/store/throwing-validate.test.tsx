@@ -45,7 +45,7 @@ describe("a function-form validate that throws", () => {
     const grid = renderGrid();
     act(() => grid.actions.startEditingAt({ row: 0, col: 0 }));
 
-    act(() => grid.actions.commitCellEdit("boom"));
+    act(() => grid.actions.commitEditing("boom"));
 
     expect(grid.onDataChange).not.toHaveBeenCalled();
     expect(grid.state().editing).not.toBeNull();
@@ -56,7 +56,7 @@ describe("a function-form validate that throws", () => {
     const grid = renderGrid();
     act(() => grid.actions.startEditingAt({ row: 0, col: 1 }));
 
-    act(() => grid.actions.commitCellEdit("boom"));
+    act(() => grid.actions.commitEditing("boom"));
 
     expect(grid.onDataChange).not.toHaveBeenCalled();
     expect(grid.state().editing).not.toBeNull();

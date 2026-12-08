@@ -218,7 +218,7 @@ describe("setCellErrors/clearCellErrors are NOT data changes", () => {
 });
 
 describe("auto-clear on successful commit", () => {
-  it("commitCellEdit clears the edited cell's error", () => {
+  it("commitEditing clears the edited cell's error", () => {
     const onDataChange = vi.fn();
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper(onDataChange) });
 
@@ -229,13 +229,13 @@ describe("auto-clear on successful commit", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
-      result.current.actions.commitCellEdit("Charlotte");
+      result.current.actions.commitEditing("Charlotte");
     });
 
     expect(result.current.cellErrors.has("1:name")).toBe(false);
   });
 
-  it("commitCellEdit leaves OTHER cells' errors untouched", () => {
+  it("commitEditing leaves OTHER cells' errors untouched", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
     act(() => {
       result.current.actions.setCellErrors([
@@ -246,7 +246,7 @@ describe("auto-clear on successful commit", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
-      result.current.actions.commitCellEdit("Charlotte");
+      result.current.actions.commitEditing("Charlotte");
     });
 
     expect(result.current.cellErrors.has("1:name")).toBe(false);
@@ -261,7 +261,7 @@ describe("auto-clear on successful commit", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
-      result.current.actions.commitCellEdit("Charlie"); // same as the existing value
+      result.current.actions.commitEditing("Charlie"); // same as the existing value
     });
 
     expect(result.current.cellErrors.get("1:name")).toBe("Name taken");
@@ -282,7 +282,7 @@ describe("auto-clear on successful commit", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ col: 1, row: 0 });
-      result.current.actions.commitCellEdit(-5);
+      result.current.actions.commitEditing(-5);
     });
 
     expect(result.current.cellErrors.get("1:age")).toBe("Server said no");
@@ -328,7 +328,7 @@ describe("auto-clear on successful commit", () => {
     });
 
     act(() => {
-      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], "paste");
+      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], { source: "paste" });
     });
 
     expect(result.current.cellErrors.has("2:name")).toBe(false);
@@ -341,7 +341,7 @@ describe("auto-clear on successful commit", () => {
     });
 
     act(() => {
-      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], "paste");
+      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], { source: "paste" });
     });
 
     expect(result.current.cellErrors.get("3:name")).toBe("stale");

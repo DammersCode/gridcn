@@ -97,7 +97,7 @@ describe("store action cost does not grow with the row count", () => {
     const edit = (store: Store, step: number) => {
       const { actions } = store.getState();
       actions.startEditingAt({ row: (step * 13) % 500, col: 0 });
-      actions.commitCellEdit(`e${step}`);
+      actions.commitEditing(`e${step}`);
     };
     const before = large.getState().data;
     let sink = 0;

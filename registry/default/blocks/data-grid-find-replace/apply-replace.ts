@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { type GateRun, type GateTracker, dataIndexOf, fullViewOf, pageStartOf, reportCallbackError, sourceRefusal, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplacePlan } from "./plan-replace";
 import type { PanelOptions, PanelStore } from "./find-replace-panel";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -180,7 +181,10 @@ function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace 
   });
   gates.hold(hookRun);
   void Promise.resolve()
-    .then(() => processReplace({ plan, signal: hookRun.signal }))
+    .then(() => {
+      const gate = { signal: hookRun.signal };
+      return processReplace(withPayloadSignal({ plan }, gate), gate);
+    })
     .then(
       (result) => {
         gates.settle(hookRun);

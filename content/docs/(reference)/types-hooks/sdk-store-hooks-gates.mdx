@@ -64,6 +64,7 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `isThenable` | True when a gate answered with a promise and not a plain value. |
 | `sourceRefusal` | `(state, source)`. Returns why the grid refuses a write with this source in this state: `"readOnly"`, `"server-held"`, or `null`. |
 | `WriteRefusalReason` | What `sourceRefusal` returns when it refuses: `"readOnly"` or `"server-held"`. |
+| `withPayloadSignal` | `(payload, ctx)`. Copies the payload and sets the old `payload.signal` to `ctx.signal`, as a plain property that a spread keeps. |
 | `GateWatch` | `(now, prev) => boolean`. True when a store change makes the result of a run stale. |
 | `ErrorSink` | What `emitGridError` reads: a store, or any object whose state can hold an `onError` handler. |
 | `emitAddonError` | `(onError, store, event, fallback?)`. Sends an add-on failure to the add-on's own `onError`, else to the grid's. |

@@ -20,6 +20,18 @@ export type CellErrorTarget = {
 /** One entry for {@link DataGridActions.setCellErrors}: the target cell plus its rejection message. */
 export type CellErrorEntry = CellErrorTarget & { message: string };
 
+/** Options of {@link DataGridActions.applyCellUpdates}. */
+export type ApplyCellUpdatesOptions<TData = unknown> = {
+  /** The `source` of the one `DataChange` the write emits. */
+  source: DataChange<TData>["source"];
+  /** Cells your own check refused; `onValidationError` reports them with the same `source` after the write settles. */
+  rejected?: readonly GridBulkValidationError[] | undefined;
+  /** Cells of `validationMode: "warn"` columns whose value failed validation but is in `updates`; they merge into `cellErrors` in the same store write. */
+  warnings?: readonly CellErrorEntry[] | undefined;
+  /** New rows that land after the last row in the same change; `updates` can address them by the view index they will have. */
+  appended?: readonly TData[] | undefined;
+};
+
 /** Options for {@link DataGridActions.deleteRows}. */
 export type DeleteRowsOptions = {
   /** `"row-operation"` (default) runs the delete gate and reaches `onSave`. `"stream"` is a push from the server. */
@@ -177,8 +189,10 @@ export type DataGridActions<TData = unknown> = {
   setGroupBy(next: readonly string[]): void;
   /** Adds the column as the innermost group level, or removes it. */
   toggleGroupBy(columnId: string): void;
-  /** Sets the pivot column, or turns the pivot off with `undefined`. */
-  setPivot(next: PivotSpec | undefined): void;
+  /** Sets the pivot column, or turns the pivot off with `{ columnIds: [] }`, the value `onPivotChange` reports. */
+  setPivot(next: PivotSpec): void;
+  /** @deprecated Turn the pivot off with `setPivot({ columnIds: [] })`. Warns once in development. */
+  setPivot(next: undefined): void;
   /** Sets the open groups, or the open parents of a tree. */
   setExpanded(next: ExpandedState): void;
   /** Opens a closed group and closes an open one; for a tree, takes the row id of a parent. */
@@ -213,9 +227,11 @@ export type DataGridActions<TData = unknown> = {
   /** Discards the in-progress edit without emitting a change. */
   cancelEditing(): void;
   /**
-   * Validates and commits the in-progress edit; rejects (keeps editing, sets editingError) or emits
+   * Validates and commits the in-progress edit; rejects (keeps editing, sets editingError, fires `onEditRejected`) or emits
    * one DataChange and moves activeCell by `movement`. No-op in a read-only grid.
    */
+  commitEditing(value: unknown, movement?: { dx: number; dy: number }): void;
+  /** @deprecated Use `commitEditing`; the same arguments. Warns once in development. */
   commitCellEdit(value: unknown, movement?: { dx: number; dy: number }): void;
   /** Direct-write path for types with no edit mode (checkbox): validates and commits `value` at the cell named by the stable {@link CellRef} without requiring `startEditing` first, and never moves the active cell. No-op in a read-only grid. */
   commitCellValue(ref: CellRef, value: unknown): void;
@@ -242,16 +258,16 @@ export type DataGridActions<TData = unknown> = {
   /** Clears every non-readOnly cell in the current selection to its type's clearValue(), as one batch DataChange. A selection over `maxWriteCells` cells changes nothing. */
   deleteSelection(): void;
   /**
-   * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRow`) as
+   * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRowIndex`) as
    * a single `source`-tagged DataChange batch. Dedupes multiple updates to the same row/column
    * (last write wins), skips readOnly cells and no-op writes, preserves identity of untouched rows,
    * suppresses an empty batch entirely, and moves the selection to cover the touched view rect.
-   * With `rejected` present, fires `onValidationError` (same `source`) after the write settles.
-   * `warnings` (cells of `validationMode: "warn"` columns whose value failed validation but is in `updates`) merge into `cellErrors` in the same store write.
-   * `appended` holds new rows that land after the last row in the same change; `updates` can address them by the view index they will have.
-   * It needs a view that is the data in order, and with it the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
+   * See {@link ApplyCellUpdatesOptions} for `rejected`, `warnings`, and `appended`. `appended` needs a view that is the data
+   * in order. With any of the three the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
    */
-  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<TData>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly ReadonlyRow<TData>[]): void;
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions<TData>): void;
+  /** @deprecated Pass one options object: `applyCellUpdates(updates, { source, rejected, warnings, appended })`. Warns once in development. */
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<TData>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly TData[]): void;
   /**
    * The streaming write path: applies row-id-based {@link CellPatch}es in ONE `set()` and skips the
    * `computeViewIndex`/`computeSearchMatches` rebuild that a `data` prop replacement forces. This is

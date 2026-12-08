@@ -100,7 +100,7 @@ Each of these warns once in development, with the prefix `[data-grid] `. Each te
 | `defaultPivot` | `PivotSpec` or a function | Off |
 | `onPivotChange` | `(next: PivotSpec) => void` | None |
 
-`onPivotChange` fires after `setPivot` changes the pivot. When the pivot turns off, it fires with `{ columnIds: [] }`. The action `setPivot` from `useDataGridActions` sets the pivot column. `setPivot(undefined)` turns it off. A `defaultPivot` function runs once on the client after mount.
+`onPivotChange` fires after `setPivot` changes the pivot. When the pivot turns off, it fires with `{ columnIds: [] }`. The action `setPivot` from `useDataGridActions` sets the pivot column. `setPivot({ columnIds: [] })` turns it off. The older `setPivot(undefined)` still works and warns once in development. A `defaultPivot` function runs once on the client after mount.
 
 ## Menu and sort list [#menu]
 

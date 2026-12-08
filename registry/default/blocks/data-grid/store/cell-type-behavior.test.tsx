@@ -76,7 +76,7 @@ describe("cell type `validate` as the fallback for commit validation", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
 
     expect(result.current.store.getState().editing).not.toBeNull();
@@ -90,8 +90,8 @@ describe("cell type `validate` as the fallback for commit validation", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit(99);
-      result.current.actions.commitCellEdit(4);
+      result.current.actions.commitEditing(99);
+      result.current.actions.commitEditing(4);
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);

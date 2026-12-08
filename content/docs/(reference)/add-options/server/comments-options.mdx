@@ -31,7 +31,7 @@ Records from `comments` and `defaultComments` pass through the same checks as re
 
 `canEdit` and `canDelete` default to the author of the comment, or to anyone when the comment has no author. `canCreate` and `canResolve` default to anyone.
 
-`canCreate` receives `{ rowId, columnId, user, signal }`. The other gates receive `{ comment, action, user, signal }`, so one `canResolve` tells `"resolve"` from `"reopen"`. `user` is absent without `currentUser`. The popover shows an action when `readOnly` and `currentUser` allow it and the default gate passes. With a custom gate, it shows the action whenever they allow it, and the gate runs when the user acts. A refusal shows an inline message. A gate that throws or rejects refuses with the reason `"error"`, and the error goes to `reportError`.
+`canCreate` receives `({ rowId, columnId, user }, { signal })`. The other gates receive `({ comment, action, user }, { signal })`, so one `canResolve` tells `"resolve"` from `"reopen"`. `user` is absent without `currentUser`. The popover shows an action when `readOnly` and `currentUser` allow it and the default gate passes. With a custom gate, it shows the action whenever they allow it, and the gate runs when the user acts. A refusal shows an inline message. A gate that throws or rejects refuses with the reason `"error"`, and the error goes to `reportError`.
 
 `enableResolve: false` refuses resolve and reopen with the reason `"forbidden"`. The popover then ignores `resolved`. A remote change of `resolved` still reaches the data.
 

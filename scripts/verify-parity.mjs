@@ -16,8 +16,8 @@ const OPTION_SOURCES = [
   { file: `${BLOCKS}/data-grid/store/key-props.ts`, type: "DataGridKeyProps" },
   { file: `${BLOCKS}/data-grid-server/use-data-grid-server-rows.ts`, type: "UseDataGridServerRowsOptions" },
   { file: `${BLOCKS}/data-grid-server/scroll-blocks.ts`, type: "UseDataGridServerRowsScrollOptions" },
-  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationClientOptions" },
-  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationServerOptions" },
+  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationOptions" },
+  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-server-pager.ts`, type: "UseDataGridServerPagerOptions" },
 ];
 /** Evidence under this prefix counts for a mode only when the test file runs that mode. */
 const PARITY_TESTS = "tests/parity/";

@@ -23,13 +23,10 @@ Every gate receives an `AbortSignal` as its last argument. The signal aborts in 
 Pass the signal to `fetch`, and the request stops when the signal aborts. Pass the function as the `processPaste` prop:
 
 ```tsx
-async function processPaste({
-  cells,
-  signal,
-}: {
-  cells: string[][];
-  signal: AbortSignal;
-}) {
+async function processPaste(
+  { cells }: { cells: string[][] },
+  { signal }: { signal: AbortSignal },
+) {
   const response = await fetch("/api/normalize", {
     method: "POST",
     body: JSON.stringify(cells),
@@ -43,19 +40,21 @@ The grid drops an aborted gate result. A rejection after an abort adds no warnin
 
 | Gate | Signal position |
 |---|---|
-| `processPaste` | `({ cells, target, columnIds, rowIds, signal })` |
+| `processPaste` | `({ cells, target, columnIds, rowIds }, { signal })` |
 | `processCellFromClipboard` | `(text, { row, column, fromText, signal })` |
 | `validateRow` | `(row, rowId, { signal })` |
 | `onBeforeEditStart` | `(cell, { signal })` |
-| `createRow` | `(index, { signal })` |
+| `createRow` | `(index, { signal, anchorRowId, position, parentId, source })` |
 | `duplicateRow` | `(row, index, { signal })` |
-| `onBeforeDeleteRows` | `({ rowIds, hiddenCount, signal })` |
-| `processReplace` | `({ plan, signal })` |
+| `onBeforeDeleteRows` | `({ rowIds, hiddenCount }, { signal })` |
+| `processReplace` | `({ plan }, { signal })` |
 | `mapColumn` | `(header, index, { signal })` |
-| `processFill` | `({ source, target, cells, signal })` |
+| `processFill` | `({ source, target, cells }, { signal })` |
 | `resolveTexts` | `(texts, options, { signal })` |
 
-`gateTimeoutMs` covers every gate in the table. It also covers an async schema in `validate` that holds a paste, a fill, a clear, `commitCellValue`, `commitCellEdit`, or a checkbox toggle. That schema receives no signal, so the grid drops its late answer. A gate that ignores the extra argument keeps working.
+The add-on gates `processImportRows`, `canCreate`, `canEdit`, `canDelete`, `canResolve`, `resolveLabels`, and `onCreateChoice` take `(payload, { signal })` too.
+
+`gateTimeoutMs` covers every gate in the table. It also covers an async schema in `validate` that holds a paste, a fill, a clear, `commitCellValue`, `commitEditing`, or a checkbox toggle. That schema receives no signal, so the grid drops its late answer. A gate that ignores the extra argument keeps working.
 
 ## Stop waiting for a slow gate [#gate-timeout]
 

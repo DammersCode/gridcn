@@ -11,6 +11,7 @@ import { serializeCells } from "./serialize-cells";
 import { clipboardTextTooLarge, parseClipboard } from "./parse-clipboard";
 import { nextAnnouncement } from "../store/announcements";
 import { useDataGridActions, useDataGridInternalActions, useDataGridRawStore, type DataGridActions, type DataGridStoreState } from "../store";
+import type { ApplyCellUpdatesOptions } from "../store/action-types";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce, warnDevOnce } from "../is-dev";
@@ -18,7 +19,7 @@ import { isThenable } from "../store/async-gate";
 import { allSync } from "../lib/typed";
 import { emitGridError } from "../store/grid-error";
 import { reportCallbackError } from "../store/write-ack";
-import { GateRun } from "../store/gate-signal";
+import { GateRun, withPayloadSignal } from "../store/gate-signal";
 import { gateTrackerOf } from "../store/internal-actions";
 import { holdValidateGate, settleValidateGate } from "../store/validate-gate";
 import { sourceRefusal } from "../store/write-refusal";
@@ -120,7 +121,8 @@ function applyParsedPaste(
   const run = new GateRun("processPaste", pasteRefused);
   let gated: ReturnType<NonNullable<DataGridStoreState["processPaste"]>>;
   try {
-    gated = s.processPaste ? s.processPaste({ cells: tiled, target, signal: run.signal, ...pasteTargetIds(s, target, tiled) }) : tiled;
+    const gate = { signal: run.signal };
+    gated = s.processPaste ? s.processPaste(withPayloadSignal({ cells: tiled, target, ...pasteTargetIds(s, target, tiled) }, gate), gate) : tiled;
   } catch (error) {
     run.cancel();
     reportCallbackError("processPaste threw, so the paste is cancelled:", error);
@@ -377,9 +379,8 @@ function applyResolution(
   grow?: PasteGrowth,
 ): boolean {
   const resolution = resolveBulkWrites(afterAwait ? reresolveBulkWrites(s, candidates) : candidates, s);
-  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: Parameters<DataGridActions["applyCellUpdates"]>[2], warnings: Parameters<DataGridActions["applyCellUpdates"]>[3]) => {
-    if (grow && updates.length > 0) actions.applyCellUpdates(updates, "paste", rejected, warnings, grow.rows);
-    else actions.applyCellUpdates(updates, "paste", rejected, warnings);
+  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: ApplyCellUpdatesOptions["rejected"], warnings: ApplyCellUpdatesOptions["warnings"]) => {
+    actions.applyCellUpdates(updates, { source: "paste", rejected, warnings, appended: grow && updates.length > 0 ? grow.rows : undefined });
   };
   if (!(resolution instanceof Promise)) {
     // rejected cells are reported by the write itself (same source, after the write's emit)

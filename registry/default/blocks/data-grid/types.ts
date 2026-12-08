@@ -273,14 +273,13 @@ export type CellMouseCtx<TData> = CellCtx<TData> & { event: MouseEvent };
 export type CellMouseHandler<TData> = (ctx: CellMouseCtx<TData>) => void;
 
 /**
- * Fired by `onEditEnd` when an edit session ends or a commit attempt is refused: `commit` after the
- * session closes (data written or no-op), `cancel` when the draft is discarded (Escape, the cell
- * leaving the view, or a new `startEditing` replacing the session), `rejected` when a commit
- * attempt failed validation and the session STAYS OPEN (fired per attempt, alongside the
- * `editingRejectionCount` bump). Each session ends with exactly one `commit` or `cancel`. The
- * committed value is not included — `onDataChange` carries it.
+ * Fired by `onEditEnd` when an edit session ends: `commit` after the session closes (data written
+ * or no-op), `cancel` when the draft is discarded (Escape, the cell leaving the view, or a new
+ * `startEditing` replacing the session). Each session ends with exactly one `commit` or `cancel`.
+ * A refused commit keeps the session open and fires `onEditRejected` instead. The committed value
+ * is not included — `onDataChange` carries it.
  */
-export type GridEditEndEvent = ViewCellRef & { result: "commit" | "cancel" | "rejected" };
+export type GridEditEndEvent = ViewCellRef & { result: "commit" | "cancel" };
 
 /** One cell a bulk write (paste, fill, `updateCells`) refused after validation: the target (stable id plus view position, `-1` outside the view) plus the value that failed and the validator's message. */
 export type GridBulkValidationError = { rowId: string; columnId: string; viewRowIndex: number; value: unknown; message: string };
@@ -355,16 +354,16 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
   /** The quick-search text for a stored value; the default is `toText`. select declares the choice label. */
   toSearchText?: BivariantMethod<(value: TValue, options?: TOptions) => string> | undefined;
   /**
-   * Validation for every column of this type; same shape as {@link ColumnDef.validate}. Every
-   * validation path (commit, paste, fill, updateCells, import) runs the function form first, then
-   * the column's own `validate` (beside a column Standard Schema, it receives no row). A Standard
-   * Schema type `validate` applies only to a column without its own.
+   * Validation for every column of this type; the shape of {@link ColumnDef.validate}, and `ctx` adds the
+   * column's `options` and the grid `labels`. Every validation path (commit, paste, fill, updateCells, import)
+   * runs the function form first, then the column's own `validate` (beside a column Standard Schema, it
+   * receives no row and a `ctx` with only this cell). A Standard Schema type `validate` applies only to a column without its own.
    */
-  validate?: ((value: TValue, row: ReadonlyRow<TData>, options?: TOptions, labels?: DataGridLabels) => string | null) | StandardSchemaV1<TValue> | undefined;
+  validate?: ((value: TValue, row: ReadonlyRow<TData>, ctx: CellValidateContext<TData, TValue> & { options: TOptions | undefined; labels: DataGridLabels }) => string | null) | StandardSchemaV1<TValue> | undefined;
   /**
    * The edit gestures ACTIVATE this cell in place instead of opening an editor: Enter/F2, a
    * stationary click, and double-click commit `activate(value, options)` through `commitCellValue`
-   * (no edit session: `onBeforeEditStart` asks first, and `onEditEnd` reports `commit` or `rejected`). checkbox declares
+   * (no edit session: `onBeforeEditStart` asks first, `onEditEnd` reports `commit`, and `onEditRejected` a refusal). checkbox declares
    * `(value) => !value`. Absent, the gestures open the editor.
    */
   activate?: ((value: TValue, options?: TOptions) => TValue) | undefined;

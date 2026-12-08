@@ -74,7 +74,7 @@ A locked cell rejects typed edits, paste, fill, and clear. Cells in pinned rows 
 
 `onBeforeEditStart` runs before an editor opens on an editable cell, and before a checkbox toggle. Return `false` to refuse the edit or the toggle. A returned promise holds the editor until it settles, and a promise that rejects cancels the edit. While the promise is pending, a newer edit start aborts it and runs instead. `gateTimeoutMs` ends a wait that takes too long: see [Cancel async gates](/docs/editing-cells/cancel-async-gates).
 
-A checkbox toggle opens no editor. After the toggle, `onEditEnd` reports `commit` or `rejected`, and never `cancel`. Read the new value from `onDataChange` with `source: "edit"`. Use `readOnly` to lock a checkbox.
+A checkbox toggle opens no editor. After the toggle, `onEditEnd` reports `commit`, `onEditRejected` reports a refused toggle, and nothing reports `cancel`. Read the new value from `onDataChange` with `source: "edit"`. Use `readOnly` to lock a checkbox.
 
 `ctx.signal` aborts when the active cell moves, the edit is cancelled with Escape, `gateTimeoutMs` runs out, the grid turns `readOnly`, or the grid unmounts. This sample refuses the edit of a fixed set of rows:
 
@@ -125,7 +125,7 @@ export function LockedTasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused commit, it reports `rejected`, and the editor stays open. See [Edit and validation events](/docs/events-state/edit-validation-events).
+When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused commit, `onEditRejected` fires, and the editor stays open. See [Edit and validation events](/docs/events-state/edit-validation-events).
 
 ## Server mode [#server-mode]
 
@@ -150,6 +150,7 @@ An edit reaches `onDataChange` and `onSave` with `source: "edit"`. `readOnly` an
 | `readOnly` | `boolean` | `false` |
 | `onBeforeEditStart` | `(cell, ctx: { signal: AbortSignal }) => boolean \| void \| Promise<boolean \| void>` | none |
 | `onEditEnd` | `(event) => void` | none |
+| `onEditRejected` | `(cell) => void` | none |
 | `keymap` | `Keymap` | none |
 
 [Column definition](/docs/components-props/column-def) and [DataGrid props](/docs/components-props/data-grid-props) list every prop.

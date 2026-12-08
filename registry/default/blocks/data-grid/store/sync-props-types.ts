@@ -124,10 +124,10 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Runs on the parsed paste grid before it's applied; returning `false` (or a promise of `false`)
    * vetoes the paste entirely. `columnIds` and `rowIds` name the columns and the view rows the block covers from `target`, in order; both stop where the grid ends, `rowIds` also at a row that is not loaded, and a group row shows its group id. A second paste aborts a pending one with the reason `"superseded"`. A throw or a rejection cancels the
-   * paste. The cell cap applies to the settled grid. `signal` aborts when the grid goes read-only,
+   * paste. The cell cap applies to the settled grid. `ctx.signal` aborts when the grid goes read-only,
    * an edit starts, `gateTimeoutMs` runs out, or the grid unmounts; an aborted result is dropped.
    */
-  processPaste?: ((ctx: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; signal: AbortSignal }) => string[][] | false | Promise<string[][] | false>) | undefined;
+  processPaste?: ((payload: { cells: string[][]; target: ViewCoord; columnIds: readonly string[]; rowIds: readonly string[]; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
   /**
    * Prefixes formula-like copied cells (leading `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF; plain numbers
    * exempt) with `'` in the clipboard text and HTML, for Ctrl+C/Ctrl+X and the context menu's
@@ -212,11 +212,11 @@ export type DataGridSyncProps<TData = unknown> = {
    * Runs before every row delete the grid starts: the Delete rows shortcut, the context-menu
    * item, and `actions.deleteRows` / `deleteRowsAt` (except `deleteRows` with `source: "stream"`). `rowIds` are the rows that go; `hiddenCount`
    * counts the hidden checked rows that stay. Return `false` (or a promise of `false`) to cancel; any other answer, `undefined` too, deletes, as for `onBeforeEditStart`.
-   * A newer delete aborts a pending one (`"superseded"`) and runs instead. A throw or a rejection cancels. `signal` aborts when
+   * A newer delete aborts a pending one (`"superseded"`) and runs instead. A throw or a rejection cancels. `ctx.signal` aborts when
    * the grid goes read-only, the rows or the checked rows change, or the grid unmounts; an aborted
    * result is dropped.
    */
-  onBeforeDeleteRows?: ((ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean | void | Promise<boolean | void>) | undefined;
+  onBeforeDeleteRows?: ((payload: { rowIds: readonly string[]; hiddenCount: number; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
   /**
    * Supplies the values of the header filter popover and the `isAnyOf` input from a backend, one list
    * per search. Columns with `options.choices` keep their declared list. Without it, both lists come
@@ -252,7 +252,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * and a throw or a rejection cancels it (`"gate-threw"`). `signal` aborts when the grid goes read-only, the row the insert
    * was anchored to is gone, or the grid unmounts; an aborted result is dropped.
    */
-  createRow?: ((index: number, ctx: { signal: AbortSignal; anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => TData | Promise<TData>) | undefined;
+  createRow?: ((index: number, ctx: GateContext & { anchorRowId: string | null; position: "above" | "below"; parentId: string | null; source: "insert" | "paste" }) => TData | Promise<TData>) | undefined;
   /**
    * Builds a duplicated row's identity for `duplicateRows`: given the
    * source row and its new data index, returns the row to insert (with a distinct id, e.g. a fresh
@@ -444,12 +444,12 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onBeforeEditStart?: ((cell: ViewCellRef, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
    /**
-    * Fired when an edit session ends or a commit attempt is refused — `commit` after the session
-    * closes, `cancel` when the draft is discarded (including a remap that drops the edited cell),
-    * `rejected` when validation refused a commit and the session stays open (fires per attempt).
-    * See {@link GridEditEndEvent}.
+    * Fired when an edit session ends — `commit` after the session closes, `cancel` when the draft is
+    * discarded (including a remap that drops the edited cell). See {@link GridEditEndEvent}.
     */
    onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;
+   /** Fired per refused commit attempt (validation, a schema, or an activation cell): the session stays open, so `onEditEnd` does not fire. */
+   onEditRejected?: ((cell: ViewCellRef) => void) | undefined;
    /**
     * Fires after a paste, a fill, a Delete or Cut clear, an `updateCells` call, a find and replace, or an
     * `editRows` save or checkbox toggle settles, only when at least one cell was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.

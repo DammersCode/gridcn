@@ -62,9 +62,9 @@ function MyGrid() {
 
 ## Change the whole paste
 
-`processPaste({ cells, target, columnIds, rowIds, signal })` receives the text grid after the parse and the [tiling](/docs/clipboard-undo/clipboard#paste). So a 2 by 2 block that you paste into a 4 by 4 range arrives as 4 by 4. `target` is the top-left cell of the paste, in view coordinates. `columnIds` and `rowIds` name the columns and rows that the block covers, in order, and stop where the grid ends. `rowIds` ends at the first row that is not loaded, and a group row shows its group id. Return the grid to write, or `false` to veto the whole paste.
+`processPaste({ cells, target, columnIds, rowIds }, { signal })` receives the text grid after the parse and the [tiling](/docs/clipboard-undo/clipboard#paste). So a 2 by 2 block that you paste into a 4 by 4 range arrives as 4 by 4. `target` is the top-left cell of the paste, in view coordinates. `columnIds` and `rowIds` name the columns and rows that the block covers, in order, and stop where the grid ends. `rowIds` ends at the first row that is not loaded, and a group row shows its group id. Return the grid to write, or `false` to veto the whole paste.
 
-`signal` is an `AbortSignal`. It aborts when the grid turns `readOnly`, an edit starts, `gateTimeoutMs` runs out, or the grid unmounts. See [Async gates](/docs/editing-cells/cancel-async-gates#cancel-a-request-with-the-signal).
+The `signal` of the second argument is an `AbortSignal`. It aborts when the grid turns `readOnly`, an edit starts, `gateTimeoutMs` runs out, or the grid unmounts. See [Async gates](/docs/editing-cells/cancel-async-gates#cancel-a-request-with-the-signal).
 
 `processPaste` and `processCellFromClipboard` also accept a promise. `ctx.signal` is the same signal. This function sends the pasted block to your server:
 
@@ -78,13 +78,10 @@ const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
 
-async function processPaste({
-  cells,
-  signal,
-}: {
-  cells: string[][];
-  signal: AbortSignal;
-}) {
+async function processPaste(
+  { cells }: { cells: string[][] },
+  { signal }: { signal: AbortSignal },
+) {
   const response = await fetch("/api/normalize-paste", {
     method: "POST",
     body: JSON.stringify(cells),

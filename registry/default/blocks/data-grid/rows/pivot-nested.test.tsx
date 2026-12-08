@@ -184,7 +184,7 @@ describe("the store on nested pivot rows", () => {
       state().actions.commitCellValueAt({ col: 0, row }, "XX");
       state().actions.setRowCheckedAt(viewIndex(row), true);
     }
-    state().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: generated, value: 9 }], "paste");
+    state().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: generated, value: 9 }], { source: "paste" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(state().selection.rows.length).toBe(0);
   });

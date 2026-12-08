@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Upload } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DataGridImportDialog, useImportBlock, type DataGridImportDialogProps, type ImportDefaults } from "./import-dialog";
@@ -20,7 +21,8 @@ export type DataGridImportButtonProps<TData> = Omit<DataGridImportDialogProps<TD
  */
 export function DataGridImportButton<TData>(props: DataGridImportButtonProps<TData>): ReactNode {
   const { className, ...dialogProps } = props;
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "io", dialogProps.labels), [gridLabels, dialogProps.labels]);
   const [open, setOpen] = useState(false);
   const importBlock = useImportBlock(dialogProps.onImport, true);
 

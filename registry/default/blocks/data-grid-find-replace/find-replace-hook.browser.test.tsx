@@ -74,7 +74,7 @@ describe("processReplace", () => {
     await replaceAll();
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 replaced");
     expect(processReplace.mock.calls[0]![0].plan.patches).toHaveLength(2);
-    expect(processReplace.mock.calls[0]![0]).toHaveProperty("signal");
+    expect((processReplace.mock.calls[0] as unknown[])[1]).toHaveProperty("signal");
     const written = onDataChange.mock.calls.at(-1)![0] as Row[];
     expect(written.map((row) => row.name)).toEqual(["pin one", "needle two", "plain"]);
   });
@@ -199,7 +199,7 @@ describe("processReplace", () => {
     await render(<Harness processReplace={processReplace} onDataChange={onDataChange} />);
     await replaceAll();
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalled());
-    const signal = (processReplace.mock.calls as unknown as [{ signal: AbortSignal }][])[0]![0].signal;
+    const signal = (processReplace.mock.calls as unknown as [unknown, { signal: AbortSignal }][])[0]![1].signal;
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     expect(signal.aborted).toBe(true);

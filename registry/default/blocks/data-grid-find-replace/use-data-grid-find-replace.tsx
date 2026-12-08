@@ -23,6 +23,8 @@ export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "repl
    * Replace and Replace all stay on loaded rows. A grid that holds every row behaves the same in both.
    */
   findScope?: "loaded" | "result" | undefined;
+  /** Overrides the strings of the panel. A key set to `undefined` keeps its default. */
+  labels?: PanelOptions["labels"] | undefined;
 };
 
 /** What `useDataGridFindReplace` returns. */

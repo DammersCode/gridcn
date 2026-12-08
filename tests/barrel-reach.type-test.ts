@@ -31,7 +31,7 @@ import type { CommentMenuSeparator } from "@/registry/default/blocks/data-grid-c
 import type { MenuItemId } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import type { FillStoreApi, FillStoreOptions, FillStoreState, UseFillHandleOptions } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import type { ExportShapeOptions, ImportBuildResult, ResolvedImportLimits } from "@/registry/default/blocks/data-grid-io/data-grid-io";
-import type { UseDataGridPaginationServerOptions } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
+import type { UseDataGridServerPagerOptions } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import type { PresenceStoreState } from "@/registry/default/blocks/data-grid-presence/data-grid-presence";
 import type {
   FetchReason,
@@ -83,7 +83,7 @@ export type AddOnBarrelTypes = [
   ExportShapeOptions,
   ImportBuildResult<Row>,
   ResolvedImportLimits,
-  UseDataGridPaginationServerOptions,
+  UseDataGridServerPagerOptions,
   PresenceStoreState,
   FetchReason,
   ServerPivotOptions,

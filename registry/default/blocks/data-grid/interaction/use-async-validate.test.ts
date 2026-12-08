@@ -87,7 +87,7 @@ describe("useAsyncValidate", () => {
     expect(actions._setEditingError).not.toHaveBeenCalled();
   });
 
-  it("async schema: sets editingError on issues, leaves commitCellEdit uncalled, and clears pending", async () => {
+  it("async schema: sets editingError on issues, leaves commitEditing uncalled, and clears pending", async () => {
     const actions = mockActions();
     let resolveFn: (r: { issues: { message: string }[] }) => void = () => {};
     const schema = mockAsyncSchema<number>(

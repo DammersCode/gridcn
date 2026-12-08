@@ -263,7 +263,7 @@ describe("checkSubtree row actions", () => {
     const grid = make({ onBeforeDeleteRows });
     grid.actions.setRowChecked("a", true);
     dispatch(grid, "deleteRows");
-    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["a", "a1", "a1x", "a2"], hiddenCount: 0 }));
+    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["a", "a1", "a1x", "a2"], hiddenCount: 0 }), expect.anything());
     expect(grid.view()).toEqual(["b", "c"]);
   });
 
@@ -281,7 +281,7 @@ describe("checkSubtree row actions", () => {
     grid.actions.setRowChecked("b", true);
     grid.actions.setFilterState(hide("Banana"));
     dispatch(grid, "deleteRows");
-    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["b"], hiddenCount: 1 }));
+    expect(onBeforeDeleteRows).toHaveBeenCalledWith(expect.objectContaining({ rowIds: ["b"], hiddenCount: 1 }), expect.anything());
     grid.actions.setFilterState([]);
     expect(grid.selected()).toEqual(["b1"]);
   });

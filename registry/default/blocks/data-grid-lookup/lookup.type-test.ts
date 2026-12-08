@@ -26,7 +26,7 @@ void untypedRow;
 
 const resolving: LookupOptions<Order> = {
   fetchOptions: async () => [],
-  resolveLabels: async ({ labels, signal }) => (signal.aborted ? [] : labels.map((label) => ({ value: label, label }))),
+  resolveLabels: async ({ labels }, { signal }) => (signal.aborted ? [] : labels.map((label) => ({ value: label, label }))),
   labelCacheKey: "tenant-a",
 };
 void resolving;

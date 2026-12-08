@@ -104,7 +104,7 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
       grid.setSearchText("");
       grid.clearSelection();
       if (stage.kind === "grouped" || stage.kind === "pivot") {
-        grid.setPivot(undefined);
+        grid.setPivot({ columnIds: [] });
         grid.setGroupBy([]);
       }
       if (stage.kind === "tree") grid.collapseAll();
@@ -146,7 +146,7 @@ export function createGridcnDriver(stage: StageHandles, scrollEl: HTMLElement): 
     collapseAll: () => void actions().collapseAll(),
     expandToDepth: (depth) => void actions().expandToDepth(depth),
     groupBy: (columnIds) => actions().setGroupBy(columnIds),
-    pivot: (columnIds) => actions().setPivot(columnIds ? { columnIds } : undefined),
+    pivot: (columnIds) => actions().setPivot({ columnIds: columnIds ?? [] }),
     openDetails: (ids) => actions().setDetailExpanded({ mode: "collapsed", ids }),
     stream: (cells, reorder) => void actions().updateCells(cells.map((cell) => ({ ...cell })), { source: "stream", reorder }),
     clickCell(viewRowIndex, columnId, double) {

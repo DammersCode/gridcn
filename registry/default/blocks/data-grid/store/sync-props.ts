@@ -112,6 +112,14 @@ function warnMouseHandlerArity(props: InternalSyncProps, warnOnce: (key: string,
   }
 }
 
+/** Development only: a cell type `validate` in the 2.1 `(value, row, options, labels)` form reads the ctx as its options. */
+function warnCellTypeValidateArity(props: InternalSyncProps, warnOnce: (key: string, message: string) => void): void {
+  for (const [key, type] of Object.entries(props.cellTypes ?? {})) {
+    const validate = type?.validate;
+    if (typeof validate === "function" && validate.length >= 4) warnOnce(`validate arity ${key}`, `the validate of cell type "${key}" declares a fourth parameter, but the grid passes (value, row, ctx): read ctx.options and ctx.labels`);
+  }
+}
+
 function warnShadowedCommands(memory: SyncMemory, props: InternalSyncProps): void {
   if (!props.commands || memory.warnedCommandShadow || process.env.NODE_ENV === "production") return;
   const shadowed = Object.keys(props.commands).filter((name) => isBuiltInAction(name));
@@ -223,6 +231,7 @@ function configCallbacks(props: InternalSyncProps) {
     onActiveCellChange: props.onActiveCellChange,
     onBeforeEditStart: props.onBeforeEditStart,
     onEditEnd: props.onEditEnd,
+    onEditRejected: props.onEditRejected,
     onValidationError: props.onValidationError,
     onCellDoubleClick: props.onCellDoubleClick,
     onCellContextMenu: props.onCellContextMenu,
@@ -261,6 +270,7 @@ export function createSyncPhase(set: StoreApi<DataGridStoreState>["setState"], g
       if (process.env.NODE_ENV !== "production") {
         warnAsyncSlots(props, deps.warnStoreOnce);
         warnMouseHandlerArity(props, deps.warnStoreOnce);
+        warnCellTypeValidateArity(props, deps.warnStoreOnce);
       }
       warnShadowedCommands(memory, props);
       const merge = mergeConfigSlots(env, props);

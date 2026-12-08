@@ -202,11 +202,11 @@ const gestures: Record<Gesture, { city: string; first?: Source; before?: (probe:
   edit: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "edit" }) },
   stream: { city: "X", run: (probe) => void probe.store!.getState().actions.updateCells([{ rowId: "A0", columnId: "city", value: "X" }], { source: "stream" }) },
   // The paste gesture writes through applyCellUpdates; A0 is view row 0.
-  paste: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "paste") },
+  paste: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], { source: "paste" }) },
   // The fill gesture writes through applyCellUpdates; A0 is view row 0.
-  fill: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], "fill") },
+  fill: { city: "X", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "X" }], { source: "fill" }) },
   // A clear writes the empty value through the same path as a paste.
-  clear: { city: "", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "" }], "delete") },
+  clear: { city: "", run: (probe) => probe.store!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "" }], { source: "delete" }) },
   // Write 1 is a push here, so the history entry that undo and redo take is the city edit before the refresh.
   undo: {
     city: "A-c0",

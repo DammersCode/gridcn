@@ -173,7 +173,7 @@ The callback fires once per refused change, after the revert. It receives a `Sav
 
 ## onBeforeDeleteRows [#onbeforedeleterows]
 
-The callback runs before every row delete that the grid starts: the delete shortcut, the context menu item, `deleteRows`, and `deleteRowsAt`. It does not run for `deleteRows` with `source: "stream"`. It receives `{ rowIds, hiddenCount, signal }`. `rowIds` are the rows that go. `hiddenCount` counts the hidden checked rows that stay. Return `false`, or a promise of `false`, to cancel. Any other result, `undefined` too, deletes.
+The callback runs before every row delete that the grid starts: the delete shortcut, the context menu item, `deleteRows`, and `deleteRowsAt`. It does not run for `deleteRows` with `source: "stream"`. It receives `({ rowIds, hiddenCount }, { signal })`. `rowIds` are the rows that go. `hiddenCount` counts the hidden checked rows that stay. Return `false`, or a promise of `false`, to cancel. Any other result, `undefined` too, deletes.
 
 A second delete aborts the pending one, and `onGateAborted` reports `"superseded"`. A throw or a rejection cancels the delete, and `onRowActionSkipped` reports `"gate-threw"`. A promise that resolves with `false` reports `"gate-declined"`. If the grid became `readOnly`, or the rows or the checked rows changed while the promise was pending, the grid drops a confirmed delete.
 

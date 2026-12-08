@@ -1,7 +1,7 @@
 import type { ViewCoord } from "../types";
 import { getCellValue } from "../columns/column-helpers";
 import { resolveEditTarget, writableEditTarget } from "./commit";
-import { editEndOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
+import { editEndOf, editRejectedOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 
@@ -43,11 +43,12 @@ const commitActivation = ({ dataWrite }: StoreKit, writes: () => DataWriteAction
   if (!fresh) return;
   const value = getCellValue<unknown, typeof fresh.column>(fresh.row, fresh.column);
   const committed = writes()._commitActivation(at, activate(value, fresh.column.options));
-  const onEditEnd = now.onEditEnd;
-  if (!onEditEnd) return;
-  const ended = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
+  const { onEditEnd, onEditRejected } = now;
+  if (!onEditEnd && !onEditRejected) return;
+  const cell = { rowId: now.getRowId(fresh.row, fresh.dataRowIndex), columnId: fresh.column.id, viewRowIndex: at.row, viewColumnIndex: at.col };
   const report = (result: boolean | null) => {
-    if (result !== null) emitAfterWrites(dataWrite, ["onEditEnd", () => onEditEnd({ ...ended, result: result ? "commit" : "rejected" })]);
+    if (result === true) emitAfterWrites(dataWrite, ["onEditEnd", () => onEditEnd?.({ ...cell, result: "commit" })]);
+    else if (result === false) emitAfterWrites(dataWrite, ["onEditRejected", () => onEditRejected?.(cell)]);
   };
   if (committed instanceof Promise) void committed.then(report);
   else report(committed);
@@ -72,7 +73,7 @@ export function createEditInternals(kit: StoreKit, writes: () => DataWriteAction
       if (!s.editing) return;
       const editing = s.editing;
       set({ editingError: message, editingRejectionCount: s.editingRejectionCount + 1 });
-      emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "rejected"))]);
+      emitAfterWrites(dataWrite, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
     },
     _subscribeEditEnd() {
       return api.subscribe((state, prev) => {

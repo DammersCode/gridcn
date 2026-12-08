@@ -93,7 +93,7 @@ describe("a save that refuses one cell of a change", () => {
     }
     render(<Harness />);
     const actions = () => store.getState().actions;
-    act(() => actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "n1" }, { viewRowIndex: 0, columnId: "note", value: "t1" }], "paste"));
+    act(() => actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "n1" }, { viewRowIndex: 0, columnId: "note", value: "t1" }], { source: "paste" }));
     act(() => actions().commitCellValue({ rowId: "a", columnId: "note" }, "t2"));
     await act(async () => refuseName());
     act(() => history.undo());

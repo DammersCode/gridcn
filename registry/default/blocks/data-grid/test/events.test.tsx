@@ -88,25 +88,24 @@ describe("onBeforeEditStart", () => {
 });
 
 describe("onEditEnd", () => {
-  it("fires commit after a checkbox toggle and rejected when validate refuses it", () => {
+  it("fires commit after a checkbox toggle, and onEditRejected when validate refuses it", () => {
     type Flag = { id: string; done: boolean };
     const onEditEnd = vi.fn();
+    const onEditRejected = vi.fn();
     const flagColumns: readonly ColumnDef<Flag, unknown>[] = [
       { id: "done", header: "Done", accessorKey: "done", type: "checkbox", validate: (v, row) => (v === false && row.id === "2" ? "locked" : null) },
     ];
     const { result } = renderHook(useDataGridInternalActions, {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <DataGridProvider data={[{ id: "1", done: false }, { id: "2", done: true }]} columns={flagColumns} onEditEnd={onEditEnd}>
+        <DataGridProvider data={[{ id: "1", done: false }, { id: "2", done: true }]} columns={flagColumns} onEditEnd={onEditEnd} onEditRejected={onEditRejected}>
           {children}
         </DataGridProvider>
       ),
     });
     act(() => result.current._activateCellAt({ col: 0, row: 0 }));
     act(() => result.current._activateCellAt({ col: 0, row: 1 }));
-    expect(onEditEnd.mock.calls).toEqual([
-      [{ rowId: "1", columnId: "done", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }],
-      [{ rowId: "2", columnId: "done", viewRowIndex: 1, viewColumnIndex: 0, result: "rejected" }],
-    ]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "done", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }]]);
+    expect(onEditRejected.mock.calls).toEqual([[{ rowId: "2", columnId: "done", viewRowIndex: 1, viewColumnIndex: 0 }]]);
   });
 
   it("fires commit when the commit succeeds", () => {
@@ -116,22 +115,37 @@ describe("onEditEnd", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("x");
+      result.current.actions.commitEditing("x");
     });
     expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" });
     expect(result.current.editing).toBeNull();
   });
 
-  it("fires rejected and keeps the session open when validate refuses", () => {
+  it("still commits through the deprecated commitCellEdit, which warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onEditEnd = vi.fn();
-    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, columns: validatingColumns }) });
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
+    act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.commitCellEdit("y"));
+    expect(onEditEnd).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("commitCellEdit"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("fires onEditRejected, not onEditEnd, and keeps the session open when validate refuses", () => {
+    const onEditEnd = vi.fn();
+    const onEditRejected = vi.fn();
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, onEditRejected, columns: validatingColumns }) });
     act(() => {
       result.current.actions.startEditingAt({ col: 1, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit(-1);
+      result.current.actions.commitEditing(-1);
     });
-    expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1, result: "rejected" });
+    expect(onEditRejected).toHaveBeenCalledWith({ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1 });
+    expect(onEditEnd).not.toHaveBeenCalled();
     expect(result.current.editing).not.toBeNull();
   });
 
@@ -142,7 +156,7 @@ describe("onEditEnd", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("Row 0");
+      result.current.actions.commitEditing("Row 0");
     });
     expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" });
   });
@@ -164,7 +178,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.commitEditing("x"));
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }]]);
   });
 
@@ -232,18 +246,17 @@ describe("onEditEnd", () => {
     expect(onEditEnd).not.toHaveBeenCalled();
   });
 
-  it("fires rejected per async rejection, then exactly one cancel when the session ends", () => {
+  it("fires onEditRejected per async rejection, then exactly one cancel when the session ends", () => {
     const onEditEnd = vi.fn();
-    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
+    const onEditRejected = vi.fn();
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, onEditRejected }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions._setEditingError("taken"));
     expect(result.current.editing).not.toBeNull();
     act(() => result.current.actions.cancelEditing());
     act(() => result.current.actions.cancelEditing());
-    expect(onEditEnd.mock.calls).toEqual([
-      [{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "rejected" }],
-      [{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }],
-    ]);
+    expect(onEditRejected.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0 }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
 
   it("fires cancel once when a commit discards a draft whose anchor went stale", () => {
@@ -255,7 +268,7 @@ describe("onEditEnd", () => {
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     // a view rebuild that bypassed the remap
     act(() => result.current.store.setState({ viewIndex: [2, 1, 0] }));
-    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.commitEditing("x"));
     expect(onDataChange).not.toHaveBeenCalled();
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
@@ -273,7 +286,7 @@ describe("onEditEnd", () => {
     });
     order.length = 0; // startEditing's own cursor move is a separate gesture
     act(() => {
-      result.current.actions.commitCellEdit("x", { dx: 0, dy: 1 });
+      result.current.actions.commitEditing("x", { dx: 0, dy: 1 });
     });
     expect(order).toEqual(["active", "data", "editend"]);
   });

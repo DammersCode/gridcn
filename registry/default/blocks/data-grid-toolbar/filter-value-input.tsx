@@ -7,7 +7,6 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useDataGridCellTypes,
-  useDataGridLabels,
   type AnyColumnDef,
   type FilterOperator,
   type GridCellTypes,
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { operatorIsAnyOf, operatorIsBetween } from "./operators-for-column-type";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridFilterValueInput}. */
 export type DataGridFilterValueInputProps = {
@@ -147,7 +147,7 @@ type SetValueBodyProps = { column: AnyColumnDef; selected: readonly string[]; on
 
 function SetValueBody(props: SetValueBodyProps): ReactNode {
   const { column, selected, onValueChange, onError } = props;
-  const labels = useDataGridLabels().toolbar;
+  const labels = useToolbarLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const storeApi = useDataGridStoreApi();
   const listId = useId();
@@ -216,7 +216,7 @@ function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: 
  */
 export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): ReactNode {
   const { column, operator, value, onValueChange, onError } = props;
-  const labels = useDataGridLabels();
+  const labels = useToolbarLabels();
   const cellTypes = useDataGridCellTypes();
   const valueInput = column ? resolveFilterValueInput(column, column.type ? cellTypes[column.type] : undefined) : "text";
 

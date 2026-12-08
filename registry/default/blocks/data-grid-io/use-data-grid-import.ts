@@ -19,8 +19,8 @@ import {
 import { applyImportOptions, resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
-import { DEFAULT_LABELS, type AnyCellType, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { emitAddonError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DEFAULT_LABELS, type AnyCellType, type DataGridIOLabels, type DeepPartialLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitAddonError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, withLocalLabels, withPayloadSignal, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -133,6 +133,8 @@ export type UseDataGridImportPreviewOptions = {
   csvEncoding?: ImportCsvEncoding | undefined;
   /** Receives a failed `checkImport` as an `import-failed` event, in place of the grid's `onError`. */
   onError?: ((event: GridErrorEvent) => void) | undefined;
+  /** Overrides the strings the hook reads, `columnFallback` and `checkFailed`, over the grid `labels.io`. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridIOLabels> | undefined;
 };
 
 const MAX_SHEET_NAMES = 256;
@@ -166,14 +168,18 @@ export type ParseFile = (
 ) => ParsedImportFile | Promise<ParsedImportFile>;
 
 /** Rewrites or drops the data rows before they are mapped and built; see {@link UseDataGridImportPreviewResult.build}. */
-export type ProcessImportRows = (ctx: {
-  /** The data rows, header row excluded. */
-  rows: string[][];
-  /** The header text of each source column. */
-  headers: string[];
-  mapping: ImportColumnMapping[];
-  signal: AbortSignal;
-}) => string[][] | false | Promise<string[][] | false>;
+export type ProcessImportRows = (
+  payload: {
+    /** The data rows, header row excluded. */
+    rows: string[][];
+    /** The header text of each source column. */
+    headers: string[];
+    mapping: ImportColumnMapping[];
+    /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
+    signal: AbortSignal;
+  },
+  ctx: GateContext,
+) => string[][] | false | Promise<string[][] | false>;
 
 /** Inputs of {@link UseDataGridImportPreviewResult.build} besides the file state the hook already holds. */
 export type BuildImportOptions<TData> = Omit<BuildImportedRowsOptions<TData>, "dataRows" | "mapping" | "columns" | "cellTypes"> & {
@@ -324,7 +330,8 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
     return { ...built, check };
   };
   if (!processImportRows) return finish(importRows);
-  const hooked = processImportRows({ rows: importRows, headers: preview.importHeaders, mapping: preview.mapping, signal });
+  const gate = { signal };
+  const hooked = processImportRows(withPayloadSignal({ rows: importRows, headers: preview.importHeaders, mapping: preview.mapping }, gate), gate);
   const accept = (result: string[][] | false): ImportBuildResult<TData> | null | Promise<ImportBuildResult<TData>> => {
     if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
     if (result === false) return null;
@@ -348,7 +355,8 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const mapGate = useCallback((signal: AbortSignal) => mappingGate(signal, gates), [gates]);
   const gridColumns = grid?.columns;
   const gridCellTypes = grid?.cellTypes;
-  const labelsIo = (gridLabels ?? DEFAULT_LABELS).io;
+  const localLabels = options.labels;
+  const labelsIo = useMemo(() => withLocalLabels(gridLabels ?? DEFAULT_LABELS, "io", localLabels).io, [gridLabels, localLabels]);
   const columnFallback = options.columnFallback ?? labelsIo.columnFallback;
   const checkFailedLabel = labelsIo.checkFailed;
   const { defaults = {}, limits = {}, parseFile, csvEncoding } = options;

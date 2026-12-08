@@ -341,7 +341,7 @@ export default function DataGridIOHooksDemo(): ReactNode {
   const findReplace = useDataGridFindReplace({
     processReplace:
       reviewOn || skipName
-        ? ({ plan, signal }) => {
+        ? ({ plan }, { signal }) => {
             const edited: ReplacePlan = skipName ? { ...plan, patches: plan.patches.filter((patch) => patch.columnId !== "name") } : plan;
             if (!reviewOn) return edited;
             return new Promise<ReplacePlan | false>((resolve) => {

@@ -156,7 +156,7 @@ Local data, client pagination, and controlled `filterState` and `sortState` work
 
 - `MultiSelectValue` is `readonly string[]`.
 - `MultiSelectOptions` holds `choices`, `maxChips`, `labels`, and `onCreateChoice`.
-- `MultiSelectChoice` is one entry of `choices`. `MultiSelectCreateContext` is what `onCreateChoice` receives.
+- `MultiSelectChoice` is one entry of `choices`. `MultiSelectCreateContext` is the first argument of `onCreateChoice`.
 - `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, `moreCount`, `create`, and `removed`.
 
 Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` field, and `options` takes `MultiSelectOptions`.

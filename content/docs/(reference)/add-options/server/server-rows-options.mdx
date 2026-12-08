@@ -51,7 +51,7 @@ Spread `gridProps` onto `DataGrid`. For a composed layout, spread `providerProps
 
 `pager` in pages mode comes from `useDataGridServerPager`. If you fetch rows without `useDataGridServerRows`, call that hook yourself. It returns `{ pager, gridProps }`: spread `gridProps` onto the grid for `totalRowCount` and for a `DataGridPaginationBar` with no props. Pass `page`, `pageSize`, `totalRowCount`, and `onPageChange`, and fetch each page yourself. If the server sends no count, pass `totalRowCount: null` and `hasMore`.
 
-<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-pagination.ts" name="UseDataGridPaginationServerOptions" />
+<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-server-pager.ts" name="UseDataGridServerPagerOptions" />
 
 If `page` is outside the page range, the hook calls `onPageChange` once with the clamped page. It skips this while `totalRowCount` is `0`, so a deep link survives until the first count arrives. If you pass no `onPageSizeChange`, the bar hides the page-size select. `DataGridPaginationControls` is the result. See [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#result).
 

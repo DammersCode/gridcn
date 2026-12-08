@@ -184,7 +184,7 @@ export function useDataGridPluginCellMenuItems(): (ctx: PluginCellMenuCtx) => Pl
 }
 
 export { matchKeymap, type KeymapEvent } from "./keyboard";
-export type { GateAbortReason, GateRun, GateTracker, GateWatch } from "./store/gate-signal";
+export { withPayloadSignal, type GateAbortReason, type GateRun, type GateTracker, type GateWatch } from "./store/gate-signal";
 
 /** The grid's gate tracker: an add-on that runs a consumer hook of its own holds a {@link GateRun} on it, so `gateTimeoutMs`, `onGateAborted`, and `useDataGridGatePending` cover that hook. */
 export function useDataGridGateTracker(): GateTracker {
@@ -261,7 +261,7 @@ export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
 export { buildRollback, rebaseOntoCurrent, type RollbackSource } from "./interaction/rollback";
-export { canonicalLocale, deepMergeLabels, mergeLabelLayers, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
+export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";
 export { EMPTY_SERVER_SPEC, serverSpecOf, type ServerAggregate } from "./server-spec";

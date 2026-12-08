@@ -96,7 +96,7 @@ function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, {
     case "fill": {
       const [columnId, value] = valueOf(step);
       if (step.kind === "edit") act(() => actions.commitCellValue({ rowId: target.id, columnId }, value));
-      else act(() => actions.applyCellUpdates([{ viewRowIndex: at, columnId, value }], step.kind));
+      else act(() => actions.applyCellUpdates([{ viewRowIndex: at, columnId, value }], { source: step.kind }));
       return model.map((row, i) => (i === at ? { ...row, [columnId]: value } : row));
     }
     case "clear": {

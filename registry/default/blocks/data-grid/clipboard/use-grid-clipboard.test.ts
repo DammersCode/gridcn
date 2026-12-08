@@ -8,6 +8,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { buildPasteWrites as buildPasteWritesRaw, pasteText, resolvePasteTarget, targetHeight, tileToSelection } from "./use-grid-clipboard";
 import { resolveCopyScope, serializeCopyScope, serializeRect } from "./copy-scope";
 import type { ViewCoord } from "../types";
+import type { ApplyCellUpdatesOptions } from "../store/action-types";
 import type { BulkWrite } from "../validation/validate-batch";
 import type { DataGridActions, DataGridStoreState } from "../store";
 import { dateTimeCellType } from "@/registry/default/blocks/data-grid-date-time/date-time-cell-type";
@@ -494,9 +495,7 @@ describe("pasteText", () => {
         { viewRowIndex: 1, columnId: "name", value: "x" },
         { viewRowIndex: 1, columnId: "qty", value: 9 },
       ],
-      "paste",
-      [],
-      [],
+      { source: "paste", rejected: [], warnings: [] },
     );
   });
 
@@ -556,15 +555,14 @@ describe("pasteText", () => {
     const actions = fakeActions();
     // mirrors the store contract: applyCellUpdates reports rejected cells through onValidationError
     // after its own write (the report is queued behind the write's emit)
-    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, _source, rejected) => {
+    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, options) => {
+      const { rejected } = options as unknown as ApplyCellUpdatesOptions;
       if (rejected && rejected.length > 0) onValidationError({ source: "paste", rejected: [...rejected] });
     });
     expect(pasteText(s, actions, "x\t-5")).toBe(true);
     expect(actions.applyCellUpdates).toHaveBeenCalledWith(
       [{ viewRowIndex: 0, columnId: "name", value: "x" }],
-      "paste",
-      [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "must be >= 0" }],
-      [],
+      { source: "paste", rejected: [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "must be >= 0" }], warnings: [] },
     );
     expect(onValidationError).toHaveBeenCalledWith({
       source: "paste",
@@ -618,8 +616,9 @@ describe("pasteText", () => {
     });
     const actions = fakeActions();
     // mirrors the store contract: the rejection report lands with the write (after it emits)
-    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, _source, rejected) => {
+    vi.mocked(actions.applyCellUpdates).mockImplementation((_writes, options) => {
       expect(onValidationError).not.toHaveBeenCalled();
+      const { rejected } = options as unknown as ApplyCellUpdatesOptions;
       if (rejected && rejected.length > 0) onValidationError({ source: "paste", rejected: [...rejected] });
     });
 
@@ -629,9 +628,7 @@ describe("pasteText", () => {
 
     expect(actions.applyCellUpdates).toHaveBeenCalledWith(
       [{ viewRowIndex: 0, columnId: "name", value: "x", rowId: "1" }],
-      "paste",
-      [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "bad" }],
-      [],
+      { source: "paste", rejected: [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "bad" }], warnings: [] },
     );
     expect(onValidationError).toHaveBeenCalledWith({
       source: "paste",
@@ -653,9 +650,7 @@ describe("pasteText", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(actions.applyCellUpdates).toHaveBeenCalledWith(
       [expect.objectContaining({ columnId: "name", value: "x" })],
-      "paste",
-      [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "schema failed" }],
-      [],
+      { source: "paste", rejected: [{ rowId: "1", viewRowIndex: 0, columnId: "qty", value: -5, message: "schema failed" }], warnings: [] },
     );
   });
 

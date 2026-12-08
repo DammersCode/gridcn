@@ -13,12 +13,12 @@ import type {
 
 /** @internal The `_`-prefixed store actions that the core and add-on wiring call; `useDataGridActions` never returns them. */
 export type DataGridInternalActions = RowHeightsInternalActions & {
-  /** @internal Asks `onBeforeEditStart` for an `activate` cell (a checkbox), then commits `activate(value, options)`; a validator rejection reaches `onValidationError` with source `"edit"`, then `onEditEnd` reports `commit` or `rejected`. */
+  /** @internal Asks `onBeforeEditStart` for an `activate` cell (a checkbox), then commits `activate(value, options)`; a validator rejection reaches `onValidationError` with source `"edit"`, then `onEditRejected`; a write reports `onEditEnd` with `commit`. */
   _activateCellAt(coord: ViewCoord): void;
   /** @internal Arms a row range gesture at `index` without writing the rows channel, so a checkbox press can turn into a range drag while a stationary click keeps its own toggle. No-op when `enableRowSelection` is false. */
   _armRowDragAnchor(index: number): void;
   /**
-   * @internal {@link DataGridActions.commitCellEdit} plus `verdict`: the async validation layer's awaited
+   * @internal {@link DataGridActions.commitEditing} plus `verdict`: the async validation layer's awaited
    * schema answer for `value`, so the commit applies it instead of running the schema again.
    */
   _commitCellEdit(value: unknown, movement?: { dx: number; dy: number }, verdict?: ValidateResult): void;
@@ -28,7 +28,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _commitChange(change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void;
   /**
    * @internal Sets `editingError` and bumps `editingRejectionCount` (the editors' commit-guard re-arm
-   * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitCellEdit` would
+   * nonce) without touching `editing`/`data`. An async `validate` resolves after `commitEditing` would
    * have run, so the editor-commit layer calls this instead. No-op if editing has since ended; the
    * caller's generation counter guards the race.
    */

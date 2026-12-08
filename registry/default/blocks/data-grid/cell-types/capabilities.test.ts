@@ -2,7 +2,7 @@ import { lonelyContext } from "../validation/validate-cell";
 import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "../types";
 import { cellTypes } from "./cell-types";
-import { defaultLabelsFor } from "../labels";
+import { DEFAULT_LABELS, defaultLabelsFor } from "../labels";
 import {
   COMPARISON_FILTER_OPERATORS,
   offersSetFilter,
@@ -58,8 +58,21 @@ describe("resolveColumnValidate", () => {
 
     const resolved = resolveColumnValidate(column, cellType);
     expect(typeof resolved === "function" && resolved("x", {}, lonelyContext({}, "x"))).toBe("type");
-    expect(typeValidate).toHaveBeenCalledWith("x", {}, { maxLength: 3 }, undefined);
+    expect(typeValidate).toHaveBeenCalledWith("x", {}, expect.objectContaining({ options: { maxLength: 3 }, labels: DEFAULT_LABELS, rows: [] }));
     expect(resolveColumnValidate(column, cellType)).toBe(resolved);
+  });
+
+  it("hands a type validate the rows, options, and labels in one ctx, shared by the cells of one write", () => {
+    const seen: unknown[] = [];
+    const validate = (_value: unknown, _row: unknown, ctx: { batch: readonly unknown[]; options?: unknown }) => (seen.push(ctx), ctx.batch.length > 1 && ctx.options === "opt" ? null : "no");
+    const cellType = { ...cellTypes.text, validate };
+    const labels = defaultLabelsFor("de-DE");
+    const resolved = resolveColumnValidate({ ...noopColumn, options: "opt" }, cellType, labels);
+    const ctx = { rows: [], batch: [{ row: {}, value: "a" }, { row: {}, value: "b" }], valueOf: () => undefined };
+    expect(typeof resolved === "function" && resolved("a", {}, ctx)).toBeNull();
+    expect(typeof resolved === "function" && resolved("b", {}, ctx)).toBeNull();
+    expect(seen[0]).toMatchObject({ rows: [], options: "opt", labels });
+    expect(seen[1]).toBe(seen[0]);
   });
 
   it("returns undefined when neither declares a validator", () => {

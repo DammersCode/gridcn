@@ -61,6 +61,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | `useStableByKey` | `(key, value) => value` | Returns the value of the last render with an equal key, so a new array or object with equal content keeps its first identity. |
 | `objectIdOf` | `(value) => number` | Returns a number that names an object for its lifetime. Join these numbers to build a key from identity. |
 | `usePluginOptions` | `(options) => PluginOptionsStore` | Holds the options of the last render of a hook that returns a stable plugin. The plugin reads a callback with `getState()` when it runs. A component of the plugin reads a rendered option with `useStore(store, selector)`. |
+| `withLocalLabels` | `(labels, group, local) => labels` | Deep-merges the local `labels` prop of an add-on part into one group of the grid labels. |
 
 ## Warnings [#warnings]
 

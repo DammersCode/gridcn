@@ -199,8 +199,8 @@ The root carries `data-drag-active` during a drag and `data-disabled` while `dis
 
 ## Types [#types]
 
-- `ProcessCellFromText` converts the text of one imported cell. It receives the text and `{ row, column, source, signal, fromText }`. `fromText` is the own parser of the column, for the cells you do not change. The column `validate` still checks the value that the hook returns. The hook can throw or reject, and `fromText` can throw on text it cannot read. In both cases the grid rejects that one cell and reports it like unreadable text. The rest of the import goes on.
-- `ProcessImportRows` rewrites or drops the data rows before the grid maps them. It receives `{ rows, headers, mapping, signal }` and returns the rows, or `false` to cancel.
+- `ProcessCellFromText` converts the text of one imported cell. It receives the text and `{ row, column, source, signal, fromText }`. `fromText` is the own parser of the column, for the cells you do not change. The column `validate` still checks the value that the hook returns. The hook can throw or reject, and `fromText` can throw on text it cannot read. Either way the grid rejects that cell, reports it like unreadable text, and imports the rest.
+- `ProcessImportRows` rewrites or drops the data rows before the grid maps them. It receives `({ rows, headers, mapping }, { signal })` and returns the rows, or `false` to cancel.
 - `BuildImportOptions` are the options of `build()` in `useDataGridImportPreview`. They add `processImportRows` and `checkImport`. With `checkImport`, the result carries `check`.
 - `CheckImport` is the type of `checkImport`. It receives the built rows and `{ signal, mapping, fileName, sheetName, rejected }`. It returns an `ImportCheckAnswer`: `{ rejected?, summary? }`.
 - `ParseFile` parses a `File` into rows. It receives the file and `{ signal, limits, sheetName, csvDelimiter, valueMode }`.

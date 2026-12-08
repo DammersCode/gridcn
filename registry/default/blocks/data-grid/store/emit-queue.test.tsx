@@ -112,7 +112,7 @@ describe("a write from onSelectionChange", () => {
       </DataGridProvider>,
     );
 
-    act(() => api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "paste"));
+    act(() => api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "paste" }));
 
     const data = api!.getState().data as readonly Row[];
     expect(data.find((row) => row.id === "a")!.name).toBe("Changed");

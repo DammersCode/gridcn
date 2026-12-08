@@ -194,7 +194,7 @@ The cell calls your `fetchOptions` in every data mode, because the options live 
 - `LookupValue` is the stored value: a `LookupOption`, a bare key string without a label, or `null`.
 - `LookupFetchRequest<TData>` is the argument of `fetchOptions`: `query`, `signal`, and the edited `row`, `rowId`, and `columnId`.
 - `LookupOptions<TData>` takes the same row type, `TData`, which defaults to `unknown`.
-- `LookupResolveRequest` is the argument of `resolveLabels`: `labels` and `signal`.
+- `LookupResolveRequest` is the first argument of `resolveLabels`: `labels`. The second argument is `{ signal }`.
 - `LookupLabels` holds the strings of the editor: `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`.
 
 Type the column with `defineColumns`. `accessorKey` takes `LookupValue`, and `options` takes `LookupOptions<Row>`. Untyped inline `options` read `row` as `never`.

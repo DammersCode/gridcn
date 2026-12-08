@@ -190,11 +190,11 @@ export type DataGridStoreState = Omit<
    * session, so a restart on the same cell still gets a fresh editor.
    */
   editing: { coord: ViewCoord; rowId: string; columnId: string; initialText?: string | undefined; session: number } | null;
-  /** Transient rejection message from the last failed commitCellEdit; cleared on the next startEditing/commit/cancel. */
+  /** Transient rejection message from the last failed commitEditing; cleared on the next startEditing/commit/cancel. */
   editingError: string | null;
   /**
    * Rejection nonce for the current edit session: increments on every rejected commit attempt
-   * (the sync `validate` rejection in `commitCellEdit`, or an async schema resolving with issues
+   * (the sync `validate` rejection in `commitEditing`, or an async schema resolving with issues
    * via `_setEditingError`) and resets to 0 on `startEditing`. Editors re-arm their one-shot commit
    * guard when this changes: a REJECTION is the only signal that the edit is still open and a
    * fresh commit attempt is expected, never "pending cleared", which also happens on
@@ -209,7 +209,7 @@ export type DataGridStoreState = Omit<
    * `aria-invalid`). Deliberately NOT part of the edit lifecycle: `setCellErrors`/`clearCellErrors`
    * never touch `data`, never emit a `DataChange`/`onDataChange`, and are excluded from history —
    * this is metadata ABOUT a cell, not a data change. Auto-cleared for a cell the instant ANY write
-   * path (`commitCellEdit`, `commitCellValue`, `applyCellUpdates`, `updateCells`, `deleteSelection`)
+   * path (`commitEditing`, `commitCellValue`, `applyCellUpdates`, `updateCells`, `deleteSelection`)
    * successfully commits a new value there — the user fixed it, so the stale error must not linger;
    * the server can always re-set it if the fix is still wrong. Pruned of any rowId no longer present
    * in `data` on every row-shape change (delete/duplicate/insert/a consumer `data` replacement) —

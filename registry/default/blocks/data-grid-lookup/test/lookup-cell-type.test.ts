@@ -72,7 +72,7 @@ describe("lookupCellType resolveTexts", () => {
     lookupCellType.toText(acme, options);
     await lookupCellType.resolveTexts!(["Acme", " Globex ", "Globex", "", "Nobody"], options, { signal });
     expect(resolveLabels).toHaveBeenCalledTimes(1);
-    expect(resolveLabels).toHaveBeenCalledWith({ labels: ["Globex", "Nobody"], signal });
+    expect(resolveLabels).toHaveBeenCalledWith({ labels: ["Globex", "Nobody"], signal }, { signal });
     expect(lookupCellType.fromText("globex", options)).toEqual(globex);
     expect(() => lookupCellType.fromText("Nobody", options)).toThrow(UnparseableTextError);
   });

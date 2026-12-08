@@ -16,11 +16,11 @@ import {
   useDataGridActions,
   useDataGridAllColumns,
   useDataGridIsColumnHidden,
-  useDataGridLabels,
   useDataGridSortState,
   type AnyColumnDef,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, groupPathOf, useDataGridColumnGroupModel, useDataGridIsColumnFiltered, type ColumnGroupModel } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridColumnsMenu}. */
 export type DataGridColumnsMenuProps = {
@@ -34,7 +34,7 @@ function ColumnRow(props: { column: AnyColumnDef }): ReactNode {
   const hidden = useDataGridIsColumnHidden(column.id);
   const filtered = useDataGridIsColumnFiltered(column.id);
   const sorted = useDataGridSortState().some((sort) => sort.columnId === column.id);
-  const hint = useDataGridLabels().toolbar.columnsMenuActiveHint;
+  const hint = useToolbarLabels().toolbar.columnsMenuActiveHint;
 
   return (
     <DropdownMenuCheckboxItem
@@ -85,7 +85,7 @@ export function DataGridColumnsMenu(props: DataGridColumnsMenuProps): ReactNode 
   const columns = useDataGridAllColumns();
   const model = useDataGridColumnGroupModel();
   const sections = useMemo(() => menuSections(columns, model), [columns, model]);
-  const labels = useDataGridLabels();
+  const labels = useToolbarLabels();
 
   return (
     <DropdownMenu>

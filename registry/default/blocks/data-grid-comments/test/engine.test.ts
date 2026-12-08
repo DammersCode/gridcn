@@ -71,6 +71,24 @@ describe("local writes without onCommentSave", () => {
     expect(h.local).toHaveLength(4);
   });
 
+  it("hands each gate its payload and a plain { signal } ctx, and keeps payload.signal through a spread", async () => {
+    const calls: [string, unknown, object][] = [];
+    const gate = (name: string) => (payload: object, ctx: object) => {
+      calls.push([name, Reflect.get({ ...payload }, "signal"), ctx]);
+      return true;
+    };
+    const h = make({ canCreate: gate("create"), canEdit: gate("edit"), canResolve: gate("resolve"), canDelete: gate("delete") }, { initial: [record()] });
+    await h.engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await h.engine.edit("c1", "changed");
+    await h.engine.setResolved("c1", true);
+    await h.engine.remove("c1");
+    expect(calls.map(([name]) => name)).toEqual(["create", "edit", "resolve", "delete"]);
+    for (const [, payloadSignal, ctx] of calls) {
+      expect(Object.keys(ctx)).toEqual(["signal"]);
+      expect(payloadSignal).toBe(Reflect.get(ctx, "signal"));
+    }
+  });
+
   it("refuses edit and delete of another author's comment with reason forbidden", async () => {
     const h = make({ currentUser: bob }, { initial: [record()] });
     expect(await h.engine.edit("c1", "x")).toEqual({ ok: false, reason: "forbidden" });
