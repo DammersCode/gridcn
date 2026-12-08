@@ -14,9 +14,9 @@ const KEYS = 200;
 const IDLE_LOOP_MS = 3;
 // Idle: 0ms of long tasks; perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold and the budget rises with the same-run loop slowdown.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// A fixed ceiling: under 16 and 32 spinning node processes the plain loop rose from 2.5-2.7 ms to at most 3.7 ms while this fling rose from 472-677 ms to 3345 ms, so the loop does not track it.
+// A fixed ceiling: under 16 and 32 spinning node processes the plain loop rose at most 1.4x (2.5-2.7 to 3.7 ms) while this fling rose up to 5x (472-677 to 3345 ms).
 const baselineCeilingMs = () => budget({ floor: 4000, cap: 4000, ciFactor: 10 });
-// The same-run fling without pivot is the reference, because it slows down with the pivot: under the same load it took 700-3345 ms and the pivot 0-1719 ms, a ratio of 0.19-0.64.
+// The same-run fling without pivot is the reference, because it slows down with the pivot: under the same load it took 700-3345 ms and the pivot 0-1719 ms, a ratio of 0.19-0.64, above k, so only the CI floor holds it under heavy load.
 const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
 
 type Row = { id: string; region: string; year: string; qty: number };
