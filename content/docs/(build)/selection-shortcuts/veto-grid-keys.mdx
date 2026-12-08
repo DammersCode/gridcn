@@ -47,7 +47,7 @@ The hook has the type `OnCellKeyDown<TData>`, and its ctx has the type `DataGrid
 | --- | --- |
 | `event` | The keydown event. |
 | `action` | The action the grid runs for the key, or `null`, also for a key that moves the focus among the controls of a cell. Under right-to-left layout, <kbd>→</kbd> reads `moveLeft`. A printable key reads `typeToReplace`. |
-| `cell` | The active cell as a `CellCtx`, the shape the [mouse callbacks](/docs/events-state/selection-cell-events#mouse-events-on-a-cell) get: `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`. It is `null` on a header, a group row, or a row that has not loaded. |
+| `cell` | The active cell as a `CellCtx`, the shape the [mouse callbacks](/docs/events-state/selection-cell-events#mouse-events-on-a-cell) get: `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`. It is `null` on a header, a group row, a row that has not loaded, or without an active cell. |
 | `column` | The column of the focused header, else of the active cell. |
 | `editing` | `true` while an edit session is open. |
 | `api` | The imperative handle of the grid. |
