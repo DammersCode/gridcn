@@ -46,17 +46,23 @@ export default function DataGridLearnFailuresDemo(): ReactNode {
     <div className="flex w-full flex-col gap-2">
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">
-          <Switch checked={apiDown} onCheckedChange={(on) => {
+          <Switch
+            checked={apiDown}
+            onCheckedChange={(on) => {
               failures.current.apiDown = on;
               setApiDown(on);
-            }} />
+            }}
+          />
           API down
         </label>
         <label className="flex items-center gap-2">
-          <Switch checked={refuseSaves} onCheckedChange={(on) => {
+          <Switch
+            checked={refuseSaves}
+            onCheckedChange={(on) => {
               failures.current.refuseSaves = on;
               setRefuseSaves(on);
-            }} />
+            }}
+          />
           Refuse saves
         </label>
         <span className="text-muted-foreground">Turn on API down and click Next. Turn on Refuse saves and edit a cell.</span>
