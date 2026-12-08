@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-veto-keys-demo",
+  "title": "Data Grid Veto Keys Demo",
+  "author": "gridcn",
+  "description": "onCellKeyDown on a Notes column: Enter opens a notes panel instead of the cell editor, and F2 still edits.",
+  "registryDependencies": [
+    "button",
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-veto-keys-demo.tsx",
+      "content": "\"use client\";\n\nimport { useMemo, useState, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { DataGrid, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\n\ntype Order = { id: string; customer: string; notes: string };\n\nconst orders: Order[] = [\n  { id: \"o-1001\", customer: \"Northwind Traders\", notes: \"Deliver to the back door after 9 am.\" },\n  { id: \"o-1002\", customer: \"Blue Harbor Cafe\", notes: \"Call before delivery.\" },\n  { id: \"o-1003\", customer: \"Alpine Outfitters\", notes: \"Split the order into two boxes.\" },\n  { id: \"o-1004\", customer: \"Greenfield Market\", notes: \"\" },\n  { id: \"o-1005\", customer: \"Copper Kettle\", notes: \"Invoice goes to the head office.\" },\n];\n\n/** `onCellKeyDown` on the Notes column: Enter opens a notes panel instead of the cell editor. */\nexport default function DataGridVetoKeysDemo(): ReactNode {\n  const [open, setOpen] = useState<Pick<Order, \"customer\" | \"notes\"> | null>(null);\n  const columns = useMemo(\n    () =>\n      defineColumns<Order>()([\n        { id: \"customer\", header: \"Customer\", accessorKey: \"customer\", type: \"text\", width: 180 },\n        {\n          id: \"notes\",\n          header: \"Notes\",\n          accessorKey: \"notes\",\n          type: \"text\",\n          flex: 1,\n          onCellKeyDown: (ctx) => {\n            if (ctx.action !== \"edit\" || ctx.event.key !== \"Enter\") return;\n            if (ctx.cell) setOpen({ customer: ctx.cell.row.customer, notes: ctx.cell.row.notes });\n            return false;\n          },\n        },\n      ] as const),\n    [],\n  );\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">Select a Notes cell and press Enter: the panel opens. F2 or a double-click still edits the cell.</p>\n      <DataGrid aria-label=\"Orders\" className=\"h-[220px] w-full\" defaultData={orders} columns={columns} />\n      {open ? (\n        <section aria-label=\"Order notes\" className=\"flex items-start justify-between gap-3 rounded-md border bg-muted p-3 text-sm\">\n          <div>\n            <p className=\"m-0 font-medium\">{open.customer}</p>\n            <p className=\"m-0 text-muted-foreground\">{open.notes || \"No notes yet.\"}</p>\n          </div>\n          <Button type=\"button\" size=\"xs\" variant=\"outline\" onClick={() => setOpen(null)}>\n            Close\n          </Button>\n        </section>\n      ) : null}\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-veto-keys-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

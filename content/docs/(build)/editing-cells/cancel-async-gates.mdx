@@ -3,11 +3,12 @@ title: Gate cancellation and timeouts
 description: Abort the request of a slow gate with its signal, set a timeout for every gate, and show the pending state while a gate waits.
 icon: Timer
 type: feature
-demos: none
 aliases: ["abort signal", "gate timeout", "cancel paste request"]
 ---
 
 A gate is a callback that runs before the grid acts, such as `processPaste` or `onBeforeEditStart`. A gate can return a promise, and the grid waits for it. This page shows how to stop that wait: pass the `AbortSignal` of the gate to your request, set `gateTimeoutMs`, and read the pending state. [Async gates example](/docs/validation-examples/async-gates-example) runs the gates live.
+
+<ComponentPreview name="data-grid-gate-timeout-demo" />
 
 ## Cancel a request with the signal [#cancel-a-request-with-the-signal]
 

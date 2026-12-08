@@ -8,6 +8,8 @@ aliases: ["form", "edit form", "row form", "multi-field edit", "edit row in dial
 
 Inline editors change one cell. A form changes several fields of one row. Call `actions.editRows` with the form values to write them as one grid change. The keys of `changes` are column ids. Each column's `validate` runs, `validateRow` runs on the row, `onDataChange` and `onSave` fire once, and undo records one entry.
 
+<ComponentPreview name="data-grid-row-form-demo" />
+
 Before you start:
 
 - Give the grid a `ref`. The handle holds the `actions` object.
@@ -55,7 +57,7 @@ Before you start:
      onSave: (changes: Partial<Order>) => void;
    }) {
      const [customerName, setCustomerName] = useState(order.customerName);
-     const [price, setPrice] = useState(String(order.price));
+     const [price, setPrice] = useState(order.price.toString());
      const error = price.trim() === "" ? "Required" : priceRule(Number(price));
 
      function submit(event: FormEvent) {
@@ -83,7 +85,7 @@ Before you start:
    }
    ```
 
-3. Call `editRows` from the submit handler. This file is `orders.tsx`:
+3. Call `editRows` from the submit handler. Key the form on the row id and its values, so the form shows the restored values after an undo. This file is `orders.tsx`:
 
    ```tsx
    "use client";
@@ -110,7 +112,7 @@ Before you start:
          />
          {active && (
            <OrderForm
-             key={active.id}
+             key={`${active.id}:${active.customerName}:${active.price}`}
              order={active}
              onSave={(changes: Partial<Order>) =>
                gridRef.current?.actions.editRows([

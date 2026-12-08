@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-editable-columns-demo",
+  "title": "Data Grid Editable Columns Demo",
+  "author": "gridcn",
+  "description": "Column readOnly as a constant and as a row function, a grid-wide readOnly switch, an onBeforeEditStart veto, and the last onEditEnd result.",
+  "registryDependencies": [
+    "button",
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-editable-columns-demo.tsx",
+      "content": "\"use client\";\n\nimport { useState, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { DataGrid, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\n\ntype Order = { id: string; email: string; total: number; locked: boolean };\n\nconst orders: Order[] = [\n  { id: \"o-1\", email: \"ada@northwind.example\", total: 1280, locked: false },\n  { id: \"o-2\", email: \"kofi@blueharbor.example\", total: 345.5, locked: true },\n  { id: \"o-3\", email: \"yuki@alpine.example\", total: 2210, locked: false },\n  { id: \"o-4\", email: \"elena@greenfield.example\", total: 99.9, locked: false },\n];\n\nconst FROZEN_IDS = new Set([\"o-4\"]);\n\nconst columns = defineColumns<Order>()([\n  { id: \"email\", header: \"Email (read-only)\", accessorKey: \"email\", type: \"text\", width: 220, flex: 1, readOnly: true },\n  { id: \"total\", header: \"Total\", accessorKey: \"total\", type: \"number\", width: 110, readOnly: (row) => row.locked },\n  { id: \"locked\", header: \"Locked\", accessorKey: \"locked\", type: \"checkbox\", width: 90 },\n] as const);\n\n/** Column `readOnly` as a constant and as a row function, a grid-wide `readOnly` switch, and an `onBeforeEditStart` veto. */\nexport default function DataGridEditableColumnsDemo(): ReactNode {\n  const [readOnly, setReadOnly] = useState(false);\n  const [lastEnd, setLastEnd] = useState(\"none yet\");\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">\n        Double-click, press Enter, or type on a Total. Locked rows keep their total, and the last row refuses every edit. Last edit end: <span className=\"font-mono\">{lastEnd}</span>\n      </p>\n      <Button type=\"button\" size=\"sm\" variant={readOnly ? \"default\" : \"outline\"} aria-pressed={readOnly} className=\"self-start\" onClick={() => setReadOnly((value) => !value)}>\n        Read-only grid\n      </Button>\n      <DataGrid\n        aria-label=\"Orders\"\n        className=\"h-[220px] w-full\"\n        defaultData={orders}\n        columns={columns}\n        readOnly={readOnly}\n        onBeforeEditStart={({ rowId }) => !FROZEN_IDS.has(rowId)}\n        onEditEnd={(event) => setLastEnd(event.result)}\n      />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-editable-columns-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

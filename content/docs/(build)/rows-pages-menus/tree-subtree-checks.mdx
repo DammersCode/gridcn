@@ -8,6 +8,8 @@ aliases: ["checkSubtree", "check children", "cascade checks", "subtree selection
 
 On a tree, a check covers only its own row by default, and it stays while the parent of the row is closed. The header checkbox checks every row of the tree, also under closed parents, or the rows of the shown page. Delete, duplicate, copy, cut, clear, export, and `getSelectedRows()` take every checked row. Without a filter or page, a row added after a header check comes in checked. Of two rows with one id, a check goes to the first. A server tree keeps only the checks of the rows in view.
 
+<ComponentPreview name="data-grid-tree-checks-demo" />
+
 Set `checkSubtree` to make a checked parent check its descendants, also the rows under a closed parent:
 
 ```tsx

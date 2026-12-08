@@ -6,7 +6,7 @@ type: task
 aliases: ["detail form", "lazy detail row", "load detail content", "nested grid edits", "one detail row at a time", "accordion rows"]
 ---
 
-A [detail row](/docs/rows-pages-menus/master-detail) shows your content under its data row. This page shows a form, content from your server, a nested grid that keeps its edits, and one open row at a time.
+A [detail row](/docs/rows-pages-menus/master-detail) shows your content under its data row. This page shows a form, server content, a nested grid that keeps its edits, and one open row. The [Detail rows example](/docs/row-examples/detail-rows-example#form-detail-row) runs them.
 
 ## Before you start [#before-you-start]
 
@@ -109,7 +109,7 @@ The content unmounts on close, so each open fetches again. To fetch once for eac
 
 ## Keep the edits of a nested grid [#nested-grid]
 
-A nested grid in a detail row has its own store. With `defaultData`, its edits stay in that store and never reach the order. When the content unmounts, the edits go with it. To keep them, pass `data` and `onDataChange` to both grids. The nested grid writes its rows back to the order:
+A nested grid in a detail row has its own store. With `defaultData`, its edits stay in that store and never reach the order. When the content unmounts, they go too. To keep them, pass `data` and `onDataChange` to both grids. The nested grid writes its rows back to the order:
 
 ```tsx
 "use client";
@@ -168,7 +168,7 @@ export function Orders({ initial }: { initial: Order[] }) {
 }
 ```
 
-An edit in the nested grid gives the order a new object, and the nested grid receives the new lines. When the content unmounts, the sort, the filters, and the selection of the nested grid still reset.
+An edit in the nested grid gives the order a new object, and the nested grid receives the new lines. When the content unmounts, the nested grid still loses its sort, filters, and selection.
 
 ## Keep one detail row open [#one-at-a-time]
 

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-bulk-actions-demo",
+  "title": "Data Grid Bulk Actions Demo",
+  "author": "gridcn",
+  "description": "A bulk bar for checked rows: mark shipped through editRows, delete through deleteRows, and export through exportGrid; one undo step reverts the update or the delete.",
+  "dependencies": [
+    "sonner@^2.0.8"
+  ],
+  "registryDependencies": [
+    "button",
+    "sonner",
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history",
+    "@gridcn/data-grid-io"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-bulk-actions-demo.tsx",
+      "content": "\"use client\";\n\nimport { useRef, useState, type ReactNode } from \"react\";\nimport { toast } from \"sonner\";\nimport { Button } from \"@/components/ui/button\";\nimport { Toaster } from \"@/components/ui/sonner\";\nimport { DataGrid, defineColumns, type DataGridApi } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridState } from \"@/registry/default/components/data-grid-history/data-grid-history\";\nimport { exportGrid } from \"@/registry/default/components/data-grid-io/data-grid-io\";\n\ntype Order = { id: string; customer: string; status: string };\n\nconst initialOrders: Order[] = [\n  { id: \"SO-4001\", customer: \"Northwind Traders\", status: \"open\" },\n  { id: \"SO-4002\", customer: \"Blue Harbor Cafe\", status: \"open\" },\n  { id: \"SO-4003\", customer: \"Alpine Outfitters\", status: \"packed\" },\n  { id: \"SO-4004\", customer: \"Greenfield Market\", status: \"open\" },\n  { id: \"SO-4005\", customer: \"Copper Kettle\", status: \"shipped\" },\n  { id: \"SO-4006\", customer: \"Harbor Lights Inn\", status: \"packed\" },\n];\n\nconst columns = defineColumns<Order>()([\n  { id: \"customer\", header: \"Customer\", accessorKey: \"customer\", type: \"text\", width: 200, flex: 1 },\n  { id: \"status\", header: \"Status\", accessorKey: \"status\", type: \"text\", width: 120 },\n] as const);\n\n/** A bulk bar for the checked rows: one `editRows`, `deleteRows`, or `exportGrid` call per button; one undo step reverts the update or the delete. */\nexport default function DataGridBulkActionsDemo(): ReactNode {\n  const grid = useDataGridState(initialOrders);\n  const gridRef = useRef<DataGridApi<Order> | null>(null);\n  const [checkedCount, setCheckedCount] = useState(0);\n\n  const checkedIds = () => gridRef.current?.getSelection().rowIds ?? [];\n\n  const markShipped = () => {\n    const patches = checkedIds().map((rowId) => ({ rowId, changes: { status: \"shipped\" } }));\n    const { skipped } = gridRef.current?.actions.editRows(patches) ?? { skipped: [] };\n    if (skipped.length) toast(`${skipped.length} rows were not changed`);\n  };\n\n  const deleteChecked = () => {\n    gridRef.current?.actions.deleteRows([...checkedIds()]);\n  };\n\n  const exportChecked = () => {\n    const api = gridRef.current;\n    if (api) void exportGrid(api.store.getState(), { scope: \"selection\" });\n  };\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <div className=\"flex min-h-8 flex-wrap items-center gap-2\">\n        {checkedCount > 0 ? (\n          <div role=\"toolbar\" aria-label=\"Bulk actions\" className=\"flex flex-wrap items-center gap-2\">\n            <span className=\"text-sm\">{checkedCount} checked</span>\n            <Button type=\"button\" size=\"sm\" onClick={markShipped}>\n              Mark shipped\n            </Button>\n            <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={deleteChecked}>\n              Delete\n            </Button>\n            <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={exportChecked}>\n              Export CSV\n            </Button>\n          </div>\n        ) : (\n          <p className=\"m-0 text-sm text-muted-foreground\">Check rows in the marker column to show the bulk bar.</p>\n        )}\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" className=\"ml-auto\" disabled={!grid.history.canUndo} onClick={grid.history.undo}>\n          Undo\n        </Button>\n      </div>\n      <DataGrid\n        aria-label=\"Orders\"\n        className=\"h-[240px] w-full\"\n        {...grid}\n        ref={gridRef}\n        columns={columns}\n        rowMarkers=\"checkbox\"\n        onSelectionChange={(next) => setCheckedCount(next.rowIds.length)}\n      />\n      <Toaster />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-bulk-actions-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

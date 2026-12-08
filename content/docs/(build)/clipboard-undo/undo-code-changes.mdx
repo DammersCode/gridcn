@@ -4,10 +4,11 @@ description: Make changes that your code applies undoable with record or a chang
 type: feature
 aliases: ["programmatic undo", "undo api"]
 icon: Clock
-demos: none
 ---
 
 History records the changes that go through the grid's write path. A change that your code makes by replacing the `data` prop does not go through it, so the history never sees it. To make such a change undoable, apply it with `record`, or choose which sources the history keeps. [Undo and redo](/docs/clipboard-undo/undo-redo) shows the basic setup.
+
+<ComponentPreview name="data-grid-record-undo-demo" />
 
 ## Programmatic changes: record [#programmatic-changes-record]
 

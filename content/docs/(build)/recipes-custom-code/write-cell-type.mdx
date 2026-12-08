@@ -6,11 +6,13 @@ type: task
 aliases: ["custom cell type"]
 ---
 
-Most column needs end before a custom cell type. Take the first step that fits.
+Most column needs end before a custom cell type. Take the first step that fits. The demo shows a full custom type.
+
+<ComponentPreview name="data-grid-custom-cell-demo" />
 
 ## Format the display [#format-the-display]
 
-A `number` column formats its value with `options.format`, which takes any `Intl.NumberFormat` options. `options.locale` sets the language, and it defaults to the `locale` of the grid. Copy, export, sort, and the editor keep the raw number:
+A `number` column formats its value with `options.format`, which takes any `Intl.NumberFormat` options. `options.locale` sets the language and defaults to the grid `locale`. Copy, export, sort, and the editor keep the raw number:
 
 ```tsx
 import { defineColumns } from "@/components/data-grid/data-grid";
@@ -19,17 +21,11 @@ type Product = { id: string; price: number; margin: number };
 
 export const columns = defineColumns<Product>()([
   {
-    id: "price",
-    header: "Price",
-    accessorKey: "price",
-    type: "number",
+    id: "price", header: "Price", accessorKey: "price", type: "number",
     options: { format: { style: "currency", currency: "EUR" }, locale: "de" },
   },
   {
-    id: "margin",
-    header: "Margin",
-    accessorKey: "margin",
-    type: "number",
+    id: "margin", header: "Margin", accessorKey: "margin", type: "number",
     options: { format: { style: "percent", maximumFractionDigits: 1 } },
   },
 ]);
@@ -51,7 +47,7 @@ If the stored value, the editor, or the text round trip differs from every built
 2. Write `toText` for copy and export. Keep it plain and parseable.
 3. Write `toDisplayText` for the formatted text. Print, autosize, the header filter values, and the status bar totals read it ([pipeline](/docs/contracts/cell-type-contract#value-pipeline)). `Cell` decides what the cell shows.
 4. Write `fromText` for paste and typing. For text it cannot parse, call `rejectText()`. `UNPARSEABLE_MESSAGE` shows as `labels.grid.editorTextRejected`. Return `clearValue()` only to empty the cell on purpose.
-5. Write `Cell` and `Editor`. Start the editor from `useCellEditor`. It owns the draft and the focus, commits on Enter and on blur, and cancels on Escape.
+5. Write `Cell` and `Editor`. Start the editor from `useCellEditor`. It owns the draft and the focus, commits on Enter and blur, and cancels on Escape.
 6. Register the type in `cellTypes` under the name that a column uses in `type`. For XLSX numbers, pass `formatCell` to the export ([cell values](/docs/import-export/shape-export-file#cell-values)).
 
 The sample does all six steps:
@@ -60,14 +56,8 @@ The sample does all six steps:
 "use client";
 
 import {
-  CELL_INPUT_CLASS,
-  DataGrid,
-  defineCellType,
-  defineColumns,
-  rejectText,
-  useCellEditor,
-  type CellEditorProps,
-  type CellRenderProps,
+  CELL_INPUT_CLASS, DataGrid, defineCellType, defineColumns, rejectText,
+  useCellEditor, type CellEditorProps, type CellRenderProps,
 } from "@/components/data-grid/data-grid";
 import { Input } from "@/components/ui/input";
 
@@ -94,26 +84,20 @@ function format(value: number | null, options?: Options): string {
 
 function parse(text: string): number | null {
   const kept = text.replace(/[^0-9.,-]/g, "");
-  const groupsThousands = kept.includes(".") || /,\d{3}(?!\d)/.test(kept);
-  const plain = groupsThousands
-    ? kept.replace(/,/g, "")
-    : kept.replace(",", ".");
+  const grouped = kept.includes(".") || /,\d{3}(?!\d)/.test(kept);
+  const plain = grouped ? kept.replace(/,/g, "") : kept.replace(",", ".");
   const amount = Number(plain);
   return plain === "" || Number.isNaN(amount) ? null : amount;
 }
 
 type Value = number | null;
 
-function fromText(text: string): Value {
-  return text.trim() === "" ? null : (parse(text) ?? rejectText());
-}
+const fromText = (text: string): Value =>
+  text.trim() === "" ? null : (parse(text) ?? rejectText());
 
 function Cell({ value, options }: CellRenderProps<unknown, Value, Options>) {
-  return (
-    <span className="block truncate tabular-nums">
-      {format(value, options)}
-    </span>
-  );
+  const text = format(value, options);
+  return <span className="block truncate tabular-nums">{text}</span>;
 }
 
 function Editor(props: CellEditorProps<unknown, Value, Options>) {
@@ -146,10 +130,7 @@ type Product = { id: string; name: string; price: number | null };
 const columns = defineColumns<Product>()([
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
   {
-    id: "price",
-    header: "Price",
-    accessorKey: "price",
-    type: "money",
+    id: "price", header: "Price", accessorKey: "price", type: "money",
     options: { currency: "EUR" },
   },
 ]);
@@ -170,8 +151,8 @@ The `cellTypes` prop merges over the built-ins, so the `text` column keeps worki
 The sample keeps these rules:
 
 - It caches the `Intl.NumberFormat` by currency, so scrolling builds no formatter per cell.
-- `filter` lists every operator, because its list replaces the defaults.
-- It pins the locale to `"en-US"`. A default locale can differ between server and browser, which causes a hydration mismatch.
+- `filter` lists every operator. Its list replaces the defaults.
+- It pins the locale to `"en-US"`. A default locale can differ between server and browser and break hydration.
 - `Cell` and `Editor` can follow the grid with [`useDataGridSelector`](/docs/types-hooks/store-hooks#createdatagridhooks)`((s) => s.locale)`. `toDisplayText` gets no locale.
 
 ## Result
@@ -180,7 +161,7 @@ The Price column shows `€1,234.56` for the value `1234.56`. A paste of `$1,234
 
 ## Test the type [#testing-your-cell-type]
 
-`toText`, `fromText`, `isEmpty`, and `compare` are plain functions. Test them without rendering: `fromText("$1,234.56")` gives `1234.56`, and `fromText("not a price")` rejects the text.
+`toText`, `fromText`, `isEmpty`, and `compare` are plain functions. Test them without rendering: `fromText("$1,234.56")` gives `1234.56`, and `fromText("not a price")` rejects it.
 
 ## Related
 
