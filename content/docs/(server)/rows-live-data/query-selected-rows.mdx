@@ -14,9 +14,9 @@ A selection in `allMatching` mode covers rows that the grid never loaded. `query
 
 1. Pass `query.selection` to `handleGridRequest`.
 2. From the client, post `{ selection }` with the value of `useDataGridSelectedRows()`.
-3. To read one page of the selected rows, add `include: "ids"` or `include: "rows"`.
+3. To read one page of them, add `include: "ids"` or `include: "rows"`.
 
-This route answers the selection requests:
+This route answers selection requests:
 
 ```ts title="app/api/orders/selection/route.ts"
 import { handleGridRequest }
@@ -78,7 +78,7 @@ export function useReadSelectedIds() {
 
 ## Answer a tree selection [#tree]
 
-A server tree that checks whole subtrees sends mode `tree`, which your own handler answers. `parseTreeSelection(body, options)` reads it into a `ParsedTreeSelection` and throws `ServerSpecError` for a bad request. It bounds each id to 1,024 characters and the four lists to 100,000 ids together. It checks `spec` with `parseServerSpec` and `options`.
+A server tree that checks whole subtrees sends mode `tree`, which your handler answers. `parseTreeSelection(body, options)` reads it into a `ParsedTreeSelection` and throws `ServerSpecError` for a bad request. It bounds each id to 1,024 characters and the four lists to 100,000 ids together. It checks `spec` with `parseServerSpec` and `options`.
 
 - `checkedIds` lists rows checked with their subtree.
 - `uncheckedIds` lists rows unchecked with their subtree.
@@ -93,7 +93,7 @@ A row is in the selection when all three rules hold:
 - The row is not in `mixedIds`.
 - The row is in `checkedIds` or `exactIds`, or `spec` keeps it: it matches the filters and the search, or holds a match.
 
-This PostgreSQL query selects the rows of a `files` table. Pass `all` as `$1`, the four lists as `$2` to `$5`, the search text of `spec` as `$6`, and the tenant id as `$7`. `parseTreeSelection` applies no `rowScope`, so the walk repeats the tenant filter of the top-level query:
+This PostgreSQL query selects rows of a `files` table. Pass `all` as `$1`, the four lists as `$2` to `$5`, the search text of `spec` as `$6`, and the tenant id as `$7`. `parseTreeSelection` applies no `rowScope`, so the walk repeats the tenant filter of the top-level query:
 
 ```sql
 with recursive walk(id, inherited) as (
@@ -137,6 +137,7 @@ async function deleteSelected(input: unknown) {
 }
 
 export const POST = async (req: Request) => {
+  // this route deletes rows, so it must authenticate the request
   if (!(await getSession(req))) return new Response(null, { status: 401 });
   const maxBodyBytes = ordersQuery.selection.maxBodyBytes;
   return handleGridRequest(req, deleteSelected, { maxBodyBytes });
