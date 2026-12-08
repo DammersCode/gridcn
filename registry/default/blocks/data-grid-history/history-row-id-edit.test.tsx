@@ -53,7 +53,7 @@ describe("history after an edit of the row id field", () => {
 
   it("does not write an update for the old id onto the renamed row", () => {
     const grid = renamed();
-    act(() => grid.store().getState().actions.commitChange({ source: "app", ops: [{ type: "update", rowId: "r3", row: { id: "r3", name: "stale" } }] }));
+    act(() => grid.store().getState().actions.commitChange({ source: "app", ops: [{ type: "update", rowId: "r3", row: { id: "r3", name: "stale" }, prev: { id: "r3", name: "n3" } }] }));
     expect(grid.data()[3]).toEqual({ id: "z", name: "n3" });
   });
 
