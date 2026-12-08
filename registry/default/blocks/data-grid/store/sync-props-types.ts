@@ -451,8 +451,8 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onEditEnd?: ((event: GridEditEndEvent) => void) | undefined;
    /**
-    * Fires after a bulk paste, a fill, or an `updateCells` call settles, only when at least one cell
-    * was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
+    * Fires after a paste, a fill, a Delete or Cut clear, an `updateCells` call, a find and replace, or an
+    * `editRows` save or checkbox toggle settles, only when at least one cell was rejected by validation — the accepted cells are applied first. See {@link GridValidationErrorEvent}.
     */
    onValidationError?: ((event: GridValidationErrorEvent) => void) | undefined;
    /** Fired on a double-click on a cell. See {@link CellMouseHandler}. */
