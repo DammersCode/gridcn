@@ -647,7 +647,7 @@ describe("non-writable columns (accessorFn-only) in batch writes", () => {
             { viewRowIndex: 0, columnId: "name", value: "Written" },
             { viewRowIndex: 0, columnId: "computed", value: "must-be-skipped" },
           ],
-          "fill",
+          { source: "fill" },
         );
       }),
     ).not.toThrow();

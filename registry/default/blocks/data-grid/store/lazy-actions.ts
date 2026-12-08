@@ -1,6 +1,6 @@
 import type { createWarnOnce } from "../is-dev";
 import type { createCheckActions } from "./check-actions";
-import type { DataWriteActions } from "./data-write";
+import type { ApplyCellUpdatesAnyForm, DataWriteActions } from "./data-write";
 import type { createGroupActions } from "./group-actions";
 import type { createSearchActions } from "./search-actions";
 import { warnRenamed } from "./renamed-names";
@@ -27,7 +27,7 @@ export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdat
       commitCellValue: (...args) => writes().commitCellValue(...args),
       commitCellValueAt: (...args) => writes().commitCellValueAt(...args),
       deleteSelection: (...args) => writes().deleteSelection(...args),
-      applyCellUpdates: (...args) => writes().applyCellUpdates(...args),
+      applyCellUpdates: (...args: Parameters<ApplyCellUpdatesAnyForm>) => (writes().applyCellUpdates as ApplyCellUpdatesAnyForm)(...args),
       updateCells: (patches, options) => hold(patches, options, writes().updateCells(patches, options)),
       updateRows: (...args) => writes().updateRows(...args),
       editRows: (...args) => writes().editRows(...args),

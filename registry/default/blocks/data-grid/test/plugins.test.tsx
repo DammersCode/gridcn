@@ -755,7 +755,7 @@ describe("write guards on a readOnly grid", () => {
     const before = h.store().getState().data;
     act(() => {
       h.actions().commitChange(editChange("0", { ...rows[0]!, name: "Changed" }, rows[0]!));
-      h.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "edit");
+      h.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "edit" });
       h.actions().commitCellEdit("Changed");
       h.actions().commitCellValueAt({ col: 0, row: 0 }, "Changed");
     });

@@ -66,7 +66,7 @@ describe("optimistic saves that settle in any order", () => {
           const before = grid.pending.length;
           const rowId = start[edit.row]!.id;
           const actions = grid.store().getState().actions;
-          if (edit.col === "both") act(() => actions.applyCellUpdates([{ viewRowIndex: edit.row, columnId: "a", value: edit.value }, { viewRowIndex: edit.row, columnId: "b", value: `${edit.value}b` }], "paste"));
+          if (edit.col === "both") act(() => actions.applyCellUpdates([{ viewRowIndex: edit.row, columnId: "a", value: edit.value }, { viewRowIndex: edit.row, columnId: "b", value: `${edit.value}b` }], { source: "paste" }));
           else act(() => actions.commitCellValue({ rowId, columnId: edit.col }, edit.value));
           return grid.pending.length > before ? grid.pending[before] : undefined;
         });

@@ -20,6 +20,18 @@ export type CellErrorTarget = {
 /** One entry for {@link DataGridActions.setCellErrors}: the target cell plus its rejection message. */
 export type CellErrorEntry = CellErrorTarget & { message: string };
 
+/** Options of {@link DataGridActions.applyCellUpdates}. */
+export type ApplyCellUpdatesOptions = {
+  /** The `source` of the one `DataChange` the write emits. */
+  source: DataChange<unknown>["source"];
+  /** Cells your own check refused; `onValidationError` reports them with the same `source` after the write settles. */
+  rejected?: readonly GridBulkValidationError[] | undefined;
+  /** Cells of `validationMode: "warn"` columns whose value failed validation but is in `updates`; they merge into `cellErrors` in the same store write. */
+  warnings?: readonly CellErrorEntry[] | undefined;
+  /** New rows that land after the last row in the same change; `updates` can address them by the view index they will have. */
+  appended?: readonly unknown[] | undefined;
+};
+
 /** Options for {@link DataGridActions.deleteRows}. */
 export type DeleteRowsOptions = {
   /** `"row-operation"` (default) runs the delete gate and reaches `onSave`. `"stream"` is a push from the server. */
@@ -247,17 +259,17 @@ export type DataGridActions = {
   flashCells(cells: readonly CellRef[], durationMs?: number): void;
   /** Clears every non-readOnly cell in the current selection to its type's clearValue(), as one batch DataChange. A selection over `maxWriteCells` cells changes nothing. */
   deleteSelection(): void;
+  /** @deprecated Pass one options object: `applyCellUpdates(updates, { source, rejected, warnings, appended })`. Warns once in development. */
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;
   /**
-   * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRow`) as
+   * The one generic multi-cell write path: applies `updates` (view-index coords via `viewRowIndex`) as
    * a single `source`-tagged DataChange batch. Dedupes multiple updates to the same row/column
    * (last write wins), skips readOnly cells and no-op writes, preserves identity of untouched rows,
    * suppresses an empty batch entirely, and moves the selection to cover the touched view rect.
-   * With `rejected` present, fires `onValidationError` (same `source`) after the write settles.
-   * `warnings` (cells of `validationMode: "warn"` columns whose value failed validation but is in `updates`) merge into `cellErrors` in the same store write.
-   * `appended` holds new rows that land after the last row in the same change; `updates` can address them by the view index they will have.
-   * It needs a view that is the data in order, and with it the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
+   * See {@link ApplyCellUpdatesOptions} for `rejected`, `warnings`, and `appended`. `appended` needs a view that is the data
+   * in order. With any of the three the grid does not run the column `validate`: pass `rejected` and `warnings` from your own check.
    */
-  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], source: DataChange<unknown>["source"], rejected?: readonly GridBulkValidationError[], warnings?: readonly CellErrorEntry[], appended?: readonly unknown[]): void;
+  applyCellUpdates(updates: { viewRowIndex: number; columnId: string; value: unknown }[], options: ApplyCellUpdatesOptions): void;
   /**
    * The streaming write path: applies row-id-based {@link CellPatch}es in ONE `set()` and skips the
    * `computeViewIndex`/`computeSearchMatches` rebuild that a `data` prop replacement forces. This is

@@ -7,7 +7,8 @@ import { reportCallbackError } from "./write-ack";
 import { forgetDeferredRows } from "./deferred-rows";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
-import type { DataChange, GridBulkValidationError } from "../types";
+import type { DataChange } from "../types";
+import type { ApplyCellUpdatesOptions } from "./action-types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
 import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-writes";
@@ -138,13 +139,6 @@ function updatedRect(s: DataGridStoreState, updates: readonly CellUpdate[]): Pic
   };
 }
 
-/** What `applyCellUpdates` carries beside the writes: the validator verdicts of a resolved batch and the rows a paste appends. */
-export type CellUpdatesExtras = {
-  rejected: readonly GridBulkValidationError[] | undefined;
-  warnings: readonly CellErrorEntry[] | undefined;
-  appended: readonly unknown[] | undefined;
-};
-
 /** The write batch of `updates`, over the grid grown by `appended` rows when a paste appends them. */
 function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended: readonly unknown[] | undefined) {
   const grown = appended?.length ? withAppendedRows(s, appended) : null;
@@ -152,11 +146,11 @@ function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended
   return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown };
 }
 
-export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], source: DataChange<unknown>["source"], { rejected, warnings, appended }: CellUpdatesExtras): void {
+export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
   const { get, set, ctx, applyRowValidation } = env;
   const s = get();
   if (sourceRefusal(s, source)) return;
-  if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, source, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, source, r.rejected, r.warnings) });
+  if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, source, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, { source, rejected: r.rejected, warnings: r.warnings }) });
   // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
   const { batch, grown } = cellUpdatesBatch(s, updates, appended);

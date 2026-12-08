@@ -699,7 +699,7 @@ describe("updateCells — interaction state is never moved", () => {
   it("contrasts with applyCellUpdates, which moves the selection to the touched rect by design", () => {
     const { result } = renderInteraction();
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "price", value: 2 }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "price", value: 2 }], { source: "paste" }));
     expect(result.current.activeCell).toEqual({ col: 1, row: 2 });
   });
 });
@@ -803,7 +803,7 @@ describe("rowId index maintenance — one case per mutation path", () => {
     const onDataChange = vi.fn();
     const { result } = renderHarness({ onDataChange, defaultData: rows() });
     warm(result);
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "Pasted" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "Pasted" }], { source: "paste" }));
     act(() => result.current.actions.updateCells([{ rowId: "c", columnId: "price", value: 100 }], { source: "stream" }));
     const next = lastData(onDataChange);
     expect(next.find((r) => r.id === "c")).toMatchObject({ name: "Pasted", price: 100 });
@@ -1185,14 +1185,14 @@ describe("direct write paths — viewStale and searchMatches", () => {
     const { result } = renderHarness({ sortState: sortByName });
     expect(result.current.viewStale).toBe(false);
     // view order under name-asc is [Alice(b), Bob(c), Charlie(a)]; viewRow 0 is row "b".
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     expect(result.current.viewStale).toBe(true);
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
   });
 
   it("reconcileView recovers the order applyCellUpdates deferred", () => {
     const { result } = renderHarness({ sortState: sortByName });
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     act(() => result.current.actions.reconcileView());
     expect(result.current.viewIndex).toEqual([2, 0, 1]);
     expect(result.current.viewStale).toBe(false);
@@ -1222,7 +1222,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("leaves viewStale false when the written column feeds neither sort nor filter", () => {
     const { result } = renderHarness({ sortState: sortByName });
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: 999 }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: 999 }], { source: "paste" }));
     expect(result.current.viewStale).toBe(false);
   });
 
@@ -1231,7 +1231,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
     act(() => result.current.actions.setSearchText("Zulu"));
     expect(result.current.searchMatches).toHaveLength(0);
 
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
 
     expect(result.current.searchMatches).toHaveLength(1);
     expect(result.current.searchMatches[0]).toMatchObject({ row: 0, columnId: "name" });
@@ -1242,7 +1242,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
     act(() => result.current.actions.setSearchText("Charlie"));
     expect(result.current.searchMatches).toHaveLength(1);
 
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
 
     expect(result.current.searchMatches).toHaveLength(0);
   });
@@ -1273,7 +1273,7 @@ describe("direct write paths — viewStale and searchMatches", () => {
   it("allocates no new search state when no search is active", () => {
     const { result } = renderHarness();
     const before = result.current.searchMatches;
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     expect(result.current.searchMatches).toBe(before);
   });
 });

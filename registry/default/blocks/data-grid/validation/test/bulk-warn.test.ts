@@ -169,7 +169,7 @@ describe("validationMode warn in bulk writes", () => {
     if (resolution instanceof Promise) throw new Error("expected sync");
     expect(resolution.writes.map((w) => w.columnId)).toEqual(["soft"]);
     expect(resolution.rejected.map((r) => r.columnId)).toEqual(["hard"]);
-    s.actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
+    s.actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
     expect([...store.getState().cellErrors.keys()]).toEqual([cellErrorKey("r0", "soft")]);
   });
 

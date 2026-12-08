@@ -11,6 +11,7 @@ import { serializeCells } from "./serialize-cells";
 import { clipboardTextTooLarge, parseClipboard } from "./parse-clipboard";
 import { nextAnnouncement } from "../store/announcements";
 import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridActions, type DataGridStoreState } from "../store";
+import type { ApplyCellUpdatesOptions } from "../store/action-types";
 import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { resolveBulkWrites, type BulkCandidate } from "../validation/validate-batch";
 import { createWarnOnce, warnDevOnce } from "../is-dev";
@@ -373,9 +374,8 @@ function applyResolution(
   grow?: PasteGrowth,
 ): boolean {
   const resolution = resolveBulkWrites(afterAwait ? reresolveBulkWrites(s, candidates) : candidates, s);
-  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: Parameters<DataGridActions["applyCellUpdates"]>[2], warnings: Parameters<DataGridActions["applyCellUpdates"]>[3]) => {
-    if (grow && updates.length > 0) actions.applyCellUpdates(updates, "paste", rejected, warnings, grow.rows);
-    else actions.applyCellUpdates(updates, "paste", rejected, warnings);
+  const write = (updates: Parameters<DataGridActions["applyCellUpdates"]>[0], rejected: ApplyCellUpdatesOptions["rejected"], warnings: ApplyCellUpdatesOptions["warnings"]) => {
+    actions.applyCellUpdates(updates, { source: "paste", rejected, warnings, appended: grow && updates.length > 0 ? grow.rows : undefined });
   };
   if (!(resolution instanceof Promise)) {
     // rejected cells are reported by the write itself (same source, after the write's emit)

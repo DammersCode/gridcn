@@ -374,13 +374,13 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, "fill", resolved.rejected, resolved.warnings);
+          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
         }, settle).catch(fillThrew);
       } else {
         const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
-        actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
+        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
         actions.flashCells(flashed);
       }
 

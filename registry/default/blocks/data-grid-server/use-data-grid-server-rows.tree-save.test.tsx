@@ -67,7 +67,7 @@ describe("a server tree after a save", () => {
     act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 20 }));
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r2.c0", "r2.c1", "r2.c2", "r3"]));
     const before = t.server.calls.length;
-    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "parent", value: "r2" }], "edit"));
+    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "parent", value: "r2" }], { source: "edit" }));
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c2", "r1", "r2", "r0.c1", "r2.c0", "r2.c1", "r2.c2", "r3"]));
     const reloaded = t.server.parentsOf(t.server.calls.slice(before));
     expect(reloaded).toEqual(expect.arrayContaining(["r0", "r2"]));
@@ -79,7 +79,7 @@ describe("a server tree after a save", () => {
     act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 20 }));
     await waitFor(() => expect(t.ids()).toEqual(["r0", "r0.c0", "r0.c1", "r0.c2", "r1", "r2", "r2.c0", "r2.c1", "r2.c2", "r3"]));
     const before = t.server.calls.length;
-    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "renamed" }], "edit"));
+    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "renamed" }], { source: "edit" }));
     await waitFor(() => expect(t.server.calls.length).toBeGreaterThan(before));
     await waitFor(() => expect(t.hook().loading).toBe(false));
     expect(t.server.parentsOf(t.server.calls.slice(before))).toEqual(["r0"]);
@@ -101,7 +101,7 @@ describe("a server tree after a save", () => {
     }
     expect(t.ids()[40]).toBeUndefined();
     act(() => t.hook().gridProps.onRenderedRowsChange?.({ start: 0, end: 4 }));
-    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 41, columnId: "parent", value: "r0" }], "edit"));
+    act(() => void t.store().actions.applyCellUpdates([{ viewRowIndex: 41, columnId: "parent", value: "r0" }], { source: "edit" }));
     await waitFor(() => expect(t.ids().slice(0, 4)).toEqual(["r0", "r40", "r40.c0", "r0.c0"]));
     const ids = t.ids();
     expect(ids.filter((id, at) => id !== undefined && ids.indexOf(id) !== at)).toEqual([]);

@@ -328,7 +328,7 @@ describe("auto-clear on successful commit", () => {
     });
 
     act(() => {
-      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], "paste");
+      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], { source: "paste" });
     });
 
     expect(result.current.cellErrors.has("2:name")).toBe(false);
@@ -341,7 +341,7 @@ describe("auto-clear on successful commit", () => {
     });
 
     act(() => {
-      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], "paste");
+      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], { source: "paste" });
     });
 
     expect(result.current.cellErrors.get("3:name")).toBe("stale");

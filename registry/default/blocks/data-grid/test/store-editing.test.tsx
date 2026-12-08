@@ -70,7 +70,7 @@ describe("defaultData (uncontrolled mode)", () => {
     );
 
     act(() => {
-      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], "paste");
+      result.current.actions.applyCellUpdates([{ viewRowIndex: 1, columnId: "name", value: "Allison" }], { source: "paste" });
     });
     rerender();
 

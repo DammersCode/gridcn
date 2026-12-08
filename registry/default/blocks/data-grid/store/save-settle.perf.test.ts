@@ -31,7 +31,7 @@ describe("save settle at scale", () => {
     const start = performance.now();
     store.getState().actions.applyCellUpdates(
       Array.from({ length: 20_000 }, (_, i) => ({ viewRowIndex: i, columnId: "name", value: `x${i}` })),
-      "paste",
+      { source: "paste" },
     );
     await flush();
     await flush();
@@ -45,7 +45,7 @@ describe("save settle at scale", () => {
     const store = setup(20_000, () => new Promise((res) => void (release = () => res(undefined))));
     store.getState().actions.applyCellUpdates(
       Array.from({ length: 5000 }, (_, i) => ({ viewRowIndex: i, columnId: "name", value: `x${i}` })),
-      "paste",
+      { source: "paste" },
     );
     const plainSettleMs = bestMs(() => plainSaveCycle(5000));
     const start = performance.now();

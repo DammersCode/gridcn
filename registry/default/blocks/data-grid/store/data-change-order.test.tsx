@@ -196,7 +196,7 @@ const sites: Site[] = [
   },
   {
     site: "applyCellUpdates",
-    run: (store) => store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "paste"),
+    run: (store) => store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "paste" }),
     check: (data) => expect(byId(data, "a").name).toBe("Changed"),
   },
   {

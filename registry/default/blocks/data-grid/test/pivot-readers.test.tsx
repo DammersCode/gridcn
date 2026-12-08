@@ -204,7 +204,7 @@ describe("writes", () => {
     expect(state().editing).toBeNull();
     state().actions.commitCellValueAt({ col: 1, row: 0 }, 9);
     state().actions.commitCellValueAt({ col: 0, row: 0 }, "XX");
-    state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: generated, value: 9 }, { viewRowIndex: 1, columnId: "region", value: "XX" }], "paste");
+    state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: generated, value: 9 }, { viewRowIndex: 1, columnId: "region", value: "XX" }], { source: "paste" });
     state().actions.updateCells([{ rowId: "slot-0", columnId: generated, value: 9 }, { rowId: "slot-1", columnId: "region", value: "XX" }], { source: "replace" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(state().data.every((row) => row === undefined)).toBe(true);

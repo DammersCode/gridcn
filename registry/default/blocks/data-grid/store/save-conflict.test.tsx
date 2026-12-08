@@ -283,7 +283,7 @@ describe("resolveSaveConflict", () => {
     const m = mount(() => Promise.resolve({ rejected: [{ rowId: "a", current: theirs }, { rowId: "b", current: bTheirs }] }), {
       resolveSaveConflict: (ctx) => (ctx.rowId === "a" ? answer.promise : "theirs"),
     });
-    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "X" }, { viewRowIndex: 1, columnId: "name", value: "Y" }], "edit"));
+    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "X" }, { viewRowIndex: 1, columnId: "name", value: "Y" }], { source: "edit" }));
     await flush();
     answer.resolve("theirs");
     await flush();
