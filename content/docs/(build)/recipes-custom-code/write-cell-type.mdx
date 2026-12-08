@@ -8,6 +8,8 @@ aliases: ["custom cell type"]
 
 Most column needs end before a custom cell type. Take the first step that fits.
 
+<ComponentPreview name="data-grid-custom-cell-demo" />
+
 ## Format the display [#format-the-display]
 
 A `number` column formats its value with `options.format`, which takes any `Intl.NumberFormat` options. `options.locale` sets the language, and it defaults to the `locale` of the grid. Copy, export, sort, and the editor keep the raw number:
@@ -19,17 +21,11 @@ type Product = { id: string; price: number; margin: number };
 
 export const columns = defineColumns<Product>()([
   {
-    id: "price",
-    header: "Price",
-    accessorKey: "price",
-    type: "number",
+    id: "price", header: "Price", accessorKey: "price", type: "number",
     options: { format: { style: "currency", currency: "EUR" }, locale: "de" },
   },
   {
-    id: "margin",
-    header: "Margin",
-    accessorKey: "margin",
-    type: "number",
+    id: "margin", header: "Margin", accessorKey: "margin", type: "number",
     options: { format: { style: "percent", maximumFractionDigits: 1 } },
   },
 ]);
@@ -60,14 +56,8 @@ The sample does all six steps:
 "use client";
 
 import {
-  CELL_INPUT_CLASS,
-  DataGrid,
-  defineCellType,
-  defineColumns,
-  rejectText,
-  useCellEditor,
-  type CellEditorProps,
-  type CellRenderProps,
+  CELL_INPUT_CLASS, DataGrid, defineCellType, defineColumns, rejectText,
+  useCellEditor, type CellEditorProps, type CellRenderProps,
 } from "@/components/data-grid/data-grid";
 import { Input } from "@/components/ui/input";
 
@@ -94,26 +84,20 @@ function format(value: number | null, options?: Options): string {
 
 function parse(text: string): number | null {
   const kept = text.replace(/[^0-9.,-]/g, "");
-  const groupsThousands = kept.includes(".") || /,\d{3}(?!\d)/.test(kept);
-  const plain = groupsThousands
-    ? kept.replace(/,/g, "")
-    : kept.replace(",", ".");
+  const grouped = kept.includes(".") || /,\d{3}(?!\d)/.test(kept);
+  const plain = grouped ? kept.replace(/,/g, "") : kept.replace(",", ".");
   const amount = Number(plain);
   return plain === "" || Number.isNaN(amount) ? null : amount;
 }
 
 type Value = number | null;
 
-function fromText(text: string): Value {
-  return text.trim() === "" ? null : (parse(text) ?? rejectText());
-}
+const fromText = (text: string): Value =>
+  text.trim() === "" ? null : (parse(text) ?? rejectText());
 
 function Cell({ value, options }: CellRenderProps<unknown, Value, Options>) {
-  return (
-    <span className="block truncate tabular-nums">
-      {format(value, options)}
-    </span>
-  );
+  const text = format(value, options);
+  return <span className="block truncate tabular-nums">{text}</span>;
 }
 
 function Editor(props: CellEditorProps<unknown, Value, Options>) {
@@ -146,10 +130,7 @@ type Product = { id: string; name: string; price: number | null };
 const columns = defineColumns<Product>()([
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
   {
-    id: "price",
-    header: "Price",
-    accessorKey: "price",
-    type: "money",
+    id: "price", header: "Price", accessorKey: "price", type: "money",
     options: { currency: "EUR" },
   },
 ]);
