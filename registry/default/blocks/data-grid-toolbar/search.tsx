@@ -16,7 +16,6 @@ import {
   isMacPlatform,
   useDataGridActions,
   useDataGridKeymap,
-  useDataGridLabels,
   useDataGridScrollToCellAt,
   useDataGridSearchText,
 } from "@/registry/default/blocks/data-grid/data-grid";
@@ -38,6 +37,7 @@ import {
   pageUnitsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridSearch}. */
 export type DataGridSearchProps = {
@@ -66,7 +66,7 @@ function isInsideGridScope(target: EventTarget | null, instanceId: string, input
  */
 export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   const { className, placeholder, debounceMs } = props;
-  const labels = useDataGridLabels();
+  const labels = useToolbarLabels();
   const actions = useDataGridActions();
   const searchText = useDataGridSearchText();
   const matches = useDataGridSearchMatches();

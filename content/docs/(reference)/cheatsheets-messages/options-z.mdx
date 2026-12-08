@@ -132,12 +132,20 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="index-datagridheaderfilter" />`index` | The column's visible-column index. | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
 | <span id="initialanswer-usedatagridserverrows" />`initialAnswer` | The answer for the first state (`defaultSpec`, `defaultPage`, the first page size), for example from a Server Component. | `useDataGridServerRows` | [Server rows options](/docs/add-options/server/server-rows-options) |
 | <span id="labelcachekey-lookup-cell-type" />`labelCacheKey` | If its value changes, the grid drops the remembered labels of the column. | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
+| <span id="labels-datagridcontextmenu" />`labels` | Overrides the strings of the cell, row, and header menus, also of each `DataGridHeaderDropdown` inside this wrapper. | `DataGridContextMenu` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
+| <span id="labels-datagridexportbutton" />`labels` | Overrides the strings of the button and its menu. | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
+| <span id="labels-datagridimportbutton" />`labels` | Overrides the strings of the dialog. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
+| <span id="labels-datagridkeybindingsdialog" />`labels` | Overrides the strings of the dialog. | `DataGridKeybindingsDialog` | [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options) |
 | <span id="labels-datagridpaginationbar" />`labels` | i18n override for this footer's strings, merged key by key over the enclosing grid's `labels.pagination` (the built-in defaults outside a `DataGridProvider`). | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
+| <span id="labels-datagridprintbutton" />`labels` | Overrides the strings of the button. | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
+| <span id="labels-datagridsortlist" />`labels` | Overrides the strings of the sort list. | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
 | <span id="labels-datagridstatusbar" />`labels` | i18n overrides for this bar's strings, merged over `labels.statusBar`. | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
+| <span id="labels-datagridtoolbar" />`labels` | Overrides the strings of the toolbar and of the search, filter menu, and columns menu inside it. | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | <span id="labels-datagridviews" />`labels` | Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | <span id="labels-datetime-cell-type" />`labels` | Overrides the placeholder of the editor input and the message for a refused draft. | `dateTime` (cell type) | [Date-time options](/docs/add-options/cell-types/date-time-options#datetimeoptions) |
 | <span id="labels-multiselect-cell-type" />`labels` | Overrides the text of the editor and the `+N` text of the cell. | `multiSelect` (cell type) | [Multi-select options](/docs/add-options/cell-types/multi-select-options#multiselectoptions) |
 | <span id="labels-usedatagridcomments" />`labels` | Overrides the strings of the comments UI. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="labels-usedatagridfindreplace" />`labels` | Overrides the strings of the panel. | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
 | <span id="labels-lookup-cell-type" />`labels` | Overrides the text of the editor. | lookup cell type | [Lookup options](/docs/add-options/cell-types/lookup-options#lookupoptions) |
 | <span id="layout-datagridurlstate" />`layout` | Layout parts synced to the URL under `cols` (`order`), `hide` (`hidden`), `widths`, and `pins`. | `DataGridUrlState`, `useDataGridUrlState` | [URL state options](/docs/add-options/sort-filter-search/url-state-options#usedatagridurlstate) |
 | <span id="limits-usedatagridimportpreview" />`limits` | Size, row, column, cell, and unpacked-size bounds for every parse. Omitted fields use `DEFAULT_IMPORT_LIMITS`. | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
@@ -297,11 +305,11 @@ Options of the sort, filter, search, saved views, and URL add-ons.
 | `debounceMs`, `placeholder`, `className` | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
 | `className`, `onError` | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
 | aria-label | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
-| `className`, `children` | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
+| `className`, `children`, `labels` | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className` | `DataGridColumnsMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridcolumnsmenu) |
-| `className` | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
+| `className`, `labels` | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
 | `column`, `index`, `className`, `setFilterOperator`, `onError` | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
-| `scope`, `replaceAllLimit`, `processReplace`, `findScope`, `className` | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
+| `scope`, `replaceAllLimit`, `processReplace`, `findScope`, `className`, `labels` | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
 | `matchCase`, `wholeCell`, `only`, `skip`, `scope`, `replaceAllLimit` | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | `storage`, `value`, `defaultValue`, `onValueChange`, `enableDefaultView`, `onError` | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | `className`, `labels` | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
@@ -334,18 +342,18 @@ Options of the file add-ons.
 
 | Options | Used by | Page |
 | --- | --- | --- |
-| `formats`, `options`, `onError`, `className` | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
+| `formats`, `options`, `onError`, `className`, `labels` | `DataGridExportButton` | [Export options](/docs/add-options/import-export/export-options) |
 | `format`, `scope`, `includeHeaders`, `csvDelimiter`, `csvBom`, `sanitizeFormulas`, `fileName`, `sheetName`, `maxRows`, `xlsxWriter` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | `columns`, `formatCell`, `output`, `headers` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#shape-output) |
 | `source`, `maxBytes`, `signal`, `onProgress` | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
 | `scope`, `title`, `includeHeaders`, `orientation`, `maxRows`, `paperSize`, `direction`, `source`, `headers`, `css`, `signal` | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
-| `options`, `onError`, `className` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
+| `options`, `onError`, `className`, `labels` | `DataGridPrintButton` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | `className` | `DataGridImportButton` | [Import options](/docs/add-options/import-export/import-options) |
 | `open`, `onOpenChange`, `className` | `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | `csvDelimiter`, `sheetName`, `csvEncoding`, `signal`, `valueMode` | `parseImportFile` | [Import options](/docs/add-options/import-export/import-options#parseimportfile) |
 | `dataRows`, `mapping`, `columns`, `cellTypes`, `createRow`, `processCellFromText`, `signal`, `existingRows`, `unreadableMessage`, `validateRow`, `getRowId` | `buildImportedRows` | [Import options](/docs/add-options/import-export/import-options#buildimportedrows) |
 | `createRow`, `onImport`, `importDefaults`, `importLimits` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
-| `onError`, `onImportError`, `parseFile`, `accept`, `csvEncoding`, `processImportRows`, `processCellFromText`, `file`, `checkImport` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
+| `onError`, `onImportError`, `parseFile`, `accept`, `csvEncoding`, `processImportRows`, `processCellFromText`, `file`, `checkImport`, `labels` | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | `columnFallback`, `defaults`, `limits`, `parseFile`, `csvEncoding`, `onError` | `useDataGridImportPreview` | [Import options](/docs/add-options/import-export/import-options#usedatagridimportpreview) |
 
 ### Rows, pages, and menus
@@ -361,7 +369,7 @@ Options of the pagination, pinned rows, and menu add-ons.
 | `pageSizeOptions` | `useDataGridPager` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#grid-pager) |
 | `className`, `labels`, `windowSize`, `children`, `pageSizeOptions`, the fields of the pager | `DataGridPaginationBar` | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options) |
 | `column`, `index`, `trigger`, `getHeaderMenuItems`, `className` | `DataGridHeaderDropdown` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
-| `getCellMenuItems`, `getHeaderMenuItems`, `className`, `children` | `DataGridContextMenu` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
+| `getCellMenuItems`, `getHeaderMenuItems`, `className`, `children`, `labels` | `DataGridContextMenu` | [Context menu options](/docs/add-options/rows-pages-menus/context-menu-options) |
 | `topRows`, `bottomRows`, `status` | `useDataGridPinnedRows` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridpinnedrowsoptions) |
 | `fetchAggregates`, `columnIds`, `debounceMs`, `refreshAfterSave`, `onError` | `useDataGridServerAggregate`, `DataGridServerAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridserveraggregateoptions) |
 | `specs`, `options`, `onChange` | `DataGridAggregateReporter` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#datagridaggregatereporterprops) |
@@ -377,7 +385,7 @@ Options of the status bar and the key dialog.
 | Options | Used by | Page |
 | --- | --- | --- |
 | `aggregates`, `formatValue`, `labels`, `className`, `children` | `DataGridStatusBar` | [Status bar options](/docs/add-options/selection-shortcuts/status-bar-options) |
-| `open`, `onOpenChange`, `defaultOpen`, `trigger`, `className` | `DataGridKeybindingsDialog` | [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options) |
+| `open`, `onOpenChange`, `defaultOpen`, `trigger`, `className`, `labels` | `DataGridKeybindingsDialog` | [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options) |
 
 ### Server
 

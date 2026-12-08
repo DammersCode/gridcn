@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useDataGridLabels, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitAddonError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
 import type { SetFilterOption } from "./set-filter-list";
+import { useToolbarLabels } from "./toolbar-labels";
 
 const MAX_LABEL_LENGTH = 1000;
 
@@ -94,7 +95,7 @@ export function useServerFilterValues(
 ): ServerFilterValues | null {
   const enabled = useServerFilterValuesEnabled(column);
   const storeApi = useDataGridStoreApi();
-  const blanks = useDataGridLabels().toolbar.headerFilterBlanks;
+  const blanks = useToolbarLabels().toolbar.headerFilterBlanks;
   const [result, setResult] = useState<ServerFilterValues>({ status: "loading", options: [], known: new Map(), capped: false });
   const columnId = column.id;
   const pinnedRef = useRef(pinned);

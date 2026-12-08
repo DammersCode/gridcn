@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridLabels, type DataGridToolbarLabels, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridInstanceId, GRID_ATTR } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { ToolbarLabelsContext } from "./toolbar-labels";
 
 /** Props for {@link DataGridToolbar}. */
 export type DataGridToolbarProps = {
@@ -9,6 +10,8 @@ export type DataGridToolbarProps = {
   "aria-label"?: string | undefined;
   className?: string | undefined;
   children?: ReactNode | undefined;
+  /** Overrides the strings of the toolbar and of the search, filter menu, and columns menu inside it. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridToolbarLabels> | undefined;
 };
 
 /**
@@ -17,18 +20,18 @@ export type DataGridToolbarProps = {
  * share the grid's store.
  */
 export function DataGridToolbar(props: DataGridToolbarProps): ReactNode {
-  const { className, children } = props;
+  const { className, children, labels } = props;
   const instanceId = useDataGridInstanceId();
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
   return (
     <div
       role="group"
-      aria-label={props["aria-label"] ?? labels.toolbar.toolbarAriaLabel}
+      aria-label={props["aria-label"] ?? labels?.toolbarAriaLabel ?? gridLabels.toolbar.toolbarAriaLabel}
       {...{ [GRID_ATTR.instance]: instanceId }}
       data-grid-toolbar=""
       className={cn("flex items-center gap-2 overflow-x-auto border-b border-border bg-background px-2 py-1.5", className)}
     >
-      {children}
+      <ToolbarLabelsContext value={labels}>{children}</ToolbarLabelsContext>
     </div>
   );
 }

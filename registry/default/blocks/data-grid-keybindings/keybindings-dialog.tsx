@@ -13,9 +13,10 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useDataGridKeymap, useDataGridLabels, type DataGridLabels, type GridCommand, type Keymap } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridKeymap, useDataGridLabels, type DataGridKeybindingsLabels, type DataGridLabels, type DeepPartialLabels, type GridCommand, type Keymap } from "@/registry/default/blocks/data-grid/data-grid";
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
 import { BindingChips } from "./binding-label";
 import { GRID_ATTR, useDataGridCommands, useDataGridHasSearch, useDataGridInstanceId, useDataGridSelector, viewShapeOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
@@ -96,6 +97,8 @@ export type DataGridKeybindingsDialogProps = {
   trigger?: ReactElement | undefined;
   /** Merged into the dialog content root. */
   className?: string | undefined;
+  /** Overrides the strings of the dialog. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridKeybindingsLabels> | undefined;
 };
 
 /**
@@ -106,9 +109,10 @@ export type DataGridKeybindingsDialogProps = {
  * they're native browser clipboard events, not part of the keymap.
  */
 export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps): ReactNode {
-  const { open, onOpenChange, defaultOpen, trigger, className } = props;
+  const { open, onOpenChange, defaultOpen, trigger, className, labels: localLabels } = props;
   const keymap = useDataGridKeymap();
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "keybindings", localLabels), [gridLabels, localLabels]);
   const commands = useDataGridCommands();
   const createRow = useDataGridSelector((s) => s.createRow != null);
   const duplicateRow = useDataGridSelector((s) => s.duplicateRow != null);

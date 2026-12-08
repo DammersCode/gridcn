@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useDataGridActions, useDataGridApi, useDataGridCellTypes, useDataGridLabels, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
   columnLabelText,
@@ -24,6 +24,7 @@ import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, pl
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridHeaderFilter} — matches the core's `renderHeaderFilter` render-prop ctx exactly. */
 export type DataGridHeaderFilterProps = {
@@ -41,7 +42,7 @@ export type DataGridHeaderFilterProps = {
 
 function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "setFilterOperator" | "onError"> & { onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
   const { column, onClose, searchRef, setFilterOperator, onError } = props;
-  const labels = useDataGridLabels().toolbar;
+  const labels = useToolbarLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const cellTypes = useDataGridCellTypes();
   const storeApi = useDataGridStoreApi();
@@ -206,7 +207,7 @@ function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "set
  */
 export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNode {
   const { column, className } = props;
-  const labels = useDataGridLabels().toolbar;
+  const labels = useToolbarLabels().toolbar;
   const filtered = useDataGridIsColumnFiltered(column.id);
   const viewIsEmpty = useDataGridSelector((s) => s.viewIndex.length === 0);
   const api = useDataGridApi();

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
 import { callIsolated, columnLabelText, emitAddonError, reportCallbackError, warnDevOnce, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,
@@ -96,6 +97,8 @@ export type DataGridImportDialogProps<TData> = {
   className?: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Overrides the strings of the dialog. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridIOLabels> | undefined;
   /** Builds a fresh row for import row `index`; required. */
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Called with the fully-built rows on confirm; the consumer decides how to merge (replace, upsert, or a server call). Default: appends the rows to `data` as one undoable `"import"` change. A grid with `totalRowCount` holds a window of its result, so it has no default and needs this prop. Cells rejected by `validate` are already cleared in these rows. Can be async (e.g. a server upsert) — the dialog stays pending until it settles and surfaces a rejection instead of closing. `ctx.signal` aborts when the user cancels or the dialog closes; pass it to your request. */
@@ -144,14 +147,15 @@ type CheckStep<TData> = {
  * rejected cells are listed in {@link buildImportedRows}'s `rejected` result.
  */
 export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TData>): ReactNode {
-  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport } = props;
+  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport, labels: localLabels } = props;
   const onImportError = onError ? undefined : props.onImportError;
   const hasLegacyOnImportError = props.onImportError !== undefined;
   useEffect(() => {
     if (hasLegacyOnImportError) warnDevOnce("`onImportError` is deprecated; pass `onError`, which receives an `import-failed` event", "[data-grid-io]");
   }, [hasLegacyOnImportError]);
   const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const locale = useDataGridSelector((s) => s.locale);
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();

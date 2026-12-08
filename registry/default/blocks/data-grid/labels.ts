@@ -744,6 +744,11 @@ export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in 
   return result as T; // the merge keeps the shape of T
 }
 
+/** `labels` with its `key` slice deep-merged with the local `labels` override of an add-on component; `labels` itself without one. */
+export function withLocalLabels<K extends keyof DataGridLabels>(labels: DataGridLabels, key: K, local: DeepPartialLabels<DataGridLabels[K]> | undefined): DataGridLabels {
+  return local ? { ...labels, [key]: deepMergeLabels(labels[key], local) } : labels;
+}
+
 /** Pure deep merge for label overrides: plain objects merge recursively, everything else (functions, arrays, primitives) replaces the base value wholesale. An `undefined` override value keeps the base. */
 export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | undefined): T {
   if (!override) return base;

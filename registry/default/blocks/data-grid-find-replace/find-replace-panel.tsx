@@ -45,6 +45,8 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import type { GateContext } from "@/registry/default/blocks/data-grid/store/gate-signal";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import type { DataGridFindReplaceLabels, DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useFindResultWalk } from "./use-find-result-walk";
 import type { ReplaceOptions, ReplacePlan } from "./plan-replace";
 import { applyReplace, refOfMatch, type ReplaceCtx, type Status } from "./apply-replace";
@@ -65,6 +67,7 @@ export type PanelOptions = ReplaceOptions & {
   processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; this one warns once in development. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
   className?: string | undefined;
   findScope?: "loaded" | "result" | undefined;
+  labels?: DeepPartialLabels<DataGridFindReplaceLabels> | undefined;
 };
 
 type PanelProps = { panelStore: PanelStore };
@@ -136,7 +139,9 @@ export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
 
 function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
   const api = useDataGridApi();
-  const gridLabels = useDataGridLabels();
+  const storeLabels = useDataGridLabels();
+  const localLabels = panelStore.getOptions().labels;
+  const gridLabels = useMemo(() => withLocalLabels(storeLabels, "findReplace", localLabels), [storeLabels, localLabels]);
   const labels = gridLabels.findReplace;
   const readOnly = useDataGridReadOnly();
   const serverHeld = useDataGridSelector<unknown, boolean>((state) => state.serverHeld);

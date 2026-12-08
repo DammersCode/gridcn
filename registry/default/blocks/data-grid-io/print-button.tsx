@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
-import { useDataGridLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
 import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { useDataGridPrint } from "./use-data-grid-print";
@@ -13,6 +14,8 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 /** Props for {@link DataGridPrintButton}. */
 export type DataGridPrintButtonProps = {
   className?: string | undefined;
+  /** Overrides the strings of the button. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridIOLabels> | undefined;
   /** Print options applied to the pass; default `{ scope: "view", includeHeaders: true }`. */
   options?: PrintGridOptions | undefined;
   /** Receives a failed print as a `print-failed` event with `retry`, in place of the grid's `onError`. Without both, the failure logs a dev-only warning. */
@@ -25,8 +28,9 @@ export type DataGridPrintButtonProps = {
  * the toolbar's other icon buttons.
  */
 export function DataGridPrintButton(props: DataGridPrintButtonProps): ReactNode {
-  const { className, options, onError } = props;
-  const labels = useDataGridLabels();
+  const { className, options, onError, labels: localLabels } = props;
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const storeApi = useDataGridStoreApi();
   const { printGrid } = useDataGridPrint();
   const [busy, setBusy] = useState(false);

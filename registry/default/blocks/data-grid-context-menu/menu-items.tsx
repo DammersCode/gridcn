@@ -4,6 +4,8 @@ import {
   createContext,
   Fragment,
   useCallback,
+  useContext,
+  useMemo,
   type ReactNode,
 } from "react";
 import {
@@ -38,6 +40,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   formatShortcut,
   type DataGridActions,
+  type DataGridContextMenuLabels,
+  type DataGridLabels,
+  type DeepPartialLabels,
   type GridAction,
   viewIndexes,
   useDataGridActions,
@@ -54,6 +59,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
 import { useTreeRowMenuItems } from "./tree-menu-items";
 
 /** Ids of the built-in menu items. */
@@ -172,6 +178,16 @@ export type HeaderMenuItemsResolver = (ctx: HeaderMenuItemsCtx, defaults: GridMe
  */
 export const DataGridHeaderMenuItemsContext = createContext<HeaderMenuItemsResolver | null>(null);
 
+/** The `labels` override of the enclosing `DataGridContextMenu`, for its menus and the header dropdowns inside it. */
+export const DataGridContextMenuLabelsContext = createContext<DeepPartialLabels<DataGridContextMenuLabels> | undefined>(undefined);
+
+/** The grid labels with the override of the enclosing `DataGridContextMenu` merged into `contextMenu`. */
+export function useContextMenuLabels(): DataGridLabels {
+  const gridLabels = useDataGridLabels();
+  const local = useContext(DataGridContextMenuLabelsContext);
+  return useMemo(() => withLocalLabels(gridLabels, "contextMenu", local), [gridLabels, local]);
+}
+
 /** The view rows the row items act on for a menu opened on view row `row`. */
 export function useRowOperationTargets(row: number) {
   const selection = useDataGridSelection();
@@ -199,7 +215,7 @@ function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string)
 export function useDefaultGroupRowMenuItems(row: number): GridMenuItemSpec[] {
   const actions = useDataGridActions();
   const clipboard = useDataGridClipboard();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const meta = useDataGridGroupRow(row);
   const groupMode = useDataGridSelector((s) => s.groupMode);
   const specs: GridMenuItemSpec[] = [{ id: "copy", label: labels.contextMenu.copy, icon: <Copy className="size-4 text-muted-foreground" />, shortcut: "mod+c", onClick: () => void clipboard.copy() }];
@@ -230,7 +246,7 @@ export function useDefaultCellMenuItems(args: {
   const targets = useRowOperationTargets(row);
   const clipboard = useDataGridClipboard();
   const readOnly = useDataGridReadOnly();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const keymap = useDataGridKeymap();
   const commands = useDataGridCommands();
   const selectionPointer = useDataGridSelectionPointer();
@@ -325,7 +341,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const visibleColumns = useDataGridVisibleColumns();
   const savedWidth = useDataGridColumnWidth(columnId);
   const { enableColumnPinning, enableColumnResize, enableColumnReorder } = useDataGridColumnFeatureFlags();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const groupBy = useDataGridSelector((s) => s.groupBy);
   const pivotColumnId = useDataGridSelector((s) => s.pivotColumnIds[0]);
   // A server pivots only with aggregates, and its layer refuses a pivot column that cannot sort.
