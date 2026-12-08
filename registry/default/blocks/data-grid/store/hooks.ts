@@ -36,6 +36,8 @@ import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, Dat
 import { dataIndexAt } from "./view-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
 
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
 const gridWarnings = new WeakMap<object, ReturnType<typeof createWarnOnce>>();
 
 /** A development warning once per grid and key, so each grid on a page reports its own misuse. */
