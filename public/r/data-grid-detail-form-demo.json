@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-detail-form-demo",
+  "title": "Data Grid Detail Form Demo",
+  "author": "gridcn",
+  "description": "Detail rows with a note form that saves through editRows, shipments from a fake server, and one open row at a time.",
+  "registryDependencies": [
+    "button",
+    "input",
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-detail-form-demo.tsx",
+      "content": "\"use client\";\n\nimport { useEffect, useState, type FormEvent, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { Input } from \"@/components/ui/input\";\nimport { DataGrid, defineColumns, useDataGridApi } from \"@/registry/default/components/data-grid/data-grid\";\nimport { detailRows } from \"@/registry/default/components/data-grid/detail-rows\";\n\ntype Order = { id: string; customer: string; total: number; note: string };\ntype Shipment = { id: string; status: string };\ntype Load = { state: \"loading\" } | { state: \"done\"; shipments: Shipment[] };\n\nconst initialOrders: Order[] = [\n  { id: \"SO-5101\", customer: \"Northwind Traders\", total: 1280, note: \"Leave at the back door\" },\n  { id: \"SO-5102\", customer: \"Blue Harbor Cafe\", total: 345.5, note: \"\" },\n  { id: \"SO-5103\", customer: \"Alpine Outfitters\", total: 2210, note: \"Two boxes\" },\n  { id: \"SO-5104\", customer: \"Greenfield Market\", total: 99.9, note: \"\" },\n];\n\nconst SHIPMENTS: Record<string, Shipment[]> = {\n  \"SO-5101\": [{ id: \"sh-1\", status: \"Delivered Mon\" }],\n  \"SO-5103\": [\n    { id: \"sh-2\", status: \"In transit\" },\n    { id: \"sh-3\", status: \"Packed\" },\n  ],\n};\n\nconst columns = defineColumns<Order>()([\n  { id: \"customer\", header: \"Customer\", accessorKey: \"customer\", type: \"text\", width: 200, flex: 1 },\n  { id: \"total\", header: \"Total\", accessorKey: \"total\", type: \"number\", width: 110 },\n  { id: \"note\", header: \"Note\", accessorKey: \"note\", type: \"text\", width: 200 },\n] as const);\n\nfunction NoteForm({ order, close }: { order: Order; close: () => void }): ReactNode {\n  const api = useDataGridApi<Order>();\n  const [note, setNote] = useState(order.note);\n\n  const submit = (event: FormEvent) => {\n    event.preventDefault();\n    api.actions.editRows([{ rowId: order.id, changes: { note } }]);\n    close();\n    api.focus();\n  };\n\n  return (\n    <form onSubmit={submit} className=\"flex gap-2\">\n      <Input aria-label=\"Note\" className=\"h-8 max-w-64\" value={note} onChange={(event) => setNote(event.target.value)} />\n      <Button type=\"submit\" size=\"sm\">\n        Save\n      </Button>\n    </form>\n  );\n}\n\n// A fake server: answers after 500 ms and stops when the detail row closes first.\nfunction Shipments({ orderId }: { orderId: string }): ReactNode {\n  const [load, setLoad] = useState<Load>({ state: \"loading\" });\n\n  useEffect(() => {\n    const timer = setTimeout(() => setLoad({ state: \"done\", shipments: SHIPMENTS[orderId] ?? [] }), 500);\n    return () => clearTimeout(timer);\n  }, [orderId]);\n\n  if (load.state === \"loading\") return <p className=\"m-0 text-sm text-muted-foreground\">Loading shipments</p>;\n  if (load.shipments.length === 0) return <p className=\"m-0 text-sm text-muted-foreground\">No shipments yet</p>;\n  return <p className=\"m-0 text-sm\">Shipments: {load.shipments.map((s) => s.status).join(\", \")}</p>;\n}\n\nfunction renderDetail({ row, close }: { row: Order; close: () => void }): ReactNode {\n  return (\n    <div className=\"flex h-full flex-col justify-center gap-2 px-3\">\n      <NoteForm order={row} close={close} />\n      <Shipments orderId={row.id} />\n    </div>\n  );\n}\n\n/** A detail row holds a note form that saves through `editRows`, shipments from a fake server, and only one row opens at a time. */\nexport default function DataGridDetailFormDemo(): ReactNode {\n  const [openId, setOpenId] = useState<string | null>(null);\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">Open an order, change its note, and save. Opening another order closes the first.</p>\n      <DataGrid\n        aria-label=\"Orders\"\n        className=\"h-[300px] w-full\"\n        defaultData={initialOrders}\n        columns={columns}\n        getRowId={(row) => row.id}\n        detail={detailRows}\n        renderDetail={renderDetail}\n        detailHeight={96}\n        detailExpanded={{ mode: \"collapsed\", ids: openId ? [openId] : [] }}\n        onDetailExpandedChange={(next) => setOpenId(next.mode === \"collapsed\" ? (next.ids.at(-1) ?? null) : null)}\n      />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-detail-form-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

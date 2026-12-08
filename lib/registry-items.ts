@@ -130,4 +130,16 @@ export type RegistryItemName =
   | "data-grid-async-validation-demo"
   | "data-grid-error-toasts-demo"
   | "dropzone"
-  | "data-grid-veto-keys-demo";
+  | "data-grid-veto-keys-demo"
+  | "data-grid-clipboard-process-demo"
+  | "data-grid-record-undo-demo"
+  | "data-grid-gate-timeout-demo"
+  | "data-grid-render-cell-demo"
+  | "data-grid-row-form-demo"
+  | "data-grid-editable-columns-demo"
+  | "data-grid-role-lock-demo"
+  | "data-grid-detail-form-demo"
+  | "data-grid-remember-view-demo"
+  | "data-grid-bulk-actions-demo"
+  | "data-grid-plugin-demo"
+  | "data-grid-tree-checks-demo";

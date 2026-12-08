@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-record-undo-demo",
+  "title": "Data Grid Record Undo Demo",
+  "author": "gridcn",
+  "description": "A button adds a guest through record as one undo entry, and datasetKey clears the history when another list opens.",
+  "registryDependencies": [
+    "button",
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-record-undo-demo.tsx",
+      "content": "\"use client\";\n\nimport { useRef, useState, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { DataGrid, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridHistory } from \"@/registry/default/components/data-grid-history/data-grid-history\";\n\ntype Guest = { id: string; name: string; table: number };\n\nconst lists: Record<\"Friday\" | \"Saturday\", Guest[]> = {\n  Friday: [\n    { id: \"f-1\", name: \"Ada Becker\", table: 1 },\n    { id: \"f-2\", name: \"Kofi Mensah\", table: 1 },\n    { id: \"f-3\", name: \"Yuki Tanaka\", table: 2 },\n  ],\n  Saturday: [\n    { id: \"s-1\", name: \"Elena Rossi\", table: 3 },\n    { id: \"s-2\", name: \"Omar Haddad\", table: 3 },\n  ],\n};\n\nconst columns = defineColumns<Guest>()([\n  { id: \"name\", header: \"Guest\", accessorKey: \"name\", type: \"text\", width: 180, flex: 1 },\n  { id: \"table\", header: \"Table\", accessorKey: \"table\", type: \"number\", width: 90 },\n] as const);\n\n/** `record` adds a row as one undo entry, and `datasetKey` clears the history when the list changes. */\nexport default function DataGridRecordUndoDemo(): ReactNode {\n  const [day, setDay] = useState<keyof typeof lists>(\"Friday\");\n  const [data, setData] = useState<readonly Guest[]>(lists.Friday);\n  const history = useDataGridHistory<Guest>({ datasetKey: day });\n  const nextId = useRef(1);\n\n  const addGuest = () => {\n    const row = { id: `new-${nextId.current++}`, name: \"New guest\", table: 1 };\n    history.record({ ops: [{ type: \"insert\", rowId: row.id, row, index: data.length }] }, \"Add guest\");\n  };\n\n  const openList = (next: keyof typeof lists) => {\n    setData(lists[next]);\n    setDay(next);\n  };\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">Add a guest, then undo it with the button or Ctrl+Z. Switching the list clears the history.</p>\n      <div className=\"flex flex-wrap gap-2\">\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={addGuest}>\n          Add guest\n        </Button>\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" disabled={!history.canUndo} onClick={history.undo}>\n          Undo\n        </Button>\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" disabled={!history.canRedo} onClick={history.redo}>\n          Redo\n        </Button>\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" onClick={() => openList(day === \"Friday\" ? \"Saturday\" : \"Friday\")}>\n          Open {day === \"Friday\" ? \"Saturday\" : \"Friday\"}\n        </Button>\n      </div>\n      <DataGrid aria-label=\"Guests\" className=\"h-[220px] w-full\" data={data} columns={columns} onDataChange={setData} plugins={[history.plugin]} />\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-record-undo-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

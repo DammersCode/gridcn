@@ -1,10 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import BulkActionsDemo from "@/registry/default/examples/data-grid-bulk-actions-demo";
+import ClipboardProcessDemo from "@/registry/default/examples/data-grid-clipboard-process-demo";
+import DetailFormDemo from "@/registry/default/examples/data-grid-detail-form-demo";
+import EditableColumnsDemo from "@/registry/default/examples/data-grid-editable-columns-demo";
+import GateTimeoutDemo from "@/registry/default/examples/data-grid-gate-timeout-demo";
+import PluginDemo from "@/registry/default/examples/data-grid-plugin-demo";
+import RecordUndoDemo from "@/registry/default/examples/data-grid-record-undo-demo";
+import RememberViewDemo from "@/registry/default/examples/data-grid-remember-view-demo";
+import RenderCellDemo from "@/registry/default/examples/data-grid-render-cell-demo";
+import RoleLockDemo from "@/registry/default/examples/data-grid-role-lock-demo";
+import RowFormDemo from "@/registry/default/examples/data-grid-row-form-demo";
+import TreeChecksDemo from "@/registry/default/examples/data-grid-tree-checks-demo";
 import VetoKeysDemo from "@/registry/default/examples/data-grid-veto-keys-demo";
 import "@/app/global.css";
 
 const DEMOS = [
+  ["bulk-actions", <BulkActionsDemo key="bulk-actions" />],
+  ["clipboard-process", <ClipboardProcessDemo key="clipboard-process" />],
+  ["detail-form", <DetailFormDemo key="detail-form" />],
+  ["editable-columns", <EditableColumnsDemo key="editable-columns" />],
+  ["gate-timeout", <GateTimeoutDemo key="gate-timeout" />],
+  ["plugin", <PluginDemo key="plugin" />],
+  ["record-undo", <RecordUndoDemo key="record-undo" />],
+  ["remember-view", <RememberViewDemo key="remember-view" />],
+  ["render-cell", <RenderCellDemo key="render-cell" />],
+  ["role-lock", <RoleLockDemo key="role-lock" />],
+  ["row-form", <RowFormDemo key="row-form" />],
+  ["tree-checks", <TreeChecksDemo key="tree-checks" />],
   ["veto-keys", <VetoKeysDemo key="veto-keys" />],
 ] as const;
 
@@ -15,7 +39,10 @@ describe("build docs demos", () => {
   beforeEach(() => {
     errors = vi.spyOn(console, "error");
   });
-  afterEach(() => errors.mockRestore());
+  afterEach(() => {
+    errors.mockRestore();
+    localStorage.removeItem("gridcn-remember-view-demo");
+  });
 
   for (const [name, el] of DEMOS) {
     it(`${name} demo renders a grid with rows and no console errors`, async () => {

@@ -119,6 +119,7 @@ describe("every demo hydrates its server HTML without a mismatch", () => {
   it("lists the demos that read a stubbed browser API", () => {
     expect([...stubbed].sort()).toMatchInlineSnapshot(`
       [
+        "data-grid-bulk-actions-demo: matchMedia",
         "data-grid-error-toasts-demo: matchMedia",
         "data-grid-stream-rate-demo: IntersectionObserver",
         "data-grid-validation-demo: matchMedia",

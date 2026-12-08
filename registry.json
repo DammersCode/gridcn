@@ -6072,6 +6072,278 @@
       "categories": [
         "data"
       ]
+    },
+    {
+      "name": "data-grid-clipboard-process-demo",
+      "type": "registry:example",
+      "title": "Data Grid Clipboard Process Demo",
+      "description": "Prices copy with a dollar sign through processCellForClipboard, paste back through processCellFromClipboard, and processPaste trims every pasted cell.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-clipboard-process-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-clipboard-process-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-record-undo-demo",
+      "type": "registry:example",
+      "title": "Data Grid Record Undo Demo",
+      "description": "A button adds a guest through record as one undo entry, and datasetKey clears the history when another list opens.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-history"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-record-undo-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-record-undo-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-gate-timeout-demo",
+      "type": "registry:example",
+      "title": "Data Grid Gate Timeout Demo",
+      "description": "A slow onBeforeEditStart lock check: the signal stops the fake request, gateTimeoutMs ends the wait, useDataGridGatePending shows it, and onGateAborted logs each abort.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-gate-timeout-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-gate-timeout-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-render-cell-demo",
+      "type": "registry:example",
+      "title": "Data Grid Render Cell Demo",
+      "description": "renderCell draws a score bar and a status badge while the number and select types keep editing, sorting, and copying.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-render-cell-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-render-cell-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-row-form-demo",
+      "type": "registry:example",
+      "title": "Data Grid Row Form Demo",
+      "description": "A form saves two fields of the active row through actions.editRows as one validated change and one undo entry.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "input",
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-history"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-row-form-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-row-form-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-editable-columns-demo",
+      "type": "registry:example",
+      "title": "Data Grid Editable Columns Demo",
+      "description": "Column readOnly as a constant and as a row function, a grid-wide readOnly switch, an onBeforeEditStart veto, and the last onEditEnd result.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-editable-columns-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-editable-columns-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-role-lock-demo",
+      "type": "registry:example",
+      "title": "Data Grid Role Lock Demo",
+      "description": "A role switch: a column readOnly function locks prices for all but admins and for locked orders, and guests get no internal note column.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-role-lock-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-role-lock-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-detail-form-demo",
+      "type": "registry:example",
+      "title": "Data Grid Detail Form Demo",
+      "description": "Detail rows with a note form that saves through editRows, shipments from a fake server, and one open row at a time.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "input",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-detail-form-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-detail-form-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-remember-view-demo",
+      "type": "registry:example",
+      "title": "Data Grid Remember View Demo",
+      "description": "Sort, filters, search, and column layout saved to localStorage from the change callbacks and seeded back through the five default props.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-toolbar",
+        "DammersCode/gridcn/data-grid-sort-list"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-remember-view-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-remember-view-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-bulk-actions-demo",
+      "type": "registry:example",
+      "title": "Data Grid Bulk Actions Demo",
+      "description": "A bulk bar for checked rows: mark shipped through editRows, delete through deleteRows, and export through exportGrid, each one undo step.",
+      "author": "gridcn",
+      "dependencies": [
+        "sonner@^2.0.8"
+      ],
+      "registryDependencies": [
+        "button",
+        "sonner",
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-history",
+        "DammersCode/gridcn/data-grid-io"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-bulk-actions-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-bulk-actions-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-plugin-demo",
+      "type": "registry:example",
+      "title": "Data Grid Plugin Demo",
+      "description": "A plugin Overlay paints a tinted band over the picked column and follows scroll, resize, and the pinned Name column.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-plugin-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-plugin-demo.tsx"
+        },
+        {
+          "path": "registry/default/examples/demo-data.ts",
+          "type": "registry:example",
+          "target": "components/demo-data.ts"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-tree-checks-demo",
+      "type": "registry:example",
+      "title": "Data Grid Tree Checks Demo",
+      "description": "A task tree with checkbox markers and checkSubtree: a checked parent checks its descendants, also under a closed parent.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "button",
+        "DammersCode/gridcn/data-grid"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-tree-checks-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-tree-checks-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
     }
   ]
 }

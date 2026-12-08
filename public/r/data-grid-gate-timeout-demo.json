@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-gate-timeout-demo",
+  "title": "Data Grid Gate Timeout Demo",
+  "author": "gridcn",
+  "description": "A slow onBeforeEditStart lock check: the signal stops the fake request, gateTimeoutMs ends the wait, useDataGridGatePending shows it, and onGateAborted logs each abort.",
+  "registryDependencies": [
+    "button",
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-gate-timeout-demo.tsx",
+      "content": "\"use client\";\n\nimport { useRef, useState, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport {\n  DataGridBody,\n  DataGridHeader,\n  DataGridProvider,\n  DataGridRoot,\n  defineColumns,\n  useDataGridGatePending,\n} from \"@/registry/default/components/data-grid/data-grid\";\n\ntype Ticket = { id: string; title: string; assignee: string };\n\nconst GATE_TIMEOUT_MS = 2_000;\nconst SERVER_DELAYS_MS = [600, 4_000] as const;\n\nconst tickets: Ticket[] = [\n  { id: \"T-101\", title: \"Login page shows a blank screen\", assignee: \"Priya Joshi\" },\n  { id: \"T-102\", title: \"Export drops the last row\", assignee: \"Lukas Weber\" },\n  { id: \"T-103\", title: \"Dark mode contrast on badges\", assignee: \"Mei Chen\" },\n  { id: \"T-104\", title: \"Slow search on large projects\", assignee: \"Diego Reyes\" },\n];\n\nconst columns = defineColumns<Ticket>()([\n  { id: \"id\", header: \"Ticket\", accessorKey: \"id\", type: \"text\", width: 90, readOnly: true },\n  { id: \"title\", header: \"Title\", accessorKey: \"title\", type: \"text\", width: 240, flex: 1 },\n  { id: \"assignee\", header: \"Assignee\", accessorKey: \"assignee\", type: \"text\", width: 140 },\n] as const);\n\nfunction PendingLabel(): ReactNode {\n  const pending = useDataGridGatePending();\n  return <p className=\"m-0 min-h-5 text-sm text-muted-foreground\">{pending.has(\"onBeforeEditStart\") ? \"Asking the server for the lock...\" : \"\"}</p>;\n}\n\n/** A slow `onBeforeEditStart` lock check: the signal stops the fake request, `gateTimeoutMs` ends the wait, and `useDataGridGatePending` shows it. */\nexport default function DataGridGateTimeoutDemo(): ReactNode {\n  const [delayMs, setDelayMs] = useState<number>(SERVER_DELAYS_MS[0]);\n  const [log, setLog] = useState<{ id: number; line: string }[]>([]);\n  const nextLogId = useRef(0);\n  const addLog = (line: string) => {\n    const id = nextLogId.current++;\n    setLog((prev) => [{ id, line }, ...prev].slice(0, 5));\n  };\n\n  const askForLock = (_cell: unknown, { signal }: { signal: AbortSignal }) =>\n    new Promise<boolean>((resolve) => {\n      const timer = setTimeout(() => resolve(true), delayMs);\n      signal.addEventListener(\"abort\", () => clearTimeout(timer), { once: true });\n    });\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <p className=\"m-0 text-sm text-muted-foreground\">\n        Double-click a title to edit it. The fast server grants the lock. The slow server runs past the {GATE_TIMEOUT_MS} ms timeout, and Escape cancels the wait.\n      </p>\n      <div role=\"group\" aria-label=\"Server answer time\" className=\"flex gap-2\">\n        {SERVER_DELAYS_MS.map((ms) => (\n          <Button key={ms} type=\"button\" size=\"xs\" variant={delayMs === ms ? \"default\" : \"outline\"} aria-pressed={delayMs === ms} onClick={() => setDelayMs(ms)}>\n            Server {ms} ms\n          </Button>\n        ))}\n      </div>\n      <DataGridProvider\n        defaultData={tickets}\n        columns={columns}\n        onBeforeEditStart={askForLock}\n        gateTimeoutMs={{ onBeforeEditStart: GATE_TIMEOUT_MS }}\n        onGateAborted={({ gate, reason }) => addLog(`onGateAborted: ${gate}, \"${reason}\"`)}\n      >\n        <PendingLabel />\n        <DataGridRoot className=\"h-[200px]\">\n          <DataGridHeader />\n          <DataGridBody />\n        </DataGridRoot>\n      </DataGridProvider>\n      <ul role=\"log\" aria-label=\"Aborted gates\" className=\"m-0 flex min-h-12 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground\">\n        {log.length === 0 ? <li>No aborted gate yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}\n      </ul>\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-gate-timeout-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

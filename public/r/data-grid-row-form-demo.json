@@ -1,0 +1,25 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-row-form-demo",
+  "title": "Data Grid Row Form Demo",
+  "author": "gridcn",
+  "description": "A form saves two fields of the active row through actions.editRows as one validated change and one undo entry.",
+  "registryDependencies": [
+    "button",
+    "input",
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-row-form-demo.tsx",
+      "content": "\"use client\";\n\nimport { useRef, useState, type FormEvent, type ReactNode } from \"react\";\nimport { Button } from \"@/components/ui/button\";\nimport { Input } from \"@/components/ui/input\";\nimport { DataGrid, defineColumns, type DataGridApi } from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridHistory } from \"@/registry/default/components/data-grid-history/data-grid-history\";\n\ntype Order = { id: string; customerName: string; price: number };\n\nconst priceRule = (value: unknown) => (typeof value === \"number\" && value < 0 ? \"Price cannot be negative\" : null);\n\nconst columns = defineColumns<Order>()([\n  { id: \"customerName\", header: \"Customer\", accessorKey: \"customerName\", type: \"text\", width: 200, flex: 1 },\n  { id: \"price\", header: \"Price\", accessorKey: \"price\", type: \"number\", width: 120, validate: priceRule },\n] as const);\n\nconst initialOrders: Order[] = [\n  { id: \"SO-2041\", customerName: \"Northwind Traders\", price: 1280 },\n  { id: \"SO-2042\", customerName: \"Blue Harbor Cafe\", price: 345.5 },\n  { id: \"SO-2043\", customerName: \"Alpine Outfitters\", price: 2210 },\n  { id: \"SO-2044\", customerName: \"Greenfield Market\", price: 99.9 },\n];\n\nfunction OrderForm({ order, onSave }: { order: Order; onSave: (changes: Partial<Order>) => void }): ReactNode {\n  const [customerName, setCustomerName] = useState(order.customerName);\n  const [price, setPrice] = useState(String(order.price));\n  const error = price.trim() === \"\" ? \"Required\" : priceRule(Number(price));\n\n  const submit = (event: FormEvent) => {\n    event.preventDefault();\n    if (!error) onSave({ customerName, price: Number(price) });\n  };\n\n  return (\n    <form onSubmit={submit} aria-label={`Edit ${order.id}`} className=\"flex flex-wrap items-start gap-2\">\n      <Input aria-label=\"Customer\" className=\"w-48\" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />\n      <Input aria-label=\"Price\" className=\"w-28\" type=\"number\" value={price} onChange={(event) => setPrice(event.target.value)} />\n      <Button type=\"submit\" size=\"sm\">\n        Save\n      </Button>\n      {error ? <p className=\"m-0 self-center text-sm text-destructive\">{error}</p> : null}\n    </form>\n  );\n}\n\n/** A form saves two fields of the active row through `actions.editRows`: one validated change and one undo entry. */\nexport default function DataGridRowFormDemo(): ReactNode {\n  const gridRef = useRef<DataGridApi<Order> | null>(null);\n  const [orders, setOrders] = useState<readonly Order[]>(initialOrders);\n  const [activeId, setActiveId] = useState<string | null>(null);\n  const history = useDataGridHistory<Order>();\n  const active = orders.find((order) => order.id === activeId);\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <div className=\"flex items-center justify-between gap-2\">\n        <p className=\"m-0 text-sm text-muted-foreground\">Click a row, change both fields, and save. One undo reverts the whole form.</p>\n        <Button type=\"button\" size=\"sm\" variant=\"outline\" disabled={!history.canUndo} onClick={history.undo}>\n          Undo\n        </Button>\n      </div>\n      <DataGrid\n        aria-label=\"Orders\"\n        className=\"h-[200px] w-full\"\n        ref={gridRef}\n        data={orders}\n        columns={columns}\n        onDataChange={setOrders}\n        onActiveCellChange={(cell) => setActiveId(cell?.rowId ?? null)}\n        plugins={[history.plugin]}\n      />\n      {active ? (\n        <OrderForm key={`${active.id}:${active.customerName}:${active.price}`} order={active} onSave={(changes) => gridRef.current?.actions.editRows([{ rowId: active.id, changes }])} />\n      ) : (\n        <p className=\"m-0 text-sm text-muted-foreground\">No row selected.</p>\n      )}\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-row-form-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}
