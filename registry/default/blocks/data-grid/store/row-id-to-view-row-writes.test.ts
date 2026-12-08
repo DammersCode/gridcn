@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import { selectRowIdToViewRow } from "./hooks";
+import { rowIdsAtViewRows } from "./view-rows";
 import type { DataGridActions } from "./action-types";
 import type { InternalSyncProps } from "./types";
 
@@ -10,10 +11,15 @@ const columns = [
   { id: "id", header: "Id", accessorKey: "id" },
   { id: "name", header: "Name", accessorKey: "name" },
 ];
+let idReads = 0;
+const byId = (row: unknown) => {
+  idReads++;
+  return (row as Row).id;
+};
 const makeRows = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `n${i}` }));
 
 function mount(count = 8) {
-  const props = { data: makeRows(count), columns, getRowId: (row: unknown) => (row as Row).id, onDataChange: () => {} } as unknown as InternalSyncProps; // a test seed of the internal props
+  const props = { data: makeRows(count), columns, getRowId: byId, onDataChange: () => {} } as unknown as InternalSyncProps; // a test seed of the internal props
   const store = createDataGridStore(props);
   getInternalActions(store)._syncConfig(props);
   getInternalActions(store)._syncProps(props);
@@ -45,19 +51,24 @@ describe.each(Object.entries(RENAMES))("the rowId -> view row map after an id ed
     const map = selectRowIdToViewRow(s);
     expect(map.get(newId)).toBe(3);
     expect(map.has("r3")).toBe(false);
+    expect(rowIdsAtViewRows(s, [2, 3], (index) => `hole-${index}`)).toEqual(["r2", newId]);
     expect(s.rowIdentityVersion).toBe(version + 1);
   });
 });
 
 describe("a value-only stream tick that keeps every id", () => {
-  it("keeps rowIdentityVersion and the map", () => {
-    const store = mount();
+  it("keeps rowIdentityVersion and the map, and reads ids of the written rows only", () => {
+    const store = mount(10_000);
+    store.getState().actions.updateCells([{ rowId: "r1", columnId: "name", value: "warm" }], { source: "stream" });
     const before = selectRowIdToViewRow(store.getState());
     const version = store.getState().rowIdentityVersion;
+    idReads = 0;
     store.getState().actions.updateCells([{ rowId: "r3", columnId: "name", value: "x" }, { rowId: "r5", columnId: "name", value: "y" }], { source: "stream" });
     const s = store.getState();
     expect((s.data[3] as Row).name).toBe("x");
     expect(s.rowIdentityVersion).toBe(version);
     expect(selectRowIdToViewRow(s)).toBe(before);
+    // a handful of id reads per written row, never one per loaded row
+    expect(idReads).toBeLessThanOrEqual(10);
   });
 });
