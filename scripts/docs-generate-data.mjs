@@ -756,6 +756,7 @@ export const OPTION_PURPOSE = {
   "DataGridKeybindingsDialog.defaultOpen": "Sets the first open state when `open` is not set.",
   "useDataGridUrlPagination.defaultPageSize": "Omits `pageSize` from the URL when it equals this value.",
   "exportGrid.maxRows": "Caps the number of data rows that the export writes. A larger scope truncates the export and warns in development.",
+  "DataGridImportButton.onImportError": "Deprecated: use `onError`. Gets the error of an `onImport` rejection or a refused default append.",
   "DataGridImportButton.processImportRows": "Rewrites or drops the data rows before the grid maps them.",
   "useDataGridFindReplace.findScope": "Sets whether Next and Previous step through the loaded rows or the whole server result.",
   "useDataGridFindReplace.processReplace": "Runs after the plan exists and before the grid writes it.",
