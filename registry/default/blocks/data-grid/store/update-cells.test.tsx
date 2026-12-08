@@ -1120,13 +1120,13 @@ describe("row-index helpers", () => {
     const first = cache.resolve(data, getRowId as (row: unknown, i: number) => string);
     const next = data.slice();
     next[1] = { ...next[1]!, price: 999 };
-    cache.rebase(next);
+    cache.rebase(data, next);
     expect(cache.resolve(next, getRowId as (row: unknown, i: number) => string)).toBe(first);
   });
 
   it("rebase on a cold cache stays cold", () => {
     const cache = createRowIndexCache();
-    cache.rebase(rows());
+    cache.rebase(rows(), rows());
     const map = cache.resolve(rows(), getRowId as (row: unknown, i: number) => string);
     expect(map.size).toBe(3);
   });

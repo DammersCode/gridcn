@@ -42,7 +42,7 @@ function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, w
   const { ctx, set, applyRowValidation } = env;
   const batch = computeRowEditsBatch(s, writes);
   if (batch) {
-    ctx.rowIndexCache.rebase(batch.nextData);
+    ctx.rowIndexCache.rebase(s.data, batch.nextData);
     forgetDeferredRows(ctx);
     ctx.lastEmittedData = batch.nextData;
     const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
@@ -156,7 +156,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   const { batch, grown } = cellUpdatesBatch(s, updates, appended);
   if (!batch) return;
   if (grown) ctx.rowIndexCache.invalidate();
-  else ctx.rowIndexCache.rebase(batch.nextData);
+  else ctx.rowIndexCache.rebase(s.data, batch.nextData);
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
   const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);

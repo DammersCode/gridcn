@@ -3,7 +3,7 @@ import { sourceRefusal } from "./write-refusal";
 import { warnFlagsForOps } from "./commit";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
-import { applyChange } from "../interaction/history";
+import { applyChangeWith } from "../interaction/history";
 import { forgetDeferredRows } from "./deferred-rows";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
@@ -28,6 +28,14 @@ function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChan
   return change.source !== UNVALIDATED_SOURCE ? env.applyRowValidation(s, pruned, nextData, rowsToValidate(change.ops)) : pruned;
 }
 
+/** `[rowId, dataIndex]` of each row an update-only change wrote. */
+function writtenRows(change: DataChange<unknown>, indexById: ReadonlyMap<string, number>): [string, number][] {
+  return change.ops.flatMap((op): [string, number][] => {
+    const index = indexById.get(op.rowId);
+    return index === undefined ? [] : [[op.rowId, index]];
+  });
+}
+
 export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
   const { get, set, ctx, followView, remapEditing, carryRows } = env;
   const s = get();
@@ -38,11 +46,13 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
     return;
   }
   if (change.ops.length === 0) return;
-  const nextData = applyChange(s.data, change, s.getRowId);
+  const movesRows = change.ops.some((op) => op.type !== "update");
+  const indexById = movesRows ? undefined : ctx.rowIndexCache.resolveIncremental(s.data, s.getRowId, change.ops.map((op) => op.rowId));
+  const nextData = applyChangeWith(s.data, change, s.getRowId, { indexById });
   followStaleRows(ctx, change.ops);
   if (!rowsChanged(s.data, nextData)) return;
-  const movesRows = change.ops.some((op) => op.type !== "update");
-  ctx.rowIndexCache.invalidate();
+  if (indexById) ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRows(change, indexById));
+  else ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
   env.pruneRowValidationKeys(nextData, s.getRowId);

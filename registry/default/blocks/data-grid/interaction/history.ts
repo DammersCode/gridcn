@@ -62,6 +62,8 @@ export function applyChange<TData>(data: readonly TData[], change: DataChange<TD
 export type ApplyChangeOptions<TData> = {
   /** Picks the row an `update` operation writes, given the row currently in `data`. Default: the operation's own `row`. */
   rowOfUpdate?: ((op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData) | undefined;
+  /** The first data index of each id an update names, such as the grid's row index (`dataIndexesOf`). An update-only change then reads no row id. */
+  indexById?: ReadonlyMap<string, number> | undefined;
 };
 
 /** {@link applyChange} with options; internal to the add-ons, not on the consumer barrel. */
@@ -69,9 +71,9 @@ export function applyChangeWith<TData>(
   data: readonly TData[],
   change: DataChange<TData>,
   getRowId: (row: TData, index: number) => string,
-  { rowOfUpdate }: ApplyChangeOptions<TData> = {},
+  { rowOfUpdate, indexById: knownIndexes }: ApplyChangeOptions<TData> = {},
 ): TData[] {
-  if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, getRowId, rowOfUpdate);
+  if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, knownIndexes ?? firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), getRowId), rowOfUpdate);
   const indexById = new Map<string, number>();
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
@@ -214,12 +216,12 @@ export function firstIndexOfIds<TData>(data: readonly (TData | undefined)[], row
 }
 
 /** An update-only change: each update writes the first row with its id, the last update of an id wins. */
-function applyUpdates<TData>(data: readonly TData[], ops: readonly DataOp<TData>[], getRowId: (row: TData, index: number) => string, rowOfUpdate: ApplyChangeOptions<TData>["rowOfUpdate"]): TData[] {
-  const indexById = firstIndexOfIds(data, new Set(ops.map((op) => op.rowId)), getRowId);
+function applyUpdates<TData>(data: readonly TData[], ops: readonly DataOp<TData>[], indexById: ReadonlyMap<string, number>, rowOfUpdate: ApplyChangeOptions<TData>["rowOfUpdate"]): TData[] {
   const out = data.slice();
   for (const op of ops) {
     const index = indexById.get(op.rowId);
-    if (op.type !== "update" || index === undefined) continue;
+    // the grid's index also names unloaded holes, which an update never writes
+    if (op.type !== "update" || index === undefined || data[index] === undefined) continue;
     out[index] = rowOfUpdate ? rowOfUpdate(op, itemAt(data, index)) : op.row;
   }
   return out;

@@ -30,8 +30,9 @@ describe("resolveIncremental", () => {
         let data: readonly Row[] = initial.map((id, v) => ({ id, v }));
         for (const step of ops) {
           if (step.kind === "rebase") {
+            const prev = data;
             data = data.map((row) => ({ ...row, v: row.v + 1 }));
-            cache.rebase(data);
+            cache.rebase(prev, data);
           } else if (step.kind === "invalidate") cache.invalidate();
           else if (step.kind === "replace") {
             data = step.rows.map((id, v) => ({ id, v }));
@@ -54,8 +55,9 @@ describe("resolveIncremental", () => {
     let data: readonly Row[] = Array.from({ length: 10 }, (_, v) => ({ id: `r${v}`, v }));
     for (let call = 0; call < 3; call++) {
       cache.resolveIncremental(data, getRowId, ["r9"]);
+      const prev = data;
       data = data.map((row) => ({ ...row }));
-      cache.rebase(data);
+      cache.rebase(prev, data);
     }
     const before = calls();
     expect(cache.resolveIncremental(data, getRowId, ["r9"]).get("r9")).toBe(9);

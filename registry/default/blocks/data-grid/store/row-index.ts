@@ -34,9 +34,11 @@ export type RowIndexCache = {
    * Carries the cached map across a value-only edit that rebuilt the `data` array without moving any
    * row (every cell-write path: `commitEditing`, `commitCellValue`, `deleteSelection`,
    * `applyCellUpdates`, `updateCells`). Without this a single user edit between two streaming ticks
-   * would force a full O(n) rebuild on the next patch. No-op when the cache is already cold.
+   * would force a full O(n) rebuild on the next patch. No-op when the cache is cold or built from another array than `prevData`.
    */
-  rebase(nextData: readonly unknown[]): void;
+  rebase(prevData: readonly unknown[], nextData: readonly unknown[]): void;
+  /** {@link RowIndexCache.rebase} after an update that wrote the rows at `written` (`[rowId, dataIndex]`); invalidates instead when a written row no longer returns its id. */
+  rebaseUpdated(prevData: readonly unknown[], nextData: readonly unknown[], getRowId: RowIdOf, written: Iterable<readonly [string, number]>): void;
 };
 
 /** Rows that one {@link RowIndexCache.resolveIncremental} call adds to a map in progress. */
@@ -61,6 +63,15 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
     cachedMap = map;
     partial = null;
     return map;
+  };
+  const invalidate = () => {
+    cachedData = null;
+    cachedMap = null;
+    partial = null;
+  };
+  const rebase = (prevData: readonly unknown[], nextData: readonly unknown[]) => {
+    if (cachedMap && cachedData === prevData) cachedData = nextData;
+    if (partial?.data === prevData) partial.data = nextData;
   };
   return {
     resolve(data, getRowId) {
@@ -110,14 +121,12 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
       }
       return found;
     },
-    invalidate() {
-      cachedData = null;
-      cachedMap = null;
-      partial = null;
-    },
-    rebase(nextData) {
-      if (cachedMap) cachedData = nextData;
-      if (partial) partial.data = nextData;
+    invalidate,
+    rebase,
+    rebaseUpdated(prevData, nextData, getRowId, written) {
+      if (cachedData !== prevData && partial?.data !== prevData) return;
+      for (const [rowId, index] of written) if (getRowId(nextData[index], index) !== rowId) return invalidate();
+      rebase(prevData, nextData);
     },
   };
 }

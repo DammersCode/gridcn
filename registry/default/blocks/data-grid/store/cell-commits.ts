@@ -35,7 +35,7 @@ export function commitValueAt(env: WriteEnv, coord: ViewCoord, value: unknown, {
     if (result.warnings) set({ cellErrors: mergeCellErrors(s.cellErrors, result.warnings) });
     return true;
   }
-  ctx.rowIndexCache.rebase(result.data);
+  ctx.rowIndexCache.rebase(s.data, result.data);
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
   const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
@@ -107,7 +107,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
     emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
     return;
   }
-  ctx.rowIndexCache.rebase(result.data);
+  ctx.rowIndexCache.rebase(s.data, result.data);
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
   const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
