@@ -111,6 +111,44 @@ describe("build docs demos", () => {
     await expect.poll(() => document.querySelector('[role="grid"] input')).not.toBeNull();
   });
 
+  it("gate-timeout: the slow server runs past the timeout, so the editor stays closed and onGateAborted logs it", async () => {
+    await render(<GateTimeoutDemo />);
+    await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
+    await userEvent.dblClick(await firstCell("title", "first-title"));
+    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
+    await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "timeout"'), { timeout: 4_000 }).toBeVisible();
+    expect(page.getByText("Asking the server for the lock...").query()).toBeNull();
+    expect(document.querySelector('[role="grid"] input')).toBeNull();
+  });
+
+  it("gate-timeout: Escape cancels the wait, so the editor stays closed and onGateAborted logs it", async () => {
+    await render(<GateTimeoutDemo />);
+    await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
+    await userEvent.dblClick(await firstCell("title", "first-title"));
+    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "cancelled"')).toBeVisible();
+    expect(document.querySelector('[role="grid"] input')).toBeNull();
+  });
+
+  it("clipboard-process: a pasted ' $8.75 ' is trimmed, loses its $, and lands as 8.75", async () => {
+    await render(<ClipboardProcessDemo />);
+    const cell = await firstCell("price", "first-price");
+    await userEvent.click(cell);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", " $8.75 ");
+    cell.element().dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData }));
+    await expect.poll(() => cellTexts("price")[0]).toBe("8.75");
+  });
+
+  it("record-undo: Undo removes the guest that record added", async () => {
+    await render(<RecordUndoDemo />);
+    await userEvent.click(page.getByRole("button", { name: "Add guest" }));
+    await expect.poll(() => cellTexts("name")).toContain("New guest");
+    await userEvent.click(page.getByRole("button", { name: "Undo" }));
+    await expect.poll(() => cellTexts("name")).toEqual(["Ada Becker", "Kofi Mensah", "Yuki Tanaka"]);
+  });
+
   it("bulk-actions: a checked row shows the bar, and Mark shipped writes its status", async () => {
     await render(<BulkActionsDemo />);
     await page.getByRole("checkbox", { name: /row 1/i }).first().click();
