@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -124,16 +124,18 @@ export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source
  */
 export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData> = {}): UseDataGridHistoryResult<TData> {
   const { capacity, datasetKey, recordSources } = opts;
-  const onSkipRef = useRef(opts.onSkip);
-  onSkipRef.current = opts.onSkip;
   const warnedSparseData = useRef(false);
   const warnedNotMounted = useRef(false);
   const [history] = useState(() => createHistory<TData>({ capacity }));
-  history.setCapacity(capacity ?? 100);
   // history's canUndo/canRedo are getters on a mutable object; this forces a re-render
   // after every mutating call so callers see them update even when nothing else re-renders
   // this hook (e.g. `clear()`, or a consumer setter that dedupes identical arrays).
   const [, forceUpdate] = useState(0);
+  useLayoutEffect(() => {
+    const size = history.size;
+    history.setCapacity(capacity ?? 100);
+    if (history.size !== size) forceUpdate((n) => n + 1);
+  }, [capacity, history]);
 
   // stale entries reference the old dataset: undo after a swap would resurrect dead rows
   const fixedKey = typeof datasetKey === "function" ? undefined : datasetKey;
@@ -144,10 +146,6 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     history.clear();
     forceUpdate((n) => n + 1);
   }, [fixedKey, history]);
-  const specKeyRef = useRef(typeof datasetKey === "function" ? datasetKey : null);
-  specKeyRef.current = typeof datasetKey === "function" ? datasetKey : null;
-  const historyRef = useRef(history);
-  historyRef.current = history;
 
   const recorded = useMemo(
     () =>
@@ -156,8 +154,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       ),
     [recordSources],
   );
-  const recordedRef = useRef(recorded);
-  recordedRef.current = recorded;
+  const options = usePluginOptions({ onSkip: opts.onSkip, specKeyOf: typeof datasetKey === "function" ? datasetKey : null, recorded });
 
   // The grid's imperative handle, stashed by the plugin's Mount (and refreshed by every
   // command/observer ctx): the imperative `undo`/`redo`/`record` triggers below run through it.
@@ -217,9 +214,9 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       else history.discard(change);
       forceUpdate((n) => n + 1);
       announceRef.current?.("historyBlocked", missing.length, partial);
-      callIsolated("useDataGridHistory onSkip threw:", () => onSkipRef.current?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
+      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
     },
-    [history, warnNotMounted],
+    [history, options, warnNotMounted],
   );
 
   const undo = useCallback(() => applyHistoryChange("undo"), [applyHistoryChange]);
@@ -288,20 +285,21 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const filterJoin = useDataGridSelector((s) => s.filterJoin);
       const groupBy = useDataGridSelector((s) => s.groupBy);
       const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
+      const specKeyOf = useSyncExternalStore(options.subscribe, () => options.getState().specKeyOf, () => options.getState().specKeyOf);
       const specKey = useMemo(
         () =>
-          specKeyRef.current?.({
+          specKeyOf?.({
             ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }),
             ...(groupBy.length > 0 ? { groupBy } : null),
             ...(pivotColumnIds.length > 0 ? { pivot: { columnIds: pivotColumnIds } } : null),
           }),
-        [sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
+        [specKeyOf, sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
       );
       const lastSpecKey = useRef(specKey);
       useEffect(() => {
         if (lastSpecKey.current === specKey) return;
         lastSpecKey.current = specKey;
-        historyRef.current.clear();
+        history.clear();
         forceUpdate((n) => n + 1);
       }, [specKey]);
       return null;
@@ -334,7 +332,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
           return;
         }
         if (change.source === "history") return;
-        if (!recordedRef.current.has(change.source) || rolledBack.has(change)) return;
+        if (!options.getState().recorded.has(change.source) || rolledBack.has(change)) return;
         history.push(change);
         forceUpdate((n) => n + 1);
       },
@@ -355,7 +353,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       keymap: HISTORY_KEYMAP,
       Mount: mountRef.current ?? undefined,
     }),
-    [history, rolledBack, undo, redo],
+    [history, options, rolledBack, undo, redo],
   );
 
   return {
