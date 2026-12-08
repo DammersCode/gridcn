@@ -90,26 +90,40 @@ export function matchKeymap(
   isMac: boolean,
   include?: (action: GridAction) => boolean,
 ): GridAction | null {
-  let best: { action: GridAction; specificity: number; consumer: boolean } | null = null;
+  let best: CompiledBinding | null = null;
 
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // same Object.entries key loss
-    if (!bindings) continue;
+  for (const { action, bindings } of compileKeymap(keymap)) {
     if (include && !include(action)) continue;
-    for (const raw of bindings) {
-      const parsed = parseBinding(raw);
-      if (!matchesBinding(event, parsed, isMac)) continue;
-      const consumer = !isDefaultBinding(action, raw);
-      const specificity =
-        (parsed.mod ? 1 : 0) + (parsed.ctrl ? 1 : 0) + (parsed.shift ? 1 : 0) + (parsed.alt ? 1 : 0);
-      if (!best || specificity > best.specificity) {
-        best = { action, specificity, consumer };
-      } else if (specificity === best.specificity && consumer && !best.consumer) {
-        best = { action, specificity, consumer };
-      }
+    for (const binding of bindings) {
+      if (!matchesBinding(event, binding.parsed, isMac)) continue;
+      if (!best || binding.specificity > best.specificity || (binding.specificity === best.specificity && binding.consumer && !best.consumer)) best = binding;
     }
   }
 
   return best?.action ?? null;
+}
+
+type CompiledBinding = { action: GridAction; parsed: ParsedBinding; specificity: number; consumer: boolean };
+
+const compiledKeymaps = new WeakMap<Keymap, readonly { action: GridAction; bindings: readonly CompiledBinding[] }[]>();
+
+/** The bindings of `keymap`, parsed once per keymap object: the grid treats a keymap as read-only. */
+function compileKeymap(keymap: Keymap): readonly { action: GridAction; bindings: readonly CompiledBinding[] }[] {
+  const cached = compiledKeymaps.get(keymap);
+  if (cached) return cached;
+  const compiled = (Object.entries(keymap) as [GridAction, string[] | undefined][]).flatMap(([action, bindings]) => { // same Object.entries key loss
+    if (!bindings) return [];
+    return [{
+      action,
+      bindings: bindings.map((raw) => {
+        const parsed = parseBinding(raw);
+        const specificity = (parsed.mod ? 1 : 0) + (parsed.ctrl ? 1 : 0) + (parsed.shift ? 1 : 0) + (parsed.alt ? 1 : 0);
+        return { action, parsed, specificity, consumer: !isDefaultBinding(action, raw) };
+      }),
+    }];
+  });
+  compiledKeymaps.set(keymap, compiled);
+  return compiled;
 }
 
 /**
