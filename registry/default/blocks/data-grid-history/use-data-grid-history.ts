@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -50,24 +50,15 @@ export type HistorySkip = {
   rowIds: readonly string[];
 };
 
-/**
- * The ids `change` needs that `data` lacks (an insert needs none), and whether `data` has holes.
- * `Array.prototype.some` skips holes, so the scan tests indices.
- */
-function findMissingRows<TData>(
-  change: DataChange<TData>,
-  data: readonly unknown[],
-  getRowId: (row: unknown, index: number) => string,
-): { missing: string[]; hasHoles: boolean } {
-  const needed = new Set<string>();
-  for (const op of change.ops) if (op.type !== "insert") needed.add(op.rowId);
-  let hasHoles = false;
-  for (let i = 0; i < data.length; i++) {
-    const row = data[i];
-    if (!(i in data) || row === undefined) hasHoles = true;
-    else if (needed.size > 0) needed.delete(getRowId(row, i));
-  }
-  return { missing: [...needed], hasHoles };
+/** The ids of the rows `change` needs (an insert needs none). */
+function neededRowIds<TData>(change: DataChange<TData>): string[] {
+  return [...new Set(change.ops.flatMap((op) => (op.type === "insert" ? [] : [op.rowId])))];
+}
+
+/** Whether `data` has an unloaded row; `Array.prototype.some` skips holes, so the scan tests indices. */
+function hasHoles(data: readonly unknown[]): boolean {
+  for (let i = 0; i < data.length; i++) if (!(i in data) || data[i] === undefined) return true;
+  return false;
 }
 
 /** Sources `useDataGridHistory` records when `recordSources` is omitted — everything a user did on purpose (`"history"` is skipped before the filter runs). */
@@ -197,13 +188,21 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const state = api.store.getState();
       // A refused revert would only lose the popped entry.
       if (sourceRefusal(state, "history")) return;
-      const rebase = (entry: DataChange<TData>) => rebaseOntoCurrent(entry, state);
+      // one lookup through the grid's row index, shared by the rebase and the missing-row check
+      let indexById: ReadonlyMap<string, number> | undefined;
+      const indexOf = (entry: DataChange<TData>) => {
+        if (!indexById) indexById = dataIndexesOf(api.store, neededRowIds(entry));
+        return indexById;
+      };
+      const rebase = (entry: DataChange<TData>) => rebaseOntoCurrent(entry, { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById: indexOf(entry) });
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
-      const { missing, hasHoles: holes } = findMissingRows(change, state.data, state.getRowId);
+      const found = indexOf(change);
+      const missing = neededRowIds(change).filter((rowId) => state.data[found.get(rowId) ?? -1] === undefined);
+      const holes = missing.length > 0 && hasHoles(state.data);
       // an unknown count (`null`, a cursor source) or a count above the loaded rows means `data` holds a part of the result
-      const hasHoles = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
-      if (!warnedSparseData.current && holes && missing.length > 0 && process.env.NODE_ENV !== "production") {
+      const partial = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
+      if (!warnedSparseData.current && holes && process.env.NODE_ENV !== "production") {
         warnedSparseData.current = true;
         console.warn(
           "[data-grid-history] undo ran over a sparse (lazy) data array: unloaded rows are holes, so an undo that needs them is blocked and keeps its entry. Use a hole-tolerant getRowId and pass a datasetKey (or call clear()) when server.refresh() replaces the rows or the dataset changes.",
@@ -214,11 +213,11 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         forceUpdate((n) => n + 1);
         return;
       }
-      if (hasHoles) history.restore(change);
+      if (partial) history.restore(change);
       else history.discard(change);
       forceUpdate((n) => n + 1);
-      announceRef.current?.("historyBlocked", missing.length, hasHoles);
-      callIsolated("useDataGridHistory onSkip threw:", () => onSkipRef.current?.({ direction, reason: hasHoles ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
+      announceRef.current?.("historyBlocked", missing.length, partial);
+      callIsolated("useDataGridHistory onSkip threw:", () => onSkipRef.current?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
     },
     [history, warnNotMounted],
   );
@@ -258,7 +257,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         return false;
       }
       if (sourceRefusal(api.store.getState(), "app")) return false;
-      const fresh = withoutPresentInserts(api.store.getState(), { ...change, source: "app" });
+      const fresh = withoutPresentInserts(api.store, { ...change, source: "app" });
       if (fresh.ops.length === 0) return false;
       // `source: "app"` tags the imperative entry, and the observer records it
       api.actions.commitChange({ ...fresh, source: "app", ...(label !== undefined ? { label } : {}) });
@@ -373,10 +372,11 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
 }
 
 /** Drops an insert whose row id `data` already holds (the caller applied it first), so `record` never writes a row twice; warns once in development. */
-function withoutPresentInserts<TData>(state: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, change: DataChange<TData>): DataChange<TData> {
+function withoutPresentInserts<TData>(store: DataGridStoreWrapper, change: DataChange<TData>): DataChange<TData> {
   if (!change.ops.some((op) => op.type === "insert")) return change;
-  const present = new Set(state.data.map((row, index) => (row === undefined ? "" : state.getRowId(row, index))));
-  const ops = change.ops.filter((op) => op.type !== "insert" || !present.has(op.rowId));
+  const present = dataIndexesOf(store, change.ops.flatMap((op) => (op.type === "insert" ? [op.rowId] : [])));
+  const { data } = store.getState();
+  const ops = change.ops.filter((op) => op.type !== "insert" || data[present.get(op.rowId) ?? -1] === undefined);
   if (ops.length === change.ops.length) return change;
   if (process.env.NODE_ENV !== "production") warnDevOnce("record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.", "[data-grid-history]");
   return { ...change, ops };

@@ -50,6 +50,15 @@ export function setServerReshapeHandler(wrapper: DataGridStoreWrapper, handler: 
  * the mounted `DataGridRoot` registers, so it works anywhere under the provider.
  * @internal
  */
+/**
+ * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`), read
+ * through the row id map of the grid: no row id is read while the map is current, and one scan while it is not. The map can hold more ids than asked.
+ */
+export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? s.dataWrite.rowIndexCache.resolveMany(s.data, s.getRowId, rowIds) : new Map();
+}
+
 export function apiHandleOf<TData>(storeApi: StoreApi<DataGridStoreState>): DataGridApi<TData> {
   let api = handles.get(storeApi);
   if (!api) {

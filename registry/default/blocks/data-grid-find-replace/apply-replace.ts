@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { type GateRun, type GateTracker, dataIndexOf, fullViewOf, pageStartOf, reportCallbackError, sourceRefusal, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { type GateRun, type GateTracker, dataIndexOf, dataIndexesOf, fullViewOf, pageStartOf, reportCallbackError, sourceRefusal, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplacePlan } from "./plan-replace";
@@ -35,24 +35,17 @@ export type ReplaceCtx = {
 type ReplaceJob = { only: CellRef | undefined; nextIndex: number; replacedAt: CellRef | null; closedParents: boolean; replaced: Map<string, Set<string>> };
 
 /** True when a row the plan writes is gone or is another object since the plan was built. */
-function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, after: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, plan: ReplacePlan): boolean {
+function patchedRowsChanged(before: GridState, store: DataGridApi<unknown>["store"], plan: ReplacePlan): boolean {
   const ids = new Set(plan.patches.map((patch) => patch.rowId));
   const rowsBefore = new Map<string, unknown>();
   before.data.forEach((row, index) => {
     if (row === undefined) return;
     const id = before.getRowId(row, index);
-    if (ids.has(id)) rowsBefore.set(id, row);
+    if (ids.has(id) && !rowsBefore.has(id)) rowsBefore.set(id, row);
   });
-  let seen = 0;
-  for (let index = 0; index < after.data.length; index++) {
-    const row = after.data[index];
-    if (row === undefined) continue;
-    const id = after.getRowId(row, index);
-    if (!rowsBefore.has(id)) continue;
-    seen++;
-    if (rowsBefore.get(id) !== row) return true;
-  }
-  return seen < rowsBefore.size;
+  const indexAfter = dataIndexesOf(store, [...rowsBefore.keys()]);
+  const { data } = store.getState();
+  return [...rowsBefore].some(([id, row]) => data[indexAfter.get(id) ?? -1] !== row);
 }
 
 /** Writes `patches` as one replace; `undefined` when a callback of the write threw, which goes to `reportError`. */
@@ -150,13 +143,14 @@ function runPlan(ctx: ReplaceCtx, job: ReplaceJob, finalPlan: ReplacePlan): void
 const replaceRefused = (s: GridState) => sourceRefusal(s, "replace") !== null || s.editing !== null;
 
 /** The plan `processReplace` returned, checked against the grid now; `null` cancels the replace. */
-function acceptProcessed(latest: GridState, before: GridState, result: ReplacePlan | false, limit: number): ReplacePlan | null {
+function acceptProcessed(store: DataGridApi<unknown>["store"], before: GridState, result: ReplacePlan | false, limit: number): ReplacePlan | null {
+  const latest = store.getState();
   if (replaceRefused(latest) || result === false) return null;
   if (!isUsablePlan(result, limit)) {
     if (process.env.NODE_ENV !== "production") warnDevOnce("processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled. Return a plan with at most replaceAllLimit patches, or false", "[data-grid-find-replace]");
     return null;
   }
-  if (latest.data !== before.data && patchedRowsChanged(before, latest, result)) return null;
+  if (latest.data !== before.data && patchedRowsChanged(before, store, result)) return null;
   const visible = new Set(latest.visibleColumns.map((column) => column.id));
   const hidden = result.patches.filter((patch) => !visible.has(patch.columnId));
   const skipped = [...(Array.isArray(result.skipped) ? result.skipped : []), ...hidden.map(({ rowId, columnId }) => ({ ref: { rowId, columnId }, reason: "hidden" as const }))];
@@ -189,7 +183,7 @@ function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace 
       (result) => {
         gates.settle(hookRun);
         if (!current()) return;
-        const accepted = acceptProcessed(ctx.api.store.getState(), before, result, limit);
+        const accepted = acceptProcessed(ctx.api.store, before, result, limit);
         if (accepted === null) ctx.setStatus({ kind: "cancelled" });
         else runPlan(ctx, job, accepted);
       },

@@ -265,6 +265,28 @@ describe("useDataGridFindReplace", () => {
     await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 0 }));
   });
 
+  it.each([
+    { written: "b", applies: true },
+    { written: "a", applies: false },
+  ])("an async processReplace applies after a write to row $written: $applies", async ({ written, applies }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const harness = setup({
+      rows: [{ id: "a", name: "foo a" }, { id: "b", name: "bar b" }],
+      processReplace: async ({ plan }) => {
+        await gate;
+        return plan;
+      },
+    });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    act(() => void harness.actions().updateCells([{ rowId: written, columnId: "name", value: `foo ${written} 2` }], { source: "stream" }));
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(applies ? /replaced/ : /cancelled/i));
+    expect(harness.data()[0]!.name).toBe(applies ? "x a" : "foo a 2");
+  });
+
   it("disables Replace in a read-only grid and writes nothing", async () => {
     const harness = setup({ readOnly: true });
     act(() => harness.findReplace().open("replace"));
