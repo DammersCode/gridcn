@@ -743,6 +743,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     act(() => result.current.storeApi.setState({ serverHeld: true }));
     act(() => result.current.fill.fillDown());
     expect(processFill).not.toHaveBeenCalled();
+    expect(result.current.storeApi.getState().liveAnnouncement?.kind).toBe("writeHeld");
 
     act(() => result.current.storeApi.setState({ serverHeld: false }));
     act(() => result.current.fill.fillDown());

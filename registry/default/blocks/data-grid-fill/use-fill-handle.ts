@@ -408,7 +408,12 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
   const runFill = useCallback(
     (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
-      if (fillRefused(s)) return;
+      const refusal = sourceRefusal(s, "fill");
+      if (refusal) {
+        // the handle stays live through a hold, so a refused drag says why
+        if (refusal === "server-held") announce("writeHeld", 0);
+        return;
+      }
       // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
       const cells = source.width * source.height + strip.width * strip.height;
       const max = s.maxWriteCells ?? Infinity;
