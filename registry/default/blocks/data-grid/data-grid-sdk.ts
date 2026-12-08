@@ -4,8 +4,9 @@
  * imports of this file are rewritten to the registry alias by scripts/fix-registry-imports.mjs at registry build.
  */
 
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { useDataGridInternalActions, useDataGridStoreApi as useDataGridStoreApiRaw } from "./store";
 import { gridStoreWrapper, setServerReshapeHandler } from "./store/api";
 import { nextAnnouncement } from "./store/announcements";
@@ -230,6 +231,20 @@ export function useStableByKey<T>(key: string, value: T): T {
   // held outside state, so a new value on every render cannot start a render loop
   const [holder] = useState(() => new KeyedHolder(value));
   return holder.hold(key, value);
+}
+
+/** The latest options of a plugin hook, as a read-only store for zustand's `useStore`. */
+export type PluginOptionsStore<T> = Pick<StoreApi<T>, "getState" | "getInitialState" | "subscribe">;
+
+/**
+ * Holds the latest `options` of a hook that returns a stable plugin: seeded on the first render and
+ * updated in a layout effect, so the plugin reads a callback with `getState()` when it runs, and a
+ * component of the plugin subscribes to a rendered option with `useStore(store, selector)`.
+ */
+export function usePluginOptions<T extends object>(options: T): PluginOptionsStore<T> {
+  const [store] = useState(() => createStore<T>()(() => options));
+  useLayoutEffect(() => store.setState(options, true));
+  return store;
 }
 
 /** Whether the source can pivot: `true` on a client grid, `false` while the server layout says `pivotable: false`. */

@@ -107,6 +107,7 @@ Design every public hook, function, and component from the caller's side.
 - Controlled pairs follow React: `value` / `onValueChange` plus a one-shot `defaultValue` seed.
 - Boolean options are positive and default `false` (`disabled`, `readOnly`); feature gates are `enableX` and default `true`.
 - A hook that mounts a grid plugin returns `{ plugin }`; spreadable state hooks return `plugins`. Both work inline in `plugins={[...]}`.
+- A hook that returns a stable plugin feeds its live options to the plugin through a store seeded on the first render and synced in a layout effect (`usePluginOptions` in the sdk), never through refs written in render or plugin memo deps.
 - A common task takes few lines in the docs example. If an example needs boilerplate every time, the library absorbs it.
 
 ### API principles
