@@ -139,7 +139,7 @@ A list from the server stores the checked `value` entries with `isAnyOf`. If the
 
 Without `fetchFilterValues`, the list shows the values of the loaded rows. The popover then shows the hint "From loaded rows" if `sortMode` or `filterMode` is `"server"`, or if the data holds unloaded rows. A value that exists only on the server is missing from the list. A column can hold several top-level set rows. A toggle in such a list, or in a `fetchFilterValues` list, then edits each row. Each row keeps its operator and the values that the list does not show. Set the text with `labels.toolbar.headerFilterLoadedRowsOnly`.
 
-The request is `fetchFilterValues`. The answer is the set values. The filter itself reaches your server through `onFilterChange` and `request.spec.filters`. See [Filtering](/docs/sort-filter-search/filtering#server-mode).
+The request is `fetchFilterValues`. The answer is the set values. The filter itself reaches your server through `onFilterStateChange` and `request.spec.filters`. See [Filtering](/docs/sort-filter-search/filtering#server-mode).
 
 ## Related
 

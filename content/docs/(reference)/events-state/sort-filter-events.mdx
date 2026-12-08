@@ -15,25 +15,25 @@ Sort, filters, and quick search text each have a controlled prop. The callback r
 | `defaultSortState` | The sort, seeded once | none |
 | `sortMode` | `"client"` sorts `data`. `"server"` only tracks the sort | `"client"`, or `"server"` with `totalRowCount` |
 | `sortLocale` | The language tag for text compares in a client sort, text range filters, and the filter value lists | the `locale` prop, then `"en-US"` |
-| `onSortChange` | Fires with the next sort | none |
+| `onSortStateChange` | Fires with the next sort | none |
 | `filterState` | The filter tree, controlled by your code | none |
 | `defaultFilterState` | The filters, seeded once | none |
 | `filterJoin` | The join of the top-level filters, controlled by your code | none |
 | `defaultFilterJoin` | The join of the top-level filters, seeded once | `"and"` |
 | `onFilterJoinChange` | Fires with the next join of the top-level filters | none |
 | `filterMode` | `"client"` filters `data`. `"server"` only tracks the filters | `"client"`, or `"server"` with `totalRowCount` |
-| `onFilterChange` | Fires with the next filter tree | none |
+| `onFilterStateChange` | Fires with the next filter tree | none |
 | `searchText` | The quick search text, controlled by your code | none |
 | `defaultSearchText` | The quick search text, seeded once | none |
 | `onSearchTextChange` | Fires with the next text | none |
 
 With the value prop, your code answers first. The grid writes nothing, and the callback receives the next value. When you pass the new value, the view changes. A controlled grid that ignores the callback stays as it is. Without the value prop, the grid writes the change, then fires the callback.
 
-The sort and filter props and seeds take readonly arrays, such as an `as const` list. The grid never changes them. `onSortChange` and `onFilterChange` hand a mutable array.
+The sort and filter props and seeds take readonly arrays, such as an `as const` list. The grid never changes them. `onSortStateChange` and `onFilterStateChange` hand a mutable array.
 
-## onSortChange [#onsortchange]
+## onSortStateChange [#onsortchange]
 
-The callback receives `SortSpec[]`, with the primary sort first. A `SortSpec` holds `columnId` and `direction`, which is `"asc"` or `"desc"`. It fires for a header click, `toggleSort`, and `setSorts`, with or without a `sortState` prop. This sample controls the sort:
+The callback receives `SortSpec[]`, with the primary sort first. A `SortSpec` holds `columnId` and `direction`, which is `"asc"` or `"desc"`. It fires for a header click, `toggleSort`, and `setSortState`, with or without a `sortState` prop. This sample controls the sort:
 
 ```tsx
 import { useState } from "react";
@@ -56,7 +56,7 @@ function Grid({ rows }: { rows: Row[] }) {
       defaultData={rows}
       columns={columns}
       sortState={sorts}
-      onSortChange={setSorts}
+      onSortStateChange={setSorts}
     />
   );
 }
@@ -68,14 +68,14 @@ With `sortMode="server"`, the grid tracks the spec and never reorders `data`. Wh
 
 The callback runs synchronously. Without a `sortState` prop, the grid applies the sort first, and the store holds the new sort inside the callback. With a controlled `sortState`, the grid writes nothing, the store keeps the old sort inside the callback, and the callback receives the next sort. These rules apply:
 
-- The sort list, the context menu sort items, URL state, and saved views call `setSorts`, so the callback fires for them too.
-- `setSorts` with the current spec does nothing. The callback does not fire. A stale view is the exception: the call rebuilds it and fires the callback.
+- The sort list, the context menu sort items, URL state, and saved views call `setSortState`, so the callback fires for them too.
+- `setSortState` with the current spec does nothing. The callback does not fire. A stale view is the exception: the call rebuilds it and fires the callback.
 - A change of the `sortState` prop never fires the callback.
-- If the callback throws, the sort stays applied, and the other callbacks of the change still run. The error goes to `reportError`, and the caller, such as the header click handler or your `setSorts` call, goes on.
+- If the callback throws, the sort stays applied, and the other callbacks of the change still run. The error goes to `reportError`, and the caller, such as the header click handler or your `setSortState` call, goes on.
 
 All callbacks follow one timing rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
-## onFilterChange [#onfilterchange]
+## onFilterStateChange [#onfilterchange]
 
 The callback receives the whole filter tree as `FilterNode[]`. A node is a filter row (`FilterSpec`) or a group (`FilterGroup`). The top level combines with `filterJoin`, `"and"` by default. A group holds `join` (`"and"` or `"or"`), its own `filters`, and an optional `not` (`true` keeps the rows the children do not match). A group nests one more group at most. An empty group matches every row. If you leave out a `filterId`, the store assigns one.
 
@@ -85,7 +85,7 @@ A `FilterSpec` holds `columnId`, `operator`, and `value`. The `value` is a strin
 - `isAnyOf` and `isNoneOf` take a `string[]`. An empty `isAnyOf` list matches no row. An empty `isNoneOf` list matches every row.
 - `empty` and `notEmpty` take no value.
 
-The callback fires for the filter menu, header filters, and `setFilters`, with or without a `filterState` prop. `setFilters` with the current tree does nothing. With `filterMode="server"`, the grid tracks the filters and never filters `data`. Fetch the matching rows, for example with `useDataGridServerRows`.
+The callback fires for the filter menu, header filters, and `setFilterState`, with or without a `filterState` prop. `setFilterState` with the current tree does nothing. With `filterMode="server"`, the grid tracks the filters and never filters `data`. Fetch the matching rows, for example with `useDataGridServerRows`.
 
 The callback runs after the grid writes the filters. If it throws, the filters stay applied, and the reset to page 1 of a paged grid still fires `onPageChange`. The error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 

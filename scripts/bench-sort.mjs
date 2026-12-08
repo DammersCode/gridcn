@@ -444,8 +444,8 @@ function liveStore(impl, rowCount, scenario) {
   const columns = makeDatasetColumns(rowCount);
   const data = Array.from({ length: rowCount }, (_, i) => ({ id: `r${i}`, dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i] }));
   const store = impl.createDataGridStore({ data, columns: liveColumns, getRowId: (row) => row.id, cellTypes: impl.cellTypes });
-  store.getState().actions.setSorts([{ columnId: "dscore", direction: "asc" }]);
-  if (scenario.filter) store.getState().actions.setFilters([{ columnId: "dage", operator: "gte", value: "30" }]);
+  store.getState().actions.setSortState([{ columnId: "dscore", direction: "asc" }]);
+  if (scenario.filter) store.getState().actions.setFilterState([{ columnId: "dage", operator: "gte", value: "30" }]);
   return store;
 }
 

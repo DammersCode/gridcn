@@ -120,7 +120,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 
 ## Sort and filter [#sort-and-filter]
 
-- `sortable: false` removes header-click sorting. `setSorts` and `toggleSort` still sort the column. URL state drops a sort for a `sortable: false` column, and a filter for a `filterable: false` column.
+- `sortable: false` removes header-click sorting. `setSortState` and `toggleSort` still sort the column. URL state drops a sort for a `sortable: false` column, and a filter for a `filterable: false` column.
 - `sortCompare` receives two whole rows. A result of zero, a non-finite number such as `NaN`, or a thrown error defers that pair to the default text compare. The `SortSpec` direction still applies, and empty cells still sort last.
 - `filterable: false` hides the column from the filter column picker. Filters that already target the column keep applying.
 - `filter.match(value, filter, options)` receives the raw cell value, the filter, and the column `options`. A thrown error fails the row for that filter.

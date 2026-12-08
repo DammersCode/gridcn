@@ -192,9 +192,9 @@ export function OrdersGrid() {
         columns={columns}
         getRowId={(row) => row.id}
         sortState={spec.sorts}
-        onSortChange={(sorts) => changeSpec({ sorts })}
+        onSortStateChange={(sorts) => changeSpec({ sorts })}
         filterState={spec.filters}
-        onFilterChange={(filters) => changeSpec({ filters })}
+        onFilterStateChange={(filters) => changeSpec({ filters })}
         searchText={spec.searchText}
         onSearchTextChange={(searchText) => changeSpec({ searchText })}
         totalRowCount={query.data?.total ?? null}

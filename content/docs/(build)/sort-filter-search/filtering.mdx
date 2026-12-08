@@ -6,7 +6,7 @@ type: feature
 aliases: ["filter", "filter rows", "filter groups", "and or filter", "filter operators"]
 ---
 
-A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover, and **Clear all** empties it. Code sets it with `actions.setFilters()`, and `setFilters([])` clears it.
+A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover, and **Clear all** empties it. Code sets it with `actions.setFilterState()`, and `setFilterState([])` clears it.
 
 <ComponentPreview name="data-grid-sorting-filtering-demo" />
 
@@ -14,7 +14,7 @@ A filter hides the rows that fail a condition on one column. `filterState` holds
 
 ## Filter from code
 
-A `FilterSpec` is one condition: `columnId`, `operator`, and `value`. A `FilterGroup` is `{ join, filters }`. Pass both kinds to `actions.setFilters()`, or seed the list once with `defaultFilterState`:
+A `FilterSpec` is one condition: `columnId`, `operator`, and `value`. A `FilterGroup` is `{ join, filters }`. Pass both kinds to `actions.setFilterState()`, or seed the list once with `defaultFilterState`:
 
 ```tsx
 "use client";
@@ -42,7 +42,7 @@ const filters: FilterNode[] = [
 
 function ApplyButton() {
   const actions = useDataGridActions();
-  return <button onClick={() => actions.setFilters(filters)}>Apply</button>;
+  return <button onClick={() => actions.setFilterState(filters)}>Apply</button>;
 }
 
 export function OrdersGrid({ rows }: { rows: Order[] }) {
@@ -60,7 +60,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
 After the click, a row stays if its country is NL and its name contains A or B. A `join: "and"` group needs every child to match, and `"or"` needs one. Any other value acts as `"and"`, and an empty group matches every row. `not: true` keeps the rows the children fail, empty cells included.
 
-A group can contain one level of nested groups. `setFilters` drops a group nested deeper, with its rows, and warns once in development.
+A group can contain one level of nested groups. `setFilterState` drops a group nested deeper, with its rows, and warns once in development.
 
 ## Operators
 
@@ -159,13 +159,13 @@ While a pointer drags, a line shows where the row lands. A reorder announces the
 
 ## Controlled and initial filters
 
-`filterState` makes the prop the source of truth, and `onFilterChange(next)` fires on every change. A controlled grid changes its filters only after the prop changes. `defaultFilterState` seeds the list once.
+`filterState` makes the prop the source of truth, and `onFilterStateChange(next)` fires on every change. A controlled grid changes its filters only after the prop changes. `defaultFilterState` seeds the list once.
 
 ## Server mode
 
-If your server filters the rows, set `filterMode="server"`. The grid tracks `filterState`, shows the filter indicators, and calls `onFilterChange`. It never filters `data`. A grid with `totalRowCount` defaults to `"server"`. Set `filterMode="client"` to filter its `data` in the browser.
+If your server filters the rows, set `filterMode="server"`. The grid tracks `filterState`, shows the filter indicators, and calls `onFilterStateChange`. It never filters `data`. A grid with `totalRowCount` defaults to `"server"`. Set `filterMode="client"` to filter its `data` in the browser.
 
-The request is the `FilterNode[]` that `onFilterChange` receives, and the answer is the rows that match. `useDataGridServerRows` sets `filterMode` for you and passes each fetch the list as `request.spec.filters`. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case. See [Query server rows](/docs/data-modes/query-server-rows).
+The request is the `FilterNode[]` that `onFilterStateChange` receives, and the answer is the rows that match. `useDataGridServerRows` sets `filterMode` for you and passes each fetch the list as `request.spec.filters`. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case. See [Query server rows](/docs/data-modes/query-server-rows).
 
 On a column with `choices`, the `isAnyOf` input lists the choices. On other columns, the header filter and the `isAnyOf` input list the set values of the loaded rows. Pass `fetchFilterValues` to read them from your server. See [Header filter](/docs/sort-filter-search/header-filter#server-values).
 
@@ -175,4 +175,4 @@ On a column with `choices`, the `isAnyOf` input lists the choices. On other colu
 - [Toolbar](/docs/sort-filter-search/toolbar): the filter menu, search, and columns menu
 - [Quick search](/docs/sort-filter-search/quick-search): highlights matches and hides the rows without one
 - [ColumnDef](/docs/components-props/column-def): every `filter` member
-- [Sort and filter events](/docs/events-state/sort-filter-events): `onFilterChange` and its siblings
+- [Sort and filter events](/docs/events-state/sort-filter-events): `onFilterStateChange` and its siblings

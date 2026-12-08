@@ -17,8 +17,8 @@ Every callback on these pages except `processFill` and `processReplace` is a pro
 | Read a save that the server refused | `onSaveRejected` | [Data change events](/docs/events-state/data-change-events#onsaverejected) |
 | Cancel a paste | `processPaste` | [Clipboard](/docs/clipboard-undo/clipboard) |
 | Cancel a row delete | `onBeforeDeleteRows` | [Data change events](/docs/events-state/data-change-events#onbeforedeleterows) |
-| Read or control the sort | `onSortChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsortchange) |
-| Read or control the filters | `onFilterChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
+| Read or control the sort | `onSortStateChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsortchange) |
+| Read or control the filters | `onFilterStateChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
 | Read or control the quick search text | `onSearchTextChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsearchtextchange) |
 | Veto an edit before it opens | `onBeforeEditStart` | [Edit and validation events](/docs/events-state/edit-validation-events#onbeforeeditstart) |
 | Know how an edit ended | `onEditEnd` | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
@@ -50,8 +50,8 @@ A controlled prop and its callback follow the React rule for `value` and `defaul
 | State | Value prop | Callback | Seed prop |
 |---|---|---|---|
 | Rows | `data` | `onDataChange` | `defaultData` |
-| Sort | `sortState` | `onSortChange` | `defaultSortState` |
-| Filters | `filterState` | `onFilterChange` | `defaultFilterState` |
+| Sort | `sortState` | `onSortStateChange` | `defaultSortState` |
+| Filters | `filterState` | `onFilterStateChange` | `defaultFilterState` |
 | Quick search | `searchText` | `onSearchTextChange` | `defaultSearchText` |
 | Selection | `selection` | `onSelectionChange` | `defaultSelection` |
 | Column layout | `columnLayout` | `onColumnLayoutChange` | `defaultColumnLayout` |
@@ -100,7 +100,7 @@ A callback runs synchronously, after the grid writes the change. Inside the call
 Every callback except a gate and `onSave` runs isolated. If one throws, these rules apply:
 
 - The change stays written.
-- The other callbacks of the change still run. For example, a filter change resets a paged grid to page 1. A throwing `onFilterChange` still lets that `onPageChange` fire.
+- The other callbacks of the change still run. For example, a filter change resets a paged grid to page 1. A throwing `onFilterStateChange` still lets that `onPageChange` fire.
 - The grid does not rethrow. It hands the error to `reportError`, so the page sees it as an uncaught error. Where the platform has no `reportError`, the grid prints `[data-grid] <callback> threw:` and the error as a console error.
 
 This covers `onDataChange`, `onSaveRejected`, the plugin observers, and every callback of this page except the gates. A throw of `onSave` refuses the change instead: see [onSave](/docs/events-state/data-change-events#onsave). `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).

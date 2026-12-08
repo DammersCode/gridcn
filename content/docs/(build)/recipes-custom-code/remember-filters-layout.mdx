@@ -68,8 +68,8 @@ export function OrdersGrid() {
       defaultFilterJoin={() => readView().filterJoin}
       defaultSearchText={() => readView().search}
       defaultColumnLayout={() => readView().layout}
-      onSortChange={(sort) => saveView({ sort })}
-      onFilterChange={(filters) => saveView({ filters })}
+      onSortStateChange={(sort) => saveView({ sort })}
+      onFilterStateChange={(filters) => saveView({ filters })}
       onFilterJoinChange={(filterJoin) => saveView({ filterJoin })}
       onSearchTextChange={(search) => saveView({ search })}
       onColumnLayoutChange={(layout) => saveView({ layout })}
