@@ -14,9 +14,17 @@ import RoleLockDemo from "@/registry/default/examples/data-grid-role-lock-demo";
 import RowFormDemo from "@/registry/default/examples/data-grid-row-form-demo";
 import TreeChecksDemo from "@/registry/default/examples/data-grid-tree-checks-demo";
 import VetoKeysDemo from "@/registry/default/examples/data-grid-veto-keys-demo";
+import AnnouncementsDemo from "@/registry/default/examples/data-grid-announcements-demo";
+import ColumnLayoutDemo from "@/registry/default/examples/data-grid-column-layout-demo";
+import CustomCellDemo from "@/registry/default/examples/data-grid-custom-cell-demo";
+import LargeDataDemo from "@/registry/default/examples/data-grid-large-data-demo";
 import "@/app/global.css";
 
 const DEMOS = [
+  ["announcements", <AnnouncementsDemo key="announcements" />],
+  ["column-layout", <ColumnLayoutDemo key="column-layout" />],
+  ["custom-cell", <CustomCellDemo key="custom-cell" />],
+  ["large-data", <LargeDataDemo key="large-data" />],
   ["bulk-actions", <BulkActionsDemo key="bulk-actions" />],
   ["clipboard-process", <ClipboardProcessDemo key="clipboard-process" />],
   ["detail-form", <DetailFormDemo key="detail-form" />],
@@ -34,6 +42,19 @@ const DEMOS = [
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+/** Tags the first cell of a column with a test id and returns its locator. */
+async function firstCell(columnId: string, testId: string) {
+  const cell = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`);
+    if (!found) throw new Error(`no ${columnId} cell`);
+    return found;
+  });
+  cell.dataset["testid"] = testId;
+  return page.getByTestId(testId);
+}
+
+const cellTexts = (columnId: string) => [...document.querySelectorAll(`[role="gridcell"][data-column-id="${columnId}"]`)].map((cell) => cell.textContent);
+
 describe("build docs demos", () => {
   let errors: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
@@ -42,6 +63,7 @@ describe("build docs demos", () => {
   afterEach(() => {
     errors.mockRestore();
     localStorage.removeItem("gridcn-remember-view-demo");
+    localStorage.removeItem("gridcn-column-layout-demo");
   });
 
   for (const [name, el] of DEMOS) {
@@ -55,15 +77,51 @@ describe("build docs demos", () => {
 
   it("veto-keys: Enter on a notes cell opens the panel instead of the editor", async () => {
     await render(<VetoKeysDemo />);
-    const cell = await vi.waitFor(() => {
-      const found = document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="notes"]');
-      if (!found) throw new Error("no notes cell");
-      return found;
-    });
-    cell.dataset["testid"] = "first-notes";
-    await userEvent.click(page.getByTestId("first-notes"));
+    await userEvent.click(await firstCell("notes", "first-notes"));
     await userEvent.keyboard("{Enter}");
     await expect.element(page.getByRole("region", { name: "Order notes" })).toBeVisible();
     expect(document.querySelector('[role="grid"] input, [role="grid"] textarea')).toBeNull();
+  });
+
+  it("row-form: saving the form writes the customer into the grid", async () => {
+    await render(<RowFormDemo />);
+    await userEvent.click(await firstCell("customerName", "first-customer"));
+    await page.getByRole("textbox", { name: "Customer" }).fill("Northwind Ltd");
+    await userEvent.click(page.getByRole("button", { name: "Save" }));
+    await expect.poll(() => cellTexts("customerName")[0]).toBe("Northwind Ltd");
+  });
+
+  it("detail-form: a saved note lands in the row and one detail row stays open", async () => {
+    await render(<DetailFormDemo />);
+    await userEvent.click(page.getByRole("button", { name: "Expand detail of Blue Harbor Cafe" }));
+    await page.getByRole("textbox", { name: "Note" }).fill("Ring twice");
+    await userEvent.click(page.getByRole("button", { name: "Save" }));
+    await expect.poll(() => cellTexts("note")).toContain("Ring twice");
+    expect(document.querySelectorAll('input[aria-label="Note"]').length).toBe(0);
+    await userEvent.click(page.getByRole("button", { name: "Expand detail of Northwind Traders" }));
+    await userEvent.click(page.getByRole("button", { name: "Expand detail of Alpine Outfitters" }));
+    await expect.poll(() => document.querySelectorAll('input[aria-label="Note"]').length).toBe(1);
+    await expect.element(page.getByRole("textbox", { name: "Note" })).toHaveValue("Two boxes");
+  });
+
+  it("gate-timeout: the pending line shows while the fast server answers, then the editor opens", async () => {
+    await render(<GateTimeoutDemo />);
+    await userEvent.dblClick(await firstCell("title", "first-title"));
+    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
+    await expect.poll(() => document.querySelector('[role="grid"] input')).not.toBeNull();
+  });
+
+  it("bulk-actions: a checked row shows the bar, and Mark shipped writes its status", async () => {
+    await render(<BulkActionsDemo />);
+    await page.getByRole("checkbox", { name: /row 1/i }).first().click();
+    await expect.element(page.getByText("1 checked")).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Mark shipped" }));
+    await expect.poll(() => cellTexts("status")[0]).toBe("shipped");
+  });
+
+  it("tree-checks: checking a closed parent checks its six descendants", async () => {
+    await render(<TreeChecksDemo />);
+    await page.getByRole("checkbox", { name: /row 1/i }).first().click();
+    await expect.element(page.getByText("7 rows checked.", { exact: false })).toBeVisible();
   });
 });
