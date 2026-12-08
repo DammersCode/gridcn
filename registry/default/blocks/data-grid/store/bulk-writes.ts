@@ -15,7 +15,7 @@ import { clearWriteReader, resolveClearWrites, type ClearWrite } from "./clear-w
 import { nextAnnouncement } from "./announcements";
 import { rectsArea, resolveMaxWriteCells } from "./write-cap";
 import { reconcileAfterWrite, rebuildRowOpView, rowsToValidate, writeThenEmit, type HeldBulk, type WriteEnv } from "./data-write-core";
-import type { CellErrorEntry, DataGridStoreState } from "./types";
+import type { DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The slot a held bulk write supersedes in, and the write it applies once its validators settle. */

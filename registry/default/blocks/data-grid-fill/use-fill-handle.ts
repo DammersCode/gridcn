@@ -37,7 +37,8 @@ import {
   warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
-import { withPayloadSignal, type GateContext } from "@/registry/default/blocks/data-grid/store/gate-signal";
+import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
 // file-local declaration, so the literal below typechecks in consumers without @types/node

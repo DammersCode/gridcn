@@ -9,12 +9,13 @@ export type GateContext = { signal: AbortSignal };
 
 /** `payload` plus the 2.1 `payload.signal`, kept off its keys: a read returns the run's signal and warns once that `ctx.signal` replaces it. */
 export function withPayloadSignal<T extends object>(payload: T, run: { readonly signal: AbortSignal }, gate: string): T & { readonly signal: AbortSignal } {
-  return Object.defineProperty(payload, "signal", {
-    get() {
+  const legacy = {
+    get signal(): AbortSignal {
       warnDevOnce(`${gate}: payload.signal is deprecated: read ctx.signal, the second argument`);
       return run.signal;
     },
-  }) as T & { readonly signal: AbortSignal };
+  };
+  return Object.assign(Object.defineProperty(legacy, "signal", { enumerable: false }), payload);
 }
 
 /** Shared identity while no gate is pending, so a selector on `gatesPending` does not churn. */

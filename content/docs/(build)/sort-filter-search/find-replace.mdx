@@ -98,7 +98,7 @@ The chevron button at the start of the Find row shows and hides the Replace fiel
 
 ### Check a replace before it runs
 
-`processReplace` runs after the panel builds the list of changes and before it writes them. It gets the `plan`, and a `signal` in its second argument. Return the plan to write, or `false` to cancel:
+`processReplace` runs after the panel builds the list of changes and before it writes them. It gets the `plan` and a `signal`. Return the plan to write, or `false` to cancel:
 
 ```tsx
 import {

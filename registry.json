@@ -2126,6 +2126,11 @@
                "target": "components/data-grid-toolbar/apply-set-filter.ts"
             },
             {
+               "path": "registry/default/blocks/data-grid-toolbar/toolbar-labels.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-toolbar/toolbar-labels.ts"
+            },
+            {
                "path": "registry/default/blocks/data-grid-toolbar/distinct-values.ts",
                "type": "registry:component",
                "target": "components/data-grid-toolbar/distinct-values.ts"
@@ -2178,6 +2183,11 @@
                "path": "registry/default/blocks/data-grid-context-menu/menu-items.tsx",
                "type": "registry:component",
                "target": "components/data-grid-context-menu/menu-items.tsx"
+            },
+            {
+               "path": "registry/default/blocks/data-grid-context-menu/context-menu-labels.ts",
+               "type": "registry:component",
+               "target": "components/data-grid-context-menu/context-menu-labels.ts"
             },
             {
                "path": "registry/default/blocks/data-grid-context-menu/tree-menu-items.tsx",

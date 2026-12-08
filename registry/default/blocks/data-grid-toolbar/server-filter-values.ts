@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type AnyColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AnyColumnDef, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitAddonError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";

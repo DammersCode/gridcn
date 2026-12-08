@@ -3,7 +3,8 @@
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
 import { rowAtViewRow, rowIdAtViewRow, treeRowLabel, useDataGridStoreApi, useDataGridTreeCellMeta } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { useContextMenuLabels, type GridMenuItemSpec } from "./menu-items";
+import { useContextMenuLabels } from "./context-menu-labels";
+import type { GridMenuItemSpec } from "./menu-items";
 
 /** A separator, the open or close item, and expand all and collapse all of a tree parent's cell menu; empty on any other row. */
 export function useTreeRowMenuItems(row: number, rowId: string | undefined): GridMenuItemSpec[] {

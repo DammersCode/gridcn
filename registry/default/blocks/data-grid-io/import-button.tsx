@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Upload } from "lucide-react";
 import { useDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DataGridImportDialog, useImportBlock, type DataGridImportDialogProps, type ImportDefaults } from "./import-dialog";

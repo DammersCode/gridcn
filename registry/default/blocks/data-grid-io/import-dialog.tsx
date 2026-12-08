@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridActions, useDataGridAllColumns, useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { callIsolated, columnLabelText, emitAddonError, reportCallbackError, warnDevOnce, useDataGridFlaggedCommit, useDataGridMarkGatePending, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   Dialog,

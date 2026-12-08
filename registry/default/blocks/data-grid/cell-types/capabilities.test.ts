@@ -64,9 +64,10 @@ describe("resolveColumnValidate", () => {
 
   it("hands a type validate the rows, options, and labels in one ctx, shared by the cells of one write", () => {
     const seen: unknown[] = [];
-    const cellType: CellType = { ...(cellTypes.text as CellType), validate: (_value, _row, ctx) => (seen.push(ctx), ctx.batch.length > 1 && ctx.options === "opt" ? null : "no") };
+    const validate = (_value: unknown, _row: unknown, ctx: { batch: readonly unknown[]; options?: unknown }) => (seen.push(ctx), ctx.batch.length > 1 && ctx.options === "opt" ? null : "no");
+    const cellType = { ...cellTypes.text, validate };
     const labels = defaultLabelsFor("de-DE");
-    const resolved = resolveColumnValidate({ ...noopColumn, options: "opt" } as AnyColumnDef, cellType, labels);
+    const resolved = resolveColumnValidate({ ...noopColumn, options: "opt" }, cellType, labels);
     const ctx = { rows: [], batch: [{ row: {}, value: "a" }, { row: {}, value: "b" }], valueOf: () => undefined };
     expect(typeof resolved === "function" && resolved("a", {}, ctx)).toBeNull();
     expect(typeof resolved === "function" && resolved("b", {}, ctx)).toBeNull();

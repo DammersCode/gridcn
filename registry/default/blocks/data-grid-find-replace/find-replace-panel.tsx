@@ -44,8 +44,8 @@ import {
   pageUnitsOf,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
-import type { GateContext } from "@/registry/default/blocks/data-grid/store/gate-signal";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import type { GateContext } from "@/registry/default/blocks/data-grid/data-grid";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridFindReplaceLabels, DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useFindResultWalk } from "./use-find-result-walk";
 import type { ReplaceOptions, ReplacePlan } from "./plan-replace";

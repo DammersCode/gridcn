@@ -14,7 +14,7 @@ export type DataGridPaginationControls = {
   totalRowCount: number | null;
   /** True when a page after the current one exists. */
   hasMore: boolean;
-  /** What a page counts: `"groups"` while the grid is grouped (a page holds top-level groups, `totalRowCount` counts them), `"roots"` for a tree (a page holds root rows), else `"rows"`. Default `"rows"`. */
+  /** What a page counts: `"groups"` while the grid groups its rows (a page holds top-level groups, `totalRowCount` counts them), `"roots"` for a tree (a page holds root rows), else `"rows"`. Default `"rows"`. */
   unit?: "rows" | "groups" | "roots" | undefined;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;

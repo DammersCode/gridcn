@@ -7,12 +7,12 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { DataGridContextMenuLabelsContext } from "./context-menu-labels";
 import { useDataGridActions, type DataGridContextMenuLabels, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, rowAtViewRow, rowIdAtViewRow, useDataGridPluginCellMenuItems, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { resolveContextMenuTarget, type ContextMenuTarget } from "./resolve-context-menu-target";
 import { isCellInSelection } from "./selection-queries";
 import {
-  DataGridContextMenuLabelsContext,
   DataGridHeaderMenuItemsContext,
   renderContextMenuItems,
   useDefaultCellMenuItems,

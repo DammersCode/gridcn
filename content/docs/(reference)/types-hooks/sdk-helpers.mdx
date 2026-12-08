@@ -58,6 +58,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | `useDataGridFocusSearchRegistration` | `(focus) => void` | Registers `focus` as what the `focusSearch` action runs while the caller is mounted. A custom search box calls it. |
 | `useDataGridHasSearch` | `() => boolean` | True while a search box is registered, so the `focusSearch` action does something. |
 | `mergeLabelLayers` | `(...layers) => labels` | Merges label sets left to right and skips `undefined` values. It gives a flat set, not a deep merge. |
+| `withLocalLabels` | `(labels, group, local) => labels` | Deep-merges the local `labels` prop of an add-on part into one group of the grid labels. |
 
 ## Warnings [#warnings]
 

@@ -19,7 +19,7 @@ import {
   type DeepPartialLabels,
   type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { columnLabelText, reportCallbackError, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 type SortableModule = typeof import("./sortable");

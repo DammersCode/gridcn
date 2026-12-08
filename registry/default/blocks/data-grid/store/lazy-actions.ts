@@ -1,7 +1,6 @@
 import type { createWarnOnce } from "../is-dev";
-import type { PivotSpec } from "../group-types";
 import type { createCheckActions } from "./check-actions";
-import type { ApplyCellUpdatesAnyForm, DataWriteActions } from "./data-write";
+import type { DataWriteActions } from "./data-write";
 import type { createGroupActions } from "./group-actions";
 import type { createSearchActions } from "./search-actions";
 import { warnRenamed } from "./renamed-names";
@@ -28,7 +27,7 @@ export function lazyWriteActions(writes: () => DataWriteActions, hold: HoldUpdat
       commitCellValue: (...args) => writes().commitCellValue(...args),
       commitCellValueAt: (...args) => writes().commitCellValueAt(...args),
       deleteSelection: (...args) => writes().deleteSelection(...args),
-      applyCellUpdates: (...args: Parameters<ApplyCellUpdatesAnyForm>) => (writes().applyCellUpdates as ApplyCellUpdatesAnyForm)(...args),
+      applyCellUpdates: (...args) => writes().applyCellUpdates(...args),
       updateCells: (patches, options) => hold(patches, options, writes().updateCells(patches, options)),
       updateRows: (...args) => writes().updateRows(...args),
       editRows: (...args) => writes().editRows(...args),
@@ -80,7 +79,7 @@ export function lazyGroupActions(groups: () => ReturnType<typeof createGroupActi
   return {
     setGroupBy: (...args) => groups().setGroupBy(...args),
     toggleGroupBy: (...args) => groups().toggleGroupBy(...args),
-    setPivot: (next: PivotSpec | undefined) => (groups().setPivot as (next: PivotSpec | undefined) => void)(next),
+    setPivot: (...args) => groups().setPivot(...args),
     setExpanded: (...args) => groups().setExpanded(...args),
     toggleGroup: (...args) => groups().toggleGroup(...args),
     expandAll: (...args) => groups().expandAll(...args),

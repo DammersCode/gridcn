@@ -102,7 +102,7 @@ Remap or remove these keys in `keymap`, as [Shortcut remapping](/docs/selection-
 
 ## Confirm a delete
 
-`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds the `signal`, which aborts when the grid becomes `readOnly`, the rows or the checked rows change, `gateTimeoutMs` runs out, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
+`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
 
 A bulk delete button calls `deleteRows`, so this check runs too. [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) builds the bar.
 

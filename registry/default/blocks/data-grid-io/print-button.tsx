@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Printer } from "lucide-react";
 import { useDataGridLabels, type DataGridIOLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { emitAddonError, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Button } from "@/components/ui/button";
 import { useDataGridPrint } from "./use-data-grid-print";

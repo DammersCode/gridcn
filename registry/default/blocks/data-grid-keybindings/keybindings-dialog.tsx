@@ -16,7 +16,7 @@ import {
 import { useDataGridKeymap, useDataGridLabels, type DataGridKeybindingsLabels, type DataGridLabels, type DeepPartialLabels, type GridCommand, type Keymap } from "@/registry/default/blocks/data-grid/data-grid";
 import { KEYBINDING_CATEGORIES, categoryForAction, categoryLabel, type KeybindingCategory } from "./action-groups";
 import { labelForAction } from "./action-labels";
-import { withLocalLabels } from "@/registry/default/blocks/data-grid/labels";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { BindingChips } from "./binding-label";
 import { GRID_ATTR, useDataGridCommands, useDataGridHasSearch, useDataGridInstanceId, useDataGridSelector, viewShapeOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
