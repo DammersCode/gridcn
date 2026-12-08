@@ -173,7 +173,9 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
   const checks = buildOnce(() => createCheckActions({ set, get, dataWrite, rowIndexCache: scope.rowIndexCache, warnOnce: scope.warnStoreOnce, announceChecked: scope.announceChecked, rowGestureAt, restartRowGesture: (s, target) => restartRowGesture(scope.rowIndexCache, s, target) }));
   const groups = buildOnce(() => createGroupActions({ set, get, dataWrite, followView: scope.followView, memory: scope.memory }));
   const searches = buildOnce(() => createSearchActions({ set, get, dataWrite, memory: scope.memory, rebuildSpecView: scope.rebuildSpecView }));
+  const lazyChecks = lazyCheckActions(checks);
   const internal: DataGridInternalActions = {
+    ...lazyChecks.seams,
     ...rowHeights.internalActions(set, get),
     ...lazyWrites.seams,
     ...createEditInternals(kit, writes),
@@ -191,7 +193,7 @@ function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>[
       ...rowHeights.actions(set, get, dataWrite),
       ...createCursorActions(kit),
       ...createSelectionActions(kit),
-      ...lazyCheckActions(checks),
+      ...lazyChecks.actions,
       ...createColumnWidthActions(kit),
       ...createColumnLayoutActions(kit),
       ...createSpecActions(kit),

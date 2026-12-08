@@ -69,9 +69,9 @@ describe("checkSubtree on a client tree", () => {
   it("a Shift range steps from the rule its gesture started on, so shrinking it unchecks the rows it left", () => {
     const grid = make();
     grid.actions.setRowCheckedAt(0, true);
-    grid.actions.checkRowRangeAt(2);
+    getInternalActions(grid.store)._checkRowRangeAt(2);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2", "b", "b1", "c"]);
-    grid.actions.checkRowRangeAt(1);
+    getInternalActions(grid.store)._checkRowRangeAt(1);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2", "b", "b1"]);
   });
 
@@ -504,7 +504,7 @@ describe("checkSubtree derived channel sweep", () => {
     ["a row number click", (g) => g.actions.selectRowAt(1)],
     ["a Ctrl row number click", (g) => g.actions.selectRowAt(1, { additive: true })],
     ["a Shift row number click", (g) => g.actions.selectRowAt(2, { extendFromLast: true })],
-    ["a marker range", (g) => g.actions.checkRowRangeAt(2)],
+    ["a marker range", (g) => getInternalActions(g.store)._checkRowRangeAt(2)],
     ["the header box", (g) => g.actions.setAllRowsChecked(true)],
     ["the header box uncheck", (g) => g.actions.setAllRowsChecked(false)],
     ["selectAllMatching", (g) => g.actions.selectAllMatching()],
@@ -828,7 +828,7 @@ describe("checks on a tree without checkSubtree", () => {
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setAllRowsChecked(false);
     grid.actions.setRowCheckedAt(0, true);
-    grid.actions.checkRowRangeAt(max + 1);
+    getInternalActions(grid.store)._checkRowRangeAt(max + 1);
     expect(readSelectedRows(grid.state()).count).toBe(max + 2);
     grid.actions.setAllRowsChecked(false);
     expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
@@ -846,10 +846,10 @@ describe("checks on a tree without checkSubtree", () => {
     const seededRows = { defaultExpanded: EXPANDED, defaultSelection: { rowIds: ["c"], columnIds: [] } } as never;
     const grid = flat(seededRows);
     grid.actions.setRowCheckedAt(0, true);
-    grid.actions.checkRowRangeAt(2);
+    getInternalActions(grid.store)._checkRowRangeAt(2);
     expect(grid.selected()).toEqual(["a", "a1", "a1x", "c"]);
     const ranged = flat(seededRows);
-    ranged.actions.checkRowRangeAt(1);
+    getInternalActions(ranged.store)._checkRowRangeAt(1);
     expect(ranged.selected()).toContain("c");
   });
 

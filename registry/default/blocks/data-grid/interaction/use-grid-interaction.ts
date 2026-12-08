@@ -335,7 +335,7 @@ function markerPointerDown(env: PressEnv, viewRowIndex: number, event: ReactPoin
   const isMultiKey = isMultiKeyOf(env, event);
   // only a plain press swallows the click that follows a drag; a modified press keeps its own click handling
   const anchor = isMultiKey || event.shiftKey ? undefined : viewRowIndex;
-  if (event.shiftKey) actions.checkRowRangeAt(viewRowIndex, { commit: isMultiKey });
+  if (event.shiftKey) getInternalActions(storeApi)._checkRowRangeAt(viewRowIndex, { commit: isMultiKey });
   else if (isMultiKey) actions.selectRowAt(viewRowIndex, { additive: true });
   else actions.selectRowAt(viewRowIndex);
   safeSetPointerCapture(event.currentTarget, event.pointerId);

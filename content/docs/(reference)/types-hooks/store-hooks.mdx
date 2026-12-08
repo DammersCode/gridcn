@@ -39,7 +39,6 @@ These actions have no feature page:
 - `extendToAt` extends the selection to the cell at a `ViewCoord`.
 - `extendSelection` grows the selection by one cell in a direction (`"up"`, `"down"`, `"left"`, `"right"`), or to the edge with `{ toEdge: true }`. It does nothing when `enableRangeSelection` is `false`.
 - `pushRangeAt` adds a range to the cell at a `ViewCoord`, like a Ctrl/Cmd+click. Without `enableMultiRange`, it selects the cell like a click.
-- `checkRowRangeAt` checks or unchecks the rows from the anchor row to a view row index. It does nothing when `enableRowSelection` is `false`.
 - `clearCellSelection` clears the cell range and the selected columns and keeps the checked rows.
 - `commitCellEdit` validates and commits the value of the open edit, then moves the active cell by an optional `{ dx, dy }`. A rejected value keeps the edit open and sets the editing error.
 - `commitCellValueAt` validates and writes a value at a `ViewCoord` without an edit session, like a checkbox click.

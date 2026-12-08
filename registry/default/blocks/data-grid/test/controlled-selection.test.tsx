@@ -144,9 +144,9 @@ describe("the controlled selection prop", () => {
     const onSelectionChange = vi.fn();
     const { store, actions, rerender } = mount({ onSelectionChange, checkedRowsLifetime: "until-cleared" });
     act(() => actions().selectRowAt(0));
-    act(() => actions().checkRowRangeAt(3));
+    act(() => getInternalActions(store())._checkRowRangeAt(3));
     rerender({ onSelectionChange, checkedRowsLifetime: "until-cleared", selection: onSelectionChange.mock.lastCall![0] });
-    act(() => actions().checkRowRangeAt(1));
+    act(() => getInternalActions(store())._checkRowRangeAt(1));
     expect(store().getState().selection.rows.toArray()).toEqual([0, 1]);
   });
 

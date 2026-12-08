@@ -8,6 +8,7 @@ import type { GroupKey, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } 
 import type { ServerAggregate } from "../server-spec";
 import { computeSearchMatches } from "../store/compute";
 import { createDataGridStore } from "../store/create-store";
+import { getInternalActions } from "../store/internal-actions";
 import { pivotCellText } from "../store/pivot-view";
 import type { InternalSyncProps } from "../store/types";
 import type { ColumnDef } from "../types";
@@ -141,12 +142,12 @@ describe("export and print", () => {
   });
 
   it.each([true, false])("selectRow and checkRowRange put no pivot row in the rows channel (range selection %s)", (enableRangeSelection) => {
-    const { state } = make(twoRows(), { enableRangeSelection, enableMultiRange: true });
+    const { state, store } = make(twoRows(), { enableRangeSelection, enableMultiRange: true });
     state().actions.selectRowAt(0);
     state().actions.selectRowAt(1, { additive: true });
     state().actions.selectRowAt(1, { extendFromLast: true, from: 0 });
-    state().actions.checkRowRangeAt(1);
-    state().actions.checkRowRangeAt(0, { commit: true });
+    getInternalActions(store)._checkRowRangeAt(1);
+    getInternalActions(store)._checkRowRangeAt(0, { commit: true });
     expect(state().selection.rows.length).toBe(0);
   });
 });

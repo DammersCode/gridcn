@@ -69,12 +69,6 @@ export type DataGridActions = {
   setRowChecked(rowId: string, checked: boolean): void;
   /** View-index variant of {@link DataGridActions.setRowChecked}; like every `At` action, it takes a view row number or a `ViewIndex`. */
   setRowCheckedAt(index: number, checked: boolean): void;
-  /**
-   * Checks (or unchecks) the span from the gesture's anchor to `target`, replacing the previous span of the same gesture.
-   * Without a live gesture the anchor is the former anchor row, else the active row, else `target`.
-   * `commit` keeps the rows checked so far as the base of the new span. No-op when `enableRowSelection` is false.
-   */
-  checkRowRangeAt(target: number, opts?: { commit?: boolean | undefined }): void;
   /** Header marker select-all checkbox: sets every view row's membership in the rows channel at once (on a paged grid, the shown page's rows; on a client tree, also the rows under closed parents). On a grid with `totalRowCount` and `checkedRowsLifetime="across-filters"` whose view holds unloaded rows, checking calls `selectAllMatching`. No-op when `enableRowSelection` is false. */
   setAllRowsChecked(checked: boolean): void;
   /**

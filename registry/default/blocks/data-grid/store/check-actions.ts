@@ -12,7 +12,7 @@ import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { nextAnnouncement } from "./announcements";
 import { matchingRowTotal } from "./matching-total";
 import { checkedTotal } from "./selected-rows";
-import type { DataGridActions, DataGridStoreState } from "./types";
+import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
 import { dataIndexAt } from "./view-rows";
 import { SERVER_HELD } from "./write-refusal";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -46,7 +46,7 @@ type Deps = {
 export const keepTreeChecks = (s: DataGridStoreState, patch: Partial<DataGridStoreState>): Partial<DataGridStoreState> =>
   (s.treeChecks && !("treeChecks" in patch) && treeChecksOf(s)?.keep(s, patch)) || patch;
 
-type CheckActions = Pick<DataGridActions, "checkRowRangeAt" | "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
+type CheckActions = Pick<DataGridInternalActions, "_checkRowRangeAt"> & Pick<DataGridActions, "setRowChecked" | "setRowCheckedAt" | "setAllRowsChecked" | "selectAllMatching">;
 
 /** The actions that check and uncheck rows through the row markers, the header box, and "select all matching". */
 export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnce, announceChecked, rowGestureAt, restartRowGesture }: Deps): CheckActions {
@@ -62,7 +62,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
     return true;
   };
   return {
-    checkRowRangeAt(target, opts = {}) {
+    _checkRowRangeAt(target, opts = {}) {
       const s = get();
       const { selection, viewIndex, enableRowSelection, enableRangeSelection } = s;
       if (!enableRowSelection || s.pivot || viewIndex.length === 0) return;
