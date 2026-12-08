@@ -149,6 +149,23 @@ describe("emitAddonError", () => {
     expect(callsInHandler).toBe(0);
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it("sends a throw of the add-on's onError to reportError and not to the grid's onError", async () => {
+    const grid = vi.fn();
+    const failure = new Error("toast failed");
+    expect(() =>
+      emitAddonError(
+        () => {
+          throw failure;
+        },
+        { getState: () => ({ onError: grid }) },
+        event,
+      ),
+    ).not.toThrow();
+    await Promise.resolve();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    expect(grid).not.toHaveBeenCalled();
+  });
 });
 
 describe("load-failed from useDataGridServerRows", () => {
