@@ -259,9 +259,9 @@ describe("a tree grid", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { state, actions } = make();
     const data = state().data;
-    expect(actions.reorderRows(0, 2)).toBe(false);
+    expect(actions.moveRowsAt(0, 2)).toMatchObject({ ok: false });
     expect(state().data).toBe(data);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("reorderRows is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings."))).toBe(true);
+    expect(warn.mock.calls.some(([message]) => String(message).includes("a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings."))).toBe(true);
   });
 
   it("deletes exactly the given rows and their children become roots", () => {
@@ -350,7 +350,7 @@ describe("an insert in a tree", () => {
     };
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow, ...props });
     act(() => grid.actions.selectCellAt({ row: grid.rowOf("a1x"), col: 0 }));
-    act(() => void grid.actions.insertRow(grid.rowOf(anchorId), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf(anchorId), 1, position));
     const activeRowId = rowIdAtViewRow(grid.state(), grid.state().activeCell!.row);
     return { ...grid, calls, activeRowId };
   }
@@ -379,7 +379,7 @@ describe("an insert in a tree", () => {
 
   it.each(["above", "below"] as const)("places a row inserted %s an open parent as its first child when createRow returns the anchor as the parent", (position) => {
     const grid = make({ defaultData: rows(), defaultExpanded: EXPANDED, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.anchorRowId, name: "New", n: 0 }) });
-    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf("a1"), 1, position));
     expect(grid.ids().slice(0, 5)).toEqual(["a", "a1", "new", "a1x", "a2"]);
   });
 
@@ -396,7 +396,7 @@ describe("an insert in a tree", () => {
     ["below", ["a", "a1", "new", "a2", "a3", "b"]],
   ] as const)("inserts %s a closed parent next to it", (position, view) => {
     const grid = make({ defaultData: rows(), defaultExpanded: { mode: "expanded", ids: ["a1"] }, createRow: (_index: number, ctx: Ctx) => ({ id: "new", parent: ctx.parentId, name: "New", n: 0 }) });
-    act(() => void grid.actions.insertRow(grid.rowOf("a1"), position));
+    act(() => void grid.actions.insertRowsAt(grid.rowOf("a1"), 1, position));
     expect(grid.ids().slice(0, 6)).toEqual(view);
   });
 });

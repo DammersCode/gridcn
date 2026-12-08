@@ -126,7 +126,7 @@ function run(store: Store, step: Step): void {
       return;
     case "insert": {
       const shown = store.getState().viewIndex.length;
-      if (shown > 0) actions.insertRow(step.at % shown, step.position);
+      if (shown > 0) actions.insertRowsAt(step.at % shown, 1, step.position);
       return;
     }
     case "reconcile":

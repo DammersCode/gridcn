@@ -64,6 +64,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `CellPatch` | `{ rowId, columnId, value }` | One cell write for `actions.updateCells`, addressed by row id and column id. The grid skips an unknown id. |
 | `DataChange<TData>` | `{ ops, source, label?, reverts?, serverRowIds? }` | One batch of operations with its origin. |
 | `DeleteRowsOptions` | `{ source? }` | The options of `deleteRows`. `"stream"` marks a push from the server, so the delete gate does not run. |
+| `MoveRowsTarget` | `{ beforeRowId } \| { afterRowId }` | The target of `moveRows`: the row id the moved rows land before or after. |
 | `StandardSchemaV1Props`, `StandardSchemaV1Result`, `StandardSchemaV1SuccessResult`, `StandardSchemaV1FailureResult`, `StandardSchemaV1Issue`, `StandardSchemaV1PathSegment`, `StandardSchemaV1Types` | The Standard Schema v1 parts | The members of `StandardSchemaV1`, as the `@standard-schema/spec` package names them. |
 
 [Operation engine contract](/docs/contracts/operation-engine-contract) covers `applyChange` and `invertChange`. [Data change events](/docs/events-state/data-change-events) covers `source`.
@@ -75,7 +76,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `GateName` | A union of the gate names | `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, `import`, `mapColumn`, `processReplace`, `validate`, `processFill`, and `resolveTexts`. |
 | `GateContext` | `{ signal }` | The argument of an async gate. `signal` aborts when the grid stops waiting. |
 | `RowActionSkipReason` | A union of the skip reasons | Why a row action did nothing: `readOnly`, `unloaded-rows`, `server-held`, `no-factory`, `gate-declined`, `gate-threw`, `nothing-to-do`, `view-ordered`, `group-row`, `server-groups`, `disabled`, `all-matching`, or `hidden-rows-only`. |
-| `RowActionResult` | `{ ok: true } \| { ok: false, reason }` | What the insert, duplicate, and delete actions return: `ok` once the action ran or an async gate started, else the `RowActionSkipReason`. |
+| `RowActionResult` | `{ ok: true } \| { ok: false, reason }` | What the insert, duplicate, delete, and move actions return: `ok` once the action ran or an async gate started, else the `RowActionSkipReason`. |
 | `ColumnOrderSkipReason` | A union of the skip reasons | Why `setColumnOrder` did not move: `disabled`, `unknown-column`, `not-reorderable`, `pin-zone`, or `nothing-to-do`. `pin-zone` means the target sits in another pin zone, or a group's members span two zones. |
 | `ColumnOrderResult` | `{ ok: true } \| { ok: false, reason }` | What `setColumnOrder` and `canSetColumnOrder` return: `ok` when the move changes the order, else the `ColumnOrderSkipReason`. |
 | `CellValidateContext` | `{ rows, batch, valueOf }` | The third argument of a function `validate`. It holds the rows before the write, the cells of the column that the write sets, and the value reader of the column. |

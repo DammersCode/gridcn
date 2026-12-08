@@ -48,7 +48,7 @@ type Times = { insert: number; delete: number; duplicate: number };
 function round(store: Store): Times {
   const at = Math.floor(store.getState().viewIndex.length / 2);
   let start = performance.now();
-  store.getState().actions.insertRows(at, OP_ROWS, "above");
+  store.getState().actions.insertRowsAt(at, OP_ROWS, "above");
   const insert = performance.now() - start;
   let ids = middleIds(store.getState());
   start = performance.now();

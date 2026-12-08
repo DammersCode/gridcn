@@ -29,8 +29,11 @@ export type DeleteRowsOptions = {
 /** Why a row action did nothing: the grid is read-only, a target row is unloaded, the factory prop is missing, `onBeforeDeleteRows` returned `false` (`"gate-declined"`), `onBeforeDeleteRows`, `createRow`, or `duplicateRow` threw or rejected (`"gate-threw"`), or no row matched. `"server-held"` marks a row action refused while the server hook holds the rows of the previous spec. `"group-row"` marks an insert or duplicate refused on a group row, and `"server-groups"` any row operation refused while the server lays out the groups. `"view-ordered"` marks a row move refused because an active sort (client or server), client filter, client `groupBy`, or tree (`getParentId`) owns the row order, and `"disabled"` a row move shortcut without a reorder `rowMarkers` mode. `"all-matching"` and `"hidden-rows-only"` mark a key or menu row action refused because the checked rows are not in the grid: every matching row is checked, or every checked row is outside the view. */
 export type RowActionSkipReason = "readOnly" | "unloaded-rows" | "server-held" | "no-factory" | "gate-declined" | "gate-threw" | "nothing-to-do" | "view-ordered" | "group-row" | "server-groups" | "disabled" | "all-matching" | "hidden-rows-only";
 
-/** What `deleteRows`, `deleteRowsAt`, `insertRow(s)`, `duplicateRows`, and `duplicateRowsAt` return: `ok` once the action ran or an async gate started, else the reason it did nothing. */
+/** What the row actions (`insertRowsAt`, `deleteRows`, `deleteRowsAt`, `duplicateRows`, `duplicateRowsAt`, `moveRows`, `moveRowsAt`, `moveRowsBy`) return: `ok` once the action ran or an async gate started, else the reason it did nothing. */
 export type RowActionResult = { ok: true } | { ok: false; reason: RowActionSkipReason };
+
+/** Where {@link DataGridActions.moveRows} drops the rows: directly before or directly after the row with this id. */
+export type MoveRowsTarget = { beforeRowId: string } | { afterRowId: string };
 
 /** Mutations for a single grid instance, nested under the stable `actions` key. */
 export type DataGridActions = {
@@ -273,22 +276,19 @@ export type DataGridActions = {
   editRows(updates: readonly RowPatch[], options?: Omit<UpdateCellsOptions, "source" | "reorder">): UpdateCellsVerdict;
   /** Rebuilds the view index that a deferred `updateCells` postponed, and clears `viewStale`. With `useDataGridServerRows` it asks for a reshape instead, and `viewStale` stays `true` until the answer delivers the stale rows again. No-op when the view is not stale. */
   reconcileView(): void;
-  /**
-   * Inserts one row built by the `createRow` prop above/below `viewRowIndex` (view-index).
-   * External name that maps to the single internal batch path - it runs
-   * {@link insertRows} with count 1, so both share one implementation, one `onDataChange`,
-   * and one undo step.
-   */
+  /** @deprecated Use `insertRowsAt(viewRowIndex, 1, position)`; the same result. Warns once in development. */
   insertRow(viewRowIndex: number, position: "above" | "below"): RowActionResult;
+  /** @deprecated Use `insertRowsAt`; the same arguments and result. Warns once in development. */
+  insertRows(viewRowIndex: number, count: number, position?: "above" | "below"): RowActionResult;
   /**
-   * Inserts `count` rows built by the `createRow` prop (called with `dataRowIndex + i`)
-   * above/below `viewRowIndex` (view-index) as ONE `{source: 'row-operation'}` DataChange with one
+   * Inserts `count` rows (default 1) built by the `createRow` prop (called with `dataRowIndex + i`)
+   * above/below (default below) `viewRowIndex` (view-index) as ONE `{source: 'row-operation'}` DataChange with one
    * row-id-based `insert` operation per row - a single undo entry. Does nothing and returns a skip reason:
    * `"readOnly"`, `"no-factory"` (no `createRow`, dev-warned), `"nothing-to-do"` (`count` is not a positive
    * integer), `"unloaded-rows"` (the target row is not loaded yet in scroll mode), or `"server-held"` (the server hook holds the rows of the previous spec). A new insert aborts a
    * pending `createRow` promise (`onGateAborted` reason `"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
    */
-  insertRows(viewRowIndex: number, count: number, position?: "above" | "below"): RowActionResult;
+  insertRowsAt(viewRowIndex: number, count?: number, position?: "above" | "below"): RowActionResult;
   /** View-index variant of {@link DataGridActions.deleteRows}: deletes the rows at `viewRowIndexes` as one `{source: 'row-operation'}` DataChange with row-id-based `delete` operations. */
   deleteRowsAt(viewRowIndexes: readonly number[]): RowActionResult;
   /**
@@ -320,15 +320,23 @@ export type DataGridActions = {
    * that leaves the rows where they already are, an empty list, and an out-of-range index or `to`.
    * On a paged grid the indices are page rows, and an index or `to` outside the shown page is out of range;
    * the `move` operations still carry `from` and `to` as indices of the whole data array.
-   * Returns `true` when rows moved, `false` for any no-op — the drag gesture uses the verdict for its a11y announcement.
+   * Returns `{ ok: false, reason }` for any no-op and reports it to `onRowActionSkipped` as `moveRows`.
    */
-  reorderRows(rows: number | readonly number[], to: number): boolean;
+  moveRowsAt(rows: number | readonly number[], to: number): RowActionResult;
   /**
    * Shifts every row at view indices `rows` by `delta` and keeps the gaps between them (the keyboard
-   * move). Same change shape, guards, and return value as {@link reorderRows}; the whole batch stays put
+   * move). Same change shape, guards, and result as {@link moveRowsAt}; the whole batch stays put
    * when any row would leave the grid, or the shown page on a paged grid.
    */
-  moveRowsBy(rows: readonly number[], delta: number): boolean;
+  moveRowsBy(rows: readonly number[], delta: number): RowActionResult;
+  /**
+   * Id-based variant of {@link moveRowsAt}: moves the rows with the given ids as one block directly before or after the
+   * row `target` names. Ids that match no row, and on a paged grid rows outside the shown page, are skipped. Same change shape,
+   * guards, and result as {@link moveRowsAt}; an unknown target row returns `"nothing-to-do"`.
+   */
+  moveRows(rowIds: readonly string[], target: MoveRowsTarget): RowActionResult;
+  /** @deprecated Use `moveRowsAt`, which returns a {@link RowActionResult}. Returns `true` when rows moved. Warns once in development. */
+  reorderRows(rows: number | readonly number[], to: number): boolean;
   /**
    * The single generic data-write action: applies a whole {@link DataChange} (a consumer-built operation
    * batch or a history-inverted one) in ONE write and emits `onDataChange` EXACTLY ONCE - one undo

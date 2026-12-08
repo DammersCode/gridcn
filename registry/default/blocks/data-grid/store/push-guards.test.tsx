@@ -268,8 +268,8 @@ describe("insertRows warnings", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount();
     act(() => {
-      m.state().actions.insertRows(0, 1);
-      m.state().actions.insertRows(0, 1);
+      m.state().actions.insertRowsAt(0, 1);
+      m.state().actions.insertRowsAt(0, 1);
     });
     expect(warn.mock.calls.filter(([message]) => String(message).includes("createRow"))).toHaveLength(1);
   });

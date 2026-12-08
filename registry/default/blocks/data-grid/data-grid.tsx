@@ -50,7 +50,7 @@ export type { DataGridPlugin, PluginRowBands, DataGridPluginCtx, DataGridReadSta
 export type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "./store/key-props";
 export type { DataGridFeatureProps } from "./store/feature-props";
 export type { DataGridScrollProps } from "./store/scroll-props";
-export type { DeleteRowsOptions, SelectAllMatchingResult } from "./store/action-types";
+export type { DeleteRowsOptions, MoveRowsTarget, SelectAllMatchingResult } from "./store/action-types";
 export type { ExtendDirection } from "./selection/extend-selection";
 export type { SelectLineOptions } from "./selection/select-line-options";
 export type { ColRange } from "./selection/selected-col-ranges-for-row";

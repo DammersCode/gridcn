@@ -933,7 +933,7 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     act(() => {
       setPresenceHighlights!([rowIdEntry]);
     });
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     act(() => actions!.updateCells([{ rowId: "1", columnId: "qty", value: 31 }], { source: "stream" }));
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -945,8 +945,8 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     act(() => {
       setPresenceHighlights!([viewEntry]);
     });
-    act(() => actions!.reorderRows(0, 2));
-    act(() => actions!.reorderRows(2, 0));
+    act(() => actions!.moveRowsAt(0, 2));
+    act(() => actions!.moveRowsAt(2, 0));
     act(() => actions!.updateCells([{ rowId: "1", columnId: "qty", value: 31 }], { source: "stream" }));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain(STALE);
@@ -1010,13 +1010,13 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const first = render(<Harness />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     expect(warn).toHaveBeenCalledTimes(1); // dev sanity: the watcher works
     first.unmount();
     vi.stubEnv("NODE_ENV", "production");
     render(<Harness />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     expect(warn).toHaveBeenCalledTimes(1); // production: watcher never installed
     vi.unstubAllEnvs();
     warn.mockRestore();

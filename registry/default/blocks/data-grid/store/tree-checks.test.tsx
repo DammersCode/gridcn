@@ -413,7 +413,7 @@ describe("checkSubtree spec changes", () => {
     grid.actions.setRowChecked("b", true);
     grid.actions.setFilterState(hide("Zzz"));
     expect(grid.state().treeChecks?.decisions.get("b")).toBe(2);
-    grid.actions.insertRow(grid.view().indexOf("b1"), "below");
+    grid.actions.insertRowsAt(grid.view().indexOf("b1"), 1, "below");
     expect(grid.view()).toContain("b2");
     expect(grid.selected()).not.toContain("b2");
   });
@@ -422,7 +422,7 @@ describe("checkSubtree spec changes", () => {
     const grid = make({ filterMode: "server", defaultExpanded: EXPANDED, createRow } as never);
     grid.actions.setRowChecked("b", true);
     grid.actions.setSortState([{ columnId: "name", direction: "desc" }]);
-    grid.actions.insertRow(grid.view().indexOf("b1"), "below");
+    grid.actions.insertRowsAt(grid.view().indexOf("b1"), 1, "below");
     expect(grid.selected()).toContain("b2");
   });
 
@@ -872,7 +872,7 @@ describe("checks on a tree without checkSubtree", () => {
   it("checks a row inserted after a header check, as the header covers every row of the tree", () => {
     const grid = flat({ createRow: (_index: number, ctx: { parentId: string | null }) => ({ id: "new", parent: ctx.parentId, name: "New" }) });
     grid.actions.setAllRowsChecked(true);
-    grid.actions.insertRow(0, "below");
+    grid.actions.insertRowsAt(0, 1, "below");
     expect(grid.selected()).toContain("new");
   });
 

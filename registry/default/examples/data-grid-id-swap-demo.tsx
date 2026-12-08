@@ -72,7 +72,7 @@ export default function DataGridIdSwapDemo(): ReactNode {
     <div className="flex w-full flex-col gap-2">
       <p className="m-0 text-sm text-muted-foreground">Add a row. It starts with a client id. When the server answers, the grid swaps in the server id and keeps the row in place.</p>
       <div className="flex items-center gap-2">
-        <Button type="button" size="xs" variant="outline" onClick={() => grid.current?.actions.insertRow(Math.max(0, latest.current.length - 1), "below")}>
+        <Button type="button" size="xs" variant="outline" onClick={() => grid.current?.actions.insertRowsAt(Math.max(0, latest.current.length - 1))}>
           Add row
         </Button>
       </div>

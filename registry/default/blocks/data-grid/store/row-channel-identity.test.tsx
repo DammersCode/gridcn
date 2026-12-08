@@ -271,7 +271,7 @@ describe("row ops under a sort keep the checked records", () => {
     act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     check(store(), ["c", "d"]);
 
-    act(() => store().getState().actions.insertRows(0, 1, "above"));
+    act(() => store().getState().actions.insertRowsAt(0, 1, "above"));
 
     expect(checkedIds(store()).sort()).toEqual(["c", "d"]);
   });

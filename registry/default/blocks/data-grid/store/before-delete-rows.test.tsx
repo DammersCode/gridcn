@@ -165,7 +165,7 @@ describe("onBeforeDeleteRows", () => {
     const pending = deferred();
     const m = mount(() => pending.promise, { createRow: () => ({ id: "z", name: "Z" }) });
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    act(() => m.state().actions.insertRow(0, "above"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "above"));
     pending.resolve(true);
     await flush();
     expect(m.dataIds()).toEqual(["z", "a", "b", "c", "d", "e"]);
@@ -334,7 +334,7 @@ describe("row action results", () => {
   it("insertRow and duplicateRows say when the factory prop is missing", () => {
     const m = mount(undefined);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(m.state().actions.insertRow(0, "below")).toEqual({ ok: false, reason: "no-factory" });
+    expect(m.state().actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "no-factory" });
     expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "no-factory" });
   });
 });

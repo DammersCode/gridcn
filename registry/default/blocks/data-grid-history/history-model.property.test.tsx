@@ -112,7 +112,7 @@ function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, {
     }
     case "insert": {
       const id = grid.peekId();
-      act(() => void actions.insertRows(at, 1, step.position));
+      act(() => void actions.insertRowsAt(at, 1, step.position));
       const next = [...model];
       next.splice(step.position === "above" ? at : at + 1, 0, { id, ...BLANK });
       return next;
@@ -131,7 +131,7 @@ function run(grid: ReturnType<typeof mount>, model: Row[], step: Exclude<Step, {
     }
     case "move": {
       const to = step.to % model.length;
-      act(() => void actions.reorderRows(at, to));
+      act(() => void actions.moveRowsAt(at, to));
       const next = model.filter((_, i) => i !== at);
       next.splice(to, 0, target);
       return next;

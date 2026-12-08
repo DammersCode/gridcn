@@ -371,7 +371,7 @@ describe("atomic hook re-render counts", () => {
       expect(result.current.map.get("1")).toBe(0);
 
       act(() => {
-        result.current.actions.reorderRows(0, 2);
+        result.current.actions.moveRowsAt(0, 2);
       });
 
       // Alice(2)=row0, Bob(3)=row1, Charlie(1)=row2
@@ -464,7 +464,7 @@ describe("atomic hook re-render counts", () => {
         return (
           <>
             <Probe />
-            <button onClick={() => actions.insertRows(0, 1)}>insert</button>
+            <button onClick={() => actions.insertRowsAt(0, 1)}>insert</button>
             <button onClick={() => actions.deleteRowsAt(viewIndexes([0]))}>delete</button>
           </>
         );

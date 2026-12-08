@@ -402,9 +402,9 @@ function createWorld(kind: SourceKind, rnd: ReturnType<typeof prng>, variant: Va
       if (id && !variant.indexIds) {
         trace.push(`local ${op} ${id}`);
         const index = data().findIndex((row) => row?.id === id);
-        if (op === "insert") act(() => state().actions.insertRow(index, "below"));
+        if (op === "insert") act(() => state().actions.insertRowsAt(index, 1, "below"));
         else if (op === "delete") act(() => state().actions.deleteRows([id]));
-        else act(() => void state().actions.reorderRows(index, Math.max(0, index - 1 - rnd.int(3))));
+        else act(() => void state().actions.moveRowsAt(index, Math.max(0, index - 1 - rnd.int(3))));
         shifted = true;
         if (kind === "cursor" || kind === "offset") {
           dirty = true;

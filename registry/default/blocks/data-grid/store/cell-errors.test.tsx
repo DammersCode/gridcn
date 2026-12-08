@@ -484,7 +484,7 @@ describe("pruning on row-shape changes", () => {
     });
 
     act(() => {
-      result.current.actions.insertRow(0, "below");
+      result.current.actions.insertRowsAt(0, 1, "below");
     });
 
     expect(result.current.cellErrors.has("gone:name")).toBe(false);
@@ -520,7 +520,7 @@ describe("pruning on row-shape changes", () => {
     const before = result.current.cellErrors;
 
     act(() => {
-      result.current.actions.insertRow(0, "below");
+      result.current.actions.insertRowsAt(0, 1, "below");
     });
 
     expect(result.current.cellErrors).toBe(before);

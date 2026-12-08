@@ -11,6 +11,7 @@ import {
   useDataGridSelection,
   useDataGridViewIndex,
   type DataGridSyncProps,
+  type RowActionResult,
 } from "../store";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -53,7 +54,7 @@ describe("insertRow", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRow(0, "above"));
+    act(() => result.current.insertRowsAt(0, 1, "above"));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("createRow"));
@@ -65,7 +66,7 @@ describe("insertRow", () => {
     const wrapper = makeWrapper(onDataChange, { createRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRow(1, "above"));
+    act(() => result.current.insertRowsAt(1, 1, "above"));
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -79,7 +80,7 @@ describe("insertRow", () => {
     const wrapper = makeWrapper(onDataChange, { createRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRow(1, "below"));
+    act(() => result.current.insertRowsAt(1, 1, "below"));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["1", "2", "new", "3"]);
@@ -93,7 +94,7 @@ describe("insertRow", () => {
 
     // sort by name ascending: view order becomes Alice(2), Bob(3), Charlie(1).
     act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
-    act(() => result.current.insertRow(0, "above"));
+    act(() => result.current.insertRowsAt(0, 1, "above"));
 
     const [next] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     // "new" lands before data-index 1 ("2"/Alice) in the underlying data array, not at data index 0.
@@ -110,7 +111,7 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(0, 3));
+    act(() => result.current.insertRowsAt(0, 3));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("createRow"));
@@ -123,8 +124,8 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange, { createRow: indexedCreateRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(0, 0));
-    act(() => result.current.insertRows(0, -2));
+    act(() => result.current.insertRowsAt(0, 0));
+    act(() => result.current.insertRowsAt(0, -2));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
@@ -137,7 +138,7 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange, { createRow: indexedCreateRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(0, 1.5));
+    act(() => result.current.insertRowsAt(0, 1.5));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("integer"));
@@ -149,7 +150,7 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange, { createRow: indexedCreateRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(1, 3));
+    act(() => result.current.insertRowsAt(1, 3));
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -167,7 +168,7 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange, { createRow: indexedCreateRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(1, 2, "above"));
+    act(() => result.current.insertRowsAt(1, 2, "above"));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["1", "new-1", "new-2", "2", "3"]);
@@ -185,7 +186,7 @@ describe("insertRows", () => {
     );
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(1, 3));
+    act(() => result.current.insertRowsAt(1, 3));
 
     expect(created).toEqual([2, 3, 4]);
   });
@@ -195,13 +196,44 @@ describe("insertRows", () => {
     const wrapper = makeWrapper(onDataChange, { createRow: indexedCreateRow });
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.insertRows(1, 3));
+    act(() => result.current.insertRowsAt(1, 3));
     const [, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
 
     // simulate the history add-on's undo: apply the inverted change back to the pre-batch data.
     const { applyChange, invertChange } = await import("../interaction/history");
     const undone = applyChange(rows(), invertChange(change), (r: Row) => r.id);
     expect(undone.map((r) => r.id)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("insertRowsAt defaults", () => {
+  it("inserts one row below the target without count and position", () => {
+    const onDataChange = vi.fn();
+    const { result } = renderHook(() => useDataGridInternalActions(), { wrapper: makeWrapper(onDataChange, { createRow }) });
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.insertRowsAt(0)));
+    expect(verdict).toEqual({ ok: true });
+    expect((onDataChange.mock.calls[0] as [readonly Row[]])[0].map((r) => r.id)).toEqual(["1", "new", "2", "3"]);
+  });
+});
+
+describe("deprecated insertRow and insertRows", () => {
+  it("insert like insertRowsAt, report one skip as insertRows, and warn once per grid each", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onDataChange = vi.fn();
+    const onRowActionSkipped = vi.fn();
+    const { result } = renderHook(() => useDataGridInternalActions(), { wrapper: makeWrapper(onDataChange, { createRow, onRowActionSkipped }) });
+    act(() => void result.current.insertRow(0, "above"));
+    act(() => void result.current.insertRows(0, 1, "above"));
+    let verdict: RowActionResult | undefined;
+    act(() => void (verdict = result.current.insertRows(0, 0)));
+    act(() => void result.current.insertRow(0, "below"));
+    expect(onDataChange).toHaveBeenCalledTimes(3);
+    expect(verdict).toEqual({ ok: false, reason: "nothing-to-do" });
+    expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "insertRowsAt", reason: "nothing-to-do" });
+    const deprecations = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("is deprecated"));
+    expect(deprecations).toEqual([expect.stringContaining("insertRow is deprecated"), expect.stringContaining("insertRows is deprecated")]);
+    warn.mockRestore();
   });
 });
 
@@ -437,7 +469,7 @@ describe("reorderRows", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     // view [1 Charlie, 2 Alice, 3 Bob]: Charlie (view 0) lands at final view index 2.
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
@@ -450,7 +482,7 @@ describe("reorderRows", () => {
     const onDataChange = vi.fn();
     const wrapper = makeWrapper(onDataChange, {}, [...rows(), { id: "4", name: "Dana", age: 20 }]);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
-    act(() => result.current.reorderRows(3, 1));
+    act(() => result.current.moveRowsAt(3, 1));
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["1", "4", "2", "3"]);
     expect(change.ops).toEqual([expect.objectContaining({ rowId: "4", from: 3, to: 1, beforeRowId: "2", afterRowId: "1" })]);
@@ -471,7 +503,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(2, 0));
+    act(() => result.current.moveRowsAt(2, 0));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["3", "1", "2"]);
@@ -483,7 +515,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(0, 1));
+    act(() => result.current.moveRowsAt(0, 1));
 
     const [next] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["2", "1", "3"]);
@@ -495,7 +527,7 @@ describe("reorderRows", () => {
       wrapper,
     });
 
-    act(() => result.current.actions.reorderRows(0, 2));
+    act(() => result.current.actions.moveRowsAt(0, 2));
 
     expect(result.current.viewIndex).toEqual([0, 1, 2]);
   });
@@ -505,7 +537,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(1, 1));
+    act(() => result.current.moveRowsAt(1, 1));
 
     expect(onDataChange).not.toHaveBeenCalled();
   });
@@ -516,8 +548,8 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(0, 3));
-    act(() => result.current.reorderRows(-1, 1));
+    act(() => result.current.moveRowsAt(0, 3));
+    act(() => result.current.moveRowsAt(-1, 1));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
@@ -539,7 +571,7 @@ describe("reorderRows", () => {
     const { result, rerender } = renderHook(() => useDataGridInternalActions(), { wrapper: Wrapper });
     flags.readOnly = true;
     rerender();
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
   });
@@ -557,7 +589,7 @@ describe("reorderRows", () => {
     );
 
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.reorderRows(0, 2));
+    act(() => result.current.actions.moveRowsAt(0, 2));
 
     const [next, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["2", "3", "1"]);
@@ -579,7 +611,7 @@ describe("reorderRows", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     act(() => result.current.setSortState([{ columnId: "name", direction: "asc" }]));
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("sort or filter"));
@@ -593,7 +625,7 @@ describe("reorderRows", () => {
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
     act(() => result.current.setFilterState([{ columnId: "name", operator: "contains", value: "li" }]));
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("sort or filter"));
@@ -614,7 +646,7 @@ describe("reorderRows", () => {
     };
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unloaded"));
@@ -632,7 +664,7 @@ describe("reorderRows", () => {
     act(() => result.current.actions.setRowCheckedAt(viewIndex(1), true));
 
     // move Charlie to final view 2: [Alice, Bob, Charlie] — Charlie→2, Alice→0
-    act(() => result.current.actions.reorderRows(0, 2));
+    act(() => result.current.actions.moveRowsAt(0, 2));
 
     expect([...result.current.selection.rows.toArray()].sort((a, b) => a - b)).toEqual([0, 2]);
   });
@@ -644,7 +676,7 @@ describe("reorderRows", () => {
     });
 
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 })); // Charlie at view 0
-    act(() => result.current.actions.reorderRows(0, 2)); // Charlie lands at view 2
+    act(() => result.current.actions.moveRowsAt(0, 2)); // Charlie lands at view 2
 
     expect(result.current.activeCell).toEqual({ col: 0, row: 2 });
   });
@@ -660,7 +692,7 @@ describe("reorderRows", () => {
     act(() => result.current.actions.extendToAt({ col: 1, row: 2 }));
 
     // move Charlie (row 0) to final view 2: rows 1,2 shift to 0,1
-    act(() => result.current.actions.reorderRows(0, 2));
+    act(() => result.current.actions.moveRowsAt(0, 2));
 
     expect(result.current.selection.current?.cell).toEqual({ col: 0, row: 0 });
     expect(result.current.selection.current?.range).toEqual({ x: 0, y: 0, width: 2, height: 2 });
@@ -671,7 +703,7 @@ describe("reorderRows", () => {
     const wrapper = makeWrapper(onDataChange);
     const { result } = renderHook(() => useDataGridInternalActions(), { wrapper });
 
-    act(() => result.current.reorderRows(0, 2));
+    act(() => result.current.moveRowsAt(0, 2));
     const [, change] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
 
     const { applyChange, invertChange } = await import("../interaction/history");
@@ -689,7 +721,7 @@ describe("row ops rebuild the view index", () => {
       wrapper,
     });
 
-    act(() => result.current.actions.insertRows(1, 3));
+    act(() => result.current.actions.insertRowsAt(1, 3));
 
     expect(result.current.viewIndex).toEqual([0, 1, 2, 3, 4, 5]);
   });
@@ -729,7 +761,7 @@ describe("row ops rebuild the view index", () => {
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
 
     // insert above view row 0 (Alice): the new row lands at data index 1, ahead of Bob in the data array.
-    act(() => result.current.actions.insertRows(0, 1, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
 
     // Bob's data object hasn't moved; the active cell must still point at Bob's view row, wherever it lands.
     const newDataOrder = ["1", "new-1", "2", "3"]; // Charlie, New, Alice, Bob
@@ -747,7 +779,7 @@ describe("row ops rebuild the view index", () => {
     // name ascending: view is Alice(1), Bob(2), Charlie(0); inserting above view row 0 lands the
     // new row ("New") at data index 1.
     act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
-    act(() => result.current.actions.insertRows(0, 1, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
 
     // Alice(2), Bob(3), Charlie(0), New(1)
     expect(result.current.viewIndex).toEqual([2, 3, 0, 1]);
@@ -806,7 +838,7 @@ describe("row ops rebuild the view index", () => {
       { wrapper: Wrapper },
     );
 
-    act(() => result.current.actions.insertRows(1, 2));
+    act(() => result.current.actions.insertRowsAt(1, 2));
     // the action rebuilds the view before any consumer round-trip...
     expect(result.current.viewIndex).toEqual([0, 1, 2, 3, 4]);
     // ...and the echo re-sync (same array identity back through the prop) keeps it
@@ -833,7 +865,7 @@ describe("row ops with an open edit session", () => {
     );
 
     act(() => result.current.actions.startEditingAt({ col: 0, row: 1 })); // Alice (rowId "2", data 1)
-    act(() => result.current.actions.insertRows(1, 1, "above"));
+    act(() => result.current.actions.insertRowsAt(1, 1, "above"));
 
     const [next] = onDataChange.mock.calls[0] as [readonly Row[], DataChange<Row>];
     expect(next.map((r) => r.id)).toEqual(["1", "new", "2", "3"]);

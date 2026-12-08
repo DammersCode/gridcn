@@ -1,15 +1,16 @@
 import { computeSearchMatches, pageStartOf } from "./compute";
 import { viewFiltersOf } from "./view-filters";
-import { planBlockMove, planShiftMove, type RowMovePlan } from "../rows/plan-row-moves";
+import { planBlockMove, planShiftMove, predictBlockTarget, type RowMovePlan } from "../rows/plan-row-moves";
 import { forgetDeferredRows } from "./deferred-rows";
 import { remapSelectionRows } from "../selection";
 import { treeViewActive } from "./group-patch";
 import { nextAnnouncement } from "./announcements";
 import { at as itemAt } from "../lib/typed";
 import type { DataOp } from "../types";
-import { serverOwnsGroups, skippedBy, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { OK, serverOwnsGroups, skippedBy, warnViewIndexIds, writeThenEmit, type WriteEnv } from "./data-write-core";
 import { gestureRefusal } from "./write-refusal";
-import type { DataGridStoreState, RowActionSkipReason } from "./types";
+import { viewRowOfDataIndex } from "./row-index";
+import type { DataGridStoreState, MoveRowsTarget, RowActionResult, RowActionSkipReason } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowActionSkipReason | null {
@@ -18,16 +19,23 @@ function moveBlockedReason(env: WriteEnv, s: DataGridStoreState): RowActionSkipR
   if (serverOwnsGroups(s)) return "server-groups";
   // A server sort owns the order too: the next fetch would put the moved rows back.
   if (treeViewActive(s)) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder tree", "reorderRows is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder tree", "a row move is a no-op in a tree: getParentId sets the nesting and the order of data sets the order of siblings. To move a row, change its parent field, or reorder data.");
     return "view-ordered";
   }
   if (s.groupLayout !== null) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder groups", "reorderRows is a no-op while groupBy groups the rows (the groups own the view order)");
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder groups", "a row move is a no-op while groupBy groups the rows (the groups own the view order)");
     return "view-ordered";
   }
   if (s.sortState.length > 0 || viewFiltersOf(s).length > 0) {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder view-ordered", "reorderRows is a no-op while a sort or filter is active (the view order is owned by them)");
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder view-ordered", "a row move is a no-op while a sort or filter is active (the view order is owned by them)");
     return "view-ordered";
+  }
+  for (let i = 0; i < s.data.length; i++) {
+    // Indexed access sees sparse holes; a reorder would shift scroll mode's in-flight block bookkeeping.
+    if (s.data[i] === undefined) {
+      if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder unloaded rows", "a row move is a no-op while rows are still unloaded (scroll mode): load the range first");
+      return "unloaded-rows";
+    }
   }
   return null;
 }
@@ -76,18 +84,11 @@ function moveOpsOf(s: DataGridStoreState, plan: RowMovePlan, nextData: readonly 
 }
 
 /** Applies a plan over view rows as one write: one `move` operation per moved row, one emit, one permutation for the selection. Unsorted and unfiltered, view rows equal data indices offset by the page start. */
-function applyRowMoves(env: WriteEnv, s: DataGridStoreState, viewPlan: RowMovePlan | null): boolean {
+function applyRowMoves(env: WriteEnv, s: DataGridStoreState, viewPlan: RowMovePlan | null): RowActionResult {
   const { set, ctx, remapEditing } = env;
-  if (!viewPlan) return skippedBy(env, "moveRows", "nothing-to-do").ok;
+  if (!viewPlan) return skippedBy(env, "moveRows", "nothing-to-do");
   const { data, getRowId } = s;
   const plan = toDataPlan(viewPlan, pageStartOf(s.viewIndex), data.length);
-  for (let i = 0; i < data.length; i++) {
-    // Indexed access sees sparse holes; a reorder would shift scroll mode's in-flight block bookkeeping.
-    if (data[i] === undefined) {
-      if (process.env.NODE_ENV !== "production") env.warnGateOnce("reorder unloaded rows", "reorderRows is a no-op while rows are still unloaded (scroll mode): load the range first");
-      return skippedBy(env, "moveRows", "unloaded-rows").ok;
-    }
-  }
   const nextData = new Array<unknown>(data.length);
   for (let i = 0; i < data.length; i++) nextData[itemAt(plan.newIndexOf, i)] = data[i];
   const ops = moveOpsOf(s, plan, nextData);
@@ -111,19 +112,38 @@ function applyRowMoves(env: WriteEnv, s: DataGridStoreState, viewPlan: RowMovePl
       ...editRemap,
     }),
   );
-  return true;
+  return OK;
 }
 
-export function reorderRowsImpl(env: WriteEnv, rows: number | readonly number[], to: number): boolean {
+export function moveRowsAtImpl(env: WriteEnv, rows: number | readonly number[], to: number): RowActionResult {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
-  if (blocked) return skippedBy(env, "moveRows", blocked).ok;
+  if (blocked) return skippedBy(env, "moveRows", blocked);
   return applyRowMoves(env, s, planBlockMove(movableRowCount(s), typeof rows === "number" ? [rows] : rows, to));
 }
 
-export function moveRowsByImpl(env: WriteEnv, rows: readonly number[], delta: number): boolean {
+export function moveRowsByImpl(env: WriteEnv, rows: readonly number[], delta: number): RowActionResult {
   const s = env.get();
   const blocked = moveBlockedReason(env, s);
-  if (blocked) return skippedBy(env, "moveRows", blocked).ok;
+  if (blocked) return skippedBy(env, "moveRows", blocked);
   return applyRowMoves(env, s, planShiftMove(movableRowCount(s), rows, delta));
+}
+
+export function moveRowsImpl(env: WriteEnv, rowIds: readonly string[], target: MoveRowsTarget): RowActionResult {
+  const s = env.get();
+  const blocked = moveBlockedReason(env, s);
+  if (blocked) return skippedBy(env, "moveRows", blocked);
+  warnViewIndexIds(env.ctx, rowIds, "moveRows");
+  const anchorId = "beforeRowId" in target ? target.beforeRowId : target.afterRowId;
+  const indexById = env.ctx.rowIndexCache.resolveMany(s.data, s.getRowId, [...rowIds, anchorId]);
+  // Unsorted and unfiltered, only a row off the shown page has no view row; it counts as unknown.
+  const viewRowOf = (rowId: string): number => {
+    const dataIndex = indexById.get(rowId);
+    return dataIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataIndex);
+  };
+  const over = viewRowOf(anchorId);
+  const rows = [...new Set(rowIds.map(viewRowOf))].filter((row) => row >= 0);
+  if (over < 0 || rows.length === 0) return skippedBy(env, "moveRows", "nothing-to-do");
+  const position = "beforeRowId" in target ? "before" : "after";
+  return applyRowMoves(env, s, planBlockMove(movableRowCount(s), rows, predictBlockTarget(rows, over, position)));
 }

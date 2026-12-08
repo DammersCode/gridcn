@@ -420,7 +420,7 @@ describe("a local row operation on a random-access source", () => {
   it("shows no row twice while an insert is pending, and refreshes once when its save settles", async () => {
     const t = setup("counted", { settleRefresh: true });
     await loadTwoBlocks(t);
-    act(() => t.state().actions.insertRow(3, "below"));
+    act(() => t.state().actions.insertRowsAt(3, 1, "below"));
     await t.ready();
     act(() => t.server().refresh());
     await t.ready();
@@ -444,7 +444,7 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     const before = t.requests();
     act(() => {
-      t.state().actions.insertRow(3, "below");
+      t.state().actions.insertRowsAt(3, 1, "below");
       t.server().gridProps.onSearchTextChange?.("ann");
     });
     await t.ready();
@@ -469,7 +469,7 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     act(() => t.server().gridProps.onDataChange(t.server().gridProps.data as Row[], streamedInsert("s1", 2)));
     await t.ready();
-    act(() => t.state().actions.insertRow(3, "below"));
+    act(() => t.state().actions.insertRowsAt(3, 1, "below"));
     await t.ready();
     await drain();
     const before = t.requests();

@@ -122,7 +122,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write inside onDataChange
   it("keeps both an inserted row and the handler's write", () => {
     const { store } = mount(mode);
 
-    act(() => store().getState().actions.insertRows(0, 1, "below"));
+    act(() => store().getState().actions.insertRowsAt(0, 1, "below"));
 
     const data = store().getState().data;
     expect(data.map((row) => (row as Row).id)).toEqual(["a", "new", "b"]);
@@ -152,7 +152,7 @@ describe("echo detection after a foreign sync", () => {
       </DataGridProvider>
     );
     const view = render(grid(initialRows));
-    act(() => api!.getState().actions.insertRows(1, 1, "below"));
+    act(() => api!.getState().actions.insertRowsAt(1, 1, "below"));
     const refetched: readonly Row[] = [{ id: "b", name: "Bravo (refetched)", note: "" }];
 
     view.rerender(grid(refetched));
@@ -214,14 +214,14 @@ const sites: Site[] = [
   },
   {
     site: "insertRows",
-    run: (store) => store.getState().actions.insertRows(0, 1, "below"),
+    run: (store) => store.getState().actions.insertRowsAt(0, 1, "below"),
     check: (data) => expect(ids(data)).toEqual(["a", "new", "b"]),
   },
   {
     site: "insertRows (sorted)",
     run: (store) => {
       sortByName(store);
-      store.getState().actions.insertRows(0, 1, "below");
+      store.getState().actions.insertRowsAt(0, 1, "below");
     },
     check: (data) => expect(ids(data)).toEqual(["a", "new", "b"]),
   },
@@ -245,7 +245,7 @@ const sites: Site[] = [
   },
   {
     site: "reorderRows",
-    run: (store) => store.getState().actions.reorderRows(0, 1),
+    run: (store) => store.getState().actions.moveRowsAt(0, 1),
     check: (data) => expect(ids(data)).toEqual(["b", "a"]),
   },
 ];

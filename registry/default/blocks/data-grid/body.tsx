@@ -28,7 +28,8 @@ import type { RowGeometry } from "./virtualization/row-geometry";
 import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
-import { predictBlockTarget, useRowReorder } from "./rows/use-row-reorder";
+import { useRowReorder } from "./rows/use-row-reorder";
+import { predictBlockTarget } from "./rows/plan-row-moves";
 import { CompactSelection } from "./selection";
 import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
@@ -210,7 +211,7 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
   const onRowReorder = useCallback(
     (dragged: CompactSelectionLike, over: number, position: "before" | "after") => {
       const rows = dragged.toArray();
-      actions.reorderRows(rows, predictBlockTarget(rows, over, position));
+      actions.moveRowsAt(rows, predictBlockTarget(rows, over, position));
     },
     [actions],
   );

@@ -6,7 +6,7 @@ type: task
 aliases: ["RowActionResult", "gateTimeoutMs", "onGateAborted", "ok false", "gate pending", "delete did nothing", "shortcut does nothing", "row not deleted", "onRowActionSkipped"]
 ---
 
-`insertRow`, `insertRows`, `duplicateRows`, `duplicateRowsAt`, `deleteRows`, and `deleteRowsAt` can do nothing. They tell you why. A gate such as `onBeforeDeleteRows` can also wait forever. This page covers both. See [Change server rows](/docs/rows-live-data/change-server-rows) for the actions.
+The row actions that insert, duplicate, delete, and move rows can do nothing. They tell you why. A gate such as `onBeforeDeleteRows` can also wait forever. This page covers both. See [Change server rows](/docs/rows-live-data/change-server-rows) for the actions.
 
 In this demo, `onBeforeDeleteRows` asks a slow mock server, and `gateTimeoutMs` stops the wait after 2 seconds. The log shows each result, skip, and aborted gate:
 
@@ -14,7 +14,7 @@ In this demo, `onBeforeDeleteRows` asks a slow mock server, and `gateTimeoutMs` 
 
 ## Read the result of an action [#action-results]
 
-Each of the six row actions returns `{ ok: true }` once it ran or an async gate started. Otherwise it returns `{ ok: false, reason }`. The `reason` names the cause:
+Each row action returns `{ ok: true }` once it ran or an async gate started. Otherwise it returns `{ ok: false, reason }`. The `reason` names the cause:
 
 | `reason` | Meaning |
 | --- | --- |
@@ -43,7 +43,7 @@ A new insert, duplicate, or delete aborts the previous one while its promise has
 These cases differ:
 
 - A `deleteRows` call with `source: "stream"` never fires it.
-- `insertRow` reports the action as `"insertRows"`, `deleteRowsAt` as `"deleteRows"`, and `duplicateRowsAt` as `"duplicateRows"`.
+- `insertRowsAt` reports the action as `"insertRows"`, `deleteRowsAt` as `"deleteRows"`, `duplicateRowsAt` as `"duplicateRows"`, and `moveRowsAt` and `moveRowsBy` as `"moveRows"`.
 - Insert row with no active cell reports nothing, even in a read-only grid.
 - Duplicate row and Delete rows with no selection and no active cell report nothing when no reason applies.
 
@@ -90,8 +90,6 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   );
 }
 ```
-
-`reorderRows` and `moveRowsBy` return `true` or `false` and report their skips as `action: "moveRows"`.
 
 ## Stop a gate that never settles [#gate-timeout]
 

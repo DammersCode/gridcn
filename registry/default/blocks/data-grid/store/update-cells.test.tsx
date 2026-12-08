@@ -567,7 +567,7 @@ describe("updateCells — incremental view maintenance", () => {
     });
     act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Yankee" }], { source: "stream" }));
-    act(() => result.current.actions.insertRow(0, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
     act(() => result.current.actions.reconcileView());
     // The insert landed at data index 1 (view row 0 still points there while the view is stale), so
     // data is [a(Yankee), new(Aaa), b(Alice), c(Bob)] -> Aaa, Alice, Bob, Yankee.
@@ -1460,7 +1460,7 @@ describe("row operations under sortMode server", () => {
   it("insertRow moves the active cell like an unsorted grid", () => {
     const { result } = renderServer();
     act(() => result.current.store.getState().actions.setActiveCellAt({ col: 0, row: 2 }));
-    act(() => result.current.actions.insertRow(0, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
     expect(result.current.store.getState().activeCell?.row).toBe(3);
   });
 
@@ -1471,9 +1471,9 @@ describe("row operations under sortMode server", () => {
     expect(result.current.store.getState().activeCell?.row).toBe(3);
   });
 
-  it("reorderRows is a no-op while the server sort owns the order", () => {
+  it("moveRowsAt is a no-op while the server sort owns the order", () => {
     const { result } = (vi.spyOn(console, "warn").mockImplementation(() => {}), renderServer());
-    expect(result.current.actions.reorderRows(0, 2)).toBe(false);
+    expect(result.current.actions.moveRowsAt(0, 2)).toMatchObject({ ok: false });
   });
 });
 

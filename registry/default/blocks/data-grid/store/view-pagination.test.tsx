@@ -114,7 +114,7 @@ describe("paging the view: search and reorder", () => {
     const m = mount();
     act(() => m.state().actions.setPage(2));
     expect(m.shown()).toEqual(["r3", "r4", "r5"]);
-    act(() => void m.state().actions.reorderRows(0, 2));
+    act(() => void m.state().actions.moveRowsAt(0, 2));
     expect(m.shown()).toEqual(["r4", "r5", "r3"]);
   });
 
@@ -126,7 +126,7 @@ describe("paging the view: search and reorder", () => {
       m.state().actions.setRowCheckedAt(viewIndex(1), true);
       m.state().actions.setActiveCellAt({ row: 1, col: 0 });
     });
-    expect(m.state().actions.moveRowsBy([0, 1], 1)).toBe(true);
+    expect(m.state().actions.moveRowsBy([0, 1], 1)).toEqual({ ok: true });
     expect(m.shown()).toEqual(["r5", "r3", "r4"]);
     expect(m.state().selection.rows.toArray()).toEqual([1, 2]);
     expect(m.state().activeCell?.row).toBe(2);
@@ -135,10 +135,10 @@ describe("paging the view: search and reorder", () => {
   it("a move that leaves the shown page does nothing", () => {
     const m = mount();
     act(() => m.state().actions.setPage(2));
-    expect(m.state().actions.moveRowsBy([2], 1)).toBe(false);
-    expect(m.state().actions.moveRowsBy([0], -1)).toBe(false);
-    expect(m.state().actions.reorderRows(0, 3)).toBe(false);
-    expect(m.state().actions.reorderRows([0, 1], 2)).toBe(false);
+    expect(m.state().actions.moveRowsBy([2], 1)).toMatchObject({ ok: false });
+    expect(m.state().actions.moveRowsBy([0], -1)).toMatchObject({ ok: false });
+    expect(m.state().actions.moveRowsAt(0, 3)).toMatchObject({ ok: false });
+    expect(m.state().actions.moveRowsAt([0, 1], 2)).toMatchObject({ ok: false });
     expect(m.shown()).toEqual(["r3", "r4", "r5"]);
     expect(m.state().data.map((row) => (row as Row).id)).toEqual(rows().map((row) => row.id));
   });
@@ -147,7 +147,7 @@ describe("paging the view: search and reorder", () => {
     const onDataChange = vi.fn();
     const m = mount({ onDataChange });
     act(() => m.state().actions.setPage(2));
-    act(() => void m.state().actions.reorderRows(0, 2));
+    act(() => void m.state().actions.moveRowsAt(0, 2));
     const change = onDataChange.mock.calls.at(-1)![1] as { ops: { type: string; from: number; to: number }[] };
     expect(change.ops).toEqual([expect.objectContaining({ type: "move", from: 3, to: 5 })]);
   });
@@ -155,7 +155,7 @@ describe("paging the view: search and reorder", () => {
   it("a move on a paged grid announces page row numbers over the page row count", () => {
     const m = mount();
     act(() => m.state().actions.setPage(2));
-    act(() => void m.state().actions.reorderRows(0, 2));
+    act(() => void m.state().actions.moveRowsAt(0, 2));
     expect(m.state().rowMoveAnnouncement).toBe("Row 1 moved to position 3 of 3");
     act(() => void m.state().actions.moveRowsBy([0, 1], 1));
     expect(m.state().rowMoveAnnouncement).toBe("2 rows moved to position 2 of 3");
@@ -165,7 +165,7 @@ describe("paging the view: search and reorder", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount();
     act(() => m.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
-    expect(m.state().actions.reorderRows(0, 1)).toBe(false);
+    expect(m.state().actions.moveRowsAt(0, 1)).toMatchObject({ ok: false });
   });
 });
 

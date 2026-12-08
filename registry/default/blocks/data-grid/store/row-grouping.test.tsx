@@ -198,14 +198,14 @@ describe("writes on a grouped grid", () => {
   it("refuses an insert and a duplicate from a group row with the reason group-row", () => {
     const onRowActionSkipped = vi.fn();
     const { actions } = make({ onRowActionSkipped, createRow: () => ({ id: "n", region: null, team: "a", qty: 0 }), duplicateRow: (row: unknown) => ({ ...(row as Row), id: "d" }) });
-    expect(actions.insertRows(0, 1, "below")).toEqual({ ok: false, reason: "group-row" });
+    expect(actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "group-row" });
     expect(actions.duplicateRowsAt([0] as never)).toEqual({ ok: false, reason: "group-row" });
     expect(onRowActionSkipped).toHaveBeenCalledWith(expect.objectContaining({ reason: "group-row" }));
   });
 
   it("inserts from a row inside a group and regroups the new row by value", () => {
     const { actions, state, ids } = make({ defaultExpanded: EXPANDED, createRow: () => ({ id: "n", region: "south", team: "a", qty: 0 }) });
-    expect(actions.insertRows(2, 1, "below")).toEqual({ ok: true });
+    expect(actions.insertRowsAt(2, 1, "below")).toEqual({ ok: true });
     expect(state().data).toHaveLength(6);
     expect(ids()).toContain("n");
   });
