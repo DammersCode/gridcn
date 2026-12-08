@@ -129,7 +129,6 @@ export type RegistryItemName =
   | "data-grid-validation-demo"
   | "data-grid-async-validation-demo"
   | "data-grid-error-toasts-demo"
-  | "dropzone"
   | "data-grid-veto-keys-demo"
   | "data-grid-clipboard-process-demo"
   | "data-grid-record-undo-demo"
@@ -142,7 +141,7 @@ export type RegistryItemName =
   | "data-grid-remember-view-demo"
   | "data-grid-bulk-actions-demo"
   | "data-grid-plugin-demo"
-  | "data-grid-tree-checks-demo";
+  | "data-grid-tree-checks-demo"
   | "data-grid-learn-columns-demo"
   | "data-grid-learn-edit-demo"
   | "data-grid-learn-state-demo"
