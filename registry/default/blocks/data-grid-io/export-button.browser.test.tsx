@@ -171,7 +171,8 @@ describe("DataGridExportButton export failures (browser)", () => {
     await userEvent.click(page.getByRole("button", { name: "Export" }));
     await userEvent.click(page.getByText("Export as Excel (.xlsx)"));
 
-    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+    // the failing xlsx path loads the writer through a dynamic import, which takes seconds under a full compiled run
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2), { timeout: 10_000 });
     expect(onError.mock.calls[0]![0]).toMatchObject({ code: "export-failed", message: "Export failed", error: loadError, format: "xlsx" });
 
     vi.doUnmock("hucre/xlsx");
@@ -185,8 +186,9 @@ describe("DataGridExportButton export failures (browser)", () => {
       await userEvent.click(page.getByRole("button", { name: "Export" }));
       await userEvent.click(page.getByText("Export as Excel (.xlsx)"));
 
-      await vi.waitFor(() =>
-        expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("xlsx export failed"), expect.any(Error)),
+      await vi.waitFor(
+        () => expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("xlsx export failed"), expect.any(Error)),
+        { timeout: 10_000 },
       );
     } finally {
       warnSpy.mockRestore();

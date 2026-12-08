@@ -47,8 +47,8 @@ describe("tree checkboxes at scale", () => {
       (prefixMs, toggleMs) => toggleMs / 4 / prefixMs,
       7,
     );
-    // Idle runs measured 5, 8 under coverage; a locale sort of the row ids per toggle measured 40.
-    expect(ratio, "toggle / one prefix pass over the rows").toBeLessThan(14);
+    // Idle runs measured 3-8, a full compiled run up to 17; a locale sort of the row ids per toggle measured 40.
+    expect(ratio, "toggle / one prefix pass over the rows").toBeLessThan(25);
   }, 60_000);
 
   it("keeps checks through a filter change at about the cost of the plain filter change", () => {
