@@ -694,7 +694,7 @@ function sameRowCellInputs(a: DataGridStoreState, b: DataGridStoreState): boolea
     a.cellErrors === b.cellErrors &&
     a.viewIndex === b.viewIndex &&
     a.treeChecks === b.treeChecks &&
-    // the data and the ids are read only to resolve a row id for the id-keyed maps
+    // the data and getRowId matter only while a map keyed by row id is live
     (!keyedByRowId || (a.data === b.data && a.getRowId === b.getRowId))
   );
 }
