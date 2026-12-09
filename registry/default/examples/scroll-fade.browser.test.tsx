@@ -175,14 +175,25 @@ describe("scroll-fade on scroll areas", () => {
     await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(false);
   });
 
+  it("the grid fade hides while a clicked cell in the last visible row holds the focus", async () => {
+    await render(<PinnedGrid />);
+    const grid = page.getByRole("grid").element();
+    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(true);
+    const bottom = grid.getBoundingClientRect().bottom;
+    const lastVisible = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"]')].filter((cell) => cell.getBoundingClientRect().bottom <= bottom).at(-1)!;
+    await userEvent.click(lastVisible);
+    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(false);
+  });
+
   it("the pin shadows and the grid fade render without the shadcn scroll-fade utilities", async () => {
-    const restore = removeRules((rule) => rule.cssText.includes("scroll-fade"));
+    const restore = removeRules((rule) => rule.selectorText.split(",").some((selector) => selector.trim().startsWith(".scroll-fade")));
     try {
       await render(<PinnedGrid />);
       const grid = page.getByRole("grid").element();
       grid.scrollLeft = 60;
       await expect.poll(() => paints(shadowOf(grid, "start"))).toBe(true);
       await expect.poll(() => paints(fadeOf(grid, "end"))).toBe(true);
+      expect(getComputedStyle(fadeOf(grid, "end")!).backgroundImage).toContain("linear-gradient");
     } finally {
       restore();
     }
@@ -219,7 +230,7 @@ function paints(el: HTMLElement | null): boolean {
 }
 
 /** Deletes matching style rules, nested ones too, and returns a function that puts them back. */
-function removeRules(match: (rule: CSSRule) => boolean): () => void {
+function removeRules(match: (rule: CSSStyleRule) => boolean): () => void {
   const removed: { parent: CSSStyleSheet | CSSGroupingRule; index: number; text: string }[] = [];
   const walk = (parent: CSSStyleSheet | CSSGroupingRule) => {
     for (let i = parent.cssRules.length - 1; i >= 0; i--) {

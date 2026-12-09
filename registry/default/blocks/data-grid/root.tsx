@@ -263,19 +263,19 @@ function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomIn
 
 const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
 // An overlay, not a mask on the scroller: a mask would fade the sticky header and pinned cells.
-// Keyboard focus hides it, because the active cell scrolls flush to the edge.
+// Focus in the grid hides it, because the active cell scrolls flush to the edge.
 const SCROLL_FADE =
-  "pointer-events-none absolute opacity-0 transition-opacity from-[var(--grid-scroll-fade-color,var(--color-background))] to-transparent forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):is(:focus-visible,:has(:focus-visible)))_&]:invisible";
+  "pointer-events-none absolute opacity-0 transition-opacity from-[var(--grid-scroll-fade-color,var(--color-background))] to-transparent forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):focus-within)_&]:invisible data-pinned:hidden";
 
-/** Fades the body edges that have more content beyond them, inside the header; a pinned edge keeps its shadow instead. */
+/** Fades the body edges that have more content beyond them, inside the header; a pinned edge hides its fade and keeps its shadow. */
 function ScrollFadeLayers({ startX, endX, topInset, bottomInset, pinned }: Pick<PinShadowProps, "topInset" | "bottomInset" | "pinned"> & { startX: string; endX: string }): ReactNode {
   const layer = { zIndex: GRID_LAYER.pinShadow };
   return (
     <>
-      {!pinned.start && <div data-grid-scroll-fade="start" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />}
-      {!pinned.end && <div data-grid-scroll-fade="end" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />}
-      {!pinned.top && <div data-grid-scroll-fade="top" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />}
-      {!pinned.bottom && <div data-grid-scroll-fade="bottom" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />}
+      <div data-grid-scroll-fade="start" data-pinned={pinned.start ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="end" data-pinned={pinned.end ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="top" data-pinned={pinned.top ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="bottom" data-pinned={pinned.bottom ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
     </>
   );
 }
