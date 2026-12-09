@@ -70,7 +70,8 @@ describe("DataGridSortList before its drag code loads", () => {
     const handle = grip(rows()[1]!);
     handle.focus();
     // The popup scales in on open; measure its settled box.
-    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    // Scroll-driven animations (scroll-fade) never finish; wait for the time-based ones only.
+    await Promise.all(document.getAnimations().filter((animation) => animation.timeline instanceof DocumentTimeline).map((animation) => animation.finished));
     const box = document.querySelector("[data-grid-sort-list]")!.getBoundingClientRect();
     chunk.release();
     await import("./sortable");

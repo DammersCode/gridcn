@@ -151,4 +151,87 @@ describe("scroll-fade on scroll areas", () => {
     await expect.poll(() => opacity("top")).toBe("1");
     await expect.poll(() => opacity("bottom")).toBe("0");
   });
+
+  it("the grid body shows either the pin shadow or the fade on each edge, never both", async () => {
+    await render(<PinnedGrid />);
+    const grid = page.getByRole("grid").element();
+    grid.scrollLeft = 60;
+    grid.scrollTop = 400;
+    await expect.poll(() => paints(fadeOf(grid, "end"))).toBe(true);
+    await expect.poll(() => paints(shadowOf(grid, "start"))).toBe(true);
+    for (const side of SIDES) expect([side, paints(shadowOf(grid, side)) && paints(fadeOf(grid, side))]).toEqual([side, false]);
+    // The pinned start edge keeps its shadow; the open edges fade.
+    expect(paints(fadeOf(grid, "start"))).toBe(false);
+    for (const side of ["end", "top", "bottom"] as const) expect([side, paints(fadeOf(grid, side))]).toEqual([side, true]);
+    for (const side of SIDES) expect(fadeOf(grid, side) ? getComputedStyle(fadeOf(grid, side)!).pointerEvents : "none").toBe("none");
+  });
+
+  it("the grid fade hides while the keyboard moves the active cell, so the cell and its ring stay crisp", async () => {
+    await render(<PinnedGrid />);
+    const grid = page.getByRole("grid").element();
+    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(true);
+    await userEvent.click(page.getByRole("gridcell").nth(4));
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(false);
+  });
+
+  it("the pin shadows and the grid fade render without the shadcn scroll-fade utilities", async () => {
+    const restore = removeRules((rule) => rule.cssText.includes("scroll-fade"));
+    try {
+      await render(<PinnedGrid />);
+      const grid = page.getByRole("grid").element();
+      grid.scrollLeft = 60;
+      await expect.poll(() => paints(shadowOf(grid, "start"))).toBe(true);
+      await expect.poll(() => paints(fadeOf(grid, "end"))).toBe(true);
+    } finally {
+      restore();
+    }
+  });
 });
+
+const SIDES = ["start", "end", "top", "bottom"] as const;
+type Side = (typeof SIDES)[number];
+const wideColumns = defineColumns<Row>()([
+  { id: "id", header: "Id", accessorKey: "id", type: "text", width: 120, pin: "start" },
+  { id: "name", header: "Name", accessorKey: "name", type: "text", width: 400 },
+] as const);
+
+function PinnedGrid() {
+  return (
+    <DataGridProvider data={rows(200)} columns={wideColumns} getRowId={(r) => r.id}>
+      <DataGridRoot className="h-[300px] w-[360px]">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
+}
+
+const shadowOf = (grid: Element, side: Side) => grid.querySelector<HTMLElement>(`[data-grid-pin-shadow="${side}"]`);
+const fadeOf = (grid: Element, side: Side) => grid.querySelector<HTMLElement>(`[data-grid-scroll-fade="${side}"]`);
+
+/** Whether the layer puts visible paint on screen: shown, opaque, with a non-transparent color. */
+function paints(el: HTMLElement | null): boolean {
+  if (!el) return false;
+  const style = getComputedStyle(el);
+  const color = style.getPropertyValue("--grid-shadow-color").trim();
+  return style.display !== "none" && style.visibility === "visible" && style.opacity === "1" && color !== "transparent" && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+}
+
+/** Deletes matching style rules, nested ones too, and returns a function that puts them back. */
+function removeRules(match: (rule: CSSRule) => boolean): () => void {
+  const removed: { parent: CSSStyleSheet | CSSGroupingRule; index: number; text: string }[] = [];
+  const walk = (parent: CSSStyleSheet | CSSGroupingRule) => {
+    for (let i = parent.cssRules.length - 1; i >= 0; i--) {
+      const rule = parent.cssRules[i]!;
+      if (rule instanceof CSSStyleRule && match(rule)) {
+        removed.push({ parent, index: i, text: rule.cssText });
+        parent.deleteRule(i);
+      } else if (rule instanceof CSSGroupingRule) walk(rule);
+    }
+  };
+  for (const sheet of document.styleSheets) walk(sheet);
+  return () => {
+    for (const { parent, index, text } of removed.reverse()) parent.insertRule(text, index);
+  };
+}

@@ -53,8 +53,8 @@ import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-r
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
-// Edge shadows default to the pin color; `--grid-scroll-shadow: transparent` hides them and keeps pinned-band shadows.
-const SCROLL_SHADOW = `var(--grid-scroll-shadow, ${PIN_SHADOW})`;
+// An edge without a pinned band fades instead, so its shadow is transparent unless `--grid-scroll-shadow` sets a color.
+const SCROLL_SHADOW = "var(--grid-scroll-shadow, transparent)";
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
 const shadowColor = (pinned: boolean) => (pinned ? PIN_SHADOW : SCROLL_SHADOW);
 const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
@@ -226,7 +226,7 @@ function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomIn
   const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
   return (
     <>
-      <ScrollFadeLayers startX={startX} endX={endX} topInset={topInset} bottomInset={bottomInset} />
+      <ScrollFadeLayers startX={startX} endX={endX} topInset={topInset} bottomInset={bottomInset} pinned={pinned} />
       <div
         data-grid-pin-shadow="start"
         data-pinned={pinned.start ? "" : undefined}
@@ -267,15 +267,15 @@ const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
 const SCROLL_FADE =
   "pointer-events-none absolute opacity-0 transition-opacity from-[var(--grid-scroll-fade-color,var(--color-background))] to-transparent forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):is(:focus-visible,:has(:focus-visible)))_&]:invisible";
 
-/** Fades the body edges that have more content beyond them, inside the header and the pinned bands. */
-function ScrollFadeLayers({ startX, endX, topInset, bottomInset }: { startX: string; endX: string; topInset: number; bottomInset: number }): ReactNode {
+/** Fades the body edges that have more content beyond them, inside the header; a pinned edge keeps its shadow instead. */
+function ScrollFadeLayers({ startX, endX, topInset, bottomInset, pinned }: Pick<PinShadowProps, "topInset" | "bottomInset" | "pinned"> & { startX: string; endX: string }): ReactNode {
   const layer = { zIndex: GRID_LAYER.pinShadow };
   return (
     <>
-      <div data-grid-scroll-fade="start" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="end" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="top" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="bottom" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
+      {!pinned.start && <div data-grid-scroll-fade="start" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />}
+      {!pinned.end && <div data-grid-scroll-fade="end" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />}
+      {!pinned.top && <div data-grid-scroll-fade="top" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />}
+      {!pinned.bottom && <div data-grid-scroll-fade="bottom" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />}
     </>
   );
 }

@@ -11,7 +11,8 @@ const rows: Row[] = Array.from({ length: 400 }, (_, i) => ({ id: `r${i}`, name: 
 const columns = [{ id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 160 }];
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const bodyOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!;
-const panelOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!.closest<HTMLElement>("[data-grid-detail-panel]")!;
+// The detail cell carries the border, so it is the full detail box.
+const panelOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!.closest<HTMLElement>("[role=gridcell]")!;
 
 function Body({ rowId }: { rowId: string }) {
   const [lines, setLines] = useState(rowId === "r1" ? 3 : 6);
