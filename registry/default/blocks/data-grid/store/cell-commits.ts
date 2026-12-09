@@ -3,7 +3,8 @@ import { gestureRefusal } from "./write-refusal";
 import type { ValidateResult } from "../validation/validate-cell";
 import { computeCommit, resolveEditTarget } from "./commit";
 import { forgetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite, resolveCellRef, writtenRowsAt } from "./row-index";
+import { resolveCellRef, writtenRowsAt } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
 import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
@@ -38,15 +39,16 @@ export function commitValueAt(env: WriteEnv, coord: ViewCoord, value: unknown, {
   ctx.rowIndexCache.rebaseUpdated(s.data, result.data, s.getRowId, writtenRowsAt(s.data, s.getRowId, [result.dataRowIndex]));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
-  const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
+  const renames = renamesOfWrite(env, s, result.data, [result.dataRowIndex]);
+  const cellErrors = env.applyRowValidation(s, clearErrorsForOps(renames.cellErrors, result.change.ops), result.data, result.change.ops);
   writeThenEmit(ctx, s, { next: result.data, change: result.change }, () =>
-    set({
+    set(withRenames(s, renames, {
       data: result.data,
       cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
-      ...identityAfterWrite(s, result.data, [result.dataRowIndex]),
       ...reconcileAfterWrite(s, result.data, result.change.ops),
-    }),
+    })),
   );
+  afterRenames(env, s, renames);
   return true;
 }
 
@@ -111,21 +113,22 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
   ctx.rowIndexCache.rebaseUpdated(s.data, result.data, s.getRowId, [[editing.rowId, result.dataRowIndex]]);
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = result.data;
-  const cellErrors = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, result.change.ops), result.data, result.change.ops);
+  const renames = renamesOfWrite(env, s, result.data, [result.dataRowIndex]);
+  const cellErrors = env.applyRowValidation(s, clearErrorsForOps(renames.cellErrors, result.change.ops), result.data, result.change.ops);
   writeThenEmit(ctx, s, { next: result.data, change: result.change }, () => {
     endEditSession(editing, () =>
-      set({
+      set(withRenames(s, renames, {
         data: result.data,
         editing: null,
         editingError: null,
         // warn rejections commit AND flag — merged after the auto-clear + validateRow verdict so the freshest signal wins
         cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
         ...restoreSelection,
-        ...identityAfterWrite(s, result.data, [result.dataRowIndex]),
         ...reconcileAfterWrite(s, result.data, result.change.ops),
-      }),
+      })),
     );
     // Queued inside the write, so a throwing onDataChange cannot drop it.
     emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
   });
+  afterRenames(env, s, renames);
 }

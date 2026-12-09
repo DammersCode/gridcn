@@ -320,6 +320,8 @@ export type DataGridGridLabels = {
   editorTextRejected: string;
   /** Validation message of a `longText` cell over its `maxLength`; receives the maximum. */
   longTextTooLong: (max: number) => string;
+  /** Error of an edit, and the `onValidationError` message of a pasted, filled, deleted, or cut cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
+  rowIdTaken: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */
@@ -348,6 +350,8 @@ export type DataGridGridLabels = {
   historyRowsNotLoaded: string;
   /** Live-region text when an undo or redo step is skipped because its rows no longer exist. */
   historyRowsGone: string;
+  /** Live-region text when an undo or redo step is skipped because it gives a row an id that another row holds. */
+  historyIdTaken: string;
   /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
   tooManyCells: string;
   /** Live-region text when a fill changes nothing because the server hook holds the rows of the previous spec. */

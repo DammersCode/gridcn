@@ -7,7 +7,7 @@ import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
 import { useDataGridRawStore } from "./provider";
 import { getInternalActions } from "./internal-actions";
-import { fullViewOf } from "./compute";
+import { cellErrorKey, fullViewOf } from "./compute";
 import { COLLAPSED, EXPANDED } from "./group-state";
 import { leafCountOf, leafViewOf } from "./group-readers";
 import { matchingRowTotal } from "./matching-total";
@@ -537,6 +537,57 @@ describe("an id swap of a tree parent", () => {
     act(() => state().actions.replaceRowIds([{ oldId: "p", row: { id: "px", parent: null, name: "P", n: 1 } }, { oldId: "c", row: { id: "c", parent: "px", name: "C", n: 2 } }]));
     act(() => sync({ expanded, defaultExpanded: undefined, defaultData: state().data }));
     expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
+  });
+});
+
+describe("a value write that renames a tree row", () => {
+  const idColumns: ColumnDef<Row, unknown>[] = [{ id: "id", header: "Id", accessorKey: "id", type: "text" }, ...columns];
+  const make = () => {
+    const base = {
+      defaultData: [{ id: "p", parent: null, name: "P", n: 1 }, { id: "c", parent: "px", name: "C", n: 2 }, { id: "q", parent: null, name: "Q", n: 3 }],
+      columns: idColumns,
+      getRowId: (row: Row) => row.id,
+      tree: treeData,
+      getParentId,
+      defaultExpanded: { mode: "collapsed", ids: ["p"] },
+    } as unknown as InternalSyncProps;
+    const store = createDataGridStore(base);
+    store.setState({ cellErrors: new Map([[cellErrorKey("p", "name"), "bad"]]) });
+    const shape = (s = store.getState()) => s.viewIndex.map((_, row) => `${rowIdAtViewRow(s, row)}:${viewPositionAt(s, row)?.level}`);
+    return { state: () => store.getState(), shape };
+  };
+  const pRow: Row = { id: "p", parent: null, name: "P", n: 1 };
+  const renames: [string, (s: DataGridStoreState) => void][] = [
+    ["a direct cell write", (s) => s.actions.commitCellValue({ rowId: "p", columnId: "id" }, "px")],
+    ["an editor commit", (s) => {
+      s.actions.startEditing({ rowId: "p", columnId: "id" });
+      s.actions.commitEditing("px");
+    }],
+    ["a paste", (s) => s.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "id", value: "px" }], { source: "paste", rejected: [] })],
+    ["an updateCells patch", (s) => s.actions.updateCells([{ rowId: "p", columnId: "id", value: "px" }], { source: "edit" })],
+    ["a commitChange", (s) => s.actions.commitChange({ source: "history", ops: [{ type: "update", rowId: "p", row: { ...pRow, id: "px" }, prev: pRow, cells: [{ columnId: "id", value: "px", prev: "p" }] }] })],
+  ];
+
+  it.each(renames)("moves the open id and the cell errors to the new id and adopts its children after %s", (_, rename) => {
+    const { state, shape } = make();
+    act(() => rename(state()));
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: ["px"] });
+    expect(state().cellErrors.get(cellErrorKey("px", "name"))).toBe("bad");
+    expect(state().cellErrors.has(cellErrorKey("p", "name"))).toBe(false);
+    expect(shape()).toEqual(["px:1", "c:2", "q:1"]);
+    act(() => state().actions.toggleGroup("px"));
+    expect(shape()).toEqual(["px:1", "q:1"]);
+  });
+
+  it("moves the open id and the cell errors after a commitChange that also inserts a row", () => {
+    const { state, shape } = make();
+    act(() => state().actions.commitChange({ source: "app", ops: [
+      { type: "insert", rowId: "n", row: { id: "n", parent: null, name: "N", n: 4 }, index: 3 },
+      { type: "update", rowId: "p", row: { ...pRow, id: "px" }, prev: pRow, cells: [{ columnId: "id", value: "px", prev: "p" }] },
+    ] }));
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: ["px"] });
+    expect(state().cellErrors.get(cellErrorKey("px", "name"))).toBe("bad");
+    expect(shape()).toEqual(["px:1", "c:2", "q:1", "n:1"]);
   });
 });
 

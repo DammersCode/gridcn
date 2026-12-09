@@ -129,6 +129,7 @@ An update, delete, or move needs its row in `data`. An insert needs no row. If a
 | Every needed row is in `data` | applied | none |
 | A needed row is missing, and `data` has holes (scroll mode) or holds part of the result (server pagination) | stays on its stack | `"rows-not-loaded"` |
 | A needed row is gone from `data`, which holds the whole result | dropped | `"rows-gone"` |
+| An update gives a row an id that another row holds | stays on its stack | `"id-taken"` |
 
 For `"rows-not-loaded"`, load the rows or show their page, and call `undo` again. Until the rows load, `datasetKey` changes, or `clear()` runs, the entry blocks the older entries under it. Pass `onSkip` to react:
 
@@ -169,6 +170,7 @@ If `onSave` refuses a change, the grid reverts the refused rows with a `"rollbac
 
 - A save conflict that takes the server row, or a rollback or merge change with `serverRowIds`, replaces the content of those rows. History removes the operations on those rows from all older entries. An entry left with no operations goes. See [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict).
 - `actions.replaceRowId(oldId, row)` swaps a server-assigned id into a row. History rewrites the older entries to the new id, so an earlier edit still undoes. History does not record the swap.
+- An edit of the field that `getRowId` reads gives the row a new id. Undo and redo find the row by either id.
 
 ## Options
 

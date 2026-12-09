@@ -7,6 +7,8 @@ import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
 import { firstIndexOfIds } from "../interaction/history";
+import { takenIdUpdates } from "./row-id-claims";
+import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -55,6 +57,12 @@ export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly stri
   const s = storesByWrapper.get(store)?.getState();
   if (!s) return new Map();
   return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
+}
+
+/** The ids that updates of `change` would give their rows while another row holds them; `commitChange` skips those updates. */
+export function takenRowIdsOf<TData>(store: DataGridStoreWrapper, change: DataChange<TData>): string[] {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? [...takenIdUpdates(s, change.ops).values()] : [];
 }
 
 /**

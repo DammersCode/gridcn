@@ -1073,6 +1073,11 @@
           "target": "components/data-grid/store/commit-change.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/row-id-claims.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/row-id-claims.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/row-id-swap.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/row-id-swap.ts"

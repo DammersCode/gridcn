@@ -109,6 +109,17 @@ describe("checkSubtree on a client tree", () => {
     expect(grid.selected()).toEqual(["a1", "a1x"]);
   });
 
+  it("a paste that renames a checked parent keeps the remembered check of its filter-hidden child under the new id", () => {
+    const idColumn: ColumnDef<Row, unknown> = { id: "id", header: "Id", accessorKey: "id" };
+    const grid = make({ columns: [idColumn, ...columns] as never, defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters" });
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setFilterState(hide("Axe"));
+    grid.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "id", value: "ax" }], { source: "paste", rejected: [] });
+    expect(grid.state().treeChecks?.remembered).toEqual(["a1x"]);
+    grid.actions.setFilterState([]);
+    expect(grid.selected()).toEqual(["a1x"]);
+  });
+
   it("with sortMode=server and across-filters, a filter that hides a child of a checked parent gives the child an unchecked decision, so the parent shows mixed after the filter clears", () => {
     const grid = make({ defaultExpanded: EXPANDED, checkedRowsLifetime: "across-filters", sortMode: "server" });
     grid.actions.setRowChecked("b", true);

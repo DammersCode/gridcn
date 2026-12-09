@@ -1,11 +1,12 @@
-import { cellErrorKey, clearErrorsForOps, computeSearchMatches, mergeCellErrors } from "./compute";
+import { cellErrorKey, clearErrorsForOps, computeSearchMatches, flashCellKey, mergeCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
 import { viewFiltersOf } from "./view-filters";
 import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type PatchRejection, type PrevalidatedPatches } from "./commit";
 import { warnDev } from "../is-dev";
 import { reportCallbackError } from "./write-ack";
 import { pendingRows, rememberDeferredRows, resetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite, patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
+import { patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
 import { searchAfterBatch } from "./search-after-write";
 import { markStaleRows, requestReshape } from "./server-stale";
@@ -100,13 +101,16 @@ function writtenCellKeys(ops: readonly DataOp<unknown>[]): Set<string> {
 }
 
 /** The cell errors after a batch: the row verdicts over the cleared map, plus the batch warnings and the prevalidated warnings of the cells it wrote. */
-function batchCellErrors(env: WriteEnv, s: DataGridStoreState, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[] }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
+function batchCellErrors(env: WriteEnv, s: DataGridStoreState, base: ReadonlyMap<string, string>, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[]; renamed: ReadonlyMap<string, string> | null }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
   // With no cell errors, clearErrorsForOps returns the same map, so the streaming hot path pays nothing.
-  const validated = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
+  const validated = env.applyRowValidation(s, clearErrorsForOps(base, batch.ops), batch.nextData, batch.ops);
   let writtenWarnings: readonly CellErrorEntry[] = [];
   if (prevalidatedWarnings?.length) {
     const written = writtenCellKeys(batch.ops);
-    writtenWarnings = prevalidatedWarnings.filter(({ rowId, columnId }) => written.has(cellErrorKey(rowId, columnId)));
+    // a prevalidated flag names the row by its id before the batch renamed it
+    const renamed = batch.renamed;
+    const current = renamed ? prevalidatedWarnings.map((flag) => { const rowId = renamed.get(flag.rowId); return rowId === undefined ? flag : { ...flag, rowId }; }) : prevalidatedWarnings;
+    writtenWarnings = current.filter(({ rowId, columnId }) => written.has(cellErrorKey(rowId, columnId)));
   }
   const allWarnings = writtenWarnings.length > 0 ? [...batch.warnings, ...writtenWarnings] : batch.warnings;
   return allWarnings.length > 0 ? mergeCellErrors(validated, allWarnings) : validated;
@@ -117,12 +121,12 @@ type PatchWrite = {
   s: DataGridStoreState;
   patches: readonly CellPatch[];
   options: UpdateCellsOptions;
-  batch: { ops: DataOp<unknown>[]; touchedRows: number[]; warnings: readonly CellErrorEntry[] };
+  batch: { ops: DataOp<unknown>[]; touchedRows: number[]; warnings: readonly CellErrorEntry[]; renamed: ReadonlyMap<string, string> | null };
   nextData: readonly unknown[];
 };
 
-/** What one patch write sets beside the data: its cell errors, its stale marks, the flash of its cells, and an id-change bump. */
-type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null; identity: Partial<Pick<DataGridStoreState, "rowIdentityVersion">> };
+/** What one patch write sets beside the data: its cell errors, its stale marks, the flash of its cells, and the state an id change moves. */
+type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null; identity: Partial<DataGridStoreState> };
 
 /** Fast path: no view rebuild, so view-derived state keeps its identity; a grouped view still gets fresh aggregates. */
 function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, reorder: "defer" | "frame" | "never", write: WriteExtras): void {
@@ -135,7 +139,7 @@ function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextDa
   const { cellErrors, marks, flash, identity } = write;
   const stale = marks.state;
   writeThenEmit(ctx, s, { next: nextData, change: { source: options.source, ops: batch.ops } }, () =>
-    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity }),
+    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...identity, ...flash } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...identity, ...flash }),
   );
   if (reorder === "frame" && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(env, false));
   if (marks.touched && options.reorder !== "never") ctx.reshape?.("stale");
@@ -149,7 +153,7 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
   // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
   const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
   if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFiltersOf(s))) {
-    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...flash, ...identity }));
+    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...identity, ...flash }));
     return;
   }
   const viewIndex = resolveViewIndex(s, nextData, pendingRows(ctx, batch.touchedRows));
@@ -163,8 +167,8 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
       ...marks.state,
       ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
       ...computeSearchMatches(s, { data: nextData, viewIndex }),
-      ...flash,
       ...identity,
+      ...flash,
     }),
   );
   if (marks.touched) requestReshape(ctx, warnDev);
@@ -178,22 +182,28 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
-  const cellErrors = batchCellErrors(env, s, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
-  const identity = identityAfterWrite(s, nextData, batch.touchedRows);
+  const renames = renamesOfWrite(env, s, nextData, batch.touchedRows);
+  const cellErrors = batchCellErrors(env, s, renames.cellErrors, { nextData, ops: batch.ops, warnings: batch.warnings, renamed: batch.renamed }, prevalidatedWarnings);
+  const identity = renames.renamed.length === 0 ? renames.state : withRenames(s, renames, { data: nextData });
   if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash, identity });
   else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash, identity });
+  afterRenames(env, s, renames);
 }
 
 /** The flash of the cells a batch applied, in visible columns; it rides on the data write, so a tick notifies once. */
-function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], skippedPatches: readonly UpdateCellsSkip[]): WriteExtras["flash"] {
+function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], skippedPatches: readonly UpdateCellsSkip[], renamed: ReadonlyMap<string, string> | null): WriteExtras["flash"] {
   const skipped = new Set(skippedPatches.map((skip) => skip.patchIndex));
   const visible = new Set(s.visibleColumns.map((column) => column.id));
   const cells: CellRef[] = [];
   patches.forEach((patch, patchIndex) => {
-    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: patch.rowId, columnId: patch.columnId });
+    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: renamed?.get(patch.rowId) ?? patch.rowId, columnId: patch.columnId });
   });
   const flashingCells = env.nextFlashingCells(cells);
-  return flashingCells ? { flashingCells } : null;
+  if (!flashingCells || !renamed) return flashingCells ? { flashingCells } : null;
+  // the next set starts from the current one, which still holds the old ids of the renamed rows
+  const moved = new Set(flashingCells);
+  for (const oldId of renamed.keys()) for (const column of s.columns) moved.delete(flashCellKey(oldId, column.id));
+  return { flashingCells: moved };
 }
 
 export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions, prevalidatedWarnings?: readonly CellErrorEntry[]): UpdateCellsVerdict {
@@ -209,7 +219,7 @@ export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], op
   const batch = computeCellPatchBatch(s, patches, rowIndex, skipValidation, options.source);
   const nextData = batch.nextData;
   const applied = nextData === null ? 0 : batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);
-  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings, options.flash && applied > 0 ? flashOf(env, s, patches, batch.skipped) : null);
+  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings, options.flash && applied > 0 ? flashOf(env, s, patches, batch.skipped, batch.renamed) : null);
   emitStreamRejections(env, patches, batch.rejected, options.source);
   return { applied, skipped: batch.skipped, pending: false };
 }

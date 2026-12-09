@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -37,6 +37,7 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
    * server page or a cursor source); the entry stays, so the same call works after the rows load.
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
+   * `"id-taken"`: the change would give a row an id that another row holds; the entry stays, so the same call works once that row is gone.
    * A throw goes to `reportError` and does not stop the grid.
    */
   onSkip?: ((ctx: HistorySkip) => void) | undefined;
@@ -45,14 +46,28 @@ export type UseDataGridHistoryOptions<TData> = {
 /** What {@link UseDataGridHistoryOptions.onSkip} receives. */
 export type HistorySkip = {
   direction: "undo" | "redo";
-  reason: "rows-not-loaded" | "rows-gone";
-  /** Ids of the rows the change needs and `data` lacks. */
+  reason: "rows-not-loaded" | "rows-gone" | "id-taken";
+  /** Ids of the rows the change needs and `data` lacks; for `"id-taken"`, the ids the change would give its rows while other rows hold them. */
   rowIds: readonly string[];
 };
 
 /** The ids of the rows `change` needs (an insert needs none). */
 function neededRowIds<TData>(change: DataChange<TData>): string[] {
   return [...new Set(change.ops.flatMap((op) => (op.type === "insert" ? [] : [op.rowId])))];
+}
+
+/**
+ * The id of `prev` for an update that changes the row id and names the id of `row`, else `null`. Undo and redo find
+ * the row by it when `data` lacks `rowId`: the redo of an edit of the id field, or the undo of an app update that named the id before it.
+ */
+function priorIdOf<TData>(op: Extract<DataOp<TData>, { type: "update" }>, getRowId: (row: unknown, index: number) => string): string | null {
+  try {
+    const priorId = getRowId(op.prev, 0);
+    return priorId !== op.rowId && getRowId(op.row, 0) === op.rowId ? priorId : null;
+  } catch {
+    // the entry is already popped, so a throwing getRowId only loses the fallback
+    return null;
+  }
 }
 
 /** Whether `data` has an unloaded row; `Array.prototype.some` skips holes, so the scan tests indices. */
@@ -186,16 +201,28 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       // A refused revert would only lose the popped entry.
       if (sourceRefusal(state, "history")) return;
       // one lookup through the grid's row index, shared by the rebase and the missing-row check
-      let indexById: ReadonlyMap<string, number> | undefined;
-      const indexOf = (entry: DataChange<TData>) => {
-        if (!indexById) indexById = dataIndexesOf(api.store, neededRowIds(entry));
-        return indexById;
+      let indexById: ReadonlyMap<string, number> = new Map();
+      const loaded = (rowId: string) => state.data[indexById.get(rowId) ?? -1] !== undefined;
+      const rebase = (entry: DataChange<TData>) => {
+        indexById = dataIndexesOf(api.store, neededRowIds(entry));
+        const priorIds = new Map<DataOp<TData>, string>();
+        for (const op of entry.ops) {
+          const priorId = op.type === "update" && !loaded(op.rowId) ? priorIdOf(op, state.getRowId) : null;
+          if (priorId !== null) priorIds.set(op, priorId);
+        }
+        if (priorIds.size > 0) {
+          const more = dataIndexesOf(api.store, [...priorIds.values()]);
+          if (more !== indexById) indexById = new Map([...indexById, ...more]);
+        }
+        const target = priorIds.size === 0 ? entry : { ...entry, ops: entry.ops.map((op) => {
+          const priorId = priorIds.get(op);
+          return priorId !== undefined && loaded(priorId) ? { ...op, rowId: priorId } : op;
+        }) };
+        return rebaseOntoCurrent(target, { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
       };
-      const rebase = (entry: DataChange<TData>) => rebaseOntoCurrent(entry, { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById: indexOf(entry) });
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
-      const found = indexOf(change);
-      const missing = neededRowIds(change).filter((rowId) => state.data[found.get(rowId) ?? -1] === undefined);
+      const missing = neededRowIds(change).filter((rowId) => !loaded(rowId));
       const holes = missing.length > 0 && hasHoles(state.data);
       // an unknown count (`null`, a cursor source) or a count above the loaded rows means `data` holds a part of the result
       const partial = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
@@ -204,6 +231,15 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         console.warn(
           "[data-grid-history] undo ran over a sparse (lazy) data array: unloaded rows are holes, so an undo that needs them is blocked and keeps its entry. Use a hole-tolerant getRowId and pass a datasetKey (or call clear()) when server.refresh() replaces the rows or the dataset changes.",
         );
+      }
+      const taken = missing.length === 0 ? takenRowIdsOf(api.store, change) : [];
+      if (taken.length > 0) {
+        // the other row may go, so the entry stays
+        history.restore(change);
+        forceUpdate((n) => n + 1);
+        announceRef.current?.("historyIdTaken", taken.length);
+        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }));
+        return;
       }
       if (missing.length === 0) {
         api.actions.commitChange(change);

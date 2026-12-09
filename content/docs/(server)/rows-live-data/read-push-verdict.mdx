@@ -24,6 +24,7 @@ aliases: ["UpdateCellsVerdict", "skipped patches", "skip reason", "updateCells r
 | `limit` | A stream call: the call carried more than 100,000 patches, and this patch came after them. |
 | `no-source` | The call passed no `source`. The grid checks this first, so every patch of the call gets it. The grid writes nothing. Pass `{ source: "stream" }` or `{ source: "edit" }`. |
 | `invalid` | The column's `validate` rejected the value. |
+| `id-taken` | The write gives the row an id that another row holds, or that an earlier patch of the call gave another row. |
 | `no-op` | The value equals the current value. |
 
 <ComponentPreview name="data-grid-push-verdict-demo" />

@@ -63,6 +63,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 | Refused save | `labels.grid.saveRejected` | The server refuses rows of a save. It reads the row count, for example "2 rows not saved". |
 | Undo or redo, rows not loaded (needs `data-grid-history`) | `labels.grid.historyRowsNotLoaded` | An undo or redo needs rows that are not loaded. |
 | Undo or redo, rows gone | `labels.grid.historyRowsGone` | An undo or redo needs rows that do not exist. |
+| Undo or redo, id taken | `labels.grid.historyIdTaken` | An undo or redo gives a row an id that another row holds. |
 | Group or parent opened | `labels.grouping.expanded`, or `expandedUncounted` | A row group or a tree parent opens. It reads the label and the row count, for example "Engineering expanded, 4 rows". A server parent whose child count is not known yet reads `expandedUncounted`. |
 | Group or parent closed | `labels.grouping.collapsed` | A row group or a tree parent closes. |
 | Group or parent failed to load | `labels.grouping.loadFailed` | The rows of a server group or the children of a server tree parent fail to load. The toggle of a failed tree parent then takes its name from `labels.grouping.retryLoad`, and a press on it asks again. |

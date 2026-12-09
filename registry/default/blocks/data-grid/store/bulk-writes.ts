@@ -5,10 +5,11 @@ import { warnDevOnce } from "../is-dev";
 import { holdInSlot, supersede } from "./gate-signal";
 import { reportCallbackError } from "./write-ack";
 import { forgetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite, writtenRowsAt } from "./row-index";
+import { writtenRowsAt } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
-import type { DataChange } from "../types";
+import type { DataChange, GridBulkValidationError } from "../types";
 import type { ApplyCellUpdatesOptions } from "./action-types";
 import type { BulkResolution } from "../validation/validate-batch";
 import { candidateRowIds, isBulkBatchCurrent, reresolveBulkWrites, snapshotBulkBatch } from "../validation/bulk-generation";
@@ -41,23 +42,25 @@ export function holdBulkWrites({ get, ctx }: WriteEnv, s: DataGridStoreState, re
 
 function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, warnings }: BulkResolution, source: "delete" | "cut"): void {
   const { ctx, set, applyRowValidation } = env;
-  const batch = computeRowEditsBatch(s, writes);
+  const taken: GridBulkValidationError[] = [];
+  const batch = computeRowEditsBatch(s, writes, taken);
   if (batch) {
     ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
     forgetDeferredRows(ctx);
     ctx.lastEmittedData = batch.nextData;
-    const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
+    const renames = renamesOfWrite(env, s, batch.nextData, batch.touchedRows);
+    const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, batch.ops);
     const cellErrors = mergeCellErrors(validated, warnings);
     writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
-      set({
+      set(withRenames(s, renames, {
         data: batch.nextData,
         cellErrors,
-        ...identityAfterWrite(s, batch.nextData, batch.touchedRows),
         ...reconcileAfterWrite(s, batch.nextData, batch.ops),
-      }),
+      })),
     );
+    afterRenames(env, s, renames);
   }
-  env.emitBulkRejections(source, rejected);
+  env.emitBulkRejections(source, taken.length > 0 ? [...rejected, ...taken] : rejected);
 }
 
 /** Commits clear-to-clearValue() `writes` as one `delete` batch once their validators settle; shared by both delete actions. */
@@ -144,8 +147,9 @@ function updatedRect(s: DataGridStoreState, updates: readonly CellUpdate[]): Pic
 /** The write batch of `updates`, over the grid grown by `appended` rows when a paste appends them. */
 function cellUpdatesBatch(s: DataGridStoreState, updates: CellUpdate[], appended: readonly unknown[] | undefined) {
   const grown = appended?.length ? withAppendedRows(s, appended) : null;
-  const edits = computeRowEditsBatch(grown ?? s, updates);
-  return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown, touchedRows: edits?.touchedRows ?? [] };
+  const taken: GridBulkValidationError[] = [];
+  const edits = computeRowEditsBatch(grown ?? s, updates, taken);
+  return { batch: grown && appended ? foldAppendedRows(grown, appended.length, edits) : edits, grown, touchedRows: edits?.touchedRows ?? [], taken };
 }
 
 export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { source, rejected, warnings, appended }: ApplyCellUpdatesOptions): void {
@@ -155,23 +159,26 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   if (rejected === undefined && warnings === undefined && !appended?.length && updates.length > 0) return holdBulkWrites(env, s, updates, { slot: { run: null, generation: 0 }, source, apply: (_now, r) => get().actions.applyCellUpdates(r.writes, { source, rejected: r.rejected, warnings: r.warnings }) });
   // every cell rejected: the write is a no-op, but the consumer still gets the rejection report
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
-  const { batch, grown, touchedRows } = cellUpdatesBatch(s, updates, appended);
-  if (!batch) return;
+  const { batch, grown, touchedRows, taken } = cellUpdatesBatch(s, updates, appended);
+  const refused = taken.length > 0 ? [...(rejected ?? []), ...taken] : rejected;
+  if (!batch) return taken.length > 0 ? env.emitBulkRejections(source, [...(rejected ?? []), ...taken]) : undefined;
   if (grown) ctx.rowIndexCache.invalidate();
   else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
-  const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
+  const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
+  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const cursor = updatedRect(s, updates);
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
-    set(withChecks(s, {
+    set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
       ...cursor,
-      treeChecks: s.treeChecks,
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : { ...identityAfterWrite(s, batch.nextData, touchedRows), ...reconcileAfterWrite(s, batch.nextData, batch.ops) }),
-    }, (next) => dropShownChecks(next, s))),
+      treeChecks: renames.state.treeChecks ?? s.treeChecks,
+      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+    }, (next) => dropShownChecks(next, s)))),
   );
-  if (rejected) env.emitBulkRejections(source, rejected);
+  afterRenames(env, s, renames);
+  if (refused) env.emitBulkRejections(source, refused);
 }

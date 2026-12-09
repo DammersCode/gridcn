@@ -47,13 +47,13 @@ export type UpdateCellsSkip = {
    * known column; `"hole"` — the row is an unloaded lazy hole; `"readOnly"` — the grid, the column, or the
    * row (via `readOnly(row)`) is read-only for a batch with a `source` other than `"stream"`, or a
    * `"stream"` patch met a column with no write path (no `accessorKey` and no `setValue`); `"invalid"` — the column's `validate` rejected the
-   * value; `"no-op"` — the value equals the current one (the cell type's `isEqual`, else `Object.is`); `"saving"` — a
+   * value; `"id-taken"` — the write gives the row an id that another row holds, or that an earlier patch of the call gave another row; `"no-op"` — the value equals the current one (the cell type's `isEqual`, else `Object.is`); `"saving"` — a
    * `"stream"` batch met a row whose save is in flight; the grid holds the patch and applies it once the save settles (after the acknowledgement or the rollback), and a later push to the same cell replaces the held value;
    * `"limit"` — a `"stream"` call carried more than 100,000 patches, and this one came after them;
    * `"no-source"` — the call passed no `source`;
    * `"server-held"` — a batch with a user gesture source (`"paste"`, `"fill"`, `"cut"`, `"delete"`, `"replace"`, `"row-operation"`, `"history"`, or `"import"`) met the server hook holding the rows of the previous spec.
    */
-  reason: "unknown-row" | "unknown-column" | "hole" | "readOnly" | "invalid" | "no-op" | "saving" | "limit" | "no-source" | "server-held";
+  reason: "unknown-row" | "unknown-column" | "hole" | "readOnly" | "invalid" | "id-taken" | "no-op" | "saving" | "limit" | "no-source" | "server-held";
 };
 
 /**

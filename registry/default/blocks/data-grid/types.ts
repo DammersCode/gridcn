@@ -149,6 +149,11 @@ export type SelectionConfig = {
 export type DataOp<TData> =
   | {
       type: "update";
+      /**
+       * The id of the row. A value write that changes the row id, such as an edit of the id field, names the id after
+       * the write; `prev` holds the old one. `replaceRowId` names the id before the swap. `commitChange` finds the row
+       * by `rowId` only, so a change you build names the id the row has before the write. Undo and redo of `useDataGridHistory` find the row by either id.
+       */
       rowId: string;
       row: ReadonlyRow<TData>;
       prev: ReadonlyRow<TData>;

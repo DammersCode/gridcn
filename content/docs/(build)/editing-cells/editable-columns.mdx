@@ -127,6 +127,12 @@ export function LockedTasks({ tasks }: { tasks: Task[] }) {
 
 When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused commit, `onEditRejected` fires, and the editor stays open. See [Edit and validation events](/docs/events-state/edit-validation-events).
 
+## Edit the row id [#row-id-edits]
+
+An edit, a paste, a fill, a Delete, or a cut can write the field that `getRowId` reads. That gives the row a new id. The grid refuses a write that gives the row an id that another row holds, as `replaceRowId` does.
+
+An edit keeps the editor open and shows `labels.grid.rowIdTaken`. A paste, a fill, a Delete, or a cut reports the cell to `onValidationError`. An `updateCells` patch skips with the reason `"id-taken"`. `commitChange` skips such an update, and an undo or redo keeps its entry. To swap the ids of two rows, go through a temporary id.
+
 ## Server mode [#server-mode]
 
 An edit reaches `onDataChange` and `onSave` with `source: "edit"`. `readOnly` and `onBeforeEditStart` run in the browser only, so enforce the same rule on your server. [Save edits](/docs/save-server/save-edits) shows how to send the change.

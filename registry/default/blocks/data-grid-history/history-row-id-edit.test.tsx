@@ -67,6 +67,66 @@ describe("history after an edit of the row id field", () => {
     expect(grid.data()[0]).toEqual({ id: "r3", name: "back" });
   });
 
+  it("redoes the rename after its undo", () => {
+    const grid = renamed();
+    act(() => grid.history().undo());
+    act(() => grid.history().redo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[3]).toEqual({ id: "z", name: "n3" });
+  });
+
+  it("redoes the rename over a cold row index", () => {
+    const grid = renamed();
+    act(() => grid.history().undo());
+    // an insert drops the row index, so the redo scans for the ids it needs
+    act(() => grid.store().getState().actions.commitChange({ source: "stream", ops: [{ type: "insert", rowId: "new", row: { id: "new", name: "x" }, index: 6 }] }));
+    act(() => grid.history().redo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[3]).toEqual({ id: "z", name: "n3" });
+  });
+
+  it("undoes an app update that names the id before the write", () => {
+    const grid = renamed();
+    act(() => {
+      grid.history().record({ ops: [{ type: "update", rowId: "r1", row: { id: "y", name: "n1" }, prev: { id: "r1", name: "n1" } }] });
+    });
+    expect(grid.data()[1]!.id).toBe("y");
+    act(() => grid.history().undo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[1]).toEqual({ id: "r1", name: "n1" });
+  });
+
+  it("refuses an edit onto an id another row holds, so an undo renames no other row", () => {
+    const grid = renamed();
+    act(() => {
+      grid.store().getState().actions.startEditing({ rowId: "z", columnId: "id" });
+      grid.store().getState().actions.commitEditing("r1");
+    });
+    act(() => grid.store().getState().actions.cancelEditing());
+    expect(grid.data()[3]!.id).toBe("z");
+    act(() => grid.history().undo());
+    expect(grid.data().map((row) => row.id)).toEqual(["r0", "r1", "r2", "r3", "r4", "r5"]);
+    expect(grid.data()[1]!.name).toBe("n1");
+  });
+
+  it("skips an undo of the rename while another row holds the old id, and keeps the entry", () => {
+    const grid = renamed();
+    act(() => grid.store().getState().actions.commitChange({ source: "stream", ops: [{ type: "insert", rowId: "r3", row: { id: "r3", name: "new" }, index: 6 }] }));
+    act(() => grid.history().undo());
+    expect(grid.data().map((row) => row.id)).toEqual(["r0", "r1", "r2", "z", "r4", "r5", "r3"]);
+    expect(grid.onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "id-taken", rowIds: ["r3"] });
+    expect(grid.history().canUndo).toBe(true);
+    expect(grid.store().getState().liveAnnouncement?.kind).toBe("historyIdTaken");
+  });
+
+  it("keeps an editor open on another cell of the row through the undo of its rename", () => {
+    const grid = renamed();
+    act(() => grid.store().getState().actions.startEditing({ rowId: "z", columnId: "name" }));
+    act(() => grid.history().undo());
+    expect(grid.data()[3]!.id).toBe("r3");
+    expect(grid.store().getState().editing?.rowId).toBe("r3");
+  });
+
   it("skips an insert of the new id, which data already holds", () => {
     const grid = renamed();
     let added = true;
