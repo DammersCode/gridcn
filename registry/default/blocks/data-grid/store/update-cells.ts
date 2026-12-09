@@ -101,13 +101,16 @@ function writtenCellKeys(ops: readonly DataOp<unknown>[]): Set<string> {
 }
 
 /** The cell errors after a batch: the row verdicts over the cleared map, plus the batch warnings and the prevalidated warnings of the cells it wrote. */
-function batchCellErrors(env: WriteEnv, s: DataGridStoreState, base: ReadonlyMap<string, string>, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[] }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
+function batchCellErrors(env: WriteEnv, s: DataGridStoreState, base: ReadonlyMap<string, string>, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[]; renamed: ReadonlyMap<string, string> | null }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
   // With no cell errors, clearErrorsForOps returns the same map, so the streaming hot path pays nothing.
   const validated = env.applyRowValidation(s, clearErrorsForOps(base, batch.ops), batch.nextData, batch.ops);
   let writtenWarnings: readonly CellErrorEntry[] = [];
   if (prevalidatedWarnings?.length) {
     const written = writtenCellKeys(batch.ops);
-    writtenWarnings = prevalidatedWarnings.filter(({ rowId, columnId }) => written.has(cellErrorKey(rowId, columnId)));
+    // a prevalidated flag names the row by its id before the batch renamed it
+    const renamed = batch.renamed;
+    const current = renamed ? prevalidatedWarnings.map((flag) => { const rowId = renamed.get(flag.rowId); return rowId === undefined ? flag : { ...flag, rowId }; }) : prevalidatedWarnings;
+    writtenWarnings = current.filter(({ rowId, columnId }) => written.has(cellErrorKey(rowId, columnId)));
   }
   const allWarnings = writtenWarnings.length > 0 ? [...batch.warnings, ...writtenWarnings] : batch.warnings;
   return allWarnings.length > 0 ? mergeCellErrors(validated, allWarnings) : validated;
@@ -118,7 +121,7 @@ type PatchWrite = {
   s: DataGridStoreState;
   patches: readonly CellPatch[];
   options: UpdateCellsOptions;
-  batch: { ops: DataOp<unknown>[]; touchedRows: number[]; warnings: readonly CellErrorEntry[] };
+  batch: { ops: DataOp<unknown>[]; touchedRows: number[]; warnings: readonly CellErrorEntry[]; renamed: ReadonlyMap<string, string> | null };
   nextData: readonly unknown[];
 };
 
@@ -180,7 +183,7 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
   const renames = renamesOfWrite(env, s, nextData, batch.touchedRows);
-  const cellErrors = batchCellErrors(env, s, renames.cellErrors, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
+  const cellErrors = batchCellErrors(env, s, renames.cellErrors, { nextData, ops: batch.ops, warnings: batch.warnings, renamed: batch.renamed }, prevalidatedWarnings);
   const identity = renames.renamed.length === 0 ? renames.state : withRenames(s, renames, { data: nextData });
   if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash, identity });
   else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash, identity });

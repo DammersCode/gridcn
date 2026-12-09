@@ -138,6 +138,18 @@ describe("a value write that renames a row", () => {
     expect(grid.state().flashingCells.has(flashCellKey("r1", "name"))).toBe(true);
   });
 
+  it("keys the warn flag of an async schema by the new id of the renamed row", async () => {
+    const schema = { "~standard": { version: 1 as const, vendor: "test", validate: async (value: unknown) => (value === "bad" ? { issues: [{ message: "no" }] } : { value }) } };
+    const grid = mount({ columns: [columns[0]!, { id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: schema }] });
+    let settled: Promise<unknown> | undefined;
+    act(() => {
+      settled = grid.state().actions.updateCells([{ rowId: "r3", columnId: "id", value: "z" }, { rowId: "r3", columnId: "name", value: "bad" }], { source: "edit" }).settled;
+    });
+    await act(async () => void (await settled));
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "z"]);
+    expect([...grid.state().cellErrors]).toEqual([[cellErrorKey("z", "name"), "no"]]);
+  });
+
   it("keys the flash and the warn flag of the renamed row by its new id", () => {
     const warnColumns: readonly ColumnDef<Row, unknown>[] = [columns[0]!, { id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: (value) => (value === "bad" ? "no" : null) }];
     const grid = mount({ columns: warnColumns });
