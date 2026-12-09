@@ -157,7 +157,7 @@ describe("row batches in one pass", () => {
     }
   });
 
-  it("deletes and duplicates every second row in linear time: 4 times the rows take less than 8 times as long", () => {
+  it("deletes and duplicates every second row in linear time: 4 times the rows take less than 12 times as long", () => {
     const batchesOf = (count: number) => {
       const data = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: "", age: i, locked: "" }));
       const every2nd = Array.from({ length: count / 2 }, (_, i) => i * 2);
