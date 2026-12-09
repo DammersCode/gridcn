@@ -476,14 +476,29 @@ export function computeCellPatchBatch(
   const touchedRows: number[] = [];
   const claimed = new Map<string, number>();
   let renamed: Map<string, string> | null = null;
-  let refusals = false;
+  // built on the first refusal: the patches of each cell, and the patches already skipped
+  let patchesOfCell: Map<string, number[]> | null = null;
+  let skippedIndexes: Set<number> | null = null;
   for (const [dataRowIndex, edit] of rowEdits) {
     const priorId = getOrThrow(priorIds, dataRowIndex);
     const finished = finishRowEdit(s, dataRowIndex, priorId, edit, columnsById, claimed, ({ columnId }) => {
-      refusals = true;
       warnings.delete(cellErrorKey(priorId, columnId));
-      // the refused cell's patches, also the ones a later patch to the cell replaced; a scan only on this rare path
-      patches.forEach((p, patchIndex) => p.rowId === priorId && p.columnId === columnId && !skipped.some((skip) => skip.patchIndex === patchIndex) && skipped.push({ patchIndex, reason: "id-taken" }));
+      if (!patchesOfCell) {
+        patchesOfCell = new Map();
+        patches.forEach((p, patchIndex) => {
+          const key = cellErrorKey(p.rowId, p.columnId);
+          const list = patchesOfCell?.get(key);
+          if (list) list.push(patchIndex);
+          else patchesOfCell?.set(key, [patchIndex]);
+        });
+        skippedIndexes = new Set(skipped.map((skip) => skip.patchIndex));
+      }
+      // the refused cell's patches, also the ones a later patch to the cell replaced
+      for (const patchIndex of patchesOfCell.get(cellErrorKey(priorId, columnId)) ?? []) {
+        if (skippedIndexes?.has(patchIndex)) continue;
+        skippedIndexes?.add(patchIndex);
+        skipped.push({ patchIndex, reason: "id-taken" });
+      }
     });
     if (!finished) continue;
     const { row, rowId, cells } = finished;
@@ -507,7 +522,7 @@ export function computeCellPatchBatch(
       cells: Array.from(cells.values()),
     });
   }
-  if (refusals) skipped.sort((a, b) => a.patchIndex - b.patchIndex);
+  if (patchesOfCell) skipped.sort((a, b) => a.patchIndex - b.patchIndex);
   const flagged = Array.from(warnings.values());
   return { nextData: ops.length === 0 ? null : nextData, ops, touchedRows, skipped, rejected, warnings: flagged, renamed };
 }

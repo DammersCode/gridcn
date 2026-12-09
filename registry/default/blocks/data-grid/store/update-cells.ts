@@ -1,4 +1,4 @@
-import { cellErrorKey, clearErrorsForOps, computeSearchMatches, mergeCellErrors } from "./compute";
+import { cellErrorKey, clearErrorsForOps, computeSearchMatches, flashCellKey, mergeCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
 import { viewFiltersOf } from "./view-filters";
 import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type PatchRejection, type PrevalidatedPatches } from "./commit";
@@ -199,7 +199,11 @@ function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPat
     if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: renamed?.get(patch.rowId) ?? patch.rowId, columnId: patch.columnId });
   });
   const flashingCells = env.nextFlashingCells(cells);
-  return flashingCells ? { flashingCells } : null;
+  if (!flashingCells || !renamed) return flashingCells ? { flashingCells } : null;
+  // the next set starts from the current one, which still holds the old ids of the renamed rows
+  const moved = new Set(flashingCells);
+  for (const oldId of renamed.keys()) for (const column of s.columns) moved.delete(flashCellKey(oldId, column.id));
+  return { flashingCells: moved };
 }
 
 export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], options?: UpdateCellsOptions, prevalidatedWarnings?: readonly CellErrorEntry[]): UpdateCellsVerdict {

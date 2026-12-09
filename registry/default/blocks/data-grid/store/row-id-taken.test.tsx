@@ -138,6 +138,19 @@ describe("a value write that renames a row", () => {
     expect(grid.state().flashingCells.has(flashCellKey("r1", "name"))).toBe(true);
   });
 
+  it("drops the old-id flash of a renamed row when a flashing batch renames it", () => {
+    const grid = mount();
+    act(() => {
+      grid.state().actions.updateCells([{ rowId: "r3", columnId: "name", value: "a" }], { source: "stream", flash: true });
+    });
+    expect(grid.state().flashingCells.has(flashCellKey("r3", "name"))).toBe(true);
+    act(() => {
+      grid.state().actions.updateCells([{ rowId: "r3", columnId: "id", value: "z" }, { rowId: "r3", columnId: "name", value: "b" }], { source: "stream", flash: true });
+    });
+    expect(grid.state().flashingCells.has(flashCellKey("r3", "name"))).toBe(false);
+    expect(grid.state().flashingCells.has(flashCellKey("z", "name"))).toBe(true);
+  });
+
   it("keys the warn flag of an async schema by the new id of the renamed row", async () => {
     const schema = { "~standard": { version: 1 as const, vendor: "test", validate: async (value: unknown) => (value === "bad" ? { issues: [{ message: "no" }] } : { value }) } };
     const grid = mount({ columns: [columns[0]!, { id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: schema }] });

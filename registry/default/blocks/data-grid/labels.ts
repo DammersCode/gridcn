@@ -320,7 +320,7 @@ export type DataGridGridLabels = {
   editorTextRejected: string;
   /** Validation message of a `longText` cell over its `maxLength`; receives the maximum. */
   longTextTooLong: (max: number) => string;
-  /** Error of an edit, and the `onValidationError` message of a pasted or filled cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
+  /** Error of an edit, and the `onValidationError` message of a pasted, filled, deleted, or cut cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
   rowIdTaken: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
