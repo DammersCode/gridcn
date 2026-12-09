@@ -37,7 +37,7 @@ Set a variable on the grid or on any ancestor.
 | `--grid-scroll-fade-color` | Color of the edge fades | `--color-background` |
 | `--grid-column-border` | Color of the lines between columns. `transparent` hides them | `--color-border` |
 | `--search-highlight` | Color of the quick search tint | A mix of `--color-primary` |
-| `--grid-flash-duration` | Duration of the cell flash. `0s` and `prefers-reduced-motion: reduce` turn it off | `1.2s` |
+| `--grid-flash-duration` | Duration of the cell flash after a fill, an `actions.flashCells` call, or an update with `{ flash: true }`. `0s` turns it off. `prefers-reduced-motion: reduce` turns it off too | `1.2s` |
 | `--grid-flash-intensity` | Share of the flash color at the start of the flash | `24%` |
 | `--grid-flash-color` | Color of the cell flash | `var(--color-primary)` |
 | `--grid-loading-sweep-duration` | Duration of the loading bar sweep | `1.2s` |
@@ -49,7 +49,7 @@ Set a variable on the grid or on any ancestor.
 
 The CLI install adds `--grid-pin-shadow` and `--search-highlight` to your CSS for light and dark mode. `--color-search-highlight` also works. If both exist, `--search-highlight` wins.
 
-The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the height of a header row. The default is 32, 36, or 40 by `density`. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-shadow-color`, `--grid-track-top`, `--grid-track-limit`, `--grid-flash-base`, `--grid-search-color`, `--grid-search-fallback`, `--presence-color`, and `--choice-color` are internal and read-only.
+The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the height of a header row. The default is 32, 36, or 40 by `density`. Pass heights as props: the grid computes the rendered rows from them. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-shadow-color`, `--grid-track-top`, `--grid-track-limit`, `--grid-flash-base`, `--grid-search-color`, `--grid-search-fallback`, `--presence-color`, and `--choice-color` are internal and read-only.
 
 A Content Security Policy without `'unsafe-inline'` in `style-src` blocks the inline keyframes of the loading bar and the cell flash. See [Loading state](/docs/theme-style-language/loading-state#csp) for the CSS to add.
 
