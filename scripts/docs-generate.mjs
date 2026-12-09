@@ -536,7 +536,7 @@ const PURPOSE = {
   "DataGridSyncProps.maxWriteCells": "Most cells that one Delete or one fill covers. Default 200,000. `Infinity` lifts the cap.",
   "DataGridSyncProps.pageSizeOptions": "The page sizes that the footer offers. Default 10, 25, 50, 100.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
-  "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`.",
+  "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRowsAt`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`.",
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
 };
 
@@ -734,7 +734,7 @@ function actionsZ() {
     frontmatter({ title: "Actions A to Z", description: "Find a store action by name, read what it does, and open the page that explains its feature.", type: "cheatsheet", icon: "SquareFunction", aliases: ["store actions", "api.actions", "useDataGridActions"] }),
     MARKER,
     "",
-    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. A row action that ends in `At` (`setRowCheckedAt`, `deleteRowsAt`, `duplicateRowsAt`) takes view row numbers: one number, or a `number[]`.",
+    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. `setRowCheckedAt` takes one view row number. `deleteRowsAt` and `duplicateRowsAt` take a `number[]` of view row numbers.",
     "",
     table(["Action", "Purpose", "Page"], rows),
     related(["/docs/types-hooks/store-hooks#usedatagridactions", "the hook that returns the actions"], ["/docs/concepts/state-view-index", "row ids and view indexes"], ["/docs/cheatsheets-messages/hooks-z", "hooks by name"]),

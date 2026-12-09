@@ -34,7 +34,7 @@ Each row action returns `{ ok: true }` once it ran or an async gate started. Oth
 
 A call with `source: "stream"` returns `{ ok: true }` when no id matched, because a server push can repeat a delete.
 
-`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRows`, `duplicateRows`, `deleteRows`, or `moveRows`, the `RowActionName` union. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
+`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRowsAt`, `duplicateRows`, `deleteRows`, or `moveRows`, the `RowActionName` union. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
 
 `count` holds the number of unloaded rows that a delete skipped.
 
@@ -43,7 +43,7 @@ A new insert, duplicate, or delete aborts the previous one while its promise has
 These cases differ:
 
 - A `deleteRows` call with `source: "stream"` never fires it.
-- `insertRowsAt` reports the action as `"insertRows"`, `deleteRowsAt` as `"deleteRows"`, `duplicateRowsAt` as `"duplicateRows"`, and `moveRowsAt` and `moveRowsBy` as `"moveRows"`.
+- `insertRowsAt` reports the action as `"insertRowsAt"`, `deleteRowsAt` as `"deleteRows"`, `duplicateRowsAt` as `"duplicateRows"`, and `moveRowsAt` and `moveRowsBy` as `"moveRows"`.
 - Insert row with no active cell reports nothing, even in a read-only grid.
 - Duplicate row and Delete rows with no selection and no active cell report nothing when no reason applies.
 

@@ -37,7 +37,7 @@ Each row is a callback prop of the grid. Add-on callbacks are on [Options A to Z
 | `onPivotChange` | Fires after `setPivot` changes the pivot, with `{ columnIds: [] }` when it turns off. | [Pivot](/docs/rows-pages-menus/pivot) |
 | `onRenderedRowsChange` | Fires with the range of rendered view rows. | [Column and viewport events](/docs/events-state/column-viewport-events#onrenderedrowschange) |
 | `onRetry` | Runs on a press of the Retry button. | [DataGrid props](/docs/components-props/data-grid-props#prop-onretry) |
-| `onRowActionSkipped` | Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`. | [Handle row action results](/docs/rows-live-data/handle-row-action-results#action-results) |
+| `onRowActionSkipped` | Fires when a row action (`insertRowsAt`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`. | [Handle row action results](/docs/rows-live-data/handle-row-action-results#action-results) |
 | `onSave` | Sends a change to a server. | [Data change events](/docs/events-state/data-change-events#onsave) |
 | `onSaveRejected` | Fires after the grid reverted a refused change, or kept it for `keep: true`. | [Data change events](/docs/events-state/data-change-events#onsaverejected) |
 | `onSearchTextChange` | Fires with the next text. | [Sort and filter events](/docs/events-state/sort-filter-events#onsearchtextchange) |
