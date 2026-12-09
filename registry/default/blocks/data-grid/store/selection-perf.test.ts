@@ -6,10 +6,9 @@ import { createStore } from "zustand/vanilla";
 import { getInternalActions } from "./internal-actions";
 import { spreadSet } from "./group-view";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
-import { ciFactor, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget, ciFactor, pairedMedian, plainIdMap } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
-// Shared GitHub Actions runners are several × slower than a dev machine; the ceilings guard the
-// order of magnitude, not machine jitter (baseline + 20 %, recorded below).
+// Doubles the fixed slack that sits on top of a same-run reference on the slower CI runners.
 const CI_FACTOR = ciFactor(2);
 
 const DRAG_STEPS = 1000;
@@ -139,8 +138,10 @@ describe("controlled selection perf (100k rows)", () => {
 
 describe("hidden checked rows perf (100k rows)", () => {
   it("moves 100,000 checks into the hidden set and back through a filter change within the ceiling", () => {
-    const store = makeStore(makeRows(ROW_COUNT), undefined, { checkedRowsLifetime: "across-filters" });
+    const rows = makeRows(ROW_COUNT);
+    const store = makeStore(rows, undefined, { checkedRowsLifetime: "across-filters" });
     store.getState().actions.setAllRowsChecked(true);
+    const plainMs = bestMs(() => plainIdMap(rows, getRowId));
     const filter = [{ filterId: "f", columnId: "v", operator: "equals", value: 1000 }] as never;
 
     const t0 = performance.now();
@@ -154,9 +155,11 @@ describe("hidden checked rows perf (100k rows)", () => {
     const restoreMs = performance.now() - t1;
     expect(store.getState().hiddenCheckedRowIds.size).toBe(0);
     expect(store.getState().selection.rows.length).toBe(ROW_COUNT);
-    console.log(`100k checks through a filter: hide ${hideMs.toFixed(1)}ms, restore ${restoreMs.toFixed(1)}ms`);
-    expect(hideMs).toBeLessThan(200 * CI_FACTOR);
-    expect(restoreMs).toBeLessThan(200 * CI_FACTOR);
+    console.log(`100k checks through a filter: hide ${hideMs.toFixed(1)}ms, restore ${restoreMs.toFixed(1)}ms, plain id map ${plainMs.toFixed(1)}ms`);
+    // Idle hide 20-101 ms, loaded up to 147 ms; an array dedupe of the hidden ids measured 17.8 s.
+    const ceiling = budget({ floor: 200, cap: 400, k: 20, reference: plainMs });
+    expect(hideMs).toBeLessThan(ceiling);
+    expect(restoreMs).toBeLessThan(ceiling);
   }, 30_000);
 });
 
@@ -191,6 +194,8 @@ describe("controlled selection perf (1M rows)", () => {
       emissions++;
       emitted = next;
     });
+    const sample = rows.slice(0, ROW_COUNT);
+    const plainMs = bestMs(() => plainIdMap(sample, getRowId));
     const unsub = getInternalActions(store)._subscribeSelection();
     const t0 = performance.now();
     store.getState().actions.setAllRowsChecked(true);
@@ -200,8 +205,8 @@ describe("controlled selection perf (1M rows)", () => {
     expect(emissions).toBe(1);
     expect(emitted!.rowIds).toHaveLength(1_000_000);
     console.log(`row channel at 1M rows: ${ms.toFixed(1)}ms, rowIds length ${emitted!.rowIds.length}`);
-    // O(n) rowIds over 1M rows: the ceiling guards against an accidental per-row allocation storm.
-    expect(ms).toBeLessThan(2000 * CI_FACTOR);
+    // Idle 20-87 ms, loaded 22-59 ms: 1.3-4.9x a 100k id map.
+    expect(ms).toBeLessThan(budget({ floor: 500, cap: 2000, k: 40, reference: plainMs }));
   }, 30_000);
 });
 

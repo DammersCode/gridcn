@@ -84,14 +84,16 @@ describe("every demo hydrates its server HTML without a mismatch", () => {
       // the HTML is the demo's own server render
       host.innerHTML = serverHtml.get(current) ?? "";
       document.body.appendChild(host);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
       try {
         let root: ReturnType<typeof hydrateRoot> | undefined;
         await act(async () => {
           root = hydrateRoot(host, node, { onRecoverableError: (error) => void errors.push(`recoverable: ${error instanceof Error ? error.message : String(error)}`) });
         });
-        await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+        await act(() => vi.advanceTimersByTimeAsync(20));
         await act(async () => root?.unmount());
       } finally {
+        vi.useRealTimers();
         spy.mockRestore();
         host.remove();
       }

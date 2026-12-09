@@ -30,8 +30,8 @@ const modules = import.meta.glob<Record<string, unknown>>("../registry/default/e
 let ownAll = false;
 const ownedByGrid = () => ownAll || /[\\/]registry[\\/]/.test(new Error().stack ?? "");
 
-type Live = { listeners: Map<string, number>; timers: Set<unknown>; intervals: Set<unknown>; frames: Set<number>; observers: number };
-const live: Live = { listeners: new Map(), timers: new Set(), intervals: new Set(), frames: new Set(), observers: 0 };
+type Live = { listeners: Map<string, number>; timers: Set<unknown>; shortTimers: Map<unknown, number>; intervals: Set<unknown>; frames: Set<number>; observers: number };
+const live: Live = { listeners: new Map(), timers: new Set(), shortTimers: new Map(), intervals: new Set(), frames: new Set(), observers: 0 };
 const restore: (() => void)[] = [];
 
 function patch<T extends object, K extends keyof T>(target: T, key: K, wrap: (original: T[K]) => T[K]): void {
@@ -48,6 +48,7 @@ function residue() {
     timers: live.timers.size,
     intervals: live.intervals.size,
     frames: live.frames.size,
+    shortTimers: live.shortTimers.size,
     observers: live.observers,
   };
 }
@@ -74,15 +75,19 @@ beforeAll(() => {
     });
   }
   patch(globalThis, "setTimeout", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
+    const owned = ownedByGrid();
     const handle: ReturnType<typeof setTimeout> = set(() => {
       live.timers.delete(handle);
+      live.shortTimers.delete(handle);
       fn(...(args as []));
     }, ms);
-    if ((ms ?? 0) >= 1000 && ownedByGrid()) live.timers.add(handle);
+    if (owned && (ms ?? 0) >= 1000) live.timers.add(handle);
+    else if (owned) live.shortTimers.set(handle, performance.now() + (ms ?? 0));
     return handle;
   }) as typeof setTimeout);
   patch(globalThis, "clearTimeout", (clear) => ((handle: Parameters<typeof clearTimeout>[0]) => {
     live.timers.delete(handle);
+    live.shortTimers.delete(handle);
     clear(handle);
   }));
   patch(globalThis, "setInterval", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
@@ -135,7 +140,19 @@ afterAll(() => {
   for (const undo of restore.reverse()) undo();
 });
 
-const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+/** Waits up to 500 ms for the grid's pending frames and short timers; a loop that re-arms forever shows in residue(). */
+async function settle(pending = () => live.frames.size + live.shortTimers.size > 0) {
+  // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
+  const deadline = performance.now() + 500;
+  while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+}
+
+/** Runs the frames armed at mount and the grid timers due within 20 ms. */
+function afterMountWork() {
+  const horizon = performance.now() + 20;
+  const frames = [...live.frames];
+  return settle(() => frames.some((frame) => live.frames.has(frame)) || [...live.shortTimers.values()].some((due) => due <= horizon));
+}
 
 async function mountAndUnmount(Demo: ComponentType) {
   const host = document.createElement("div");
@@ -143,7 +160,7 @@ async function mountAndUnmount(Demo: ComponentType) {
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => root.render(createElement(Demo)));
-  await wait(20);
+  await afterMountWork();
   await act(async () => root.unmount());
   host.remove();
 }
@@ -184,8 +201,62 @@ describe("the leak counters", () => {
     resetCounts();
     await mountAndUnmount(Leaky);
     ownAll = false;
-    expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, observers: 1 });
+    expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, shortTimers: 0, observers: 1 });
     stop();
+    resetCounts();
+  });
+
+  it("catch a listener that a mount frame adds and the unmount never removes", async () => {
+    const onMounted = () => {};
+    function Measured() {
+      useEffect(() => {
+        const frame = requestAnimationFrame(() => window.addEventListener("mounted", onMounted));
+        return () => cancelAnimationFrame(frame);
+      }, []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Measured);
+    ownAll = false;
+    expect(residue().listeners).toEqual(expect.arrayContaining([expect.stringContaining("window:mounted")]));
+    window.removeEventListener("mounted", onMounted);
+    resetCounts();
+  });
+
+  it("catch a short timer that re-arms itself forever", async () => {
+    let running = true;
+    function Polling() {
+      useEffect(() => {
+        const poll = () => void (running && setTimeout(poll, 10));
+        poll();
+      }, []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Polling);
+    await settle();
+    ownAll = false;
+    expect(residue().shortTimers).toBe(1);
+    running = false;
+    await settle();
+    resetCounts();
+  });
+
+  it("catch a listener that a short timer adds after unmount", async () => {
+    const onLate = () => {};
+    function Late() {
+      useEffect(() => () => void setTimeout(() => window.addEventListener("late", onLate), 30), []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Late);
+    await settle();
+    ownAll = false;
+    expect(residue().listeners).toEqual(expect.arrayContaining([expect.stringContaining("window:late")]));
+    window.removeEventListener("late", onLate);
     resetCounts();
   });
 });
@@ -215,10 +286,10 @@ describe("a demo leaves nothing of the grid behind after unmount", () => {
     if (!Demo) throw new Error(`no component in ${name}`);
     // the first mount runs module-level setup once
     await mountAndUnmount(Demo);
-    await wait(50);
+    await settle();
     resetCounts();
     for (let i = 0; i < CYCLES; i++) await mountAndUnmount(Demo);
-    await wait(100);
-    expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, observers: 0 });
+    await settle();
+    expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, shortTimers: 0, observers: 0 });
   });
 });
