@@ -111,6 +111,7 @@ export type RegistryItemName =
   | "data-grid-comments-server-demo"
   | "data-grid-export-all-demo"
   | "data-grid-io-hooks-demo"
+  | "data-grid-import-new-columns-demo"
   | "data-grid-print-demo"
   | "data-grid-row-markers-demo"
   | "data-grid-row-ops-demo"

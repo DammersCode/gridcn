@@ -31,6 +31,7 @@ const EXAMPLES = {
   "data-grid-linked-grids-demo": dynamic(() => import("@/registry/default/examples/data-grid-linked-grids-demo")),
   "data-grid-io-demo": dynamic(() => import("@/registry/default/examples/data-grid-io-demo")),
   "data-grid-io-hooks-demo": dynamic(() => import("@/registry/default/examples/data-grid-io-hooks-demo")),
+  "data-grid-import-new-columns-demo": dynamic(() => import("@/registry/default/examples/data-grid-import-new-columns-demo")),
   "data-grid-export-all-demo": dynamic(() => import("@/registry/default/examples/data-grid-export-all-demo")),
   "data-grid-print-demo": dynamic(() => import("@/registry/default/examples/data-grid-print-demo")),
   "data-grid-url-state-demo": dynamic(() => import("@/registry/default/examples/data-grid-url-state-demo")),

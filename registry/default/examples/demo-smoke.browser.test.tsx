@@ -82,6 +82,7 @@ import GateTimeoutDemo from "./data-grid-gate-timeout-demo";
 import GlobalShortcutsDemo from "./data-grid-global-shortcuts-demo";
 import IdSwapDemo from "./data-grid-id-swap-demo";
 import IoHooksDemo from "./data-grid-io-hooks-demo";
+import ImportNewColumnsDemo from "./data-grid-import-new-columns-demo";
 import KeyboardDemo from "./data-grid-keyboard-demo";
 import LearnColumnsDemo from "./data-grid-learn-columns-demo";
 import LearnEditDemo from "./data-grid-learn-edit-demo";
@@ -230,6 +231,7 @@ const DEMOS: readonly [string, ReactNode][] = [
   ["global-shortcuts", <GlobalShortcutsDemo key="global-shortcuts" />],
   ["id-swap", <IdSwapDemo key="id-swap" />],
   ["io-hooks", <IoHooksDemo key="io-hooks" />],
+  ["import-new-columns", <ImportNewColumnsDemo key="import-new-columns" />],
   ["keyboard", <KeyboardDemo key="keyboard" />],
   ["learn-columns", <LearnColumnsDemo key="learn-columns" />],
   ["learn-edit", <LearnEditDemo key="learn-edit" />],

@@ -75,13 +75,21 @@ A CSV or TSV cell that starts with `'` before formula-like text loses that `'`. 
 
 The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. If no column matches, it tries again without spaces, `_`, and `-`, so `first_name` finds `First name`. A header without a match maps to "skip". When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it in one click.
 
+A skipped column shows a "Skipped" badge and struck-through preview values. To keep it, see [Add file columns as new columns](/docs/import-export/import-new-columns).
+
+Without `processImportRows`, the step runs the parse and `validate` of each column over every row. A failing column gets a "200 invalid" badge, and a line under the preview names its reasons. Import stays enabled.
+
+### Explicit mapping [#mapping-mode]
+
+`mappingMode="explicit"` maps nothing on load: each menu starts on "Choose…" with a "Not mapped" badge. Import stays disabled until every column has a choice. "Skip unmapped" skips every open column.
+
 ### Preview [#preview]
 
 The preview shows the first 10 rows with a note such as "Showing 10 of 250 rows".
 
 ### Confirm [#confirm]
 
-The dialog clears a cell that fails the `validate` of its column and keeps its row. A cell of a `validationMode: "warn"` column keeps its value and goes to `flagged`. The import still runs: the rows reach `onImport`, or the default append. The dialog then shows the count of cleared cells, disables Import, and stays open with a Close button. The rows are already written. A file over 5,000 data rows builds 2,000 rows at a time, and Cancel stops the build between batches.
+The dialog clears a cell that fails the `validate` of its column and keeps its row. A cell of a `validationMode: "warn"` column keeps its value and goes to `flagged`. The import still runs: the rows reach `onImport`, or the default append. The dialog then names the imported row count and the emptied values per column, and offers only Close. A file over 5,000 data rows builds 2,000 rows at a time, and Cancel stops the build between batches.
 
 ## Read Excel files [#excel-files]
 
@@ -110,7 +118,7 @@ Pass `importLimits={{ maxRows: 10_000 }}` to the button or the dialog to change 
 - `defaultHeaderRow` sets the header toggle. A number names the 0-based header row and drops the rows above it. See [Control the import](/docs/import-export/control-import).
 - `valueMode` is `"formatted"` (default) or `"raw"`. `"raw"` reads an Excel cell as its stored value, without the number format.
 - `defaultSkipColumns` skips source columns by header text (any case) or 0-based index.
-- `mapColumn(header, index, { signal })` returns a grid column id, `null` to skip, or `undefined` to keep the built-in match. It wins over `defaultSkipColumns` and can return a promise. A throw or a rejected promise falls back to the built-in match with `defaultSkipColumns`. When two answers name one grid column, the first keeps it and the later import column maps to "skip".
+- `mapColumn(header, index, { signal })` returns a grid column id, `null` to skip, or `undefined` for the built-in match.
 
 [Import options](/docs/add-options/import-export/import-options) lists every field.
 

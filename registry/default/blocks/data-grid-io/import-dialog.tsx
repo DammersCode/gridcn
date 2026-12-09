@@ -16,11 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { IMPORT_CANCELLED_MESSAGE, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
-import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey } from "./use-data-grid-import";
+import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey, type ImportMappingMode } from "./use-data-grid-import";
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
 import { acceptedTypeNames, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
-import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, SKIP_VALUE } from "./import-dialog-steps";
+import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, NEW_COLUMN_VALUE, SKIP_VALUE } from "./import-dialog-steps";
+import { withNewColumnIds, type ImportNewColumn } from "./import-new-columns";
+import { reviewOf, translatesRejectedCells, useImportReview } from "./import-review";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -119,13 +121,26 @@ export type DataGridImportDialogProps<TData> = {
   csvEncoding?: ImportCsvEncoding | undefined;
   /** Rewrites or drops the data rows before they are mapped. `false` cancels the import quietly. The result is checked against `importLimits`. */
   processImportRows?: ProcessImportRows | undefined;
-  /** Parses one cell instead of the column's `fromText`. Default: the grid's `processCellFromClipboard`, then `fromText`. The value still passes `column.validate`. */
+  /** Parses one cell instead of the column's `fromText`. Default: the grid's `processCellFromClipboard`, then `fromText`. The value still passes `column.validate`. Without `processImportRows`, it also runs on file load and on each mapping change, on rows that start as `{}`, to review the values. */
   processCellFromText?: ProcessCellFromText<TData> | undefined;
   /** A file to load when the dialog opens, as if the user had chosen it. */
   file?: File | undefined;
   /** Checks the built rows on your server before `onImport` runs. An answer without `rejected` entries goes on to `onImport`; an answer with entries opens a check step that lists them, with the buttons "Import anyway" and "Back". A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`; a throw or a rejection also goes to the grid's `onError` as `import-failed`. The answer is read with bounds: 1,000 entries, a row index inside the rows, messages cut at 200 characters. `ctx.signal` aborts when the user cancels, the dialog closes, or a new file loads. Absent: no check. */
   checkImport?: CheckImport<TData> | undefined;
+  /** Adds the file columns marked "Add as new column" before the rows land. Absent: the menus lack that option. */
+  onAddColumns?: ((columns: ImportNewColumn[], ctx: GateContext) => void | Promise<void>) | undefined;
+  /** `"explicit"` maps no column on load: each menu waits for a choice, and Import stays disabled until every column has one. Default `"auto"`. */
+  mappingMode?: ImportMappingMode | undefined;
 };
+
+type ClipboardParse<TData> = (text: string, ctx: { row: TData; column: unknown; fromText: (text: string) => unknown; signal: AbortSignal }) => unknown;
+
+/** The cell parser of a build: `processCellFromText`, else the grid's `processCellFromClipboard`. */
+function cellParserOf<TData>(state: { processCellFromClipboard?: unknown }, processCellFromText: ProcessCellFromText<TData> | undefined): ProcessCellFromText<TData> | undefined {
+  // the store erases TData; the clipboard hook reads this grid's rows
+  const clipboardParse = state.processCellFromClipboard as ClipboardParse<TData> | undefined;
+  return processCellFromText ?? (clipboardParse ? (text, ctx) => clipboardParse(text, { row: ctx.row, column: ctx.column, fromText: ctx.fromText, signal: ctx.signal }) : undefined);
+}
 
 /** The rows held back while the user reads the check step. */
 type CheckStep<TData> = {
@@ -133,6 +148,7 @@ type CheckStep<TData> = {
   rejected: readonly ImportRejectedCell[];
   flagged: readonly ImportRejectedCell[];
   source: ImportSource;
+  newColumns: readonly ImportNewColumn[];
   refusals: ImportCheckRefusal[];
   more: number;
   summary?: ImportCheckSummary | undefined;
@@ -147,7 +163,7 @@ type CheckStep<TData> = {
  * rejected cells are listed in {@link buildImportedRows}'s `rejected` result.
  */
 export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TData>): ReactNode {
-  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport, labels: localLabels } = props;
+  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport, onAddColumns, mappingMode, labels: localLabels } = props;
   const onImportError = onError ? undefined : props.onImportError;
   const hasLegacyOnImportError = props.onImportError !== undefined;
   useEffect(() => {
@@ -156,6 +172,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
   const gridLabels = useDataGridLabels();
   const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
+  const translatedRejectedCells = translatesRejectedCells(labels.io.importRejectedCells);
+  useEffect(() => {
+    if (translatedRejectedCells) warnDevOnce("`labels.io.importRejectedCells` is deprecated and not shown; translate `importedRows` and `valuesLeftEmpty`", "[data-grid-io]");
+  }, [translatedRejectedCells]);
   const locale = useDataGridSelector((s) => s.locale);
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
@@ -171,12 +191,48 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusRef = useRef(false);
   const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
-  const { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build } =
-    useDataGridImportPreview({ labels: localLabels, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError });
+  const { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, setNewColumn, newColumns, skipUndecided, reset, previewRows, importRows, build } =
+    useDataGridImportPreview({ labels: localLabels, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError, mappingMode });
   useDataGridMarkGatePending("import", isParsing || isValidating);
   // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
   const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));
-  const mappingItems = [{ value: SKIP_VALUE, label: labels.io.skipColumn }, ...allColumns.map((column) => ({ value: column.id, label: columnLabelText(column) }))];
+  const mappingItems = [{ value: SKIP_VALUE, label: labels.io.skipColumn }, ...(onAddColumns ? [{ value: NEW_COLUMN_VALUE, label: labels.io.addAsNewColumn }] : []), ...allColumns.map((column) => ({ value: column.id, label: columnLabelText(column) }))];
+  const undecidedCount = preview?.mapping.filter((entry) => entry.undecided).length ?? 0;
+  /** The result once the rows are written with cleared cells; it keeps the dialog open with only Close. */
+  const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const imported = doneMessage !== null;
+  const reviewOptions = useMemo(() => {
+    if (!open || !preview || checkStep || processImportRows || imported) return null;
+    const state = storeApi.getState();
+    // the same parse and checks as the import; existingRows feed unique() as the default append does
+    return { columns: allColumns, cellTypes: state.cellTypes, processCellFromText: cellParserOf<TData>(state, processCellFromText), existingRows: onImport ? undefined : state.data };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- build changes with the preview and its mapping, which is when the review runs again
+  }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, processCellFromText, onImport]);
+  const columnLabel = useCallback(
+    (id: string) => {
+      const column = allColumns.find((candidate) => candidate.id === id);
+      return column ? columnLabelText(column) : (newColumns.find((candidate) => candidate.id === id)?.header ?? id);
+    },
+    [allColumns, newColumns],
+  );
+  const unreadableMessage = gridLabels.grid.editorTextRejected;
+  const reasonOf = useCallback(
+    (cell: ImportRejectedCell) => {
+      const options = allColumns.find((candidate) => candidate.id === cell.gridColumnId)?.options;
+      // a choice column reads any text but its choices as unreadable, so name the real reason
+      const choiceColumn = typeof options === "object" && options !== null && "choices" in options;
+      return cell.message === unreadableMessage && choiceColumn ? labels.io.notAnOption(columnLabel(cell.gridColumnId)) : (cell.message ?? "");
+    },
+    [allColumns, unreadableMessage, labels, columnLabel],
+  );
+  // an import in flight writes rows and may add columns: the review waits, so unique() never meets the new rows
+  const { review, pending: reviewPending } = useImportReview<TData>(build, reviewOptions, reasonOf, importRows, isValidating);
+  const reviewLines = review ? [...review.counts].map(([id, count]) => labels.io.invalidValuesSummary(columnLabel(id), count, review.reasons.get(id) ?? [])) : [];
+  const doneMessageOf = useCallback(
+    (rowCount: number, rejected: readonly ImportRejectedCell[]) =>
+      [labels.io.importedRows(rowCount), ...[...reviewOf(rejected).counts].map(([id, count]) => labels.io.valuesLeftEmpty(columnLabel(id), count))].join(" "),
+    [labels, columnLabel],
+  );
 
   useEffect(() => {
     if (open) return;
@@ -184,7 +240,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     abortControllerRef.current?.abort();
     setIsValidating(false);
     setUnsupportedDrop(false);
-    setRejectedCount(0);
+    setDoneMessage(null);
     setMergeFailed(false);
     setMergeMessage(null);
     setBuildError(null);
@@ -215,7 +271,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       setCheckStep(null);
       setUnsupportedDrop(false);
       const targets: ImportTargetColumn[] = allColumns.map((c) => ({ id: c.id, headerText: c.headerText, header: c.header }));
-      setRejectedCount(0);
+      setDoneMessage(null);
       setMergeFailed(false);
       setMergeMessage(null);
       setBuildError(null);
@@ -252,8 +308,6 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     [onFile],
   );
 
-  /** Rejected-cell count from the last confirmed build; non-zero keeps the dialog open so the warning is visible. */
-  const [rejectedCount, setRejectedCount] = useState(0);
   /** True when `onImport` rejected; the dialog stays open and the import can be retried. */
   const [mergeFailed, setMergeFailed] = useState(false);
   /** Message of the last `onImport` rejection, when it had one. */
@@ -287,15 +341,53 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     },
     [commitWithFlags, storeApi, labels],
   );
+  // the grid reads its columns prop in an effect, so a check waits for the commit after the app's update
+  const [commitTick, setCommitTick] = useState(0);
+  const commitWaitersRef = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    const waiters = commitWaitersRef.current.splice(0);
+    // a microtask: the provider's column sync runs after this child effect, in the same flush
+    if (waiters.length > 0) queueMicrotask(() => waiters.forEach((resolve) => resolve()));
+  }, [commitTick]);
+  const afterCommit = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        commitWaitersRef.current.push(resolve);
+        setCommitTick((tick) => tick + 1);
+      }),
+    [],
+  );
+  /** Asks the app for the columns the grid lacks, and throws, naming them, when one is still missing after the app's update renders. */
+  const addNewColumns = useCallback(
+    async (columns: readonly ImportNewColumn[], signal: AbortSignal): Promise<void> => {
+      const presentIds = () => new Set(storeApi.getState().columns.map((column) => column.id));
+      const before = presentIds();
+      const toAdd = columns.filter((column) => !before.has(column.id));
+      if (toAdd.length === 0) return;
+      if (onAddColumns) await onAddColumns(toAdd, { signal });
+      await afterCommit();
+      const present = presentIds();
+      const missing = toAdd.filter((column) => !present.has(column.id));
+      if (missing.length > 0 && !signal.aborted) throw new AppendBlockedError(labels.io.columnsNotAdded(missing.map((column) => column.header)));
+    },
+    [onAddColumns, storeApi, afterCommit, labels],
+  );
+
   const finish = useCallback(
-    (rows: TData[], rejected: readonly ImportRejectedCell[], flagged: readonly ImportRejectedCell[], source: ImportSource) => {
+    (built: Pick<CheckStep<TData>, "rows" | "rejected" | "flagged" | "source" | "newColumns">) => {
       setMergeFailed(false);
       setMergeMessage(null);
       setIsValidating(true);
       const token = ++confirmTokenRef.current;
       const signal = abortControllerRef.current?.signal ?? new AbortController().signal;
-      void Promise.resolve()
-        .then(() => (onImport ? onImport(rows, { signal, rejected, flagged, ...source }) : appendRows(rows, flagged)))
+      const { rejected } = built;
+      const { rows, flagged, source } = built;
+      void addNewColumns(built.newColumns, signal)
+        .then(() => {
+          if (confirmTokenRef.current !== token) return;
+          if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+          return onImport ? onImport(rows, { signal, rejected, flagged, ...source }) : appendRows(rows, flagged);
+        })
         .then(() => {
           if (confirmTokenRef.current === token) actions.clearSelection();
         })
@@ -305,7 +397,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
             setIsValidating(false);
             setCheckStep(null);
             if (rejected.length > 0) {
-              setRejectedCount(rejected.length);
+              setDoneMessage(doneMessageOf(built.rows.length, rejected));
               return;
             }
             onOpenChange(false);
@@ -313,6 +405,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           (error: unknown) => {
             if (confirmTokenRef.current !== token) return;
             setIsValidating(false);
+            if (error instanceof Error && error.message === IMPORT_CANCELLED_MESSAGE) return;
             setMergeFailed(true);
             setMergeMessage(error instanceof Error && error.message !== "" ? error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : null);
             if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
@@ -324,7 +417,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           },
         );
     },
-    [onImport, onImportError, onError, appendRows, actions, onOpenChange, storeApi, labels],
+    [onImport, onImportError, onError, addNewColumns, appendRows, actions, onOpenChange, storeApi, labels, doneMessageOf],
   );
 
   const onConfirm = useCallback(() => {
@@ -333,12 +426,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
     setBuildError(null);
-    // the store erases TData; the clipboard hook reads this grid's rows
-    const clipboardParse = state.processCellFromClipboard as ((text: string, ctx: { row: TData; column: unknown; fromText: (text: string) => unknown; signal: AbortSignal }) => unknown) | undefined;
-    const cellParser: ProcessCellFromText<TData> | undefined =
-      processCellFromText ?? (clipboardParse ? (text, ctx) => clipboardParse(text, { row: ctx.row, column: ctx.column, fromText: ctx.fromText, signal: ctx.signal }) : undefined);
-    // The store erases TData to unknown, so state.cellTypes is widened back to the TData of this dialog.
-    const source: ImportSource = { fileName: preview.fileName, sheetName: preview.sheetName, mapping: preview.mapping };
+    const source: ImportSource = { fileName: preview.fileName, sheetName: preview.sheetName, mapping: withNewColumnIds(preview.mapping, newColumns) };
     const token = ++confirmTokenRef.current;
     const fail = (reason: unknown) => {
       if (confirmTokenRef.current !== token) return;
@@ -356,7 +444,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       createRow,
       signal: abortController.signal,
       processImportRows,
-      processCellFromText: cellParser,
+      processCellFromText: cellParserOf<TData>(state, processCellFromText),
       checkImport,
       existingRows: onImport ? undefined : state.data,
       // the store erases TData; validateRow reads this grid's rows
@@ -372,10 +460,11 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       if (result === null) return;
       const { check } = result;
       if (check?.status === "failed") return setBuildError("checkFailed");
-      if (check && check.refusals.length > 0) return setCheckStep({ rows: result.rows, rejected: result.rejected, flagged: result.flagged, source, refusals: check.refusals, more: check.more, summary: check.summary });
-      finish(result.rows, result.rejected, result.flagged, source);
+      const ready = { rows: result.rows, rejected: result.rejected, flagged: result.flagged, source, newColumns };
+      if (check && check.refusals.length > 0) return setCheckStep({ ...ready, refusals: check.refusals, more: check.more, summary: check.summary });
+      finish(ready);
     }, fail);
-  }, [preview, build, allColumns, storeApi, createRow, finish, processImportRows, processCellFromText, onImport, checkImport]);
+  }, [preview, build, allColumns, storeApi, createRow, finish, processImportRows, processCellFromText, onImport, checkImport, newColumns]);
 
   const backFromCheck = useCallback(() => {
     returnFocusRef.current = true;
@@ -391,7 +480,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   const acceptedTypesLabel = labels.io.dropzoneDescription(acceptedTypeNames(accept), labels.io.maxFileSize(maxFileBytes));
 
   const importAnyway = () => {
-    if (checkStep) finish(checkStep.rows, checkStep.rejected, checkStep.flagged, checkStep.source);
+    if (checkStep) finish(checkStep);
   };
 
   return (
@@ -404,12 +493,12 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
 
         <div className="flex min-w-0 flex-col gap-3">
           <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} labels={labels} />
-          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} rejectedCount={rejectedCount} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} labels={labels} />
+          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} doneMessage={doneMessage} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} labels={labels} />
           {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} labels={labels} />}
           {preview && !checkStep && (
             <>
               <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} labels={labels} />
-              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} labels={labels} />
+              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} setNewColumn={setNewColumn} review={review} reviewLines={reviewLines} reviewPending={reviewPending} onSkipUndecided={mappingMode === "explicit" ? skipUndecided : undefined} labels={labels} />
             </>
           )}
         </div>
@@ -421,9 +510,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           onCancel={onCancel}
           onConfirm={onConfirm}
           confirmButtonRef={confirmButtonRef}
-          confirmDisabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || rejectedCount > 0}
+          confirmDisabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || undecidedCount > 0}
           isValidating={isValidating}
-          rejectedCount={rejectedCount}
+          done={doneMessage !== null}
+          confirmHint={undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null}
           labels={labels}
         />
         <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>

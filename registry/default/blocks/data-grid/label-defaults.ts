@@ -402,6 +402,20 @@ function ioLabels(fmt: Format, locale: string): DataGridLabels["io"] {
     checkMessageHeading: "Message",
     importAnyway: "Import anyway",
     back: "Back",
+    addAsNewColumn: "Add as new column",
+    skippedColumnBadge: "Skipped",
+    newColumnBadge: "New column",
+    invalidValuesBadge: (count) => `${fmt(count)} invalid`,
+    notAnOption: (column) => `Not an option of ${column}`,
+    invalidValuesSummary: (column, count, reasons) =>
+      `${column}: ${fmt(count)} ${count === 1 ? "value is" : "values are"} not valid and will be left empty${reasons.length > 0 ? ` (${reasons.map((reason) => reason.replace(/\.$/, "")).join("; ")})` : ""}.`,
+    importedRows: (count) => `Imported ${fmt(count)} ${count === 1 ? "row" : "rows"}.`,
+    valuesLeftEmpty: (column, count) => `${column}: ${fmt(count)} ${count === 1 ? "value was" : "values were"} left empty.`,
+    columnsNotAdded: (columns) => `The grid did not add the column${columns.length === 1 ? "" : "s"} ${columns.join(", ")}, so nothing was imported.`,
+    chooseMapping: "Choose…",
+    notMappedBadge: "Not mapped",
+    columnsNotMapped: (count) => `${fmt(count)} ${count === 1 ? "column is" : "columns are"} not mapped yet.`,
+    skipUnmapped: "Skip unmapped",
   };
 }
 

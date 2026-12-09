@@ -52,6 +52,7 @@ The user can change every default in the open dialog.
 
 - With `defaultDelimiter` set, the dialog reads CSV files with that delimiter and does not detect one.
 - `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or its promise rejects, the dialog drops every answer of `mapColumn` and uses the built-in match with `defaultSkipColumns`.
+- If two `mapColumn` answers name one grid column, the later column maps to "skip".
 
 ## ImportLimits [#importlimits]
 
@@ -92,6 +93,8 @@ A damaged file, or a workbook that the size check cannot follow, gets a read-err
 If you control the open state yourself, use the dialog.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/import-dialog.tsx" name="DataGridImportDialogProps" />
+
+<AutoTypeTable path="./registry/default/blocks/data-grid-io/import-new-columns.ts" name="ImportNewColumn" />
 
 ## Functions [#functions]
 
@@ -136,12 +139,15 @@ The result lists cleared cells:
 The function always returns a promise. An abort of `signal` rejects it with `"import-cancelled"`, which the add-on exports as `IMPORT_CANCELLED_MESSAGE`. When the abort lands depends on the build:
 
 - A build over 5,000 data rows, or one with `processCellFromText`, checks `signal` between chunks.
-- A smaller build checks `signal` once, after an async `createRow` settles.
-- A small build with synchronous hooks ignores `signal`, except in its `validateRow` checks.
+- A smaller build checks `signal` after an async `createRow`, after async `validate` calls, and in `validateRow`.
 
 If two entries of `mapping` name one grid column, the first wins, and development mode warns once for that column.
 
-`mapping` is a list of `ImportColumnMapping` entries: `{ importColumnIndex, gridColumnId }`, with `null` as `gridColumnId` for a skipped column. `rejected` lists `ImportRejectedCell` entries for cleared cells. `flagged` lists the cells of `validationMode: "warn"` columns that keep their value.
+`mapping` lists `ImportColumnMapping` entries. A skipped column has `null` as `gridColumnId`:
+
+<AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="ImportColumnMapping" />
+
+`rejected` lists `ImportRejectedCell` entries for cleared cells. `flagged` lists the cells of `validationMode: "warn"` columns that keep their value.
 
 `validateRow` runs once per built row and gets the row id from `getRowId` (default: the index as text). A verdict entry for a mapped column clears that cell and adds it to `rejected`. An entry for an unmapped column adds a `flagged` cell with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict, and the first of each kind goes to `reportError`. The import dialog passes the grid's `validateRow` when `onImport` is set. The default append runs it when the rows commit.
 

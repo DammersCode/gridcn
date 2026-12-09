@@ -73,6 +73,7 @@ export type ValidateBatchItem = {
 export function runValidateBatch(
   items: readonly ValidateBatchItem[],
   concurrency: number = VALIDATE_CONCURRENCY,
+  signal?: AbortSignal,
 ): ValidateResult[] | Promise<ValidateResult[]> {
   const results = new Array<ValidateResult>(items.length);
 
@@ -80,7 +81,7 @@ export function runValidateBatch(
     const item = at(items, i);
     const pending = runValidateOne(item);
     if (pending instanceof Promise) {
-      return finishAsync(items, results, i, pending, Math.max(1, concurrency));
+      return finishAsync(items, results, i, pending, Math.max(1, concurrency), signal);
     }
     results[i] = pending;
   }
@@ -118,10 +119,12 @@ async function finishAsync(
   firstIndex: number,
   firstPending: Promise<StandardSchemaV1Result<unknown>>,
   concurrency: number,
+  signal: AbortSignal | undefined,
 ): Promise<ValidateResult[]> {
   let next = firstIndex + 1;
   const slot = async (): Promise<void> => {
-    while (next < items.length) {
+    // an aborted batch starts no more validators; the caller drops its results
+    while (next < items.length && !signal?.aborted) {
       const index = next++;
       const item = at(items, index);
       const pending = runValidateOne(item);

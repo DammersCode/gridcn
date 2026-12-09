@@ -139,7 +139,7 @@ describe("import hook points in the dialog", () => {
     await openAndUpload(csv("Name,Age\nAnn,3\nBob,x"));
     await expect.element(page.getByText("Showing 2 of 2 rows")).toBeInTheDocument();
     await confirm();
-    await expect.element(page.getByText("1 cell failed validation and was left empty.")).toBeInTheDocument();
+    await expect.element(page.getByText("Imported 2 rows. Age: 1 value was left empty.")).toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Close", exact: true }).first()).toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   });

@@ -19,6 +19,7 @@ import {
 import { applyImportOptions, resolveImportMapping, type ImportTargetColumn, type ImportDefaults } from "./match-import-column";
 import { runImportCheck, type CheckImport, type ImportCheck } from "./import-check";
 import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOptions, type BuildImportedRowsResult, type ImportColumnMapping } from "./build-imported-rows";
+import { importNewColumns, withNewColumnIds, type ImportNewColumn } from "./import-new-columns";
 import { DEFAULT_LABELS, type AnyCellType, type DataGridIOLabels, type DeepPartialLabels, type GateContext, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { emitAddonError, isThenable, reportCallbackError, useOptionalDataGridColumnSource, useOptionalDataGridGateTracker, useOptionalDataGridLabels, useOptionalDataGridStoreApi, withLocalLabels, withPayloadSignal, type GateTracker } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -94,6 +95,12 @@ export type UseDataGridImportPreviewResult = {
    */
   setSheetName: (sheetName: string) => Promise<void>;
   setMapping: (importColumnIndex: number, gridColumnId: string | null) => void;
+  /** Imports a file column as a new grid column. `newColumns` lists it, and `build()` writes its values under the new id. */
+  setNewColumn: (importColumnIndex: number) => void;
+  /** The file columns set to a new column. Each id is free among the grid's column ids and row fields. Add the columns before the rows land. */
+  newColumns: ImportNewColumn[];
+  /** Sets every undecided column to skip, and keeps the others. */
+  skipUndecided: () => void;
   reset: () => void;
   /** Data rows only (header row excluded when `hasHeaderRow`), capped to `IMPORT_PREVIEW_ROW_COUNT` for the preview table. */
   previewRows: string[][];
@@ -135,7 +142,12 @@ export type UseDataGridImportPreviewOptions = {
   onError?: ((event: GridErrorEvent) => void) | undefined;
   /** Overrides the strings the hook reads, `columnFallback` and `checkFailed`, over the grid `labels.io`. A key set to `undefined` keeps its default. */
   labels?: DeepPartialLabels<DataGridIOLabels> | undefined;
+  /** `"explicit"` maps nothing on load: every column starts `undecided`, and `defaults.defaultSkipColumns` and `defaults.mapColumn` do not run. Default `"auto"`. */
+  mappingMode?: ImportMappingMode | undefined;
 };
+
+/** How the import maps file columns on load: `"auto"` matches them by header, `"explicit"` leaves each choice to the user. */
+export type ImportMappingMode = "auto" | "explicit";
 
 const MAX_SHEET_NAMES = 256;
 const MAX_SHEET_NAME_CHARS = 255;
@@ -257,6 +269,22 @@ function mapImportHeaders(
   return mapped;
 }
 
+/** The target ids, the grid's column ids and accessor keys, and the fields of its first loaded row: a new column id reuses none. */
+function takenColumnIds(targets: readonly ImportTargetColumn[], state: { columns: readonly { id: string; accessorKey?: unknown }[]; data: readonly unknown[] } | undefined): Set<string> {
+  // "id": an empty grid shows no row fields, and createRow usually sets the row id there
+  const taken = new Set(["id", ...targets.map((target) => target.id)]);
+  for (const column of state?.columns ?? []) {
+    taken.add(column.id);
+    if (typeof column.accessorKey === "string") taken.add(column.accessorKey);
+  }
+  const row = state?.data.find((candidate) => candidate !== undefined);
+  if (typeof row === "object" && row !== null) for (const key of Object.keys(row)) taken.add(key);
+  return taken;
+}
+
+const toMapping = (matched: readonly (string | null)[], explicit: boolean): ImportColumnMapping[] =>
+  matched.map((gridColumnId, importColumnIndex) => (explicit ? { importColumnIndex, gridColumnId: null, undecided: true } : { importColumnIndex, gridColumnId }));
+
 type ParseExtra = { sheetName?: string | undefined; csvDelimiter?: CsvDelimiter | undefined };
 type ParseContext = { custom: ParseFile | undefined; effectiveLimits: ResolvedImportLimits; limitOptions: ImportLimits; csvEncoding: ImportCsvEncoding | undefined; headerRowIndex: number; valueMode: ImportValueMode };
 
@@ -291,11 +319,12 @@ type BuildContext = {
   gridLabels: ReturnType<typeof useOptionalDataGridLabels>;
   storeApi: ReturnType<typeof useOptionalDataGridStoreApi>;
   checkFailedLabel: string;
+  newColumns: readonly ImportNewColumn[];
   warnedNoPreviewRef: { current: boolean };
   onErrorRef: { current: ((event: GridErrorEvent) => void) | undefined };
 };
 
-async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef, onErrorRef }: BuildContext): Promise<ImportBuildResult<TData> | null> {
+async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns, warnedNoPreviewRef, onErrorRef }: BuildContext): Promise<ImportBuildResult<TData> | null> {
   if (!preview) {
     if (process.env.NODE_ENV !== "production" && !warnedNoPreviewRef.current) {
       warnedNoPreviewRef.current = true;
@@ -307,7 +336,12 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
   if (!(columns && cellTypes) && !gridColumns && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] build() found no grid; pass `columns` and `cellTypes` or call it under a DataGridProvider");
   const signal = rest.signal ?? new AbortController().signal;
   // the store erases TData; the grid's columns read this hook's rows
-  const buildColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
+  const baseColumns = columns ?? ((gridColumns ?? []) as BuildImportedRowsOptions<TData>["columns"]);
+  const known = new Set(baseColumns.map((column) => column.id));
+  // a new column reads its own field, which TData does not declare
+  const added = newColumns.filter((column) => !known.has(column.id)).map(({ id, header, type }) => ({ id, header, accessorKey: id, type }) as unknown as BuildImportedRowsOptions<TData>["columns"][number]);
+  const buildColumns = added.length > 0 ? [...baseColumns, ...added] : baseColumns;
+  const mapping = withNewColumnIds(preview.mapping, newColumns);
   const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
     const built = await buildImportedRows<TData>({
       unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
@@ -317,10 +351,10 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
       cellTypes: (cellTypes ?? gridCellTypes ?? {}) as BuildImportedRowsOptions<TData>["cellTypes"],
       signal: rest.signal,
       dataRows,
-      mapping: preview.mapping,
+      mapping,
     });
     if (!checkImport) return built;
-    const ctx = { signal, mapping: preview.mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
+    const ctx = { signal, mapping, fileName: preview.fileName, sheetName: preview.sheetName, rejected: built.rejected };
     const check = await runImportCheck(checkImport, built.rows, ctx, new Set(buildColumns.map((column) => column.id)), (error) =>
       emitAddonError(onErrorRef.current, storeApi, { code: "import-failed", message: checkFailedLabel, error }, () => {
         if (process.env.NODE_ENV !== "production") console.warn("[data-grid-io] checkImport failed", error);
@@ -331,7 +365,7 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
   };
   if (!processImportRows) return finish(importRows);
   const gate = { signal };
-  const hooked = processImportRows(withPayloadSignal({ rows: importRows, headers: preview.importHeaders, mapping: preview.mapping }, gate), gate);
+  const hooked = processImportRows(withPayloadSignal({ rows: importRows, headers: preview.importHeaders, mapping }, gate), gate);
   const accept = (result: string[][] | false): ImportBuildResult<TData> | null | Promise<ImportBuildResult<TData>> => {
     if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
     if (result === false) return null;
@@ -360,12 +394,15 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const columnFallback = options.columnFallback ?? labelsIo.columnFallback;
   const checkFailedLabel = labelsIo.checkFailed;
   const { defaults = {}, limits = {}, parseFile, csvEncoding } = options;
+  const explicit = options.mappingMode === "explicit";
   const [preview, setPreview] = useState<ImportFileState | null>(null);
   const [error, setError] = useState<ImportErrorKey | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   // kept for delimiter-override re-parses, which need the original file + target columns again.
   const currentFileRef = useRef<File | null>(null);
   const gridColumnsRef = useRef<readonly ImportTargetColumn[]>([]);
+  // read at file load, so a column the import adds keeps its id on a second confirm
+  const takenIdsRef = useRef<ReadonlySet<string>>(new Set());
   // aborts an in-flight file read when a newer load starts or the dialog resets.
   const parseControllerRef = useRef<AbortController | null>(null);
   // generation guard for every async parse (file load, sheet switch, delimiter override): a newer parse or reset wins over a slower older one.
@@ -441,17 +478,18 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       }
       currentFileRef.current = file;
       gridColumnsRef.current = gridColumns;
+      takenIdsRef.current = takenColumnIds(gridColumns, storeApi?.getState());
       const hasHeaderRow = initialHasHeaderRow;
       hasHeaderRowRef.current = hasHeaderRow;
       const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRow, columnFallback);
-      const matched = await mapImportHeaders(importHeaders, gridColumns, { defaultSkipColumns, mapColumn }, mapGate(controller.signal));
+      const matched = explicit ? importHeaders.map(() => null) : await mapImportHeaders(importHeaders, gridColumns, { defaultSkipColumns, mapColumn }, mapGate(controller.signal));
       if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
       setPreview({
         fileName: file.name,
         rows: parsed.rows,
         hasHeaderRow,
         importHeaders,
-        mapping: matched.map((gridColumnId, importColumnIndex) => ({ importColumnIndex, gridColumnId })),
+        mapping: toMapping(matched, explicit),
         delimiter: parsed.delimiter,
         sheetNames: parsed.sheetNames,
         sheetName: parsed.sheetName,
@@ -466,13 +504,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       if (parseControllerRef.current === controller) setIsParsing(false);
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
-  }, [columnFallback, initialHasHeaderRow, defaultSkipColumns, mapColumn, mapGate, parse, startParse]);
+  }, [columnFallback, initialHasHeaderRow, defaultSkipColumns, mapColumn, mapGate, parse, startParse, storeApi, explicit]);
 
   const mapForReparse = useCallback(
     (importHeaders: readonly string[], signal: AbortSignal): (string | null)[] | Promise<(string | null)[]> => {
-      return mapImportHeaders(importHeaders, gridColumnsRef.current, { defaultSkipColumns, mapColumn }, mapGate(signal));
+      return explicit ? importHeaders.map(() => null) : mapImportHeaders(importHeaders, gridColumnsRef.current, { defaultSkipColumns, mapColumn }, mapGate(signal));
     },
-    [defaultSkipColumns, mapColumn, mapGate],
+    [defaultSkipColumns, mapColumn, mapGate, explicit],
   );
 
   const setHasHeaderRow = useCallback(
@@ -509,7 +547,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
             rows: parsed.rows,
             importHeaders,
             delimiter,
-            mapping: matched.map((gridColumnId, importColumnIndex) => ({ importColumnIndex, gridColumnId })),
+            mapping: toMapping(matched, explicit),
           };
         });
       } catch (err) {
@@ -520,7 +558,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
         if (generation === parseGenerationRef.current) setIsParsing(false);
       }
     },
-    [columnFallback, mapForReparse, parse, startParse],
+    [columnFallback, mapForReparse, parse, startParse, explicit],
   );
 
   const setSheetName = useCallback(
@@ -552,7 +590,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
             rows: parsed.rows,
             importHeaders,
             sheetName: parsed.sheetName,
-            mapping: matched.map((gridColumnId, importColumnIndex) => ({ importColumnIndex, gridColumnId })),
+            mapping: toMapping(matched, explicit),
           };
         });
       } catch (err) {
@@ -563,32 +601,41 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
         if (generation === parseGenerationRef.current) setIsParsing(false);
       }
     },
-    [columnFallback, mapForReparse, parse, startParse],
+    [columnFallback, mapForReparse, parse, startParse, explicit],
   );
 
   const setMapping = useCallback((importColumnIndex: number, gridColumnId: string | null) => {
     setPreview((prev) => {
       if (!prev) return prev;
       const mapping = prev.mapping.map((m) =>
-        m.importColumnIndex === importColumnIndex ? { ...m, gridColumnId } : gridColumnId !== null && m.gridColumnId === gridColumnId ? { ...m, gridColumnId: null } : m,
+        m.importColumnIndex === importColumnIndex ? { importColumnIndex, gridColumnId } : gridColumnId !== null && m.gridColumnId === gridColumnId ? { ...m, gridColumnId: null } : m,
       );
       return { ...prev, mapping };
     });
   }, []);
 
-  const importRows = useMemo(() => {
-    if (!preview) return [];
-    return preview.hasHeaderRow ? preview.rows.slice(1) : preview.rows;
-  }, [preview]);
+  const setNewColumn = useCallback((importColumnIndex: number) => {
+    setPreview((prev) => prev && { ...prev, mapping: prev.mapping.map((m) => (m.importColumnIndex === importColumnIndex ? { importColumnIndex, gridColumnId: null, newColumn: true } : m)) });
+  }, []);
+
+  const skipUndecided = useCallback(() => {
+    setPreview((prev) => prev && { ...prev, mapping: prev.mapping.map((m) => (m.undecided ? { importColumnIndex: m.importColumnIndex, gridColumnId: null } : m)) });
+  }, []);
+
+  // keyed on the rows, not the preview: a mapping change keeps this identity
+  const parsedRows = preview?.rows;
+  const skipsHeaderRow = preview?.hasHeaderRow;
+  const importRows = useMemo(() => (!parsedRows ? [] : skipsHeaderRow ? parsedRows.slice(1) : parsedRows), [parsedRows, skipsHeaderRow]);
 
   const previewRows = useMemo(() => importRows.slice(0, IMPORT_PREVIEW_ROW_COUNT), [importRows]);
+  const newColumns = useMemo(() => (preview ? importNewColumns(preview.mapping, preview.importHeaders, importRows, takenIdsRef.current) : []), [preview, importRows]);
 
   const warnedNoPreviewRef = useRef(false);
   const build = useCallback(
     <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> =>
-      buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, warnedNoPreviewRef, onErrorRef }),
-    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel],
+      buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns, warnedNoPreviewRef, onErrorRef }),
+    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns],
   );
 
-  return { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, reset, previewRows, importRows, build };
+  return { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, setNewColumn, newColumns, skipUndecided, reset, previewRows, importRows, build };
 }

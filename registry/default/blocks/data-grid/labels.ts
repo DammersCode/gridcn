@@ -423,7 +423,7 @@ export type DataGridIOLabels = {
   errorPartTooLarge: string;
   /** Shown when a file exceeds the import row, column, or cell limit. */
   errorTooManyCells: string;
-  /** Shown under the mapping grid when the import build rejected cells; `count` is the rejected-cell count. */
+  /** @deprecated Not shown: the import dialog shows `importedRows` and `valuesLeftEmpty`, which name the columns. A translation warns once in development. */
   importRejectedCells: (count: number) => string;
   /** Tooltip of the dimmed import button and message in the dialog when the grid holds a window of a server result and has no `onImport`. */
   importNeedsOnImport: string;
@@ -461,6 +461,32 @@ export type DataGridIOLabels = {
   importAnyway: string;
   /** Button of the check step that returns to the mapping step. */
   back: string;
+  /** Mapping-menu option that imports a file column as a new grid column; shown when the import has `onAddColumns`. */
+  addAsNewColumn: string;
+  /** Badge on a mapping column that the import skips. */
+  skippedColumnBadge: string;
+  /** Badge on a mapping column that the import adds as a new grid column. */
+  newColumnBadge: string;
+  /** Badge on a mapping column whose `count` values fail its check and import empty. */
+  invalidValuesBadge: (count: number) => string;
+  /** Reason on a preview cell and a column badge when the text names no choice of a choice column, such as a select. */
+  notAnOption: (column: string) => string;
+  /** Status line under the mapping preview, one per grid column with values that import empty; `reasons` are up to three distinct failure reasons. */
+  invalidValuesSummary: (column: string, count: number, reasons: readonly string[]) => string;
+  /** First sentence of the import dialog's result once the rows are written and some cells were cleared. */
+  importedRows: (count: number) => string;
+  /** Sentence per grid column after `importedRows`: how many of its values the import cleared. */
+  valuesLeftEmpty: (column: string, count: number) => string;
+  /** Import error when `onAddColumns` settled and the grid still lacks some of the new columns; `columns` are their headers. */
+  columnsNotAdded: (columns: readonly string[]) => string;
+  /** Placeholder of an undecided mapping menu, with `mappingMode: "explicit"`. */
+  chooseMapping: string;
+  /** Badge on an undecided mapping column, with `mappingMode: "explicit"`. */
+  notMappedBadge: string;
+  /** Why Import is disabled, with `mappingMode: "explicit"`: `count` columns are still undecided. */
+  columnsNotMapped: (count: number) => string;
+  /** Button that sets every undecided mapping column to skip, with `mappingMode: "explicit"`. */
+  skipUnmapped: string;
 };
 
 /** Pagination add-on strings (`data-grid-pagination`): footer prev/next, page numbers, page-size select, range label. */

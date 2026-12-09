@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-import-new-columns-demo",
+  "title": "Data Grid Import New Columns Demo",
+  "author": "gridcn",
+  "description": "Import that keeps file columns the grid lacks: \"Add as new column\" in the mapping menu calls onAddColumns, which adds them to the columns state.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-history",
+    "@gridcn/data-grid-io",
+    "@gridcn/data-grid-toolbar",
+    "label",
+    "switch"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-import-new-columns-demo.tsx",
+      "content": "\"use client\";\r\n\r\nimport { useCallback, useId, useState, type ReactNode } from \"react\";\r\nimport {\r\n  DataGridProvider,\r\n  DataGridRoot,\r\n  DataGridHeader,\r\n  DataGridBody,\r\n  type ColumnDef,\r\n} from \"@/registry/default/components/data-grid/data-grid\";\r\nimport { useDataGridState } from \"@/registry/default/components/data-grid-history/data-grid-history\";\r\nimport { DataGridToolbar } from \"@/registry/default/components/data-grid-toolbar/data-grid-toolbar\";\r\nimport { DataGridImportButton, type ImportNewColumn } from \"@/registry/default/components/data-grid-io/data-grid-io\";\r\nimport { Label } from \"@/components/ui/label\";\r\nimport { Switch } from \"@/components/ui/switch\";\r\n\r\ntype Contact = { id: string; name: string; email: string } & Record<string, unknown>;\r\n\r\nconst initialColumns: ColumnDef<Contact>[] = [\r\n  { id: \"name\", header: \"Name\", accessorKey: \"name\", type: \"text\", width: 140 },\r\n  { id: \"email\", header: \"Email\", accessorKey: \"email\", type: \"text\", width: 200 },\r\n];\r\n\r\nconst seedRows: Contact[] = [\r\n  { id: \"c1\", name: \"Ada Lovelace\", email: \"ada@example.com\" },\r\n  { id: \"c2\", name: \"Alan Turing\", email: \"alan@example.com\" },\r\n];\r\n\r\nfunction createImportedRow(): Contact {\r\n  return { id: crypto.randomUUID(), name: \"\", email: \"\" };\r\n}\r\n\r\n/** Import that keeps file columns the grid lacks: \"Add as new column\" in the mapping menu calls onAddColumns, which adds them to the columns state. */\r\nexport default function DataGridImportNewColumnsDemo(): ReactNode {\r\n  const grid = useDataGridState(seedRows, { getRowId: (row) => row.id });\r\n  const [columns, setColumns] = useState(initialColumns);\r\n  const [explicit, setExplicit] = useState(false);\r\n  const switchId = useId();\r\n  const addColumns = useCallback((added: ImportNewColumn[]) => {\r\n    setColumns((current) => [\r\n      ...current,\r\n      ...added.map(({ id, header, type }) => ({ id, header, accessorKey: id, type, width: 140 })),\r\n    ]);\r\n  }, []);\r\n\r\n  return (\r\n    <div className=\"flex w-full flex-col gap-3\">\r\n      <p className=\"text-sm text-muted-foreground\">\r\n        Import a csv or xlsx file with more columns than the grid. In the mapping menu of a column,\r\n        pick &quot;Add as new column&quot; to keep it as a grid column.\r\n      </p>\r\n      <div className=\"flex items-center gap-2\">\r\n        <Switch id={switchId} checked={explicit} onCheckedChange={setExplicit} />\r\n        <Label htmlFor={switchId}>Map every column by hand</Label>\r\n      </div>\r\n      <div className=\"flex h-[320px] flex-col overflow-hidden rounded-md border border-border\">\r\n        <DataGridProvider {...grid} columns={columns}>\r\n          <DataGridToolbar>\r\n            <DataGridImportButton createRow={createImportedRow} onAddColumns={addColumns} mappingMode={explicit ? \"explicit\" : \"auto\"} />\r\n          </DataGridToolbar>\r\n          <DataGridRoot aria-label=\"Contacts\" className=\"min-h-0 flex-1 rounded-none border-none\">\r\n            <DataGridHeader />\r\n            <DataGridBody />\r\n          </DataGridRoot>\r\n        </DataGridProvider>\r\n      </div>\r\n    </div>\r\n  );\r\n}\r\n",
+      "type": "registry:example",
+      "target": "components/data-grid-import-new-columns-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

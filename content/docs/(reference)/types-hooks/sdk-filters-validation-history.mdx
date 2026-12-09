@@ -51,7 +51,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `formatIssues` | Turns schema issues into one message. The first issue wins, and a path prefixes it. |
 | `runValidateSync` | Runs a rule at once. A schema that answers with a promise is refused. |
 | `runValidatePending` | Runs a rule for one cell and returns the result, or a promise of it. |
-| `runValidateBatch` | Runs the rules of many cells and returns one result for each, in order. It stays synchronous when every rule does. |
+| `runValidateBatch` | Runs the rules of many cells and returns one result for each, in order. It stays synchronous when every rule does. An aborted optional `signal` starts no more async rules. |
 | `resolveBulkWrites` | Validates candidate writes and splits them into accepted writes and rejected ones. |
 | `resolveColumnValidate` | Returns the rule of a column: the rule of its cell type first, then the rule of the column. |
 | `validateContextsFor` | Builds one rule context for each column of a write. |

@@ -15,7 +15,10 @@ These props shape the import. Pass them to `DataGridImportButton` or `DataGridIm
 5. `processCellFromText` parses each cell.
 6. `validate` checks each value.
 7. `checkImport` checks the built rows.
-8. `onImport` receives the rows.
+8. `onAddColumns` adds the columns marked "Add as new column".
+9. `onImport` receives the rows.
+
+Without `processImportRows`, steps 5 and 6 also run on file load and on each mapping change. That run counts the failing values. It skips `createRow`, `validateRow`, and `checkImport`.
 
 <ComponentPreview name="data-grid-io-hooks-demo" />
 
@@ -35,7 +38,8 @@ Install `data-grid-io`. See [Import](/docs/import-export/import). `parseFile` an
 | `importDefaults.defaultHeaderRow` | after the parse | A number is the 0-based index of the header row. The dialog drops the rows above it. |
 | `importDefaults.mapColumn` | for each file header | Receives `(header, index, { signal })`. The `signal` aborts when a newer parse replaces the run or the dialog unmounts. The dialog ignores an aborted result. Inside a grid, `gateTimeoutMs.mapColumn` also aborts it, and the built-in match applies. |
 | `processImportRows` | on confirm, before the dialog applies the mapping | Returns the rows to import, or `false` to cancel. It gets `rows` (header excluded), `headers`, and `mapping`, then `{ signal }`. A row it builds with `map` reads only plain numbers in a currency or percent `number` column. Rows that `filter` keeps read as file text. |
-| `processCellFromText` | for each mapped cell | Returns the cell value instead of the column's `fromText`. The context holds `fromText`, the column's own parser. |
+| `processCellFromText` | for each mapped cell, on file load, on each mapping change, and on confirm | Returns the cell value instead of the column's `fromText`. The context holds `fromText`, the column's own parser. |
+| `onAddColumns` | after `checkImport`, before `onImport` | Adds the grid columns for the file columns marked "Add as new column". See [Add file columns as new columns](/docs/import-export/import-new-columns). |
 | `checkImport` | after the build, before `onImport` | Checks the rows on your server. An answer with `rejected` entries opens a check step. See [checkImport](/docs/add-options/import-export/import-options#checkimport). |
 | `onImport` | after the build | Gets `rows` and `{ signal, rejected, flagged, fileName, sheetName, mapping }`. |
 | `onError` | when `onImport` rejects, the default append throws, or `checkImport` fails | Gets an `import-failed` event in place of the grid's `onError`. `event.error` holds the rejection. The dialog stays open. |
@@ -85,6 +89,8 @@ The dialog builds the rows and clears each cell that fails validation. `onImport
 `processImportRows` and `parseFile` must return arrays of strings. A result that has another shape, or more rows, columns, or cells than `importLimits` allows, stops the import and the dialog shows an error.
 
 `processCellFromText` defaults to the grid's `processCellFromClipboard`, then to the column's `fromText`. A grid that sets `processCellFromClipboard` therefore uses it for imports too. A promise result makes the build asynchronous. The prop runs for every cell of 2,000 rows at a time, so limit the concurrency inside it. Its value still goes through the column's `validate`. The dialog clears a cell that fails. `rejected` lists it with the validator's message, cut at 200 characters.
+
+Without `processImportRows`, the dialog also runs `processCellFromText` on file load and on each mapping change. In that run, `row` starts as an empty object, not as a `createRow` result.
 
 When `onImport` rejects, the dialog shows `The import failed: <message>` if the error has a message. Without one, it shows the generic line. Both texts come from `labels.io`.
 

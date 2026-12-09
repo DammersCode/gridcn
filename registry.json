@@ -2400,6 +2400,7 @@
         "select",
         "table",
         "dropdown-menu",
+        "badge",
         "button",
         "checkbox",
         "label"
@@ -2474,6 +2475,16 @@
           "path": "registry/default/blocks/data-grid-io/match-import-column.ts",
           "type": "registry:component",
           "target": "components/data-grid-io/match-import-column.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-io/import-new-columns.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-io/import-new-columns.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid-io/import-review.ts",
+          "type": "registry:component",
+          "target": "components/data-grid-io/import-review.ts"
         },
         {
           "path": "registry/default/blocks/data-grid-io/build-imported-rows.ts",
@@ -3520,6 +3531,31 @@
           "path": "registry/default/examples/data-grid-io-hooks-demo.tsx",
           "type": "registry:example",
           "target": "components/data-grid-io-hooks-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
+      "name": "data-grid-import-new-columns-demo",
+      "type": "registry:example",
+      "title": "Data Grid Import New Columns Demo",
+      "description": "Import that keeps file columns the grid lacks: \"Add as new column\" in the mapping menu calls onAddColumns, which adds them to the columns state.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "DammersCode/gridcn/data-grid",
+        "DammersCode/gridcn/data-grid-history",
+        "DammersCode/gridcn/data-grid-io",
+        "DammersCode/gridcn/data-grid-toolbar",
+        "label",
+        "switch"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-import-new-columns-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-import-new-columns-demo.tsx"
         }
       ],
       "categories": [

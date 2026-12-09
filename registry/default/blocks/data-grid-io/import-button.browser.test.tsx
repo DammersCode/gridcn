@@ -212,7 +212,7 @@ describe("DataGridImportButton (browser)", () => {
 
     await expect.element(page.getByRole("combobox", { name: "Delimiter" })).toHaveTextContent("Tab");
     await expect.element(page.getByRole("combobox", { name: 'Map "Name" to grid column' })).toHaveTextContent("Name");
-    await expect.element(page.getByRole("combobox", { name: 'Map "Extra" to grid column' })).toHaveTextContent("— Skip —");
+    await expect.element(page.getByRole("combobox", { name: 'Map "Extra" to grid column Skipped' })).toHaveTextContent("— Skip —");
   });
 
   it("the header row toggle is the shared Checkbox with a label", async () => {

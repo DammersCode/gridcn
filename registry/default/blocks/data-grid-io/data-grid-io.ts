@@ -16,6 +16,7 @@ export {
   type ImportTargetColumn,
   type ImportErrorKey,
   type UseDataGridImportPreviewOptions,
+  type ImportMappingMode,
   type BuildImportOptions,
   type ParseFile,
   type ProcessImportRows,
@@ -23,6 +24,7 @@ export {
   type ImportBuildResult,
 } from "./use-data-grid-import";
 export { DataGridImportDialog, type DataGridImportDialogProps, type ImportContext } from "./import-dialog";
+export type { ImportNewColumn, ImportNewColumnType } from "./import-new-columns";
 export type { CheckImport, ImportCheck, ImportCheckAnswer, ImportCheckContext, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 
 export { DataGridExportButton, type DataGridExportButtonProps, type ExportErrorEvent, type ExportFormat } from "./export-button";

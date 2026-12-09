@@ -9,7 +9,14 @@ import { yieldToEventLoop } from "./export-source";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** One import-column -> grid-column mapping entry; `null` skips the import column. */
-export type ImportColumnMapping = { importColumnIndex: number; gridColumnId: string | null };
+export type ImportColumnMapping = {
+  importColumnIndex: number;
+  gridColumnId: string | null;
+  /** `true` when the file column becomes a new grid column. The preview holds `null` as its `gridColumnId`; the build sets the new column id. */
+  newColumn?: boolean | undefined;
+  /** `true` while the user has made no choice, with `mappingMode: "explicit"`. The build skips the column. */
+  undecided?: boolean | undefined;
+};
 
 /** Above this row count, `buildImportedRows` yields between chunks so the dialog stays responsive and Cancel can land. */
 export const IMPORT_CHUNK_THRESHOLD_ROWS = 5_000;
@@ -68,7 +75,7 @@ export type BuildImportedRowsOptions<TData> = {
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>;
   /** Parses one cell instead of `cellType.fromText`; can return a promise, which makes the build asynchronous. Its value is validated like any other. */
   processCellFromText?: ProcessCellFromText<TData> | undefined;
-  /** Checked between chunks on the chunked path (above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows, or with `processCellFromText`) and after an async `createRow`; an aborted signal throws `"import-cancelled"`. A small synchronous build ignores it. */
+  /** Checked between chunks on the chunked path (above {@link IMPORT_CHUNK_THRESHOLD_ROWS} rows, or with `processCellFromText`) and after an async `createRow`; an aborted signal throws `"import-cancelled"`. A small build checks it after async validators and starts no more of them once it aborts. */
   signal?: AbortSignal | undefined;
   /** The rows the import joins. `unique()` compares each imported value with them and with the other imported rows. The default append passes the grid's `data`. Default `[]`. */
   existingRows?: readonly unknown[] | undefined;
@@ -238,10 +245,10 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
   if (!allBuilt(created)) {
     return Promise.all(created).then((rows) => {
       if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-      return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, rows, existingRows);
+      return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, rows, existingRows, signal);
     });
   }
-  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created, existingRows);
+  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created, existingRows, signal);
 }
 
 function finishSmallImport<TData>(
@@ -251,13 +258,18 @@ function finishSmallImport<TData>(
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   rows: TData[],
   existingRows: readonly unknown[],
+  signal: AbortSignal | undefined,
 ): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
   const { items, cells } = buildCellsForRange(dataRows, 0, dataRows.length, activeMappings, columnsById, cellTypes, rows);
   attachValidateContexts(items, cells, existingRows);
-  const results = runValidateBatch(items);
-  if (results instanceof Promise) return results.then((resolved) => ({ rows: writeCells(rows, cells, items, resolved, rejected, flagged), rejected, flagged }));
+  const results = runValidateBatch(items, undefined, signal);
+  if (results instanceof Promise)
+    return results.then((resolved) => {
+      if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
+      return { rows: writeCells(rows, cells, items, resolved, rejected, flagged), rejected, flagged };
+    });
   return { rows: writeCells(rows, cells, items, results, rejected, flagged), rejected, flagged };
 }
 
@@ -396,7 +408,7 @@ async function buildImportedRowsChunked<TData>(
     else {
       if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
       attachValidateContexts(chunk.items, chunk.cells, existingRows);
-      writeCells(rows, chunk.cells, chunk.items, await runValidateBatch(chunk.items), rejected, flagged);
+      writeCells(rows, chunk.cells, chunk.items, await runValidateBatch(chunk.items, undefined, signal), rejected, flagged);
     }
     await yieldToEventLoop();
   }
@@ -410,7 +422,7 @@ async function buildImportedRowsChunked<TData>(
     let lastYield = performance.now();
     for (const { items, cells } of held) {
       if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-      writeCells(rows, cells, items, await runValidateBatch(items), rejected, flagged);
+      writeCells(rows, cells, items, await runValidateBatch(items, undefined, signal), rejected, flagged);
       if (performance.now() - lastYield > VALIDATE_YIELD_AFTER_MS) {
         await yieldToEventLoop();
         lastYield = performance.now();
