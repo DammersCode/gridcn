@@ -226,6 +226,7 @@ function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomIn
   const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
   return (
     <>
+      <ScrollFadeLayers startX={startX} endX={endX} topInset={topInset} bottomInset={bottomInset} />
       <div
         data-grid-pin-shadow="start"
         data-pinned={pinned.start ? "" : undefined}
@@ -256,6 +257,25 @@ function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomIn
         className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-bottom])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
         style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.bottom)), zIndex: GRID_LAYER.pinShadow }}
       />
+    </>
+  );
+}
+
+const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
+// An overlay, not a mask on the scroller: a mask would fade the sticky header and pinned cells.
+// Keyboard focus hides it, because the active cell scrolls flush to the edge.
+const SCROLL_FADE =
+  "pointer-events-none absolute opacity-0 transition-opacity from-[var(--grid-scroll-fade-color,var(--color-background))] to-transparent forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):is(:focus-visible,:has(:focus-visible)))_&]:invisible";
+
+/** Fades the body edges that have more content beyond them, inside the header and the pinned bands. */
+function ScrollFadeLayers({ startX, endX, topInset, bottomInset }: { startX: string; endX: string; topInset: number; bottomInset: number }): ReactNode {
+  const layer = { zIndex: GRID_LAYER.pinShadow };
+  return (
+    <>
+      <div data-grid-scroll-fade="start" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="end" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="top" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
+      <div data-grid-scroll-fade="bottom" aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
     </>
   );
 }

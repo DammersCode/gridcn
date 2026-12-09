@@ -5,7 +5,7 @@ import type { RowGeometry } from "./row-geometry";
 import { tuckUnderBand } from "./use-pin-shadow-edges";
 import { getElementStore } from "./use-scroll-snapshot";
 
-const INLINE_STRIPS = ':scope > [data-grid-pin-shadow="start"], :scope > [data-grid-pin-shadow="end"]';
+const INLINE_STRIPS = ':scope > :is([data-grid-pin-shadow="start"], [data-grid-pin-shadow="end"], [data-grid-scroll-fade="start"], [data-grid-scroll-fade="end"])';
 
 /**
  * The `mask-image` of an inline pin-edge strip that cuts out every open detail row in view, or `""` when none is in view.

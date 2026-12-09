@@ -92,6 +92,8 @@ On a touch screen, the grid adapts:
 
 A soft shadow marks each side where more content lies beyond the visible area. The end shadow shows while more columns follow, and the bottom shadow shows while more rows follow. After the user scrolls, the start and top shadows show too. A pinned column zone or row band moves the shadow to its boundary.
 
+Under each shadow, the rows and columns fade into the grid background. The fade stays inside the header and the pinned zones, so they stay sharp. While the keyboard focus is in the grid, the fade hides, so the active cell at the edge stays sharp.
+
 Set these CSS variables on the grid or on any ancestor:
 
 | Variable | Effect | Default |
@@ -99,6 +101,8 @@ Set these CSS variables on the grid or on any ancestor:
 | `--grid-scroll-shadow` | color of the edge shadows | `--grid-pin-shadow` |
 | `--grid-pin-shadow` | color of the shadows at pinned zones | `oklch(0 0 0 / 10%)`. The CLI install sets 10% for light mode and 40% for dark mode |
 | `--grid-shadow-size` | width of the side shadows and height of the top and bottom shadows | `8px` |
+| `--grid-scroll-fade-size` | width of the side fades and height of the top and bottom fades. `0px` turns the fade off | `min(12%, 2.5rem)` |
+| `--grid-scroll-fade-color` | color that the rows and columns fade into | `--color-background` |
 
 `--grid-scroll-shadow: transparent` hides the edge shadows and keeps the shadows at pinned zones:
 
