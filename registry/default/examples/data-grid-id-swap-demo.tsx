@@ -85,15 +85,17 @@ export default function DataGridIdSwapDemo(): ReactNode {
         onSave={onSave}
       >
         <div className="[&_[data-save-status=saving]]:opacity-60">
-          <DataGridRoot className="h-[260px]">
+          <DataGridRoot aria-label="Contacts" className="h-[260px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
         </div>
       </DataGridProvider>
-      <ul role="log" aria-label="Data changes" className="m-0 flex min-h-16 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No change yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
-      </ul>
+      <div role="log" aria-label="Data changes" className="min-h-16 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {log.length === 0 ? <li>No change yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

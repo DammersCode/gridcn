@@ -110,7 +110,7 @@ export default function DataGridColumnDragDemo(): ReactNode {
       <DataGridProvider defaultData={rows} columns={columns} enableColumnReorder>
         <ReorderControls />
         <div className="h-[340px] overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

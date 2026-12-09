@@ -127,7 +127,7 @@ export default function DataGridCellTypesDemo(): ReactNode {
         a progress bar.
       </p>
       <div className="h-[360px] overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="People"
           defaultData={rows}
           columns={cellTypesDemoColumns}
           getRowId={(row) => row.id}

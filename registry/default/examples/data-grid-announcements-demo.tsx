@@ -42,7 +42,7 @@ export default function DataGridAnnouncementsDemo(): ReactNode {
       </p>
       <DataGridProvider defaultData={rows} columns={columns} rowMarkers="checkbox" announceResults>
         <LastAnnouncement />
-        <DataGridRoot className="h-[360px]" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+        <DataGridRoot aria-label="People" className="h-[360px]" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

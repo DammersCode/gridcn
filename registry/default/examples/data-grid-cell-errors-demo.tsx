@@ -117,7 +117,7 @@ export default function DataGridCellErrorsDemo(): ReactNode {
           cell is marked with a red ring — hover it to read the message.
         </p>
         <div className="h-[300px] overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Orders" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

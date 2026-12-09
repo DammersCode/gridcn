@@ -49,7 +49,7 @@ function InfiniteScroll(): ReactNode {
             if (hasNextPage && !isFetchingNextPage && end >= rows.length - 20) void fetchNextPage();
           }}
         >
-          <DataGridRoot className="h-full">
+          <DataGridRoot aria-label="People" className="h-full">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -82,7 +82,7 @@ function Pages(): ReactNode {
       <div className="text-sm text-muted-foreground">{query.isFetching ? "Fetching…" : "Pages already loaded come from the query cache."}</div>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
         <DataGridProvider data={query.data?.pages[page - 1]?.rows ?? NO_ROWS} columns={columns} getRowId={getRowId} readOnly>
-          <DataGridRoot className="min-h-0 flex-1">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

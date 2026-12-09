@@ -14,5 +14,5 @@ const columns = defineColumns<DemoRow>()([
 export default function DataGridScrollScalingOffDemo(): ReactNode {
   const rows = useMemo(() => generateDemoRows(50), []);
   // 50 rows of 36 px need 1,800 px, far below 15,000,000 px. The prop saves 0 B of download.
-  return <DataGrid className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} enableScrollScaling={false} />;
+  return <DataGrid aria-label="People" className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} enableScrollScaling={false} />;
 }

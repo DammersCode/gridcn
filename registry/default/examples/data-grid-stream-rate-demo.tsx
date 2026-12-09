@@ -234,7 +234,7 @@ export default function DataGridStreamRateDemo(): ReactNode {
           onStats={setStats}
         />
         <ReSortBar />
-        <DataGridRoot className="h-[320px]">
+        <DataGridRoot aria-label="Quotes" className="h-[320px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

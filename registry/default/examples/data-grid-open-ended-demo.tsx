@@ -40,7 +40,7 @@ function Grid({ server }: { server: Pick<UseDataGridServerRowsResult<Row>, "prov
   return (
     <div className="h-[360px] overflow-hidden rounded-md border border-border">
       <DataGridProvider {...server.providerProps} columns={columns} readOnly>
-        <DataGridRoot className="h-full" {...server.rootProps}>
+        <DataGridRoot aria-label="People" className="h-full" {...server.rootProps}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

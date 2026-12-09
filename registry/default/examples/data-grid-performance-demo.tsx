@@ -114,7 +114,7 @@ export default function DataGridPerformanceDemo(): ReactNode {
       <div className="relative h-[420px] overflow-hidden rounded-md border border-border">
         <FpsMeter />
         <DataGridProvider defaultData={rows} columns={columns} rowMarkers="number">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

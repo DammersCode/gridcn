@@ -70,14 +70,16 @@ export default function DataGridGateTimeoutDemo(): ReactNode {
         onGateAborted={({ gate, reason }) => addLog(`onGateAborted: ${gate}, "${reason}"`)}
       >
         <PendingLabel />
-        <DataGridRoot className="h-[200px]">
+        <DataGridRoot aria-label="Tickets" className="h-[200px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
       </DataGridProvider>
-      <ul role="log" aria-label="Aborted gates" className="m-0 flex min-h-12 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No aborted gate yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
-      </ul>
+      <div role="log" aria-label="Aborted gates" className="min-h-12 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {log.length === 0 ? <li>No aborted gate yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

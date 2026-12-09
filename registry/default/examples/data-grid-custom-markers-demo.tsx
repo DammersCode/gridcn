@@ -92,7 +92,7 @@ export default function DataGridCustomMarkersDemo(): ReactNode {
       </p>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} rowMarkers="checkbox">
-          <DataGridRoot className="h-full rounded-none border-none" renderMarker={renderMarker} renderMarkerHeader={renderMarkerHeader}>
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none" renderMarker={renderMarker} renderMarkerHeader={renderMarkerHeader}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

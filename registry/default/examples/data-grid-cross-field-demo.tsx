@@ -33,7 +33,7 @@ export default function DataGridCrossFieldDemo(): ReactNode {
         again and the flag clears.
       </p>
       <div className="h-[280px] overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="Tasks"
           defaultData={seedRows}
           columns={columns}
           validateRow={(row) => (row.end < row.start ? { end: "End must be at or after Start" } : null)}

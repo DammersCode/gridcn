@@ -41,7 +41,7 @@ export default function DataGridSelectCheckboxDemo(): ReactNode {
   return (
     <div className="h-[220px] w-full overflow-hidden rounded-md border border-border">
       <DataGridProvider data={data} onDataChange={setData} columns={selectCheckboxDemoColumns} getRowId={(row) => row.id}>
-        <DataGridRoot className="h-full rounded-none border-none">
+        <DataGridRoot aria-label="Tasks" className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

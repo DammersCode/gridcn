@@ -136,7 +136,7 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
             <DataGridColumnsMenu />
             <PushControls remote={remote} live={live} />
           </DataGridToolbar>
-          <DataGridRoot className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -174,7 +174,7 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
             <DataGridColumnsMenu />
             <PushControls remote={remote} live={live} />
           </DataGridToolbar>
-          <DataGridRoot className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

@@ -49,7 +49,7 @@ export default function DataGridContextMenuSlotsDemo(): ReactNode {
             }
             getHeaderMenuItems={(_ctx, defaults) => defaults.filter((s) => s.id === "sort-asc")}
           >
-            <DataGridRoot
+            <DataGridRoot aria-label="People"
               className="h-full rounded-none border-none"
               renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
             >

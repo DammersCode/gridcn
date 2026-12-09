@@ -112,7 +112,7 @@ function HostileGrid({ demo, last, hostile }: { demo: Demo; last: LoggedQuery[];
           fetchFilterValues={({ columnId, query, filters }) => demo.query.filterValues({ columnId, query, filters })}
           readOnly
         >
-          <DataGridRoot className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-[inherit] border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

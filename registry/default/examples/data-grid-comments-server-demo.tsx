@@ -104,7 +104,7 @@ export default function DataGridCommentsServerDemo() {
       <div className="flex h-[400px] flex-col overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} plugins={[comments.plugin]}>
           <DataGridContextMenu className="flex min-h-0 flex-1 flex-col" getCellMenuItems={comments.getCommentMenuItems}>
-            <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+            <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
               <DataGridHeader />
               <DataGridBody />
             </DataGridRoot>

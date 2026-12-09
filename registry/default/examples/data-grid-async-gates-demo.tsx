@@ -77,7 +77,7 @@ export default function DataGridAsyncGatesDemo(): ReactNode {
           </span>
         </div>
         <div className="h-[260px] overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Stock items" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

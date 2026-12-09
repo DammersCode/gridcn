@@ -33,7 +33,7 @@ export default function DataGridDateTimeDemo(): ReactNode {
   const [data, setData] = useState<readonly Session[]>(INITIAL);
   return (
     <div className="h-[240px] w-full overflow-hidden rounded-md border border-border">
-      <DataGrid data={data} onDataChange={setData} columns={dateTimeDemoColumns} cellTypes={CELL_TYPES} getRowId={(row) => row.id} className="h-full rounded-none border-none" />
+      <DataGrid aria-label="Sessions" data={data} onDataChange={setData} columns={dateTimeDemoColumns} cellTypes={CELL_TYPES} getRowId={(row) => row.id} className="h-full rounded-none border-none" />
     </div>
   );
 }

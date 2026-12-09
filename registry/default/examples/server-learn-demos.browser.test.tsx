@@ -280,7 +280,7 @@ describe("data-grid-learn-server-rows-demo", () => {
 describe("data-grid-learn-failures-demo", () => {
   it("onError reports a refused save and a failed page load", async () => {
     await render(<LearnFailuresDemo />);
-    const log = () => [...document.querySelectorAll('ul[role="status"] li')].map((li) => li.textContent);
+    const log = () => [...document.querySelectorAll('[role="status"] > ul > li')].map((li) => li.textContent);
     await expect.poll(() => cellAt(0, "total")?.textContent).toBe("40");
     expect(log()).toEqual(["onError has not run yet."]);
     await userEvent.click(page.getByRole("switch", { name: "Refuse saves" }));

@@ -51,7 +51,7 @@ export default function DataGridLookupDemo(): ReactNode {
   return (
     <div className="w-full h-[200px] overflow-hidden rounded-md border border-border">
       <DataGridProvider data={data} onDataChange={setData} columns={columns} cellTypes={CELL_TYPES}>
-        <DataGridRoot className="h-full rounded-none border-none">
+        <DataGridRoot aria-label="Orders" className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

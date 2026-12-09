@@ -40,7 +40,7 @@ export default function DataGridLargeDataDemo(): ReactNode {
 
   return (
     <div className="w-full h-[420px] overflow-hidden rounded-md border border-border">
-      <DataGrid
+      <DataGrid aria-label="People"
         defaultData={rows}
         columns={columns}
         className="h-full rounded-none border-none"

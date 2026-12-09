@@ -65,7 +65,7 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <h3 className="text-sm font-semibold text-foreground">Event inspector</h3>
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-2">
+      <div role="region" aria-label="Event inspector" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
         {entries.length === 0 ? (
           <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
         ) : (
@@ -261,6 +261,7 @@ export default function DataGridEventsDemo(): ReactNode {
             </DataGridToolbar>
             <DataGridContextMenu className="flex min-h-0 flex-1 flex-col">
               <DataGridRoot<DemoRow>
+                aria-label="People"
                 className="h-full rounded-none border-none"
                 renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
               >

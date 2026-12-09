@@ -105,7 +105,7 @@ export default function DataGridStreamingDemo(): ReactNode {
       >
         <TickerFeed running={running} autoSort={autoSort} />
         <ReSortBar autoSort={autoSort} />
-        <DataGridRoot className="h-[320px]">
+        <DataGridRoot aria-label="Stock prices" className="h-[320px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

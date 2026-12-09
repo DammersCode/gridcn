@@ -42,7 +42,7 @@ export default function DataGridNumberFormatDemo(): ReactNode {
   return (
     <div className="h-[220px] w-full overflow-hidden rounded-md border border-border">
       <DataGridProvider data={data} onDataChange={setData} columns={numberFormatDemoColumns} getRowId={(row) => row.id}>
-        <DataGridRoot className="h-full rounded-none border-none">
+        <DataGridRoot aria-label="Products" className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

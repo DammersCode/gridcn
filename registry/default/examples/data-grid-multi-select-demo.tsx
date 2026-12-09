@@ -55,7 +55,7 @@ export default function DataGridMultiSelectDemo(): ReactNode {
   return (
     <div className="h-[220px] w-full overflow-hidden rounded-md border border-border">
       <DataGridProvider data={data} onDataChange={setData} columns={columns} getRowId={(row) => row.id} cellTypes={CELL_TYPES}>
-        <DataGridRoot className="h-full rounded-none border-none">
+        <DataGridRoot aria-label="Tickets" className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

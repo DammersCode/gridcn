@@ -1,6 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
 import DataGridEventsDemo from "./data-grid-events-demo";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
@@ -26,6 +27,9 @@ describe("data-grid-events-demo", () => {
     await userEvent.click(cell);
 
     await expect.element(page.getByText("onSelectionChange")).toBeInTheDocument();
+    // the filled inspector scrolls, so the keyboard must reach it
+    const { violations } = await axe.run(document.body, { runOnly: ["scrollable-region-focusable"] });
+    expect(violations.map((v) => v.id)).toEqual([]);
     const payload = latestPayloadFor("onSelectionChange") as {
       anchor: { rowId: string; columnId: string } | null;
       range: { start: { rowId: string; columnId: string }; end: { rowId: string; columnId: string } } | null;

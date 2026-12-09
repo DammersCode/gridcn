@@ -33,7 +33,7 @@ export default function DataGridCheckedRowsDemo(): ReactNode {
         rowMarkers="checkbox"
         checkedRowsLifetime="across-filters"
       >
-        <DataGridRoot
+        <DataGridRoot aria-label="People"
           className="h-[360px]"
           renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}
         >

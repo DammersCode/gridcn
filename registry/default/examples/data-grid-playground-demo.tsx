@@ -323,7 +323,7 @@ function VirtualizedGrid({ controls }: { controls: PlaygroundControls }): ReactN
       <StreamingFeed enabled={controls.streaming} reorder={controls.streamingReorder} rowIds={rowIds} />
       <PlaygroundToolbar openKeybindings={keybindings.open} importDisabled={false} />
       <DataGridContextMenu className="flex min-h-0 flex-1 flex-col">
-        <DataGridRoot
+        <DataGridRoot aria-label="People"
           className="h-full rounded-none border-none"
           renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
           renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}
@@ -370,7 +370,7 @@ function PaginatedGrid({ controls }: { controls: PlaygroundControls }): ReactNod
         <StreamingFeed enabled={controls.streaming} reorder={controls.streamingReorder} rowIds={rowIds} />
         <PlaygroundToolbar openKeybindings={keybindings.open} importDisabled={false} />
         <DataGridContextMenu className="flex min-h-0 flex-1 flex-col">
-          <DataGridRoot
+          <DataGridRoot aria-label="People"
             className="min-h-0 flex-1 rounded-none border-none"
             renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
             renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}
@@ -478,7 +478,7 @@ function LazyGrid({ controls }: { controls: PlaygroundControls }): ReactNode {
       </div>
       <PlaygroundToolbar openKeybindings={keybindings.open} importDisabled />
       <DataGridContextMenu className="flex min-h-0 flex-1 flex-col">
-        <DataGridRoot
+        <DataGridRoot aria-label="People"
           className="h-full rounded-none border-none"
           renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
           renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}

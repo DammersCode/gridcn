@@ -70,7 +70,7 @@ export default function DataGridPinnedRowsDemo(): ReactNode {
           <DataGridToolbar>
             <DataGridFilterMenu />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
