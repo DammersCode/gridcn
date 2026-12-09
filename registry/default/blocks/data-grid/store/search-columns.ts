@@ -23,7 +23,7 @@ export function buildDictionary(rowCount: number, read: (row: number) => unknown
   for (let row = 0; row < rowCount; row++) {
     const value = read(row);
     if (!isPrimitiveKey(value)) return null;
-    // a Map key cannot tell -0 from 0, and a cell type may format them apart
+    // a Map key cannot tell -0 from 0, but a cell type can format them apart
     const key = value === 0 && 1 / value < 0 ? NEGATIVE_ZERO : value;
     let code = codeOf.get(key);
     if (code === undefined) {

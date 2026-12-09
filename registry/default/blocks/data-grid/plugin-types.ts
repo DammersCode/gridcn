@@ -47,7 +47,7 @@ export type DataGridApi<TData> = {
  * The store state as plugins and the `api.store` handle see it: an allowlist of the state and the configuration
  * that add-ons read, with no `on*` callback of the props. A field that the store gains later stays out until it
  * is listed here. State reads return the store's live objects (`data`, `selection`, `columns`);
- * the arrays are `readonly`, and no field may be changed (a copy per read would cost O(n) on the hot path).
+ * the arrays are `readonly`. Never change a field: the grid hands out no copy, which would cost O(n) per read on the hot path.
  */
 export type DataGridReadState = Pick<
   ReadableStoreState,

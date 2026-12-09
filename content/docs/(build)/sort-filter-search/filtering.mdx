@@ -60,7 +60,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
 After the click, a row stays if its country is NL and its name contains A or B. A `join: "and"` group needs every child to match, and `"or"` needs one. Any other value acts as `"and"`, and an empty group matches every row. `not: true` keeps the rows the children fail, empty cells included.
 
-A group can contain one level of nested groups. `setFilterState` drops a group nested deeper, with its rows, and warns once in development.
+A group can contain one level of nested groups. `setFilterState` drops a group nested deeper, with its conditions, and warns once in development.
 
 ## Operators
 
