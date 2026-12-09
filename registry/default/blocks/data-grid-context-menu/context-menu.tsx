@@ -219,7 +219,7 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
           <ContextMenuTrigger className={className} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
             {children}
           </ContextMenuTrigger>
-          <ContextMenuContent data-grid-context-menu="">
+          <ContextMenuContent data-grid-context-menu="" className="max-w-(--available-width)">
             {target?.kind === "cell" && target.group && <GroupRowMenuContent target={target} />}
             {target?.kind === "cell" && !target.group && (
               <CellMenuContent

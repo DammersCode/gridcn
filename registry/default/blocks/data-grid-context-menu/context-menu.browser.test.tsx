@@ -349,6 +349,30 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     delete (navigator as unknown as { clipboard?: unknown }).clipboard;
   });
 
+  it("keeps a long label inside a 320px viewport and titles a label only while it is cut and has no tooltip", async () => {
+    await page.viewport(320, 600);
+    try {
+      const longLabel = "Recalculate every derived value in this row from the server copy";
+      await renderGrid({
+        getCellMenuItems: (_ctx, defaults) => [...defaults, { id: "long", label: longLabel, onClick: () => {} }, { id: "blocked", label: longLabel + " later", disabled: true, tooltip: "Not now", onClick: () => {} }],
+      });
+      await expect.element(page.getByRole("grid")).toBeInTheDocument();
+      rightClick(gridCell("Alice", "name"));
+      await vi.waitFor(() => expect(menuItem(longLabel)).toBeTruthy());
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const popup = document.querySelector<HTMLElement>("[data-grid-context-menu]")!.getBoundingClientRect();
+      expect(popup.left).toBeGreaterThanOrEqual(0);
+      expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
+      const label = (name: string) => menuItem(name)!.querySelector<HTMLElement>("[class*=truncate]")!;
+      for (const [name, title] of [[longLabel, longLabel], ["Copy", ""], [longLabel + " later", ""]] as const) {
+        await userEvent.hover(label(name));
+        expect(label(name).title, name).toBe(title);
+      }
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen", async () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await renderGrid();

@@ -143,7 +143,9 @@ describe("DataGridHeaderDropdown", () => {
       const popup = document.querySelector<HTMLElement>("[data-grid-header-dropdown]")!.getBoundingClientRect();
       expect(popup.left).toBeGreaterThanOrEqual(0);
       expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
-      expect(menuItem(longLabel)!.querySelector(`[title="${longLabel}"]`)).not.toBeNull();
+      const label = menuItem(longLabel)!.querySelector<HTMLElement>("[class*=truncate]")!;
+      await userEvent.hover(label);
+      expect(label.title).toBe(longLabel);
     } finally {
       await page.viewport(414, 896);
     }
