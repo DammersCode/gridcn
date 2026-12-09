@@ -56,8 +56,8 @@ function ContextMenuContent({
           className={cn("z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) flex flex-col overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
           {...props}
         >
-          {/* The mask sits on an inner scroller: on the popup it would hide the ring and shadow. */}
-          <div className="min-h-0 overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
+          {/* A masked popup would hide its ring and shadow; tabIndex -1 stops Chrome making the scroller a Tab stop, and a menu child needs a role. */}
+          <div role="group" tabIndex={-1} className="min-h-0 overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
         </ContextMenuPrimitive.Popup>
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPrimitive.Portal>

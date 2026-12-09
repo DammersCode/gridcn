@@ -4,7 +4,10 @@ import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridKeybindingsDialog } from "@/registry/default/blocks/data-grid-keybindings/keybindings-dialog";
+import type { ReactNode } from "react";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InstallCommand } from "@/components/install-command";
 import "@/app/global.css";
 
@@ -50,9 +53,12 @@ async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
     .toEqual([true, true]);
 }
 
-async function expectAxeClean() {
+async function expectAxeClean(skip: string[] = []) {
   // region is a page rule; the test renders bare components outside any landmark.
-  const { violations } = await axe.run(document.body, { rules: { region: { enabled: false } } });
+  // A popup mid open animation fails color-contrast; scroll-driven animations never finish, so only time-based ones are awaited.
+  await Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
+  const rules = Object.fromEntries(["region", ...skip].map((id) => [id, { enabled: false }]));
+  const { violations } = await axe.run(document.body, { rules });
   expect(violations.map((v) => v.id)).toEqual([]);
 }
 
@@ -83,6 +89,75 @@ describe("scroll-fade on scroll areas", () => {
     const item = page.getByRole("menuitem", { name: "Item 30" }).element().getBoundingClientRect();
     expect(scroller.getBoundingClientRect().bottom - item.bottom).toBeGreaterThanOrEqual(fade(scroller, "b") - 1);
     await expectAxeClean();
+  });
+
+  const longItems = Array.from({ length: 80 }, (_, i) => `Item ${i}`);
+  const longMenus: { name: string; ui: () => ReactNode; open: () => Promise<void>; role: "menu" | "listbox" }[] = [
+    {
+      name: "dropdown menu",
+      ui: () => (
+        <DropdownMenu>
+          <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {longItems.map((item) => (
+              <DropdownMenuItem key={item}>{item}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+      open: () => userEvent.click(page.getByRole("button", { name: "Open" })),
+      role: "menu",
+    },
+    {
+      name: "context menu",
+      ui: () => (
+        <ContextMenu>
+          <ContextMenuTrigger className="block h-20 w-40">Area</ContextMenuTrigger>
+          <ContextMenuContent>
+            {longItems.map((item) => (
+              <ContextMenuItem key={item}>{item}</ContextMenuItem>
+            ))}
+          </ContextMenuContent>
+        </ContextMenu>
+      ),
+      open: () => userEvent.click(page.getByText("Area"), { button: "right" }),
+      role: "menu",
+    },
+    {
+      name: "select",
+      ui: () => (
+        <Select>
+          <SelectTrigger aria-label="Pick">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {longItems.map((item) => (
+              <SelectItem key={item} value={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ),
+      open: () => userEvent.click(page.getByRole("combobox", { name: "Pick" })),
+      role: "listbox",
+    },
+  ];
+  it.each(longMenus)("a long $name opened with the mouse passes axe beside the menu tab order, and its items take the arrow keys", async ({ ui, open, role }) => {
+    await page.viewport(800, 400);
+    await render(ui());
+    await open();
+    await expect.element(page.getByRole(role)).toBeVisible();
+    // Base UI leaves every item out of the tab order after a mouse open, as in the shadcn menus without a fade.
+    await expectAxeClean(["scrollable-region-focusable"]);
+    const popup = page.getByRole(role).element();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => document.activeElement?.textContent ?? "").toMatch(/^Item \d+$/);
+    for (const key of ["{Shift>}{Tab}{/Shift}", "{Tab}"]) {
+      await userEvent.keyboard(key);
+      const focused = document.activeElement;
+      expect([key, popup.contains(focused) && !focused?.hasAttribute("role")]).toEqual([key, false]);
+    }
   });
 
   it("the keybindings dialog fades its list and keeps the dialog surface and title unmasked", async () => {
@@ -198,9 +273,13 @@ describe("scroll-fade on scroll areas", () => {
     grid.style.setProperty("--grid-scroll-shadow", red);
     grid.scrollLeft = 60;
     grid.scrollTop = 400;
-    const painting = (side: Side) => [...grid.querySelectorAll<HTMLElement>(`[data-grid-pin-shadow="${side}"]`)].filter(paints);
-    await expect.poll(() => SIDES.map((side) => painting(side).length)).toEqual([1, 1, 1, 1]);
-    expect(painting("end").map((el) => getComputedStyle(el).backgroundImage)).toEqual([expect.stringContaining(red)]);
+    // Counts every painting gradient beside the edge layers, whatever attribute it carries.
+    const gradients = () =>
+      [...(layerOf(grid, "end")?.parentElement?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && el.ariaHidden === "true" && paints(el) && getComputedStyle(el).backgroundImage.includes("gradient"));
+    await expect.poll(() => SIDES.map((side) => paints(layerOf(grid, side)))).toEqual([true, true, true, true]);
+    await Promise.all(grid.getAnimations({ subtree: true }).map((animation) => animation.finished));
+    expect(gradients()).toHaveLength(SIDES.length);
+    expect(layerStyle(grid, "end")?.backgroundImage).toContain(red);
   });
 
   it("the grid fade hides while the keyboard moves the active cell, so the cell and its ring stay crisp", async () => {
