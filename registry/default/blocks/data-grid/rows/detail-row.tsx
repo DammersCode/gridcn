@@ -172,10 +172,11 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
+      <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 border-b border-border bg-background outline-none">
         <div
           data-grid-detail-panel=""
-          className={cn("relative h-full border-b border-border bg-background", auto ? "overflow-x-auto overflow-y-hidden" : "overflow-auto", FOCUS_RING)}
+          // The border and background sit on the cell: the panel carries the scroll-fade mask.
+          className={cn("relative h-full", auto ? "overflow-x-auto overflow-y-hidden scroll-fade-x" : "overflow-auto scroll-fade-y", FOCUS_RING)}
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >

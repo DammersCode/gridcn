@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -12,7 +12,18 @@ type Row = { id: string; name: string };
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 140 }] as const);
 const rows = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Name ${i}` }));
 
-const fade = (el: Element, edge: "t" | "b" | "s" | "e") => getComputedStyle(el).getPropertyValue(`--scroll-fade-${edge}`).trim();
+/** The px size of one edge fade; a percentage resolves against a 400px box, so only zero versus non-zero is meaningful. */
+function fade(el: Element, edge: "t" | "b" | "s" | "e"): number {
+  const box = document.createElement("div");
+  box.style.cssText = "position:absolute;height:400px;width:0;visibility:hidden";
+  const probe = document.createElement("div");
+  probe.style.height = getComputedStyle(el).getPropertyValue(`--scroll-fade-${edge}`).trim();
+  box.append(probe);
+  document.body.append(box);
+  const size = probe.getBoundingClientRect().height;
+  box.remove();
+  return size;
+}
 
 /** The element inside `root` (or `root`) that scrolls on `axis`. */
 function scrollerIn(root: Element, axis: "x" | "y"): HTMLElement {
@@ -28,23 +39,24 @@ function scrollerIn(root: Element, axis: "x" | "y"): HTMLElement {
 /** Crisp at the start edge, faded at the end edge; swapped once scrolled to the end. */
 async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
   const [start, end] = axis === "y" ? (["t", "b"] as const) : (["s", "e"] as const);
-  expect(fade(scroller, start)).toBe("0px");
-  expect(fade(scroller, end)).not.toBe("0px");
+  expect(fade(scroller, start)).toBeLessThan(1);
+  expect(fade(scroller, end)).toBeGreaterThan(1);
   if (axis === "y") scroller.scrollTop = scroller.scrollHeight;
   else scroller.scrollLeft = scroller.scrollWidth;
-  await expect.poll(() => fade(scroller, end)).toBe("0px");
-  expect(fade(scroller, start)).not.toBe("0px");
+  await expect.poll(() => fade(scroller, end)).toBeLessThan(1);
+  expect(fade(scroller, start)).toBeGreaterThan(1);
 }
 
 async function expectAxeClean() {
-  const { violations } = await axe.run(document.body);
+  // region is a page rule; the test renders bare components outside any landmark.
+  const { violations } = await axe.run(document.body, { rules: { region: { enabled: false } } });
   expect(violations.map((v) => v.id)).toEqual([]);
 }
 
 describe("scroll-fade on scroll areas", () => {
   it("a dropdown menu with many items fades its scroller and keeps the popup's ring and background unmasked", async () => {
     await render(
-      <DropdownMenu defaultOpen>
+      <DropdownMenu>
         <DropdownMenuTrigger>Open</DropdownMenuTrigger>
         <DropdownMenuContent>
           {Array.from({ length: 80 }, (_, i) => (
@@ -53,10 +65,20 @@ describe("scroll-fade on scroll areas", () => {
         </DropdownMenuContent>
       </DropdownMenu>,
     );
+    page.getByRole("button", { name: "Open" }).element().focus();
+    await userEvent.keyboard("{ArrowDown}");
     await expect.element(page.getByRole("menu")).toBeInTheDocument();
     const popup = document.querySelector('[data-slot="dropdown-menu-content"]')!;
     expect(getComputedStyle(popup).maskImage).toBe("none");
-    await expectEdgeFade(scrollerIn(popup, "y"), "y");
+    const scroller = scrollerIn(popup, "y");
+    await expectEdgeFade(scroller, "y");
+    scroller.scrollTop = 0;
+    await expect.poll(() => fade(scroller, "t")).toBeLessThan(1);
+    for (let i = 0; i < 30; i++) await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("menuitem", { name: "Item 30" })).toHaveFocus();
+    // The highlighted item scrolls in clear of the bottom fade.
+    const item = page.getByRole("menuitem", { name: "Item 30" }).element().getBoundingClientRect();
+    expect(scroller.getBoundingClientRect().bottom - item.bottom).toBeGreaterThanOrEqual(fade(scroller, "b") - 1);
     await expectAxeClean();
   });
 
@@ -77,6 +99,10 @@ describe("scroll-fade on scroll areas", () => {
     const list = scrollerIn(dialog, "y");
     expect(list.contains(page.getByRole("heading", { name: "Keyboard shortcuts" }).element())).toBe(false);
     await expectEdgeFade(list, "y");
+    // The mask would hide a ring on the list, so its unmasked wrapper draws the focus ring.
+    for (let i = 0; i < 3 && document.activeElement !== list; i++) await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(list);
+    expect(getComputedStyle(list.parentElement!).boxShadow).not.toBe("none");
     await expectAxeClean();
   });
 
@@ -102,8 +128,8 @@ describe("scroll-fade on scroll areas", () => {
     );
     await expect.element(page.getByRole("menu")).toBeInTheDocument();
     const inner = document.querySelector('[data-slot="dropdown-menu-content"] > div')!;
-    expect(fade(inner, "t")).toBe("0px");
-    expect(fade(inner, "b")).toBe("0px");
+    expect(fade(inner, "t")).toBe(0);
+    expect(fade(inner, "b")).toBe(0);
   });
 
   it("the grid body fades under its edges through overlays and leaves the header unmasked", async () => {

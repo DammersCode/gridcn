@@ -53,102 +53,104 @@ export function ResultsTable(): ReactNode {
       <h2 id={`${RESULTS_ID}-title`} className="text-lg font-semibold">
         Results
       </h2>
-      <div className="overflow-x-auto rounded-md border">
-        <table className="w-full border-collapse text-xs tabular-nums">
-          <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
-            FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. FPS and the first line of each frame column come from the best pass. The worst line and a red jank count cover all passes. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.
-          </caption>
-          <thead>
-            <tr className="border-b bg-muted text-right text-muted-foreground [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
-              <th className="text-left">Step</th>
-              <th>Rows</th>
-              <th>FPS</th>
-              <th title="The slowest frame of the best pass, and the worst frame of all passes when it is slower">Slowest frame</th>
-              <th title="99 percent of the frames were at least this fast">P99 frame</th>
-              <th title="Frames over 50 ms">Janks</th>
-              <th title="The slowest update from the call or the input event to its paint">Update</th>
-              <th title="Grid store writes, scroll events, and mounts during the step">Grid work</th>
-              <th title="FPS change against the run before">vs last run</th>
-              <th>
-                <span className="sr-only">Rerun</span>
-              </th>
-            </tr>
-          </thead>
-          {KINDS.map((kind) => {
-            const rows = results.filter((entry) => entry.kind === kind.id);
-            if (rows.length === 0) return null;
-            return (
-              <tbody key={kind.id}>
-                <tr className="border-b bg-muted/50">
-                  <th colSpan={10} className="px-2 py-1 text-left font-medium">
-                    {kind.label}
-                  </th>
-                </tr>
-                {rows.map((entry) => {
-                  const metrics = entry.outcome.status === "done" ? entry.outcome.metrics : null;
-                  return (
-                    <tr key={entry.key} className="border-b text-right last:border-0 [&>td]:px-2 [&>td]:py-1">
-                      <td className="text-left">{entry.stepName}</td>
-                      <td>{entry.rows.toLocaleString("en-US")}</td>
-                      {metrics ? (
-                        <>
-                          <td className={cn("font-medium", TONE_CLASS[fpsTone(metrics.fps)])}>{metrics.fps.toFixed(0)}</td>
-                          <td>
-                            <WithWorst best={formatMs(metrics.maxFrameMs)} worst={formatMs(metrics.worstFrameMs)} />
-                          </td>
-                          <td>
-                            <WithWorst best={formatMs(metrics.p99FrameMs)} worst={formatMs(metrics.worstP99FrameMs)} />
-                          </td>
-                          <td className={hasStall(metrics) ? TONE_CLASS.bad : undefined} title={hasStall(metrics) ? "A pass of this step had a frame over 50 ms" : undefined}>
-                            <WithWorst best={String(metrics.janks)} worst={String(metrics.worstJanks)} />
-                          </td>
-                          <td className={metrics.maxUpdateMs === null ? undefined : TONE_CLASS[updateTone(metrics.maxUpdateMs)]}>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
-                          <td>{metrics.gridWork ?? "-"}</td>
-                          <td>
-                            <Change value={percentChange(metrics.fps, previous[entry.key]?.fps)} />
-                          </td>
-                        </>
-                      ) : (
-                        <td colSpan={7} className="text-left text-muted-foreground">
-                          {outcomeText(entry.outcome)}
-                        </td>
-                      )}
-                      <td>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Rerun ${entry.stepName} at ${entry.rows.toLocaleString("en-US")} rows`}
-                          title="Rerun this step"
-                          disabled={running || entry.outcome.status === "unsupported" || entry.outcome.status === "skipped"}
-                          onClick={() => rerun(entry)}
-                        >
-                          <RotateCcw />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            );
-          })}
-          {totals && (
-            <tfoot>
-              <tr className="border-t bg-muted/50 text-right font-medium [&>td]:px-2 [&>td]:py-1.5">
-                <td className="text-left">Total</td>
-                <td />
-                <td className={TONE_CLASS[fpsTone(totals.fps)]}>{totals.fps.toFixed(0)}</td>
-                <td>
-                  <WithWorst best={formatMs(totals.maxFrameMs)} worst={formatMs(totals.worstFrameMs)} />
-                </td>
-                <td />
-                <td className={totals.worstJanks > 0 ? TONE_CLASS.bad : undefined}>
-                  <WithWorst best={String(totals.janks)} worst={String(totals.worstJanks)} />
-                </td>
-                <td colSpan={4} />
+      <div className="rounded-md border">
+        <div className="overflow-x-auto scroll-fade-x">
+          <table className="w-full border-collapse text-xs tabular-nums">
+            <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
+              FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. FPS and the first line of each frame column come from the best pass. The worst line and a red jank count cover all passes. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.
+            </caption>
+            <thead>
+              <tr className="border-b bg-muted text-right text-muted-foreground [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
+                <th className="text-left">Step</th>
+                <th>Rows</th>
+                <th>FPS</th>
+                <th title="The slowest frame of the best pass, and the worst frame of all passes when it is slower">Slowest frame</th>
+                <th title="99 percent of the frames were at least this fast">P99 frame</th>
+                <th title="Frames over 50 ms">Janks</th>
+                <th title="The slowest update from the call or the input event to its paint">Update</th>
+                <th title="Grid store writes, scroll events, and mounts during the step">Grid work</th>
+                <th title="FPS change against the run before">vs last run</th>
+                <th>
+                  <span className="sr-only">Rerun</span>
+                </th>
               </tr>
-            </tfoot>
-          )}
-        </table>
+            </thead>
+            {KINDS.map((kind) => {
+              const rows = results.filter((entry) => entry.kind === kind.id);
+              if (rows.length === 0) return null;
+              return (
+                <tbody key={kind.id}>
+                  <tr className="border-b bg-muted/50">
+                    <th colSpan={10} className="px-2 py-1 text-left font-medium">
+                      {kind.label}
+                    </th>
+                  </tr>
+                  {rows.map((entry) => {
+                    const metrics = entry.outcome.status === "done" ? entry.outcome.metrics : null;
+                    return (
+                      <tr key={entry.key} className="border-b text-right last:border-0 [&>td]:px-2 [&>td]:py-1">
+                        <td className="text-left">{entry.stepName}</td>
+                        <td>{entry.rows.toLocaleString("en-US")}</td>
+                        {metrics ? (
+                          <>
+                            <td className={cn("font-medium", TONE_CLASS[fpsTone(metrics.fps)])}>{metrics.fps.toFixed(0)}</td>
+                            <td>
+                              <WithWorst best={formatMs(metrics.maxFrameMs)} worst={formatMs(metrics.worstFrameMs)} />
+                            </td>
+                            <td>
+                              <WithWorst best={formatMs(metrics.p99FrameMs)} worst={formatMs(metrics.worstP99FrameMs)} />
+                            </td>
+                            <td className={hasStall(metrics) ? TONE_CLASS.bad : undefined} title={hasStall(metrics) ? "A pass of this step had a frame over 50 ms" : undefined}>
+                              <WithWorst best={String(metrics.janks)} worst={String(metrics.worstJanks)} />
+                            </td>
+                            <td className={metrics.maxUpdateMs === null ? undefined : TONE_CLASS[updateTone(metrics.maxUpdateMs)]}>{metrics.maxUpdateMs === null ? "-" : formatMs(metrics.maxUpdateMs)}</td>
+                            <td>{metrics.gridWork ?? "-"}</td>
+                            <td>
+                              <Change value={percentChange(metrics.fps, previous[entry.key]?.fps)} />
+                            </td>
+                          </>
+                        ) : (
+                          <td colSpan={7} className="text-left text-muted-foreground">
+                            {outcomeText(entry.outcome)}
+                          </td>
+                        )}
+                        <td>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Rerun ${entry.stepName} at ${entry.rows.toLocaleString("en-US")} rows`}
+                            title="Rerun this step"
+                            disabled={running || entry.outcome.status === "unsupported" || entry.outcome.status === "skipped"}
+                            onClick={() => rerun(entry)}
+                          >
+                            <RotateCcw />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              );
+            })}
+            {totals && (
+              <tfoot>
+                <tr className="border-t bg-muted/50 text-right font-medium [&>td]:px-2 [&>td]:py-1.5">
+                  <td className="text-left">Total</td>
+                  <td />
+                  <td className={TONE_CLASS[fpsTone(totals.fps)]}>{totals.fps.toFixed(0)}</td>
+                  <td>
+                    <WithWorst best={formatMs(totals.maxFrameMs)} worst={formatMs(totals.worstFrameMs)} />
+                  </td>
+                  <td />
+                  <td className={totals.worstJanks > 0 ? TONE_CLASS.bad : undefined}>
+                    <WithWorst best={String(totals.janks)} worst={String(totals.worstJanks)} />
+                  </td>
+                  <td colSpan={4} />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
       </div>
     </section>
   );

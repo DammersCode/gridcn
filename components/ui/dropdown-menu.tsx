@@ -46,7 +46,7 @@ function DropdownMenuContent({
           {...props}
         >
           {/* The mask sits on an inner scroller: on the popup it would hide the ring and shadow. */}
-          <div className="min-h-0 overflow-x-hidden overflow-y-auto scroll-fade-y">{children}</div>
+          <div className="min-h-0 overflow-x-hidden overflow-y-auto scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </MenuPrimitive.Portal>

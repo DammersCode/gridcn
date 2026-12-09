@@ -15,6 +15,7 @@ Your project needs these before you install:
 - React 19 and Tailwind CSS 4.
 - shadcn/ui on Base UI, set up with `npx shadcn init -b base`. If `components.json` is missing, run that command first. The CLI reads the file to place the gridcn files.
 - The grid passes Base UI props, such as `render`, to the shadcn/ui components. A project on Radix gets Radix components, which do not take these props, so it does not type-check.
+- The global stylesheet imports `shadcn/tailwind.css`. `npx shadcn init` adds this import. It holds the `scroll-fade` classes that fade the hidden edges of the lists, menus, and dialogs of gridcn. Without the import, these classes do nothing, and everything else works.
 - In the Next.js App Router, a client component that renders the grid. The next steps do this, because `data-grid.tsx` starts with `"use client"`.
 - In a Vite app, the `@` alias in `vite.config.ts` and `tsconfig.app.json` matches `components.json`. See [Fix imports that do not resolve](/docs/terms-help/fix-install-problems#non-default-aliases).
 - Node.js and TypeScript versions that meet the [framework floors](/docs/support-upgrades/browser-framework-support#framework-floors).

@@ -80,6 +80,19 @@ html::-webkit-scrollbar-track,
   }
 }
 
+/* scroll-fade on the fumadocs scrollers we cannot pass a class to; it replaces their static two-edge masks. */
+#nd-sidebar [data-radix-scroll-area-viewport],
+:is(#nd-toc, [data-toc-popover]) .overflow-auto.overscroll-contain,
+[role="dialog"] [data-empty] > .overflow-y-auto {
+  @apply scroll-fade-y;
+}
+
+.fd-scroll-container,
+[role="tablist"].overflow-x-auto,
+[class~="[grid-area:main]"].overflow-auto {
+  @apply scroll-fade-x;
+}
+
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;

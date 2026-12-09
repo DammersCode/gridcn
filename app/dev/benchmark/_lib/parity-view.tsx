@@ -51,40 +51,42 @@ export function ParityMatrix(): ReactNode {
           <span className={LEVEL_CLASS.impossible}>n/a</span> = cannot be matched at all.
         </p>
       </div>
-      <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-200 border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-border bg-muted text-left text-muted-foreground">
-              <th className="p-2 font-medium">aspect</th>
-              {BENCHMARK_GRIDS.map((grid) => (
-                <th key={grid.id} className="p-2 font-medium">
-                  {grid.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {PARITY_ASPECTS.map((aspect) => (
-              <tr key={aspect.id} className="border-b border-border last:border-0">
-                <td className="p-2 font-medium text-foreground">
-                  {aspect.label}
-                  <span className="ml-1 text-muted-foreground">({aspect.kind})</span>
-                </td>
-                {BENCHMARK_GRIDS.map((grid) => {
-                  const cell = PARITY_MATRIX[grid.id]?.cells[aspect.id];
-                  if (!cell) return <td key={grid.id} className="p-2 text-muted-foreground">—</td>;
-                  return (
-                    <td key={grid.id} className="p-2 align-top" title={cell.note ?? cell.summary}>
-                      <span className={`font-medium ${LEVEL_CLASS[cell.level]}`}>{PARITY_LEVEL_LABEL[cell.level]}</span>
-                      <span className="block text-muted-foreground">{cell.summary}</span>
-                      {cell.note && <span className="mt-0.5 block text-muted-foreground italic">{cell.note}</span>}
-                    </td>
-                  );
-                })}
+      <div className="rounded-md border border-border">
+        <div className="overflow-x-auto scroll-fade-x">
+          <table className="w-full min-w-200 border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-border bg-muted text-left text-muted-foreground">
+                <th className="p-2 font-medium">aspect</th>
+                {BENCHMARK_GRIDS.map((grid) => (
+                  <th key={grid.id} className="p-2 font-medium">
+                    {grid.label}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {PARITY_ASPECTS.map((aspect) => (
+                <tr key={aspect.id} className="border-b border-border last:border-0">
+                  <td className="p-2 font-medium text-foreground">
+                    {aspect.label}
+                    <span className="ml-1 text-muted-foreground">({aspect.kind})</span>
+                  </td>
+                  {BENCHMARK_GRIDS.map((grid) => {
+                    const cell = PARITY_MATRIX[grid.id]?.cells[aspect.id];
+                    if (!cell) return <td key={grid.id} className="p-2 text-muted-foreground">—</td>;
+                    return (
+                      <td key={grid.id} className="p-2 align-top" title={cell.note ?? cell.summary}>
+                        <span className={`font-medium ${LEVEL_CLASS[cell.level]}`}>{PARITY_LEVEL_LABEL[cell.level]}</span>
+                        <span className="block text-muted-foreground">{cell.summary}</span>
+                        {cell.note && <span className="mt-0.5 block text-muted-foreground italic">{cell.note}</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

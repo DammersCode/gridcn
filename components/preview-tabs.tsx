@@ -29,7 +29,8 @@ export function PreviewTabs({ preview, code, align = "start" }: PreviewTabsProps
           className={cn(
             // justify-center on an overflowing child pushes it out BOTH sides and the left overhang
             // is unreachable by scrolling; safe-center only centers while the child actually fits.
-            "flex min-h-112.5 w-full overflow-x-auto p-6",
+            // The fade is as wide as p-6, so the static fallback without scroll timelines fades only the padding.
+            "flex min-h-112.5 w-full overflow-x-auto p-6 scroll-fade-x scroll-fade-6",
             align === "center" ? "items-center justify-center-safe" : "items-start justify-start",
           )}
         >
