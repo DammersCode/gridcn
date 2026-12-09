@@ -187,7 +187,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
         }
       />
       <PopoverContent align="start" className="flex max-h-(--available-height) w-80 flex-col overflow-hidden p-0" aria-label={labels.views}>
-        <div data-grid-views="" className="flex min-h-0 flex-col gap-3 overflow-y-auto p-3 scroll-fade-y scroll-fade-6 scroll-py-6">
+        <div data-grid-views="" className="flex min-h-0 flex-col gap-3 overflow-y-auto p-3 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
           {views.loading ? <p className="text-muted-foreground">{labels.loading}</p> : null}
           {views.failed ? (
             <div role="alert" className="flex items-center justify-between gap-2 text-destructive">

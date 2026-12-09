@@ -101,6 +101,7 @@ export function sourceRuleProblems(root) {
   scan(["registry/default/blocks"], /\.tsx?$/, /Math\.(?:min|max)\(\.\.\./, "reduce or loop instead of spreading into Math.min or Math.max; a large array throws RangeError");
   scan(["registry/default/blocks"], /\.tsx?$/, /\[-?\d+(?:\.\d+)?px\]/, "use a Tailwind scale value or a CSS variable with a fallback; a preset cannot change a fixed px size");
   scan(["registry/default/examples", "components", "app"], /\.tsx?$/, /toLocale(?:Date|Time)?String\(\)|Intl\.(?:NumberFormat|DateTimeFormat)\((?:undefined)?\)/, "pin the locale so server and client render the same text");
+  scan(["components", "registry/default", "app"], /\.tsx?$/, /(?:^|[\s"'`])scroll-fade(?:-[xy])?(?=[\s"'`]|$)/, "gate the fade with supports-[animation-timeline:scroll()]: so a browser without scroll timelines shows no static fade");
   scan(["registry/default/examples"], /\.tsx?$/, /onDataChange=\{\(\s*(\w+)[^)]*\)\s*=>\s*\w+\(\[\.\.\.\1\]\)/, "store the array onDataChange hands over as given; a copy defeats the store's echo check");
 
   const blockFiles = [...walk(join(root, "registry", "default", "blocks"), /\.tsx?$/)].map((file) => ({

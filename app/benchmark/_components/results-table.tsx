@@ -54,7 +54,7 @@ export function ResultsTable(): ReactNode {
         Results
       </h2>
       <div className="rounded-md border">
-        <div className="overflow-x-auto scroll-fade-x">
+        <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x">
           <table className="w-full border-collapse text-xs tabular-nums">
             <caption className="caption-bottom px-2 py-1.5 text-left text-muted-foreground">
               FPS is green from 55, amber from 30, and red below 30. A jank is a frame over 50 ms. FPS and the first line of each frame column come from the best pass. The worst line and a red jank count cover all passes. An update is green up to 200 ms and red over 500 ms, the bands of the web vital INP.

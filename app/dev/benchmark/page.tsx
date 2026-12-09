@@ -224,7 +224,7 @@ export default function BenchmarkRunnerPage(): ReactNode {
       <EnvironmentBanner rowCount={rowCount} />
 
       <div className="shrink-0 rounded-md border border-border">
-        <div className="overflow-x-auto scroll-fade-x">
+        <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x">
           <table className="w-full min-w-225 border-collapse text-sm">
             <thead>
               <tr className="border-b border-border bg-muted text-left text-muted-foreground">

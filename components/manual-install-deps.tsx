@@ -50,7 +50,7 @@ export function ManualInstallDeps({ dependencies, devDependencies }: ManualInsta
         </>
       }
     >
-      <pre className="overflow-x-auto scroll-fade-x px-4 py-3 font-mono text-sm text-foreground">{command}</pre>
+      <pre className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x px-4 py-3 font-mono text-sm text-foreground">{command}</pre>
     </DocsTabs>
   );
 }

@@ -124,7 +124,7 @@ function SingleInstallCommand({ item, items, command, manual = false, manualSlot
       tabClassName="px-2.5"
       headerEnd={copyButton}
     >
-      <pre tabIndex={0} role="region" aria-label={label} className="overflow-x-auto scroll-fade-x px-4 py-3 font-mono outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring text-sm text-foreground">{full || "Select at least one item"}</pre>
+      <pre tabIndex={0} role="region" aria-label={label} className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x px-4 py-3 font-mono outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring text-sm text-foreground">{full || "Select at least one item"}</pre>
       {picker}
     </DocsTabs>
   );

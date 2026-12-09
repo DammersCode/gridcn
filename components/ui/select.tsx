@@ -90,7 +90,7 @@ function SelectContent({
           {...props}
         >
           <SelectScrollUpButton />
-          <SelectPrimitive.List className="min-h-0 overflow-x-hidden overflow-y-auto scroll-fade-y scroll-fade-6 scroll-py-6">{children}</SelectPrimitive.List>
+          <SelectPrimitive.List className="min-h-0 overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</SelectPrimitive.List>
           <SelectScrollDownButton />
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>

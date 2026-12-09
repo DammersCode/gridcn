@@ -139,7 +139,7 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
         aria-multiselectable="true"
         aria-activedescendant={active >= first && active <= last ? optionId(active) : undefined}
         // scroll-fade-7 is one 28px row, the margin reveal() keeps.
-        className="relative overflow-y-auto rounded-[inherit] outline-hidden scroll-fade-y scroll-fade-7"
+        className="relative overflow-y-auto rounded-[inherit] outline-hidden supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-7"
         style={{ height: VIEWPORT_HEIGHT }}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={handleKeyDown}

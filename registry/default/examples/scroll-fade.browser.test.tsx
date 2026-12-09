@@ -120,6 +120,28 @@ describe("scroll-fade on scroll areas", () => {
     await expectAxeClean();
   });
 
+  it("a fade mask applies only inside @supports (animation-timeline: scroll()), so a browser without scroll timelines shows no fade", async () => {
+    await render(
+      <>
+        <DropdownMenu defaultOpen>
+          <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {Array.from({ length: 80 }, (_, i) => (
+              <DropdownMenuItem key={i}>Item {i}</DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div style={{ width: 220 }}>
+          <InstallCommand item="data-grid" />
+        </div>
+      </>,
+    );
+    await expect.element(page.getByRole("menu")).toBeInTheDocument();
+    const menu = scrollerIn(page.getByRole("menu").element(), "y");
+    const code = scrollerIn(page.getByRole("region", { name: "Install command" }).element(), "x");
+    expect([maskRuleGates(menu), maskRuleGates(code)]).toEqual([[true], [true]]);
+  });
+
   it("a scroller that does not overflow shows no fade", async () => {
     await render(
       <DropdownMenu defaultOpen>
@@ -202,8 +224,9 @@ describe("scroll-fade on scroll areas", () => {
   });
 
   it("the edge shadows and fades render without the shadcn scroll-fade utilities", async () => {
-    const restore = removeRules((rule) => rule.selectorText.split(",").some((selector) => selector.trim().startsWith(".scroll-fade")));
+    const { count, restore } = removeRules((rule) => rule.selectorText.includes("scroll-fade"));
     try {
+      expect(count).toBeGreaterThan(0);
       await render(<PinnedGrid />);
       const grid = page.getByRole("grid").element();
       grid.scrollLeft = 60;
@@ -249,12 +272,39 @@ function paints(el: HTMLElement | null): boolean {
   return style.display !== "none" && style.visibility === "visible" && style.opacity === "1" && color !== "transparent" && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
 }
 
-/** Deletes matching style rules, nested ones too, and returns a function that puts them back. */
-function removeRules(match: (rule: CSSStyleRule) => boolean): () => void {
+/** One entry per style rule that sets a mask on `el`: whether an `@supports (animation-timeline: scroll())` wraps it. */
+function maskRuleGates(el: Element): boolean[] {
+  const gates: boolean[] = [];
+  const matches = (selector: string) => {
+    try {
+      return el.matches(selector);
+    } catch {
+      return false; // a selector this engine cannot parse
+    }
+  };
+  // Declarations after a nested rule live in a CSSNestedDeclarations that belongs to the parent selector.
+  const walk = (rules: CSSRuleList, gated: boolean, parentHit: boolean) => {
+    for (const rule of rules) {
+      const inGate = gated || (rule instanceof CSSSupportsRule && /^\(animation-timeline:\s*scroll\(\)\)$/.test(rule.conditionText));
+      if (rule instanceof CSSStyleRule) {
+        const hit = matches(rule.selectorText);
+        if (hit && rule.style.getPropertyValue("mask-image")) gates.push(inGate);
+        walk(rule.cssRules, inGate, hit);
+      } else if (rule instanceof CSSNestedDeclarations) {
+        if (parentHit && rule.style.getPropertyValue("mask-image")) gates.push(inGate);
+      } else if (rule instanceof CSSGroupingRule) walk(rule.cssRules, inGate, parentHit);
+    }
+  };
+  for (const sheet of document.styleSheets) walk(sheet.cssRules, false, false);
+  return gates;
+}
+
+/** Deletes matching style rules, nested ones too; returns their count and a function that puts them back. */
+function removeRules(match: (rule: CSSStyleRule) => boolean): { count: number; restore: () => void } {
   const removed: { parent: CSSStyleSheet | CSSGroupingRule; index: number; text: string }[] = [];
   const walk = (parent: CSSStyleSheet | CSSGroupingRule) => {
     for (let i = parent.cssRules.length - 1; i >= 0; i--) {
-      const rule = parent.cssRules[i]!;
+      const rule = parent.cssRules.item(i);
       if (rule instanceof CSSStyleRule && match(rule)) {
         removed.push({ parent, index: i, text: rule.cssText });
         parent.deleteRule(i);
@@ -262,7 +312,10 @@ function removeRules(match: (rule: CSSStyleRule) => boolean): () => void {
     }
   };
   for (const sheet of document.styleSheets) walk(sheet);
-  return () => {
-    for (const { parent, index, text } of removed.reverse()) parent.insertRule(text, index);
+  return {
+    count: removed.length,
+    restore: () => {
+      for (const { parent, index, text } of removed.reverse()) parent.insertRule(text, index);
+    },
   };
 }

@@ -198,7 +198,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
             )}
           >
             {/* The mask sits on an inner scroller: on the popup it would hide the ring and shadow. */}
-            <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto p-2.5 scroll-fade-y scroll-fade-6 scroll-py-6">
+            <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto p-2.5 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
               <PopoverBody engine={engine} getOptions={getOptions} rowId={rowId} columnId={columnId} labels={labels} composerEl={composerEl} escapeFn={escapeFn} />
             </div>
           </PopoverPrimitive.Popup>

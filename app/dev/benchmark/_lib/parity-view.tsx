@@ -52,7 +52,7 @@ export function ParityMatrix(): ReactNode {
         </p>
       </div>
       <div className="rounded-md border border-border">
-        <div className="overflow-x-auto scroll-fade-x">
+        <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x">
           <table className="w-full min-w-200 border-collapse text-xs">
             <thead>
               <tr className="border-b border-border bg-muted text-left text-muted-foreground">
