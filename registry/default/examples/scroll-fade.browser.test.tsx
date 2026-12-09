@@ -157,13 +157,12 @@ describe("scroll-fade on scroll areas", () => {
     await expect.element(page.getByRole(role)).toBeVisible();
     // Base UI leaves every item out of the tab order after a mouse open, as in the shadcn menus without a fade.
     await expectAxeClean(["scrollable-region-focusable"]);
-    const popup = page.getByRole(role).element();
+    const scroller = scrollerIn(page.getByRole(role).element(), "y");
     await userEvent.keyboard("{ArrowDown}");
     await expect.poll(() => document.activeElement?.textContent ?? "").toMatch(/^Item \d+$/);
     for (const key of ["{Shift>}{Tab}{/Shift}", "{Tab}"]) {
       await userEvent.keyboard(key);
-      const focused = document.activeElement;
-      expect([key, popup.contains(focused) && !focused?.hasAttribute("role")]).toEqual([key, false]);
+      expect([key, document.activeElement === scroller]).toEqual([key, false]);
     }
   });
 

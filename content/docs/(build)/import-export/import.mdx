@@ -73,11 +73,11 @@ A CSV or TSV cell that starts with `'` before formula-like text loses that `'`. 
 
 ### Map columns [#map-columns]
 
-The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. If no column matches, it tries again without spaces, `_`, and `-`, so `first_name` finds `First name`. A header without a match maps to "skip". When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it in one click.
+The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. If no column matches, it tries again without spaces, `_`, and `-`, so `first_name` finds `First name`. A header without a match maps to "skip". When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it.
 
 A skipped column shows a "Skipped" badge and struck-through preview values. To keep it, see [Add file columns as new columns](/docs/import-export/import-new-columns).
 
-Without `processImportRows`, the step runs the parse and `validate` of each column over every row. A failing column gets a "200 invalid" badge, and a line under the preview names its reasons. Import stays enabled.
+Without `processImportRows`, the step runs the parse and `validate` of each column over every row. A failing column gets a badge such as "200 invalid", and a line under the preview names its reasons. Import stays enabled.
 
 ### Explicit mapping [#mapping-mode]
 

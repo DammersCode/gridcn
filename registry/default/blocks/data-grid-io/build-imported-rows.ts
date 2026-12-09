@@ -10,7 +10,9 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** One import-column -> grid-column mapping entry; `null` skips the import column. */
 export type ImportColumnMapping = {
+  /** 0-based index of the column in the file. */
   importColumnIndex: number;
+  /** The grid column that receives the values, or `null` to skip the file column. */
   gridColumnId: string | null;
   /** `true` when the file column becomes a new grid column. The preview holds `null` as its `gridColumnId`; the build sets the new column id. */
   newColumn?: boolean | undefined;

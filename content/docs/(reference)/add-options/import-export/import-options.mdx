@@ -46,13 +46,13 @@ Render it inside `DataGridProvider`.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/match-import-column.ts" name="ImportDefaults" />
 
-`defaultHeaderRow` defaults to `true`. Without `importDefaults`, the header row toggle is on, CSV files get a detected delimiter, and each column matches by header text.
+By default, `defaultHeaderRow` is `true`, CSV files get a detected delimiter, and each column matches by header text.
 
 The user can change every default in the open dialog.
 
 - With `defaultDelimiter` set, the dialog reads CSV files with that delimiter and does not detect one.
 - `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or its promise rejects, the dialog drops every answer of `mapColumn` and uses the built-in match with `defaultSkipColumns`.
-- If two `mapColumn` answers name one grid column, the later column maps to "skip".
+- If two file columns get one grid column, from `mapColumn` or the built-in match, the later one maps to "skip".
 
 ## ImportLimits [#importlimits]
 

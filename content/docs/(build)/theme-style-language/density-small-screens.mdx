@@ -95,7 +95,7 @@ A cue marks each side where more content lies beyond the visible area. The end s
 - A side without a pinned zone fades its rows and columns into the grid background. The header stays sharp.
 - A side with a pinned column zone or row band shows a soft shadow at the zone boundary.
 
-While the grid holds the focus, the fade hides, so the active cell at the edge stays sharp.
+While the grid holds the focus, the fade hides, so the active cell at the edge stays sharp. In forced-colors mode, the fade also hides.
 
 Set these CSS variables on the grid or on any ancestor:
 
@@ -103,11 +103,11 @@ Set these CSS variables on the grid or on any ancestor:
 | --- | --- | --- |
 | `--grid-scroll-shadow` | color of the cue at sides without a pinned zone, in place of the fade color | not set |
 | `--grid-pin-shadow` | color of the shadows at pinned zones | `oklch(0 0 0 / 10%)`. The CLI install sets 10% for light mode and 40% for dark mode |
-| `--grid-shadow-size` | width of the side shadows and height of the top and bottom shadows | `8px` |
+| `--grid-shadow-size` | width of the shadows at pinned column zones and height of the shadows at pinned row bands | `8px` |
 | `--grid-scroll-fade-size` | width of the side fades and height of the top and bottom fades. `0px` turns the fade off | `min(12%, 2.5rem)` |
 | `--grid-scroll-fade-color` | color that the rows and columns fade into | `--color-background` |
 
-To show shadows instead of fades, set a shadow color and a shadow size:
+To show shadows instead of fades, set a shadow color and a fade size:
 
 ```css
 .my-grid {
@@ -115,6 +115,8 @@ To show shadows instead of fades, set a shadow color and a shadow size:
   --grid-scroll-fade-size: 8px;
 }
 ```
+
+This shadow takes the place of the fade, so it also hides while the grid holds the focus and in forced-colors mode.
 
 For a different look, select the cue elements. Each side has one, with `data-grid-pin-shadow` set to the side. The cue at a pinned zone also has `data-pinned`. This rule restyles the end fade:
 
