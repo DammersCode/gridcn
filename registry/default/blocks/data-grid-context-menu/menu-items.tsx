@@ -409,7 +409,6 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   return specs;
 }
 
-/** One spec entry as a `ContextMenuItem` (or `DropdownMenuItem`) node, with the disabled/tooltip gating the built-ins apply. */
 /** Shows the full label as a native title only while the menu width cuts it. */
 function titleWhenTruncated(event: PointerEvent<HTMLElement>): void {
   const label = event.currentTarget;
@@ -417,6 +416,7 @@ function titleWhenTruncated(event: PointerEvent<HTMLElement>): void {
   else label.removeAttribute("title");
 }
 
+/** One spec entry as a `ContextMenuItem` (or `DropdownMenuItem`) node, with the disabled/tooltip gating the built-ins apply. */
 function surfaceItem(
   spec: Exclude<GridMenuItemSpec, { separator: true }>,
   Item: typeof ContextMenuItem | typeof DropdownMenuItem,
