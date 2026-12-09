@@ -80,7 +80,7 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
   return (
     <>
       {checkedCount > 0 && (
-        <div role="toolbar" aria-label="Bulk actions" className="flex gap-2">
+        <div role="group" aria-label="Bulk actions" className="flex gap-2">
           <span>{checkedCount} checked</span>
           <Button onClick={markShipped}>Mark shipped</Button>
           <Button onClick={deleteChecked}>Delete</Button>
