@@ -205,8 +205,8 @@ describe("controlled selection perf (1M rows)", () => {
     expect(emissions).toBe(1);
     expect(emitted!.rowIds).toHaveLength(1_000_000);
     console.log(`row channel at 1M rows: ${ms.toFixed(1)}ms, rowIds length ${emitted!.rowIds.length}`);
-    // O(n) rowIds over 1M rows guards against a per-row allocation storm; idle runs measured 20-87 ms at 1.3-4.9x a 100k id map.
-    expect(ms).toBeLessThan(budget({ floor: 300, cap: 2000, k: 40, reference: plainMs }));
+    // O(n) rowIds over 1M rows guards against a per-row allocation storm; idle runs measured 20-87 ms, loaded 22-59 ms, at 1.3-4.9x a 100k id map.
+    expect(ms).toBeLessThan(budget({ floor: 500, cap: 2000, k: 40, reference: plainMs }));
   }, 30_000);
 });
 

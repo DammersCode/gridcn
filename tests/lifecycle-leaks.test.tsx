@@ -138,15 +138,15 @@ afterAll(() => {
   for (const undo of restore.reverse()) undo();
 });
 
-/** Polls until the grid's frames and short timers armed so far have fired; a loop that re-arms forever stops at the deadline and shows in residue(). */
-async function settle(armedNow = false) {
-  const frames = armedNow ? new Set(live.frames) : live.frames;
-  const shortTimers = armedNow ? new Set(live.shortTimers) : live.shortTimers;
-  const pending = () => [...frames].some((handle) => live.frames.has(handle)) || [...shortTimers].some((handle) => live.shortTimers.has(handle));
+/** Polls until the grid's pending frames and short timers have fired; a loop that re-arms forever stops at the deadline and shows in residue(). */
+async function settle() {
   // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
   const deadline = performance.now() + 500;
-  while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+  while (live.frames.size + live.shortTimers.size > 0 && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
 }
+
+// a fixed dwell, not a wait for a result: the unmount lands while mount-time work is still in flight
+const dwell = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 async function mountAndUnmount(Demo: ComponentType) {
   const host = document.createElement("div");
@@ -154,7 +154,7 @@ async function mountAndUnmount(Demo: ComponentType) {
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => root.render(createElement(Demo)));
-  await settle(true);
+  await dwell();
   await act(async () => root.unmount());
   host.remove();
 }
@@ -197,6 +197,22 @@ describe("the leak counters", () => {
     ownAll = false;
     expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, observers: 1 });
     stop();
+    resetCounts();
+  });
+
+  it("catch a listener that a short timer adds after unmount", async () => {
+    const onLate = () => {};
+    function Late() {
+      useEffect(() => () => void setTimeout(() => window.addEventListener("late", onLate), 30), []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Late);
+    await settle();
+    ownAll = false;
+    expect(residue().listeners).toEqual(expect.arrayContaining([expect.stringContaining("window:late")]));
+    window.removeEventListener("late", onLate);
     resetCounts();
   });
 });
