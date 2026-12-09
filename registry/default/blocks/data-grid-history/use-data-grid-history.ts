@@ -237,6 +237,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         // the other row may go, so the entry stays
         history.restore(change);
         forceUpdate((n) => n + 1);
+        announceRef.current?.("historyIdTaken", taken.length);
         callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }));
         return;
       }

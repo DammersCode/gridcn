@@ -29,8 +29,8 @@ export type CommitResult =
   | { noop: true; warnings?: readonly CellErrorEntry[] | undefined }
   | { pending: Promise<ValidateResult> };
 
-/** Per-row accumulator: the row as edited so far, its id, plus its per-column cell deltas (columnId -> entry). */
-export type RowEdit = { row: unknown; rowId: string; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
+/** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */
+export type RowEdit = { row: unknown; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
 
 /**
  * Warns once per instance (per passed Set) for every column whose `type` resolves to nothing in
@@ -198,32 +198,69 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
  * Whether a write gives the row at `dataRowIndex` the id `rowId` that another row holds, or that `claimed` gave another
  * row of the batch, as `replaceRowIds` refuses; a new id the row may take goes into `claimed`.
  */
-function takesHeldRowId(s: DataGridStoreState, rowId: string, priorId: string, dataRowIndex: number, claimed: Map<string, number>): boolean {
+function takesHeldRowId(s: DataGridStoreState, rowId: string, priorId: string, dataRowIndex: number, claimed: Map<string, number>, freed?: ReadonlySet<string>): boolean {
   if (rowId === priorId) return false;
   // resolved only on an id change, so a write that keeps the id leaves a cold index cold
-  const holder = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(rowId) ?? claimed.get(rowId);
+  const holder = (freed?.has(rowId) ? undefined : s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(rowId)) ?? claimed.get(rowId);
   if (holder !== undefined && holder !== dataRowIndex) return true;
   claimed.set(rowId, dataRowIndex);
   return false;
 }
 
+/** An update of a change that gives its row a new id: its `ops` index, the old and the new id, and the data index of the row. */
+export type IdChange = { opIndex: number; oldId: string; newId: string; index: number };
+
+/** The updates of `ops` that give a row of `s.data` a new id; reads one id per update, and the row id map only once an id changes. */
+export function idChangesOf(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): IdChange[] {
+  const changes: IdChange[] = [];
+  const warm = s.dataWrite.rowIndexCache.peek(s.data);
+  let indexById: ReadonlyMap<string, number> | null = null;
+  ops.forEach((op, opIndex) => {
+    if (op.type !== "update" || s.getRowId(op.row, warm?.get(op.rowId) ?? 0) === op.rowId) return;
+    indexById ??= s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
+    const index = indexById.get(op.rowId);
+    if (index === undefined) return;
+    const newId = s.getRowId(op.row, index);
+    if (newId !== op.rowId) changes.push({ opIndex, oldId: op.rowId, newId, index });
+  });
+  return changes;
+}
+
 /**
  * The `ops` index and the new id of each update in `ops` that would give its row an id that another row holds, that an
- * insert of `ops` adds, or that an earlier update of `ops` took; `commitChange` drops such an update. Reads one id per
- * update, and the row id map only for an update that changes the id.
+ * insert of `ops` adds, or that an earlier update of `ops` took; an id that a delete of `ops` frees is free.
+ * `commitChange` drops such an update.
  */
-export function takenIdUpdates(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): Map<number, string> {
+export function takenIdUpdates(s: DataGridStoreState, ops: readonly DataOp<unknown>[], changes: readonly IdChange[] = idChangesOf(s, ops)): Map<number, string> {
   const taken = new Map<number, string>();
-  let claimed: Map<string, number> | null = null;
-  ops.forEach((op, opIndex) => {
-    if (op.type !== "update" || s.getRowId(op.row, s.dataWrite.rowIndexCache.peek(s.data)?.get(op.rowId) ?? 0) === op.rowId) return;
-    const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(op.rowId);
-    if (index === undefined) return;
-    claimed ??= new Map(ops.flatMap((o): [string, number][] => (o.type === "insert" ? [[o.rowId, -1]] : [])));
-    const rowId = s.getRowId(op.row, index);
-    if (takesHeldRowId(s, rowId, op.rowId, index, claimed)) taken.set(opIndex, rowId);
-  });
+  if (changes.length === 0) return taken;
+  const claimed = new Map(ops.flatMap((op): [string, number][] => (op.type === "insert" ? [[op.rowId, -1]] : [])));
+  const freed = new Set(ops.flatMap((op) => (op.type === "delete" ? [op.rowId] : [])));
+  for (const { opIndex, oldId, newId, index } of changes) if (takesHeldRowId(s, newId, oldId, index, claimed, freed)) taken.set(opIndex, newId);
   return taken;
+}
+
+/**
+ * The finished edit of the row at `dataRowIndex`, whose id was `priorId`: the cells that give the row an id another row
+ * holds go to `refuse`, as `replaceRowIds` refuses them. Those are the cells whose write alone changes the id, or every
+ * cell when only their mix does. Reads the new id once; `null` when no cell is left.
+ */
+function finishRowEdit(s: DataGridStoreState, dataRowIndex: number, priorId: string, edit: RowEdit, columns: ReadonlyMap<string, AnyColumnDef>, claimed: Map<string, number>, refuse: (cell: { columnId: string; value: unknown }) => void): (RowEdit & { rowId: string }) | null {
+  const rowId = s.getRowId(edit.row, dataRowIndex);
+  if (!takesHeldRowId(s, rowId, priorId, dataRowIndex, claimed)) return { ...edit, rowId };
+  const base = s.data[dataRowIndex];
+  const cells = [...edit.cells.values()];
+  const write = (row: unknown, cell: { columnId: string; value: unknown }) => setCellValue<unknown, AnyColumnDef>(row, getOrThrow(columns, cell.columnId), cell.value);
+  const idCells = cells.filter((cell) => s.getRowId(write(base, cell), dataRowIndex) !== priorId);
+  const refused = idCells.length > 0 && idCells.length < cells.length ? idCells : cells;
+  for (const cell of refused) refuse(cell);
+  const kept = cells.filter((cell) => !refused.includes(cell));
+  const row = kept.reduce(write, base);
+  if (kept.length === 0 || s.getRowId(row, dataRowIndex) !== priorId) {
+    for (const cell of kept) refuse(cell);
+    return null;
+  }
+  return { row, rowId: priorId, cells: new Map(kept.map((cell) => [cell.columnId, cell])) };
 }
 
 /**
@@ -335,8 +372,7 @@ export function computeRowEditsBatch(
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[]; touchedRows: number[] } | null {
   const rowEdits = new Map<number, RowEdit>();
   const columnById = new Map(s.visibleColumns.map((column) => [column.id, column] as const));
-  const priorIds = new Map<number, string>();
-  const claimed = new Map<string, number>();
+  const viewRows = new Map<number, number>();
 
   for (const write of writes) {
     const dataRowIndex = dataIndexAt(s, write.viewRowIndex);
@@ -355,27 +391,30 @@ export function computeRowEditsBatch(
     if (sameCellValue(s.cellTypes, column, prevValue, write.value)) continue;
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
-    let priorId = priorIds.get(dataRowIndex);
-    if (priorId === undefined) priorIds.set(dataRowIndex, (priorId = s.getRowId(s.data[dataRowIndex], dataRowIndex)));
-    const rowId = s.getRowId(row, dataRowIndex);
-    if (takesHeldRowId(s, rowId, priorId, dataRowIndex, claimed)) {
-      rejected.push({ rowId: priorId, columnId: column.id, viewRowIndex: write.viewRowIndex, value: write.value, message: s.labels.grid.rowIdTaken });
-      continue;
-    }
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, rowId, cells });
+    rowEdits.set(dataRowIndex, { row, cells });
+    viewRows.set(dataRowIndex, write.viewRowIndex);
   }
 
   if (rowEdits.size === 0) return null;
 
   const nextData = s.data.slice();
   const ops: DataOp<unknown>[] = [];
-  for (const [dataRowIndex, { row, rowId, cells }] of rowEdits) {
+  const touchedRows: number[] = [];
+  const claimed = new Map<string, number>();
+  for (const [dataRowIndex, edit] of rowEdits) {
+    const priorId = s.getRowId(s.data[dataRowIndex], dataRowIndex);
+    const finished = finishRowEdit(s, dataRowIndex, priorId, edit, columnById, claimed, ({ columnId, value }) =>
+      rejected.push({ rowId: priorId, columnId, viewRowIndex: viewRows.get(dataRowIndex) ?? -1, value, message: s.labels.grid.rowIdTaken }),
+    );
+    if (!finished) continue;
+    const { row, rowId, cells } = finished;
     const prevRow = s.data[dataRowIndex];
+    touchedRows.push(dataRowIndex);
     nextData[dataRowIndex] = row;
     ops.push({
       type: "update",
@@ -385,7 +424,7 @@ export function computeRowEditsBatch(
       cells: Array.from(cells.values()),
     });
   }
-  return { nextData, ops, touchedRows: [...rowEdits.keys()] };
+  return ops.length === 0 ? null : { nextData, ops, touchedRows };
 }
 
 /**
@@ -419,13 +458,15 @@ export function computeCellPatchBatch(
   skipped: UpdateCellsSkip[];
   rejected: PatchRejection[];
   warnings: CellErrorEntry[];
+  /** The new id of each row the batch renamed, by its old id; `null` when no id changed. */
+  renamed: ReadonlyMap<string, string> | null;
 } {
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
+  const priorIds = new Map<number, string>();
   const rowEdits = new Map<number, RowEdit>();
   const skipped: UpdateCellsSkip[] = [];
   const rejected: PatchRejection[] = [];
   const warnings = new Map<string, CellErrorEntry>();
-  const claimed = new Map<string, number>();
   let contexts: Map<string, CellValidateContext> | null = null;
   const contextOf = (columnId: string) =>
     (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
@@ -484,11 +525,6 @@ export function computeCellPatchBatch(
       continue;
     }
     const row = setCellValue<unknown, typeof column>(baseRow, column, value);
-    const rowId = s.getRowId(row, dataRowIndex);
-    if (takesHeldRowId(s, rowId, patch.rowId, dataRowIndex, claimed)) {
-      skipped.push({ patchIndex, reason: "id-taken" });
-      continue;
-    }
     const warningKey = cellErrorKey(patch.rowId, column.id);
     if (warning === undefined) warnings.delete(warningKey);
     else warnings.set(warningKey, { rowId: patch.rowId, columnId: column.id, message: warning });
@@ -497,17 +533,37 @@ export function computeCellPatchBatch(
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, rowId, cells });
+    rowEdits.set(dataRowIndex, { row, cells });
+    priorIds.set(dataRowIndex, patch.rowId);
   }
 
-  const flagged = Array.from(warnings.values());
-  if (rowEdits.size === 0) return { nextData: null, ops: [], touchedRows: [], skipped, rejected, warnings: flagged };
-
+  if (rowEdits.size === 0) return { nextData: null, ops: [], touchedRows: [], skipped, rejected, warnings: Array.from(warnings.values()), renamed: null };
   const nextData = s.data.slice();
   const ops: DataOp<unknown>[] = [];
   // The data indices whose values actually changed — the incremental view-index path's input.
   const touchedRows: number[] = [];
-  for (const [dataRowIndex, { row, rowId, cells }] of rowEdits) {
+  const claimed = new Map<string, number>();
+  let renamed: Map<string, string> | null = null;
+  let refusals = false;
+  for (const [dataRowIndex, edit] of rowEdits) {
+    const priorId = getOrThrow(priorIds, dataRowIndex);
+    const finished = finishRowEdit(s, dataRowIndex, priorId, edit, columnsById, claimed, ({ columnId }) => {
+      refusals = true;
+      warnings.delete(cellErrorKey(priorId, columnId));
+      // the refused cell's patches, also the ones a later patch to the cell replaced; a scan only on this rare path
+      patches.forEach((p, patchIndex) => p.rowId === priorId && p.columnId === columnId && !skipped.some((skip) => skip.patchIndex === patchIndex) && skipped.push({ patchIndex, reason: "id-taken" }));
+    });
+    if (!finished) continue;
+    const { row, rowId, cells } = finished;
+    if (rowId !== priorId) {
+      (renamed ??= new Map()).set(priorId, rowId);
+      for (const columnId of cells.keys()) {
+        const warning = warnings.get(cellErrorKey(priorId, columnId));
+        if (!warning) continue;
+        warnings.delete(cellErrorKey(priorId, columnId));
+        warnings.set(cellErrorKey(rowId, columnId), { ...warning, rowId });
+      }
+    }
     const prevRow = s.data[dataRowIndex];
     nextData[dataRowIndex] = row;
     touchedRows.push(dataRowIndex);
@@ -519,7 +575,9 @@ export function computeCellPatchBatch(
       cells: Array.from(cells.values()),
     });
   }
-  return { nextData, ops, touchedRows, skipped, rejected, warnings: flagged };
+  if (refusals) skipped.sort((a, b) => a.patchIndex - b.patchIndex);
+  const flagged = Array.from(warnings.values());
+  return { nextData: ops.length === 0 ? null : nextData, ops, touchedRows, skipped, rejected, warnings: flagged, renamed };
 }
 
 /**

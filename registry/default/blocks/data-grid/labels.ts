@@ -350,6 +350,8 @@ export type DataGridGridLabels = {
   historyRowsNotLoaded: string;
   /** Live-region text when an undo or redo step is skipped because its rows no longer exist. */
   historyRowsGone: string;
+  /** Live-region text when an undo or redo step is skipped because it gives a row an id that another row holds. */
+  historyIdTaken: string;
   /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
   tooManyCells: string;
   /** Live-region text when a fill changes nothing because the server hook holds the rows of the previous spec. */

@@ -188,12 +188,12 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
 }
 
 /** The flash of the cells a batch applied, in visible columns; it rides on the data write, so a tick notifies once. */
-function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], skippedPatches: readonly UpdateCellsSkip[]): WriteExtras["flash"] {
+function flashOf(env: WriteEnv, s: DataGridStoreState, patches: readonly CellPatch[], skippedPatches: readonly UpdateCellsSkip[], renamed: ReadonlyMap<string, string> | null): WriteExtras["flash"] {
   const skipped = new Set(skippedPatches.map((skip) => skip.patchIndex));
   const visible = new Set(s.visibleColumns.map((column) => column.id));
   const cells: CellRef[] = [];
   patches.forEach((patch, patchIndex) => {
-    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: patch.rowId, columnId: patch.columnId });
+    if (!skipped.has(patchIndex) && visible.has(patch.columnId)) cells.push({ rowId: renamed?.get(patch.rowId) ?? patch.rowId, columnId: patch.columnId });
   });
   const flashingCells = env.nextFlashingCells(cells);
   return flashingCells ? { flashingCells } : null;
@@ -212,7 +212,7 @@ export function updateCellsCore(env: WriteEnv, patches: readonly CellPatch[], op
   const batch = computeCellPatchBatch(s, patches, rowIndex, skipValidation, options.source);
   const nextData = batch.nextData;
   const applied = nextData === null ? 0 : batch.ops.reduce((n, op) => (op.type === "update" ? n + (op.cells?.length ?? 0) : n), 0);
-  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings, options.flash && applied > 0 ? flashOf(env, s, patches, batch.skipped) : null);
+  if (nextData !== null) writePatchBatch(env, { s, patches, options, batch, nextData }, prevalidatedWarnings, options.flash && applied > 0 ? flashOf(env, s, patches, batch.skipped, batch.renamed) : null);
   emitStreamRejections(env, patches, batch.rejected, options.source);
   return { applied, skipped: batch.skipped, pending: false };
 }

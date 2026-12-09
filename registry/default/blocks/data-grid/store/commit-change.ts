@@ -1,11 +1,11 @@
 import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
-import { takenIdUpdates, warnFlagsForOps } from "./commit";
+import { idChangesOf, takenIdUpdates, warnFlagsForOps } from "./commit";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChangeWith, firstIndexOfIds } from "../interaction/history";
 import { forgetDeferredRows } from "./deferred-rows";
-import { afterRenames, moveRenamed, renamesOfWrite, withRenames } from "./row-id-swap";
+import { afterRenames, moveRenamed, withRenames } from "./row-id-swap";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
 import type { DataChange, DataOp } from "../types";
@@ -37,17 +37,6 @@ function writtenRows(change: DataChange<unknown>, indexById: ReadonlyMap<string,
   });
 }
 
-/** `[oldId, newId]` of each update of a change that moves rows that gives its row a new id; the change names each row by its id before the write. */
-function renamesOfOps(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): { oldId: string; newId: string }[] {
-  if (!ops.some((op) => op.type === "update")) return [];
-  const indexById = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
-  return ops.flatMap((op) => {
-    const index = op.type === "update" ? indexById.get(op.rowId) : undefined;
-    const newId = index === undefined ? op.rowId : s.getRowId(op.row, index);
-    return newId === op.rowId ? [] : [{ oldId: op.rowId, newId }];
-  });
-}
-
 export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
   const { get, set, ctx, followView, remapEditing, carryRows } = env;
   const s = get();
@@ -58,7 +47,8 @@ export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, 
     return;
   }
   if (requested.ops.length === 0) return;
-  const taken = takenIdUpdates(s, requested.ops);
+  const idChanges = idChangesOf(s, requested.ops);
+  const taken = takenIdUpdates(s, requested.ops, idChanges);
   if (taken.size > 0 && process.env.NODE_ENV !== "production") env.warnGateOnce("commitChange id taken", `commitChange: an update gives a row the id "${[...taken.values()][0]}" that another row holds, so that update was skipped`);
   const change = taken.size === 0 ? requested : { ...requested, ops: requested.ops.filter((_, opIndex) => !taken.has(opIndex)) };
   if (change.ops.length === 0) return;
@@ -74,21 +64,27 @@ export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, 
   else ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
+  const deleted = new Set(change.ops.flatMap((op) => (op.type === "delete" ? [op.rowId] : [])));
+  const kept = idChanges.filter(({ opIndex, oldId }) => !taken.has(opIndex) && !deleted.has(oldId));
+  // the change names each renamed row by its old id; its keyed state and its row verdicts move to the new one
+  const renames = moveRenamed(env, s, kept, clearErrorsForOps(s.cellErrors, change.ops), change.source !== "rollback" && change.source !== "merge");
   env.pruneRowValidationKeys(nextData, s.getRowId);
-  const saves = change.source !== "rollback" && change.source !== "merge";
-  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index), clearErrorsForOps(s.cellErrors, change.ops), saves) : moveRenamed(env, s, renamesOfOps(s, change.ops), clearErrorsForOps(s.cellErrors, change.ops), saves);
-  const cellErrors = changeCellErrors(env, s, change, { nextData, flags, base: renames.cellErrors });
+  const newIdOf = new Map(kept.map(({ opIndex, newId }) => [requested.ops[opIndex], newId]));
+  const written = newIdOf.size === 0 ? change : { ...change, ops: change.ops.map((op) => { const newId = newIdOf.get(op); return newId === undefined ? op : { ...op, rowId: newId }; }) };
+  const cellErrors = changeCellErrors(env, s, written, { nextData, flags, base: renames.cellErrors });
   const view = rebuildRowOpView(s, nextData);
+  // the view follows the open edit, the checks and the cursor by the new ids
+  const r: DataGridStoreState = renames.renamed.length === 0 ? s : { ...s, ...renames.state };
   if (indexById) {
     writeThenEmit(ctx, s, { next: nextData, change }, () =>
-      set(withRenames(s, renames, { data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) })),
+      set(withRenames(s, renames, { data: nextData, cellErrors, ...view, ...followView(r, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true), ...(renames.renamed.length > 0 ? { rowIdentityVersion: s.rowIdentityVersion + 1 } : {}) })),
     );
     afterRenames(env, s, renames);
     return;
   }
-  const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
-  const followed = followActiveRow(s, nextData, view.viewIndex);
-  const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
+  const editRemap = remapEditing(r, view.viewIndex, s.visibleColumns, nextData, s.getRowId);
+  const followed = followActiveRow(r, nextData, view.viewIndex);
+  const carried = carryRows(r, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
   const base = editRemap.selection ?? followed.selection;
   writeThenEmit(ctx, s, { next: nextData, change: withMoveNeighbors(change, nextData, s.getRowId) }, () =>
     set(withRenames(s, renames, {

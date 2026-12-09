@@ -116,6 +116,15 @@ describe("history after an edit of the row id field", () => {
     expect(grid.data().map((row) => row.id)).toEqual(["r0", "r1", "r2", "z", "r4", "r5", "r3"]);
     expect(grid.onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "id-taken", rowIds: ["r3"] });
     expect(grid.history().canUndo).toBe(true);
+    expect(grid.store().getState().liveAnnouncement?.kind).toBe("historyIdTaken");
+  });
+
+  it("keeps an editor open on another cell of the row through the undo of its rename", () => {
+    const grid = renamed();
+    act(() => grid.store().getState().actions.startEditing({ rowId: "z", columnId: "name" }));
+    act(() => grid.history().undo());
+    expect(grid.data()[3]!.id).toBe("r3");
+    expect(grid.store().getState().editing?.rowId).toBe("r3");
   });
 
   it("skips an insert of the new id, which data already holds", () => {

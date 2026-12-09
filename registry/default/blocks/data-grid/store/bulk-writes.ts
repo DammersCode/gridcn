@@ -175,7 +175,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
       data: batch.nextData,
       cellErrors,
       ...cursor,
-      treeChecks: s.treeChecks,
+      treeChecks: renames.state.treeChecks ?? s.treeChecks,
       ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
     }, (next) => dropShownChecks(next, s)))),
   );

@@ -4,6 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, GridValidationErrorEvent } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { cellErrorKey, flashCellKey } from "./compute";
+import { getInternalActions } from "./internal-actions";
 
 type Row = { id: string; name: string };
 
@@ -26,7 +27,7 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
     </DataGridProvider>,
   );
   const state = () => api!.getState();
-  return { state, setState: (partial: Partial<DataGridStoreState>) => api!.setState(partial), ids: () => (state().data as Row[]).map((row) => row.id), onValidationError, onDataChange };
+  return { store: () => api!, state, setState: (partial: Partial<DataGridStoreState>) => api!.setState(partial), ids: () => (state().data as Row[]).map((row) => row.id), onValidationError, onDataChange };
 }
 
 describe("a value write onto a row id another row holds", () => {
@@ -48,6 +49,14 @@ describe("a value write onto a row id another row holds", () => {
     expect(grid.ids()).toEqual(["r0", "r1", "q", "r3"]);
     expect((grid.state().data as Row[])[3]!.name).toBe("x");
     expect(grid.onValidationError).toHaveBeenCalledWith({ source: "paste", rejected: [{ rowId: "r3", columnId: "id", viewRowIndex: 3, value: "r0", message: grid.state().labels.grid.rowIdTaken }] });
+  });
+
+  it("refuses a cut that empties the id cells of two rows for the second row", async () => {
+    const grid = mount();
+    act(() => getInternalActions(grid.store())._deleteCellsById(["r1", "r2"], ["id"]));
+    await act(async () => {});
+    expect(grid.ids()).toEqual(["r0", "", "r2", "r3"]);
+    expect(grid.onValidationError).toHaveBeenCalledWith({ source: "cut", rejected: [{ rowId: "r2", columnId: "id", viewRowIndex: 2, value: "", message: grid.state().labels.grid.rowIdTaken }] });
   });
 
   it("lets one row of a batch take a new id and refuses a second row that claims it", async () => {
@@ -79,6 +88,44 @@ describe("a value write onto a row id another row holds", () => {
     expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3", "r4"]);
     expect((grid.state().data as Row[])[2]!.name).toBe("x");
   });
+
+  it("lets a commitChange update take the id of a row the same change deletes", () => {
+    const grid = mount();
+    act(() => grid.state().actions.commitChange({ source: "app", ops: [
+      { type: "delete", rowId: "r1", row: { id: "r1", name: "n1" }, index: 1 },
+      { type: "update", rowId: "r3", row: { id: "r1", name: "n3" }, prev: { id: "r3", name: "n3" } },
+    ] }));
+    expect(grid.ids()).toEqual(["r0", "r2", "r1"]);
+  });
+});
+
+describe("a commitChange that renames a row", () => {
+  const rename = (rowId: string, to: string, name: string) => ({ type: "update" as const, rowId, row: { id: to, name }, prev: { id: rowId, name }, cells: [{ columnId: "id", value: to, prev: rowId }] });
+
+  it("keeps the validateRow keys of a row a stream change renames, so a later fix clears its flag", () => {
+    const grid = mount({ validateRow: (row: Row) => (row.name === "bad" && row.id.startsWith("r") ? { name: "no" } : null) });
+    act(() => grid.state().actions.commitCellValue({ rowId: "r3", columnId: "name" }, "bad"));
+    expect(grid.state().cellErrors.get(cellErrorKey("r3", "name"))).toBe("no");
+    act(() => grid.state().actions.commitChange({ source: "stream", ops: [rename("r3", "z", "bad")] }));
+    expect([...grid.state().cellErrors]).toEqual([[cellErrorKey("z", "name"), "no"]]);
+    // the next verdict of the row clears the flag that validateRow set under the old id
+    act(() => grid.state().actions.commitCellValue({ rowId: "z", columnId: "id" }, "w"));
+    expect(grid.state().cellErrors.size).toBe(0);
+  });
+
+  it("moves a checked row that a filter hides when the change also inserts a row", () => {
+    const grid = mount();
+    act(() => grid.setState({ hiddenCheckedRowIds: new Set(["r3"]) }));
+    act(() => grid.state().actions.commitChange({ source: "app", ops: [{ type: "insert", rowId: "n", row: { id: "n", name: "x" }, index: 4 }, rename("r3", "z", "n3")] }));
+    expect([...grid.state().hiddenCheckedRowIds]).toEqual(["z"]);
+  });
+
+  it("keeps an open edit of another cell of the renamed row on the row", () => {
+    const grid = mount();
+    act(() => grid.state().actions.startEditing({ rowId: "r3", columnId: "name" }));
+    act(() => grid.state().actions.commitChange({ source: "app", ops: [rename("r3", "z", "n3")] }));
+    expect(grid.state().editing?.rowId).toBe("z");
+  });
 });
 
 describe("a value write that renames a row", () => {
@@ -89,6 +136,16 @@ describe("a value write that renames a row", () => {
     });
     expect(grid.ids()).toEqual(["r0", "r1", "r2", "z"]);
     expect(grid.state().flashingCells.has(flashCellKey("r1", "name"))).toBe(true);
+  });
+
+  it("keys the flash and the warn flag of the renamed row by its new id", () => {
+    const warnColumns: readonly ColumnDef<Row, unknown>[] = [columns[0]!, { id: "name", header: "Name", accessorKey: "name", validationMode: "warn", validate: (value) => (value === "bad" ? "no" : null) }];
+    const grid = mount({ columns: warnColumns });
+    act(() => {
+      grid.state().actions.updateCells([{ rowId: "r3", columnId: "id", value: "z" }, { rowId: "r3", columnId: "name", value: "bad" }], { source: "edit", flash: true });
+    });
+    expect(grid.state().flashingCells.has(flashCellKey("z", "name"))).toBe(true);
+    expect([...grid.state().cellErrors]).toEqual([[cellErrorKey("z", "name"), "no"]]);
   });
 
   it("clears the error of the written id cell on a commitChange rename", () => {
