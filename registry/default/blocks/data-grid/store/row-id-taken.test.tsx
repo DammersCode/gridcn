@@ -67,6 +67,18 @@ describe("a value write onto a row id another row holds", () => {
     expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3"]);
     expect((grid.state().data as Row[])[1]!.name).toBe("y");
   });
+
+  it("drops a commitChange update that takes another row's id and applies the rest", () => {
+    const grid = mount();
+    act(() => grid.state().actions.commitChange({ source: "app", ops: [
+      { type: "update", rowId: "r3", row: { id: "r1", name: "n3" }, prev: { id: "r3", name: "n3" } },
+      { type: "update", rowId: "r2", row: { id: "r2", name: "x" }, prev: { id: "r2", name: "n2" } },
+      { type: "insert", rowId: "r4", row: { id: "r4", name: "n4" }, index: 4 },
+      { type: "update", rowId: "r0", row: { id: "r4", name: "n0" }, prev: { id: "r0", name: "n0" } },
+    ] }));
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3", "r4"]);
+    expect((grid.state().data as Row[])[2]!.name).toBe("x");
+  });
 });
 
 describe("a value write that renames a row", () => {

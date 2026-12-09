@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -37,6 +37,7 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
    * server page or a cursor source); the entry stays, so the same call works after the rows load.
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
+   * `"id-taken"`: the change would give a row an id that another row holds; the entry stays, so the same call works once that row is gone.
    * A throw goes to `reportError` and does not stop the grid.
    */
   onSkip?: ((ctx: HistorySkip) => void) | undefined;
@@ -45,8 +46,8 @@ export type UseDataGridHistoryOptions<TData> = {
 /** What {@link UseDataGridHistoryOptions.onSkip} receives. */
 export type HistorySkip = {
   direction: "undo" | "redo";
-  reason: "rows-not-loaded" | "rows-gone";
-  /** Ids of the rows the change needs and `data` lacks. */
+  reason: "rows-not-loaded" | "rows-gone" | "id-taken";
+  /** Ids of the rows the change needs and `data` lacks; for `"id-taken"`, the ids the change would give its rows while other rows hold them. */
   rowIds: readonly string[];
 };
 
@@ -230,6 +231,14 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         console.warn(
           "[data-grid-history] undo ran over a sparse (lazy) data array: unloaded rows are holes, so an undo that needs them is blocked and keeps its entry. Use a hole-tolerant getRowId and pass a datasetKey (or call clear()) when server.refresh() replaces the rows or the dataset changes.",
         );
+      }
+      const taken = missing.length === 0 ? takenRowIdsOf(api.store, change) : [];
+      if (taken.length > 0) {
+        // the other row may go, so the entry stays
+        history.restore(change);
+        forceUpdate((n) => n + 1);
+        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }));
+        return;
       }
       if (missing.length === 0) {
         api.actions.commitChange(change);

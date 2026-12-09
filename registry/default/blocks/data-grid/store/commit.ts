@@ -208,6 +208,25 @@ function takesHeldRowId(s: DataGridStoreState, rowId: string, priorId: string, d
 }
 
 /**
+ * The `ops` index and the new id of each update in `ops` that would give its row an id that another row holds, that an
+ * insert of `ops` adds, or that an earlier update of `ops` took; `commitChange` drops such an update. Reads one id per
+ * update, and the row id map only for an update that changes the id.
+ */
+export function takenIdUpdates(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): Map<number, string> {
+  const taken = new Map<number, string>();
+  let claimed: Map<string, number> | null = null;
+  ops.forEach((op, opIndex) => {
+    if (op.type !== "update" || s.getRowId(op.row, s.dataWrite.rowIndexCache.peek(s.data)?.get(op.rowId) ?? 0) === op.rowId) return;
+    const index = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(op.rowId);
+    if (index === undefined) return;
+    claimed ??= new Map(ops.flatMap((o): [string, number][] => (o.type === "insert" ? [[o.rowId, -1]] : [])));
+    const rowId = s.getRowId(op.row, index);
+    if (takesHeldRowId(s, rowId, op.rowId, index, claimed)) taken.set(opIndex, rowId);
+  });
+  return taken;
+}
+
+/**
  * Shared value-write path for both `commitEditing` (editing session) and `commitCellValue` (direct
  * write, e.g. checkbox toggle). It runs `validate` unless `verdict` carries an answer already
  * awaited for `value`; a schema that answers with a promise returns `pending`, and the caller

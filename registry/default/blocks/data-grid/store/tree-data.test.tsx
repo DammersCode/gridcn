@@ -578,6 +578,17 @@ describe("a value write that renames a tree row", () => {
     act(() => state().actions.toggleGroup("px"));
     expect(shape()).toEqual(["px:1", "q:1"]);
   });
+
+  it("moves the open id and the cell errors after a commitChange that also inserts a row", () => {
+    const { state, shape } = make();
+    act(() => state().actions.commitChange({ source: "app", ops: [
+      { type: "insert", rowId: "n", row: { id: "n", parent: null, name: "N", n: 4 }, index: 3 },
+      { type: "update", rowId: "p", row: { ...pRow, id: "px" }, prev: pRow, cells: [{ columnId: "id", value: "px", prev: "p" }] },
+    ] }));
+    expect(state().expanded).toEqual({ mode: "collapsed", ids: ["px"] });
+    expect(state().cellErrors.get(cellErrorKey("px", "name"))).toBe("bad");
+    expect(shape()).toEqual(["px:1", "c:2", "q:1", "n:1"]);
+  });
 });
 
 describe("a controlled tree", () => {

@@ -129,6 +129,7 @@ An update, delete, or move needs its row in `data`. An insert needs no row. If a
 | Every needed row is in `data` | applied | none |
 | A needed row is missing, and `data` has holes (scroll mode) or holds part of the result (server pagination) | stays on its stack | `"rows-not-loaded"` |
 | A needed row is gone from `data`, which holds the whole result | dropped | `"rows-gone"` |
+| An update would give a row an id that another row holds | stays on its stack | `"id-taken"` |
 
 For `"rows-not-loaded"`, load the rows or show their page, and call `undo` again. Until the rows load, `datasetKey` changes, or `clear()` runs, the entry blocks the older entries under it. Pass `onSkip` to react:
 

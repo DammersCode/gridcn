@@ -109,6 +109,15 @@ describe("history after an edit of the row id field", () => {
     expect(grid.data()[1]!.name).toBe("n1");
   });
 
+  it("skips an undo of the rename while another row holds the old id, and keeps the entry", () => {
+    const grid = renamed();
+    act(() => grid.store().getState().actions.commitChange({ source: "stream", ops: [{ type: "insert", rowId: "r3", row: { id: "r3", name: "new" }, index: 6 }] }));
+    act(() => grid.history().undo());
+    expect(grid.data().map((row) => row.id)).toEqual(["r0", "r1", "r2", "z", "r4", "r5", "r3"]);
+    expect(grid.onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "id-taken", rowIds: ["r3"] });
+    expect(grid.history().canUndo).toBe(true);
+  });
+
   it("skips an insert of the new id, which data already holds", () => {
     const grid = renamed();
     let added = true;

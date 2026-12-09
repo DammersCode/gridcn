@@ -1,14 +1,14 @@
 import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
-import { warnFlagsForOps } from "./commit";
+import { takenIdUpdates, warnFlagsForOps } from "./commit";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChangeWith, firstIndexOfIds } from "../interaction/history";
 import { forgetDeferredRows } from "./deferred-rows";
-import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
+import { afterRenames, moveRenamed, renamesOfWrite, withRenames } from "./row-id-swap";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
-import type { DataChange } from "../types";
+import type { DataChange, DataOp } from "../types";
 import { rebuildRowOpView, rowsToValidate, UNVALIDATED_SOURCE, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { CellErrorEntry, DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -37,15 +37,30 @@ function writtenRows(change: DataChange<unknown>, indexById: ReadonlyMap<string,
   });
 }
 
-export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
+/** `[oldId, newId]` of each update of a change that moves rows that gives its row a new id; the change names each row by its id before the write. */
+function renamesOfOps(s: DataGridStoreState, ops: readonly DataOp<unknown>[]): { oldId: string; newId: string }[] {
+  if (!ops.some((op) => op.type === "update")) return [];
+  const indexById = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId);
+  return ops.flatMap((op) => {
+    const index = op.type === "update" ? indexById.get(op.rowId) : undefined;
+    const newId = index === undefined ? op.rowId : s.getRowId(op.row, index);
+    return newId === op.rowId ? [] : [{ oldId: op.rowId, newId }];
+  });
+}
+
+export function commitChangeCore(env: WriteEnv, requested: DataChange<unknown>, flags?: readonly CellErrorEntry[]): void {
   const { get, set, ctx, followView, remapEditing, carryRows } = env;
   const s = get();
-  const refusal = sourceRefusal(s, change.source);
+  const refusal = sourceRefusal(s, requested.source);
   if (refusal === "readOnly") return;
   if (refusal === "server-held") {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce("held gesture source", `commitChange with source "${change.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce("held gesture source", `commitChange with source "${requested.source}" is refused while the server hook holds the rows of the previous spec; pass source "app" for a write from your code`);
     return;
   }
+  if (requested.ops.length === 0) return;
+  const taken = takenIdUpdates(s, requested.ops);
+  if (taken.size > 0 && process.env.NODE_ENV !== "production") env.warnGateOnce("commitChange id taken", `commitChange: an update gives a row the id "${[...taken.values()][0]}" that another row holds, so that update was skipped`);
+  const change = taken.size === 0 ? requested : { ...requested, ops: requested.ops.filter((_, opIndex) => !taken.has(opIndex)) };
   if (change.ops.length === 0) return;
   const movesRows = change.ops.some((op) => op.type !== "update");
   // peek, not resolve: an app, stream or history change keeps a cold index cold; a user source builds it in markChangedRows
@@ -60,10 +75,11 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
   env.pruneRowValidationKeys(nextData, s.getRowId);
-  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index), clearErrorsForOps(s.cellErrors, change.ops), change.source !== "rollback" && change.source !== "merge") : null;
-  const cellErrors = changeCellErrors(env, s, change, { nextData, flags, base: renames?.cellErrors ?? s.cellErrors });
+  const saves = change.source !== "rollback" && change.source !== "merge";
+  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index), clearErrorsForOps(s.cellErrors, change.ops), saves) : moveRenamed(env, s, renamesOfOps(s, change.ops), clearErrorsForOps(s.cellErrors, change.ops), saves);
+  const cellErrors = changeCellErrors(env, s, change, { nextData, flags, base: renames.cellErrors });
   const view = rebuildRowOpView(s, nextData);
-  if (renames) {
+  if (indexById) {
     writeThenEmit(ctx, s, { next: nextData, change }, () =>
       set(withRenames(s, renames, { data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) })),
     );
@@ -75,7 +91,7 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   const carried = carryRows(s, { rows: s.selection.rows, viewIndex: view.viewIndex, data: nextData, getRowId: s.getRowId, sameRecords: false, visibleOnly: () => followed.selection.rows });
   const base = editRemap.selection ?? followed.selection;
   writeThenEmit(ctx, s, { next: nextData, change: withMoveNeighbors(change, nextData, s.getRowId) }, () =>
-    set({
+    set(withRenames(s, renames, {
       data: nextData,
       rowIdentityVersion: s.rowIdentityVersion + 1,
       cellErrors,
@@ -88,6 +104,7 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
         change.ops.flatMap((op) => (op.type === "delete" ? [op.rowId] : [])),
       ),
       allMatching: carried.allMatching,
-    }),
+    })),
   );
+  afterRenames(env, s, renames);
 }

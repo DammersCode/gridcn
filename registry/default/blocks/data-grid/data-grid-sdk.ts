@@ -261,7 +261,7 @@ export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
 export { buildRollback, rebaseOntoCurrent, type RollbackSource } from "./interaction/rollback";
-export { dataIndexesOf } from "./store/api";
+export { dataIndexesOf, takenRowIdsOf } from "./store/api";
 export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";

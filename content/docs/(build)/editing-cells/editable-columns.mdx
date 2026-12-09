@@ -129,7 +129,7 @@ When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused co
 
 ## Edit the row id [#row-id-edits]
 
-An edit, a paste, or a fill can write the field that `getRowId` reads, and so give the row a new id. The grid refuses a write that gives the row an id that another row holds, as `replaceRowId` does. An edit keeps the editor open and shows `labels.grid.rowIdTaken`. A paste or a fill reports the cell to `onValidationError`. An `updateCells` patch skips with the reason `"id-taken"`.
+An edit, a paste, or a fill can write the field that `getRowId` reads, and so give the row a new id. The grid refuses a write that gives the row an id that another row holds, as `replaceRowId` does. An edit keeps the editor open and shows `labels.grid.rowIdTaken`. A paste or a fill reports the cell to `onValidationError`. An `updateCells` patch skips with the reason `"id-taken"`. `commitChange` skips such an update, and an undo or redo keeps its entry.
 
 ## Server mode [#server-mode]
 

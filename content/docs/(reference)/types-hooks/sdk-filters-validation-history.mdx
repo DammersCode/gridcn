@@ -87,6 +87,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `buildRollback` | Builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
 | `RollbackSource` | What `buildRollback` reads from the store: `data`, `getRowId`, `columns`, and an optional `indexById`. |
 | `rebaseOntoCurrent` | Aims an undo or redo change at the rows as they are. An update with cells writes only those cells. |
+| `takenRowIdsOf` | Takes `api.store` and a change, and returns the ids its updates would give rows while other rows hold them. `commitChange` skips those updates. |
 | `dataIndexesOf` | Takes `api.store` and row ids, and returns the data index of each id. It uses the row id map of the grid while the map is current, and scans the loaded rows otherwise. |
 
 ## Related

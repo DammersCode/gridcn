@@ -96,6 +96,13 @@ export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: r
     const newId = s.getRowId(nextData[index], index);
     if (oldId !== newId) renamed.push({ oldId, newId });
   }
+  const moved = moveRenamed(env, s, renamed, cellErrors, renameSaves);
+  return { ...moved, state: { ...identity, ...moved.state } };
+}
+
+/** {@link renamesOfWrite} for the renames a caller found itself, such as a change that also moves rows; `state` carries no `rowIdentityVersion`. */
+export function moveRenamed(env: WriteEnv, s: DataGridStoreState, renamed: readonly Rename[], cellErrors: ReadonlyMap<string, string> = s.cellErrors, renameSaves = true): WriteRenames {
+  if (renamed.length === 0) return { renamed, cellErrors, state: {}, renameSaves };
   const keyed = renameKeyedState(env, { ...s, cellErrors }, renamed, renameSaves);
   const editingRename = renamed.find((entry) => entry.oldId === s.editing?.rowId);
   return {
@@ -103,7 +110,6 @@ export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: r
     renameSaves,
     cellErrors: keyed.cellErrors,
     state: {
-      ...identity,
       ...(keyed.flashingCells === s.flashingCells ? {} : { flashingCells: keyed.flashingCells }),
       ...(keyed.hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds: keyed.hiddenCheckedRowIds }),
       ...(s.getParentId ? { expanded: renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) } : {}),
