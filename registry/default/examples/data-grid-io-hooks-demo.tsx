@@ -189,7 +189,7 @@ function ExportPanel(): ReactNode {
             {result.status === "uploading" ? "Uploading" : result.status === "done" ? "Uploaded" : result.status === "failed" ? "Export failed" : "Upload cancelled"}: {result.fileName} · {result.format} · {result.size} bytes
           </span>
           {result.status === "uploading" && <progress className="h-2 w-full" max={100} value={result.progress} aria-label="Upload progress" />}
-          <pre className="overflow-x-auto font-mono whitespace-pre">{result.preview}</pre>
+          <pre className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x font-mono whitespace-pre">{result.preview}</pre>
         </div>
       )}
       <ExportPreview typed={typed} columns={picked} />

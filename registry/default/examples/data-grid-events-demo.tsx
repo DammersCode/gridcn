@@ -65,24 +65,26 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <h3 className="text-sm font-semibold text-foreground">Event inspector</h3>
-      <div role="region" aria-label="Event inspector" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-        {entries.length === 0 ? (
-          <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
-        ) : (
-          <ol className="flex flex-col gap-2">
-            {entries.map((entry) => (
-              <li key={entry.id} className="rounded-sm border border-border bg-background p-2">
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-foreground">{entry.source}</span>
-                  <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
-                </div>
-                <pre className="overflow-x-auto text-[11px] leading-snug text-muted-foreground">
-                  {JSON.stringify(entry.payload, null, 2)}
-                </pre>
-              </li>
-            ))}
-          </ol>
-        )}
+      <div className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-muted/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+        <div role="region" aria-label="Event inspector" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-2 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y">
+          {entries.length === 0 ? (
+            <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {entries.map((entry) => (
+                <li key={entry.id} className="rounded-sm border border-border bg-background p-2">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-foreground">{entry.source}</span>
+                    <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
+                  </div>
+                  <pre className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x text-[11px] leading-snug text-muted-foreground">
+                    {JSON.stringify(entry.payload, null, 2)}
+                  </pre>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );

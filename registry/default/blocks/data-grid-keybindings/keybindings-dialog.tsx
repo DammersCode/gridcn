@@ -145,29 +145,32 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
   return (
     <Dialog open={open} onOpenChange={handleOpenChange} defaultOpen={defaultOpen}>
       {trigger && <DialogTrigger render={trigger} />}
-      <DialogContent showCloseButton={false} className={cn("max-h-[80vh] max-w-lg overflow-y-auto sm:max-w-lg", className)} data-slot="data-grid-keybindings-dialog">
+      <DialogContent showCloseButton={false} className={cn("flex max-h-[80vh] max-w-lg flex-col sm:max-w-lg", className)} data-slot="data-grid-keybindings-dialog">
         <DialogHeader>
           <DialogTitle>{labels.keybindings.title}</DialogTitle>
           <DialogDescription>{labels.keybindings.description}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {groups.map(({ category, rows }) => (
-            <section key={category} data-keybindings-category={category}>
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{categoryLabel(category, labels)}</h3>
-              <ul className="flex flex-col gap-1">
-                {rows.map((row) => (
-                  <li key={row.key} data-keybindings-action={row.key} className="flex items-center justify-between gap-4 py-0.5">
-                    <span className="text-foreground">{row.label}</span>
-                    <div className="flex items-center gap-2">
-                      {row.bindings.map((binding) => (
-                        <BindingChips key={binding} binding={binding} />
-                      ))}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        {/* The header stays put; the masked list scrolls inside a wrapper that draws its focus ring. */}
+        <div className="-mx-2 flex min-h-0 flex-col rounded-md has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+          <div role="region" aria-label={labels.keybindings.title} tabIndex={0} className="flex min-h-0 flex-col gap-4 overflow-y-auto px-2 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y">
+            {groups.map(({ category, rows }) => (
+              <section key={category} data-keybindings-category={category}>
+                <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{categoryLabel(category, labels)}</h3>
+                <ul className="flex flex-col gap-1">
+                  {rows.map((row) => (
+                    <li key={row.key} data-keybindings-action={row.key} className="flex items-center justify-between gap-4 py-0.5">
+                      <span className="text-foreground">{row.label}</span>
+                      <div className="flex items-center gap-2">
+                        {row.bindings.map((binding) => (
+                          <BindingChips key={binding} binding={binding} />
+                        ))}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
         <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.keybindings.close} />}>
           <XIcon />

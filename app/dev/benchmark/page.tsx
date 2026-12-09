@@ -223,65 +223,67 @@ export default function BenchmarkRunnerPage(): ReactNode {
 
       <EnvironmentBanner rowCount={rowCount} />
 
-      <div className="shrink-0 overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-225 border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted text-left text-muted-foreground">
-              <th className="p-2 font-medium">grid</th>
-              <th className="p-2 font-medium">mount (ms)</th>
-              {SCROLL_SPEED_TIERS.map((t) => (
-                <th key={t.label} className="p-2 font-medium" colSpan={3}>
-                  {t.label} scroll
-                </th>
-              ))}
-              <th className="p-2 font-medium">click→paint (ms)</th>
-              <th className="p-2 font-medium">heap Δ (mount/scroll/5-cycle)</th>
-              <th className="p-2 font-medium">DOM nodes</th>
-              <th className="p-2 font-medium">long tasks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {BENCHMARK_GRIDS.map((grid) => {
-              const outcome = outcomes[grid.id];
-              return (
-                <tr key={grid.id} className="border-b border-border last:border-0">
-                  <td className="p-2 font-medium text-foreground">
-                    {grid.label}
-                    {activeGridId === grid.id && <span className="ml-2 text-xs text-muted-foreground">running…</span>}
-                  </td>
-                  {!outcome || outcome.status === "pending" || outcome.status === "running" ? (
-                    <td className="p-2 text-muted-foreground" colSpan={11}>
-                      {outcome?.status ?? "not run"}
+      <div className="shrink-0 rounded-md border border-border">
+        <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x">
+          <table className="w-full min-w-225 border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border bg-muted text-left text-muted-foreground">
+                <th className="p-2 font-medium">grid</th>
+                <th className="p-2 font-medium">mount (ms)</th>
+                {SCROLL_SPEED_TIERS.map((t) => (
+                  <th key={t.label} className="p-2 font-medium" colSpan={3}>
+                    {t.label} scroll
+                  </th>
+                ))}
+                <th className="p-2 font-medium">click→paint (ms)</th>
+                <th className="p-2 font-medium">heap Δ (mount/scroll/5-cycle)</th>
+                <th className="p-2 font-medium">DOM nodes</th>
+                <th className="p-2 font-medium">long tasks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BENCHMARK_GRIDS.map((grid) => {
+                const outcome = outcomes[grid.id];
+                return (
+                  <tr key={grid.id} className="border-b border-border last:border-0">
+                    <td className="p-2 font-medium text-foreground">
+                      {grid.label}
+                      {activeGridId === grid.id && <span className="ml-2 text-xs text-muted-foreground">running…</span>}
                     </td>
-                  ) : outcome.status === "error" ? (
-                    <td className="p-2 text-destructive" colSpan={11}>
-                      error: {outcome.message}
-                    </td>
-                  ) : (
-                    <>
-                      <td className="p-2">{outcome.result.mountTimeMs.toFixed(1)}</td>
-                      {SCROLL_SPEED_TIERS.map((t) => {
-                        const s = outcome.result.scroll[t.label];
-                        return (
-                          <td key={t.label} className="p-2" colSpan={3}>
-                            {formatFps(s.avgFps)} avg / {formatFps(s.worstWindowFps)} worst / {s.pctFramesBelow30.toFixed(1)}%&lt;30fps
-                          </td>
-                        );
-                      })}
-                      <td className="p-2">{outcome.result.clickToPaintMs.toFixed(1)}</td>
-                      <td className="p-2">
-                        {formatBytes(outcome.result.heapAfterMountBytes)} / {formatBytes(outcome.result.heapAfterScrollBytes)} /{" "}
-                        {formatBytes(outcome.result.heapAfterCyclesBytes)}
+                    {!outcome || outcome.status === "pending" || outcome.status === "running" ? (
+                      <td className="p-2 text-muted-foreground" colSpan={11}>
+                        {outcome?.status ?? "not run"}
                       </td>
-                      <td className="p-2">{outcome.result.domNodeCount}</td>
-                      <td className="p-2">{outcome.result.longTaskCount}</td>
-                    </>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    ) : outcome.status === "error" ? (
+                      <td className="p-2 text-destructive" colSpan={11}>
+                        error: {outcome.message}
+                      </td>
+                    ) : (
+                      <>
+                        <td className="p-2">{outcome.result.mountTimeMs.toFixed(1)}</td>
+                        {SCROLL_SPEED_TIERS.map((t) => {
+                          const s = outcome.result.scroll[t.label];
+                          return (
+                            <td key={t.label} className="p-2" colSpan={3}>
+                              {formatFps(s.avgFps)} avg / {formatFps(s.worstWindowFps)} worst / {s.pctFramesBelow30.toFixed(1)}%&lt;30fps
+                            </td>
+                          );
+                        })}
+                        <td className="p-2">{outcome.result.clickToPaintMs.toFixed(1)}</td>
+                        <td className="p-2">
+                          {formatBytes(outcome.result.heapAfterMountBytes)} / {formatBytes(outcome.result.heapAfterScrollBytes)} /{" "}
+                          {formatBytes(outcome.result.heapAfterCyclesBytes)}
+                        </td>
+                        <td className="p-2">{outcome.result.domNodeCount}</td>
+                        <td className="p-2">{outcome.result.longTaskCount}</td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <ParityMatrix />

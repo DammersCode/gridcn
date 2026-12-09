@@ -42,4 +42,13 @@ describe("long-text editor on a phone viewport", () => {
     await userEvent.keyboard("!");
     expect(textarea.value.endsWith("!")).toBe(true);
   });
+
+  it("puts no fade mask on the textarea, so the caret line at the bottom edge stays crisp", async () => {
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[300px] w-full" />);
+    await userEvent.click(page.getByRole("gridcell", { name: /Some notes/ }));
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor] textarea")).not.toBeNull();
+    const textarea = document.querySelector("[data-grid-cell-editor] textarea");
+    expect(textarea ? getComputedStyle(textarea).maskImage : "missing").toBe("none");
+  });
 });

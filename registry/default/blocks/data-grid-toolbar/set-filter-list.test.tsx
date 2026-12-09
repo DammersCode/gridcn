@@ -17,6 +17,18 @@ describe("SetFilterList", () => {
     expect(document.getElementById("t-option-0")).toBeNull();
   });
 
+  it("keeps one row between the active option and the faded list edge", () => {
+    render(<SetFilterList options={options} checked={new Set()} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
+    const list = screen.getByRole("listbox");
+    // 8 rows of 28px show; option 6 is the last one with a full row below it.
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(0);
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(28);
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(list, { key: "ArrowUp" });
+    expect(list.scrollTop).toBe(0);
+  });
+
   it("puts the counts in a fixed-width right-aligned column with tabular numerals", () => {
     const sized: SetFilterOption[] = [
       { key: "a", label: "A", count: 3 },

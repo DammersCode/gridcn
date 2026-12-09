@@ -29,7 +29,7 @@ export function DataGridToolbar(props: DataGridToolbarProps): ReactNode {
       aria-label={props["aria-label"] ?? labels?.toolbarAriaLabel ?? gridLabels.toolbar.toolbarAriaLabel}
       {...{ [GRID_ATTR.instance]: instanceId }}
       data-grid-toolbar=""
-      className={cn("flex items-center gap-2 overflow-x-auto border-b border-border bg-background px-2 py-1.5", className)}
+      className={cn("flex items-center gap-2 overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6 scroll-px-6 border-b border-border bg-background px-2 py-1.5", className)}
     >
       <ToolbarLabelsContext value={labels}>{children}</ToolbarLabelsContext>
     </div>

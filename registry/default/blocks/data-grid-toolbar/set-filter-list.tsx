@@ -67,8 +67,8 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
 
   const reveal = (list: HTMLElement, index: number) => {
     const top = index * SET_FILTER_ROW_HEIGHT;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + SET_FILTER_ROW_HEIGHT > list.scrollTop + VIEWPORT_HEIGHT) list.scrollTop = top + SET_FILTER_ROW_HEIGHT - VIEWPORT_HEIGHT;
+    if (top - SET_FILTER_ROW_HEIGHT < list.scrollTop) list.scrollTop = Math.max(0, top - SET_FILTER_ROW_HEIGHT);
+    else if (top + 2 * SET_FILTER_ROW_HEIGHT > list.scrollTop + VIEWPORT_HEIGHT) list.scrollTop = top + 2 * SET_FILTER_ROW_HEIGHT - VIEWPORT_HEIGHT;
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -130,20 +130,23 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
   });
 
   return (
-    <div
-      ref={listRef}
-      role="listbox"
-      tabIndex={0}
-      aria-label={ariaLabel}
-      aria-multiselectable="true"
-      aria-activedescendant={active >= first && active <= last ? optionId(active) : undefined}
-      className={cn("relative overflow-y-auto rounded-md border border-input outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50", className)}
-      style={{ height: VIEWPORT_HEIGHT }}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-      onKeyDown={handleKeyDown}
-    >
-      <div className="relative" style={{ height: options.length * SET_FILTER_ROW_HEIGHT }}>
-        {rows}
+    <div className={cn("rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring/50", className)}>
+      <div
+        ref={listRef}
+        role="listbox"
+        tabIndex={0}
+        aria-label={ariaLabel}
+        aria-multiselectable="true"
+        aria-activedescendant={active >= first && active <= last ? optionId(active) : undefined}
+        // scroll-fade-7 is one 28px row, the margin reveal() keeps.
+        className="relative overflow-y-auto rounded-[inherit] outline-hidden supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-7"
+        style={{ height: VIEWPORT_HEIGHT }}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="relative" style={{ height: options.length * SET_FILTER_ROW_HEIGHT }}>
+          {rows}
+        </div>
       </div>
     </div>
   );

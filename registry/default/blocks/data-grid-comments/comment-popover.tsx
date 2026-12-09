@@ -193,11 +193,14 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
               if ((event.shiftKey && (active === first || active === popup)) || (!event.shiftKey && active === last)) closeWithFocusGrid("tab");
             }}
             className={cn(
-              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col gap-2.5 overflow-y-auto rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               options.className,
             )}
           >
-            <PopoverBody engine={engine} getOptions={getOptions} rowId={rowId} columnId={columnId} labels={labels} composerEl={composerEl} escapeFn={escapeFn} />
+            {/* The mask sits on an inner scroller: on the popup it would hide the ring and shadow. */}
+            <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto p-2.5 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+              <PopoverBody engine={engine} getOptions={getOptions} rowId={rowId} columnId={columnId} labels={labels} composerEl={composerEl} escapeFn={escapeFn} />
+            </div>
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>

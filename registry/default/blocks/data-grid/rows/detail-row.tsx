@@ -175,19 +175,22 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
       <div ref={cellRef} id={detailCellId(instanceId, rowId)} role="gridcell" aria-colindex={1} aria-colspan={colSpan} tabIndex={-1} aria-label={label} className="group/detail h-full min-w-0 outline-none">
         <div
           data-grid-detail-panel=""
-          className={cn("relative h-full border-b border-border bg-background", auto ? "overflow-x-auto overflow-y-hidden" : "overflow-auto", FOCUS_RING)}
+          className={cn("relative h-full border-b border-border bg-background", FOCUS_RING)}
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
-          <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
-            {auto ? (
-              <div ref={contentRef} className="flow-root">
+          {/* The fade mask sits on an inner scroller, so it never fades the panel's focus ring. */}
+          <div className={cn("h-full", auto ? "overflow-x-auto overflow-y-hidden supports-[animation-timeline:scroll()]:scroll-fade-x" : "overflow-auto supports-[animation-timeline:scroll()]:scroll-fade-y")}>
+            <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
+              {auto ? (
+                <div ref={contentRef} className="flow-root">
+                  <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
+                </div>
+              ) : (
                 <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
-              </div>
-            ) : (
-              <DetailContent renderDetail={renderDetail} row={row} rowId={rowId} viewRowIndex={viewRowIndex} dataRowIndex={dataRowIndex} close={close} />
-            )}
-          </RenderBoundary>
+              )}
+            </RenderBoundary>
+          </div>
         </div>
       </div>
     </div>

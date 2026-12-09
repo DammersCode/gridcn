@@ -233,6 +233,11 @@ describe("detail rows: focus and paint", () => {
     expect(cell.matches(":focus-visible")).toBe(true);
     expect(getComputedStyle(panel).outlineStyle).toBe("solid");
     expect(getComputedStyle(panel).outlineWidth).toBe("2px");
+    // The scroll-fade mask sits inside the ring box, so the ring stays whole at a faded edge.
+    const masks: string[] = [];
+    for (let el: HTMLElement | null = panel; el && el !== document.body; el = el.parentElement) masks.push(getComputedStyle(el).maskImage);
+    expect(masks.every((mask) => mask === "none")).toBe(true);
+    expect([...panel.querySelectorAll("*")].some((el) => getComputedStyle(el).maskImage !== "none")).toBe(true);
   });
 
   it("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {

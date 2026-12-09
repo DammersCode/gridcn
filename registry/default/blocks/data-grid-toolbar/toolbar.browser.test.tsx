@@ -1382,7 +1382,7 @@ describe("DataGridColumnsMenu", () => {
     );
     await page.getByRole("button", { name: "Columns" }).click();
     const menu = document.querySelector(gridAttrSelector("columnsMenu"))!;
-    const group = menu.querySelector('[role="group"]')!;
+    const group = menu.querySelector('[data-slot="dropdown-menu-group"]')!;
     expect(group.textContent).toContain("Contact");
     expect([...group.querySelectorAll('[role="menuitemcheckbox"]')].map((el) => el.textContent)).toEqual(["Email", "Age"]);
     expect(group.querySelector('[role="menuitemcheckbox"]')?.textContent).not.toContain("Contact");

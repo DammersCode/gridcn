@@ -57,6 +57,22 @@ describe("sourceRuleProblems", () => {
     ]);
     rmSync(base, { recursive: true, force: true });
   });
+
+  it("flags a scroll-fade class without the scroll-timeline gate and accepts a gated one or a size", () => {
+    const base = withBlocks({
+      "registry/default/blocks/x/list.tsx": 'export const a = <div className="overflow-auto scroll-fade-y" />;\nexport const b = <div className="supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6" />;',
+      "components/ui/menu.tsx": 'export const c = cn("scroll-fade", x);',
+    });
+    expect(sourceRuleProblems(base).filter((p: string) => p.includes("scroll timeline")).map((p: string) => p.replaceAll("\\", "/"))).toEqual([
+      expect.stringContaining("components/ui/menu.tsx:1"),
+      expect.stringContaining("registry/default/blocks/x/list.tsx:1"),
+    ]);
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it("holds for the shipped scroll-fade classes", () => {
+    expect(sourceRuleProblems(process.cwd()).filter((p: string) => p.includes("scroll timeline"))).toEqual([]);
+  }, 120_000);
 });
 
 describe("checkViewIndexReads", () => {

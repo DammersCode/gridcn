@@ -90,25 +90,33 @@ On a touch screen, the grid adapts:
 
 ## Scroll shadows [#scroll-shadows]
 
-A soft shadow marks each side where more content lies beyond the visible area. The end shadow shows while more columns follow, and the bottom shadow shows while more rows follow. After the user scrolls, the start and top shadows show too. A pinned column zone or row band moves the shadow to its boundary.
+A cue marks each side where more content lies beyond the visible area. The end shows it while more columns follow, and the bottom while more rows follow. After the user scrolls, the start and top show it too. Each side shows one cue:
+
+- A side without a pinned zone fades its rows and columns into the grid background. The header stays sharp.
+- A side with a pinned column zone or row band shows a soft shadow at the zone boundary.
+
+While the grid holds the focus, the fade hides, so the active cell at the edge stays sharp.
 
 Set these CSS variables on the grid or on any ancestor:
 
 | Variable | Effect | Default |
 | --- | --- | --- |
-| `--grid-scroll-shadow` | color of the edge shadows | `--grid-pin-shadow` |
+| `--grid-scroll-shadow` | color of the cue at sides without a pinned zone, in place of the fade color | not set |
 | `--grid-pin-shadow` | color of the shadows at pinned zones | `oklch(0 0 0 / 10%)`. The CLI install sets 10% for light mode and 40% for dark mode |
 | `--grid-shadow-size` | width of the side shadows and height of the top and bottom shadows | `8px` |
+| `--grid-scroll-fade-size` | width of the side fades and height of the top and bottom fades. `0px` turns the fade off | `min(12%, 2.5rem)` |
+| `--grid-scroll-fade-color` | color that the rows and columns fade into | `--color-background` |
 
-`--grid-scroll-shadow: transparent` hides the edge shadows and keeps the shadows at pinned zones:
+To show shadows instead of fades, set a shadow color and a shadow size:
 
 ```css
 .my-grid {
-  --grid-scroll-shadow: transparent;
+  --grid-scroll-shadow: var(--grid-pin-shadow);
+  --grid-scroll-fade-size: 8px;
 }
 ```
 
-For a different look, select the shadow elements. Each one has `data-grid-pin-shadow` with its side. A shadow at a pinned zone also has `data-pinned`. This rule restyles the end shadow:
+For a different look, select the cue elements. Each side has one, with `data-grid-pin-shadow` set to the side. The cue at a pinned zone also has `data-pinned`. This rule restyles the end fade:
 
 ```css
 [data-grid-pin-shadow="end"]:not([data-pinned]) {

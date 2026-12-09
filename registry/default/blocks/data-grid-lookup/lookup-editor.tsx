@@ -186,7 +186,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
             className="h-8 w-full border-none bg-transparent px-2 shadow-none outline-none focus-visible:ring-0"
           />
         </div>
-        <ul id={listId} role="listbox" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1", list.length === 0 && "hidden")}>
+        <ul id={listId} role="listbox" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", list.length === 0 && "hidden")}>
           {list.map((option, index) => (
             <li
               key={option.value}

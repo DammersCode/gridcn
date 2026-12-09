@@ -111,7 +111,7 @@ function PerfPanel() {
 function CompareTable() {
   return (
     <>
-      <div className="hidden overflow-x-auto sm:block">
+      <div className="hidden overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x sm:block">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted">
             <tr>

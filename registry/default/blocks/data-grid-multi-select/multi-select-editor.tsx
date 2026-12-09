@@ -228,7 +228,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
             className="h-8 w-full border-none bg-transparent px-2 shadow-none outline-none focus-visible:ring-0"
           />
         </div>
-        <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1", optionCount === 0 && "hidden")}>
+        <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", optionCount === 0 && "hidden")}>
           {list.map((entry, index) => {
             const checked = draft.includes(entry.value);
             return (

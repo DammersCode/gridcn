@@ -31,11 +31,13 @@ Set a variable on the grid or on any ancestor.
 | Variable | Effect | Default |
 |---|---|---|
 | `--grid-pin-shadow` | Color of the shadows at pinned bands | `oklch(0 0 0 / 10%)` |
-| `--grid-scroll-shadow` | Color of the edge shadows. `transparent` hides them | `--grid-pin-shadow` |
-| `--grid-shadow-size` | Width of the side shadows and height of the top and bottom shadows | `8px` |
+| `--grid-scroll-shadow` | Color that replaces the fade color | Not set |
+| `--grid-shadow-size` | Size of the edge shadows | `8px` |
+| `--grid-scroll-fade-size` | Size of the edge fades. `0px` hides them | `min(12%, 2.5rem)` |
+| `--grid-scroll-fade-color` | Color of the edge fades | `--color-background` |
 | `--grid-column-border` | Color of the lines between columns. `transparent` hides them | `--color-border` |
 | `--search-highlight` | Color of the quick search tint | A mix of `--color-primary` |
-| `--grid-flash-duration` | Duration of the cell flash after a fill, an `actions.flashCells` call, or an update with `{ flash: true }`. `0s` turns it off. `prefers-reduced-motion: reduce` turns it off too | `1.2s` |
+| `--grid-flash-duration` | Duration of the cell flash after a fill, `actions.flashCells`, or an update with `{ flash: true }`. `0s` or `prefers-reduced-motion: reduce` turns it off | `1.2s` |
 | `--grid-flash-intensity` | Share of the flash color at the start of the flash | `24%` |
 | `--grid-flash-color` | Color of the cell flash | `var(--color-primary)` |
 | `--grid-loading-sweep-duration` | Duration of the loading bar sweep | `1.2s` |
@@ -47,25 +49,25 @@ Set a variable on the grid or on any ancestor.
 
 The CLI install adds `--grid-pin-shadow` and `--search-highlight` to your CSS for light and dark mode. `--color-search-highlight` also works. If both exist, `--search-highlight` wins.
 
-The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the height of a header row. The default is 32, 36, or 40 by `density`. Pass heights as props: the grid computes the rendered rows from them. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-shadow-color`, `--grid-track-top`, `--grid-track-limit`, `--grid-flash-base`, `--grid-search-color`, `--grid-search-fallback`, `--presence-color`, and `--choice-color` are internal and read-only.
+The grid writes `--grid-row-height` itself, from the `rowHeight` prop or the `density` preset: 28 pixels for `compact`, 36 for `default`, 44 for `comfortable`. `rowHeight` wins over `density`. The `headerHeight` prop sets the header row height, by default 32, 36, or 40 by `density`. Pass heights as props: the grid computes the rendered rows from them. The variables `--grid-scroll-left`, `--grid-dir`, `--grid-viewport-width`, `--grid-content-width`, `--grid-shadow-color`, `--grid-track-top`, `--grid-track-limit`, `--grid-flash-base`, `--grid-search-color`, `--grid-search-fallback`, `--presence-color`, and `--choice-color` are internal and read-only.
 
-A Content Security Policy without `'unsafe-inline'` in `style-src` blocks the inline keyframes of the loading bar and the cell flash. See [Loading state](/docs/theme-style-language/loading-state#csp) for the CSS to add.
+A Content Security Policy without `'unsafe-inline'` in `style-src` blocks the inline keyframes of the loading bar and the cell flash. [Loading state](/docs/theme-style-language/loading-state#csp) has the CSS to add.
 
 ## Built-in classes [#the-built-in-class-surface]
 
-These are the built-in classes and where you override them. Class names can change in any release. A data attribute changes only with a **Breaking:** entry in the changelog. Built-in classes come first in the merge, so a conflicting utility of yours wins.
+The table lists each surface and override. Class names can change in any release. A data attribute changes only with a **Breaking:** entry in the changelog. Built-in classes come first in the merge, so a conflicting utility of yours wins.
 
 | Surface | Built-in classes | Override |
 |---|---|---|
 | Grid root, `[role="grid"]`, or `[role="treegrid"]` with a tree or row groups | `relative touch-manipulation select-none overflow-auto rounded-md border border-border bg-background text-sm` | `className` on `DataGridRoot` or `DataGrid` |
 | Header cell | `group relative flex items-center border-b border-border bg-muted px-2 font-medium select-none`, plus the column line | `headerClassName` on the column |
-| Data cell | `relative flex items-center border-b border-border px-2 outline-none`, plus the column line, and `overflow-hidden` except while the cell is in edit | `getCellClassName`, then `cellClassName` on the column. Every body cell carries an integer `z-index`, so a `z-*` class from `cellClassName` or `getCellClassName` does not change its stacking. A non-portalled `z-index` inside a custom cell stays inside that cell |
+| Data cell | `relative flex items-center border-b border-border px-2 outline-none`, plus the column line, and `overflow-hidden` except while the cell is in edit | `getCellClassName`, then `cellClassName` on the column. Every body cell carries an integer `z-index`, so a `z-*` class from either does not change its stacking. A non-portalled `z-index` inside a custom cell stays inside that cell |
 | Row | `group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10` | `getRowClassName`. Pinned and marker cells stay opaque and do not show a row background |
 | Marker cell | `group flex items-center border-b border-border bg-background`, plus the column line | `renderMarker` replaces the content |
 | Marker header | `flex items-center justify-center border-b border-border bg-muted`, plus the column line | None |
 | Selection overlay | `pointer-events-none border border-primary/40 bg-primary/10` | `--primary`, or a plugin `Overlay` |
 | Active cell ring | `pointer-events-none ring-2 ring-inset ring-primary` | `--primary` |
-| Column line | A 1px border at the end side of a column. An end-pinned column has it at the start side instead | `--grid-column-border` |
+| Column line | A 1px border at the end side of a column, or at the start side of an end-pinned column | `--grid-column-border` |
 | Empty state | `pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground` | The `emptyState` prop or `labels.grid.emptyState`. A filter or a server search that leaves zero rows shows `labels.grid.noResults` instead |
 | Loading skeleton | One `h-4 flex-1 rounded-md bg-muted` bar per column. The bars pulse. Under reduced motion they stay still | The `loading` flag |
 | Loading bar | A 2px track `bg-primary/20` with a `bg-primary` sweep. Under reduced motion the sweep is a full-width static bar. The bar shows after the delay | `--primary`, `--grid-loading-sweep-duration`, `--grid-loading-bar-delay` |
@@ -100,14 +102,14 @@ Use these in CSS or with the Tailwind `data-[attr]:` variant.
 | `data-dragging` | Header, marker cell | The element is the source of a reorder drag |
 | `aria-sort` | Header | `ascending`, `descending`, or `none` |
 | `data-row-selected` | Marker cell | The row is checked, or a cell range covers it. For checked rows only, style the marker through the `isChecked` value of `renderMarker` |
-| `data-hovered` | Row | The row under the pointer. The mark stays on its row during a scroll. When the scroll stops, it moves |
+| `data-hovered` | Row | The row under the pointer. During a scroll, the mark stays on its row until the scroll stops |
 | `data-save-status` | Row | `saving` while a save is pending, `failed` after a refusal |
 | `data-grid-row-index` | Row | The view index of the row |
 | `data-row-changed` | Row | The user changed the row. An undo, a push, or new `data` for the row removes the mark |
 | `data-row-stale` | Row | A push changed the row in a column that the server sort or filter reads. The mark goes when the server sends the row again |
 | `data-gate-pending` | Root | The names of the async gates whose promise is pending, separated by spaces |
 
-Range, row, and column selection draw as overlay elements, not cell attributes. A selection change does not re-render a cell. These rules style a cell by its state:
+Range, row, and column selection draw as overlays, so a selection change does not re-render a cell. These rules style a cell by its state:
 
 ```css
 :is([role="grid"], [role="treegrid"]) [data-readonly] {
@@ -126,7 +128,7 @@ Each structural element carries one attribute for targeting:
 - Header: `data-grid-resize-handle`, `data-grid-header-menu-trigger`, `data-grid-column-reorder-handle`, `data-grid-header-filter-slot`, `data-grid-header-filter-trigger`, `data-grid-header-filter-popup`, `data-grid-header-menu-popup`, `data-grid-header-dropdown`, `data-grid-sort-indicator` (`"asc"` or `"desc"`), `data-grid-drop-indicator`
 - Touch: `data-grid-selection-handle` (`"start"` or `"end"`)
 - Row markers: `data-grid-marker-header`, `data-grid-marker-cell`, `data-grid-marker-number`, `data-grid-marker-checkbox`, `data-grid-reorder-handle`
-- Edge shadows: `data-grid-pin-shadow` (`"start"`, `"end"`, `"top"`, or `"bottom"`) and `data-scrolled-start`, `data-scrolled-end`, `data-scrolled-top`, `data-scrolled-bottom` on the viewport
+- Edge cues: `data-grid-pin-shadow` (`"start"`, `"end"`, `"top"`, or `"bottom"`), `data-pinned` at a pinned zone, and `data-scrolled-start`, `data-scrolled-end`, `data-scrolled-top`, `data-scrolled-bottom` on the viewport
 - Loading and empty: `data-grid-loading-skeleton`, `data-grid-loading-bar`, `data-grid-loading-state`, `data-grid-empty-state`
 - Editors: `data-grid-cell-editor` on the portaled content of a cell editor
 - Root: `data-grid-unbounded` after the viewport held more rows than the render cap
