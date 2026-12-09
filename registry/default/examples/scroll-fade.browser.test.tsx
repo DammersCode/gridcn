@@ -29,6 +29,12 @@ function fade(el: Element, edge: "t" | "b" | "s" | "e"): number {
   return size;
 }
 
+/** Throws when a queried element is missing, so the test fails with its name. */
+function required<T>(value: T | null, what: string): T {
+  if (value === null) throw new Error(`missing ${what}`);
+  return value;
+}
+
 /** The element inside `root` (or `root`) that scrolls on `axis`. */
 function scrollerIn(root: Element, axis: "x" | "y"): HTMLElement {
   const candidates = [root, ...root.querySelectorAll("*")].filter((el): el is HTMLElement => el instanceof HTMLElement);
@@ -78,7 +84,7 @@ describe("scroll-fade on scroll areas", () => {
     page.getByRole("button", { name: "Open" }).element().focus();
     await userEvent.keyboard("{ArrowDown}");
     await expect.element(page.getByRole("menu")).toBeInTheDocument();
-    const popup = document.querySelector('[data-slot="dropdown-menu-content"]')!;
+    const popup = required(document.querySelector('[data-slot="dropdown-menu-content"]'), "menu popup");
     expect(getComputedStyle(popup).maskImage).toBe("none");
     const scroller = scrollerIn(popup, "y");
     await expectEdgeFade(scroller, "y");
@@ -173,7 +179,7 @@ describe("scroll-fade on scroll areas", () => {
     );
     await page.viewport(800, 500);
     await expect.element(page.getByRole("dialog")).toBeInTheDocument();
-    const dialog = document.querySelector('[role="dialog"]')!;
+    const dialog = required(document.querySelector('[role="dialog"]'), "dialog");
     expect(getComputedStyle(dialog).maskImage).toBe("none");
     const list = scrollerIn(dialog, "y");
     expect(list.contains(page.getByRole("heading", { name: "Keyboard shortcuts" }).element())).toBe(false);
@@ -181,7 +187,7 @@ describe("scroll-fade on scroll areas", () => {
     // The mask would hide a ring on the list, so its unmasked wrapper draws the focus ring.
     for (let i = 0; i < 3 && document.activeElement !== list; i++) await userEvent.keyboard("{Tab}");
     expect(document.activeElement).toBe(list);
-    expect(getComputedStyle(list.parentElement!).boxShadow).not.toBe("none");
+    expect(getComputedStyle(required(list.parentElement, "list wrapper")).boxShadow).not.toBe("none");
     await expectAxeClean();
   });
 
@@ -253,7 +259,8 @@ describe("scroll-fade on scroll areas", () => {
       </DropdownMenu>,
     );
     await expect.element(page.getByRole("menu")).toBeInTheDocument();
-    const inner = document.querySelector('[data-slot="dropdown-menu-content"] > div')!;
+    const inner = required(document.querySelector('[data-slot="dropdown-menu-content"] > div'), "menu scroller");
+    expect(getComputedStyle(inner).maskImage).not.toBe("none");
     expect(fade(inner, "t")).toBe(0);
     expect(fade(inner, "b")).toBe(0);
   });
@@ -306,6 +313,17 @@ describe("scroll-fade on scroll areas", () => {
     await Promise.all(grid.getAnimations({ subtree: true }).map((animation) => animation.finished));
     expect(gradients()).toHaveLength(SIDES.length);
     expect(layerStyle(grid, "end")?.backgroundImage).toContain(red);
+  });
+
+  it("--grid-scroll-fade-color colors the grid fade and --grid-scroll-fade-size: 0px turns it off", async () => {
+    await render(<PinnedGrid />);
+    const grid = page.getByRole("grid").element();
+    if (!(grid instanceof HTMLElement)) throw new Error("no grid element");
+    grid.style.setProperty("--grid-scroll-fade-color", "rgb(0, 0, 255)");
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(true);
+    expect(layerStyle(grid, "bottom")?.backgroundImage).toContain("rgb(0, 0, 255)");
+    grid.style.setProperty("--grid-scroll-fade-size", "0px");
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
   });
 
   it("the grid fade hides while the keyboard moves the active cell, so the cell and its ring stay crisp", async () => {
