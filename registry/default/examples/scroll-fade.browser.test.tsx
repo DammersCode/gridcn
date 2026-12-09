@@ -1,0 +1,128 @@
+import { page } from "vitest/browser";
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+import axe from "axe-core";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridKeybindingsDialog } from "@/registry/default/blocks/data-grid-keybindings/keybindings-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { InstallCommand } from "@/components/install-command";
+import "@/app/global.css";
+
+type Row = { id: string; name: string };
+const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 140 }] as const);
+const rows = (count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Name ${i}` }));
+
+const fade = (el: Element, edge: "t" | "b" | "s" | "e") => getComputedStyle(el).getPropertyValue(`--scroll-fade-${edge}`).trim();
+
+/** The element inside `root` (or `root`) that scrolls on `axis`. */
+function scrollerIn(root: Element, axis: "x" | "y"): HTMLElement {
+  const candidates = [root, ...root.querySelectorAll("*")].filter((el): el is HTMLElement => el instanceof HTMLElement);
+  const found = candidates.find((el) => {
+    const style = getComputedStyle(el);
+    return axis === "y" ? /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight : /auto|scroll/.test(style.overflowX) && el.scrollWidth > el.clientWidth;
+  });
+  if (!found) throw new Error(`no ${axis} scroller in ${root.outerHTML.slice(0, 120)}`);
+  return found;
+}
+
+/** Crisp at the start edge, faded at the end edge; swapped once scrolled to the end. */
+async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
+  const [start, end] = axis === "y" ? (["t", "b"] as const) : (["s", "e"] as const);
+  expect(fade(scroller, start)).toBe("0px");
+  expect(fade(scroller, end)).not.toBe("0px");
+  if (axis === "y") scroller.scrollTop = scroller.scrollHeight;
+  else scroller.scrollLeft = scroller.scrollWidth;
+  await expect.poll(() => fade(scroller, end)).toBe("0px");
+  expect(fade(scroller, start)).not.toBe("0px");
+}
+
+async function expectAxeClean() {
+  const { violations } = await axe.run(document.body);
+  expect(violations.map((v) => v.id)).toEqual([]);
+}
+
+describe("scroll-fade on scroll areas", () => {
+  it("a dropdown menu with many items fades its scroller and keeps the popup's ring and background unmasked", async () => {
+    await render(
+      <DropdownMenu defaultOpen>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {Array.from({ length: 80 }, (_, i) => (
+            <DropdownMenuItem key={i}>Item {i}</DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await expect.element(page.getByRole("menu")).toBeInTheDocument();
+    const popup = document.querySelector('[data-slot="dropdown-menu-content"]')!;
+    expect(getComputedStyle(popup).maskImage).toBe("none");
+    await expectEdgeFade(scrollerIn(popup, "y"), "y");
+    await expectAxeClean();
+  });
+
+  it("the keybindings dialog fades its list and keeps the dialog surface and title unmasked", async () => {
+    await render(
+      <DataGridProvider data={rows(2)} columns={columns} getRowId={(r) => r.id}>
+        <DataGridRoot className="h-[200px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+        <DataGridKeybindingsDialog defaultOpen />
+      </DataGridProvider>,
+    );
+    await page.viewport(800, 500);
+    await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(getComputedStyle(dialog).maskImage).toBe("none");
+    const list = scrollerIn(dialog, "y");
+    expect(list.contains(page.getByRole("heading", { name: "Keyboard shortcuts" }).element())).toBe(false);
+    await expectEdgeFade(list, "y");
+    await expectAxeClean();
+  });
+
+  it("a docs code panel fades sideways when the command overflows", async () => {
+    await render(
+      <div style={{ width: 220 }}>
+        <InstallCommand item="data-grid" />
+      </div>,
+    );
+    const region = page.getByRole("region", { name: "Install command" }).element();
+    await expectEdgeFade(scrollerIn(region, "x"), "x");
+    await expectAxeClean();
+  });
+
+  it("a scroller that does not overflow shows no fade", async () => {
+    await render(
+      <DropdownMenu defaultOpen>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Only item</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await expect.element(page.getByRole("menu")).toBeInTheDocument();
+    const inner = document.querySelector('[data-slot="dropdown-menu-content"] > div')!;
+    expect(fade(inner, "t")).toBe("0px");
+    expect(fade(inner, "b")).toBe("0px");
+  });
+
+  it("the grid body fades under its edges through overlays and leaves the header unmasked", async () => {
+    await render(
+      <DataGridProvider data={rows(200)} columns={columns} getRowId={(r) => r.id}>
+        <DataGridRoot className="h-[300px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const grid = page.getByRole("grid").element();
+    expect(getComputedStyle(grid).maskImage).toBe("none");
+    const overlay = (edge: string) => grid.querySelector<HTMLElement>(`[data-grid-scroll-fade="${edge}"]`);
+    const opacity = (edge: string) => (overlay(edge) ? getComputedStyle(overlay(edge)!).opacity : "missing");
+    await expect.poll(() => opacity("bottom")).toBe("1");
+    expect(opacity("top")).toBe("0");
+    grid.scrollTop = grid.scrollHeight;
+    await expect.poll(() => opacity("top")).toBe("1");
+    await expect.poll(() => opacity("bottom")).toBe("0");
+  });
+});
