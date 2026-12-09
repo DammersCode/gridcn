@@ -63,7 +63,7 @@ async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
 async function expectAxeClean(skip: string[] = []) {
   // region is a page rule; the test renders bare components outside any landmark.
   // A popup mid open animation fails color-contrast; scroll-driven animations never finish, so only time-based ones are awaited.
-  await Promise.all(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
+  await Promise.allSettled(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
   const rules = Object.fromEntries(["region", ...skip].map((id) => [id, { enabled: false }]));
   const { violations } = await axe.run(document.body, { rules });
   expect(violations.map((v) => v.id)).toEqual([]);
@@ -310,7 +310,7 @@ describe("scroll-fade on scroll areas", () => {
     const gradients = () =>
       [...(layerOf(grid, "end")?.parentElement?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && el.ariaHidden === "true" && paints(el) && getComputedStyle(el).backgroundImage.includes("gradient"));
     await expect.poll(() => SIDES.map((side) => paints(layerOf(grid, side)))).toEqual([true, true, true, true]);
-    await Promise.all(grid.getAnimations({ subtree: true }).map((animation) => animation.finished));
+    await Promise.allSettled(grid.getAnimations({ subtree: true }).map((animation) => animation.finished));
     expect(gradients()).toHaveLength(SIDES.length);
     expect(layerStyle(grid, "end")?.backgroundImage).toContain(red);
   });
