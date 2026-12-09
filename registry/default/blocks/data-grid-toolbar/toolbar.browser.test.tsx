@@ -16,6 +16,7 @@ import {
 import { DataGridToolbar, DataGridSearch, DataGridFilterMenu, DataGridColumnsMenu } from "./data-grid-toolbar";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { invariant } from "@/registry/default/blocks/data-grid/lib/typed";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 
@@ -1382,7 +1383,8 @@ describe("DataGridColumnsMenu", () => {
     );
     await page.getByRole("button", { name: "Columns" }).click();
     const menu = document.querySelector(gridAttrSelector("columnsMenu"))!;
-    const group = menu.querySelector('[data-slot="dropdown-menu-group"]')!;
+    const group = menu.querySelector('[data-slot="dropdown-menu-group"]');
+    invariant(group, "no column group in the columns menu");
     expect(group.textContent).toContain("Contact");
     expect([...group.querySelectorAll('[role="menuitemcheckbox"]')].map((el) => el.textContent)).toEqual(["Email", "Age"]);
     expect(group.querySelector('[role="menuitemcheckbox"]')?.textContent).not.toContain("Contact");

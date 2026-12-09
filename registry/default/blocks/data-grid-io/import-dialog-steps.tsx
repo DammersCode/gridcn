@@ -323,7 +323,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
         )}
       </div>
       {/* the mask sits on the scroller, so the border stays on this wrapper */}
-      <div className="min-w-0 overflow-hidden rounded-md border border-border *:data-[slot=table-container]:scroll-fade-x">
+      <div className="min-w-0 overflow-hidden rounded-md border border-border *:data-[slot=table-container]:supports-[animation-timeline:scroll()]:scroll-fade-x">
         {/* fixed layout gives every column an identical track — keeps selects and preview cells aligned */}
         <Table className="table-fixed" aria-label={labels.io.preview} style={{ minWidth: `${preview.importHeaders.length * 9}rem` }}>
           <TableHeader>

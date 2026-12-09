@@ -70,6 +70,20 @@ describe("sourceRuleProblems", () => {
     rmSync(base, { recursive: true, force: true });
   });
 
+  it("flags an edge fade class, a fade under another variant, and an ungated @apply in CSS", () => {
+    const base = withBlocks({
+      "components/edges.tsx": ['<div className="scroll-fade-b" />;', '<div className="sm:scroll-fade-x" />;', '<div className="sm:supports-[animation-timeline:scroll()]:scroll-fade-t" />;'].join("\n"),
+      "app/site.css": ["/* scroll-fade on the docs */", ".a {", "  @apply scroll-fade-y;", "}", "@supports (animation-timeline: scroll()) {", "  .b {", "    @apply scroll-fade-x;", "  }", "}", ".c { @apply md:scroll-fade-r; }"].join("\n"),
+    });
+    expect(sourceRuleProblems(base).filter((p: string) => p.includes("scroll timeline")).map((p: string) => p.replaceAll("\\", "/").split(" ")[0])).toEqual([
+      "components/edges.tsx:1",
+      "components/edges.tsx:2",
+      "app/site.css:3",
+      "app/site.css:10",
+    ]);
+    rmSync(base, { recursive: true, force: true });
+  });
+
   it("holds for the shipped scroll-fade classes", () => {
     expect(sourceRuleProblems(process.cwd()).filter((p: string) => p.includes("scroll timeline"))).toEqual([]);
   }, 120_000);

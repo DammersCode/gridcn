@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { scrollByTicks, settle } from "./scroll-origin.test-helper";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+import { invariant } from "@/registry/default/blocks/data-grid/lib/typed";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -11,7 +12,11 @@ const rows: Row[] = Array.from({ length: 400 }, (_, i) => ({ id: `r${i}`, name: 
 const columns = [{ id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 160 }];
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const bodyOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!;
-const panelOf = (id: string) => document.querySelector<HTMLElement>(`[aria-label="Body ${id}"]`)!.closest<HTMLElement>("[data-grid-detail-panel]")!;
+function panelOf(id: string) {
+  const panel = bodyOf(id).closest<HTMLElement>("[data-grid-detail-panel]");
+  invariant(panel, `no detail panel for ${id}`);
+  return panel;
+}
 
 function Body({ rowId }: { rowId: string }) {
   const [lines, setLines] = useState(rowId === "r1" ? 3 : 6);

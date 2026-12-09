@@ -109,7 +109,7 @@ Use these in CSS or with the Tailwind `data-[attr]:` variant.
 | `data-row-stale` | Row | A push changed the row in a column that the server sort or filter reads. The mark goes when the server sends the row again |
 | `data-gate-pending` | Root | The names of the async gates whose promise is pending, separated by spaces |
 
-Range, row, and column selection draw as overlays, so a selection change does not re-render a cell. These rules style a cell by its state:
+Range, row, and column selection draw as overlays, not cell attributes, so a selection change does not re-render a cell. These rules style a cell by its state:
 
 ```css
 :is([role="grid"], [role="treegrid"]) [data-readonly] {
