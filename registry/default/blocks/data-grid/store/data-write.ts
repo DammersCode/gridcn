@@ -2,7 +2,7 @@ import { createVerdictHold } from "./verdict-hold";
 import { UNPARSEABLE_MESSAGE } from "../cell-types/safe-from-text";
 import { createWarnOnce } from "../is-dev";
 import { createSaveTracker } from "./save-tracker";
-import type { DataChange, GridBulkValidationError, GridValidationErrorEvent, ViewCoord } from "../types";
+import type { DataChange, GridBulkValidationError, ViewCoord } from "../types";
 import { emitAfterWrites, reconcileNow, resolveRefOrWarn, skippedBy, type DataWriteContext, type DataWriteDeps, type GetState, type SetState, type WriteEnv } from "./data-write-core";
 import { applyCellUpdatesImpl, deleteCellsById, deleteSelectionImpl } from "./bulk-writes";
 import { updateCellsCore } from "./update-cells";
@@ -70,7 +70,7 @@ function emitBulkRejections(s: DataGridStoreState, ctx: DataWriteContext, source
   const onValidationError = s.onValidationError;
   if (!onValidationError || s.readOnly) return;
   const shown = rejected.map((cell) => (cell.message === UNPARSEABLE_MESSAGE ? { ...cell, message: s.labels.grid.editorTextRejected } : cell));
-  emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source: source as GridValidationErrorEvent["source"], rejected: shown })]); // source is the write source the error event names
+  emitAfterWrites(ctx, ["onValidationError", () => onValidationError({ source, rejected: shown })]);
 }
 
 export function createDataWriteActions(set: SetState, get: GetState, deps: DataWriteDeps): DataWriteActions {
@@ -94,7 +94,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
   };
   const applyCellUpdates: ApplyCellUpdatesAnyForm = (updates, options, rejected, warnings, appended) => {
     if (typeof options === "object") return applyCellUpdatesImpl(env, updates, options);
-    // a missing source falls through to the source checks, as before the options form
+    // a missing source still reaches the source checks of the write
     if (typeof options === "string") warnDeprecated("applyCellUpdates(updates, source, rejected, warnings, appended)", "applyCellUpdates(updates, { source, rejected, warnings, appended })");
     applyCellUpdatesImpl(env, updates, { source: options, rejected, warnings, appended });
   };

@@ -63,6 +63,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `RowPatch` | `{ rowId, changes }` | One whole-row update for `actions.updateRows`. `changes` maps column ids to new values. |
 | `CellPatch` | `{ rowId, columnId, value }` | One cell write for `actions.updateCells`, addressed by row id and column id. The grid skips an unknown id. |
 | `DataChange<TData>` | `{ ops, source, label?, reverts?, serverRowIds? }` | One batch of operations with its origin. |
+| `ApplyCellUpdatesOptions<TData>` | `{ source, rejected?, warnings?, appended? }` | The options of `applyCellUpdates`. `onValidationError` reports `rejected` with the same `source`. `appended` holds new rows of the grid's row type. |
 | `DeleteRowsOptions` | `{ source? }` | The options of `deleteRows`. `"stream"` marks a push from the server, so the delete gate does not run. |
 | `MoveRowsTarget` | `{ beforeRowId } \| { afterRowId }` | The target of `moveRows`: the row id the moved rows land before or after. |
 | `StandardSchemaV1Props`, `StandardSchemaV1Result`, `StandardSchemaV1SuccessResult`, `StandardSchemaV1FailureResult`, `StandardSchemaV1Issue`, `StandardSchemaV1PathSegment`, `StandardSchemaV1Types` | The Standard Schema v1 parts | The members of `StandardSchemaV1`, as the `@standard-schema/spec` package names them. |

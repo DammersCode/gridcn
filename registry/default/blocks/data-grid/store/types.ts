@@ -388,7 +388,7 @@ export type ReadableStoreState = Omit<DataGridStoreState, keyof ReadonlyStateArr
 
 export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
 
-export type { CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, MoveRowsTarget, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
+export type { ApplyCellUpdatesOptions, CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, MoveRowsTarget, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions } from "./action-types";
 
 /** What a live region announcement reports: the `kind` of a {@link LiveAnnouncement}. */

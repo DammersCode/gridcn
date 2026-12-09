@@ -168,7 +168,7 @@ Delete and Cut validate the empty value of the cell type. A column that rejects 
 
 | Prop | Type |
 |---|---|
-| `source` | `"paste" \| "fill" \| "stream" \| "replace" \| "delete" \| "cut" \| "edit"` |
+| `source` | `DataChange["source"]` |
 | `rejected` | `GridBulkValidationError[]` |
 
 These sources apply:
@@ -177,6 +177,7 @@ These sources apply:
 - `"replace"` also marks a find-and-replace batch.
 - `"delete"` and `"cut"` mark a Delete or Cut clear.
 - `"edit"` also marks a rejected checkbox toggle and an `editRows` call.
+- An `applyCellUpdates` call with `rejected` reports its own `source`.
 
 Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A row outside the view reports `viewRowIndex: -1`.
 
