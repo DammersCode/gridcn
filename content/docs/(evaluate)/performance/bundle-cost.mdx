@@ -34,7 +34,7 @@ The shadcn/ui components of the core, such as `button`, `popover`, and `calendar
 
 The date picker loads on the first calendar open. `react-day-picker` and `date-fns` add about 72 KiB minified, or 22 KiB gzip, in a chunk of their own. A grid without a `date` column never fetches it.
 
-The `select` editor loads in a chunk of its own. The grid requests it in idle time after the first `select` cell mounts. If an edit starts before the chunk is in, the cell shows its value, and Escape ends the edit. A grid without a `select` column never fetches it.
+The `select` editor loads in a chunk of its own. The grid requests it in idle time after the first editable `select` cell mounts. If an edit starts before the chunk is in, the cell shows its value, and Escape ends the edit. A grid without a `select` column never fetches it.
 
 `data-grid-io` imports the xlsx reader and the xlsx writer with a dynamic `import()`. Your bundler puts each one in its own chunk. The browser fetches the chunk on the first xlsx or xls import, or on the first xlsx export. CSV import and export never fetch it. `papaparse` loads the same way, in a chunk of its own, on the first CSV or TSV import.
 
