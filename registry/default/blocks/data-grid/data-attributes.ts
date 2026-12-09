@@ -88,7 +88,7 @@ export const GRID_ATTR = {
   emptyState: "data-grid-empty-state",
   /** root.tsx: the consumer `loadingState` node's container (rendered while `loading` is true, in place of the built-in skeleton/bar). */
   loadingState: "data-grid-loading-state",
-  /** root.tsx: `"start" | "end" | "top" | "bottom"`, a frozen-edge shadow shown while scrolled past that edge. */
+  /** root.tsx: `"start" | "end" | "top" | "bottom"`, the one cue of that edge while scrolled past it: a shadow at a pinned band (`data-pinned`), else a fade. */
   pinShadow: "data-grid-pin-shadow",
   /** cell-types/date.tsx, cell-types/select.tsx: a cell-type's own editor popup/portal content — `use-grid-interaction.ts` ignores pointer/click events that land inside one. */
   cellEditor: "data-grid-cell-editor",

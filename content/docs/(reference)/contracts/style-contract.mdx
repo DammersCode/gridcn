@@ -31,7 +31,7 @@ Set a variable on the grid or on any ancestor.
 | Variable | Effect | Default |
 |---|---|---|
 | `--grid-pin-shadow` | Color of the shadows at pinned bands | `oklch(0 0 0 / 10%)` |
-| `--grid-scroll-shadow` | Color of the shadows at sides without a pinned zone | `transparent` |
+| `--grid-scroll-shadow` | Color of the cue at sides without a pinned zone, in place of the fade color | Not set |
 | `--grid-shadow-size` | Size of the edge shadows | `8px` |
 | `--grid-scroll-fade-size` | Size of the edge fades. `0px` hides them | `min(12%, 2.5rem)` |
 | `--grid-scroll-fade-color` | Color of the edge fades | `--color-background` |
@@ -128,7 +128,7 @@ Each structural element carries one attribute for targeting:
 - Header: `data-grid-resize-handle`, `data-grid-header-menu-trigger`, `data-grid-column-reorder-handle`, `data-grid-header-filter-slot`, `data-grid-header-filter-trigger`, `data-grid-header-filter-popup`, `data-grid-header-menu-popup`, `data-grid-header-dropdown`, `data-grid-sort-indicator` (`"asc"` or `"desc"`), `data-grid-drop-indicator`
 - Touch: `data-grid-selection-handle` (`"start"` or `"end"`)
 - Row markers: `data-grid-marker-header`, `data-grid-marker-cell`, `data-grid-marker-number`, `data-grid-marker-checkbox`, `data-grid-reorder-handle`
-- Edge shadows and fades: `data-grid-pin-shadow` and `data-grid-scroll-fade` (`"start"`, `"end"`, `"top"`, or `"bottom"`), and `data-scrolled-start`, `data-scrolled-end`, `data-scrolled-top`, `data-scrolled-bottom` on the viewport
+- Edge shadows and fades: `data-grid-pin-shadow` (`"start"`, `"end"`, `"top"`, or `"bottom"`) on the one cue of each side, `data-pinned` on the cue at a pinned zone, and `data-scrolled-start`, `data-scrolled-end`, `data-scrolled-top`, `data-scrolled-bottom` on the viewport
 - Loading and empty: `data-grid-loading-skeleton`, `data-grid-loading-bar`, `data-grid-loading-state`, `data-grid-empty-state`
 - Editors: `data-grid-cell-editor` on the portaled content of a cell editor
 - Root: `data-grid-unbounded` after the viewport held more rows than the render cap

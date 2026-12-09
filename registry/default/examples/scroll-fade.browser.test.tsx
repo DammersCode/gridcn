@@ -39,12 +39,15 @@ function scrollerIn(root: Element, axis: "x" | "y"): HTMLElement {
 /** Crisp at the start edge, faded at the end edge; swapped once scrolled to the end. */
 async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
   const [start, end] = axis === "y" ? (["t", "b"] as const) : (["s", "e"] as const);
-  expect(fade(scroller, start)).toBeLessThan(1);
-  expect(fade(scroller, end)).toBeGreaterThan(1);
-  if (axis === "y") scroller.scrollTop = scroller.scrollHeight;
-  else scroller.scrollLeft = scroller.scrollWidth;
-  await expect.poll(() => fade(scroller, end)).toBeLessThan(1);
-  expect(fade(scroller, start)).toBeGreaterThan(1);
+  await expect.poll(() => [fade(scroller, start) < 1, fade(scroller, end) > 1]).toEqual([true, true]);
+  // Scroll again on each poll: the content can still grow after the first layout.
+  await expect
+    .poll(() => {
+      if (axis === "y") scroller.scrollTop = scroller.scrollHeight;
+      else scroller.scrollLeft = scroller.scrollWidth;
+      return [fade(scroller, start) > 1, fade(scroller, end) < 1];
+    })
+    .toEqual([true, true]);
 }
 
 async function expectAxeClean() {
@@ -132,7 +135,7 @@ describe("scroll-fade on scroll areas", () => {
     expect(fade(inner, "b")).toBe(0);
   });
 
-  it("the grid body fades under its edges through overlays and leaves the header unmasked", async () => {
+  it("the grid body fades under its edges through layers and leaves the header unmasked", async () => {
     await render(
       <DataGridProvider data={rows(200)} columns={columns} getRowId={(r) => r.id}>
         <DataGridRoot className="h-[300px]">
@@ -143,8 +146,7 @@ describe("scroll-fade on scroll areas", () => {
     );
     const grid = page.getByRole("grid").element();
     expect(getComputedStyle(grid).maskImage).toBe("none");
-    const overlay = (edge: string) => grid.querySelector<HTMLElement>(`[data-grid-scroll-fade="${edge}"]`);
-    const opacity = (edge: string) => (overlay(edge) ? getComputedStyle(overlay(edge)!).opacity : "missing");
+    const opacity = (side: Side) => layerStyle(grid, side)?.opacity;
     await expect.poll(() => opacity("bottom")).toBe("1");
     expect(opacity("top")).toBe("0");
     grid.scrollTop = grid.scrollHeight;
@@ -152,48 +154,62 @@ describe("scroll-fade on scroll areas", () => {
     await expect.poll(() => opacity("bottom")).toBe("0");
   });
 
-  it("the grid body shows either the pin shadow or the fade on each edge, never both", async () => {
+  it("the grid body shadows its pinned edge and fades its open edges, without pointer events", async () => {
     await render(<PinnedGrid />);
     const grid = page.getByRole("grid").element();
     grid.scrollLeft = 60;
     grid.scrollTop = 400;
-    await expect.poll(() => paints(fadeOf(grid, "end"))).toBe(true);
-    await expect.poll(() => paints(shadowOf(grid, "start"))).toBe(true);
-    for (const side of SIDES) expect([side, paints(shadowOf(grid, side)) && paints(fadeOf(grid, side))]).toEqual([side, false]);
-    // The pinned start edge keeps its shadow; the open edges fade.
-    expect(paints(fadeOf(grid, "start"))).toBe(false);
-    for (const side of ["end", "top", "bottom"] as const) expect([side, paints(fadeOf(grid, side))]).toEqual([side, true]);
-    for (const side of SIDES) expect(fadeOf(grid, side) ? getComputedStyle(fadeOf(grid, side)!).pointerEvents : "none").toBe("none");
+    await expect.poll(() => SIDES.map((side) => paints(layerOf(grid, side)))).toEqual([true, true, true, true]);
+    const background = getComputedStyle(grid).getPropertyValue("--color-background").trim();
+    const color = (side: Side) => layerStyle(grid, side)?.getPropertyValue("--grid-shadow-color").trim();
+    expect(layerOf(grid, "start")?.hasAttribute("data-pinned")).toBe(true);
+    expect(color("start")).not.toBe(background);
+    for (const side of ["end", "top", "bottom"] as const) expect([side, color(side)]).toEqual([side, background]);
+    for (const side of SIDES) expect([side, layerStyle(grid, side)?.pointerEvents]).toEqual([side, "none"]);
+  });
+
+  it("a grid edge paints one layer when --grid-scroll-shadow sets a color: the shadow color, never a fade beside it", async () => {
+    const red = "rgb(255, 0, 0)";
+    await render(<PinnedGrid />);
+    const grid = page.getByRole("grid").element();
+    if (!(grid instanceof HTMLElement)) throw new Error("no grid element");
+    grid.style.setProperty("--grid-scroll-shadow", red);
+    grid.scrollLeft = 60;
+    grid.scrollTop = 400;
+    const painting = (side: Side) => [...grid.querySelectorAll<HTMLElement>(`[data-grid-pin-shadow="${side}"]`)].filter(paints);
+    await expect.poll(() => SIDES.map((side) => painting(side).length)).toEqual([1, 1, 1, 1]);
+    expect(painting("end").map((el) => getComputedStyle(el).backgroundImage)).toEqual([expect.stringContaining(red)]);
   });
 
   it("the grid fade hides while the keyboard moves the active cell, so the cell and its ring stay crisp", async () => {
     await render(<PinnedGrid />);
     const grid = page.getByRole("grid").element();
-    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(true);
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(true);
     await userEvent.click(page.getByRole("gridcell").nth(4));
     await userEvent.keyboard("{ArrowDown}");
-    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(false);
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
   });
 
   it("the grid fade hides while a clicked cell in the last visible row holds the focus", async () => {
     await render(<PinnedGrid />);
     const grid = page.getByRole("grid").element();
-    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(true);
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(true);
     const bottom = grid.getBoundingClientRect().bottom;
-    const lastVisible = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"]')].filter((cell) => cell.getBoundingClientRect().bottom <= bottom).at(-1)!;
+    const lastVisible = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"]')].filter((cell) => cell.getBoundingClientRect().bottom <= bottom).at(-1);
+    if (!lastVisible) throw new Error("no visible cell");
     await userEvent.click(lastVisible);
-    await expect.poll(() => paints(fadeOf(grid, "bottom"))).toBe(false);
+    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
   });
 
-  it("the pin shadows and the grid fade render without the shadcn scroll-fade utilities", async () => {
+  it("the edge shadows and fades render without the shadcn scroll-fade utilities", async () => {
     const restore = removeRules((rule) => rule.selectorText.split(",").some((selector) => selector.trim().startsWith(".scroll-fade")));
     try {
       await render(<PinnedGrid />);
       const grid = page.getByRole("grid").element();
       grid.scrollLeft = 60;
-      await expect.poll(() => paints(shadowOf(grid, "start"))).toBe(true);
-      await expect.poll(() => paints(fadeOf(grid, "end"))).toBe(true);
-      expect(getComputedStyle(fadeOf(grid, "end")!).backgroundImage).toContain("linear-gradient");
+      await expect.poll(() => paints(layerOf(grid, "start"))).toBe(true);
+      await expect.poll(() => paints(layerOf(grid, "end"))).toBe(true);
+      expect(layerStyle(grid, "end")?.backgroundImage).toContain("linear-gradient");
     } finally {
       restore();
     }
@@ -218,8 +234,12 @@ function PinnedGrid() {
   );
 }
 
-const shadowOf = (grid: Element, side: Side) => grid.querySelector<HTMLElement>(`[data-grid-pin-shadow="${side}"]`);
-const fadeOf = (grid: Element, side: Side) => grid.querySelector<HTMLElement>(`[data-grid-scroll-fade="${side}"]`);
+const layerOf = (grid: Element, side: Side) => grid.querySelector<HTMLElement>(`[data-grid-pin-shadow="${side}"]`);
+
+function layerStyle(grid: Element, side: Side): CSSStyleDeclaration | undefined {
+  const layer = layerOf(grid, side);
+  return layer ? getComputedStyle(layer) : undefined;
+}
 
 /** Whether the layer puts visible paint on screen: shown, opaque, with a non-transparent color. */
 function paints(el: HTMLElement | null): boolean {

@@ -101,22 +101,22 @@ Set these CSS variables on the grid or on any ancestor:
 
 | Variable | Effect | Default |
 | --- | --- | --- |
-| `--grid-scroll-shadow` | color of the shadows at sides without a pinned zone | `transparent` |
+| `--grid-scroll-shadow` | color of the cue at sides without a pinned zone, in place of the fade color | not set |
 | `--grid-pin-shadow` | color of the shadows at pinned zones | `oklch(0 0 0 / 10%)`. The CLI install sets 10% for light mode and 40% for dark mode |
 | `--grid-shadow-size` | width of the side shadows and height of the top and bottom shadows | `8px` |
 | `--grid-scroll-fade-size` | width of the side fades and height of the top and bottom fades. `0px` turns the fade off | `min(12%, 2.5rem)` |
 | `--grid-scroll-fade-color` | color that the rows and columns fade into | `--color-background` |
 
-To show shadows instead of fades, set a shadow color and turn the fade off:
+To show shadows instead of fades, set a shadow color and a shadow size:
 
 ```css
 .my-grid {
   --grid-scroll-shadow: var(--grid-pin-shadow);
-  --grid-scroll-fade-size: 0px;
+  --grid-scroll-fade-size: 8px;
 }
 ```
 
-For a different look, select the shadow elements. Each one has `data-grid-pin-shadow` with its side. A shadow at a pinned zone also has `data-pinned`. This rule restyles the end shadow:
+For a different look, select the cue elements. Each side has one, with `data-grid-pin-shadow` set to the side. The cue at a pinned zone also has `data-pinned`. This rule restyles the end fade:
 
 ```css
 [data-grid-pin-shadow="end"]:not([data-pinned]) {

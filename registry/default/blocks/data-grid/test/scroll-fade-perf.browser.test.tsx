@@ -6,10 +6,10 @@ import { columns, makeRows, measureScrollFps } from "./perf-probe.test-helper";
 import "@/app/global.css";
 
 const ARMS = {
-  off: "[data-grid-scroll-fade]{display:none}",
+  off: "[data-grid-pin-shadow]:not([data-pinned]){display:none}",
   overlay: "",
   // A mask on the scroller, measured for the record: it would also fade the header and pinned cells.
-  mask: '[data-grid-scroll-fade]{display:none}[role="grid"]{mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}',
+  mask: '[data-grid-pin-shadow]:not([data-pinned]){display:none}[role="grid"]{mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),transparent)}',
 } as const;
 type Arm = keyof typeof ARMS;
 

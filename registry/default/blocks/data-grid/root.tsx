@@ -53,10 +53,12 @@ import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-r
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
-// An edge without a pinned band fades instead, so its shadow is transparent unless `--grid-scroll-shadow` sets a color.
-const SCROLL_SHADOW = "var(--grid-scroll-shadow, transparent)";
+// An open edge fades into the background unless `--grid-scroll-shadow` sets a shadow color.
+const OPEN_EDGE_COLOR = "var(--grid-scroll-shadow, var(--grid-scroll-fade-color, var(--color-background)))";
 const SHADOW_SIZE = "var(--grid-shadow-size, 8px)";
-const shadowColor = (pinned: boolean) => (pinned ? PIN_SHADOW : SCROLL_SHADOW);
+const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
+const edgeColor = (pinned: boolean) => (pinned ? PIN_SHADOW : OPEN_EDGE_COLOR);
+const edgeSize = (pinned: boolean) => (pinned ? SHADOW_SIZE : SCROLL_FADE_SIZE);
 const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
 
 /**
@@ -220,62 +222,46 @@ type PinShadowProps = {
   pinned: { start: boolean; end: boolean; top: boolean; bottom: boolean };
 };
 
-/** The four edge shadows; each shows while its edge has scrolled content or a pinned band. */
+// A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
+// The gradient is a utility class, so a plain rule can restyle it.
+const EDGE = "pointer-events-none absolute opacity-0 transition-opacity from-(--grid-shadow-color) to-transparent";
+// Focus in the grid hides an open edge, because the active cell scrolls flush to the edge.
+const OPEN_EDGE = "forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):focus-within)_&]:invisible";
+
+/** One layer per edge while it has scrolled content: a shadow at a pinned band, a fade or the `--grid-scroll-shadow` color on an open edge. */
 function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: PinShadowProps): ReactNode {
   const startX = `var(--grid-pin-shadow-start-x, ${pinnedLeftWidth}px)`;
   const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
   return (
     <>
-      <ScrollFadeLayers startX={startX} endX={endX} topInset={topInset} bottomInset={bottomInset} pinned={pinned} />
       <div
         data-grid-pin-shadow="start"
         data-pinned={pinned.start ? "" : undefined}
         aria-hidden="true"
-        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-start])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb"
-        // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
-        // The gradient is a utility class, so a plain rule can restyle it.
-        style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.start)), zIndex: GRID_LAYER.pinShadow }}
+        className={cn(EDGE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100", !pinned.start && OPEN_EDGE)}
+        style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.start), ...shadowVar(edgeColor(pinned.start)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="end"
         data-pinned={pinned.end ? "" : undefined}
         aria-hidden="true"
-        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-end])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb"
-        style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.end)), zIndex: GRID_LAYER.pinShadow }}
+        className={cn(EDGE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100", !pinned.end && OPEN_EDGE)}
+        style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: edgeSize(pinned.end), ...shadowVar(edgeColor(pinned.end)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="top"
         data-pinned={pinned.top ? "" : undefined}
         aria-hidden="true"
-        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-top])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-b/srgb"
-        style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.top)), zIndex: GRID_LAYER.pinShadow }}
+        className={cn(EDGE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100", !pinned.top && OPEN_EDGE)}
+        style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.top), ...shadowVar(edgeColor(pinned.top)), zIndex: GRID_LAYER.pinShadow }}
       />
       <div
         data-grid-pin-shadow="bottom"
         data-pinned={pinned.bottom ? "" : undefined}
         aria-hidden="true"
-        className="pointer-events-none absolute opacity-0 transition-opacity [:where([data-scrolled-bottom])>&]:opacity-100 from-(--grid-shadow-color) to-transparent bg-linear-to-t/srgb"
-        style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SHADOW_SIZE, ...shadowVar(shadowColor(pinned.bottom)), zIndex: GRID_LAYER.pinShadow }}
+        className={cn(EDGE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100", !pinned.bottom && OPEN_EDGE)}
+        style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: edgeSize(pinned.bottom), ...shadowVar(edgeColor(pinned.bottom)), zIndex: GRID_LAYER.pinShadow }}
       />
-    </>
-  );
-}
-
-const SCROLL_FADE_SIZE = "var(--grid-scroll-fade-size, min(12%, 2.5rem))";
-// An overlay, not a mask on the scroller: a mask would fade the sticky header and pinned cells.
-// Focus in the grid hides it, because the active cell scrolls flush to the edge.
-const SCROLL_FADE =
-  "pointer-events-none absolute opacity-0 transition-opacity from-[var(--grid-scroll-fade-color,var(--color-background))] to-transparent forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):focus-within)_&]:invisible data-pinned:hidden";
-
-/** Fades the body edges that have more content beyond them, inside the header; a pinned edge hides its fade and keeps its shadow. */
-function ScrollFadeLayers({ startX, endX, topInset, bottomInset, pinned }: Pick<PinShadowProps, "topInset" | "bottomInset" | "pinned"> & { startX: string; endX: string }): ReactNode {
-  const layer = { zIndex: GRID_LAYER.pinShadow };
-  return (
-    <>
-      <div data-grid-scroll-fade="start" data-pinned={pinned.start ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-r/srgb rtl:bg-linear-to-l/srgb [:where([data-scrolled-start])>&]:opacity-100")} style={{ insetInlineStart: startX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="end" data-pinned={pinned.end ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-l/srgb rtl:bg-linear-to-r/srgb [:where([data-scrolled-end])>&]:opacity-100")} style={{ insetInlineEnd: endX, insetBlockStart: topInset, insetBlockEnd: bottomInset, width: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="top" data-pinned={pinned.top ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-b/srgb [:where([data-scrolled-top])>&]:opacity-100")} style={{ insetBlockStart: topInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
-      <div data-grid-scroll-fade="bottom" data-pinned={pinned.bottom ? "" : undefined} aria-hidden="true" className={cn(SCROLL_FADE, "bg-linear-to-t/srgb [:where([data-scrolled-bottom])>&]:opacity-100")} style={{ insetBlockEnd: bottomInset, insetInlineStart: startX, insetInlineEnd: endX, height: SCROLL_FADE_SIZE, ...layer }} />
     </>
   );
 }
