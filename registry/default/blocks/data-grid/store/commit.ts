@@ -1,5 +1,5 @@
 import { validateContextsFor, type CellValidateContext } from "../validation/validate-context";
-import type { ViewCoord, CellType, DataChange, DataOp } from "../types";
+import type { ViewCoord, CellType, DataChange, DataOp, GridBulkValidationError } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
@@ -29,8 +29,8 @@ export type CommitResult =
   | { noop: true; warnings?: readonly CellErrorEntry[] | undefined }
   | { pending: Promise<ValidateResult> };
 
-/** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */
-export type RowEdit = { row: unknown; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
+/** Per-row accumulator: the row as edited so far, its id, plus its per-column cell deltas (columnId -> entry). */
+export type RowEdit = { row: unknown; rowId: string; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
 
 /**
  * Warns once per instance (per passed Set) for every column whose `type` resolves to nothing in
@@ -195,6 +195,19 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
 }
 
 /**
+ * Whether a write gives the row at `dataRowIndex` the id `rowId` that another row holds, or that `claimed` gave another
+ * row of the batch, as `replaceRowIds` refuses; a new id the row may take goes into `claimed`.
+ */
+function takesHeldRowId(s: DataGridStoreState, rowId: string, priorId: string, dataRowIndex: number, claimed: Map<string, number>): boolean {
+  if (rowId === priorId) return false;
+  // resolved only on an id change, so a write that keeps the id leaves a cold index cold
+  const holder = s.dataWrite.rowIndexCache.resolve(s.data, s.getRowId).get(rowId) ?? claimed.get(rowId);
+  if (holder !== undefined && holder !== dataRowIndex) return true;
+  claimed.set(rowId, dataRowIndex);
+  return false;
+}
+
+/**
  * Shared value-write path for both `commitEditing` (editing session) and `commitCellValue` (direct
  * write, e.g. checkbox toggle). It runs `validate` unless `verdict` carries an answer already
  * awaited for `value`; a schema that answers with a promise returns `pending`, and the caller
@@ -230,9 +243,10 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   }
 
   const nextRow = setCellValue(row, column, nextValue);
+  const rowId = s.getRowId(nextRow, dataRowIndex);
+  if (takesHeldRowId(s, rowId, s.getRowId(row, dataRowIndex), dataRowIndex, new Map())) return { error: s.labels.grid.rowIdTaken };
   const nextData = s.data.slice();
   nextData[dataRowIndex] = nextRow;
-  const rowId = s.getRowId(nextRow, dataRowIndex);
   const change: DataChange<unknown> = {
     source: "edit",
     ops: [
@@ -293,13 +307,17 @@ export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): Ret
  * writes to the same row/column (last one wins), skipping readOnly cells, unresolvable rows/columns,
  * and no-op values (`sameCellValue` against the current value). Shared by `deleteSelection` and
  * `applyCellUpdates` so both funnel through one row-edit accumulation + operation-building path.
+ * A write that gives its row an id another row holds goes to `rejected` with `labels.grid.rowIdTaken`.
  */
 export function computeRowEditsBatch(
   s: DataGridStoreState,
   writes: { viewRowIndex: number; columnId: string; value: unknown }[],
+  rejected: GridBulkValidationError[] = [],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[]; touchedRows: number[] } | null {
   const rowEdits = new Map<number, RowEdit>();
   const columnById = new Map(s.visibleColumns.map((column) => [column.id, column] as const));
+  const priorIds = new Map<number, string>();
+  const claimed = new Map<string, number>();
 
   for (const write of writes) {
     const dataRowIndex = dataIndexAt(s, write.viewRowIndex);
@@ -318,24 +336,31 @@ export function computeRowEditsBatch(
     if (sameCellValue(s.cellTypes, column, prevValue, write.value)) continue;
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
+    let priorId = priorIds.get(dataRowIndex);
+    if (priorId === undefined) priorIds.set(dataRowIndex, (priorId = s.getRowId(s.data[dataRowIndex], dataRowIndex)));
+    const rowId = s.getRowId(row, dataRowIndex);
+    if (takesHeldRowId(s, rowId, priorId, dataRowIndex, claimed)) {
+      rejected.push({ rowId: priorId, columnId: column.id, viewRowIndex: write.viewRowIndex, value: write.value, message: s.labels.grid.rowIdTaken });
+      continue;
+    }
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, cells });
+    rowEdits.set(dataRowIndex, { row, rowId, cells });
   }
 
   if (rowEdits.size === 0) return null;
 
   const nextData = s.data.slice();
   const ops: DataOp<unknown>[] = [];
-  for (const [dataRowIndex, { row, cells }] of rowEdits) {
+  for (const [dataRowIndex, { row, rowId, cells }] of rowEdits) {
     const prevRow = s.data[dataRowIndex];
     nextData[dataRowIndex] = row;
     ops.push({
       type: "update",
-      rowId: s.getRowId(row, dataRowIndex),
+      rowId,
       row,
       prev: prevRow,
       cells: Array.from(cells.values()),
@@ -350,7 +375,7 @@ export function computeRowEditsBatch(
  * through the caller-supplied `rowIndex` map (never a view index, so a patch survives an active
  * sort), and every column is resolvable, not only visible ones (a streaming producer must be able
  * to write a column the user has hidden). Unknown rows, unknown columns, unloaded rows (`"hole"`),
- * read-only cells, and no-op writes (`sameCellValue`) are dropped. Under `source: "stream"` only a
+ * read-only cells, no-op writes (`sameCellValue`), and writes that give a row an id another row holds are dropped. Under `source: "stream"` only a
  * column with no `accessorKey` and no `setValue` counts as read-only, and a row whose save is in
  * flight is held with reason `"saving"`. Duplicate patches to one cell dedupe last-write-wins with `prev` held
  * at the pre-batch value.
@@ -381,6 +406,7 @@ export function computeCellPatchBatch(
   const skipped: UpdateCellsSkip[] = [];
   const rejected: PatchRejection[] = [];
   const warnings = new Map<string, CellErrorEntry>();
+  const claimed = new Map<string, number>();
   let contexts: Map<string, CellValidateContext> | null = null;
   const contextOf = (columnId: string) =>
     (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
@@ -438,16 +464,21 @@ export function computeCellPatchBatch(
       skipped.push({ patchIndex, reason: "no-op" });
       continue;
     }
+    const row = setCellValue<unknown, typeof column>(baseRow, column, value);
+    const rowId = s.getRowId(row, dataRowIndex);
+    if (takesHeldRowId(s, rowId, patch.rowId, dataRowIndex, claimed)) {
+      skipped.push({ patchIndex, reason: "id-taken" });
+      continue;
+    }
     const warningKey = cellErrorKey(patch.rowId, column.id);
     if (warning === undefined) warnings.delete(warningKey);
     else warnings.set(warningKey, { rowId: patch.rowId, columnId: column.id, message: warning });
 
-    const row = setCellValue<unknown, typeof column>(baseRow, column, value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     const earlier = cells.get(column.id);
     const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
-    rowEdits.set(dataRowIndex, { row, cells });
+    rowEdits.set(dataRowIndex, { row, rowId, cells });
   }
 
   const flagged = Array.from(warnings.values());
@@ -457,13 +488,13 @@ export function computeCellPatchBatch(
   const ops: DataOp<unknown>[] = [];
   // The data indices whose values actually changed — the incremental view-index path's input.
   const touchedRows: number[] = [];
-  for (const [dataRowIndex, { row, cells }] of rowEdits) {
+  for (const [dataRowIndex, { row, rowId, cells }] of rowEdits) {
     const prevRow = s.data[dataRowIndex];
     nextData[dataRowIndex] = row;
     touchedRows.push(dataRowIndex);
     ops.push({
       type: "update",
-      rowId: s.getRowId(row, dataRowIndex),
+      rowId,
       row,
       prev: prevRow,
       cells: Array.from(cells.values()),

@@ -313,6 +313,7 @@ function gridLabels(fmt: Format): DataGridLabels["grid"] {
     cellRenderError: "Could not show this value.",
     editorTextRejected: "Could not read this value.",
     longTextTooLong: (max) => `Too long: max ${fmt(max)} characters`,
+    rowIdTaken: "Another row already has this id.",
     loading: "Loading…",
     datePlaceholder: "yyyy-mm-dd",
     dateCalendarAriaLabel: "Calendar",

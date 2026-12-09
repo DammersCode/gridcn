@@ -96,6 +96,19 @@ describe("history after an edit of the row id field", () => {
     expect(grid.data()[1]).toEqual({ id: "r1", name: "n1" });
   });
 
+  it("refuses an edit onto an id another row holds, so an undo renames no other row", () => {
+    const grid = renamed();
+    act(() => {
+      grid.store().getState().actions.startEditing({ rowId: "z", columnId: "id" });
+      grid.store().getState().actions.commitEditing("r1");
+    });
+    act(() => grid.store().getState().actions.cancelEditing());
+    expect(grid.data()[3]!.id).toBe("z");
+    act(() => grid.history().undo());
+    expect(grid.data().map((row) => row.id)).toEqual(["r0", "r1", "r2", "r3", "r4", "r5"]);
+    expect(grid.data()[1]!.name).toBe("n1");
+  });
+
   it("skips an insert of the new id, which data already holds", () => {
     const grid = renamed();
     let added = true;
