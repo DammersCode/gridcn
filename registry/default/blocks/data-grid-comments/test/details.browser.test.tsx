@@ -101,7 +101,7 @@ describe("comments: escape, announcer, hints", () => {
     try {
       api?.actions.selectCell({ rowId: "r1", columnId: "name" });
       await expect.poll(() => document.activeElement).toBe(outside);
-      await frames(3); // React commits and arms the announce check
+      await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
       await vi.advanceTimersByTimeAsync(600);
       await frames(3);
     } finally {

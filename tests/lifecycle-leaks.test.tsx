@@ -48,6 +48,7 @@ function residue() {
     timers: live.timers.size,
     intervals: live.intervals.size,
     frames: live.frames.size,
+    shortTimers: live.shortTimers.size,
     observers: live.observers,
   };
 }
@@ -139,14 +140,14 @@ afterAll(() => {
   for (const undo of restore.reverse()) undo();
 });
 
-/** Polls until the grid's pending frames and short timers have fired; a loop that re-arms forever stops at the deadline and shows in residue(). */
+/** Waits up to 500 ms for the grid's pending frames and short timers; a loop that re-arms forever shows in residue(). */
 async function settle(pending = () => live.frames.size + live.shortTimers.size > 0) {
   // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
   const deadline = performance.now() + 500;
   while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
 }
 
-/** Lets the mount's frames and the grid timers due within 20 ms run, so the unmount lands while longer work is still in flight. */
+/** Runs the frames armed at mount and the grid timers due within 20 ms. */
 function afterMountWork() {
   const horizon = performance.now() + 20;
   const frames = [...live.frames];
@@ -200,7 +201,7 @@ describe("the leak counters", () => {
     resetCounts();
     await mountAndUnmount(Leaky);
     ownAll = false;
-    expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, observers: 1 });
+    expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, shortTimers: 0, observers: 1 });
     stop();
     resetCounts();
   });
@@ -220,6 +221,26 @@ describe("the leak counters", () => {
     ownAll = false;
     expect(residue().listeners).toEqual(expect.arrayContaining([expect.stringContaining("window:mounted")]));
     window.removeEventListener("mounted", onMounted);
+    resetCounts();
+  });
+
+  it("catch a short timer that re-arms itself forever", async () => {
+    let running = true;
+    function Polling() {
+      useEffect(() => {
+        const poll = () => void (running && setTimeout(poll, 10));
+        poll();
+      }, []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Polling);
+    await settle();
+    ownAll = false;
+    expect(residue().shortTimers).toBe(1);
+    running = false;
+    await settle();
     resetCounts();
   });
 
@@ -269,6 +290,6 @@ describe("a demo leaves nothing of the grid behind after unmount", () => {
     resetCounts();
     for (let i = 0; i < CYCLES; i++) await mountAndUnmount(Demo);
     await settle();
-    expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, observers: 0 });
+    expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, shortTimers: 0, observers: 0 });
   });
 });

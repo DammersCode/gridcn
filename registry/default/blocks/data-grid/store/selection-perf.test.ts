@@ -156,8 +156,8 @@ describe("hidden checked rows perf (100k rows)", () => {
     expect(store.getState().hiddenCheckedRowIds.size).toBe(0);
     expect(store.getState().selection.rows.length).toBe(ROW_COUNT);
     console.log(`100k checks through a filter: hide ${hideMs.toFixed(1)}ms, restore ${restoreMs.toFixed(1)}ms, plain id map ${plainMs.toFixed(1)}ms`);
-    // Idle hide measured 20-101 ms at 3.4-7.6x the id map, up to 147 ms and 7.9x under load.
-    const ceiling = budget({ floor: 200, cap: 1000, k: 20, reference: plainMs });
+    // Idle hide 20-101 ms, loaded up to 147 ms; an array dedupe of the hidden ids measured 17.8 s.
+    const ceiling = budget({ floor: 200, cap: 400, k: 20, reference: plainMs });
     expect(hideMs).toBeLessThan(ceiling);
     expect(restoreMs).toBeLessThan(ceiling);
   }, 30_000);
@@ -205,7 +205,7 @@ describe("controlled selection perf (1M rows)", () => {
     expect(emissions).toBe(1);
     expect(emitted!.rowIds).toHaveLength(1_000_000);
     console.log(`row channel at 1M rows: ${ms.toFixed(1)}ms, rowIds length ${emitted!.rowIds.length}`);
-    // O(n) rowIds over 1M rows guards against a per-row allocation storm; idle runs measured 20-87 ms, loaded 22-59 ms, at 1.3-4.9x a 100k id map.
+    // Idle 20-87 ms, loaded 22-59 ms: 1.3-4.9x a 100k id map.
     expect(ms).toBeLessThan(budget({ floor: 500, cap: 2000, k: 40, reference: plainMs }));
   }, 30_000);
 });
