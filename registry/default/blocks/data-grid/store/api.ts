@@ -7,7 +7,7 @@ import { resolveRefOrWarn } from "./data-write-core";
 import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
 import { firstIndexOfIds } from "../interaction/history";
-import { takenIdUpdates } from "./commit";
+import { takenIdUpdates } from "./row-id-claims";
 import type { DataChange } from "../types";
 import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
 

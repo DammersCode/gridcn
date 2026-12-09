@@ -1,6 +1,7 @@
 import { clearErrorsForOps, mergeCellErrors, pruneCellErrors } from "./compute";
 import { sourceRefusal } from "./write-refusal";
-import { idChangesOf, takenIdUpdates, warnFlagsForOps } from "./commit";
+import { warnFlagsForOps } from "./commit";
+import { idChangesOf, takenIdUpdates } from "./row-id-claims";
 import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChangeWith, firstIndexOfIds } from "../interaction/history";
@@ -8,7 +9,7 @@ import { forgetDeferredRows } from "./deferred-rows";
 import { afterRenames, moveRenamed, withRenames } from "./row-id-swap";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
-import type { DataChange, DataOp } from "../types";
+import type { DataChange } from "../types";
 import { rebuildRowOpView, rowsToValidate, UNVALIDATED_SOURCE, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { CellErrorEntry, DataGridStoreState } from "./types";
 declare const process: { env: { NODE_ENV?: string | undefined } };
