@@ -102,7 +102,9 @@ async function typeInto(row: number, columnId: string, text: string): Promise<vo
   await userEvent.keyboard("{Enter}");
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 
 function scrollGridsToEnd(): void {
   for (const el of document.querySelectorAll<HTMLElement>("*")) {
@@ -296,17 +298,27 @@ describe("data-grid-learn-failures-demo", () => {
 
 describe("data-grid-learn-streaming-demo", () => {
   it("pushes prices while Live prices is on and stops when it is off", { timeout: 30_000 }, async () => {
-    await render(<LearnStreamingDemo />);
-    const prices = () => [...document.querySelectorAll('[role="gridcell"][data-column-id="price"]:not([data-skeleton])')].map((cell) => cell.textContent).join();
-    await expect.poll(prices).not.toBe("");
-    const loaded = prices();
-    await expect.poll(prices, { timeout: 10_000 }).not.toBe(loaded);
-    await userEvent.click(page.getByRole("switch", { name: /Live prices/ }));
-    await sleep(200);
-    const paused = prices();
-    // Three ticks of 700 ms.
-    await sleep(2100);
-    expect(prices()).toBe(paused);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      await render(<LearnStreamingDemo />);
+      const prices = () => [...document.querySelectorAll('[role="gridcell"][data-column-id="price"]:not([data-skeleton])')].map((cell) => cell.textContent).join();
+      const tick = async () => {
+        await vi.advanceTimersByTimeAsync(700);
+        await frames(3);
+      };
+      await expect.poll(prices).not.toBe("");
+      const loaded = prices();
+      // a tick may pick only symbols off this page
+      for (let i = 0; i < 15 && prices() === loaded; i++) await tick();
+      expect(prices()).not.toBe(loaded);
+      await userEvent.click(page.getByRole("switch", { name: /Live prices/ }));
+      await expect.poll(() => vi.getTimerCount()).toBe(0);
+      const paused = prices();
+      for (let i = 0; i < 3; i++) await tick();
+      expect(prices()).toBe(paused);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -30,8 +30,8 @@ const modules = import.meta.glob<Record<string, unknown>>("../registry/default/e
 let ownAll = false;
 const ownedByGrid = () => ownAll || /[\\/]registry[\\/]/.test(new Error().stack ?? "");
 
-type Live = { listeners: Map<string, number>; timers: Set<unknown>; intervals: Set<unknown>; frames: Set<number>; observers: number };
-const live: Live = { listeners: new Map(), timers: new Set(), intervals: new Set(), frames: new Set(), observers: 0 };
+type Live = { listeners: Map<string, number>; timers: Set<unknown>; shortTimers: Set<unknown>; intervals: Set<unknown>; frames: Set<number>; observers: number };
+const live: Live = { listeners: new Map(), timers: new Set(), shortTimers: new Set(), intervals: new Set(), frames: new Set(), observers: 0 };
 const restore: (() => void)[] = [];
 
 function patch<T extends object, K extends keyof T>(target: T, key: K, wrap: (original: T[K]) => T[K]): void {
@@ -74,15 +74,18 @@ beforeAll(() => {
     });
   }
   patch(globalThis, "setTimeout", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
+    const owned = ownedByGrid();
     const handle: ReturnType<typeof setTimeout> = set(() => {
       live.timers.delete(handle);
+      live.shortTimers.delete(handle);
       fn(...(args as []));
     }, ms);
-    if ((ms ?? 0) >= 1000 && ownedByGrid()) live.timers.add(handle);
+    if (owned) ((ms ?? 0) >= 1000 ? live.timers : live.shortTimers).add(handle);
     return handle;
   }) as typeof setTimeout);
   patch(globalThis, "clearTimeout", (clear) => ((handle: Parameters<typeof clearTimeout>[0]) => {
     live.timers.delete(handle);
+    live.shortTimers.delete(handle);
     clear(handle);
   }));
   patch(globalThis, "setInterval", (set) => ((fn: () => void, ms?: number, ...args: unknown[]) => {
@@ -135,7 +138,15 @@ afterAll(() => {
   for (const undo of restore.reverse()) undo();
 });
 
-const wait = (ms: number) => act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
+/** Polls until the grid's frames and short timers armed so far have fired; a loop that re-arms forever stops at the deadline and shows in residue(). */
+async function settle(armedNow = false) {
+  const frames = armedNow ? new Set(live.frames) : live.frames;
+  const shortTimers = armedNow ? new Set(live.shortTimers) : live.shortTimers;
+  const pending = () => [...frames].some((handle) => live.frames.has(handle)) || [...shortTimers].some((handle) => live.shortTimers.has(handle));
+  // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
+  const deadline = performance.now() + 500;
+  while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+}
 
 async function mountAndUnmount(Demo: ComponentType) {
   const host = document.createElement("div");
@@ -143,7 +154,7 @@ async function mountAndUnmount(Demo: ComponentType) {
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => root.render(createElement(Demo)));
-  await wait(20);
+  await settle(true);
   await act(async () => root.unmount());
   host.remove();
 }
@@ -215,10 +226,10 @@ describe("a demo leaves nothing of the grid behind after unmount", () => {
     if (!Demo) throw new Error(`no component in ${name}`);
     // the first mount runs module-level setup once
     await mountAndUnmount(Demo);
-    await wait(50);
+    await settle();
     resetCounts();
     for (let i = 0; i < CYCLES; i++) await mountAndUnmount(Demo);
-    await wait(100);
+    await settle();
     expect(residue()).toEqual({ listeners: [], timers: 0, intervals: 0, frames: 0, observers: 0 });
   });
 });

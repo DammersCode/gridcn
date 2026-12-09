@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -45,6 +45,9 @@ function Harness({ options = {}, data = rows, readOnly = false, labels }: { opti
 
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 const announcer = (): string => document.querySelector("[data-grid-comments-announcer]")?.textContent ?? "";
 
 afterEach(async () => {
@@ -94,9 +97,16 @@ describe("comments: escape, announcer, hints", () => {
     // the select pulls focus into the grid a render later; send it straight back out, so the 250 ms announce check finds it outside under any load
     const outside = page.getByRole("button", { name: "outside" }).element() as HTMLElement;
     document.querySelector("[role=grid]")!.addEventListener("focusin", () => outside.focus(), { once: true });
-    api?.actions.selectCell({ rowId: "r1", columnId: "name" });
-    await expect.poll(() => document.activeElement).toBe(outside);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      api?.actions.selectCell({ rowId: "r1", columnId: "name" });
+      await expect.poll(() => document.activeElement).toBe(outside);
+      await frames(3); // React commits and arms the announce check
+      await vi.advanceTimersByTimeAsync(600);
+      await frames(3);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(announcer()).toBe("");
   });
 
