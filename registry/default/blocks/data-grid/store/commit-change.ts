@@ -5,7 +5,7 @@ import { withMoveNeighbors } from "./move-neighbors";
 import { withoutHiddenCheckedRows } from "./hidden-checked-rows";
 import { applyChangeWith, firstIndexOfIds } from "../interaction/history";
 import { forgetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { followStaleRows } from "./server-stale";
 import { followActiveRow } from "./follow-active-row";
 import type { DataChange } from "../types";
@@ -21,8 +21,8 @@ function rowsChanged(prev: readonly unknown[], next: readonly unknown[]): boolea
 }
 
 /** The cell errors after `change`: its flags merged over the cleared map, pruned to the rows left, then the row verdicts unless the change is a server push. */
-function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChange<unknown>, { nextData, flags }: { nextData: readonly unknown[]; flags: readonly CellErrorEntry[] | undefined }): ReadonlyMap<string, string> {
-  const cleared = clearErrorsForOps(s.cellErrors, change.ops);
+function changeCellErrors(env: WriteEnv, s: DataGridStoreState, change: DataChange<unknown>, { nextData, flags, base }: { nextData: readonly unknown[]; flags: readonly CellErrorEntry[] | undefined; base: ReadonlyMap<string, string> }): ReadonlyMap<string, string> {
+  const cleared = clearErrorsForOps(base, change.ops);
   const opFlags = change.source !== UNVALIDATED_SOURCE ? warnFlagsForOps(s, change.ops, nextData) : [];
   const allFlags = flags ? [...opFlags, ...flags] : opFlags;
   const pruned = pruneCellErrors(allFlags.length > 0 ? mergeCellErrors(cleared, allFlags) : cleared, nextData, s.getRowId);
@@ -60,13 +60,14 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
   env.pruneRowValidationKeys(nextData, s.getRowId);
-  const cellErrors = changeCellErrors(env, s, change, { nextData, flags });
+  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index)) : null;
+  const cellErrors = changeCellErrors(env, s, change, { nextData, flags, base: renames?.cellErrors ?? s.cellErrors });
   const view = rebuildRowOpView(s, nextData);
-  if (indexById) {
-    const identity = identityAfterWrite(s, nextData, writtenRows(change, indexById).map(([, index]) => index));
+  if (renames) {
     writeThenEmit(ctx, s, { next: nextData, change }, () =>
-      set({ data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true), ...identity }),
+      set(withRenames(s, renames, { data: nextData, cellErrors, ...view, ...followView(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId, true) })),
     );
+    afterRenames(env, s, renames);
     return;
   }
   const editRemap = remapEditing(s, view.viewIndex, s.visibleColumns, nextData, s.getRowId);

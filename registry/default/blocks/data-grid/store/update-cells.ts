@@ -5,7 +5,8 @@ import { computeCellPatchBatch, patchesNeedAsyncCheck, prevalidatePatches, type 
 import { warnDev } from "../is-dev";
 import { reportCallbackError } from "./write-ack";
 import { pendingRows, rememberDeferredRows, resetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite, patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
+import { patchesLeaveViewAlone, resolveReorder, writtenRowsAt } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { movesTreeRows, refreshedGroups, treeReorder, viewInputSorts } from "./group-patch";
 import { searchAfterBatch } from "./search-after-write";
 import { markStaleRows, requestReshape } from "./server-stale";
@@ -100,9 +101,9 @@ function writtenCellKeys(ops: readonly DataOp<unknown>[]): Set<string> {
 }
 
 /** The cell errors after a batch: the row verdicts over the cleared map, plus the batch warnings and the prevalidated warnings of the cells it wrote. */
-function batchCellErrors(env: WriteEnv, s: DataGridStoreState, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[] }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
+function batchCellErrors(env: WriteEnv, s: DataGridStoreState, base: ReadonlyMap<string, string>, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[]; warnings: readonly CellErrorEntry[] }, prevalidatedWarnings?: readonly CellErrorEntry[]): ReadonlyMap<string, string> {
   // With no cell errors, clearErrorsForOps returns the same map, so the streaming hot path pays nothing.
-  const validated = env.applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
+  const validated = env.applyRowValidation(s, clearErrorsForOps(base, batch.ops), batch.nextData, batch.ops);
   let writtenWarnings: readonly CellErrorEntry[] = [];
   if (prevalidatedWarnings?.length) {
     const written = writtenCellKeys(batch.ops);
@@ -121,8 +122,8 @@ type PatchWrite = {
   nextData: readonly unknown[];
 };
 
-/** What one patch write sets beside the data: its cell errors, its stale marks, the flash of its cells, and an id-change bump. */
-type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null; identity: Partial<Pick<DataGridStoreState, "rowIdentityVersion">> };
+/** What one patch write sets beside the data: its cell errors, its stale marks, the flash of its cells, and the state an id change moves. */
+type WriteExtras = { cellErrors: ReadonlyMap<string, string>; marks: ReturnType<typeof markStaleRows>; flash: Pick<DataGridStoreState, "flashingCells"> | null; identity: Partial<DataGridStoreState> };
 
 /** Fast path: no view rebuild, so view-derived state keeps its identity; a grouped view still gets fresh aggregates. */
 function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextData }: PatchWrite, reorder: "defer" | "frame" | "never", write: WriteExtras): void {
@@ -178,10 +179,12 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");
-  const cellErrors = batchCellErrors(env, s, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
-  const identity = identityAfterWrite(s, nextData, batch.touchedRows);
+  const renames = renamesOfWrite(env, s, nextData, batch.touchedRows);
+  const cellErrors = batchCellErrors(env, s, renames.cellErrors, { nextData, ops: batch.ops, warnings: batch.warnings }, prevalidatedWarnings);
+  const identity = renames.renamed.length === 0 ? renames.state : withRenames(s, renames, { data: nextData });
   if (reorder === "immediate") writeWithRebuild(env, w, { cellErrors, marks, flash, identity });
   else writeWithoutRebuild(env, w, reorder, { cellErrors, marks, flash, identity });
+  afterRenames(env, s, renames);
 }
 
 /** The flash of the cells a batch applied, in visible columns; it rides on the data write, so a tick notifies once. */

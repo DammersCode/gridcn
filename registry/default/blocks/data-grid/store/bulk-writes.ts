@@ -5,7 +5,8 @@ import { warnDevOnce } from "../is-dev";
 import { holdInSlot, supersede } from "./gate-signal";
 import { reportCallbackError } from "./write-ack";
 import { forgetDeferredRows } from "./deferred-rows";
-import { identityAfterWrite, writtenRowsAt } from "./row-index";
+import { writtenRowsAt } from "./row-index";
+import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { emptySelection, rectFromCorners, selectionRects } from "../selection";
 import { checkedRowsUnloaded, checkedRowsView, dropShownChecks, withChecks } from "./checked-rows";
 import type { DataChange, GridBulkValidationError } from "../types";
@@ -47,16 +48,17 @@ function writeClears(env: WriteEnv, s: DataGridStoreState, { writes, rejected, w
     ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
     forgetDeferredRows(ctx);
     ctx.lastEmittedData = batch.nextData;
-    const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, batch.ops);
+    const renames = renamesOfWrite(env, s, batch.nextData, batch.touchedRows);
+    const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, batch.ops);
     const cellErrors = mergeCellErrors(validated, warnings);
     writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
-      set({
+      set(withRenames(s, renames, {
         data: batch.nextData,
         cellErrors,
-        ...identityAfterWrite(s, batch.nextData, batch.touchedRows),
         ...reconcileAfterWrite(s, batch.nextData, batch.ops),
-      }),
+      })),
     );
+    afterRenames(env, s, renames);
   }
   env.emitBulkRejections(source, taken.length > 0 ? [...rejected, ...taken] : rejected);
 }
@@ -164,17 +166,19 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = batch.nextData;
-  const validated = applyRowValidation(s, clearErrorsForOps(s.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
+  const renames = renamesOfWrite(env, s, batch.nextData, touchedRows);
+  const validated = applyRowValidation(s, clearErrorsForOps(renames.cellErrors, batch.ops), batch.nextData, grown ? rowsToValidate(batch.ops) : batch.ops);
   const cellErrors = warnings ? mergeCellErrors(validated, warnings) : validated;
   const cursor = updatedRect(s, updates);
   writeThenEmit(ctx, s, { next: batch.nextData, change: { source, ops: batch.ops } }, () =>
-    set(withChecks(s, {
+    set(withRenames(s, renames, withChecks(s, {
       data: batch.nextData,
       cellErrors,
       ...cursor,
       treeChecks: s.treeChecks,
-      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : { ...identityAfterWrite(s, batch.nextData, touchedRows), ...reconcileAfterWrite(s, batch.nextData, batch.ops) }),
-    }, (next) => dropShownChecks(next, s))),
+      ...(grown ? { rowIdentityVersion: s.rowIdentityVersion + 1, ...rebuildRowOpView(s, batch.nextData) } : reconcileAfterWrite(s, batch.nextData, batch.ops)),
+    }, (next) => dropShownChecks(next, s)))),
   );
+  afterRenames(env, s, renames);
   if (refused) env.emitBulkRejections(source, refused);
 }
