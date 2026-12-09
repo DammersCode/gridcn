@@ -9,6 +9,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InstallCommand } from "@/components/install-command";
+import { ScrollTable } from "@/components/scroll-table";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -195,6 +196,31 @@ describe("scroll-fade on scroll areas", () => {
     await expectAxeClean();
   });
 
+  it("a docs code panel and a docs table draw the focus ring on an unmasked box around the faded scroller", async () => {
+    await render(
+      <div style={{ width: 220 }}>
+        <InstallCommand item="data-grid" />
+        <ScrollTable aria-label="Wide table">
+          <tbody>
+            <tr>
+              <td>{"wide ".repeat(40)}</td>
+            </tr>
+          </tbody>
+        </ScrollTable>
+      </div>,
+    );
+    const scrollers = [page.getByRole("region", { name: "Install command" }).element(), page.getByRole("table", { name: "Wide table" }).element().parentElement];
+    for (const scroller of scrollers) {
+      if (!(scroller instanceof HTMLElement)) throw new Error("no scroller");
+      for (let i = 0; i < 12 && document.activeElement !== scroller; i++) await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(scroller);
+      expect(getComputedStyle(scroller).maskImage).not.toBe("none");
+      const ringBox = ringBoxOf(scroller);
+      expect(ringBox && ringBox !== scroller).toBe(true);
+      expect(ringBox ? getComputedStyle(ringBox).maskImage : "missing").toBe("none");
+    }
+  });
+
   it("a fade mask applies only inside @supports (animation-timeline: scroll()), so a browser without scroll timelines shows no fade", async () => {
     await render(
       <>
@@ -349,6 +375,12 @@ function paints(el: HTMLElement | null): boolean {
   const style = getComputedStyle(el);
   const color = style.getPropertyValue("--grid-shadow-color").trim();
   return style.display !== "none" && style.visibility === "visible" && style.opacity === "1" && color !== "transparent" && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+}
+
+/** The nearest box from `el` up that paints a focus ring as a box-shadow. */
+function ringBoxOf(el: HTMLElement): HTMLElement | null {
+  for (let box: HTMLElement | null = el; box; box = box.parentElement) if (getComputedStyle(box).boxShadow !== "none") return box;
+  return null;
 }
 
 /** One entry per style rule that sets a mask on `el`: whether an `@supports (animation-timeline: scroll())` wraps it. */
