@@ -149,7 +149,7 @@ function LongTextEditor({
             if (e.shiftKey || e.altKey) insertLineBreak();
             else commitDraft({ dx: 0, dy: 1 });
           }}
-          className="block max-h-75 min-h-37.5 w-full resize-none overflow-y-auto border-none bg-transparent text-[length:inherit] shadow-none outline-none"
+          className="block max-h-75 min-h-37.5 w-full resize-none overflow-y-auto scroll-fade-y border-none bg-transparent text-[length:inherit] shadow-none outline-none"
         />
       </PopoverContent>
     </Popover>

@@ -233,7 +233,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
                 reorderSorts(fromIndex, toIndex, columnId);
               }}
             >
-              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
+              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1 scroll-fade-y">
                 {sorts.map((sort, index) => {
                   // a column already used by another row is excluded from this row's own options, not from every row.
                   const offered = sortableColumns.filter((c) => c.id === sort.columnId || !sortedColumnIds.has(c.id));

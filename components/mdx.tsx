@@ -22,7 +22,7 @@ export function getMDXComponents(components?: MDXComponents) {
     ...defaultMdxComponents,
     pre: CodeSample,
     table: (props: ComponentProps<'table'>) => (
-      <div tabIndex={0} className="relative overflow-auto prose-no-margin my-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <div tabIndex={0} className="relative overflow-auto scroll-fade-x prose-no-margin my-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <table {...props} />
       </div>
     ),

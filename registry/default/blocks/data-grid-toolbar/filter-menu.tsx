@@ -362,7 +362,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {filters.length > 0 && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto" />}
+          {filters.length > 0 && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto scroll-fade-y" />}
         </div>
       </PopoverContent>
     </Popover>

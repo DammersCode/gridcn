@@ -136,7 +136,7 @@ describe("DataGridKeybindingsDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveClass("uppercase");
-    expect(dialog).toHaveClass("overflow-y-auto");
+    expect(dialog).toHaveClass("max-h-[80vh]");
   });
 
   it("lists an action that a command wires", () => {

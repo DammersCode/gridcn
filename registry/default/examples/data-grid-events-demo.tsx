@@ -76,7 +76,7 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
                   <span className="font-medium text-foreground">{entry.source}</span>
                   <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
                 </div>
-                <pre className="overflow-x-auto text-[11px] leading-snug text-muted-foreground">
+                <pre className="overflow-x-auto scroll-fade-x text-[11px] leading-snug text-muted-foreground">
                   {JSON.stringify(entry.payload, null, 2)}
                 </pre>
               </li>
