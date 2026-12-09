@@ -3,6 +3,8 @@ import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import type { CellRef, FilterNode, SortSpec, ViewCoord } from "../types";
 import { viewRowsByDataIndex } from "./view-rows";
 
+type RowIdOf = (row: unknown, index: number) => string;
+
 /**
  * Lazily-built, incrementally-maintained `rowId -> dataIndex` map for {@link DataGridActions.updateCells}.
  *
@@ -16,8 +18,6 @@ import { viewRowsByDataIndex } from "./view-rows";
  * replaces `data` without invalidating (a bug, or a future action) is caught on the next lookup
  * instead of silently writing to the wrong row.
  */
-type RowIdOf = (row: unknown, index: number) => string;
-
 export type RowIndexCache = {
   /** `rowId -> dataIndex` for `data`, rebuilding when stale. */
   resolve(data: readonly unknown[], getRowId: RowIdOf): ReadonlyMap<string, number>;

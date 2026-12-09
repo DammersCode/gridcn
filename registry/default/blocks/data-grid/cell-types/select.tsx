@@ -105,7 +105,7 @@ const useSelectEditor = lazyPart(() => import("./select-editor"), "the select ed
 const preloadSelectEditor = useSelectEditor.preload;
 
 function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
-  // once per page, not an effect per cell: the editor is in before the first edit, so no key reaches the busy label
+  // once per page, not an effect per cell, so the chunk is usually in before the first edit
   preloadSelectEditor();
   const key = toSafeText(value);
   const choice = findChoice(options?.choices, key);
