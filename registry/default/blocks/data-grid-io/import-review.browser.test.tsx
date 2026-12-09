@@ -206,7 +206,7 @@ describe("import review timing", () => {
   });
 });
 
-type Row =Record<string, unknown> & { id: string };
+type Row = Record<string, unknown> & { id: string };
 const columns: ColumnDef<Row>[] = [
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
   { id: "role", header: "Role", accessorKey: "role", type: "text" },
