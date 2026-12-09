@@ -67,6 +67,35 @@ describe("history after an edit of the row id field", () => {
     expect(grid.data()[0]).toEqual({ id: "r3", name: "back" });
   });
 
+  it("redoes the rename after its undo", () => {
+    const grid = renamed();
+    act(() => grid.history().undo());
+    act(() => grid.history().redo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[3]).toEqual({ id: "z", name: "n3" });
+  });
+
+  it("redoes the rename over a cold row index", () => {
+    const grid = renamed();
+    act(() => grid.history().undo());
+    // an insert drops the row index, so the redo scans for the ids it needs
+    act(() => grid.store().getState().actions.commitChange({ source: "stream", ops: [{ type: "insert", rowId: "new", row: { id: "new", name: "x" }, index: 6 }] }));
+    act(() => grid.history().redo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[3]).toEqual({ id: "z", name: "n3" });
+  });
+
+  it("undoes an app update that names the id before the write", () => {
+    const grid = renamed();
+    act(() => {
+      grid.history().record({ ops: [{ type: "update", rowId: "r1", row: { id: "y", name: "n1" }, prev: { id: "r1", name: "n1" } }] });
+    });
+    expect(grid.data()[1]!.id).toBe("y");
+    act(() => grid.history().undo());
+    expect(grid.onSkip).not.toHaveBeenCalled();
+    expect(grid.data()[1]).toEqual({ id: "r1", name: "n1" });
+  });
+
   it("skips an insert of the new id, which data already holds", () => {
     const grid = renamed();
     let added = true;
