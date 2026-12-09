@@ -2,7 +2,8 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, GridValidationErrorEvent } from "../types";
-import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { cellErrorKey, flashCellKey } from "./compute";
 
 type Row = { id: string; name: string };
 
@@ -11,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "name", header: "Name", accessorKey: "name" },
 ];
 
-function mount() {
+function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   const onValidationError = vi.fn<(event: GridValidationErrorEvent) => void>();
   const onDataChange = vi.fn();
@@ -20,12 +21,12 @@ function mount() {
     return null;
   }
   render(
-    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={Array.from({ length: 4 }, (_, i) => ({ id: `r${i}`, name: `n${i}` }))} onValidationError={onValidationError} onDataChange={onDataChange}>
+    <DataGridProvider columns={columns} getRowId={(row: Row) => row.id} defaultData={Array.from({ length: 4 }, (_, i) => ({ id: `r${i}`, name: `n${i}` }))} onValidationError={onValidationError} onDataChange={onDataChange} {...props}>
       <Probe />
     </DataGridProvider>,
   );
   const state = () => api!.getState();
-  return { state, ids: () => (state().data as Row[]).map((row) => row.id), onValidationError, onDataChange };
+  return { state, setState: (partial: Partial<DataGridStoreState>) => api!.setState(partial), ids: () => (state().data as Row[]).map((row) => row.id), onValidationError, onDataChange };
 }
 
 describe("a value write onto a row id another row holds", () => {
@@ -65,5 +66,37 @@ describe("a value write onto a row id another row holds", () => {
     expect(verdict?.skipped).toEqual([{ patchIndex: 0, reason: "id-taken" }]);
     expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3"]);
     expect((grid.state().data as Row[])[1]!.name).toBe("y");
+  });
+});
+
+describe("a value write that renames a row", () => {
+  it("keeps the flash of the other cells of an updateCells batch", () => {
+    const grid = mount();
+    act(() => {
+      grid.state().actions.updateCells([{ rowId: "r3", columnId: "id", value: "z" }, { rowId: "r1", columnId: "name", value: "y" }], { source: "stream", flash: true });
+    });
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "z"]);
+    expect(grid.state().flashingCells.has(flashCellKey("r1", "name"))).toBe(true);
+  });
+
+  it("clears the error of the written id cell on a commitChange rename", () => {
+    const grid = mount();
+    act(() => grid.setState({ cellErrors: new Map([[cellErrorKey("r3", "id"), "bad"], [cellErrorKey("r3", "name"), "kept"]]) }));
+    act(() => grid.state().actions.commitChange({ source: "app", ops: [{ type: "update", rowId: "r3", row: { id: "z", name: "n3" }, prev: { id: "r3", name: "n3" }, cells: [{ columnId: "id", value: "z", prev: "r3" }] }] }));
+    expect([...grid.state().cellErrors]).toEqual([[cellErrorKey("z", "name"), "kept"]]);
+  });
+
+  it("reverts a refused save of the id edit onto the old id, and reports the refusal", async () => {
+    let refuse: (reason: unknown) => void = () => {};
+    const onError = vi.fn();
+    vi.stubGlobal("reportError", vi.fn());
+    const grid = mount({ onSave: () => new Promise((_, reject) => { refuse = reject; }), onError });
+    act(() => grid.state().actions.commitCellValue({ rowId: "r3", columnId: "id" }, "z"));
+    expect(grid.state().saveStatus.get("z")).toBe("saving");
+    await act(async () => refuse(new Error("no")));
+    expect(grid.ids()).toEqual(["r0", "r1", "r2", "r3"]);
+    expect([...grid.state().saveStatus.values()]).toEqual(["failed"]);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "save-refused" }));
+    vi.unstubAllGlobals();
   });
 });

@@ -161,7 +161,7 @@ export function applyCellUpdatesImpl(env: WriteEnv, updates: CellUpdate[], { sou
   if (updates.length === 0) return rejected ? env.emitBulkRejections(source, rejected) : undefined;
   const { batch, grown, touchedRows, taken } = cellUpdatesBatch(s, updates, appended);
   const refused = taken.length > 0 ? [...(rejected ?? []), ...taken] : rejected;
-  if (!batch) return refused ? env.emitBulkRejections(source, refused) : undefined;
+  if (!batch) return taken.length > 0 ? env.emitBulkRejections(source, [...(rejected ?? []), ...taken]) : undefined;
   if (grown) ctx.rowIndexCache.invalidate();
   else ctx.rowIndexCache.rebaseUpdated(s.data, batch.nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, touchedRows));
   forgetDeferredRows(ctx);

@@ -60,7 +60,7 @@ export function commitChangeCore(env: WriteEnv, change: DataChange<unknown>, fla
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
   env.pruneRowValidationKeys(nextData, s.getRowId);
-  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index)) : null;
+  const renames = indexById ? renamesOfWrite(env, s, nextData, writtenRows(change, indexById).map(([, index]) => index), clearErrorsForOps(s.cellErrors, change.ops), change.source !== "rollback" && change.source !== "merge") : null;
   const cellErrors = changeCellErrors(env, s, change, { nextData, flags, base: renames?.cellErrors ?? s.cellErrors });
   const view = rebuildRowOpView(s, nextData);
   if (renames) {

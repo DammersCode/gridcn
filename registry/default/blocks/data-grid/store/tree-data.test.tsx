@@ -558,7 +558,11 @@ describe("a value write that renames a tree row", () => {
   };
   const pRow: Row = { id: "p", parent: null, name: "P", n: 1 };
   const renames: [string, (s: DataGridStoreState) => void][] = [
-    ["an edit", (s) => s.actions.commitCellValue({ rowId: "p", columnId: "id" }, "px")],
+    ["a direct cell write", (s) => s.actions.commitCellValue({ rowId: "p", columnId: "id" }, "px")],
+    ["an editor commit", (s) => {
+      s.actions.startEditing({ rowId: "p", columnId: "id" });
+      s.actions.commitEditing("px");
+    }],
     ["a paste", (s) => s.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "id", value: "px" }], { source: "paste", rejected: [] })],
     ["an updateCells patch", (s) => s.actions.updateCells([{ rowId: "p", columnId: "id", value: "px" }], { source: "edit" })],
     ["a commitChange", (s) => s.actions.commitChange({ source: "history", ops: [{ type: "update", rowId: "p", row: { ...pRow, id: "px" }, prev: pRow, cells: [{ columnId: "id", value: "px", prev: "p" }] }] })],

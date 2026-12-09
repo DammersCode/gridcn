@@ -45,13 +45,13 @@ function planIdSwaps(env: WriteEnv, s: DataGridStoreState, swaps: readonly { old
 }
 
 /** Moves the row-id keyed state of each renamed row to its new id; a map or set is copied on its first write, so the state's own stays untouched. */
-function renameKeyedState(env: WriteEnv, s: DataGridStoreState, renamed: readonly Rename[]): Pick<DataGridStoreState, "cellErrors" | "flashingCells" | "hiddenCheckedRowIds"> {
+function renameKeyedState(env: WriteEnv, s: DataGridStoreState, renamed: readonly Rename[], renameSaves = true): Pick<DataGridStoreState, "cellErrors" | "flashingCells" | "hiddenCheckedRowIds"> {
   const columnIds = s.columns.map((column) => column.id);
   let cellErrors = s.cellErrors, ownErrors: Map<string, string> | undefined;
   let flashingCells = s.flashingCells, ownFlashing: Set<string> | undefined;
   let hiddenCheckedRowIds = s.hiddenCheckedRowIds, ownHidden: Set<string> | undefined;
   for (const { oldId, newId } of renamed) {
-    env.saveTracker.renameRow(oldId, newId);
+    if (renameSaves) env.saveTracker.renameRow(oldId, newId);
     env.renameRowKeys(oldId, newId);
     for (const columnId of columnIds) {
       const key = cellErrorKey(oldId, columnId);
@@ -77,16 +77,17 @@ function renameKeyedState(env: WriteEnv, s: DataGridStoreState, renamed: readonl
 }
 
 /** What a value write owes for the rows it gave a new id; see {@link renamesOfWrite}. */
-export type WriteRenames = { renamed: readonly Rename[]; cellErrors: ReadonlyMap<string, string>; state: Partial<DataGridStoreState> };
+export type WriteRenames = { renamed: readonly Rename[]; cellErrors: ReadonlyMap<string, string>; state: Partial<DataGridStoreState>; renameSaves: boolean };
 
 /**
  * The rows at `indexes` that a value write from `s.data` to `nextData` gave a new id, with `cellErrors` and the row-keyed
- * state moved to the new ids as `replaceRowIds` moves them, and the `rowIdentityVersion` bump in `state`. A write that
+ * state moved to the new ids as `replaceRowIds` moves them, and the `rowIdentityVersion` bump in `state`.
+ * `renameSaves: false` leaves the save bookkeeping alone, for a revert that the save tracker commits itself. A write that
  * keeps every id reads two ids per row and moves nothing. Set `state` through {@link withRenames}, then call {@link afterRenames}.
  */
-export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: readonly unknown[], indexes: readonly number[], cellErrors: ReadonlyMap<string, string> = s.cellErrors): WriteRenames {
+export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: readonly unknown[], indexes: readonly number[], cellErrors: ReadonlyMap<string, string> = s.cellErrors, renameSaves = true): WriteRenames {
   const identity = identityAfterWrite(s, nextData, indexes);
-  if (identity.rowIdentityVersion === undefined) return { renamed: [], cellErrors, state: identity };
+  if (identity.rowIdentityVersion === undefined) return { renamed: [], cellErrors, state: identity, renameSaves };
   const renamed: Rename[] = [];
   for (const index of indexes) {
     const prev = s.data[index];
@@ -95,15 +96,16 @@ export function renamesOfWrite(env: WriteEnv, s: DataGridStoreState, nextData: r
     const newId = s.getRowId(nextData[index], index);
     if (oldId !== newId) renamed.push({ oldId, newId });
   }
-  const keyed = renameKeyedState(env, { ...s, cellErrors }, renamed);
+  const keyed = renameKeyedState(env, { ...s, cellErrors }, renamed, renameSaves);
   const editingRename = renamed.find((entry) => entry.oldId === s.editing?.rowId);
   return {
     renamed,
+    renameSaves,
     cellErrors: keyed.cellErrors,
     state: {
       ...identity,
-      flashingCells: keyed.flashingCells,
-      hiddenCheckedRowIds: keyed.hiddenCheckedRowIds,
+      ...(keyed.flashingCells === s.flashingCells ? {} : { flashingCells: keyed.flashingCells }),
+      ...(keyed.hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds: keyed.hiddenCheckedRowIds }),
       ...(s.getParentId ? { expanded: renameExpandedIds(s.expanded, new Map(renamed.map((entry) => [entry.oldId, entry.newId]))) } : {}),
       ...(s.treeChecks ? { treeChecks: treeChecksOf(s)?.rename(s.treeChecks, renamed) ?? s.treeChecks } : {}),
       ...(editingRename && s.editing ? { editing: { ...s.editing, rowId: editingRename.newId } } : {}),
@@ -118,10 +120,11 @@ export function withRenames(s: DataGridStoreState, renames: WriteRenames, patch:
 }
 
 /** After the write of a rename: a tree view files the renamed rows again, and the save status shows under the new ids. */
-export function afterRenames(env: WriteEnv, s: DataGridStoreState, { renamed }: WriteRenames): void {
+export function afterRenames(env: WriteEnv, s: DataGridStoreState, { renamed, renameSaves }: WriteRenames): void {
   if (renamed.length === 0) return;
   if (treeViewActive(s) && !env.ctx.disposed) reconcileNow(env, false);
-  env.saveTracker.publishSaveStatus();
+  // a publish in the middle of a settle would drop the rows the tracker has yet to mark failed
+  if (renameSaves) env.saveTracker.publishSaveStatus();
 }
 
 export function replaceRowIdsImpl(env: WriteEnv, swaps: readonly { oldId: string; row: unknown }[]): void {

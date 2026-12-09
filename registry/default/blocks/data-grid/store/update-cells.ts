@@ -136,7 +136,7 @@ function writeWithoutRebuild(env: WriteEnv, { s, patches, options, batch, nextDa
   const { cellErrors, marks, flash, identity } = write;
   const stale = marks.state;
   writeThenEmit(ctx, s, { next: nextData, change: { source: options.source, ops: batch.ops } }, () =>
-    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...flash, ...identity }),
+    set(reorder === "defer" && !s.viewStale ? { data: nextData, viewStale: true, cellErrors, ...stale, ...groups, ...search, ...identity, ...flash } : { data: nextData, cellErrors, ...stale, ...groups, ...search, ...identity, ...flash }),
   );
   if (reorder === "frame" && !ctx.disposed) ctx.frame.schedule(() => reconcileNow(env, false));
   if (marks.touched && options.reorder !== "never") ctx.reshape?.("stale");
@@ -150,7 +150,7 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
   // A tick that cannot touch a sort or filter input leaves a settled, search-free view where it is.
   const settled = !s.viewStale && ctx.deferredRows?.size === 0 && s.searchText.trim() === "";
   if (settled && !marks.touched && !movesTreeRows(s, nextData, batch.touchedRows) && patchesLeaveViewAlone(s.columns, patches, viewInputSorts(s), viewFiltersOf(s))) {
-    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...flash, ...identity }));
+    writeThenEmit(ctx, s, { next: nextData, change }, () => set({ data: nextData, cellErrors, ...refreshedGroups(s, nextData, batch.touchedRows, patches), ...identity, ...flash }));
     return;
   }
   const viewIndex = resolveViewIndex(s, nextData, pendingRows(ctx, batch.touchedRows));
@@ -164,8 +164,8 @@ function writeWithRebuild(env: WriteEnv, { s, patches, options, batch, nextData 
       ...marks.state,
       ...followView(s, viewIndex, s.visibleColumns, nextData, s.getRowId, true),
       ...computeSearchMatches(s, { data: nextData, viewIndex }),
-      ...flash,
       ...identity,
+      ...flash,
     }),
   );
   if (marks.touched) requestReshape(ctx, warnDev);
