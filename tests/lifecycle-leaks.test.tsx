@@ -30,8 +30,8 @@ const modules = import.meta.glob<Record<string, unknown>>("../registry/default/e
 let ownAll = false;
 const ownedByGrid = () => ownAll || /[\\/]registry[\\/]/.test(new Error().stack ?? "");
 
-type Live = { listeners: Map<string, number>; timers: Set<unknown>; shortTimers: Set<unknown>; intervals: Set<unknown>; frames: Set<number>; observers: number };
-const live: Live = { listeners: new Map(), timers: new Set(), shortTimers: new Set(), intervals: new Set(), frames: new Set(), observers: 0 };
+type Live = { listeners: Map<string, number>; timers: Set<unknown>; shortTimers: Map<unknown, number>; intervals: Set<unknown>; frames: Set<number>; observers: number };
+const live: Live = { listeners: new Map(), timers: new Set(), shortTimers: new Map(), intervals: new Set(), frames: new Set(), observers: 0 };
 const restore: (() => void)[] = [];
 
 function patch<T extends object, K extends keyof T>(target: T, key: K, wrap: (original: T[K]) => T[K]): void {
@@ -80,7 +80,8 @@ beforeAll(() => {
       live.shortTimers.delete(handle);
       fn(...(args as []));
     }, ms);
-    if (owned) ((ms ?? 0) >= 1000 ? live.timers : live.shortTimers).add(handle);
+    if (owned && (ms ?? 0) >= 1000) live.timers.add(handle);
+    else if (owned) live.shortTimers.set(handle, performance.now() + (ms ?? 0));
     return handle;
   }) as typeof setTimeout);
   patch(globalThis, "clearTimeout", (clear) => ((handle: Parameters<typeof clearTimeout>[0]) => {
@@ -139,14 +140,18 @@ afterAll(() => {
 });
 
 /** Polls until the grid's pending frames and short timers have fired; a loop that re-arms forever stops at the deadline and shows in residue(). */
-async function settle() {
+async function settle(pending = () => live.frames.size + live.shortTimers.size > 0) {
   // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
   const deadline = performance.now() + 500;
-  while (live.frames.size + live.shortTimers.size > 0 && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+  while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
 }
 
-// a fixed dwell, not a wait for a result: the unmount lands while mount-time work is still in flight
-const dwell = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+/** Lets the mount's frames and the grid timers due within 20 ms run, so the unmount lands while longer work is still in flight. */
+function afterMountWork() {
+  const horizon = performance.now() + 20;
+  const frames = [...live.frames];
+  return settle(() => frames.some((frame) => live.frames.has(frame)) || [...live.shortTimers.values()].some((due) => due <= horizon));
+}
 
 async function mountAndUnmount(Demo: ComponentType) {
   const host = document.createElement("div");
@@ -154,7 +159,7 @@ async function mountAndUnmount(Demo: ComponentType) {
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => root.render(createElement(Demo)));
-  await dwell();
+  await afterMountWork();
   await act(async () => root.unmount());
   host.remove();
 }
@@ -197,6 +202,24 @@ describe("the leak counters", () => {
     ownAll = false;
     expect(residue()).toEqual({ listeners: expect.arrayContaining([expect.stringContaining("window:resize")]), timers: 1, intervals: 1, frames: 1, observers: 1 });
     stop();
+    resetCounts();
+  });
+
+  it("catch a listener that a mount frame adds and the unmount never removes", async () => {
+    const onMounted = () => {};
+    function Measured() {
+      useEffect(() => {
+        const frame = requestAnimationFrame(() => window.addEventListener("mounted", onMounted));
+        return () => cancelAnimationFrame(frame);
+      }, []);
+      return null;
+    }
+    ownAll = true;
+    resetCounts();
+    await mountAndUnmount(Measured);
+    ownAll = false;
+    expect(residue().listeners).toEqual(expect.arrayContaining([expect.stringContaining("window:mounted")]));
+    window.removeEventListener("mounted", onMounted);
     resetCounts();
   });
 
