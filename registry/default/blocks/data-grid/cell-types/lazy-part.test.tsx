@@ -21,4 +21,17 @@ describe("lazyPart", () => {
     expect(load).toHaveBeenCalledTimes(2);
     consoleError.mockRestore();
   });
+
+  it("preload starts one load in idle time, so the first use returns the part at once", async () => {
+    const load = vi.fn().mockResolvedValue({ default: "part" });
+    const usePart = lazyPart(load, "the part failed to load:");
+
+    usePart.preload();
+    usePart.preload();
+    expect(load).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(renderHook(usePart).result.current).toBe("part");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
 });

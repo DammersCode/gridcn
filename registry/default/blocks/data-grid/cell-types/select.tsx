@@ -100,7 +100,12 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
   }
 }
 
+// the select popup loads after a select cell mounts, not with every grid
+const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
+
 function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
+  // once per page, not an effect per cell: the editor is in before the first edit, so no key reaches the busy label
+  useSelectEditor.preload();
   const key = toSafeText(value);
   const choice = findChoice(options?.choices, key);
   if (choice?.color) {
@@ -119,9 +124,6 @@ function selectChips(value: unknown, options: GridCellTypes["select"]["options"]
   const choice = findChoice(options?.choices, toSafeText(value));
   return choice?.color ? { labels: [choice.label] } : null;
 }
-
-// the select popup loads on the first select edit, not with every grid
-const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
 
 /** Opens on mount once loaded; until then the cell shows its label, and Escape or focus leaving the cell ends the edit, as a failed load does. */
 function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {

@@ -4,9 +4,10 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
 
-const load = vi.hoisted(() => ({ release: () => {} }));
+const load = vi.hoisted(() => ({ release: () => {}, requested: false }));
 
 vi.mock("@/registry/default/blocks/data-grid/cell-types/select-editor", async (importOriginal) => {
+  load.requested = true;
   await new Promise<void>((resolve) => (load.release = resolve));
   return importOriginal();
 });
@@ -28,6 +29,12 @@ async function mount() {
 
 // in order: the chunk stays pending until the last test releases it
 describe("select editor load", () => {
+  it("requests the editor chunk once a select cell mounts, before any edit", async () => {
+    const state = await mount();
+    await expect.poll(() => load.requested).toBe(true);
+    expect(state().editing).toBeNull();
+  });
+
   it("shows the label as busy while the chunk loads and ends the edit on Escape", async () => {
     const state = await mount();
     await userEvent.dblClick(cellAt(0));
