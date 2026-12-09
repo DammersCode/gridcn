@@ -110,7 +110,7 @@ export default function DataGridStylingPatternsDemo(): ReactNode {
         </SelectContent>
       </Select>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="Deals"
           defaultData={DEALS}
           columns={columns}
           className="h-full rounded-none border-none"

@@ -177,7 +177,7 @@ export default function DataGridCustomCellDemo(): ReactNode {
           columns={columns}
           cellTypes={CELL_TYPES}
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Products" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

@@ -32,7 +32,7 @@ export default function DataGridTouchDemo(): ReactNode {
       </p>
       <DataGridProvider defaultData={rows} columns={columns} plugins={plugins}>
         <DataGridContextMenu className="flex h-[360px] flex-col">
-          <DataGridRoot className="h-full" density="comfortable">
+          <DataGridRoot aria-label="People" className="h-full" density="comfortable">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

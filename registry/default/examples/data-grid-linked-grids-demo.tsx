@@ -40,13 +40,13 @@ export default function DataGridLinkedGridsDemo(): ReactNode {
         Click a customer. The order grid shows the orders of the customer in the active cell.
       </p>
       <div className="grid grid-cols-2 gap-4">
-        <DataGrid
+        <DataGrid aria-label="Customers"
           className="h-60"
           defaultData={customers}
           columns={customerColumns}
           onActiveCellChange={(next) => setCustomerId(next?.rowId ?? null)}
         />
-        <DataGrid className="h-60" data={customerOrders} columns={orderColumns} readOnly />
+        <DataGrid aria-label="Orders of the active customer" className="h-60" data={customerOrders} columns={orderColumns} readOnly />
       </div>
     </div>
   );

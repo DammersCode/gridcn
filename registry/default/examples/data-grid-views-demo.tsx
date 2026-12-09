@@ -106,7 +106,7 @@ export default function DataGridViewsDemo(): ReactNode {
             <DataGridViews storage={storage} />
           </div>
         </DataGridToolbar>
-        <DataGridRoot className="h-[360px]">
+        <DataGridRoot aria-label="People" className="h-[360px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

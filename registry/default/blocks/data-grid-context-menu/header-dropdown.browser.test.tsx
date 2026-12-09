@@ -125,6 +125,32 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')).toBeNull());
   });
 
+  it("keeps the menu inside a 320px viewport and truncates a long label with a title", async () => {
+    await page.viewport(320, 600);
+    try {
+      const longLabel = "Recalculate every derived value in this column from the server copy";
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridRoot aria-label="Rows" className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} getHeaderMenuItems={(_ctx, defaults) => [...defaults, { id: "long", label: longLabel, onClick: () => {} }]} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(document.querySelector<HTMLElement>(`[data-column-id="name"] ${gridAttrSelector("headerMenuTrigger")}`)!);
+      await vi.waitFor(() => expect(menuItem(longLabel)).toBeDefined());
+      await frames(2);
+      const popup = document.querySelector<HTMLElement>("[data-grid-header-dropdown]")!.getBoundingClientRect();
+      expect(popup.left).toBeGreaterThanOrEqual(0);
+      expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
+      const label = menuItem(longLabel)!.querySelector<HTMLElement>("[class*=truncate]")!;
+      await userEvent.hover(label);
+      expect(label.title).toBe(longLabel);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it("widens a flex column from its shown width", async () => {
     const flexColumns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, flex: 1 }] as const);
     await render(

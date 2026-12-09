@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { ReactNode } from "react";
+import axe from "axe-core";
+import "@/app/global.css";
 import { frames } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import ActionsDemo from "./data-grid-actions-demo";
 import CellErrorsDemo from "./data-grid-cell-errors-demo";
@@ -53,6 +55,86 @@ import StylingPatternsDemo from "./data-grid-styling-patterns-demo";
 import TextUrlDemo from "./data-grid-text-url-demo";
 import UrlStateDemo from "./data-grid-url-state-demo";
 import ValidationDemo from "./data-grid-validation-demo";
+import AnnouncementsDemo from "./data-grid-announcements-demo";
+import AsyncValidationDemo from "./data-grid-async-validation-demo";
+import BroadcastSelectionDemo from "./data-grid-broadcast-selection-demo";
+import BulkActionsDemo from "./data-grid-bulk-actions-demo";
+import CheckedRowsDemo from "./data-grid-checked-rows-demo";
+import ClipboardDemo from "./data-grid-clipboard-demo";
+import ClipboardProcessDemo from "./data-grid-clipboard-process-demo";
+import ColorsRadiusDemo from "./data-grid-colors-radius-demo";
+import ContextMenuSlotsDemo from "./data-grid-context-menu-slots-demo";
+import CursorQueryDemo from "./data-grid-cursor-query-demo";
+import CursorReactQueryDemo from "./data-grid-cursor-react-query-demo";
+import CursorSwrDemo from "./data-grid-cursor-swr-demo";
+import DatePickerDemo from "./data-grid-date-picker-demo";
+import DateTimeDemo from "./data-grid-date-time-demo";
+import DeleteConfirmDemo from "./data-grid-delete-confirm-demo";
+import DensityDemo from "./data-grid-density-demo";
+import DetailFormDemo from "./data-grid-detail-form-demo";
+import DetailPanelDemo from "./data-grid-detail-panel-demo";
+import EditableColumnsDemo from "./data-grid-editable-columns-demo";
+import ErrorToastsDemo from "./data-grid-error-toasts-demo";
+import ExportAllDemo from "./data-grid-export-all-demo";
+import FilterOperatorsDemo from "./data-grid-filter-operators-demo";
+import FindReplaceDemo from "./data-grid-find-replace-demo";
+import GateTimeoutDemo from "./data-grid-gate-timeout-demo";
+import GlobalShortcutsDemo from "./data-grid-global-shortcuts-demo";
+import IdSwapDemo from "./data-grid-id-swap-demo";
+import IoHooksDemo from "./data-grid-io-hooks-demo";
+import KeyboardDemo from "./data-grid-keyboard-demo";
+import LearnColumnsDemo from "./data-grid-learn-columns-demo";
+import LearnEditDemo from "./data-grid-learn-edit-demo";
+import LearnFailuresDemo from "./data-grid-learn-failures-demo";
+import LearnServerRowsDemo from "./data-grid-learn-server-rows-demo";
+import LearnStateDemo from "./data-grid-learn-state-demo";
+import LearnStreamingDemo from "./data-grid-learn-streaming-demo";
+import LearnStyleDemo from "./data-grid-learn-style-demo";
+import LearnToolbarDemo from "./data-grid-learn-toolbar-demo";
+import LinkedGridsDemo from "./data-grid-linked-grids-demo";
+import LookupDemo from "./data-grid-lookup-demo";
+import MasterDetailDemo from "./data-grid-master-detail-demo";
+import MultiSelectDemo from "./data-grid-multi-select-demo";
+import NumberFormatDemo from "./data-grid-number-format-demo";
+import OpenEndedDemo from "./data-grid-open-ended-demo";
+import PinningAllSidesDemo from "./data-grid-pinning-all-sides-demo";
+import PivotDemo from "./data-grid-pivot-demo";
+import PluginDemo from "./data-grid-plugin-demo";
+import PointerDemo from "./data-grid-pointer-demo";
+import PrintDemo from "./data-grid-print-demo";
+import PushVerdictDemo from "./data-grid-push-verdict-demo";
+import QuickSearchDemo from "./data-grid-quick-search-demo";
+import RecordUndoDemo from "./data-grid-record-undo-demo";
+import RefreshRowsDemo from "./data-grid-refresh-rows-demo";
+import RememberViewDemo from "./data-grid-remember-view-demo";
+import RenderCellDemo from "./data-grid-render-cell-demo";
+import RoleLockDemo from "./data-grid-role-lock-demo";
+import RowActionResultsDemo from "./data-grid-row-action-results-demo";
+import RowFormDemo from "./data-grid-row-form-demo";
+import RowGroupingDemo from "./data-grid-row-grouping-demo";
+import SaveConflictDemo from "./data-grid-save-conflict-demo";
+import SaveQueryDemo from "./data-grid-save-query-demo";
+import SaveRevertDemo from "./data-grid-save-revert-demo";
+import ScrollScalingOffDemo from "./data-grid-scroll-scaling-off-demo";
+import SelectionQueryDemo from "./data-grid-selection-query-demo";
+import ServerGroupingDemo from "./data-grid-server-grouping-demo";
+import ServerPivotDemo from "./data-grid-server-pivot-demo";
+import ServerQueryDemo from "./data-grid-server-query-demo";
+import ServerSelectionDemo from "./data-grid-server-selection-demo";
+import ServerTotalsDemo from "./data-grid-server-totals-demo";
+import ServerTreeDemo from "./data-grid-server-tree-demo";
+import StatusBarDemo from "./data-grid-status-bar-demo";
+import StreamRateDemo from "./data-grid-stream-rate-demo";
+import ToolbarDemo from "./data-grid-toolbar-demo";
+import TouchDemo from "./data-grid-touch-demo";
+import TreeChecksDemo from "./data-grid-tree-checks-demo";
+import TreeDataDemo from "./data-grid-tree-data-demo";
+import TreeSearchDemo from "./data-grid-tree-search-demo";
+import UrlPagesDemo from "./data-grid-url-pages-demo";
+import VariableHeightsDemo from "./data-grid-variable-heights-demo";
+import VetoKeysDemo from "./data-grid-veto-keys-demo";
+import ViewsDemo from "./data-grid-views-demo";
+import WriteAckDemo from "./data-grid-write-ack-demo";
 
 // The url-state demo ships nuqs' app-router adapter (Next.js router context, absent in this
 // isolated harness). Swap it for nuqs' router-agnostic testing adapter so the same URL-state
@@ -121,12 +203,93 @@ const DEMOS: readonly [string, ReactNode][] = [
   ["text-url", <TextUrlDemo key="text-url" />],
   ["url-state", <UrlStateDemo key="url-state" />],
   ["validation", <ValidationDemo key="validation" />],
+  ["announcements", <AnnouncementsDemo key="announcements" />],
+  ["async-validation", <AsyncValidationDemo key="async-validation" />],
+  ["broadcast-selection", <BroadcastSelectionDemo key="broadcast-selection" />],
+  ["bulk-actions", <BulkActionsDemo key="bulk-actions" />],
+  ["checked-rows", <CheckedRowsDemo key="checked-rows" />],
+  ["clipboard", <ClipboardDemo key="clipboard" />],
+  ["clipboard-process", <ClipboardProcessDemo key="clipboard-process" />],
+  ["colors-radius", <ColorsRadiusDemo key="colors-radius" />],
+  ["context-menu-slots", <ContextMenuSlotsDemo key="context-menu-slots" />],
+  ["cursor-query", <CursorQueryDemo key="cursor-query" />],
+  ["cursor-react-query", <CursorReactQueryDemo key="cursor-react-query" />],
+  ["cursor-swr", <CursorSwrDemo key="cursor-swr" />],
+  ["date-picker", <DatePickerDemo key="date-picker" />],
+  ["date-time", <DateTimeDemo key="date-time" />],
+  ["delete-confirm", <DeleteConfirmDemo key="delete-confirm" />],
+  ["density", <DensityDemo key="density" />],
+  ["detail-form", <DetailFormDemo key="detail-form" />],
+  ["detail-panel", <DetailPanelDemo key="detail-panel" />],
+  ["editable-columns", <EditableColumnsDemo key="editable-columns" />],
+  ["error-toasts", <ErrorToastsDemo key="error-toasts" />],
+  ["export-all", <ExportAllDemo key="export-all" />],
+  ["filter-operators", <FilterOperatorsDemo key="filter-operators" />],
+  ["find-replace", <FindReplaceDemo key="find-replace" />],
+  ["gate-timeout", <GateTimeoutDemo key="gate-timeout" />],
+  ["global-shortcuts", <GlobalShortcutsDemo key="global-shortcuts" />],
+  ["id-swap", <IdSwapDemo key="id-swap" />],
+  ["io-hooks", <IoHooksDemo key="io-hooks" />],
+  ["keyboard", <KeyboardDemo key="keyboard" />],
+  ["learn-columns", <LearnColumnsDemo key="learn-columns" />],
+  ["learn-edit", <LearnEditDemo key="learn-edit" />],
+  ["learn-failures", <LearnFailuresDemo key="learn-failures" />],
+  ["learn-server-rows", <LearnServerRowsDemo key="learn-server-rows" />],
+  ["learn-state", <LearnStateDemo key="learn-state" />],
+  ["learn-streaming", <LearnStreamingDemo key="learn-streaming" />],
+  ["learn-style", <LearnStyleDemo key="learn-style" />],
+  ["learn-toolbar", <LearnToolbarDemo key="learn-toolbar" />],
+  ["linked-grids", <LinkedGridsDemo key="linked-grids" />],
+  ["lookup", <LookupDemo key="lookup" />],
+  ["master-detail", <MasterDetailDemo key="master-detail" />],
+  ["multi-select", <MultiSelectDemo key="multi-select" />],
+  ["number-format", <NumberFormatDemo key="number-format" />],
+  ["open-ended", <OpenEndedDemo key="open-ended" />],
+  ["pinning-all-sides", <PinningAllSidesDemo key="pinning-all-sides" />],
+  ["pivot", <PivotDemo key="pivot" />],
+  ["plugin", <PluginDemo key="plugin" />],
+  ["pointer", <PointerDemo key="pointer" />],
+  ["print", <PrintDemo key="print" />],
+  ["push-verdict", <PushVerdictDemo key="push-verdict" />],
+  ["quick-search", <QuickSearchDemo key="quick-search" />],
+  ["record-undo", <RecordUndoDemo key="record-undo" />],
+  ["refresh-rows", <RefreshRowsDemo key="refresh-rows" />],
+  ["remember-view", <RememberViewDemo key="remember-view" />],
+  ["render-cell", <RenderCellDemo key="render-cell" />],
+  ["role-lock", <RoleLockDemo key="role-lock" />],
+  ["row-action-results", <RowActionResultsDemo key="row-action-results" />],
+  ["row-form", <RowFormDemo key="row-form" />],
+  ["row-grouping", <RowGroupingDemo key="row-grouping" />],
+  ["save-conflict", <SaveConflictDemo key="save-conflict" />],
+  ["save-query", <SaveQueryDemo key="save-query" />],
+  ["save-revert", <SaveRevertDemo key="save-revert" />],
+  ["scroll-scaling-off", <ScrollScalingOffDemo key="scroll-scaling-off" />],
+  ["selection-query", <SelectionQueryDemo key="selection-query" />],
+  ["server-grouping", <ServerGroupingDemo key="server-grouping" />],
+  ["server-pivot", <ServerPivotDemo key="server-pivot" />],
+  ["server-query", <ServerQueryDemo key="server-query" />],
+  ["server-selection", <ServerSelectionDemo key="server-selection" />],
+  ["server-totals", <ServerTotalsDemo key="server-totals" />],
+  ["server-tree", <ServerTreeDemo key="server-tree" />],
+  ["status-bar", <StatusBarDemo key="status-bar" />],
+  ["stream-rate", <StreamRateDemo key="stream-rate" />],
+  ["toolbar", <ToolbarDemo key="toolbar" />],
+  ["touch", <TouchDemo key="touch" />],
+  ["tree-checks", <TreeChecksDemo key="tree-checks" />],
+  ["tree-data", <TreeDataDemo key="tree-data" />],
+  ["tree-search", <TreeSearchDemo key="tree-search" />],
+  ["url-pages", <UrlPagesDemo key="url-pages" />],
+  ["variable-heights", <VariableHeightsDemo key="variable-heights" />],
+  ["veto-keys", <VetoKeysDemo key="veto-keys" />],
+  ["views", <ViewsDemo key="views" />],
+  ["write-ack", <WriteAckDemo key="write-ack" />],
 ];
 
 // One generic commit gesture, same for every demo: activate the first real data cell, seed the
 // editor with a character, commit. Best-effort (readOnly cells simply stay put) — its value is
 // unlocking state-gated controls such as history's undo/redo, which start out disabled on purpose.
 // Skeleton cells are excluded: loaded data replaces them, which detaches the element mid-click.
+const GRID = '[role="grid"], [role="treegrid"]';
 const DATA_CELL = '[role="row"][data-grid-row-index] [role="gridcell"][data-column-id]:not([data-skeleton])';
 
 async function commitFirstCell(grid: Element): Promise<void> {
@@ -138,6 +301,19 @@ async function commitFirstCell(grid: Element): Promise<void> {
   await userEvent.keyboard("a");
   await userEvent.keyboard("{Enter}");
   await frames(3);
+}
+
+const AXE_SKIP: Partial<Record<string, string>> = {
+  // core gap: an empty grid whose columns overflow has no tab stop to scroll it by keyboard
+  "linked-grids": "scrollable-region-focusable",
+};
+
+async function axeViolations(name: string): Promise<string[]> {
+  const skipped = AXE_SKIP[name];
+  // color-contrast needs real paint timing headless mode lacks; region: the docs page supplies the landmarks
+  const rules = { "color-contrast": { enabled: false }, region: { enabled: false }, ...(skipped ? { [skipped]: { enabled: false } } : {}) };
+  const { violations } = await axe.run(document.body, { rules });
+  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
 function isLive(el: HTMLElement): boolean {
@@ -154,8 +330,8 @@ describe("registry demos smoke: installed demos work immediately", () => {
     it(`${name} renders a grid with data rows and live controls`, async () => {
       await render(el);
       // A demo that renders no grid at all is a bug, not a skip — every example ships a grid.
-      await vi.waitFor(() => expect(document.querySelector('[role="grid"]')).not.toBeNull(), { timeout: 5000 });
-      const grid = document.querySelector('[role="grid"]')!;
+      await vi.waitFor(() => expect(document.querySelector(GRID)).not.toBeNull(), { timeout: 5000 });
+      const grid = document.querySelector(GRID)!;
       // Async demos (lazy windows, react-query/swr pages, server-side fetch) deliver their first
       // rows after a simulated network round trip; poll until they land.
       await vi.waitFor(
@@ -164,6 +340,9 @@ describe("registry demos smoke: installed demos work immediately", () => {
         },
         { timeout: 5000 },
       );
+      // the browser build has no `process`, so the dev warning for an unnamed grid stays off here
+      const unnamed = [...document.querySelectorAll(GRID)].filter((g) => g.getAttribute("aria-label") === "Data grid").map(() => "grid without aria-label");
+      expect([...(await axeViolations(name)), ...unnamed], `${name}: axe violations and unnamed grids`).toEqual([]);
       await commitFirstCell(grid);
       // Controls the demo offers above the grid (before it in document order, outside the grid
       // itself): if the demo has any, at least one must be visible and enabled. Controls below the

@@ -88,8 +88,8 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         data-grid-header-dropdown=""
         data-grid-header-menu-popup=""
         align="end"
-        // size to the labels, not the chevron anchor, so no label wraps
-        className={cn("w-auto whitespace-nowrap", className)}
+        // size to the labels, not the chevron anchor, so no label wraps; a narrow viewport truncates them
+        className={cn("w-auto max-w-(--available-width) whitespace-nowrap", className)}
         // the trigger is a tab stop only at zero rows; openColumnMenu opens it from a focused header button or the active cell
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;

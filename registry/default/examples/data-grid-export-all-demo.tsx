@@ -65,7 +65,7 @@ export default function DataGridExportAllDemo(): ReactNode {
             />
             <DataGridExportButton options={{ source: exportSource, fileName: "server-result" }} />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none" {...server.rootProps}>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none" {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

@@ -58,7 +58,7 @@ export default function DataGridHistoryDemo(): ReactNode {
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider {...grid} columns={columns}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

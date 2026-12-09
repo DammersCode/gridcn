@@ -4,6 +4,7 @@ import {
   createContext,
   Fragment,
   useCallback,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -408,6 +409,13 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   return specs;
 }
 
+/** Shows the full label as a native title only while the menu width cuts it. */
+function titleWhenTruncated(event: PointerEvent<HTMLElement>): void {
+  const label = event.currentTarget;
+  if (label.scrollWidth > label.clientWidth) label.title = label.textContent ?? "";
+  else label.removeAttribute("title");
+}
+
 /** One spec entry as a `ContextMenuItem` (or `DropdownMenuItem`) node, with the disabled/tooltip gating the built-ins apply. */
 function surfaceItem(
   spec: Exclude<GridMenuItemSpec, { separator: true }>,
@@ -425,7 +433,9 @@ function surfaceItem(
       onClick={spec.disabled ? undefined : spec.onClick}
     >
       {spec.icon}
-      {spec.label}
+      <span className="min-w-0 truncate" onPointerEnter={tooltipDisabled ? undefined : titleWhenTruncated}>
+        {spec.label}
+      </span>
       {spec.shortcut && <MenuShortcut binding={spec.shortcut} />}
     </Item>
   );

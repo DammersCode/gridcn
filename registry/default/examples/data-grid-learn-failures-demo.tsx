@@ -69,9 +69,11 @@ export default function DataGridLearnFailuresDemo(): ReactNode {
       </div>
       <DataGrid aria-label="Orders" {...server.gridProps} className="h-[300px]" columns={columns} onError={({ message }) => notify(message)} />
       <DataGridPaginationBar {...server.pager} />
-      <ul role="status" className="m-0 min-h-14 list-none rounded-md border border-border p-2 text-xs text-muted-foreground">
-        {messages.length === 0 ? <li>onError has not run yet.</li> : messages.map(({ id, text }) => <li key={id}>onError: {text}</li>)}
-      </ul>
+      <div role="status" className="min-h-14 rounded-md border border-border p-2 text-xs text-muted-foreground">
+        <ul className="m-0 list-none p-0">
+          {messages.length === 0 ? <li>onError has not run yet.</li> : messages.map(({ id, text }) => <li key={id}>onError: {text}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

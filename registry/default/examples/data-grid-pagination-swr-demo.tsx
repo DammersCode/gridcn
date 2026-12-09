@@ -78,7 +78,7 @@ function PaginatedSwrGrid(): ReactNode {
       </div>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
         <DataGridProvider data={data?.rows ?? NO_ROWS} columns={columns} onDataChange={onDataChange} onSave={onSave}>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

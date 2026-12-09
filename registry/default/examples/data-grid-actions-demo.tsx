@@ -133,7 +133,7 @@ export default function DataGridActionsDemo(): ReactNode {
           columns={columns}
           duplicateRow={duplicateRow}
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

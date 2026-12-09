@@ -77,6 +77,13 @@ describe("filterFiles", () => {
     expect(result.rejections).toEqual([{ file: files[2], reasons: ["maxFiles"] }]);
   });
 
+  it("rejects a huge drop over maxFiles without a stack overflow", () => {
+    const files = Array.from({ length: 500_000 }, () => ({ name: "a.csv", type: "text/csv", size: 1 }) as File);
+    const result = filterFiles(files, { maxFiles: 1 });
+    expect(result.accepted).toHaveLength(1);
+    expect(result.rejections).toHaveLength(499_999);
+  });
+
   it("can report more than one rejection reason for the same file", () => {
     const file = makeFile("a.png", "image/png", 5);
     const result = filterFiles([file], { accept: { "text/csv": [".csv"] }, minSize: 50 });

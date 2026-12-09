@@ -54,7 +54,7 @@ export default function DataGridFillPatternsDemo(): ReactNode {
       </p>
       <div className="h-[320px] overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} plugins={plugins}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Fill series" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

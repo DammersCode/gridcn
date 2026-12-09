@@ -135,7 +135,7 @@ export default function DataGridPresenceDemo(): ReactNode {
           columns={columns}
           plugins={plugins}
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

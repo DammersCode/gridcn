@@ -54,7 +54,7 @@ export default function DataGridWriteAckDemo(): ReactNode {
         }}
       >
         <div className="[&_[data-save-status=failed]]:bg-destructive/10 [&_[data-save-status=saving]]:opacity-60">
-          <DataGridRoot className="h-[320px]">
+          <DataGridRoot aria-label="People" className="h-[320px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -62,11 +62,13 @@ export default function DataGridWriteAckDemo(): ReactNode {
         <PendingCount />
       </DataGridProvider>
       {errors.length > 0 && (
-        <ul role="status" className="m-0 list-none rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-          {errors.map(({ id, message }) => (
-            <li key={id}>{message}</li>
-          ))}
-        </ul>
+        <div role="status" className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+          <ul className="m-0 list-none p-0">
+            {errors.map(({ id, message }) => (
+              <li key={id}>{message}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -239,7 +239,7 @@ export default function DataGridValidationDemo(): ReactNode {
         </li>
       </ul>
       <div className="h-80 overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="Entries"
           data={grid.data}
           columns={columns}
           getRowId={grid.getRowId}

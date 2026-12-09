@@ -66,7 +66,7 @@ export default function DataGridDetailPanelDemo(): ReactNode {
           onActiveCellChange={(next) => setRowId(next?.rowId ?? null)}
           commands={commands}
         >
-          <DataGridRoot className="h-[360px]">
+          <DataGridRoot aria-label="People" className="h-[360px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

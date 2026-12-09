@@ -51,7 +51,7 @@ export default function DataGridBulkActionsDemo(): ReactNode {
     <div className="flex w-full flex-col gap-2">
       <div className="flex min-h-8 flex-wrap items-center gap-2">
         {checkedCount > 0 ? (
-          <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2">
             <span className="text-sm">{checkedCount} checked</span>
             <Button type="button" size="sm" onClick={markShipped}>
               Mark shipped
