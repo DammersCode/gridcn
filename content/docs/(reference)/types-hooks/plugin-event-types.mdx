@@ -37,7 +37,7 @@ These types of the `data-grid` module serve plugins and the event props. The [ot
 | `GridBulkValidationError` | `{ rowId, columnId, viewRowIndex, value, message }` | One cell that a bulk write refused. |
 | `GridErrorEvent` | `{ code, message, error, rowIds?, columnId?, retry? }` | The argument of `onError`: one failed load, save, or add-on request. See [Operational errors](/docs/events-state/event-shapes#operational-errors). |
 | `GridErrorCode` | A string union that stays open | The `code` of a `GridErrorEvent`, such as `"load-failed"` or `"save-refused"`. A plugin can send a code of its own. |
-| `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. |
+| `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is the `source` of the write, the type of `DataChange["source"]`. |
 | `DetailRenderCtx<TData>` | `{ row, rowId, viewRowIndex, dataRowIndex, close }` | The argument of `renderDetail`. |
 | `RowHeightCtx` | `{ rowHeight }` | The last argument of `getRowHeight` and `detailHeight`. |
 | `ClipboardProcessCtx<TData>` | `{ row, column }` | The row and the column that `processCellForClipboard` and `processCellFromClipboard` share. |

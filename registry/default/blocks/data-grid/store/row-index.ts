@@ -3,6 +3,8 @@ import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import type { CellRef, FilterNode, SortSpec, ViewCoord } from "../types";
 import { viewRowsByDataIndex } from "./view-rows";
 
+type RowIdOf = (row: unknown, index: number) => string;
+
 /**
  * Lazily-built, incrementally-maintained `rowId -> dataIndex` map for {@link DataGridActions.updateCells}.
  *
@@ -18,26 +20,20 @@ import { viewRowsByDataIndex } from "./view-rows";
  */
 export type RowIndexCache = {
   /** `rowId -> dataIndex` for `data`, rebuilding when stale. */
-  resolve(data: readonly unknown[], getRowId: (row: unknown, index: number) => string): ReadonlyMap<string, number>;
+  resolve(data: readonly unknown[], getRowId: RowIdOf): ReadonlyMap<string, number>;
   /** Data index of one `rowId`, or `undefined` when the row is not in `data`; a cold cache scans for the id instead of building the full map. */
-  resolveOne(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowId: string): number | undefined;
+  resolveOne(data: readonly unknown[], getRowId: RowIdOf, rowId: string): number | undefined;
   /** Data indexes of `rowIds` (first match of each); a cold cache scans once for them instead of building the full map. */
-  resolveMany(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
+  resolveMany(data: readonly unknown[], getRowId: RowIdOf, rowIds: readonly string[]): ReadonlyMap<string, number>;
   /**
-   * Data indexes of `rowIds` (first match of each). A cold cache builds the map {@link ROW_INDEX_CHUNK} rows per
+   * Data indexes of `rowIds` (first match of each). A cold cache builds the map in chunks of rows per
    * call and scans the rows it has not built yet, so the first stream tick of a large grid never builds the whole map.
    */
-  resolveIncremental(data: readonly unknown[], getRowId: (row: unknown, index: number) => string, rowIds: readonly string[]): ReadonlyMap<string, number>;
+  resolveIncremental(data: readonly unknown[], getRowId: RowIdOf, rowIds: readonly string[]): ReadonlyMap<string, number>;
   /** The complete map when it was built for `data`, else `null`; reads no row id. */
   peek(data: readonly unknown[]): ReadonlyMap<string, number> | null;
   /** Drops the cached map and a map in progress. Call from every path that inserts, deletes, reorders, or replaces rows. */
   invalidate(): void;
-  /**
-   * Carries the cached map from `prevData` to `nextData` unchecked: only for a `nextData` that holds the
-   * same rows with the same ids at the same indexes. A write uses {@link RowIndexCache.rebaseUpdated}.
-   * No-op when the cache is cold or built from another array than `prevData`.
-   */
-  rebase(prevData: readonly unknown[], nextData: readonly unknown[]): void;
   /**
    * Carries the map across an update that wrote the rows at `written` (`[oldId, dataIndex]`, the id the
    * map holds for that index) and changed nothing else of `prevData`; every cell-write path calls it, so
@@ -50,8 +46,6 @@ export type RowIndexCache = {
 
 /** Rows that one {@link RowIndexCache.resolveIncremental} call adds to a map in progress. */
 export const ROW_INDEX_CHUNK = 131_072;
-
-type RowIdOf = (row: unknown, index: number) => string;
 
 /** `onDuplicate` runs for each row whose id an earlier row of the same build already took; `chunk` is the rows one incremental call builds. */
 export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk = ROW_INDEX_CHUNK): RowIndexCache {
@@ -76,20 +70,23 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
     cachedMap = null;
     partial = null;
   };
+  const warm = (data: readonly unknown[]) => (cachedMap && cachedData === data ? cachedMap : null);
   const rebase = (prevData: readonly unknown[], nextData: readonly unknown[]) => {
-    if (cachedMap && cachedData === prevData) cachedData = nextData;
+    if (warm(prevData)) cachedData = nextData;
     if (partial?.data === prevData) partial.data = nextData;
   };
   return {
     resolve(data, getRowId) {
-      if (cachedMap && cachedData === data) return cachedMap;
+      const cached = warm(data);
+      if (cached) return cached;
       const resumed = partial?.data === data ? partial : null;
       const map = resumed?.map ?? new Map<string, number>();
       extend(data, getRowId, map, resumed?.built ?? 0, data.length);
       return finish(data, map);
     },
     resolveIncremental(data, getRowId, rowIds) {
-      if (cachedMap && cachedData === data) return cachedMap;
+      const cached = warm(data);
+      if (cached) return cached;
       if (partial?.data !== data) {
         cachedData = null;
         cachedMap = null;
@@ -114,12 +111,14 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
       return found;
     },
     resolveOne(data, getRowId, rowId) {
-      if (cachedMap && cachedData === data) return cachedMap.get(rowId);
+      const cached = warm(data);
+      if (cached) return cached.get(rowId);
       for (let i = 0; i < data.length; i++) if (getRowId(data[i], i) === rowId) return i;
       return undefined;
     },
     resolveMany(data, getRowId, rowIds) {
-      if (cachedMap && cachedData === data) return cachedMap;
+      const cached = warm(data);
+      if (cached) return cached;
       const wanted = new Set(rowIds);
       const found = new Map<string, number>();
       for (let i = 0; i < data.length && found.size < wanted.size; i++) {
@@ -128,14 +127,13 @@ export function createRowIndexCache(onDuplicate?: (rowId: string) => void, chunk
       }
       return found;
     },
-    peek: (data) => (cachedData === data ? cachedMap : null),
+    peek: warm,
     invalidate,
-    rebase,
     rebaseUpdated(prevData, nextData, getRowId, written) {
-      const complete = cachedData === prevData;
-      const map = complete ? cachedMap : partial?.data === prevData ? partial.map : null;
+      const cached = warm(prevData);
+      const map = cached ?? (partial?.data === prevData ? partial.map : null);
       if (!map) return;
-      const built = complete ? Infinity : (partial?.built ?? 0);
+      const built = cached ? Infinity : (partial?.built ?? 0);
       for (const [rowId, index] of written) {
         // the map must hold each old id at its index; a duplicate or a wrong pair drops it
         if ((index < built && map.get(rowId) !== index) || getRowId(nextData[index], index) !== rowId) return invalidate();
@@ -194,7 +192,7 @@ export function resolveCellRef(s: DataGridStoreState, cache: RowIndexCache, ref:
 export function diffRowIndex(
   cached: ReadonlyMap<string, number>,
   data: readonly unknown[],
-  getRowId: (row: unknown, index: number) => string,
+  getRowId: RowIdOf,
 ): string[] {
   const mismatches: string[] = [];
   const seen = new Set<string>();
@@ -216,10 +214,8 @@ export function diffRowIndex(
  */
 export function resolveReorder(
   requested: UpdateCellsOptions["reorder"],
-  columns: readonly AnyColumnDef[],
   patches: readonly CellPatch[],
-  sortState: readonly SortSpec[],
-  filterState: readonly FilterNode[],
+  { columns, sortState, filterState }: { columns: readonly AnyColumnDef[]; sortState: readonly SortSpec[]; filterState: readonly FilterNode[] },
 ): "defer" | "immediate" | "frame" | "never" {
   const mode = requested ?? "defer";
   if (mode !== "defer" && mode !== "frame") return mode;

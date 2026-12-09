@@ -216,7 +216,7 @@ export type DataGridActions<TData = unknown> = {
   setFilters(filters: readonly FilterNode[]): void;
   /** Sets how the top-level filters combine and emits `onFilterJoinChange`; a controlled grid only emits. */
   setFilterJoin(join: FilterJoinOperator): void;
-  /** Sets quick-search text (and, when given, the search options) and recomputes `searchMatches`/`searchMatchSet`/`searchMatchesCapped` once; never touches `viewIndex`. Omitted options keep the current ones. */
+  /** Sets quick-search text (and, when given, the search options) and recomputes `searchMatches`/`searchMatchSet`/`searchMatchesCapped` once. Under `searchMode="filter"` (default) it narrows `viewIndex` like a filter and moves an uncontrolled page to 1; under `"highlight"` (and under `filterMode="server"` or a pivot) it never touches `viewIndex`. Omitted options keep the current ones. */
   setSearchText(text: string, options?: SearchOptions): void;
   /** @deprecated Use `setSearchText`; this name warns once in development. */
   setSearch(text: string, options?: SearchOptions): void;

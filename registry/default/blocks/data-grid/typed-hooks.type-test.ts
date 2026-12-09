@@ -1,4 +1,4 @@
-import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridViewIndex, type DataChange, type DataGridActions, type FilterNode, type SearchMatch, type SortSpec } from "./data-grid";
+import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridViewIndex, type ApplyCellUpdatesOptions, type DataChange, type DataGridActions, type FilterNode, type GridValidationErrorEvent, type SearchMatch, type SortSpec } from "./data-grid";
 import { useDataGridSearchMatches } from "./data-grid-sdk";
 
 type Order = { id: string; total: number };
@@ -36,6 +36,11 @@ export function useTypedWrites(other: DataChange<{ id: string; label: string }>)
   api.actions.commitChange(other);
   // @ts-expect-error -- appended rows have the grid's row type
   api.actions.applyCellUpdates([], "edit", undefined, undefined, [{ id: "o-3" }]);
+  const options: ApplyCellUpdatesOptions<Order> = { source: "paste", appended: [order] };
+  api.actions.applyCellUpdates([], options);
+  const otherRows = [{ id: "o-3" }];
+  // @ts-expect-error -- appended rows of the options form have the grid's row type
+  api.actions.applyCellUpdates([], { source: "paste", appended: otherRows });
   // @ts-expect-error -- the typed view hides the store's internal actions
   const internal: unknown = actions._commitChange;
   const erased: DataGridActions = actions;
@@ -87,3 +92,5 @@ export function useReadonlyViewIndex() {
   const mutable: number[] = useDataGridViewIndex();
   return { viewIndex, mutable };
 }
+
+export const validationSourceOf = (source: DataChange<unknown>["source"]): GridValidationErrorEvent["source"] => source;

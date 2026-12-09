@@ -4,9 +4,10 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
 
-const load = vi.hoisted(() => ({ release: () => {} }));
+const load = vi.hoisted(() => ({ release: () => {}, requested: false }));
 
 vi.mock("@/registry/default/blocks/data-grid/cell-types/select-editor", async (importOriginal) => {
+  load.requested = true;
   await new Promise<void>((resolve) => (load.release = resolve));
   return importOriginal();
 });
@@ -15,19 +16,37 @@ type Row = { id: string; status: string };
 const columns = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, options: { choices: [{ value: "o", label: "Open" }, "Done"] } }] as const);
 const cellAt = (row: number) => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="status"]')[row]!;
 
-async function mount() {
+const readOnlyColumns = defineColumns<Row>()([{ ...columns[0], readOnly: true }] as const);
+const idle = () => new Promise<void>((resolve) => requestIdleCallback(() => setTimeout(resolve, 50)));
+
+async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean; cols?: typeof columns | typeof readOnlyColumns } = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
   await render(
     <>
-      <DataGrid ref={apiRef} defaultData={[{ id: "r0", status: "o" }, { id: "r1", status: "Done" }]} columns={columns} getRowId={(r) => r.id} className="h-[320px] w-[420px]" />
+      <DataGrid ref={apiRef} defaultData={[{ id: "r0", status: "o" }, { id: "r1", status: "Done" }]} columns={cols} readOnly={readOnly} getRowId={(r) => r.id} className="h-[320px] w-[420px]" />
       <button type="button">after</button>
     </>,
   );
   return () => apiRef.current!.store.getState();
 }
 
-// in order: the chunk stays pending until the last test releases it
+// in order: the chunk stays unrequested until an editable select cell mounts, and pending until the last test releases it
 describe("select editor load", () => {
+  it("never requests the editor chunk for a read-only grid or a read-only select column", async () => {
+    await mount({ readOnly: true });
+    await idle();
+    expect(load.requested).toBe(false);
+    await mount({ cols: readOnlyColumns });
+    await idle();
+    expect(load.requested).toBe(false);
+  });
+
+  it("requests the editor chunk once a select cell mounts, before any edit", async () => {
+    const state = await mount();
+    await expect.poll(() => load.requested).toBe(true);
+    expect(state().editing).toBeNull();
+  });
+
   it("shows the label as busy while the chunk loads and ends the edit on Escape", async () => {
     const state = await mount();
     await userEvent.dblClick(cellAt(0));

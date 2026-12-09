@@ -218,7 +218,7 @@ describe("insertRowsAt defaults", () => {
 });
 
 describe("deprecated insertRow and insertRows", () => {
-  it("insert like insertRowsAt, report one skip as insertRows, and warn once per grid each", () => {
+  it("insert like insertRowsAt, report one skip as insertRowsAt, and warn once per grid each", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onDataChange = vi.fn();
     const onRowActionSkipped = vi.fn();

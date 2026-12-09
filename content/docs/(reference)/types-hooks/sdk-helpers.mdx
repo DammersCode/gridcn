@@ -70,6 +70,20 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | `warnDevOnce` | `(message, prefix?) => void` | Prints a development warning once for each distinct text, for the first 100 texts. A new text after that stays silent. It does nothing in production. |
 | `createWarnOnce` | `() => (key, message) => void` | Returns a development warning that prints once for each key. Each call makes its own memory. |
 
+## Typed helpers [#typed-helpers]
+
+These helpers replace a cast or a non-null assertion. Import them from `data-grid-sdk-shared`, which carries no `"use client"`, so server code can use them too:
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `invariant` | `(condition, message) => asserts condition` | Throws an `Error` with `message` when `condition` is falsy. After the call, TypeScript treats `condition` as truthy. |
+| `at` | `(items, index) => item` | Reads `items[index]`. A negative index counts from the end. An index out of range throws a `RangeError`, also when the element type allows `undefined`. |
+| `getOrThrow` | `(map, key) => value` | Reads `map.get(key)`. A missing key throws a `RangeError`. It returns a stored `undefined`. |
+| `fieldOf` | `(value, key) => unknown` | Reads a property that the object type does not declare, and returns `unknown` instead of a cast. A throwing getter or `Proxy` trap throws through it. |
+| `isRecord` | `(value) => value is Record<string, unknown>` | True for a non-null object that is not an array. |
+| `isDefined` | `(value) => value is T` | True when the value is neither `null` nor `undefined`. Use it in `filter` to drop empty items. |
+| `allSync` | `(items) => boolean` | True when no item is a promise or another thenable, so the list needs no `await`. |
+
 ## Related
 
 - [Exported types](/docs/types-hooks/exported-types): the types of the main module.

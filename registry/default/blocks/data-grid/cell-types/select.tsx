@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { use, useEffect, useRef } from "react";
 import { isComposingKey } from "../interaction/is-composing-key";
+import { DataGridStoreContext } from "../store/store-context";
 import { toSafeText } from "./safe-text";
 import { UnparseableTextError } from "./safe-from-text";
 import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "../types";
@@ -100,7 +101,14 @@ export function compareSelect(a: string | null, b: string | null, options?: Grid
   }
 }
 
-function SelectCell({ value, options }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
+// the select popup loads after a select cell mounts, not with every grid
+const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
+const preloadSelectEditor = useSelectEditor.preload;
+
+function SelectCell({ value, options, column }: CellRenderProps<unknown, string | null, GridCellTypes["select"]["options"]>) {
+  const store = use(DataGridStoreContext);
+  // once per page, not an effect per cell, so the chunk is usually in before the first edit; a plain read, since an edit loads it anyway
+  if (store && !store.getState().readOnly && column.readOnly !== true && (column.accessorKey !== undefined || column.setValue)) preloadSelectEditor();
   const key = toSafeText(value);
   const choice = findChoice(options?.choices, key);
   if (choice?.color) {
@@ -119,9 +127,6 @@ function selectChips(value: unknown, options: GridCellTypes["select"]["options"]
   const choice = findChoice(options?.choices, toSafeText(value));
   return choice?.color ? { labels: [choice.label] } : null;
 }
-
-// the select popup loads on the first select edit, not with every grid
-const useSelectEditor = lazyPart(() => import("./select-editor"), "the select editor failed to load:");
 
 /** Opens on mount once loaded; until then the cell shows its label, and Escape or focus leaving the cell ends the edit, as a failed load does. */
 function SelectEditor(props: CellEditorProps<unknown, string | null, GridCellTypes["select"]["options"]>) {

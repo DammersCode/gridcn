@@ -1114,19 +1114,19 @@ describe("row-index helpers", () => {
     expect(cache.resolve(data, getRowId as (row: unknown, i: number) => string)).not.toBe(first);
   });
 
-  it("rebase carries the map onto a value-only rebuild of the array", () => {
+  it("rebaseUpdated with no written rows carries the map onto a value-only rebuild of the array", () => {
     const cache = createRowIndexCache();
     const data = rows();
     const first = cache.resolve(data, getRowId as (row: unknown, i: number) => string);
     const next = data.slice();
     next[1] = { ...next[1]!, price: 999 };
-    cache.rebase(data, next);
+    cache.rebaseUpdated(data, next, getRowId as (row: unknown, i: number) => string, []);
     expect(cache.resolve(next, getRowId as (row: unknown, i: number) => string)).toBe(first);
   });
 
-  it("rebase on a cold cache stays cold", () => {
+  it("rebaseUpdated on a cold cache stays cold", () => {
     const cache = createRowIndexCache();
-    cache.rebase(rows(), rows());
+    cache.rebaseUpdated(rows(), rows(), getRowId as (row: unknown, i: number) => string, []);
     const map = cache.resolve(rows(), getRowId as (row: unknown, i: number) => string);
     expect(map.size).toBe(3);
   });

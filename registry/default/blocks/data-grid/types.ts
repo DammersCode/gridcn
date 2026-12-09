@@ -288,9 +288,9 @@ export type GridBulkValidationError = { rowId: string; columnId: string; viewRow
  * Fired by `onValidationError` after a bulk paste, a fill, a Delete clear (`"delete"`), a Cut (`"cut"`), an `updateCells` call (`"stream"`, or `"replace"` for a find-and-replace batch), or an `editRows` save or a checkbox toggle (`"edit"`)
  * settles, ONLY when at least one cell was rejected — the accepted cells are already applied
  * (their `onDataChange`/`onSelectionChange` fire first). `rejected` lists every refused cell with
- * its validator's message.
+ * its validator's message. `applyCellUpdates` with `rejected` reports its own `source`, so `source` takes any {@link DataChange} source.
  */
-export type GridValidationErrorEvent = { source: "paste" | "fill" | "stream" | "replace" | "delete" | "cut" | "edit"; rejected: GridBulkValidationError[] };
+export type GridValidationErrorEvent = { source: DataChange<unknown>["source"]; rejected: GridBulkValidationError[] };
 
 /**
  * Method-shorthand holder purely so {@link ColumnDef.cellClassName}'s function branch can pull its

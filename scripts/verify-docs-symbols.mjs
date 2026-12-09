@@ -47,6 +47,7 @@ export function publicModules(root) {
   }
   add("@/components/data-grid/data-grid-sdk", join(blocks, "data-grid/data-grid-sdk.ts"));
   add("@/components/data-grid/data-grid-shared", join(blocks, "data-grid/data-grid-shared.ts"));
+  add("@/components/data-grid/data-grid-sdk-shared", join(blocks, "data-grid/data-grid-sdk-shared.ts"));
   add("@/components/data-grid-server-query/data-grid-server-query-sdk", join(blocks, "data-grid-server-query/data-grid-server-query-sdk.ts"));
   for (const feature of ["tree-data", "detail-rows"]) add(`@/components/data-grid/${feature}`, join(blocks, `data-grid/${feature}.ts`));
   for (const dir of ["hooks", "lib"]) {

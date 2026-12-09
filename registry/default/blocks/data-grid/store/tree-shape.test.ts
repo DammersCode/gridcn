@@ -70,12 +70,12 @@ describe("the tree index of a tree build", () => {
     computeTreeView(rows, accessor, [], [], expandedTest(COLLAPSED), input);
     expect(calls).toBe(rows.length);
     const kept = rows.map((row) => ({ ...row }));
-    rowIndexCache.rebase(rows, kept);
+    rowIndexCache.rebaseUpdated(rows, kept, input.getRowId, []);
     keepTreeParents(kept, rows);
     computeTreeView(kept, accessor, [], [], expandedTest(EXPANDED), input);
     expect(calls).toBe(rows.length);
     const moved = kept.map((row) => ({ ...row }));
-    rowIndexCache.rebase(kept, moved);
+    rowIndexCache.rebaseUpdated(kept, moved, input.getRowId, []);
     computeTreeView(moved, accessor, [], [], expandedTest(EXPANDED), input);
     expect(calls).toBe(2 * rows.length);
   });

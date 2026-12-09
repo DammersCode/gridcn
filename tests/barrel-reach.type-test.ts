@@ -1,6 +1,7 @@
 /** Compile-time check: every named type a public signature reaches is importable from that signature's barrel. */
 import type {
   AccessorKeyOf,
+  ApplyCellUpdatesOptions,
   BivariantMethod,
   ColRange,
   CompactSelectionSlice,
@@ -31,7 +32,12 @@ import type { CommentMenuSeparator } from "@/registry/default/blocks/data-grid-c
 import type { MenuItemId } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import type { FillStoreApi, FillStoreOptions, FillStoreState, UseFillHandleOptions } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import type { ExportShapeOptions, ImportBuildResult, ResolvedImportLimits } from "@/registry/default/blocks/data-grid-io/data-grid-io";
-import type { UseDataGridServerPagerOptions } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
+import type {
+  UseDataGridPaginationClientOptions,
+  UseDataGridPaginationOptions,
+  UseDataGridPaginationServerOptions,
+  UseDataGridServerPagerOptions,
+} from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import type { PresenceStoreState } from "@/registry/default/blocks/data-grid-presence/data-grid-presence";
 import type {
   FetchReason,
@@ -46,9 +52,16 @@ import type { UrlSpecPart } from "@/registry/default/blocks/data-grid-url-state/
 import type { ViewStatePart } from "@/registry/default/blocks/data-grid-views/data-grid-views";
 
 type Row = { id: string; name: string };
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+
+export const deprecatedPaginationAliases: [
+  Equal<UseDataGridPaginationClientOptions<Row>, UseDataGridPaginationOptions<Row>>,
+  Equal<UseDataGridPaginationServerOptions, Omit<UseDataGridServerPagerOptions, "unit">>,
+] = [true, true];
 
 export type CoreBarrelTypes = [
   AccessorKeyOf<Row>,
+  ApplyCellUpdatesOptions<Row>,
   BivariantMethod<(value: string) => void>,
   ColRange,
   CompactSelectionSlice,
