@@ -734,7 +734,7 @@ function actionsZ() {
     frontmatter({ title: "Actions A to Z", description: "Find a store action by name, read what it does, and open the page that explains its feature.", type: "cheatsheet", icon: "SquareFunction", aliases: ["store actions", "api.actions", "useDataGridActions"] }),
     MARKER,
     "",
-    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. `setRowCheckedAt` takes one view row number. `deleteRowsAt` and `duplicateRowsAt` take a `number[]` of view row numbers.",
+    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. A row action that ends in `At` takes view row numbers: one number for `setRowCheckedAt`, a `number[]` for `deleteRowsAt` and `duplicateRowsAt`.",
     "",
     table(["Action", "Purpose", "Page"], rows),
     related(["/docs/types-hooks/store-hooks#usedatagridactions", "the hook that returns the actions"], ["/docs/concepts/state-view-index", "row ids and view indexes"], ["/docs/cheatsheets-messages/hooks-z", "hooks by name"]),
