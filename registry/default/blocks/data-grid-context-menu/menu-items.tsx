@@ -425,7 +425,9 @@ function surfaceItem(
       onClick={spec.disabled ? undefined : spec.onClick}
     >
       {spec.icon}
-      {spec.label}
+      <span className="min-w-0 truncate" title={spec.label}>
+        {spec.label}
+      </span>
       {spec.shortcut && <MenuShortcut binding={spec.shortcut} />}
     </Item>
   );
