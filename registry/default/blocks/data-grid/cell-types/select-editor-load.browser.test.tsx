@@ -17,7 +17,7 @@ const columns = defineColumns<Row>()([{ id: "status", header: "Status", accessor
 const cellAt = (row: number) => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="status"]')[row]!;
 
 const readOnlyColumns = defineColumns<Row>()([{ ...columns[0], readOnly: true }] as const);
-const idle = () => new Promise<void>((resolve) => requestIdleCallback(() => setTimeout(resolve, 50)));
+const idle = () => new Promise<void>((resolve) => requestIdleCallback(() => setTimeout(resolve, 50), { timeout: 1000 }));
 
 async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean; cols?: typeof columns | typeof readOnlyColumns } = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
