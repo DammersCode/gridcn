@@ -73,8 +73,7 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
   }
 
   if (maxFiles !== undefined && accepted.length > maxFiles) {
-    const overflow = accepted.splice(maxFiles);
-    rejections.push(...overflow.map((file): DropzoneRejection => ({ file, reasons: ["maxFiles"] })));
+    for (const file of accepted.splice(maxFiles)) rejections.push({ file, reasons: ["maxFiles"] });
   }
 
   return { accepted, rejections };
@@ -86,6 +85,7 @@ type DropzoneContextValue = {
   disabled: boolean;
   accept?: DropzoneAccept | undefined;
   maxSize?: number | undefined;
+  formatSize: (bytes: number) => string;
 };
 
 const DropzoneContext = createContext<DropzoneContextValue | null>(null);
@@ -96,9 +96,9 @@ function useDropzoneContext(component: string): DropzoneContextValue {
   return context;
 }
 
-function defaultDescription(typeNames: string[], maxSize: number | undefined): string {
+function defaultDescription(typeNames: string[], maxSize: number | undefined, formatSize: (bytes: number) => string): string {
   const types = typeNames.length > 0 ? `Accepted file types: ${typeNames.join(", ")}.` : "All file types accepted.";
-  return maxSize === undefined ? types : `${types} Up to ${formatBytes(maxSize)}.`;
+  return maxSize === undefined ? types : `${types} Up to ${formatSize(maxSize)}.`;
 }
 
 /** Props for {@link Dropzone}. */
@@ -126,6 +126,8 @@ export type DropzoneProps = {
   "aria-labelledby"?: string | undefined;
   /** Single-row layout (icon + content inline) instead of the tall centered box — for reuse in a compact spot, e.g. next to an existing preview. Default false. */
   compact?: boolean | undefined;
+  /** Formats a byte count for the size limit and the held files. Default: "1.5 MB" in English number format. */
+  formatSize?: ((bytes: number) => string) | undefined;
 };
 
 /**
@@ -136,7 +138,7 @@ export type DropzoneProps = {
  * the pointer crosses a child element.
  */
 export function Dropzone(props: DropzoneProps): ReactNode {
-  const { className, children, accept, maxFiles, maxSize, minSize, disabled = false, onDrop, files, accessibleDescription, compact = false, ...rest } = props;
+  const { className, children, accept, maxFiles, maxSize, minSize, disabled = false, onDrop, files, accessibleDescription, compact = false, formatSize = formatBytes, ...rest } = props;
   const [isDragActive, setIsDragActive] = useState(false);
   const dragDepthRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -204,7 +206,7 @@ export function Dropzone(props: DropzoneProps): ReactNode {
   );
 
   return (
-    <DropzoneContext.Provider value={{ files, isDragActive, disabled, accept, maxSize }}>
+    <DropzoneContext.Provider value={{ files, isDragActive, disabled, accept, maxSize, formatSize }}>
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
@@ -248,7 +250,7 @@ export function Dropzone(props: DropzoneProps): ReactNode {
           }}
         />
         <span id={`${inputId}-description`} className="sr-only">
-          {accessibleDescription ?? defaultDescription(typeNames, maxSize)}
+          {accessibleDescription ?? defaultDescription(typeNames, maxSize, formatSize)}
         </span>
         {children ?? (
           <>
@@ -261,17 +263,17 @@ export function Dropzone(props: DropzoneProps): ReactNode {
   );
 }
 
-/** Formats a byte count as a short human-readable size (e.g. "1.5 MB"). */
+/** A byte count as "512 KB" or "1.5 MB": one decimal below 10, whole numbers above. */
 function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
-    unitIndex += 1;
+    unit += 1;
   }
-  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unitIndex]}`;
+  // pinned locale keeps server and client HTML equal; formatSize localizes
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: unit && value < 10 ? 1 : 0 })} ${units[unit]}`;
 }
 
 /** Props for {@link DropzoneEmptyState}. */
@@ -280,7 +282,7 @@ export type DropzoneEmptyStateProps = { title?: string | undefined; description?
 /** Default idle-state contents of {@link Dropzone}: icon, title, and an accepted-types/size caption. */
 export function DropzoneEmptyState(props: DropzoneEmptyStateProps): ReactNode {
   const { title = "Upload a file", description } = props;
-  const { files, accept, maxSize } = useDropzoneContext("DropzoneEmptyState");
+  const { files, accept, maxSize, formatSize } = useDropzoneContext("DropzoneEmptyState");
   const typeNames = accept ? acceptedTypeNames(accept) : [];
   if (files && files.length > 0) return null;
 
@@ -289,7 +291,7 @@ export function DropzoneEmptyState(props: DropzoneEmptyStateProps): ReactNode {
     [
       "Drag and drop or click to upload",
       typeNames.length > 0 ? typeNames.join(", ") : undefined,
-      maxSize !== undefined ? `up to ${formatBytes(maxSize)}` : undefined,
+      maxSize !== undefined ? `up to ${formatSize(maxSize)}` : undefined,
     ]
       .filter(Boolean)
       .join(" — ");
@@ -309,7 +311,7 @@ export type DropzoneContentProps = { children?: ReactNode | undefined };
 /** Default held-files contents of {@link Dropzone}: one line per file in `files`, hidden until `files` is non-empty. */
 export function DropzoneContent(props: DropzoneContentProps): ReactNode {
   const { children } = props;
-  const { files } = useDropzoneContext("DropzoneContent");
+  const { files, formatSize } = useDropzoneContext("DropzoneContent");
   if (!files || files.length === 0) return null;
   if (children) return <>{children}</>;
 
@@ -317,7 +319,7 @@ export function DropzoneContent(props: DropzoneContentProps): ReactNode {
     <ul className="flex w-full flex-col gap-1 text-start">
       {files.map((file, index) => (
         <li key={`${file.name}-${index}`} className="truncate text-sm text-foreground">
-          <span>{file.name}</span> <span className="text-xs text-muted-foreground">({formatBytes(file.size)})</span>
+          <span>{file.name}</span> <span className="text-xs text-muted-foreground">({formatSize(file.size)})</span>
         </li>
       ))}
     </ul>

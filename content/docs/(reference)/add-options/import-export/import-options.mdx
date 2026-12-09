@@ -186,14 +186,15 @@ On the server, `parseImportRows` gives the `rejected` list. See [Query layer ref
 | `disabled` | `boolean` | `false` | Ignores drops, clicks, and keys. |
 | `compact` | `boolean` | `false` | Shows the zone as one row. |
 | `onDrop` | `(accepted: File[], rejections: DropzoneRejection[]) => void` | none | Receives the accepted files and the rejections after a drop or a pick. |
-| `files` | `File[]` | none | Holds the files to show. `DropzoneEmptyState` hides while it holds a file, and `DropzoneContent` lists them. |
+| `files` | `File[]` | none | Holds the files that `DropzoneContent` lists. `DropzoneEmptyState` hides while it holds one. |
 | `children` | `ReactNode` | `DropzoneEmptyState` and `DropzoneContent` | Replaces the default content. |
 | `className` | `string` | none | Merges after the built-in classes. |
 | `aria-label` | `string` | none | Names the drop surface. |
-| `accessibleDescription` | `string` | The accepted types and the size limit, in English | Replaces the screen reader description of the accepted files. `DataGridImportDialog` sets it from `labels.io.dropzoneDescription`. |
-| `aria-labelledby` | `string` | none | Names the drop surface by the element with this id. It wins over `aria-label`. |
+| `accessibleDescription` | `string` | The accepted types and the size limit, in English | Replaces the screen reader text. `DataGridImportDialog` sets it from `labels.io.dropzoneDescription`. |
+| `aria-labelledby` | `string` | none | Names the drop surface by an element id, ahead of `aria-label`. |
+| `formatSize` | `(bytes: number) => string` | `"1.5 MB"` in English | Formats each size the zone shows. |
 
-A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` files and `rejections`. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
+A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` and `rejections`. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
 
 The root carries `data-drag-active` during a drag and `data-disabled` while `disabled` is `true`.
 
