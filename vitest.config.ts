@@ -100,7 +100,7 @@ export default defineConfig({
     alias: { "@": __dirname },
   },
   // an import Vite finds mid-run makes it re-optimize and reload every open browser test, so list late imports here
-  optimizeDeps: { include: ["zustand/vanilla/shallow"] },
+  optimizeDeps: { include: ["zustand/vanilla/shallow", "swr/infinite"] },
   test: {
     // Test renders run under StrictMode, as in a Next.js app in development; STRICT_MODE=0 turns it off.
     provide: { strictMode: process.env["STRICT_MODE"] !== "0" },
