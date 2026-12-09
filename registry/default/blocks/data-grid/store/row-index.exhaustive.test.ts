@@ -28,7 +28,7 @@ describe("row index cache (every id list of up to 4 rows over 3 ids, chunks of 1
               const label = `${ids} chunk ${chunk}: ${ops} at ${op}`;
               if (op === "invalidate") cache.invalidate();
               // a value-only write: a new array with the same rows
-              else if (op === "rebase") cache.rebase(data, (data = data.slice()));
+              else if (op === "rebase") cache.rebaseUpdated(data, (data = data.slice()), getRowId, []);
               // an update that gives the last row another id, declared with the id it had
               else if (op === "write") {
                 const prev = data;

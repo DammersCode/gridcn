@@ -28,12 +28,12 @@ describe("which patches can move a row in the view", () => {
   });
 
   it("resolveReorder downgrades defer to never when nothing view-relevant was touched", () => {
-    expect(resolveReorder(undefined, plainColumns, patches, [{ columnId: "name", direction: "asc" }], [])).toBe("never");
-    expect(resolveReorder("defer", plainColumns, patches, [{ columnId: "price", direction: "asc" }], [])).toBe("defer");
+    expect(resolveReorder(undefined, patches, { columns: plainColumns, sortState: [{ columnId: "name", direction: "asc" }], filterState: [] })).toBe("never");
+    expect(resolveReorder("defer", patches, { columns: plainColumns, sortState: [{ columnId: "price", direction: "asc" }], filterState: [] })).toBe("defer");
   });
 
   it("resolveReorder passes immediate and never through unchanged", () => {
-    expect(resolveReorder("immediate", plainColumns, patches, [], [])).toBe("immediate");
-    expect(resolveReorder("never", plainColumns, patches, [{ columnId: "price", direction: "asc" }], [])).toBe("never");
+    expect(resolveReorder("immediate", patches, { columns: plainColumns, sortState: [], filterState: [] })).toBe("immediate");
+    expect(resolveReorder("never", patches, { columns: plainColumns, sortState: [{ columnId: "price", direction: "asc" }], filterState: [] })).toBe("never");
   });
 });

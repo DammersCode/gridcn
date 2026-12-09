@@ -174,7 +174,7 @@ function writePatchBatch(env: WriteEnv, w: PatchWrite, prevalidatedWarnings: rea
   const { ctx } = env;
   const { s, patches, options, batch, nextData } = w;
   // Under a client pivot no row shows, so a write that moves a row between groups or keys rebuilds at the next frame.
-  const reorder = treeReorder(s, nextData, batch.touchedRows, options.reorder, resolveReorder(options.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), s.columns, patches, viewInputSorts(s), viewFiltersOf(s)));
+  const reorder = treeReorder(s, nextData, batch.touchedRows, options.reorder, resolveReorder(options.reorder ?? (s.groupLayout?.pivot ? "frame" : undefined), patches, { columns: s.columns, sortState: viewInputSorts(s), filterState: viewFiltersOf(s) }));
   ctx.rowIndexCache.rebaseUpdated(s.data, nextData, s.getRowId, writtenRowsAt(s.data, s.getRowId, batch.touchedRows));
   ctx.lastEmittedData = nextData;
   const marks = markStaleRows(ctx, s, batch.ops, batch.touchedRows, (options.reorder ?? "defer") !== "never");

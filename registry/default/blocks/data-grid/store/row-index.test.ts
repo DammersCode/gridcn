@@ -32,7 +32,7 @@ describe("resolveIncremental", () => {
           if (step.kind === "rebase") {
             const prev = data;
             data = data.map((row) => ({ ...row, v: row.v + 1 }));
-            cache.rebase(prev, data);
+            cache.rebaseUpdated(prev, data, getRowId, []);
           } else if (step.kind === "invalidate") cache.invalidate();
           else if (step.kind === "replace") {
             data = step.rows.map((id, v) => ({ id, v }));
@@ -57,7 +57,7 @@ describe("resolveIncremental", () => {
       cache.resolveIncremental(data, getRowId, ["r9"]);
       const prev = data;
       data = data.map((row) => ({ ...row }));
-      cache.rebase(prev, data);
+      cache.rebaseUpdated(prev, data, getRowId, []);
     }
     const before = calls();
     expect(cache.resolveIncremental(data, getRowId, ["r9"]).get("r9")).toBe(9);
