@@ -319,7 +319,10 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
 
     await userEvent.click(gridCells()[1]!);
     await userEvent.keyboard("{Enter}");
-    (page.getByRole("option", { name: "User" }).element() as HTMLElement).focus();
+    // the select editor loads lazily, so the list lands after the import
+    const user = page.getByRole("option", { name: "User" });
+    await expect.element(user).toBeInTheDocument();
+    (user.element() as HTMLElement).focus();
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(gridCells()[0]!.textContent).toBe("Edited");
   });
