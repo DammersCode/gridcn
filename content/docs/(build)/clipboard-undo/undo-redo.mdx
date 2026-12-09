@@ -169,10 +169,7 @@ If `onSave` refuses a change, the grid reverts the refused rows with a `"rollbac
 
 - A save conflict that takes the server row, or a rollback or merge change with `serverRowIds`, replaces the content of those rows. History removes the operations on those rows from all older entries. An entry left with no operations goes. See [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict).
 - `actions.replaceRowId(oldId, row)` swaps a server-assigned id into a row. History rewrites the older entries to the new id, so an earlier edit still undoes. History does not record the swap.
-
-### Edits of the row id [#row-id-edits]
-
-An edit, a paste, or a fill can write the field that `getRowId` reads, and so give the row a new id. Undo and redo of that write find the row by either id. The grid refuses a write that gives the row an id that another row holds. An edit shows `labels.grid.rowIdTaken` as the cell error. A paste or a fill reports the cell to `onValidationError`. An `updateCells` patch skips with the reason `"id-taken"`.
+- An edit of the field that `getRowId` reads gives the row a new id. Undo and redo find the row by either id.
 
 ## Options
 
