@@ -524,7 +524,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           confirmHint={undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null}
           labels={labels}
         />
-        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 right-2" aria-label={labels.io.close} />}>
+        <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 end-2" aria-label={labels.io.close} />}>
           <X />
         </DialogClose>
       </DialogContent>
