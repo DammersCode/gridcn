@@ -669,7 +669,7 @@ const ACTION_PURPOSE = {
   setSortState: "Replaces the active sorts.",
   setFilterState: "Replaces the filter tree.",
   setSearchText: "Sets the quick-search text. With `options`, it also sets the search options.",
-  startEditing: "Opens an editor at a `CellRef`, with optional first text.",
+  startEditing: "Opens an editor at a `CellRef`, with optional first text, and scrolls the cell into view.",
   commitEditing: "Validates and commits the open edit. A refused value keeps the editor open and fires `onEditRejected`. A commit moves the active cell by `movement`.",
   commitCellValue: "Validates and writes a value at a `CellRef` without an edit session, as a checkbox does.",
   setCellErrors: "Merges server errors into the cell errors. It is not a data change.",

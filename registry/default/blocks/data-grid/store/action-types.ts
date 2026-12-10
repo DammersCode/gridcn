@@ -223,7 +223,7 @@ export type DataGridActions<TData = unknown> = {
   setSearchText(text: string, options?: SearchOptions): void;
   /** @deprecated Use `setSearchText`; this name warns once in development. */
   setSearch(text: string, options?: SearchOptions): void;
-  /** Enters edit mode at the cell named by the stable {@link CellRef}, cancelling an open session first; no-op when the grid or column is readOnly, or its type is unregistered or declares `activate`. */
+  /** Enters edit mode at the cell named by the stable {@link CellRef}, cancelling an open session first and scrolling the cell into view; no-op when the grid or column is readOnly, or its type is unregistered or declares `activate`. */
   startEditing(ref: CellRef, initialText?: string): void;
   /** View-index variant of {@link DataGridActions.startEditing} for callers that hold a {@link ViewCoord}. */
   startEditingAt(coord: ViewCoord, initialText?: string): void;
