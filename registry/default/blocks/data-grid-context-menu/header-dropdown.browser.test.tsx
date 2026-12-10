@@ -216,7 +216,8 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeTruthy());
     await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(menuItem("Sort descending"));
+    // the menu moves focus in a later frame
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort descending")));
 
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
