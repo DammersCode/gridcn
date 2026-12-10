@@ -73,7 +73,7 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
   }
 
   if (maxFiles !== undefined && accepted.length > maxFiles) {
-    for (const file of accepted.splice(maxFiles)) rejections.push({ file, reasons: ["maxFiles"] });
+    for (const file of accepted.splice(Math.max(0, maxFiles))) rejections.push({ file, reasons: ["maxFiles"] });
   }
 
   return { accepted, rejections };

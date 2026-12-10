@@ -8,7 +8,7 @@ import { resetDeferredRows } from "./deferred-rows";
 import { groupAnnouncementLabel, nextAnnouncement, tooManyOpenAnnouncement } from "./announcements";
 import { EXPANDED, COLLAPSED, badDepthMessage, expandedTest, laidRuleOf, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy, toggleExpanded } from "./group-state";
 import { groupRowExpandable } from "./group-positions";
-import { normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
+import { EXPANDED_CUT_MESSAGE, normalizePivot, rememberEmitted, requestedGroupByOf } from "./group-sync";
 import { warnerOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
@@ -119,7 +119,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitExpanded = (requested: ExpandedState): void => {
     const s = get();
-    const normalized = normalizeExpanded(requested, undefined, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
+    const normalized = normalizeExpanded(requested, () => process.env.NODE_ENV !== "production" && warnGroupOnce(s.dataWrite, "expanded cut", EXPANDED_CUT_MESSAGE), (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
     const expanded = s.groupMode === "server" && normalized.mode === "expanded" ? COLLAPSED : normalized;
     if (process.env.NODE_ENV !== "production" && expanded !== normalized) warnGroupOnce(s.dataWrite, "server expand all", 'expanded mode "expanded" is not available under groupMode="server", so the grid keeps every group collapsed. Open a group with toggleGroup(id), or pass mode "collapsed" with the open group ids.');
     if (sameExpanded(expanded, s.expanded)) return;
@@ -145,7 +145,9 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
       const opens = !isOpenNow(s, groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {
-        if (opens) set(tooManyOpenAnnouncement);
+        if (!opens) return;
+        set(tooManyOpenAnnouncement);
+        if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "expanded full", 'expanded holds 10,000 group ids, so toggleGroup opened nothing. Close groups first, or use mode "expanded" and list the closed groups.');
         return;
       }
       commitExpanded(next);

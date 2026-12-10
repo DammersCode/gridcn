@@ -142,35 +142,38 @@ export type ScrollCellOptions = { withDetail?: boolean | undefined };
  * With `withDetail`, the open detail row under the cell counts as part of it.
  */
 export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout, options: ScrollCellOptions = {}): void {
-  const { trackLefts, trackRights, rowGeometry, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
-  const cellTop = rowGeometry.offsetOf(coord.row);
-  const cellBottom = cellTop + (options.withDetail ? rowGeometry.heightOf(coord.row) : dataHeightOf(rowGeometry, coord.row));
-  const viewTop = getElementStore(scrollElement).readVirtualTop();
-  const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
-
-  let nextScrollTop: number | null = null;
-  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it; an open detail row below it does not count.
-  if (viewBottom > viewTop && cellBottom - cellTop >= viewBottom - viewTop) {
-    if (viewTop < cellTop || viewBottom > cellBottom) nextScrollTop = cellTop;
-  } else if (cellTop < viewTop) nextScrollTop = cellTop;
-  else if (cellBottom > viewBottom) nextScrollTop = cellBottom - (scrollElement.clientHeight - dataRowTop - pinnedBottomHeight);
-
-  // Inline axis in normalized (positive, inline-start-relative) space, the same space trackLefts
-  // and the pin widths live in — so the visibility test itself is shared by both directions.
+  const nextScrollTop = nextScrollTopFor(scrollElement, coord.row, layout, options);
   const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
-  const cellLeft = trackLefts[coord.col] ?? 0;
-  const cellRight = trackRights[coord.col] ?? cellLeft;
-  const viewLeft = scrollLeft + pinnedLeftWidth;
-  const viewRight = scrollLeft + scrollElement.clientWidth - pinnedRightWidth;
-
-  let nextScrollLeft: number | null = null;
-  if (cellLeft < viewLeft) nextScrollLeft = cellLeft - pinnedLeftWidth;
-  else if (cellRight > viewRight) nextScrollLeft = cellRight - (scrollElement.clientWidth - pinnedRightWidth);
-
+  const nextScrollLeft = nextScrollLeftFor(scrollElement, coord.col, layout, scrollLeft);
   if (nextScrollTop !== null) getElementStore(scrollElement).scrollToVirtual(Math.max(0, nextScrollTop));
   if (nextScrollLeft !== null) {
     // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
     applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
   }
   if (nextScrollTop !== null || nextScrollLeft !== null) getElementStore(scrollElement).syncOffsets();
+}
+
+function nextScrollTopFor(scrollElement: HTMLElement, row: number, layout: InteractionLayout, options: ScrollCellOptions): number | null {
+  const { rowGeometry, dataRowTop, pinnedBottomHeight } = layout;
+  const cellTop = rowGeometry.offsetOf(row);
+  const cellBottom = cellTop + (options.withDetail ? rowGeometry.heightOf(row) : dataHeightOf(rowGeometry, row));
+  const viewHeight = scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
+  const viewTop = getElementStore(scrollElement).readVirtualTop();
+  const viewBottom = viewTop + viewHeight;
+  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it; an open detail row below it does not count.
+  if (viewBottom > viewTop && cellBottom - cellTop >= viewHeight) return viewTop < cellTop || viewBottom > cellBottom ? cellTop : null;
+  if (cellTop < viewTop) return cellTop;
+  return cellBottom > viewBottom ? cellBottom - viewHeight : null;
+}
+
+/** In normalized (positive, inline-start-relative) space, where `trackLefts` and the pin widths live, so both directions share it. */
+function nextScrollLeftFor(scrollElement: HTMLElement, col: number, layout: InteractionLayout, scrollLeft: number): number | null {
+  // A pinned cell is always in view sideways; scrolling for it would only move the middle columns.
+  if (layout.pins[col] !== undefined) return null;
+  const { trackLefts, trackRights, pinnedLeftWidth, pinnedRightWidth } = layout;
+  const cellLeft = trackLefts[col] ?? 0;
+  const cellRight = trackRights[col] ?? cellLeft;
+  if (cellLeft < scrollLeft + pinnedLeftWidth) return cellLeft - pinnedLeftWidth;
+  const viewWidth = scrollElement.clientWidth - pinnedRightWidth;
+  return cellRight > scrollLeft + viewWidth ? cellRight - viewWidth : null;
 }

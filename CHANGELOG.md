@@ -10,6 +10,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## Unreleased
 
 - Fixed an edit that starts in a cell outside the visible area: a double click and `actions.startEditing` now scroll the cell into view, as the keys already did. A popup editor opens at the scrolled cell.
+- Fixed the keys in a pinned column while the middle columns were scrolled sideways: ArrowDown, PageUp, PageDown, an edit start, `api.focus()` and `api.scrollTo` moved the middle columns to the start or the end. A pinned cell keeps the sideways scroll.
+- Fixed `actions.setExpanded` with more than 10,000 group ids and `toggleGroup` at that cap: both cut silently. Each warns once in development, as the `expanded` prop does.
+- Fixed a negative `maxFiles` on `Dropzone`: it rejected only the last file. It rejects every file, as `maxFiles: 0` does.
 - Fixed `importView` of a file without a name and without `options.name`: it named the view "View" in every language. It takes `labels.views.importedName`.
 - Fixed clipped labels in translations about 50 percent longer than English: the import delimiter menu cut "Semicolon (;)", and the filter menu cut the "And" connector. Both grow with their text, and the import sheet menu grows with long sheet names.
 - Fixed the header menu items "Move start" and "Move end" on a column at the edge of its column group: they were disabled, so the keyboard could not move a group. They move the whole group one place, and so do Shift+Alt+Left and Right. The SDK exports `stepMoveId`, which names the column or group such a move takes.
