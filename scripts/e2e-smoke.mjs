@@ -116,7 +116,8 @@ async function runScenario(browser, origin, { page: route, run }) {
     check(/\/_next\/static\//.test(await page.content()), "page does not load /_next/static assets of a production build");
     await page.locator('[role="grid"]').first().waitFor();
     await run(page);
-    await page.waitForTimeout(100);
+    // effects and hydration warnings of the scenario's last update log within its next two frames
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     check(problems.length === 0, problems.join("\n"));
     return null;
   } catch (error) {

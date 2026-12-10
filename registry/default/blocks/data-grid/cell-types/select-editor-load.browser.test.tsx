@@ -14,10 +14,10 @@ vi.mock("@/registry/default/blocks/data-grid/cell-types/select-editor", async (i
 
 type Row = { id: string; status: string };
 const columns = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, options: { choices: [{ value: "o", label: "Open" }, "Done"] } }] as const);
-const cellAt = (row: number) => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="status"]')[row]!;
+const statusCells = () => document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="status"]');
+const cellAt = (row: number) => statusCells()[row]!;
 
 const readOnlyColumns = defineColumns<Row>()([{ ...columns[0], readOnly: true }] as const);
-const idle = () => new Promise<void>((resolve) => requestIdleCallback(() => setTimeout(resolve, 50), { timeout: 1000 }));
 
 async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean; cols?: typeof columns | typeof readOnlyColumns } = {}) {
   const apiRef: { current: DataGridApi<Row> | null } = { current: null };
@@ -33,12 +33,18 @@ async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean;
 // in order: the chunk stays unrequested until an editable select cell mounts, and pending until the last test releases it
 describe("select editor load", () => {
   it("never requests the editor chunk for a read-only grid or a read-only select column", async () => {
-    await mount({ readOnly: true });
-    await idle();
-    expect(load.requested).toBe(false);
-    await mount({ cols: readOnlyColumns });
-    await idle();
-    expect(load.requested).toBe(false);
+    // the cell render schedules the chunk through requestIdleCallback, so a rendered cell has made its choice
+    const scheduled = vi.spyOn(window, "requestIdleCallback");
+    try {
+      await mount({ readOnly: true });
+      await expect.poll(() => statusCells().length).toBe(2);
+      await mount({ cols: readOnlyColumns });
+      await expect.poll(() => statusCells().length).toBe(4);
+      expect(scheduled).not.toHaveBeenCalled();
+      expect(load.requested).toBe(false);
+    } finally {
+      scheduled.mockRestore();
+    }
   });
 
   it("requests the editor chunk once a select cell mounts, before any edit", async () => {

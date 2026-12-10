@@ -14,11 +14,18 @@ const DEMOS = [
 describe("demo status line above the grid", () => {
   it.each(DEMOS)("%s demo keeps the fetching suffix in the layout", async (_name, demo) => {
     const screen = await render(demo);
-    const hasSuffix = () => [...screen.container.querySelectorAll("span")].some((el) => el.textContent?.includes("fetching…"));
-    const end = performance.now() + 1500;
-    while (performance.now() < end) {
-      expect(hasSuffix()).toBe(true);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+    const suffix = () => [...screen.container.querySelectorAll("span")].find((el) => el.textContent === " · fetching…");
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    let sawFetch = false;
+    // sample through the first fetch until it ends, then a few frames past it
+    while (!sawFetch || !suffix()?.classList.contains("invisible")) {
+      expect(suffix()).toBeDefined();
+      sawFetch ||= !suffix()?.classList.contains("invisible");
+      await frame();
+    }
+    for (let i = 0; i < 6; i++) {
+      expect(suffix()).toBeDefined();
+      await frame();
     }
   });
 });
