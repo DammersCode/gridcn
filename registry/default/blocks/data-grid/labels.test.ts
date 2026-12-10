@@ -28,6 +28,10 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("duplicateRow");
   });
 
+  it("names a nameless imported view Imported view", () => {
+    expect(DEFAULT_LABELS.views.importedName).toBe("Imported view");
+  });
+
   it("names the header menu move items Move start and Move end", () => {
     expect(DEFAULT_LABELS.contextMenu.moveTowardStart).toBe("Move start");
     expect(DEFAULT_LABELS.contextMenu.moveTowardEnd).toBe("Move end");
