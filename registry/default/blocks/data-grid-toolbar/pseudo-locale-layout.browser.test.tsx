@@ -1,14 +1,15 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolbar } from "./data-grid-toolbar";
-import { DataGridImportButton, DataGridExportButton } from "../data-grid-io/data-grid-io";
+import { DataGridImportButton, DataGridImportDialog, DataGridExportButton } from "../data-grid-io/data-grid-io";
 import { DataGridKeybindingsDialog } from "../data-grid-keybindings/keybindings-dialog";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
+const NO_ROWS: Row[] = [];
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 140 }] as const);
 
 // guard: every word 150 percent as long, so a fixed width or a clipped label shows up
@@ -21,12 +22,12 @@ function expand(value: unknown): unknown {
 }
 const longLabels = expand(buildDefaultLabels("en-US")) as DeepPartialLabels;
 
-/** The visible elements whose own text is cut: wider content than box, with overflow hidden. */
+/** The visible elements whose own text is cut: wider content than box, with overflow hidden; sr-only text is 1px wide by design. */
 function clipped(root: Element): string[] {
   return [...root.querySelectorAll<HTMLElement>("*")]
     .filter((el) => {
       const style = getComputedStyle(el);
-      return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && (style.overflowX === "hidden" || style.textOverflow === "ellipsis") && el.textContent?.trim();
+      return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && (style.overflowX === "hidden" || style.textOverflow === "ellipsis") && el.textContent?.trim();
     })
     .map((el) => `${el.tagName.toLowerCase()}[${el.getAttribute("data-slot") ?? el.getAttribute("aria-label") ?? ""}] "${el.textContent?.trim().slice(0, 40)}" ${el.scrollWidth}>${el.clientWidth}`);
 }
@@ -64,4 +65,33 @@ describe("150 percent text (guard)", () => {
     expect(cutPlaceholders.map((input) => input.placeholder)).toEqual([]);
     expect(clipped(document.body)).toEqual([]);
   });
+
+  it("the filter menu with two filters does not clip its connector", async () => {
+    const filters = [
+      { columnId: "name", operator: "contains", value: "a" },
+      { columnId: "name", operator: "contains", value: "b" },
+    ];
+    await render(
+      <DataGridProvider data={NO_ROWS} columns={columns} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={filters}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: grow("Filters") }));
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(2);
+    // the field and operator segments truncate by design in a narrow popover
+    const connector = page.getByRole("combobox", { name: grow("Connector of filter 2") });
+    expect(clipped(connector.element())).toEqual([]);
+  });
+
+  it("the import dialog does not clip the delimiter of a semicolon file", async () => {
+    await render(
+      <DataGridProvider data={NO_ROWS} columns={columns} getRowId={(r) => r.id} labels={longLabels}>
+        <DataGridImportDialog open onOpenChange={() => {}} createRow={(): Row => ({ id: "x", name: "" })} file={SEMICOLON_FILE} />
+      </DataGridProvider>,
+    );
+    await expect.poll(() => document.querySelector("[role=dialog]")?.textContent).toContain(grow("Semicolon (;)"));
+    expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
+  });
 });
+
+const SEMICOLON_FILE = new File(["Name;Role\nAda;Admin"], "people.csv", { type: "text/csv" });

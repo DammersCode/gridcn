@@ -155,7 +155,7 @@ export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasH
             const item = delimiterItems.find((option) => option.value === value);
             if (item) void setDelimiter(item.value);
           }}>
-            <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
+            <SelectTrigger className="w-fit min-w-36" size="sm" aria-label={labels.io.delimiter}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent role="dialog" aria-label={labels.io.delimiter}>
@@ -174,7 +174,7 @@ export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasH
           <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => {
             if (typeof value === "string") void setSheetName(value);
           }}>
-            <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
+            <SelectTrigger className="w-fit min-w-40 max-w-full" size="sm" aria-label={labels.io.sheet}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent role="dialog" aria-label={labels.io.sheet}>
