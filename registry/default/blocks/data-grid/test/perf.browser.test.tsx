@@ -8,7 +8,6 @@ import { columns, JUMP_FRACTIONS, makeRows, measureJumpSequence, measureScrollFp
 import "@/app/global.css";
 
 const IDLE_LOOP_MS = 3;
-const JUMP_BUDGET = { framesOver50: 20 };
 
 describe("full-window-swap vs near-idle scroll FPS ratio", () => {
   // Velocity-aware overscan trades full-swap FPS for the no-blank guarantee (~22 extra leading-edge rows per commit).
@@ -100,7 +99,8 @@ describe("jump sequence scroll", () => {
     await annotate(`jump-sequence ${JSON.stringify({ ...result, longTaskMs: result.longTaskMs.map(Math.round) })}`);
     const loopMs = plainLoopMs();
     expect(result.longestFrameMs).toBeLessThan(budget({ floor: 500, cap: 1000, k: 150 / IDLE_LOOP_MS, reference: loopMs }));
-    expect(result.framesOver50).toBeLessThanOrEqual(JUMP_BUDGET.framesOver50);
+    // a share, not a count: the window holds only about 30 slow frames, so a scaled count cannot fail
+    expect(result.framesOver50 / result.frames).toBeLessThanOrEqual(budget({ floor: 0.2, cap: 0.4, k: 0.2 / IDLE_LOOP_MS, reference: loopMs, ciFactor: 1 }));
     expect(result.longTaskMs.reduce((a, b) => a + b, 0)).toBeLessThan(budget({ floor: 1000, cap: 2000, k: 300 / IDLE_LOOP_MS, reference: loopMs }));
   });
 });

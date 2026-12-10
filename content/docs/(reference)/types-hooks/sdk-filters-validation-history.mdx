@@ -15,6 +15,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `TEXT_FILTER_OPERATORS` | The operators that every column type offers. |
 | `COMPARISON_FILTER_OPERATORS` | The operators added for orderable types, such as `gt` and `isBetween`. |
 | `SET_FILTER_OPERATORS` | The set operators `isAnyOf` and `isNoneOf`. |
+| `operatorsForColumnType` | Returns the default operators of a type name. `number` and `date` add the comparison and set operators. `select`, `text`, and no type add the set operators. |
 | `isBuiltInOperator` | True when an operator name is a built-in operator. |
 | `resolveFilterOperators` | Returns the operators of a column: its own `filter.operators`, else the ones of its cell type, else the default. |
 | `resolveCustomFilterOperators` | Returns the custom operators that a column or its cell type registers, by id. A built-in id never gets shadowed. |

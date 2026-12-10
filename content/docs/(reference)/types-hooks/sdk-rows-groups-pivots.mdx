@@ -21,6 +21,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `ViewShape` | The row levels of a view, which ARIA, the cursor, and paging read. Levels and positions count from 1. |
 | `ViewShapeState` | What a view shape reads next to the view: the group layout, `expanded`, and the pivot. |
 | `dataIndexOf` | Returns the data index at a view row of a view, or `undefined` for a group row or a missing row. |
+| `rowIdAtViewRow` | Returns the row id at a view row: the group id for a group row, and `undefined` for a missing row. An unloaded row gives `holeId(dataIndex)`, or `undefined` without `holeId`. |
 | `forEachDataIndex` | Calls your function for each entry of a view that names a data row, in view order. |
 | `groupIndexAt` | Returns the index into the group rows for a group row at a view row, or `undefined` for other rows. |
 | `groupLayoutOfView` | Returns the group rows of a grouped view, or `null` for a view without group rows. |

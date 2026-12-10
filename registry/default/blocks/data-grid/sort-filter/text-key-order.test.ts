@@ -4,7 +4,7 @@ import { computeViewIndex } from "../store/compute";
 import type { AnyColumnDef } from "../store/types";
 import type { CellType, SortSpec } from "../types";
 import { KEYED_SORT_MIN_ROWS } from "./keyed-sort";
-import { bestMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const column: AnyColumnDef = { id: "name", header: "Name", accessorKey: "name", type: "text" };
 const types = cellTypes as unknown as Record<string, CellType>;
@@ -44,10 +44,10 @@ describe("keyed text sort of input that is already ordered", () => {
     const names = Array.from({ length: count }, (_, i) => `Person ${i}`);
     const shuffled = names.map((name, i) => names[(i * 40_009) % count]!);
     const descending = [...names].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
-    const timeOf = (list: string[]) => {
+    const sortOf = (list: string[]) => {
       const data = list.map((name) => ({ name }));
-      return bestMs(() => computeViewIndex(data, [column], asc, [], undefined, types), 5);
+      return () => computeViewIndex(data, [column], asc, [], undefined, types);
     };
-    expect(timeOf(descending) / timeOf(shuffled)).toBeLessThan(0.75);
+    expect(pairedMedian(sortOf(descending), sortOf(shuffled), (descendingMs, shuffledMs) => descendingMs / shuffledMs)).toBeLessThan(0.75);
   });
 });

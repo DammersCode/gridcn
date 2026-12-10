@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { numberCellType, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { guessImportColumnType, importColumnId, MAX_IMPORT_COLUMN_ID_LENGTH } from "./import-new-columns";
 import { useDataGridImportPreview, type ImportBuildResult, type ImportTargetColumn } from "./use-data-grid-import";
@@ -169,21 +169,28 @@ describe("review aborts and resets", () => {
     };
     const asyncColumns = [{ id: "name", header: "Name", accessorKey: "name", type: "text", validate: slowSchema }] as unknown as ColumnDef<Row, unknown>[];
     const controller = new AbortController();
-    const run = buildImportedRows<Row>({
-      dataRows: Array.from({ length: 200 }, (_, i) => [`n${i}`]),
-      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }],
-      columns: asyncColumns,
-      cellTypes,
-      createRow: (index) => ({ id: String(index), name: "" }),
-      signal: controller.signal,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    controller.abort();
-    await expect(run).rejects.toThrow(IMPORT_CANCELLED_MESSAGE);
-    const atAbort = started;
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(started).toBe(atAbort);
-    expect(started).toBeLessThan(200);
+    vi.useFakeTimers();
+    try {
+      const run = buildImportedRows<Row>({
+        dataRows: Array.from({ length: 200 }, (_, i) => [`n${i}`]),
+        mapping: [{ importColumnIndex: 0, gridColumnId: "name" }],
+        columns: asyncColumns,
+        cellTypes,
+        createRow: (index) => ({ id: String(index), name: "" }),
+        signal: controller.signal,
+      });
+      const outcome = Promise.resolve(run).then(() => "resolved", (error: unknown) => error);
+      expect(started).toBeGreaterThan(0);
+      controller.abort();
+      const atAbort = started;
+      // far past every 5 ms validation, so a build that ignores the abort runs all 200
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(outcome).resolves.toMatchObject({ message: IMPORT_CANCELLED_MESSAGE });
+      expect(started).toBe(atAbort);
+      expect(started).toBeLessThan(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("drops the last review once the rows change, before the new run answers", async () => {

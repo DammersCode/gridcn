@@ -97,6 +97,7 @@ export type JumpSequenceResult = {
   longestFrameMs: number;
   framesOver33: number;
   framesOver50: number;
+  frames: number;
   longTaskMs: number[];
   maxRowsRendered: number;
 };
@@ -141,6 +142,7 @@ export function measureJumpSequence(grid: HTMLElement, fractions: number[], gapM
             longestFrameMs: deltas.reduce((a, b) => Math.max(a, b), 0),
             framesOver33: deltas.filter((d) => d > 33).length,
             framesOver50: deltas.filter((d) => d > 50).length,
+            frames: deltas.length,
             longTaskMs,
             maxRowsRendered,
           });

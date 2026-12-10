@@ -52,11 +52,11 @@ A row whose parent is itself, a cycle, no row, or a throw of `getParentId` becom
 
 | Prop | Type | Default |
 |---|---|---|
-| `tree` | `treeData` | None: a flat grid |
+| `tree` | `DataGridTreeFeature` | None: a flat grid |
 | `getParentId` | `(row, dataRowIndex) => string \| null \| undefined` | None: a flat grid |
 | `treeColumn` | `string` (a column id) | The first visible column |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
-| `defaultExpanded` | `{ mode, ids }` or a function | `{ mode: "collapsed", ids: [] }`: every parent closed |
+| `defaultExpanded` | `{ mode, ids }` or a function | `"rule"` with `isExpandedByDefault`, else all closed |
 | `onExpandedChange` | `(next) => void` | None |
 | `isExpandedByDefault` | `({ rowId, row, level }) => boolean` | None |
 
@@ -68,7 +68,7 @@ These actions of `useDataGridActions` change the tree:
 - `setExpanded(next)` sets the whole expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
-- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `api.scrollTo({ rowId })`.
+- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `api.scrollTo({ rowId, columnId })`.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still toggles parents.
 

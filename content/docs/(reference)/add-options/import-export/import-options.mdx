@@ -48,15 +48,15 @@ Render it inside `DataGridProvider`.
 
 By default, `defaultHeaderRow` is `true`, CSV files get a detected delimiter, and each column matches by header text.
 
-The user can change every default in the open dialog.
+The user can change each default in the dialog.
 
 - With `defaultDelimiter` set, the dialog reads CSV files with that delimiter and does not detect one.
-- `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or its promise rejects, the dialog drops every answer of `mapColumn` and uses the built-in match with `defaultSkipColumns`.
+- `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or rejects, the dialog drops all its answers and uses the built-in match with `defaultSkipColumns`.
 - If two file columns get one grid column, from `mapColumn` or the built-in match, the later one maps to "skip".
 
 ## ImportLimits [#importlimits]
 
-`parseImportFile` rejects a file over any limit. It never cuts the file. An omitted field takes its value from `DEFAULT_IMPORT_LIMITS`, which the add-on exports.
+`parseImportFile` rejects a file over any limit and never cuts it. An omitted field takes its value from `DEFAULT_IMPORT_LIMITS`, which the add-on exports.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/parse-import-file.ts" name="ImportLimits" />
 
@@ -64,7 +64,7 @@ An XLSX part has a cap of `maxDecompressedBytes` bytes after unpacking. Without 
 
 ## Excel files [#excel-files]
 
-A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then reads the bytes: a zip file reads as XLSX, and an OLE2 file (the container of Excel 97-2003 files) reads as XLS.
+A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then reads the bytes: a zip file reads as XLSX, and an OLE2 file (the Excel 97-2003 container) reads as XLS.
 
 - An XLSX cell comes in as the text that Excel shows, so a currency or a percentage follows its number format. A number without a format keeps 15 significant digits, so `0.1 + 0.2` comes in as `0.3`. A `date` column reads the stored date: `15/01/2024` becomes `2024-01-15`.
 - A boolean comes in as `TRUE` or `FALSE`. An error cell comes in as its code, such as `#DIV/0!`.
@@ -200,7 +200,7 @@ On the server, `parseImportRows` gives the `rejected` list. See [Query layer ref
 | `aria-labelledby` | `string` | none | Names the drop surface by an element id, ahead of `aria-label`. |
 | `formatSize` | `(bytes: number) => string` | `"1.5 MB"` in English | Formats each size the zone shows. |
 
-A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` and `rejections`. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
+A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` and `rejections`. `matchesAccept(file, accept)` tests one file, and `acceptedTypeNames(accept)` lists its extensions or MIME types. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
 
 The root carries `data-drag-active` during a drag and `data-disabled` while `disabled` is `true`.
 

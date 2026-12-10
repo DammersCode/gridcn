@@ -59,7 +59,8 @@ An `"auto"` row takes `rowHeight` until it renders. Then the grid measures its c
 ```tsx
 type Task = { id: string; title: string; note: string };
 
-const getRowHeight = (task: Task) => (task.note ? "auto" : 36);
+const getRowHeight = (task: Task, _i: number, ctx: { rowHeight: number }) =>
+  task.note ? "auto" : ctx.rowHeight;
 ```
 
 A measured row that shares its line with an open [detail row](/docs/rows-pages-menus/master-detail) keeps the height it had before the detail row opened. The grid measures only the cells it renders, so a column outside the horizontal view counts when it scrolls in. While you scroll up, a row that grows at the top edge moves the rows above it, and the rows below it stay still. At rest, the row at the top edge stays still.
@@ -68,7 +69,7 @@ A measured row that shares its line with an open [detail row](/docs/rows-pages-m
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `getRowHeight` | `(row: TData, dataRowIndex: number, ctx) => number \| "auto"` | none |
+| `getRowHeight` | `(row: ReadonlyRow<TData>, dataRowIndex: number, ctx) => number \| "auto"` | none |
 
 `ctx.rowHeight` is the height of a plain row: `rowHeight`, or the `density` height. Build on it, so a density change resizes every row. See [Density and small screens](/docs/theme-style-language/density-small-screens).
 
@@ -88,21 +89,53 @@ When the row object changes, the grid reads the height of that row again. An edi
 A height can depend on a value outside the row, such as a set of open rows. When that value changes, call `refreshRowHeights()`. It reads every row again with the current `getRowHeight`:
 
 ```tsx
-import { useDataGridActions } from "@/components/data-grid/data-grid";
+"use client";
+
+import { useCallback, useRef } from "react";
+import {
+  DataGrid,
+  defineColumns,
+  type DataGridApi,
+  type RowHeightCtx,
+} from "@/components/data-grid/data-grid";
 
 type Task = { id: string; title: string };
 
-const openRows = new Set<string>();
-export const getRowHeight = (task: Task) => (openRows.has(task.id) ? 120 : 36);
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+]);
 
-export function ToggleDetails({ rowId }: { rowId: string }) {
-  const actions = useDataGridActions();
-  const toggle = () => {
-    if (openRows.has(rowId)) openRows.delete(rowId);
-    else openRows.add(rowId);
-    actions.refreshRowHeights();
+export function Tasks({ tasks }: { tasks: Task[] }) {
+  const api = useRef<DataGridApi<Task>>(null);
+  const openRows = useRef(new Set<string>());
+  const getRowHeight = useCallback(
+    (task: Task, _index: number, ctx: RowHeightCtx) =>
+      openRows.current.has(task.id) ? ctx.rowHeight * 3 : ctx.rowHeight,
+    [],
+  );
+  const toggleActiveRow = () => {
+    const rowId = api.current?.getSelection().anchor?.rowId;
+    if (rowId === undefined) return;
+    const rows = openRows.current;
+    if (rows.has(rowId)) rows.delete(rowId);
+    else rows.add(rowId);
+    api.current?.actions.refreshRowHeights();
   };
-  return <button onClick={toggle}>Toggle details</button>;
+  return (
+    <>
+      <button data-grid-keep-selection="" onClick={toggleActiveRow}>
+        Toggle details
+      </button>
+      <DataGrid
+        ref={api}
+        aria-label="Tasks"
+        className="h-150"
+        defaultData={tasks}
+        columns={columns}
+        getRowHeight={getRowHeight}
+      />
+    </>
+  );
 }
 ```
 
