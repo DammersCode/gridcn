@@ -204,6 +204,35 @@ describe("import review timing", () => {
     expect(checks).toBe(checksAtImport);
     importing.release();
   });
+
+  it("keeps its review build when the parent renders again with inline props", async () => {
+    const builds = new Set<AbortSignal>();
+    const getRowId = (row: Row) => row.id;
+    function Parent({ tick }: { tick: number }) {
+      return (
+        <DataGridProvider defaultData={[]} columns={columns} getRowId={getRowId}>
+          <DataGridImportButton<Row>
+            createRow={() => ({ id: `row-${tick}` })}
+            onImport={() => {}}
+            labels={{ skipColumn: "Skip" }}
+            importLimits={{ maxRows: 1000 }}
+            importDefaults={{ defaultHeaderRow: true }}
+            processCellFromText={(text, ctx) => {
+              builds.add(ctx.signal);
+              return ctx.fromText(text);
+            }}
+          />
+        </DataGridProvider>
+      );
+    }
+    const screen = await render(<Parent tick={0} />);
+    await upload(csv());
+    await expect.poll(() => builds.size).toBeGreaterThan(0);
+    const aborted = () => [...builds].filter((signal) => signal.aborted).length;
+    const abortedBefore = aborted();
+    for (let tick = 1; tick <= 5; tick++) await screen.rerender(<Parent tick={tick} />);
+    expect(aborted()).toBe(abortedBefore);
+  });
 });
 
 type Row = Record<string, unknown> & { id: string };

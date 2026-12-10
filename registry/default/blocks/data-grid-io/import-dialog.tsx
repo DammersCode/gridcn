@@ -201,13 +201,21 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   /** The result once the rows are written with cleared cells; it keeps the dialog open with only Close. */
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
   const imported = doneMessage !== null;
+  // a parent render with an inline parser or onImport keeps the running review
+  const processCellRef = useRef(processCellFromText);
+  useEffect(() => {
+    processCellRef.current = processCellFromText;
+  });
+  const hasCellParser = processCellFromText !== undefined;
+  const hasOnImport = onImport !== undefined;
   const reviewOptions = useMemo(() => {
     if (!open || !preview || checkStep || processImportRows || imported) return null;
     const state = storeApi.getState();
+    const latestParser: ProcessCellFromText<TData> | undefined = hasCellParser ? (text, ctx) => (processCellRef.current ? processCellRef.current(text, ctx) : ctx.fromText(text)) : undefined;
     // the same parse and checks as the import; existingRows feed unique() as the default append does
-    return { columns: allColumns, cellTypes: state.cellTypes, processCellFromText: cellParserOf<TData>(state, processCellFromText), existingRows: onImport ? undefined : state.data };
+    return { columns: allColumns, cellTypes: state.cellTypes, processCellFromText: cellParserOf<TData>(state, latestParser), existingRows: hasOnImport ? undefined : state.data };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- build changes with the preview and its mapping, which is when the review runs again
-  }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, processCellFromText, onImport]);
+  }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, hasCellParser, hasOnImport]);
   const columnLabel = useCallback(
     (id: string) => {
       const column = allColumns.find((candidate) => candidate.id === id);
