@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the header menu that Shift+Alt+ArrowDown opens: when the mouse rested where the menu appeared, the first item lost its focus and no item was highlighted. A menu opened from the keyboard ignores hover until the mouse moves.
 - Fixed an edit that starts in a cell outside the visible area: a double click and `actions.startEditing` now scroll the cell into view, as the keys already did. A popup editor opens at the scrolled cell.
 - Fixed `importView` of a file without a name and without `options.name`: it named the view "View" in every language. It takes `labels.views.importedName`.
 - Fixed clipped labels in translations about 50 percent longer than English: the import delimiter menu cut "Semicolon (;)", and the filter menu cut the "And" connector. Both grow with their text, and the import sheet menu grows with long sheet names.

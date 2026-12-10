@@ -224,6 +224,32 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(emailCell()));
   });
 
+  it("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async () => {
+    const emailCell = () => document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!;
+    const openMenu = () => userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
+    // a first mount measures where the menu's first separator opens
+    const first = await renderGrid();
+    await userEvent.click(emailCell());
+    await openMenu();
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
+    const separator = document.querySelector('[data-grid-header-dropdown] [role="separator"]')!.getBoundingClientRect();
+    await first.unmount();
+
+    await renderGrid();
+    await userEvent.click(emailCell());
+    // the pointer rests on that spot, so the popup opens under it
+    await userEvent.hover(document.documentElement, { position: { x: separator.x + separator.width / 2, y: separator.y + separator.height / 2 } });
+    await openMenu();
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
+    await frames(5);
+    expect(document.activeElement).toBe(menuItem("Sort ascending"));
+
+    // a real move sends several events: the first wakes hover, the next highlights
+    await userEvent.hover(menuItem("Pin to start")!, { position: { x: 8, y: 8 } });
+    await userEvent.hover(menuItem("Pin to start")!);
+    await vi.waitFor(() => expect(menuItem("Pin to start")).toHaveAttribute("data-highlighted"));
+  });
+
   it("an outside click on another focusable element closes a keyboard-opened menu without stealing focus back", async () => {
     await renderGrid();
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')).toBeTruthy());
