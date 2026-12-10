@@ -18,6 +18,8 @@ describe("data-grid-stream-rate-demo", () => {
 
     // each 20 ms tick buffers 20 patches at 1,000/s and 2 at 100/s, and a call takes at least one tick
     await expect.poll(() => Number(stat("applied")) / Number(stat("calls")), { timeout: 8000 }).toBeGreaterThanOrEqual(10);
+    // a 100/s window reports about 100 applied, a 1,000/s window about 900
+    await expect.poll(() => Number(stat("applied")), { timeout: 8000 }).toBeGreaterThan(400);
 
     const calls = Number(stat("calls"));
     expect(calls).toBeGreaterThan(0);

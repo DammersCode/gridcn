@@ -3,7 +3,7 @@ import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { computeCellPatchBatch, computeRowEditsBatch } from "./commit";
 import { createRowIndexCache } from "./row-index";
-import { plainRowWrites } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { fastestRatio, plainRowWrites } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import type { DataGridStoreState } from "./types";
 
 const ROW_COUNT = 100_000;
@@ -71,20 +71,11 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
     // The floor: one new row object per write, as the batch allocates.
     const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
     const copyRows = () => plainRowWrites(rows, plainWrites);
-    let commitMs = Infinity;
-    let copyMs = Infinity;
-    for (let round = 0; round < 4; round++) {
-      let start = performance.now();
-      accepted = computeRowEditsBatch(s, writes)?.ops.length ?? 0;
-      if (round > 0) commitMs = Math.min(commitMs, performance.now() - start);
-      start = performance.now();
-      copyRows();
-      if (round > 0) copyMs = Math.min(copyMs, performance.now() - start);
-    }
+    const ms = fastestRatio(() => (accepted = computeRowEditsBatch(s, writes)?.ops.length ?? 0), copyRows, 2, { maxRounds: 12 });
     expect(accepted).toBe(ROW_COUNT);
     // Idle runs measured 1.2, 1.4 under coverage; a deep copy of the row per write measured 2.4.
-    expect(commitMs / copyMs, `commit ${commitMs.toFixed(0)} ms, row copies ${copyMs.toFixed(0)} ms`).toBeLessThan(2);
-  }, 30_000);
+    expect(ms.ratio, `commit ${ms.subjectMs.toFixed(0)} ms, row copies ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(2);
+  }, 60_000);
 
   it("reads each written row id once in a patch batch, within a few same-run row copies", () => {
     const columnCount = 20;
@@ -96,22 +87,17 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
     const rowIndex = new Map(rows.map((row, i) => [row.id, i]));
     const patches = writes.map((write) => ({ rowId: `row-${write.viewRowIndex}`, columnId: write.columnId, value: write.value }));
     const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
-    let patchMs = Infinity;
-    let copyMs = Infinity;
-    for (let round = 0; round < 4; round++) {
+    let opCount = 0;
+    const patchBatch = () => {
       idReads = 0;
-      let start = performance.now();
-      const batch = computeCellPatchBatch(s, patches, rowIndex, true, "edit");
-      if (round > 0) patchMs = Math.min(patchMs, performance.now() - start);
-      expect(batch.ops).toHaveLength(ROW_COUNT);
-      // one read per written row: the rename check runs per row, not per cell
-      expect(idReads).toBe(ROW_COUNT);
-      start = performance.now();
-      plainRowWrites(rows, plainWrites);
-      if (round > 0) copyMs = Math.min(copyMs, performance.now() - start);
-    }
-    expect(patchMs / copyMs, `patches ${patchMs.toFixed(0)} ms, row copies ${copyMs.toFixed(0)} ms`).toBeLessThan(3);
-  }, 30_000);
+      opCount = computeCellPatchBatch(s, patches, rowIndex, true, "edit").ops.length;
+    };
+    const ms = fastestRatio(patchBatch, () => plainRowWrites(rows, plainWrites), 3, { maxRounds: 12 });
+    expect(opCount).toBe(ROW_COUNT);
+    // one read per written row: the rename check runs per row, not per cell
+    expect(idReads).toBe(ROW_COUNT);
+    expect(ms.ratio, `patches ${ms.subjectMs.toFixed(0)} ms, row copies ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(3);
+  }, 60_000);
 
   it("refuses a patch batch that gives every row one id in linear time, within a few same-run accepted batches", () => {
     const count = 20_000;

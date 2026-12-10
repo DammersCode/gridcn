@@ -148,13 +148,17 @@ describe("build docs demos", () => {
   it("gate-timeout: Escape cancels the wait, so the editor stays closed and onGateAborted logs it", async () => {
     await render(<GateTimeoutDemo />);
     await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
-    // Escape goes in the same task the pending line renders, long before the 2 s gate timeout
-    const escape = () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    const pending = watchDom(pendingShows, escape);
-    await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.poll(pending.seen).toBe(true);
-    pending.stop();
-    await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "cancelled"')).toBeVisible();
+    const cell = await firstCell("title", "first-title");
+    // the gate timeout and the server answer wait on frozen timers, so the real Escape lands inside the wait however slow
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await userEvent.dblClick(cell);
+      await expect.poll(pendingShows).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "cancelled"')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(document.querySelector('[role="grid"] input')).toBeNull();
   });
 

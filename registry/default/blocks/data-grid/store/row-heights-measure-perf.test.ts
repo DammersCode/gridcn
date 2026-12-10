@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainPrefix } from "../test/perf-budget.test-helper";
+import { fastestRatio, plainPrefix } from "../test/perf-budget.test-helper";
 import type { ColumnDef } from "../types";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
@@ -26,22 +26,17 @@ function makeStore() {
   return { store, measureBatch, notifications: () => notifications };
 }
 
-/** The fastest of `rounds` runs of each function, run in turn so both see the same machine load. */
-function fastest(fns: Record<"subject" | "baseline", () => void>, rounds = 12, warmup = 3): { subject: number; baseline: number } {
-  const best = { subject: Number.POSITIVE_INFINITY, baseline: Number.POSITIVE_INFINITY };
-  for (let round = 0; round < warmup + rounds; round++) {
-    for (const name of ["subject", "baseline"] as const) {
-      const start = performance.now();
-      fns[name]();
-      const ms = performance.now() - start;
-      if (round >= warmup) best[name] = Math.min(best[name], ms);
-    }
-  }
-  return best;
-}
-
 let sink = 0;
 const prefixOfAll = () => void (sink += plainPrefix(ROW_COUNT, (i) => 40 + (i % 3))[ROW_COUNT]!);
+
+/** One measured batch against one full prefix build, from the fastest runs of each. */
+function batchesPerPrefix(grid: ReturnType<typeof makeStore>, bound: number) {
+  const runBatches = () => {
+    for (let i = 0; i < BATCHES_PER_ROUND; i++) grid.measureBatch();
+  };
+  const ms = fastestRatio(runBatches, prefixOfAll, bound * BATCHES_PER_ROUND, { warmup: 3, maxRounds: 60 });
+  return { ratio: ms.ratio / BATCHES_PER_ROUND, batchMs: ms.subjectMs / BATCHES_PER_ROUND, referenceMs: ms.referenceMs };
+}
 
 describe('measuring getRowHeight "auto" rows at 100k rows', () => {
   it("writes the store once per batch of reports", () => {
@@ -55,20 +50,18 @@ describe('measuring getRowHeight "auto" rows at 100k rows', () => {
   it("re-lays out the unsorted view in a fraction of a full prefix build per batch", () => {
     const grid = makeStore();
     const total = grid.store.getState().rowGeometry.total;
-    const ms = fastest({ subject: () => { for (let i = 0; i < BATCHES_PER_ROUND; i++) grid.measureBatch(); }, baseline: prefixOfAll });
+    const ms = batchesPerPrefix(grid, 1);
     expect(grid.store.getState().rowGeometry.total).toBeGreaterThan(total);
     expect(sink).toBeGreaterThan(0);
     // Idle runs measured 0.45; a full prefix rebuild per batch measured 1.4.
-    const ratio = ms.subject / BATCHES_PER_ROUND / ms.baseline;
-    expect(ratio, `batch ${(ms.subject / BATCHES_PER_ROUND).toFixed(3)} ms, prefix ${ms.baseline.toFixed(3)} ms`).toBeLessThan(1);
+    expect(ms.ratio, `batch ${ms.batchMs.toFixed(3)} ms, prefix ${ms.referenceMs.toFixed(3)} ms`).toBeLessThan(1);
   }, 30_000);
 
   it("rebuilds a sorted view at most a few full prefix builds per batch", () => {
     const grid = makeStore();
     grid.store.getState().actions.setSortState([{ columnId: "n", direction: "asc" }]);
-    const ms = fastest({ subject: () => { for (let i = 0; i < BATCHES_PER_ROUND; i++) grid.measureBatch(); }, baseline: prefixOfAll });
+    const ms = batchesPerPrefix(grid, 6);
     // A sorted view has no partial reuse, so each batch rebuilds the prefix from the cache: idle runs measured 1.7, a re-read of every height 24.
-    const ratio = ms.subject / BATCHES_PER_ROUND / ms.baseline;
-    expect(ratio, `batch ${(ms.subject / BATCHES_PER_ROUND).toFixed(3)} ms, prefix ${ms.baseline.toFixed(3)} ms`).toBeLessThan(6);
+    expect(ms.ratio, `batch ${ms.batchMs.toFixed(3)} ms, prefix ${ms.referenceMs.toFixed(3)} ms`).toBeLessThan(6);
   }, 30_000);
 });

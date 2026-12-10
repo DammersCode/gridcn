@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import DataGridLazySwrDemo from "./data-grid-lazy-swr-demo";
 import "@/app/global.css";
 
-/** The demo's SIMULATED_LATENCY_MS: arming this timer means its fake request is in flight. */
+/** The demo's SIMULATED_LATENCY_MS: the demo arming this timer means its fake request is in flight. */
 const REQUEST_MS = 300;
 
 let unmountDemo = () => {};
@@ -21,7 +21,7 @@ describe("data-grid-lazy-swr-demo", () => {
     let inFlight = false;
     // the microtask runs before the request's timer can, so the unmount lands while it is in flight
     const timers = vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler, ms?: number, ...args: unknown[]) => {
-      if (ms === REQUEST_MS && !inFlight) {
+      if (ms === REQUEST_MS && !inFlight && new Error().stack?.includes("data-grid-lazy-swr-demo")) {
         inFlight = true;
         queueMicrotask(unmountDemo);
       }
