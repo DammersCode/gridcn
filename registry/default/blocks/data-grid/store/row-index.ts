@@ -3,7 +3,8 @@ import { forEachFilterSpec } from "../sort-filter/filter-tree";
 import type { CellRef, FilterNode, SortSpec, ViewCoord } from "../types";
 import { viewRowsByDataIndex } from "./view-rows";
 
-type RowIdOf = (row: unknown, index: number) => string;
+/** Reads the row id of a row at its data index, as the grid's `getRowId` does. */
+export type RowIdOf = (row: unknown, index: number) => string;
 
 /**
  * Lazily-built, incrementally-maintained `rowId -> dataIndex` map for {@link DataGridActions.updateCells}.

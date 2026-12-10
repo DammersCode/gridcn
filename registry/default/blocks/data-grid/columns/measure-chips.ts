@@ -1,4 +1,5 @@
 import type { CellType } from "../types";
+import type { DataGridLabels } from "../labels";
 import { CHOICE_CHIP_CLASS, CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS } from "../cell-types/choice-chip";
 import { toSafeText } from "../cell-types/safe-text";
 import { canvasFont, measureTextWidths } from "./measure-column-text";
@@ -48,7 +49,7 @@ export function readChipMetrics(root: HTMLElement): ChipMetrics {
  * A measure of one column's chip rows: the width (px) of the chips and the `+N` of a value, or `null` for a value that shows as text
  * (or whose `chips` throws or returns another shape). Each text is measured once.
  */
-export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options: unknown, metrics: ChipMetrics): (value: unknown) => number | null {
+export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options: unknown, metrics: ChipMetrics, grid?: { locale: string; labels: DataGridLabels }): (value: unknown) => number | null {
   const measured = new Map<string, number>();
   const widthOf = (text: string, font: string) => {
     const key = `${font}\n${text}`;
@@ -61,7 +62,7 @@ export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options:
     if (!chips) return null;
     // consumer code: a throw or a result of the wrong shape measures the value as text
     try {
-      const spec = chips(value, options);
+      const spec = chips(value, options, grid);
       if (!spec || !Array.isArray(spec.labels)) return null;
       const widths = spec.labels.slice(0, MAX_MEASURED_CHIPS).map((label) => widthOf(toSafeText(label).slice(0, MAX_CHIP_TEXT_LENGTH), metrics.font) + metrics.chrome);
       if (typeof spec.overflow === "string" && spec.overflow !== "") widths.push(widthOf(spec.overflow.slice(0, MAX_CHIP_TEXT_LENGTH), metrics.overflowFont));

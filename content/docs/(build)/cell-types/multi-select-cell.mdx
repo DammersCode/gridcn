@@ -163,7 +163,7 @@ Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` f
 
 ### Chips in your own cell type [#own-chip-type]
 
-If your `Cell` draws `ChoiceChip`s of `data-grid-sdk` on one line, declare `chips(value, options)`. It returns `{ labels, overflow? }`, and autosize fits these chips. It returns `null` to measure the value as text. `overflow` is the widest `+N` text that the cell can show.
+If your `Cell` draws `ChoiceChip`s of `data-grid-sdk` on one line, declare `chips(value, options, grid)`. It returns `{ labels, overflow? }`, and autosize fits these chips. It returns `null` to measure the value as text. `overflow` is the widest `+N` text that the cell can show. `grid` holds the `locale` and `labels` of the grid, so `overflow` can use the same label as the cell.
 
 Autosize measures the styles of two classes of `data-grid-sdk`. Give the chip row `CHOICE_CHIP_ROW_CLASS` and the `+N` text `CHOICE_CHIP_OVERFLOW_CLASS`. If you copy a type that has `chips` and draw no chips, remove `chips`.
 

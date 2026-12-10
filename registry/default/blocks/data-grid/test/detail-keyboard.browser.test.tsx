@@ -92,6 +92,19 @@ describe("detail rows: keyboard toggle and focus hand-off", () => {
     expect(await axeViolations()).toEqual([]);
   });
 
+  it("scrolls a text-only detail taller than its height from the keyboard", async () => {
+    const notes = ({ rowId }: Ctx): ReactNode => <p data-detail-content={rowId}>{"A long note about the order. ".repeat(80)}</p>;
+    await mount({ renderDetail: notes });
+    await openByKeyboard(2);
+    expect(await axeViolations()).toEqual([]);
+    const scroller = detailCell("row-2")!.querySelector<HTMLElement>("[data-grid-detail-panel] > div")!;
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(scroller);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(0);
+  });
+
   it("opens the detail on Enter in a toggle cell that cannot be edited, and edits in one that can", async () => {
     const readOnlyColumns = columns.map((column, i) => (i === 0 ? { ...column, readOnly: true } : column));
     const api = await mount({ columns: readOnlyColumns });

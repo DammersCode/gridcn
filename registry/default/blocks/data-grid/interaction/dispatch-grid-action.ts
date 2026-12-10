@@ -16,6 +16,7 @@ import { getInternalActions } from "../store/internal-actions";
 import { fullViewOf, holeRowId } from "../store/compute";
 import { reportRowActionSkipped } from "../store/row-action-skip";
 import { COLUMN_WIDTH_STEP, shownColumnWidth } from "../columns/column-step";
+import { stepMoveId } from "../columns/column-groups";
 import { rowOperationTargets } from "../store/row-operation-targets";
 import { isReorderMarkerMode } from "../rows/marker-width";
 import { dataIndexAt, groupIndexAt } from "../store/view-rows";
@@ -370,7 +371,7 @@ function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveCo
   const step = action === "moveColumnTowardStart" ? -1 : 1;
   const column = state.visibleColumns[index];
   const neighbor = state.visibleColumns[index + step];
-  if (!column || !neighbor || !d.actions.setColumnOrder(column.id, neighbor.id, step === -1 ? "before" : "after").ok) return;
+  if (!column || !neighbor || !d.actions.setColumnOrder(stepMoveId(state.columnGroupModel, column.id, neighbor.id), neighbor.id, step === -1 ? "before" : "after").ok) return;
   announceColumn(d, "columnMoved", storeApi.getState().visibleColumns.findIndex((candidate) => candidate.id === column.id) + 1, column);
   const active = storeApi.getState().activeCell;
   if (active) d.scrollCellIntoView(active);

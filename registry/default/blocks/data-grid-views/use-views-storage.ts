@@ -19,6 +19,8 @@ export type ViewsLatest = {
   value: string | null | undefined;
   enableDefaultView: boolean;
   defaultValue: string | null | undefined;
+  /** The name of an imported view whose file and options name none. */
+  importedName: string;
 };
 
 export function useViewsErrors(storeApi: StoreApi, latest: Ref<ViewsLatest>) {

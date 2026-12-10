@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DEFAULT_LABELS } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ImportRejectedCell } from "./build-imported-rows";
 import { IMPORT_PREVIEW_ROW_COUNT, type BuildImportOptions, type ImportBuildResult } from "./use-data-grid-import";
@@ -42,6 +42,11 @@ export function useImportReview<TData>(
 ): { review: ImportReview | null; pending: boolean } {
   // keyed on the rows: a review of other rows (a new file, sheet, delimiter, or header row) never shows
   const [review, setReview] = useState<{ rows: unknown; options: unknown; value: ImportReview | null } | null>(null);
+  // inline labels give a new reasonOf on each parent render; the build reads the latest instead of restarting
+  const reasonOfRef = useRef(reasonOf);
+  useEffect(() => {
+    reasonOfRef.current = reasonOf;
+  });
   useEffect(() => {
     if (!options || paused) return;
     const controller = new AbortController();
@@ -50,11 +55,11 @@ export function useImportReview<TData>(
     };
     // empty base rows: the user's createRow may count its calls
     void build<TData>({ ...options, createRow: () => ({}) as TData, signal: controller.signal }).then(
-      (result) => answer(result && reviewOf(result.rejected, reasonOf)),
+      (result) => answer(result && reviewOf(result.rejected, reasonOfRef.current)),
       () => answer(null),
     );
     return () => controller.abort();
-  }, [build, options, reasonOf, rows, paused]);
+  }, [build, options, rows, paused]);
   if (!options || !review || review.rows !== rows) return { review: null, pending: false };
   return { review: review.value, pending: !paused && review.options !== options };
 }

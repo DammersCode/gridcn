@@ -488,7 +488,7 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
     ) : undefined;
   const text = index === 0 ? labels.toolbar.filterWhere : join === "or" ? labels.toolbar.filterConnectorOr : labels.toolbar.filterConnectorAnd;
   return (
-    <div className={cn("flex h-8 w-18 shrink-0 items-center justify-center text-center", parentId !== undefined && "max-sm:w-full max-sm:justify-start")}>
+    <div className={cn("flex h-8 w-auto min-w-18 shrink-0 items-center justify-center text-center", parentId !== undefined && "max-sm:w-full max-sm:justify-start")}>
       {connector ?? <span className="text-sm text-muted-foreground">{text}</span>}
     </div>
   );

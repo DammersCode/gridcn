@@ -238,6 +238,15 @@ export function dropUnit(orderedIds: readonly string[], model: ColumnGroupModel,
   return unitGroup === undefined ? [targetId] : orderedIds.filter((c) => model.paths.get(c)?.[k] === unitGroup);
 }
 
+/**
+ * The id a one-step move of `columnId` toward its neighbor `neighborId` moves: the column itself
+ * inside its group, or at a group edge the outermost group that holds the column but not the neighbor.
+ */
+export function stepMoveId(model: ColumnGroupModel | null, columnId: string, neighborId: string): string {
+  const path = groupPathOf(model, columnId);
+  return path[commonPrefix(path, groupPathOf(model, neighborId))] ?? columnId;
+}
+
 /** Whether `columnId` sits inside group `groupId`, at any depth. */
 export function isInGroup(model: ColumnGroupModel | null, columnId: string, groupId: string): boolean {
   return groupPathOf(model, columnId).includes(groupId);

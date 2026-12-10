@@ -114,6 +114,24 @@ describe("column keys obey the grid flags", () => {
   });
 });
 
+describe("column move keys with column groups", () => {
+  const grouped = (ids: readonly string[]): ColumnDef<Row, unknown>[] => ids.map((id) => ({ id, header: id.toUpperCase(), accessorKey: "a" }));
+  const flat = { columns: grouped(["first", "last", "title", "dept"]), columnGroups: [{ id: "name", header: "Name", children: ["first", "last"] }, { id: "work", header: "Work", children: ["title", "dept"] }] };
+  const nested = { columns: grouped(["a1", "a2", "b1", "c1"]), columnGroups: [{ id: "outer", header: "Outer", children: [{ id: "inner", header: "Inner", children: ["a1", "a2"] }, "b1"] }, { id: "c", header: "C", children: ["c1"] }] };
+  it.each([
+    { name: "a column inside its group moves alone", props: flat, col: 0, action: "moveColumnTowardEnd", order: ["last", "first", "title", "dept"] },
+    { name: "a column at the start edge of its group moves the group", props: flat, col: 2, action: "moveColumnTowardStart", order: ["title", "dept", "first", "last"] },
+    { name: "a column at the end edge of its group moves the group", props: flat, col: 1, action: "moveColumnTowardEnd", order: ["title", "dept", "first", "last"] },
+    { name: "a column at the edge of a nested group moves that group past its sibling", props: nested, col: 1, action: "moveColumnTowardEnd", order: ["b1", "a1", "a2", "c1"] },
+    { name: "a column at the edge of a group and its parent moves the parent", props: nested, col: 2, action: "moveColumnTowardEnd", order: ["c1", "a1", "a2", "b1"] },
+  ] as const)("$name", ({ props, col, action, order }) => {
+    const store = mount(props);
+    act(() => store.getState().actions.selectCellAt({ col, row: 0 }));
+    press(store, action);
+    expect(store.getState().visibleColumns.map((column) => column.id)).toEqual(order);
+  });
+});
+
 describe("column keys announce through the live region", () => {
   it("a move names the column and its new position, and a resize names the new width", () => {
     const store = mount();

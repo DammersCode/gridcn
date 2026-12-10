@@ -23,8 +23,9 @@ import { detailCellId } from "./detail-cell-meta";
 import { RenderBoundary } from "./render-boundary";
 import { ReactActivity } from "./kept-details";
 
-// An outline, so the ring stays put while the panel content scrolls.
-const FOCUS_RING = "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight]";
+// An outline, so the ring stays put while the panel content scrolls; it also marks the focused inner scroller.
+const FOCUS_RING =
+  "group-focus-visible/detail:outline-2 group-focus-visible/detail:-outline-offset-2 group-focus-visible/detail:outline-primary forced-colors:group-focus-visible/detail:outline-[Highlight] has-[>:focus-visible]:outline-2 has-[>:focus-visible]:-outline-offset-2 has-[>:focus-visible]:outline-primary forced-colors:has-[>:focus-visible]:outline-[Highlight]";
 
 const PANEL_BORDER_PX = 1;
 
@@ -179,8 +180,8 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
           // Sticky does not hold here: the canvas moves by transform, so the panel offsets by the scroll position instead.
           style={{ insetInlineStart: "var(--grid-scroll-left, 0px)", width: "var(--grid-viewport-width)" }}
         >
-          {/* The fade mask sits on an inner scroller, so it never fades the panel's focus ring. */}
-          <div className={cn("h-full", auto ? "overflow-x-auto overflow-y-hidden supports-[animation-timeline:scroll()]:scroll-fade-x" : "overflow-auto supports-[animation-timeline:scroll()]:scroll-fade-y")}>
+          {/* The fade mask sits on an inner scroller, so it never fades the panel's focus ring. A tab stop keeps text-only content scrollable from the keyboard. */}
+          <div tabIndex={0} className={cn("h-full outline-none", auto ? "overflow-x-auto overflow-y-hidden supports-[animation-timeline:scroll()]:scroll-fade-x" : "overflow-auto supports-[animation-timeline:scroll()]:scroll-fade-y")}>
             <RenderBoundary scope={storeApi.getState().dataWrite} slot="renderDetail" row={row} fallback={<p className="p-4 text-sm text-muted-foreground">{errorLabel}</p>}>
               {auto ? (
                 <div ref={contentRef} className="flow-root">

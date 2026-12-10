@@ -409,6 +409,8 @@ function ioLabels(fmt: Format, locale: string): DataGridLabels["io"] {
     notAnOption: (column) => `Not an option of ${column}`,
     invalidValuesSummary: (column, count, reasons) =>
       `${column}: ${fmt(count)} ${count === 1 ? "value is" : "values are"} not valid and will be left empty${reasons.length > 0 ? ` (${reasons.map((reason) => reason.replace(/\.$/, "")).join("; ")})` : ""}.`,
+    invalidReasonsTitle: (reasons) => reasons.join("; "),
+    invalidCellTitle: (text, reason) => `${text} — ${reason}`,
     importedRows: (count) => `Imported ${fmt(count)} ${count === 1 ? "row" : "rows"}.`,
     valuesLeftEmpty: (column, count) => `${column}: ${fmt(count)} ${count === 1 ? "value was" : "values were"} left empty.`,
     columnsNotAdded: (columns) => `The grid did not add the column${columns.length === 1 ? "" : "s"} ${columns.join(", ")}, so nothing was imported.`,
@@ -465,12 +467,12 @@ function viewsLabels(fmt: Format): DataGridLabels["views"] {
     loadFailed: "Saved views could not be loaded.",
     saveFailed: "Your last change could not be saved.",
     limit: (max) => `The limit of ${fmt(max)} views is reached.`,
-    overLimit: (part) =>
+    overLimit: (part, limits) =>
       ({
-        sorts: "The sorts are over the view limit of 64. Remove one to save the view.",
-        filters: "The filters are over a view limit: 64 filters, 16 groups, 1,000 characters in a value, or 1,000 entries in a value list. A filter value that does not fit its operator also counts. Remove or shorten them to save the view.",
-        search: "The search text is over the view limit of 500 characters. Shorten it to save the view.",
-        layout: "The column layout is over a view limit: a column wider than 10,000 px or a layout list over 1,000 entries. Reset the layout to save the view.",
+        sorts: `The sorts are over the view limit of ${fmt(limits.sorts)}. Remove one to save the view.`,
+        filters: `The filters are over a view limit: ${fmt(limits.filters)} filters, ${fmt(limits.filterGroups)} groups, ${fmt(limits.valueLength)} characters in a value, or ${fmt(limits.listEntries)} entries in a value list. A filter value that does not fit its operator also counts. Remove or shorten them to save the view.`,
+        search: `The search text is over the view limit of ${fmt(limits.searchLength)} characters. Shorten it to save the view.`,
+        layout: `The column layout is over a view limit: a column wider than ${fmt(limits.columnWidth)} px or a layout list over ${fmt(limits.layoutEntries)} entries. Reset the layout to save the view.`,
       })[part],
     importedName: "Imported view",
     retry: "Retry",

@@ -18,6 +18,8 @@ const MAX_LAYOUT_ENTRIES = 1000;
 const MAX_COLUMN_WIDTH = 10_000;
 const MAX_VIEW_ID_LENGTH = 64;
 const MAX_GENERATED_ID_LENGTH = 2048;
+/** The limits that `labels.views.overLimit` names. */
+export const VIEW_LIMITS = { sorts: MAX_SORTS, filters: MAX_FILTERS, filterGroups: MAX_FILTER_GROUPS, valueLength: MAX_TEXT_LENGTH, listEntries: MAX_LIST_ENTRIES, searchLength: MAX_SPEC_SEARCH_LENGTH, columnWidth: MAX_COLUMN_WIDTH, layoutEntries: MAX_LAYOUT_ENTRIES } as const;
 const GENERATED_ID_PREFIX = "__pivot:";
 const FILE_FORMAT = "gridcn-view";
 

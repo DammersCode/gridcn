@@ -109,7 +109,8 @@ export function useViewTransfer(ctx: ViewActions) {
       if (current.views.length >= MAX_VIEWS) return { ok: false, reason: "limit" };
       const parsed = parseViewFile(text, latest.current.columnMap);
       if (!parsed.ok) return parsed;
-      const view: DataGridView = { id: createViewId(), name: parsed.name || cleanViewName(importOptions?.name) || "View", state: parsed.state };
+      // a view with a blank name is dropped on the next load, so a blank label must not produce one
+      const view: DataGridView = { id: createViewId(), name: parsed.name || cleanViewName(importOptions?.name) || cleanViewName(latest.current.importedName) || "View", state: parsed.state };
       commit({ ...current, views: [...current.views, view] });
       applyState(view.state);
       setActive(view.id);

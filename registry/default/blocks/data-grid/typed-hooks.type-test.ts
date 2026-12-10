@@ -1,4 +1,4 @@
-import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridViewIndex, type ApplyCellUpdatesOptions, type DataChange, type DataGridActions, type FilterNode, type GridValidationErrorEvent, type SearchMatch, type SortSpec } from "./data-grid";
+import { createDataGridHooks, useDataGridFilterState, useDataGridSortState, useDataGridStoreProps, useDataGridViewIndex, type ApplyCellUpdatesOptions, type ColumnDef, type DataChange, type DataGridActions, type FilterNode, type GridValidationErrorEvent, type SearchMatch, type SortSpec } from "./data-grid";
 import { useDataGridSearchMatches } from "./data-grid-sdk";
 
 type Order = { id: string; total: number };
@@ -45,6 +45,19 @@ export function useTypedWrites(other: DataChange<{ id: string; label: string }>)
   const internal: unknown = actions._commitChange;
   const erased: DataGridActions = actions;
   return { erased, internal };
+}
+
+export function useStoreOwnerWrites(orders: Order[], columns: ColumnDef<Order>[], other: DataChange<{ id: string; label: string }>) {
+  const { actions } = useDataGridStoreProps({ data: orders, columns, getRowId: (order) => order.id });
+  actions.replaceRowId("o-1", { id: "o-2", total: 3 });
+  // @ts-expect-error -- the store owner's actions keep the row type
+  actions.replaceRowId("o-1", { nope: 1 });
+  // @ts-expect-error -- a change of another row type does not commit
+  actions.commitChange(other);
+  // @ts-expect-error -- appended rows of the options form have the grid's row type
+  actions.applyCellUpdates([], { source: "paste", appended: [{ nope: 1 }] });
+  const erased: DataGridActions = actions;
+  return erased;
 }
 
 export function usePublicStateOnly() {

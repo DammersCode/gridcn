@@ -95,7 +95,7 @@ export function useDataGridInstanceId(): string {
  */
 export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData>): {
   store: StoreApi<DataGridStoreState>;
-  actions: DataGridActions;
+  actions: DataGridActions<TData>;
 } {
   const { store, actions } = useGridStoreCore(props, undefined);
   return { store, actions };

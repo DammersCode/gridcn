@@ -109,6 +109,12 @@ describe("label layers", () => {
     expect(defaultLabelsFor("de-DE").views.limit(1500)).toContain("1.500");
   });
 
+  it("the views over-limit default names the limits it receives, in the grid locale", () => {
+    const limits = { sorts: 64, filters: 64, filterGroups: 16, valueLength: 1000, listEntries: 1000, searchLength: 500, columnWidth: 10_000, layoutEntries: 1000 };
+    expect(defaultLabelsFor("de-DE").views.overLimit("layout", limits)).toBe("The column layout is over a view limit: a column wider than 10.000 px or a layout list over 1.000 entries. Reset the layout to save the view.");
+    expect(DEFAULT_LABELS.views.overLimit("sorts", { ...limits, sorts: 32 })).toBe("The sorts are over the view limit of 32. Remove one to save the view.");
+  });
+
   it("the open-limit announcement fits a group, a tree parent, and a detail row", () => {
     expect(DEFAULT_LABELS.grouping.tooManyOpen).toBe("Too many rows to open.");
   });

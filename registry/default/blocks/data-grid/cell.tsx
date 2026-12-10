@@ -52,7 +52,6 @@ export const FLASH_KEYFRAMES =
   "@keyframes grid-cell-flash{0%{background-color:color-mix(in oklab, var(--grid-flash-color, var(--color-primary)) var(--grid-flash-intensity, 24%), var(--grid-flash-base, transparent))}}@media (prefers-reduced-motion:reduce){[data-flash]{animation:none!important}}";
 
 // Generic-erased (row: unknown, column: AnyColumnDef): one runtime renders every consumer row shape.
-// The two `as unknown as` casts below widen a cell type's generic renderer and editor to this erased prop shape.
 
 /** The props of {@link DataGridCell}. */
 export type DataGridCellProps = {

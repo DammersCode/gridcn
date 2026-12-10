@@ -155,7 +155,7 @@ export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasH
             const item = delimiterItems.find((option) => option.value === value);
             if (item) void setDelimiter(item.value);
           }}>
-            <SelectTrigger className="w-36" size="sm" aria-label={labels.io.delimiter}>
+            <SelectTrigger className="w-fit min-w-36" size="sm" aria-label={labels.io.delimiter}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent role="dialog" aria-label={labels.io.delimiter}>
@@ -174,7 +174,7 @@ export function ImportOptionsRow({ preview, headerRowId, delimiterItems, setHasH
           <Select value={preview.sheetName ?? preview.sheetNames[0]} onValueChange={(value) => {
             if (typeof value === "string") void setSheetName(value);
           }}>
-            <SelectTrigger className="w-40" size="sm" aria-label={labels.io.sheet}>
+            <SelectTrigger className="w-fit min-w-40 max-w-full" size="sm" aria-label={labels.io.sheet}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent role="dialog" aria-label={labels.io.sheet}>
@@ -221,6 +221,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
   const value = state === "undecided" ? null : state === "new" ? NEW_COLUMN_VALUE : (entry?.gridColumnId ?? SKIP_VALUE);
   const stateBadge = state === "mapped" ? null : STATE_BADGES[state];
   const invalidCount = entry?.gridColumnId ? (review?.counts.get(entry.gridColumnId) ?? 0) : 0;
+  const invalidReasons = entry?.gridColumnId ? review?.reasons.get(entry.gridColumnId) : undefined;
   const selectedLabel = mappingItems.find((item) => item.value === value)?.label;
   const triggerId = `${mappingId}-select-${importColumnIndex}`;
   const badgeId = `${mappingId}-state-${importColumnIndex}`;
@@ -288,7 +289,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
             </Badge>
           )}
           {invalidCount > 0 && (
-            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full" title={entry?.gridColumnId ? review?.reasons.get(entry.gridColumnId)?.join("; ") : undefined}>
+            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full" title={invalidReasons && labels.io.invalidReasonsTitle(invalidReasons)}>
               <TriangleAlert aria-hidden="true" />
               <span className="truncate">{labels.io.invalidValuesBadge(invalidCount)}</span>
             </Badge>
@@ -344,10 +345,10 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
                       key={columnIndex}
                       data-invalid={reason === undefined ? undefined : "true"}
                       className={cn("truncate p-1.5 text-muted-foreground", mappingStateOf(preview.mapping[columnIndex]) === "skipped" && "line-through", reason !== undefined && "text-destructive underline decoration-wavy")}
-                      title={reason ? `${text} — ${reason}` : text}
+                      title={reason ? labels.io.invalidCellTitle(text, reason) : text}
                     >
                       {text}
-                      {reason && <span className="sr-only">{` — ${reason}`}</span>}
+                      {reason && <span className="sr-only">{labels.io.invalidCellTitle("", reason)}</span>}
                     </TableCell>
                   );
                 })}

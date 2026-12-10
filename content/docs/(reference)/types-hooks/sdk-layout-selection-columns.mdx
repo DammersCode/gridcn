@@ -71,6 +71,7 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `ColumnGroupNode` | One group in that model: its id, its definition, its parent, and its depth. |
 | `groupPathOf` | Returns the ids of the column groups above a column, outermost first. |
 | `isColumnReadOnly` | `(column, row, state) => boolean`. True when the column's `readOnly` flag or function says so for `row`, or the column has neither `accessorKey` nor `setValue`. A throwing function makes the cell read-only and reports its first throw. Pass the grid state. |
+| `stepMoveId` | Returns the id that a one-step move of a column toward its neighbor moves: the column, or at a group edge the group that leaves. |
 | `setCellValue` | Writes a value onto a row without changing the row. It throws for an `accessorFn` column without `setValue`. |
 | `rowAccessorFor` | Builds the function that reads the text of a cell for search and filters. |
 | `CellAccessor` | What that function returns: the text of a cell for filters, search, and the default sort. |

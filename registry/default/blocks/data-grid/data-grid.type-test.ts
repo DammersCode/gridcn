@@ -636,3 +636,11 @@ export function groupViewOf(input: Parameters<typeof buildGroupView>[0]) {
   isOpen("__group:a");
   return buildGroupView(input, isOpen);
 }
+
+import type { DataGridActions as PivotActions, PivotSpec } from "./data-grid";
+
+export function pivotOffPins(actions: PivotActions, spec: PivotSpec | undefined): void {
+  actions.setPivot({ columnIds: [] });
+  // @ts-expect-error -- a possibly undefined spec matches neither overload; turn the pivot off with { columnIds: [] }
+  actions.setPivot(spec);
+}

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isComposingKey, mergeLabelLayers } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, useDataGridLabels, type DataGridViewsLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridViews, type UseDataGridViewsOptions } from "./use-data-grid-views";
-import { MAX_VIEWS, MAX_VIEW_FILE_LENGTH, MAX_VIEW_NAME_LENGTH, type DataGridView } from "./view-state";
+import { MAX_VIEWS, MAX_VIEW_FILE_LENGTH, MAX_VIEW_NAME_LENGTH, VIEW_LIMITS, type DataGridView } from "./view-state";
 
 /** Props for {@link DataGridViews}: the options of {@link useDataGridViews} plus styling. */
 export type DataGridViewsProps = UseDataGridViewsOptions & {
@@ -278,7 +278,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
             </ButtonGroup>
           </div>
           {atLimit ? <p className="text-muted-foreground">{labels.limit(MAX_VIEWS)}</p> : null}
-          {views.overLimit ? <p className="text-muted-foreground">{labels.overLimit(views.overLimit)}</p> : null}
+          {views.overLimit ? <p className="text-muted-foreground">{labels.overLimit(views.overLimit, VIEW_LIMITS)}</p> : null}
           {problem ? <p className="text-destructive">{problem}</p> : null}
           <p role="status" className="sr-only">
             {/* a trailing no-break space on every second message makes a repeated text change, so it is announced again */}

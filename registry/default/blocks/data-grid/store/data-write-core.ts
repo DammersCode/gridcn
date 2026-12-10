@@ -51,9 +51,11 @@ export type DataWriteContext = {
   rowIndexCache: RowIndexCache;
   /** The last array this store handed to `onDataChange`: its echo through `_syncProps` skips the view rebuild, 56 ms at 100k sorted rows. */
   lastEmittedData: readonly unknown[] | null;
+  /** The order of the arrays sent to `onDataChange`, so a late echo is told apart from an array the app chose. */
   echoes: EchoSequence;
   /** Dev-warns at most once per grid that a {@link CellRef} failed to resolve (stale row or hidden column). */
   warnedStaleCellRef: boolean;
+  /** Dev-warns at most once per grid that an id-first row action got a number, not a row id. */
   warnedViewIndexIds: boolean;
   /** Dev-warns at most once per grid that a write reached controlled `data` with no `onDataChange` or `onSave`. */
   warnedUnreceivedWrite: boolean;
@@ -71,6 +73,7 @@ export type DataWriteContext = {
   staleRows: Map<string, { row: unknown; index: number }>;
   /** Asks the mounted `useDataGridServerRows` to refetch the rows; `null` without one. `"urgent"` skips the hook's `reshapeDelayMs`, `"stale"` is a deferred push that marked a row. */
   reshape: ((trigger: "urgent" | "stale") => void) | null;
+  /** Dev-warns at most once per grid that a stale-row reshape found no mounted `useDataGridServerRows`. */
   warnedReshape: boolean;
   /** Aborts every pending `resolveSaveConflict` call; set by {@link createDataWriteActions}, run when the grid unmounts. */
   abortConflicts: (() => void) | null;

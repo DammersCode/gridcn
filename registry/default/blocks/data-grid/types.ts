@@ -340,8 +340,9 @@ export type CellType<TData = unknown, TValue = unknown, TOptions = unknown> = {
    * reserve beside them. Autosize then fits the chips; `null` measures the value as text. A column with `renderCell` is measured as text.
    * Autosize measures chips styled as `ChoiceChip`, in a row with `CHOICE_CHIP_ROW_CLASS`, and a `+N` with `CHOICE_CHIP_OVERFLOW_CLASS`;
    * a `cellClassName` that widens the text is not measured. A type that copies a type with `chips` and draws no chips must remove `chips`.
+   * Autosize passes `grid` with the grid's locale and labels, so the `+N` text matches the one the cell renders.
    */
-  chips?: BivariantMethod<(value: TValue, options?: TOptions) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
+  chips?: BivariantMethod<(value: TValue, options?: TOptions, grid?: { locale: string; labels: DataGridLabels }) => { labels: readonly string[]; overflow?: string | undefined } | null> | undefined;
   /** Parse from paste/import/typing. Call `rejectText()` for text it cannot parse: the cell keeps its value on paste, fill, import, and replace, and the grid reports the text. Return `clearValue()`'s result only to empty the cell on purpose. */
   fromText(text: string, options?: TOptions): TValue;
   /** Runs once per column before a paste calls `fromText`, with the column's distinct texts. A promise holds the paste as the `resolveTexts` gate. */
