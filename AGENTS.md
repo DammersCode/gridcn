@@ -285,6 +285,7 @@ A change to anything a user can see (grid, add-on, example, docs site) needs a b
 - Crop each picture to the part that changed (the filter popup, the heading, one menu), with just enough around it to know where it is. Use the same crop for before and after. One pair per changed part.
 - Put the pictures and `index.html` in `.crew/screenshots/<change>/`. The page has a title, a short description of the task (what was asked), one line that says what changed, a heading per pair, "Before" on the left and "After" on the right. A click on a picture shows it full screen; a click or Escape closes it. All text is English.
 - Show the page to the user before you report the change as done.
+- Delete a page folder that nothing has changed for 7 days. Upload its pictures to the pull request before that.
 - In a pull or merge request, add the pictures to the description as a table with the columns `Before` and `After`. Upload them as attachments; never commit screenshots.
 
 ### Push and commits
