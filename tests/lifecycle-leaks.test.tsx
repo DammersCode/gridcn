@@ -30,8 +30,8 @@ const modules = import.meta.glob<Record<string, unknown>>("../registry/default/e
 let ownAll = false;
 const ownedByGrid = () => ownAll || /[\\/]registry[\\/]/.test(new Error().stack ?? "");
 
-type Live = { listeners: Map<string, number>; timers: Set<unknown>; shortTimers: Map<unknown, number>; intervals: Set<unknown>; frames: Set<number>; observers: number };
-const live: Live = { listeners: new Map(), timers: new Set(), shortTimers: new Map(), intervals: new Set(), frames: new Set(), observers: 0 };
+type Live = { listeners: Map<string, number>; timers: Map<unknown, number>; shortTimers: Map<unknown, number>; intervals: Set<unknown>; frames: Set<number>; observers: number };
+const live: Live = { listeners: new Map(), timers: new Map(), shortTimers: new Map(), intervals: new Set(), frames: new Set(), observers: 0 };
 const restore: (() => void)[] = [];
 
 function patch<T extends object, K extends keyof T>(target: T, key: K, wrap: (original: T[K]) => T[K]): void {
@@ -81,7 +81,7 @@ beforeAll(() => {
       live.shortTimers.delete(handle);
       fn(...(args as []));
     }, ms);
-    if (owned && (ms ?? 0) >= 1000) live.timers.add(handle);
+    if (owned && (ms ?? 0) >= 1000) live.timers.set(handle, performance.now() + (ms ?? 0));
     else if (owned) live.shortTimers.set(handle, performance.now() + (ms ?? 0));
     return handle;
   }) as typeof setTimeout);
@@ -140,11 +140,12 @@ afterAll(() => {
   for (const undo of restore.reverse()) undo();
 });
 
-/** Waits up to 500 ms for the grid's pending frames and short timers; a loop that re-arms forever shows in residue(). */
+/** Turns the event loop up to 125 times for the grid's pending frames and short timers; a loop that re-arms forever shows in residue(). */
 async function settle(pending = () => live.frames.size + live.shortTimers.size > 0) {
-  // under 1000 ms, so a leaked tracked timer cannot fire and clear itself
-  const deadline = performance.now() + 500;
-  while (pending() && performance.now() < deadline) await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+  // stops 500 ms before a leaked tracked timer could fire and clear itself
+  for (let turn = 0; turn < 125 && pending() && performance.now() < Math.min(...live.timers.values()) - 500; turn++) {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 4)));
+  }
 }
 
 /** Runs the frames armed at mount and the grid timers due within 20 ms. */

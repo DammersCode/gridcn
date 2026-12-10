@@ -31,7 +31,7 @@ async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean;
 }
 
 // in order: the chunk stays unrequested until an editable select cell mounts, and pending until the last test releases it
-describe("select editor load", () => {
+describe("select editor load", { shuffle: false }, () => {
   it("never requests the editor chunk for a read-only grid or a read-only select column", async () => {
     // the cell render schedules the chunk through requestIdleCallback, so a rendered cell has made its choice
     const scheduled = vi.spyOn(window, "requestIdleCallback");

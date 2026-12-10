@@ -124,7 +124,13 @@ const frames = (count: number) => new Promise<void>((resolve) => {
   step(count);
 });
 
-async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number) {
+/** Holds until the loading bar paints, then one frame more so a held sample records it. */
+async function afterBarShows() {
+  for (let i = 0; i < 600 && !sampleGrid().loadingBar; i++) await frames(1);
+  await frames(1);
+}
+
+async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number | "bar") {
   const gate = gatedServer(setup.cursor === true, setup.rows);
   const handles: Handles = { api: createRef<DataGridApi<Row>>(), server: { current: null }, setSpec: { current: () => {} }, setLabels: { current: () => {} } };
   const screen = await render(<Harness setup={setup} fetchRows={gate.fetchRows} handles={handles} />);
@@ -144,7 +150,7 @@ async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number) {
   const samples = await recordAcross(
     () => {
       action.run({ api: handles.api.current!, server: handles.server.current!, spec: handles.server.current!.spec, setSpec: handles.setSpec.current, setLabels: handles.setLabels.current, grouped: (setup.spec.groupBy?.length ?? 0) > 0 });
-      void (releaseAfterMs === undefined ? frames(4) : new Promise((resolve) => setTimeout(resolve, releaseAfterMs))).then(() => {
+      void (releaseAfterMs === undefined ? frames(4) : releaseAfterMs === "bar" ? afterBarShows() : new Promise((resolve) => setTimeout(resolve, releaseAfterMs))).then(() => {
         released = true;
         gate.release();
       });
@@ -216,7 +222,7 @@ describe("a held server grid shows the loading bar only for a slow answer", () =
     });
 
     it(`shows the bar after the show delay for a slow answer (${setup.name})`, async () => {
-      const { flashes, heldBusy, samples } = await flashOf(setup, filter, 600);
+      const { flashes, heldBusy, samples } = await flashOf(setup, filter, "bar");
       expect(flashes.slice(0, 3)).toEqual([]);
       expect(heldBusy).toBe(true);
       const shown = samples.filter((sample) => sample.loadingBar && !sample.released);

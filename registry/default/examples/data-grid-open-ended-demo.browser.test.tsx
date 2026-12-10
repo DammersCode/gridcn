@@ -1,8 +1,11 @@
 import { page } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import { watchDom } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import DataGridOpenEndedDemo from "./data-grid-open-ended-demo";
 import "@/app/global.css";
+
+const gridBusy = () => document.querySelector('[role="grid"][aria-busy="true"]') !== null;
 
 function scrollGridToEnd(): void {
   for (const el of document.querySelectorAll<HTMLElement>("*")) {
@@ -28,16 +31,21 @@ describe("data-grid-open-ended-demo", () => {
     await expect.element(page.getByText(/50 rows so far, more available/)).toBeInTheDocument();
   });
 
-  it.each(["Infinite scroll", "Pages without a total"])("%s: the grid is busy while the first request runs", async (mode) => {
+  it("Infinite scroll: the grid is busy while the first request runs", async () => {
+    const busy = watchDom(gridBusy);
     await render(<DataGridOpenEndedDemo />);
-    // recorded as it happens: under load the request can settle before a later look at the grid
-    let sawBusy = false;
-    const look = () => (sawBusy ||= document.querySelector("[role=\"grid\"][aria-busy=\"true\"]") !== null);
-    const observer = new MutationObserver(look);
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy"] });
-    await page.getByRole("button", { name: mode }).click();
-    await expect.poll(look).toBe(true);
-    observer.disconnect();
+    await expect.poll(busy.seen).toBe(true);
+    busy.stop();
+  });
+
+  it("Pages without a total: the grid is busy while the first request runs", async () => {
+    await render(<DataGridOpenEndedDemo />);
+    await expect.element(page.getByText(/50 rows so far/)).toBeInTheDocument();
+    await expect.poll(gridBusy).toBe(false);
+    const busy = watchDom(gridBusy);
+    await page.getByRole("button", { name: "Pages without a total" }).click();
+    await expect.poll(busy.seen).toBe(true);
+    busy.stop();
   });
 
   it("the pages tab keeps Next enabled while the server has more and shows no total", async () => {

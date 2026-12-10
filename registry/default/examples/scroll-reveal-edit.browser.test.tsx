@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
+import { stableJson, untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string } & Record<string, string>;
@@ -13,7 +14,6 @@ const columns = defineColumns<Row>()(
 const rows = Array.from({ length: 100 }, (_, r) => Object.fromEntries([["id", `r${r}`], ...ids.map((id) => [id, `${id}-${r}`])]) as Row);
 const cellEl = (row: number, col: number) => document.querySelector<HTMLElement>(`[role=row][aria-rowindex="${row + 2}"] [role=gridcell][aria-colindex="${col + 1}"]`)!;
 const grid = () => document.querySelector<HTMLElement>("[role=grid]")!;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 const editorOf = (row: number, col: number) => document.activeElement?.closest("[role=gridcell]") === cellEl(row, col);
 
 let endPinned = false;
@@ -92,15 +92,15 @@ describe("starting an edit scrolls the cell into view", () => {
       it(`double click on a cell clipped ${name}, ${first}`, async () => {
         await mount({ endPin });
         grid().scrollTo({ left, top });
-        await settle();
-        const row = spot.row >= 0 ? spot.row : Array.from({ length: 20 }, (_, r) => r).find((r) => hidden(r, col).y > 0)!;
-        const before = hidden(row, col);
-        expect(before.x + before.y).toBeGreaterThan(0);
+        const clippedRow = () => (spot.row >= 0 ? spot.row : Array.from({ length: 20 }, (_, r) => r).find((r) => hidden(r, col).y > 0));
+        await expect.poll(() => { const r = clippedRow(); return r === undefined ? 0 : hidden(r, col).x + hidden(r, col).y; }).toBeGreaterThan(0);
+        const row = clippedRow()!;
         const cell = cellEl(row, col);
         const position = { x: at[0], y: at[1] };
         if (first === "after a click") {
           await userEvent.click(cell, { position });
-          await settle();
+          await expect.poll(() => api!.store.getState().activeCell).toEqual({ row, col });
+          await stableJson(() => hidden(row, col));
         }
         await userEvent.dblClick(cell, { position });
         await expect.poll(() => editorOf(row, col)).toBe(true);
@@ -112,14 +112,15 @@ describe("starting an edit scrolls the cell into view", () => {
   it("double click on a clipped select cell keeps its list open at the cell", async () => {
     await mount();
     grid().scrollTo({ left: 220 });
-    await settle();
-    expect(hidden(1, 2).x).toBeGreaterThan(0);
+    await expect.poll(() => hidden(1, 2).x).toBeGreaterThan(0);
     await userEvent.dblClick(cellEl(1, 2), { position: { x: 130, y: 10 } });
     await expect.poll(() => hidden(1, 2)).toEqual({ x: 0, y: 0 });
     const box = () => (document.querySelector("[data-slot=select-content]") ?? document.querySelector("[role=listbox]")?.parentElement)?.getBoundingClientRect();
     await expect.poll(() => box()?.height ?? 0).toBeGreaterThan(0);
-    await settle();
-    expect(Math.abs(box()!.left - cellEl(1, 2).querySelector("[role=combobox]")!.getBoundingClientRect().left)).toBeLessThan(2);
+    const offset = () => Math.abs(box()!.left - cellEl(1, 2).querySelector("[role=combobox]")!.getBoundingClientRect().left);
+    await expect.poll(offset).toBeLessThan(2);
+    await untilStable(() => box()!.left);
+    expect(offset()).toBeLessThan(2);
   });
 
   it("double click on a select cell clipped under the header opens its list at the cell", async () => {
@@ -130,8 +131,10 @@ describe("starting an edit scrolls the cell into view", () => {
     await expect.poll(() => hidden(0, 2)).toEqual({ x: 0, y: 0 });
     const box = () => document.querySelector("[role=listbox]")?.parentElement?.parentElement?.getBoundingClientRect();
     await expect.poll(() => box()?.height ?? 0).toBeGreaterThan(0);
-    await settle();
-    expect(Math.abs(box()!.top - cellEl(0, 2).querySelector("[role=combobox]")!.getBoundingClientRect().top)).toBeLessThan(4);
+    const offset = () => Math.abs(box()!.top - cellEl(0, 2).querySelector("[role=combobox]")!.getBoundingClientRect().top);
+    await expect.poll(offset).toBeLessThan(4);
+    await untilStable(() => box()!.top);
+    expect(offset()).toBeLessThan(4);
   });
 
   for (const way of ["F2", "double click"] as const) {
@@ -151,7 +154,7 @@ describe("starting an edit scrolls the cell into view", () => {
   it("actions.startEditing from code", async () => {
     await mount();
     grid().scrollTo({ left: 900, top: 1500 });
-    await settle();
+    await expect.poll(() => cellEl(1, 1)).toBeNull();
     api!.actions.startEditing({ rowId: "r1", columnId: "c1" });
     await expect.poll(() => cellEl(1, 1) && editorOf(1, 1)).toBe(true);
     await expect.poll(() => hidden(1, 1)).toEqual({ x: 0, y: 0 });
