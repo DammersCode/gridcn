@@ -50,8 +50,8 @@ const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.to
 /** The CTE that holds the group keys of one pivot page, and its key column. */
 const pivotPage = { name: "gridcn_page", key: "k" } as const;
 
-/** The SQL renderer of an adapter over the algebra `a`; `customHandlers` maps a custom operator id to its handler. */
-export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+/** The algebra's joins, value operands, blank and LIKE tests, shared by every renderer part. */
+function sqlParts<S>(a: SqlAlgebra<S>) {
   const { raw, param, cat, column: ref } = a;
   const pg = a.dialect === "pg";
   const escapeClause = raw(` ESCAPE '${LIKE_ESCAPE}'`);
@@ -105,6 +105,13 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
   const withBlankGuard = (column: PlanColumn, body: S): S =>
     isTextual(column) && !column.keepBlankText && !column.native ? group(cat(body, raw(" AND "), ref(column), raw(" <> ''"))) : body;
 
+  return { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard };
+}
+
+type SqlParts<S> = ReturnType<typeof sqlParts<S>>;
+
+/** The membership tests: a set filter's value list and a bound id list. */
+function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, blank }: SqlParts<S>) {
   function inList(column: PlanColumn, test: Extract<Test, { k: "in" }>): S {
     const col = ref(column);
     const folded = !test.caseSensitive && isTextual(column);
@@ -134,6 +141,14 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`::${type})`));
     return t.negate ? cat(raw("NOT "), group(member)) : member;
   }
+
+  return { inList, idList };
+}
+
+/** The filter predicate of a plan over the algebra `a`. */
+function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+  const { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard } = parts;
+  const { inList, idList } = sqlLists(parts);
 
   function test(column: PlanColumn, t: Test): S {
     const col = ref(column);
@@ -192,6 +207,11 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     }
   }
 
+  return predicate;
+}
+
+/** The value and group keys of a column, and the reducers over it. */
+function sqlKeys<S>({ raw, cat, ref, pg, join, subject }: SqlParts<S>, predicate: (p: Predicate) => S) {
   function orderBy(terms: readonly OrderTerm[]): S {
     return join(terms.map((term) => cat(ref(term.column), raw(term.direction === "asc" ? " ASC NULLS LAST" : " DESC NULLS LAST"))), ", ");
   }
@@ -260,6 +280,11 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     return (plan.pivot?.keys ?? []).flatMap(({ test }) => plan.aggregates.map(({ column, reducer }) => aggregate(column, reducer, test)));
   }
 
+  return { orderBy, textForm, valueKey, aggregate, pivotCells };
+}
+
+/** The group keys, their count, the pivot page bound, and the set-values filter. */
+function sqlGroups<S>({ raw, cat, ref, pg, group, subject, like }: SqlParts<S>, predicate: (p: Predicate) => S, textForm: (column: PlanColumn, timeZone?: string) => S) {
   /**
    * Keeps the rows whose group key is on the page CTE `pivotPage`. The page is contiguous in key order, so a range on the
    * key expression is exact; PostgreSQL has no MIN of a boolean, so a checkbox key tests membership. A range never matches NULL.
@@ -298,5 +323,14 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     return cat(raw("to_char("), ref(column), raw(`::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`));
   }
 
-  return { predicate, orderBy, textForm, valueKey, aggregate, like, valuesFilter, groupKey, keyCount, keyText, pivotCells, pageBound, pivotPage };
+  return { valuesFilter, groupKey, keyCount, keyText, pageBound };
+}
+
+/** The SQL renderer of an adapter over the algebra `a`; `customHandlers` maps a custom operator id to its handler. */
+export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+  const parts = sqlParts(a);
+  const predicate = sqlPredicate(parts, a, customHandlers);
+  const { orderBy, textForm, valueKey, aggregate, pivotCells } = sqlKeys(parts, predicate);
+  const { valuesFilter, groupKey, keyCount, keyText, pageBound } = sqlGroups(parts, predicate, textForm);
+  return { predicate, orderBy, textForm, valueKey, aggregate, like: parts.like, valuesFilter, groupKey, keyCount, keyText, pivotCells, pageBound, pivotPage };
 }
