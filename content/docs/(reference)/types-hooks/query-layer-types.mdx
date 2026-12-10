@@ -1,0 +1,81 @@
+---
+title: Query layer types
+icon: Database
+description: Look up the types of data-grid-server-query and its ORM adapters, such as ColumnSpec, GridQuery, ValidatedChange, and the factory options.
+type: reference
+aliases: ["server query types", "grid query type", "orm adapter options", "drizzle options", "prisma options", "supabase options"]
+---
+
+`data-grid-server-query` and the four ORM adapters export these types. The [query layer reference](/docs/contracts/query-layer-reference) covers the column map, the limits, and the errors. [Server query helpers](/docs/types-hooks/sdk-server-query-helpers) covers the types that an adapter builds on.
+
+## Column map [#column-map]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `ColumnSpec` | `{ type, kind?, field?, primaryKey?, ... }` | What a request can do with one column, and how the database stores it. The [column map](/docs/contracts/query-layer-reference#column-map) lists each field. |
+| `ColumnMapOptions` | `{ tieBreaker? }` | The options of `defineColumnMap`. `tieBreaker` lists unique columns that order the rows when the map has no `primaryKey`. |
+| `ColumnType` | `"text" \| "number" \| "checkbox" \| "select" \| "date" \| "url" \| "longText"` | The cell type names that the column map reads. A custom cell type sets `kind`. |
+| `ColumnKind` | `"text" \| "number" \| "checkbox" \| "select" \| "date"` | The built-in type that the query layer filters, sorts, and writes a custom cell type as. |
+| `NumericType` | `"int2" \| "int4" \| "int8" \| "float" \| "decimal"` | The stored number type of a `number` column. |
+| `DateStorage` | `"native" \| "iso-text" \| "epoch-ms" \| "epoch-s"` | How a `date` column stores its values: a native date type, ISO text, or epoch milliseconds or seconds. |
+| `NativeStringType` | `"enum" \| "uuid"` | The PostgreSQL type of a `text` or `select` column that is not text. |
+| `ColumnOperator` | `{ id, label, input }` | A custom filter operator that a column accepts next to the 15 built-in operators. |
+| `OperatorInput` | `"none" \| "single" \| "range" \| "list"` | The value that a custom operator takes: none, one value, a pair, or a list. |
+| `ColumnMapDescriptor` | `Record<columnId, ColumnDescriptor>` | What `describeFilterOperators` returns: the columns that the client sees, by id. It survives JSON. |
+| `ColumnDescriptor` | `{ operators, filterable, sortable }` | What the client can offer for one column. `describeFilterOperators` returns one for each column. |
+
+## Requests and answers [#answers]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `GridQuery` | `{ fetchRows, filterValues, aggregates, selection, save, ... }` | The query of one table that `createGridQuery` and the adapter factories return. Its methods are bound, so `query.fetchRows` passes as it is. |
+| `QueryCallOptions` | `{ signal?, context? }` | The options of one `GridQuery` call. `context` is required when the factory has a context type, as with `rowScope`. |
+| `GridQueryCallArgs` | `[opts?]` or `[opts]` | The last argument of a `GridQuery` call: optional without a context type, and required with one. |
+| `RowCountMode` | `"firstBlock" \| "always" \| "none"` | When a rows request also counts the result: on the first scroll block, on every request, or never. The default is `"firstBlock"`. |
+| `ValuesAnswer` | `{ values: { value, label?, count? }[] }` | The answer to a set values request: the values of one column. |
+| `AggregatesAnswer` | `Record<columnId, number \| string \| null>` | One value for each column id. A number that is not a safe integer and has more than 15 significant digits comes as a decimal string. |
+| `SelectionAnswer` | `{ count, ids?, rows?, hasMore? }` | The answer of `selection`: the count of the selected rows, and with `include` one page of their ids or rows. |
+| `RowScope` | `(context) => Record<columnId, value>` | Returns equalities on mapped columns. Every query of the factory adds them with AND. |
+| `AdapterCapabilities` | `{ caseInsensitiveText, likeEscape, nullsLast, aggregates, groupBy, ... }` | What an ORM adapter can do. A request that needs a missing capability fails with `unsupported` before the executor runs. |
+| `HandleGridRequestOptions` | `{ maxBodyBytes?, onRequestError? }` | The options of `handleGridRequest`. |
+| `QueryErrorCode` | `"invalid-request" \| "unknown-column" \| ...` | The `code` of a `QueryError`. The [errors table](/docs/contracts/query-layer-reference#errors) lists each code. |
+
+## Writes and imports [#writes]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `ValidatedChange` | `{ updates, inserts, deletes, moves, rejected }` | The writes of a `DataChange` that passed the column map. `values` use the stored `field` names. Each `where` matches the row id within `rowScope`. |
+| `WriteRefusal` | `{ rowId, columnId?, code, message }` | One refused row or cell of a `ValidatedChange`. Without `columnId`, it refuses the whole operation. It fits the `SaveRejection` of the grid. |
+| `WriteRefusalCode` | `ImportRefusalCode \| "not-writable" \| "not-found"` | Why the layer refuses a write. `"not-found"` means that the `where` matched no row, such as a deleted row or a row outside `rowScope`. |
+| `WriteCounts` | `{ updates, deletes, moves }` | What the `ApplyChange` of `save` returns: how many rows each write matched, in the order of the `ValidatedChange` lists. A 0 refuses that whole row id. |
+| `SaveAnswer` | `{ rejected }` | The answer of a save route. It fits the `SaveAck` of the grid. |
+| `ParseImportRowsOptions` | `{ columns, limits? }` | The options of `parseImportRows`. |
+| `ParsedImportRows` | `{ rows, rejected }` | The parsed import request. `rows` holds the rows without a refusal, and `rejected` holds one entry for each refused cell. |
+| `ImportRowRefusal` | `{ rowIndex, columnId?, code?, message? }` | One refusal of `parseImportRows`. `rowIndex` counts from 0 in the `rows` of the request. |
+| `ImportRefusalCode` | `"not-a-number"`, `"not-a-whole-number"`, `"out-of-range"`, `"too-many-decimals"`, `"not-text"`, `"too-long"`, `"not-an-id"`, `"not-a-choice"`, `"not-a-date"`, `"not-a-boolean"`, or `"required"` | Why [`parseImportRows`](/docs/contracts/query-layer-reference#import-rows) refused a row or a cell. |
+
+## ORM adapters [#orm]
+
+Each factory also takes `rowScope`, `rowCount`, `limits`, `timeZone`, and `paging`. [Factory options](/docs/data-modes/query-layer#options) lists them with their defaults.
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `DrizzleGridQueryOptions` | `{ db, table, columns, customOperators?, ... }` | The options of `createDrizzleGridQuery`. Each `customOperators` handler returns a Drizzle `SQL`. |
+| `DrizzleDatabase` | `{ select }` | A Drizzle database of any driver. |
+| `ColumnsFromDrizzleTableOptions` | `{ pick, overrides?, tieBreaker? }` | The options of `columnsFromDrizzleTable`. `pick` lists the column ids, and `overrides` changes their specs. |
+| `KyselyGridQueryOptions` | `{ db, table, dialect, columns, customOperators?, ... }` | The options of `createKyselyGridQuery`. `dialect` is `"pg"` or `"sqlite"`. Each `customOperators` handler returns a Kysely `Expression`. |
+| `PrismaGridQueryOptions` | `{ model, provider, columns, maxGroupRows?, ... }` | The options of `createPrismaGridQuery`. `maxGroupRows` bounds the `groupBy` that counts groups or pivot keys. It defaults to 10,000. |
+| `PrismaModelDelegate` | `{ findMany, count, groupBy, aggregate }` | A model of the generated Prisma client, such as `prisma.user`. |
+| `PrismaProvider` | `"postgresql" \| "sqlite"` | The `provider` of the datasource in the Prisma schema. |
+| `PrismaColumnSpecs` | Column specs by column id | The specs that `definePrismaColumnMap` takes. Each `field`, or the id, names a scalar field of the model. `nullable: true` marks each field that admits `null`. |
+| `PrismaWhere` | `Record<string, unknown>` | The Prisma `where` input that `where` of a Prisma query returns. |
+| `PrismaOrderBy` | `Record<string, unknown>[]` | The Prisma `orderBy` input that `orderBy` of a Prisma query returns. |
+| `SupabaseClientLike` | `{ from, rpc }` | A Supabase client, such as the one `createClient` returns. |
+| `SupabaseGridQueryOptions` | `{ client, table, columns, rpc?, maxUrlLength?, maxRows?, ... }` | The options of `createSupabaseGridQuery`. With `rpc` set, a request over `maxUrlLength` (8,000) or a read over `maxRows` (1,000) goes to that grid function. |
+| `SupabaseOrder` | `{ column, ascending, nullsFirst: false }[]` | The order that `orderBy` of a Supabase query returns, as the `.order()` calls of the client take it. |
+
+## Related
+
+- [Query layer](/docs/data-modes/query-layer): the factories and a save route.
+- [Query layer reference](/docs/contracts/query-layer-reference): the column map, the limits, and the errors.
+- [Add-on types](/docs/types-hooks/addon-types): the types of the other add-ons.

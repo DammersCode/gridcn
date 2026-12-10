@@ -61,6 +61,7 @@ A gate is a hook of the consumer, such as `onBeforeEditStart`, that can answer w
 | `useDataGridGateTracker` | Returns the gate tracker of the grid. |
 | `useOptionalDataGridGateTracker` | Returns the tracker, or `null` outside a provider. |
 | `GateTracker` | The async gate runs of one grid: which gates are pending, their time limits, and their aborts. |
+| `GateRun` | One run of a gate on the tracker: its `name`, `watch`, `aborted`, and `signal`, all read-only, and `cancel()`. `GateTracker.begin` creates it, and `hold` marks it pending. `settle` and `abortRun` end it. |
 | `GateAbortReason` | Why a run stopped: `timeout`, `changed`, `superseded`, `cancelled`, or `reset`. |
 | `useDataGridMarkGatePending` | Marks a gate as pending in `useDataGridGatePending` while a flag is true. |
 | `isThenable` | True when a gate answered with a promise and not a plain value. |

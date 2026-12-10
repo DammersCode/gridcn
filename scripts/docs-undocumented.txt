@@ -1,14 +1,4 @@
 # Public names that no docs page mentions on purpose. One per line (Name or Type.member), reason after #.
-KeysMatching # type helper behind defineColumns accessor keys; the reader never writes it
-AccessorLike # type helper behind defineColumns; the reader never writes it
-InferredValue # type helper behind defineColumns value inference; the reader never writes it
-RectSegment # overlay clipping helper type of the plugin overlay context; no page teaches calling it
-PinTrackData # pin zone data inside OverlayPluginCtx; read through the ctx helpers only
-DataGridStore # alias of the internal store state; the documented read view is DataGridReadState
-DataGridStoreStateOf # internal store state with typed rows; read through DataGridReadState
-SelectLineActionOptions # alias of the options of the line selection actions, described with those actions
-DataGridCell # internal cell component; the grid and the pinned rows add-on render it
-DataGridCellProps # props of the internal cell component; the grid and the pinned rows add-on set them
 DropzoneRejectionReason # union of accept, maxSize, minSize, maxFiles; Import options lists the four values
 FilterFilesOptions # options of filterFiles; Import options names the same four limits as the Dropzone props
 DropzoneEmptyStateProps # title and description; Import options names both
@@ -29,4 +19,3 @@ DataGridOverlaysProps.rowCount # props of the core overlay layer; no plugin rend
 DataGridPinnedRowProps.bandIndex # internal band render context
 DataGridPinnedRowProps.gridRowStart # internal band render context
 DataGridPinnedRowProps.ariaRowIndex # internal band render context
-DataGridSortIndicatorProps # props of DataGridSortIndicator: columnId and sortState, shown in the column headers example

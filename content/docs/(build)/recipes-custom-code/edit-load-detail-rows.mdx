@@ -6,7 +6,7 @@ type: task
 aliases: ["detail form", "lazy detail row", "load detail content", "nested grid edits", "one detail row at a time", "accordion rows"]
 ---
 
-A [detail row](/docs/rows-pages-menus/master-detail) shows your content under its data row. This page shows a form, server content, a nested grid that keeps its edits, and one open row. The [Detail rows example](/docs/row-examples/detail-rows-example#form-detail-row) runs them.
+A [detail row](/docs/rows-pages-menus/master-detail) shows your content under its data row. The [Detail rows example](/docs/row-examples/detail-rows-example#form-detail-row) runs these recipes.
 
 ## Before you start [#before-you-start]
 
@@ -130,7 +130,8 @@ const lineColumns = defineColumns<Line>()([
 ] as const);
 
 const getRowId = (row: { id: string }) => row.id;
-// 36 px per header and line at the default density, plus 3 px of borders
+// The nested grid fills the detail row through h-full, so it needs a number.
+// At the default density, the header and each line take 36 px, borders 3 px.
 const detailHeight = (order: Order) => 36 * (order.lines.length + 1) + 3;
 
 export function Orders({ initial }: { initial: Order[] }) {

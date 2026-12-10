@@ -38,6 +38,7 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `isOwnEvent` | `(event, root) => boolean`. True when the event target sits in the grid at `root`, outside a nested grid and outside a detail row of that grid. A target outside `root`, such as a portal, gives false. |
 | `pointerToCoord` | `(clientX, clientY, scrollElement, layout, rowCount) => ViewCoord`. Returns the view cell under a pointer, with the scroll offsets applied. Over a detail row, it returns the row that owns the detail row. |
 | `InteractionLayout` | The column tracks, row geometry, and pinned bands that `pointerToCoord` reads. |
+| `RowGeometry` | The vertical layout of the data rows in view order: `count`, `total` px, and `uniform` (the fixed row height, or `null`). `offsetOf(row)` and `heightOf(row)` give the top and the height of a row with its open detail row. `detailOf(row)` gives the detail row px, `ariaIndexOf(row)` the 1-based row position, and `indexAt(y)` the row at a px offset. |
 | `safeSetPointerCapture` | Captures the pointer on an element and returns false when the browser refuses. |
 | `useDataGridContainer` | Returns the scroll container of the grid, for listeners of your own. |
 | `useDataGridRootContext` | Returns the layout context of `DataGridRoot`. It throws outside a root. |

@@ -21,6 +21,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `ViewShape` | The row levels of a view, which ARIA, the cursor, and paging read. Levels and positions count from 1. |
 | `ViewShapeState` | What a view shape reads next to the view: the group layout, `expanded`, and the pivot. |
 | `dataIndexOf` | Returns the data index at a view row of a view, or `undefined` for a group row or a missing row. |
+| `dataIndexAt` | `(state, viewRow) => number \| undefined`. `dataIndexOf` on the `viewIndex` of the state. |
 | `rowIdAtViewRow` | Returns the row id at a view row: the group id for a group row, and `undefined` for a missing row. An unloaded row gives `holeId(dataIndex)`, or `undefined` without `holeId`. |
 | `forEachDataIndex` | Calls your function for each entry of a view that names a data row, in view order. |
 | `groupIndexAt` | Returns the index into the group rows for a group row at a view row, or `undefined` for other rows. |
@@ -32,7 +33,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `effectivePage` | Clamps a page number into the range from 1 to the last page. |
 | `viewRowsMoved` | True when a loaded row of the old view is not at its place in the next view. |
 | `visibleColumnsMoved` | True when a visible column moves or leaves. A column added at the end moves nothing. |
-| `matchingRowTotal` | Returns the size of the result that "all matching" covers. |
+| `matchingRowTotal` | Returns the size of the result that "all matching" covers. It returns `undefined` when the view shows the whole result, and `null` while a server holds the rows of an earlier request. |
 | `rowOperationTargets` | Returns the rows that delete, duplicate, or move acts on: the checked rows, else the selected rows, else one row. |
 | `RowOperationTargets` | The view rows and the row ids that a row action takes. |
 | `TargetSource` | The selection state that `rowOperationTargets` reads. |
@@ -53,6 +54,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `GroupBuildInput` | The input of `buildGroupView`: the leaf rows, the cell reader, `groupBy`, and the aggregates. |
 | `GroupAggregateSpec` | One aggregate of a group build: a column id and its reducer. |
 | `GroupedView` | The result of `buildGroupView`: the view rows and the group layout. |
+| `buildGroupView` | `(input, isOpen) => GroupedView \| null`. Builds the grouped view of the leaf rows. `isOpen` is an `OpenTest`, such as `expandedTest(expanded)`. It returns `null` when a leaf is an unloaded row. |
 | `useDataGridGroupRow` | Returns the level, position, and open state of the group row at a view row, or `null`. It re-renders only when that group row changes. |
 | `GroupPosition` | Where a view row sits in a grouped view: `level`, `posInSet`, and `setSize`, counted from 1. |
 | `GroupRowMeta` | What a group row renders from: its position, its group, and whether it is open. |
@@ -77,6 +79,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `PivotTextState` | What `pivotCellText` reads from the state. |
 | `PivotColumnDef` | A column that a pivot generates: a `ColumnDef` with its pivot index and label. |
 | `pivotWidthsOf` | Returns the widths of the generated columns of a pivot, for a layout write that drops unknown ids. |
+| `pivotColumnId` | `(pivotColumnId, key, value) => string`. The id of the generated column for one key and one `ServerAggregate`. It throws a `TypeError` when a text holds a lone surrogate. |
 | `pivotSorts` | Returns the sorts of a pivot request: only the group and pivot column entries. |
 | `MAX_PIVOT_COLUMNS` | The most generated columns that a pivot grid holds: 200. |
 | `PivotColumnDescriptor` | One generated column of a pivot answer: one key per pivot column, and the index of its value. |

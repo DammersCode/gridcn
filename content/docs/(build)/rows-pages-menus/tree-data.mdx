@@ -141,7 +141,7 @@ On a server tree:
 
 - `getParentId` and `groupBy` exclude each other. While `groupBy` is set, the grid groups the rows. A tree has no pivot.
 - With `totalRowCount` and no server tree the grid shows the rows flat and warns once in development.
-- The indent stops at 31 levels. Deeper rows keep their true `aria-level`.
+- The indent stops growing at level 32. Deeper rows keep their true `aria-level`.
 - `ids` holds at most 10,000 row ids. A further toggle shows `labels.grouping.tooManyOpen`.
 - On a server tree, a row at level 256 and a row with an id longer than 1,024 characters never open.
 

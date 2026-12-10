@@ -94,7 +94,7 @@ function ActionsGrid() {
 }
 ```
 
-`startEditing` starts an edit in the cell that the row id and the column id name. Without a `duplicateRow` prop, `duplicateRows` does nothing and warns in development.
+`startEditing` starts an edit in the cell that the row id and the column id name, and scrolls the cell into view. Without a `duplicateRow` prop, `duplicateRows` does nothing and warns in development.
 
 `duplicateRowsAt` and `deleteRowsAt` take view indexes. `renderCell` also receives `viewRowIndex`, the position of the row in the view.
 

@@ -13,7 +13,7 @@ export type TreeCellMeta = {
   level: number;
   /** `null` on a row without children. */
   expanded: boolean | null;
-  /** True while a filter or a server search holds the parent open, so a toggle would show no change; false after its list failed. */
+  /** True while a filter or a search holds the parent open, so a toggle would show no change; false after its list failed. */
   held: boolean;
   /** The child list of a server tree parent while it loads or after it failed. */
   status?: "loading" | "failed" | undefined;

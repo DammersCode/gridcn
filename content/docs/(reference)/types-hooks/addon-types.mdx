@@ -1,0 +1,109 @@
+---
+title: Add-on types
+icon: Puzzle
+description: Look up the types that the add-ons export next to their options, such as CommentChange, ImportCheck, ServerGroupsAnswer, and PinnedRowSource.
+type: reference
+aliases: ["add-on types", "comment types", "import check types", "server group answer", "fill store"]
+---
+
+The add-ons export these types next to their hooks and options. Import each type from its add-on, such as `@/components/data-grid-comments/data-grid-comments`. The options pages of each add-on list the props and options.
+
+## Comments [#comments]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `CommentAuthor` | `{ id, name?, color? }` | Who wrote or resolved a comment. Each comment keeps its own copy, so a later rename changes only new writes. |
+| `CellComment` | `{ id, rowId, columnId, text, author?, createdAt, updatedAt, version, ... }` | One comment on one cell. The row id and the column id address the cell. |
+| `CommentSaveCtx` | `{ action, change, prev? }` | The argument of `onCommentSave`. `prev` is the last confirmed record before the write. |
+| `CommentAction` | `"create" \| "update" \| "delete" \| "resolve" \| "reopen"` | What a comment write does. |
+| `CommentChange` | `{ kind: "upsert", comment, baseVersion? }` or `{ kind: "delete", id, rowId, columnId, version, writeId?, baseVersion? }` | One write as a transport sees it. A resolve and a reopen are an `upsert` with a new `resolved`. A delete is a tombstone. |
+| `CommentSource` | `"ack" \| "remote" \| "fetch" \| "id-swap" \| "remove"` | What made a store write: an acknowledgement, a remote batch, a fetch answer, a row id swap, or `removeComments`. |
+| `CommentsChangeCtx` | `{ changes, source }` | The argument of `onCommentsChange`. |
+| `CommentGateCtx` | `{ comment, action, user? }` | The payload of the `canEdit`, `canDelete`, and `canResolve` gates. `action` tells a resolve from a reopen. `user` is absent without `currentUser`. |
+| `CommentCreateGateCtx` | `{ rowId, columnId, user? }` | The payload of the `canCreate` gate. |
+| `CommentFetchCtx` | `{ rowIds, signal }` | The argument of `fetchComments`. |
+| `CommentFetchErrorCtx` | `{ reason, rowIds, error? }` | The argument of `onCommentFetchError`. `reason` is `"error"` or `"limit"`. |
+| `CommentSaveRejectReason` | `"stale" \| "forbidden" \| "invalid" \| "limit"` | The reasons that a transport can refuse a write with. |
+| `CommentSaveAck` | `{ comment? }` or `{ rejected: { reason, message?, current? } }` | What `onCommentSave` can answer: the saved comment, or a refusal. |
+| `CommentSaveResult` | `void`, a `CommentSaveAck`, or a promise of one | The return type of `onCommentSave`. `void` accepts the write as the transport sent it. |
+| `CommentRejectReason` | `CommentSaveRejectReason \| "read-only" \| "row-busy" \| "error"` | Every reason that refuses or reverts a write. |
+| `CommentRejectedCtx` | `{ action, change?, reason, message?, current?, error? }` | The argument of `onCommentRejected`. |
+| `ApplyRemoteSkipReason` | `"stale" \| "duplicate" \| "invalid" \| "limit" \| "tombstoned" \| "unknown"` | Why `applyRemote` skipped a change. |
+| `OrphanedCommentsCtx` | `{ comments, rowIds, source }` | The argument of `onOrphanedComments`: the comments of deleted rows, which stay in the store. `source` is the source of the delete. |
+| `CommentMenuItem` | `{ id, label, onClick }` | The context menu item that the add-on adds. |
+| `CommentMenuSeparator` | `{ id, separator: true }` | The separator before that item. |
+| `CommentMenuItemsResolver` | `(ctx, defaults) => items` | The type of `getCommentMenuItems`. Pass it as `getCellMenuItems` to the context menu add-on. |
+
+## Import and export [#import-export]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `ExportFormat` | `"xlsx" \| "csv"` | A file format that the export button writes. |
+| `ExportScope` | `"view" \| "page" \| "all" \| "selection" \| "checked-rows" \| "ranges"` | The rows that an export covers, as the `scope` option takes them. |
+| `ExportShapeOptions` | `{ headers?, columns?, formatCell? }` | The column choice and the cell format that every export shares. |
+| `ExportSource` | `(ctx) => rows`, a promise of rows, or an async iterable of row batches | The rows of the whole result for an all rows export. An async generator can page through your API. |
+| `ExportSourceContext` | `{ spec, signal, columnIds }` | What an `ExportSource` receives: the sort, filters, and search of the grid, an abort signal, and the exported column ids. |
+| `RowsToCsvOptions` | `{ delimiter?, sanitizeFormulas? }` | The options of `rowsToCsv`. |
+| `XlsxWriterMode` | `"buffered" \| "stream"` | How the export writes an XLSX file. `"buffered"` builds the workbook in one call. `"stream"` writes each slice of rows as it arrives. |
+| `ImportCsvEncoding` | A label of `IMPORT_CSV_ENCODINGS`, such as `"utf-8"` | The encoding of a CSV file. The match ignores case and the spaces around the label. |
+| `ImportValueMode` | `"formatted" \| "raw"` | How the cells of an Excel file become import text, as the `valueMode` option takes them. |
+| `ImportMappingMode` | `"auto" \| "explicit"` | How the import maps the file columns on load. `"auto"` matches them by header. `"explicit"` leaves each choice to the user. |
+| `ImportNewColumnType` | `"text" \| "number" \| "date"` | The cell type that the import guesses for a new column. |
+| `ResolvedImportLimits` | `ImportLimits` with every field set | Every import limit with its value. |
+| `ImportBuildResult` | The rows that `build` returns, plus `check?` | What `build` of the import preview returns. With `checkImport`, `check` holds the answer of the check. |
+| `ImportCheckContext` | `{ signal, mapping, fileName, sheetName?, rejected }` | What `checkImport` receives next to the rows. `rejected` lists the cells that failed `validate`, which the import cleared. |
+| `ImportCheck` | `{ status: "failed" }` or `{ status: "checked", refusals, more, summary? }` | The answer of `checkImport` as the dialog reads it. `"failed"` marks an answer of the wrong shape. `more` counts the refusals past the list. |
+| `ImportCheckRefusal` | `{ rowIndex, columnId?, message? }` | One row that the check refuses. `rowIndex` counts from 0 in the rows that `checkImport` received. |
+| `ImportCheckSummary` | `{ created?, updated?, skipped? }` | The counts that a server reports for the rows it checked. |
+
+## Server rows [#server]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `FetchReason` | `"load" \| "refresh" \| "save" \| "retry"` | Why a request runs. `"load"` reads a window, a page, or a spec. `"refresh"` follows `refresh()`, a timed refresh, or a reshape. `"save"` follows a settled save, and `"retry"` follows `retry()`. |
+| `ServerChildKind` | `"groups" \| "rows"` | What a request of a grouped grid asks for: the child groups or the rows of one group. |
+| `ServerGroupPath` | `readonly GroupPathSegment[]` | The group whose children a request reads, outermost first. `[]` is the top level. |
+| `ServerGroupRow` | `{ key, label?, childCount, totalRowCount, aggregates?, pivotCells? }` | One group row of a `ServerGroupsAnswer`. |
+| `ServerGroupsAnswer` | `{ groups, groupCount, totalRowCount?, pivotColumns?, pivotOmitted? }` | What `fetchRows` resolves with for a request with `childKind: "groups"`. |
+| `ServerFetchAnswer` | `ServerRowsAnswer \| ServerGroupsAnswer` | What `fetchRows` of a grouped scroll source resolves with: groups for `childKind: "groups"`, and rows for `"rows"`. |
+| `ServerPivotOptions` | `{ pivot?, defaultPivot?, onPivotChange? }` | The pivot of a grouped server source. The three follow the rules of the `pivot` props of the grid. |
+
+## Fill, history, and shortcuts [#editing]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `FillStoreOptions` | `{ processFill?, detectSeries?, enableFill? }` | The fill options that the fill store holds. |
+| `FillStoreState` | `{ options, fillPreview, fillDown, fillRight, ... }` | The state of the fill add-on: its options, the preview rect of a drag, and the handlers that the overlay and the shortcuts call. |
+| `FillStoreApi` | `StoreApi<FillStoreState>` | The store of the fill add-on. The core store holds none of its state. |
+| `UseFillHandleOptions` | `{ scrollRef, layout, fillStore, disabled?, processFill?, detectSeries? }` | The options of the fill handle that the add-on mounts. `scrollRef` holds the scroll element of the grid, and `fillStore` holds the `FillStoreApi`. |
+| `HistorySkip` | `{ direction, reason, rowIds }` | What `onSkip` of `useDataGridHistory` receives. `reason` is `"rows-not-loaded"`, `"rows-gone"`, or `"id-taken"`. |
+| `RecordedChange` | A `DataChange` with an optional `source` | The change that `record` of `useDataGridHistory` takes. `record` stores every entry with the source `"app"`. |
+| `UseDataGridKeybindingsResult` | `{ plugin, open, close }` | What `useDataGridKeybindings` returns: the plugin, and functions that open and close the shortcuts dialog. |
+
+## Menus, pages, and pinned rows [#menus-pages]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `MenuItemId` | A built-in item id, or your own string | The id of a context menu item. |
+| `SetFilterOperatorChoice` | `"auto" \| "isAnyOf" \| "isNoneOf"` | The operator that a set filter writes. `"auto"` writes the shorter of the checked and unchecked lists. |
+| `UseDataGridServerPagerResult` | `{ pager, gridProps }` | What `useDataGridServerPager` returns. `pager` holds the page controls. Spread `gridProps`, which holds `totalRowCount` and `plugins`, on the grid. |
+| `UseDataGridPaginationClientOptions` | `UseDataGridPaginationOptions` | Deprecated. The old name of `UseDataGridPaginationOptions`. |
+| `UseDataGridPaginationServerOptions` | `UseDataGridServerPagerOptions` without `unit` | Deprecated. Use `UseDataGridServerPagerOptions`. |
+| `PinnedRowSource` | An `aggregate` or a `server-aggregate` row | A pinned row whose values the band computes inside the grid. `aggregateRow` and `serverAggregateRow` build it. |
+| `DataGridServerAggregateReporterProps` | The options of `useDataGridServerAggregate`, plus `onChange` | The props of `DataGridServerAggregateReporter`. `onChange` receives each `ServerAggregateResult`. |
+
+## Presence, URL state, and views [#state]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `ToPresenceEntriesOptions` | `{ id, color, columnIds, label? }` | The options of `toPresenceEntries`. |
+| `PresenceStoreState` | `{ highlights, setPresenceHighlights, removePresenceHighlight, clearPresenceHighlights }` | The state of the presence add-on: the highlight list and the three actions that change it. |
+| `isPresenceHighlightEntry` | `(value) => value is PresenceHighlightEntry` | True when `setPresenceHighlights` keeps the value, and its `color` and `label` have the entry types. It checks a parsed peer message. |
+| `UrlSpecPart` | `"sort" \| "filter" \| "search" \| "group"` | A part of the view spec that the URL state carries. |
+| `ViewStatePart` | `"sorts" \| "filters" \| "search" \| "layout"` | A part of a saved view that a restore can apply. |
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the types of the main module.
+- [Query layer types](/docs/types-hooks/query-layer-types): the types of the server query add-ons.
+- [Options A to Z](/docs/cheatsheets-messages/options-z): the add-on options by name.

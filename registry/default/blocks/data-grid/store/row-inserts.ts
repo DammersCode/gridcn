@@ -124,7 +124,7 @@ export function insertRowsImpl(env: WriteEnv, viewRowIndex: number, count: numbe
   supersede(env.ctx.gates, env.createSlot);
   const anchor = dataIndexAt(s, viewRowIndex);
   if (anchor === undefined && viewEntryAt(s, viewRowIndex).kind === "group") return skippedBy(env, "insertRowsAt", "group-row");
-  if (anchor !== undefined && touchesUnloadedRow(env, s, [anchor], "insertRows")) return skippedBy(env, "insertRowsAt", "unloaded-rows");
+  if (anchor !== undefined && touchesUnloadedRow(env, s, [anchor], "insertRowsAt")) return skippedBy(env, "insertRowsAt", "unloaded-rows");
   const dataRowIndex = insertDataIndex(s, viewRowIndex, position);
   const run = env.ctx.gates.begin("createRow");
   const rows = startCreatedRows(s.createRow, dataRowIndex, count, insertGateContext(s, { viewRowIndex, anchor, position }, run.signal), run);

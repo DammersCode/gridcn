@@ -85,7 +85,7 @@ An `ImportNewColumn` is `{ id, header, type, importColumnIndex }`:
 
 If `onAddColumns` throws or rejects, the dialog writes nothing and shows the import error. If a column is still missing then, the dialog writes nothing and names the column. Add the columns with a state update before the promise settles.
 
-`useDataGridImportPreview` offers the same step: `setNewColumn(index)` marks a column, and `newColumns` lists the columns to add before `build()`.
+`useDataGridImportPreview` offers the same step: `setNewColumn(index)` marks a column, and `newColumns` lists the columns to add before `build()`. `skipUndecided()` sets every undecided column to skip.
 
 ## Server mode
 

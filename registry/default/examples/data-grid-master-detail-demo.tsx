@@ -68,7 +68,7 @@ const PANEL_PADDING_PX = 24;
 const CAPTION_PX = 28;
 const BORDERS_PX = 3;
 const NESTED_ROW_PX = 36;
-// The nested grid fits its header and every line without a scrollbar.
+// The nested grid fills its detail row through `h-full`, so the row needs a fixed height; 36 px rows hold at the default density only.
 const detailHeight = (order: Order) => PANEL_PADDING_PX + CAPTION_PX + BORDERS_PX + NESTED_ROW_PX * (order.lines.length + 1);
 
 /** The order with the edited lines as the nested grid emitted them, and the totals that follow from them. */

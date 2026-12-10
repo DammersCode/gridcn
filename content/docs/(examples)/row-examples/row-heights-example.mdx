@@ -30,7 +30,14 @@ type Task = { id: string; title: string; note: string };
 
 const columns = defineColumns<Task>()([
   { id: "title", header: "Title", accessorKey: "title" },
-  { id: "note", header: "Note", accessorKey: "note" },
+  {
+    id: "note",
+    header: "Note",
+    accessorKey: "note",
+    renderCell: ({ value }) => (
+      <div className="line-clamp-3 whitespace-normal">{value}</div>
+    ),
+  },
 ]);
 
 const getRowId = (task: Task) => task.id;
