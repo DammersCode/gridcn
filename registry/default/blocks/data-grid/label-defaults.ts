@@ -465,12 +465,12 @@ function viewsLabels(fmt: Format): DataGridLabels["views"] {
     loadFailed: "Saved views could not be loaded.",
     saveFailed: "Your last change could not be saved.",
     limit: (max) => `The limit of ${fmt(max)} views is reached.`,
-    overLimit: (part) =>
+    overLimit: (part, limits) =>
       ({
-        sorts: "The sorts are over the view limit of 64. Remove one to save the view.",
-        filters: "The filters are over a view limit: 64 filters, 16 groups, 1,000 characters in a value, or 1,000 entries in a value list. A filter value that does not fit its operator also counts. Remove or shorten them to save the view.",
-        search: "The search text is over the view limit of 500 characters. Shorten it to save the view.",
-        layout: "The column layout is over a view limit: a column wider than 10,000 px or a layout list over 1,000 entries. Reset the layout to save the view.",
+        sorts: `The sorts are over the view limit of ${fmt(limits.sorts)}. Remove one to save the view.`,
+        filters: `The filters are over a view limit: ${fmt(limits.filters)} filters, ${fmt(limits.filterGroups)} groups, ${fmt(limits.valueLength)} characters in a value, or ${fmt(limits.listEntries)} entries in a value list. A filter value that does not fit its operator also counts. Remove or shorten them to save the view.`,
+        search: `The search text is over the view limit of ${fmt(limits.searchLength)} characters. Shorten it to save the view.`,
+        layout: `The column layout is over a view limit: a column wider than ${fmt(limits.columnWidth)} px or a layout list over ${fmt(limits.layoutEntries)} entries. Reset the layout to save the view.`,
       })[part],
     importedName: "Imported view",
     retry: "Retry",

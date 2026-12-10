@@ -549,8 +549,11 @@ export type DataGridViewsLabels = {
   saveFailed: string;
   /** Receives the most views a grid keeps. */
   limit: (max: number) => string;
-  /** The line shown while the view state is over a limit; `part` names what is over. */
-  overLimit: (part: "sorts" | "filters" | "search" | "layout") => string;
+  /** The line shown while the view state is over a limit; `part` names what is over, and `limits` holds the limits of a view. */
+  overLimit: (
+    part: "sorts" | "filters" | "search" | "layout",
+    limits: { sorts: number; filters: number; filterGroups: number; valueLength: number; listEntries: number; searchLength: number; columnWidth: number; layoutEntries: number },
+  ) => string;
   importedName: string;
   retry: string;
   setDefault: (name: string) => string;
