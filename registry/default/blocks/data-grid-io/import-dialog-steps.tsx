@@ -348,7 +348,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
                       title={reason ? labels.io.invalidCellTitle(text, reason) : text}
                     >
                       {text}
-                      {reason && <span className="sr-only">{` — ${reason}`}</span>}
+                      {reason && <span className="sr-only">{labels.io.invalidCellTitle("", reason)}</span>}
                     </TableCell>
                   );
                 })}

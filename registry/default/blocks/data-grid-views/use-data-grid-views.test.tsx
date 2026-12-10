@@ -309,6 +309,16 @@ describe("useDataGridViews", () => {
     expect(probe.current!.views.activeView!.name).toBe("Importierte Ansicht");
   });
 
+  it("still names a nameless imported view when the grid's importedName label is blank", async () => {
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) }, { labels: { views: { importedName: " " } } });
+    await ready(probe);
+    const { name: _name, ...nameless } = JSON.parse(probe.current!.views.exportView("a")!);
+    act(() => {
+      probe.current!.views.importView(JSON.stringify(nameless));
+    });
+    expect(probe.current!.views.activeView!.name).toBe("View");
+  });
+
   it("rejects hostile imports and reports dropped entries", async () => {
     const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) });
     await ready(probe);
