@@ -67,6 +67,7 @@ export type DataGridActions<TData = unknown> = {
   extendTo(ref: CellRef): void;
   /** View-index variant of {@link DataGridActions.extendTo} for callers that hold a {@link ViewCoord}. */
   extendToAt(coord: ViewCoord): void;
+  /** Grows the current range one cell in `direction`, or to the edge of the data with `toEdge`, as Shift+Arrow does. No-op when `enableRangeSelection` is false. */
   extendSelection(direction: ExtendDirection, opts?: { toEdge?: boolean | undefined }): void;
   /** Pushes a ctrl-click range to the cell named by the stable {@link CellRef}. */
   pushRange(ref: CellRef): void;
@@ -76,6 +77,7 @@ export type DataGridActions<TData = unknown> = {
   selectRowAt(index: number, opts?: SelectLineActionOptions): void;
   /** Selects the column at a view column index in the column channel, as Ctrl+Space does; `opts` adds to or extends the columns. No-op when `enableColumnSelection` is false. */
   selectColumnAt(index: number, opts?: SelectLineActionOptions): void;
+  /** Selects the filled region around the active cell, and the whole grid on the next call, as Mod+A does. No-op when `enableRangeSelection` is false. */
   selectAll(): void;
   /** Sets one row's checked state absolutely — never a toggle — independent of the last-highlighted/range mechanics `selectRowAt` uses for click gestures. Checking adds the row to the rows channel; unchecking removes it from the rows channel and from every cell range that covers it. A `rowId` that is not in the view does nothing. No-op when `enableRowSelection` is false. */
   setRowChecked(rowId: string, checked: boolean): void;
@@ -93,6 +95,7 @@ export type DataGridActions<TData = unknown> = {
   setPage(page: number): void;
   /** Shows `pageSize` rows per page and keeps the first row of the page on screen; `null` shows every row. Calls `onPageSizeChange` with the new size, or `null`; a controlled `pageSize` changes when the parent passes it. `null` calls `onPageChange(1)` when the page was not 1. */
   setPageSize(pageSize: number | null): void;
+  /** Empties every selection channel: cells, rows, and columns, and forgets the remembered checked rows. */
   clearSelection(): void;
   /** Drops the `"failed"` marks of rows whose write was refused; rows still `"saving"` keep their mark. */
   clearSaveStatus(): void;
