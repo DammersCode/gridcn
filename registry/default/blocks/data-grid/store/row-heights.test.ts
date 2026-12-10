@@ -172,7 +172,7 @@ describe("row geometry with getRowHeight", () => {
     const grid = makeStore({ getRowHeight: (row: Row) => (row.n % 2 ? Number.NaN : 0) });
     expect(grid.state().rowGeometry.total).toBe(6 * 36);
     grid.actions().refreshRowHeights();
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("the row takes the grid row height. Return a finite number >= 1 for every row."))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("the row takes the grid row height. Return a finite number >= 1, or \"auto\", for every row."))).toHaveLength(1);
   });
 
   it("gives a row whose getRowHeight throws the root row height and reports the first throw of the grid", async () => {

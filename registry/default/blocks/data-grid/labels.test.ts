@@ -28,6 +28,11 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("duplicateRow");
   });
 
+  it("names the header menu move items Move start and Move end", () => {
+    expect(DEFAULT_LABELS.contextMenu.moveTowardStart).toBe("Move start");
+    expect(DEFAULT_LABELS.contextMenu.moveTowardEnd).toBe("Move end");
+  });
+
   it("interpolated function labels are callable and return non-empty strings", () => {
     expect(DEFAULT_LABELS.toolbar.searchMatches(3, 17)).toBe("3/17");
     expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1,000+");
