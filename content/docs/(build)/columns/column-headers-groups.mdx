@@ -148,6 +148,7 @@ A group keeps its columns together:
 
 - A dragged column moves inside its group, or next to a whole sibling group. A drop that takes it out of its group does nothing.
 - A dragged group header moves the group as one block inside its parent. If a member has `reorderable: false`, or the members sit in different pin zones, the move does nothing.
+- If a column sits at the edge of its group, Shift+Alt+Left and Right and the header menu items "Move start" and "Move end" move the whole group one place.
 - A saved or URL `order` that splits a group gets repaired. All members move to the place of the first member.
 
 Pinning stays per column. A group with columns in two pin zones shows one header cell for each zone. Hiding a column shrinks the group header. Hiding all columns of a group removes it.

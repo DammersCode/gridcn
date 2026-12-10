@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the header menu items "Move start" and "Move end" on a column at the edge of its column group: they were disabled, so the keyboard could not move a group. They move the whole group one place, and so do Shift+Alt+Left and Right. The SDK exports `stepMoveId`, which names the column or group such a move takes.
 - Fixed the server selection demo: a header click showed the sort arrow, but the rows kept their order, and the demo warned about `totalRowCount` in development. Its fake server now sorts every row before it cuts the page.
 - Fixed a grid with zero rows and no header filter or menu button: it had no tab stop, so the keyboard could not reach it or scroll its columns. The root stays the tab stop, and the arrow and page keys scroll it.
 - Added an edge fade to the scroll areas of the grid, its detail panel, and its add-ons: the set filter list, the lookup and multi-select lists, the sort list, the filter list, the views and comments popovers, the keybindings dialog and the toolbar. They use the `scroll-fade` classes of `shadcn/tailwind.css`, so the global stylesheet of the app must import `shadcn/tailwind.css`. `npx shadcn init` adds the import; without it the classes do nothing. A browser without scroll-driven animations shows no fade. Menus and selects come from your own shadcn/ui components and keep their look.

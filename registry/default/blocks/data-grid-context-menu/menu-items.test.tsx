@@ -246,6 +246,28 @@ describe("useDefaultHeaderMenuItems", () => {
     expect(state!().visibleColumns.map((column) => column.id)).toEqual(["name", "score"]);
   });
 
+  it("moves the whole group from a column at the group's edge", () => {
+    let header: GridMenuItemSpec[] = [];
+    let state: (() => DataGridReadState) | null = null;
+    function StateProbe() {
+      const api = useDataGridStoreApi();
+      state = () => api.getState();
+      return null;
+    }
+    const grouped = [...columns, { id: "note", header: "Note", accessorKey: "name" as const }];
+    render(
+      <DataGridProvider data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
+        <DataGridRoot>
+          <StateProbe />
+          <Probe headerColumnId="score" onSpecs={(_c, h) => { header = h; }} />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    expect(item(header, "move-toward-end")?.disabled).toBe(false);
+    act(() => item(header, "move-toward-end")!.onClick!());
+    expect(state!().visibleColumns.map((column) => column.id)).toEqual(["note", "name", "score"]);
+  });
+
   it("disables both moves for a pinned column alone in its zone", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ pin: "start", onSpecs: (_c, h) => { header = h; } });

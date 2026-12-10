@@ -117,7 +117,7 @@ export { matchingRowTotal } from "./store/matching-total";
 export { pageOfFullRow, pageUnitsOf } from "./store/view-paging";
 export { viewShapeOf, type ViewShape, type ViewShapeState } from "./store/view-shape";
 export { measureColumnAutosizeWidth } from "./columns/measure-column-text";
-export { groupPathOf, type ColumnGroupModel, type GroupNode as ColumnGroupNode, type HeaderSegment } from "./columns/column-groups";
+export { groupPathOf, stepMoveId, type ColumnGroupModel, type GroupNode as ColumnGroupNode, type HeaderSegment } from "./columns/column-groups";
 export { createWarnOnce, isDev, warnDevOnce } from "./is-dev";
 export { isThenable } from "./store/async-gate";
 export { keepsCheckedRows } from "./store/hidden-checked-rows";

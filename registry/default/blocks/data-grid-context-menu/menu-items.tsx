@@ -52,7 +52,7 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, stepMoveId, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
 import { useContextMenuLabels } from "./context-menu-labels";
 import { useTreeRowMenuItems } from "./tree-menu-items";
@@ -324,6 +324,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const sortState = useDataGridSortState();
   const columns = useDataGridAllColumns();
   const visibleColumns = useDataGridVisibleColumns();
+  const groupModel = useDataGridColumnGroupModel();
   const savedWidth = useDataGridColumnWidth(columnId);
   const { enableColumnPinning, enableColumnResize, enableColumnReorder } = useDataGridColumnFeatureFlags();
   const labels = useContextMenuLabels();
@@ -384,15 +385,17 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const position = visibleColumns.findIndex((c) => c.id === columnId);
   const neighbor = (step: -1 | 1) => {
     const other = position === -1 ? undefined : visibleColumns[position + step];
-    return other && actions.canSetColumnOrder(columnId, other.id, step === -1 ? "before" : "after").ok ? other : undefined;
+    if (!other) return undefined;
+    const moving = stepMoveId(groupModel, columnId, other.id);
+    return actions.canSetColumnOrder(moving, other.id, step === -1 ? "before" : "after").ok ? { moving, targetId: other.id } : undefined;
   };
   const before = neighbor(-1);
   const after = neighbor(1);
   if (enableColumnReorder && column.reorderable !== false && position !== -1) {
     specs.push(
       { id: "sep-move", separator: true },
-      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(columnId, before.id, "before") },
-      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(columnId, after.id, "after") },
+      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(before.moving, before.targetId, "before") },
+      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(after.moving, after.targetId, "after") },
     );
   }
   if (resizable) {
