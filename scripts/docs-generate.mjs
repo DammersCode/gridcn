@@ -533,7 +533,7 @@ const PURPOSE = {
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
   "DataGridSyncProps.checkedRowsLifetime": "How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`.",
   "DataGridSyncProps.inputDebounceMs": "Waits this many ms after the last keystroke before the grid's own text inputs commit. Default 200. `0` commits each keystroke.",
-  "DataGridSyncProps.maxWriteCells": "Most cells that one Delete or one fill covers. Default 200,000. `Infinity` lifts the cap.",
+  "DataGridSyncProps.maxWriteCells": "Most cells that one copy, paste, Delete, or fill covers. Default 200,000. `Infinity` lifts the cap.",
   "DataGridSyncProps.pageSizeOptions": "The page sizes that the footer offers. Default 10, 25, 50, 100.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
   "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRowsAt`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`.",

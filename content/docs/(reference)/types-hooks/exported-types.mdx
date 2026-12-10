@@ -49,7 +49,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `SelectionState` | `{ anchor, range, rangeStack, rowIds, columnIds }` | The selection in stable terms. It is the payload of `onSelectionChange`. The active cell is not part of it. The `selection` and `defaultSelection` props, `getSelection`, and `setSelection` use it too. |
 | `GridSelection` | `{ current, rows, columns }` | The selection in view index. `current` holds `cell`, `range`, and `rangeStack`. |
 | `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRowAt` and `selectColumnAt`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
-| `SelectLineOptions` | `{ additive?, extendFromLast?, from? }` | The options that `selectLine` reads, with the same fields as `SelectLineActionOptions`. |
+| `SelectLineOptions` | `{ additive?, extendFromLast?, from? }` | The options of one row or column selection step, with the same fields as `SelectLineActionOptions`. |
 | `ExtendDirection` | `"up" \| "down" \| "left" \| "right"` | The direction that `extendSelection` grows the range in. |
 | `SelectAllMatchingResult` | `{ ok: true } \| { ok: false, reason }` | What `selectAllMatching` returns. `reason` says why it checked no rows. |
 
