@@ -10,7 +10,7 @@ import { CELL_PADDING_BUFFER, DEFAULT_CELL_INLINE_PADDING, measureTextWidths } f
 import { createChipRowMeasure, type ChipMetrics } from "./measure-chips";
 import { clampColumnWidth } from "./resolve-column-width";
 import { dataIndexOf, groupIndexAt, groupLayoutOfView } from "../store/view-rows";
-import type { DataGridGroupingLabels } from "../labels";
+import type { DataGridGroupingLabels, DataGridLabels } from "../labels";
 import { isPivotColumn, pivotCellText, type PivotView } from "../store/pivot-view";
 import { groupRowExpandable } from "../store/group-positions";
 import { viewShapeOf } from "../store/view-shape";
@@ -59,7 +59,7 @@ export type AutosizeState = {
   dataWrite?: object | undefined;
   /** Under pivot, the pivot rows' cell texts are measured too. */
   pivot?: PivotView | null | undefined;
-  /** The locale of pivot cell text; default `"en-US"`. */
+  /** The locale of pivot cell text and of the chip `+N` text; default `"en-US"`. */
   locale?: string | undefined;
   /** Under pivot, the labels of the group label a pivot row shows in the `groupBy` column. */
   groupingLabels?: Pick<DataGridGroupingLabels, "rowLabel" | "empty"> | undefined;
@@ -73,6 +73,8 @@ export type AutosizeState = {
   /** With `renderDetail`, the toggle column gets the width of a detail toggle on every row. */
   renderDetail?: unknown;
   detailToggleColumn?: string | undefined;
+  /** The grid labels a chip cell type reads its `+N` text from. */
+  labels?: DataGridLabels | undefined;
 };
 
 /** The mounted view-row window `[start, end)` (the rows the user sees), `null` when nothing is mounted. */
@@ -166,7 +168,7 @@ export function computeAutosizeWidths(
     const cellType = cellTypes[column.type ?? "text"] ?? cellTypes["text"];
     if (!cellType) continue;
     const cellTexts = new Set<string>();
-    const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip())) : null;
+    const measureChipRow = fonts.chip && cellType.chips && !column.renderCell ? createChipRowMeasure(cellType, column.options, (chipMetrics ??= fonts.chip()), state.labels && { locale: state.locale ?? "en-US", labels: state.labels }) : null;
     let chipWidth = 0;
     // Data texts with a tree or detail toggle in front, keyed by the lead width.
     const ledTexts = new Map<number, Set<string>>();

@@ -126,12 +126,13 @@ export function chipTextsOf(values: readonly string[], options: MultiSelectOptio
 }
 
 /** What autosize fits: every candidate chip, and the reserved `+N` where `maxChips` hides values. */
-export function chipsOfValue(value: unknown, options: MultiSelectOptions | undefined): { labels: readonly string[]; overflow?: string | undefined } | null {
+export function chipsOfValue(value: unknown, options: MultiSelectOptions | undefined, grid?: Parameters<typeof resolveMultiSelectLabels>[0]): { labels: readonly string[]; overflow?: string | undefined } | null {
   const values = readValues(value);
   if (values.length === 0) return null;
-  const { labels, more } = chipTextsOf(values, options);
+  const moreCount = grid ? resolveMultiSelectLabels(grid, options?.labels).moreCount : (options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount);
+  const { labels, more } = chipTextsOf(values, options, moreCount);
   if (labels.length === values.length) return { labels };
-  return { labels, overflow: more || (options?.labels?.moreCount ?? DEFAULT_LABELS.moreCount)(values.length) };
+  return { labels, overflow: more || moreCount(values.length) };
 }
 
 /** Each value once, known values in choice order, then unknown values in their own order. */
