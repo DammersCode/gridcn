@@ -69,9 +69,11 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
   });
 
   it("shows the loading line first, then the selected count", async () => {
-    await renderGrid(() => new Promise((resolve) => setTimeout(() => resolve({ values: [{ value: "Paris" }] }), 150)));
+    const answer = Promise.withResolvers<Awaited<ReturnType<FetchFilterValues>>>();
+    await renderGrid(() => answer.promise);
     await open("city");
     expect(status()).toBe("Loading values…");
+    answer.resolve({ values: [{ value: "Paris" }] });
     await vi.waitFor(() => expect(status()).toBe("0 of 1 selected"));
   });
 
