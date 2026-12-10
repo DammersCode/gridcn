@@ -76,6 +76,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | --- | --- | --- |
 | `GateName` | A union of the gate names | `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, `import`, `mapColumn`, `processReplace`, `validate`, `processFill`, and `resolveTexts`. |
 | `GateContext` | `{ signal }` | The argument of an async gate. `signal` aborts when the grid stops waiting. |
+| `GateAbortReason` | `"timeout" \| "changed" \| "superseded" \| "cancelled" \| "reset"` | Why the grid stopped waiting for an async gate: the `reason` of `onGateAborted`. |
 | `RowActionSkipReason` | A union of the skip reasons | Why a row action did nothing: `readOnly`, `unloaded-rows`, `server-held`, `no-factory`, `gate-declined`, `gate-threw`, `nothing-to-do`, `view-ordered`, `group-row`, `server-groups`, `disabled`, `all-matching`, or `hidden-rows-only`. |
 | `RowActionResult` | `{ ok: true } \| { ok: false, reason }` | What the insert, duplicate, delete, and move actions return: `ok` once the action ran or an async gate started, else the `RowActionSkipReason`. |
 | `ColumnOrderSkipReason` | A union of the skip reasons | Why `setColumnOrder` did not move: `disabled`, `unknown-column`, `not-reorderable`, `pin-zone`, or `nothing-to-do`. `pin-zone` means the target sits in another pin zone, or a group's members span two zones. |
@@ -127,12 +128,17 @@ export function deleteTopTwo(actions: DataGridActions) {
 | `DataGridActions<TData>` | The mutations of one grid | The `actions` member of `DataGridApi<TData>`. Its row parameters, as in `commitChange` and `replaceRowId`, take `TData` rows. `useDataGridActions` returns the same object. `createDataGridHooks<TData>()` returns `useDataGridActions` with the same types. [Actions A to Z](/docs/cheatsheets-messages/actions-z) lists its methods. |
 | `DataGridStoreWrapper` | `{ getState, getInitialState, subscribe }` | The `store` member of `DataGridApi`. |
 | `DataGridStore` | The state of one grid | The full state of one grid, callbacks included, as the store of `useDataGridStoreProps` holds it. `data` is typed as `readonly unknown[]`. |
+| `ExternalStoreProps`, `OwnedStoreProps<TData>` | The two forms of the provider props | `{ store }` from `useDataGridStoreProps`, or the sync props without `store`. |
 | `DataGridStoreStateOf<TData>` | `DataGridStore` without its engine fields, with `data: readonly TData[]` | The state view that a selector reads, with `data` typed to your row type. |
 | `DataGridReadState` | The state that `store.getState()` returns | The argument of `exportGrid` and `printGrid`. |
 | `DataGridTreeFeature` | The type of `treeData` | The value of the `tree` prop. |
 | `DataGridDetailFeature` | The type of `detailRows` | The value of the `detail` prop. |
 | `DataGridFeatureProps<TData>`, `DataGridKeyProps<TData>`, `DataGridScrollProps` | Prop groups | The feature, key, and scroll props that `DataGridProviderProps` and `DataGridRootProps` take. |
 | `GroupLabelRenderer` | `(ctx) => ReactNode` | The `renderGroupLabel` prop: it renders the label of a group row. |
+| `GroupLabelCtx` | `{ groupId, columnId, key, label, count, depth, expanded }` | The argument of `renderGroupLabel`. `key` is a `GroupKey`. |
+| `AggregateReducer<TData>` | `"sum"`, `"avg"`, `"min"`, `"max"`, `"count"`, or a function | The `aggregate` of a column. |
+| `ExpandedRuleCtx<TData>` | `{ rowId, row, level }` | The argument of `isExpandedByDefault`. |
+| `GroupActionResult` | `{ ok: true } \| { ok: false, reason }` | What `expandAll`, `collapseAll`, and `expandToDepth` return. |
 | `RejectExcessColumnKeys` | A tuple type | The check of `defineColumns` that rejects a column field that no column type knows. |
 
 [DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the members of the handle.

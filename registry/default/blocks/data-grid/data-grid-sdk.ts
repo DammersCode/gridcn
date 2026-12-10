@@ -286,6 +286,8 @@ export type { AutosizeFonts } from "./columns/autosize-columns";
 export type { DataWriteContext, Emit } from "./store/data-write-core";
 export type { DetailFeature, TreeFeature } from "./store/feature-slots";
 export type { TreeViewFeature } from "./store/tree-ops";
+export type { RowHeightsState } from "./store/row-heights";
+export type { ReadableStoreState, ReadonlyStateArrays } from "./store/types";
 export type { DetailAt, DetailProps, DetailRowsState, FocusState as DetailFocusState, FocusStore as DetailFocusStore, Inputs as DetailRowsInputs, OpenRows as OpenDetailRows, Warn as DetailRowsWarn } from "./store/detail-state";
 export type { DataGridDetailRowProps } from "./rows/detail-row";
 export type { DataGridDetailToggleProps } from "./rows/detail-toggle";

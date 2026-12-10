@@ -1,6 +1,7 @@
 /** Compile-time check: every named type a public signature reaches is importable from that signature's barrel. */
 import type {
   AccessorKeyOf,
+  AggregateReducer,
   ApplyCellUpdatesOptions,
   BivariantMethod,
   ColRange,
@@ -9,9 +10,16 @@ import type {
   DataGridKeyProps,
   DataGridScrollProps,
   DeleteRowsOptions,
+  ExpandedRuleCtx,
   ExtendDirection,
+  ExternalStoreProps,
+  GateAbortReason,
+  GroupActionResult,
+  GroupKey,
+  GroupLabelCtx,
   MoveRowsTarget,
   GroupLabelRenderer,
+  OwnedStoreProps,
   PluginCellMenuCtx,
   PluginCellMenuItems,
   PluginMenuItem,
@@ -28,6 +36,7 @@ import type {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import type * as Sdk from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { RejectExcessColumnKeys as SharedRejectExcessColumnKeys } from "@/registry/default/blocks/data-grid/data-grid-shared";
+import type { RecordSources } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import type { CommentMenuSeparator } from "@/registry/default/blocks/data-grid-comments/data-grid-comments";
 import type { MenuItemId } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import type { FillStoreApi, FillStoreOptions, FillStoreState, UseFillHandleOptions } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
@@ -61,6 +70,14 @@ export const deprecatedPaginationAliases: [
 
 export type CoreBarrelTypes = [
   AccessorKeyOf<Row>,
+  AggregateReducer<Row>,
+  ExpandedRuleCtx<Row>,
+  ExternalStoreProps,
+  GateAbortReason,
+  GroupActionResult,
+  GroupKey,
+  GroupLabelCtx,
+  OwnedStoreProps<Row>,
   ApplyCellUpdatesOptions<Row>,
   BivariantMethod<(value: string) => void>,
   ColRange,
@@ -87,6 +104,7 @@ export type CoreBarrelTypes = [
 ];
 
 export type AddOnBarrelTypes = [
+  RecordSources<Row>,
   CommentMenuSeparator,
   MenuItemId,
   FillStoreApi,
@@ -118,6 +136,9 @@ export type StoreStateTypes = [
   Sdk.Emit,
   Sdk.FrameTimer,
   Sdk.GroupStoreState,
+  Sdk.ReadableStoreState,
+  Sdk.ReadonlyStateArrays,
+  Sdk.RowHeightsState,
   Sdk.InternalSyncProps,
   Sdk.Resolved<{ a?: number }>,
   Sdk.RowIndexCache,
