@@ -48,6 +48,8 @@ import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
 import { at, fieldOf } from "./lib/typed";
+import { offersSetFilter } from "./cell-types/capabilities";
+import { isPivotColumn } from "./store/pivot-view";
 import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 
@@ -468,6 +470,10 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // Memoized on real deps: every cell reads this context, and the root re-renders when the active cell leaves the column window.
   const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;
   const cellTypes = useDataGridCellTypes();
+  // With zero rows the header buttons are the tab stops; without one, the root stays a stop so the keyboard can scroll it.
+  const rootIsTabStop =
+    !hasActiveCell &&
+    (rowCount > 0 || !visibleColumns.some((column) => (Boolean(renderHeaderMenu) && !isPivotColumn(column)) || (Boolean(renderHeaderFilter) && offersSetFilter(column, cellTypes[column.type ?? "text"]))));
   const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({
@@ -542,7 +548,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         dir={direction}
         {...{ [GRID_ATTR.instance]: instanceId }}
         // Roving tabindex (APG grid): with no active cell every cell is -1, so the root is the one tab stop until a cell is active.
-        tabIndex={!hasActiveCell && rowCount > 0 ? 0 : -1}
+        tabIndex={rootIsTabStop ? 0 : -1}
         aria-rowcount={rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount}
         aria-colcount={visibleColumns.length}
         aria-multiselectable={ariaMultiselectable || undefined}

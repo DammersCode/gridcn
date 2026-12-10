@@ -8,6 +8,7 @@ import {
   DataGridRoot,
   defineColumns,
   useDataGridSelectedRows,
+  type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridStatusBar } from "@/registry/default/blocks/data-grid-status-bar/data-grid-status-bar";
 import { DataGridPaginationBar, useDataGridServerPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
@@ -24,6 +25,24 @@ const columns = defineColumns<SaleRow>()([
   { id: "model", header: "Model", accessorKey: "model", type: "text", width: 100, flex: 1 },
   { id: "price", header: "Price", accessorKey: "price", type: "number", width: 100 },
 ] as const);
+
+const collator = new Intl.Collator("en-US", { numeric: true });
+
+/** The "server" sorts every row before it cuts the page. */
+function sortSales(sortState: readonly SortSpec[]): readonly SaleRow[] {
+  const specs = sortState.flatMap(({ columnId, direction }) => {
+    const key = columns.find((column) => column.id === columnId)?.accessorKey;
+    return key ? [{ key, sign: direction === "asc" ? 1 : -1 }] : [];
+  });
+  if (specs.length === 0) return SALES;
+  return SALES.toSorted((a, b) => {
+    for (const { key, sign } of specs) {
+      const delta = collator.compare(String(a[key]), String(b[key]));
+      if (delta !== 0) return sign * delta;
+    }
+    return 0;
+  });
+}
 
 function SelectionPanel(): ReactNode {
   const selected = useDataGridSelectedRows();
@@ -43,7 +62,13 @@ function SelectionPanel(): ReactNode {
 /** A paged "server": checks survive page changes, and "select all matching" covers rows that were never loaded. */
 export default function DataGridServerSelectionDemo(): ReactNode {
   const [page, setPage] = useState(1);
-  const rows = useMemo(() => SALES.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [page]);
+  const [sortState, setSortState] = useState<readonly SortSpec[]>([]);
+  const sorted = useMemo(() => sortSales(sortState), [sortState]);
+  const rows = useMemo(() => sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [sorted, page]);
+  const onSortStateChange = (next: readonly SortSpec[]) => {
+    setSortState(next);
+    setPage(1);
+  };
   const { pager } = useDataGridServerPager({ page, pageSize: PAGE_SIZE, totalRowCount: TOTAL, onPageChange: setPage, pageSizeOptions: [PAGE_SIZE] });
 
   return (
@@ -51,7 +76,7 @@ export default function DataGridServerSelectionDemo(): ReactNode {
       <p className="m-0 text-sm text-muted-foreground">
         Check rows on page 1, go to page 3, and check more. Then check the header checkbox: the bar under the grid offers "Select all {TOTAL} matching". Uncheck a row and change pages.
       </p>
-      <DataGridProvider data={rows} columns={columns} readOnly rowMarkers="checkbox" checkedRowsLifetime="across-filters" totalRowCount={TOTAL}>
+      <DataGridProvider data={rows} columns={columns} readOnly rowMarkers="checkbox" checkedRowsLifetime="across-filters" totalRowCount={TOTAL} sortState={sortState} onSortStateChange={onSortStateChange}>
         <DataGridRoot aria-label="Car sales" className="h-[360px]">
           <DataGridHeader />
           <DataGridBody />

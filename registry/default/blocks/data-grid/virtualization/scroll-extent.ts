@@ -27,20 +27,33 @@ export function baseVirtual(real: number, extent: ScrollExtent): number {
 export function createScrollScaler(element: HTMLElement): ScrollScaler {
   // Every tick from a wheel or touch input until the next settle moves the content 1:1, also the late ticks of a smooth scroll or a fling.
   let inGesture = false;
+  // A settle can land between a wheel event and its scroll; that scroll still belongs to the gesture.
+  let unreadInput = false;
   let lastReal = element.scrollTop;
   let lastVirtual = 0;
   let lastExtent: ScrollExtent | null = null;
   let pending: number | null = null;
   const stamp = () => {
     inGesture = true;
+    unreadInput = true;
   };
-  element.addEventListener("wheel", stamp, { passive: true });
+  // A sideways wheel or pan scrolls no row, so no read would clear its flag.
+  const wheel = ({ deltaY, shiftKey }: WheelEvent) => {
+    inGesture = true;
+    if (deltaY !== 0 && !shiftKey) unreadInput = true;
+  };
+  const lift = () => {
+    unreadInput = false;
+  };
+  element.addEventListener("wheel", wheel, { passive: true });
   element.addEventListener("touchmove", stamp, { passive: true });
+  element.addEventListener("touchend", lift, { passive: true });
 
   const read = (real: number, extent: ScrollExtent) => {
     const { realMax, virtualMax, viewport } = extent;
     const delta = real - lastReal;
     let virtual: number;
+    if (pending === null && delta !== 0) unreadInput = false;
     if (pending !== null) virtual = pending;
     else if (!lastExtent) virtual = baseVirtual(real, extent);
     else if (delta === 0 || lastExtent.realMax !== realMax || lastExtent.virtualMax !== virtualMax) virtual = lastVirtual;
@@ -70,14 +83,15 @@ export function createScrollScaler(element: HTMLElement): ScrollScaler {
       if (pending !== null) pending += delta;
     },
     settleTarget(real, extent) {
-      inGesture = false;
+      inGesture = unreadInput;
       if (Math.abs(lastVirtual - baseVirtual(real, extent)) < gainOf(extent)) return null;
       const target = lastVirtual >= extent.virtualMax ? extent.realMax : clamp(Math.round(lastVirtual / gainOf(extent)), 0, extent.realMax);
       return target === Math.round(real) ? null : target;
     },
     detach() {
-      element.removeEventListener("wheel", stamp);
+      element.removeEventListener("wheel", wheel);
       element.removeEventListener("touchmove", stamp);
+      element.removeEventListener("touchend", lift);
     },
   };
 }
