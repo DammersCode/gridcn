@@ -285,6 +285,7 @@ export type { RenderedRows, RowClassNameReader } from "./rows/use-class-name-rev
 export type { AutosizeFonts } from "./columns/autosize-columns";
 export type { DataWriteContext, Emit } from "./store/data-write-core";
 export type { DetailFeature, TreeFeature } from "./store/feature-slots";
+export type { TreeViewFeature } from "./store/tree-ops";
 export type { DetailAt, DetailProps, DetailRowsState, FocusState as DetailFocusState, FocusStore as DetailFocusStore, Inputs as DetailRowsInputs, OpenRows as OpenDetailRows, Warn as DetailRowsWarn } from "./store/detail-state";
 export type { DataGridDetailRowProps } from "./rows/detail-row";
 export type { DataGridDetailToggleProps } from "./rows/detail-toggle";
@@ -297,5 +298,5 @@ export type { ServerTreeInput } from "./store/server-tree-view";
 export type { TreeGroupingState, TreeInput } from "./store/tree-view-dispatch";
 export type { EchoSequence } from "./store/echo-sequence";
 export type { FrameTimer } from "./store/frame-timer";
-export type { RowIndexCache } from "./store/row-index";
+export type { RowIdOf, RowIndexCache } from "./store/row-index";
 export type { RowRangeGesture } from "./selection/row-range-gesture";

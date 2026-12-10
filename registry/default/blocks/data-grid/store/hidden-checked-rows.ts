@@ -2,6 +2,7 @@ import type { CompactSelectionLike } from "../types";
 import { CompactSelection } from "../selection/compact-selection";
 import type { DataGridStoreState } from "./types";
 import { dataIndexOf, forEachDataIndex } from "./view-rows";
+import type { RowIdOf } from "./row-index";
 import { at } from "../lib/typed";
 
 /** Whether cell and column selections leave the checked rows alone. */
@@ -15,8 +16,6 @@ export const NO_HIDDEN_CHECKED_ROWS: ReadonlySet<string> = new Set<string>();
 
 /** The store patch that forgets every remembered id, leaves "all matching", and empties the check rule of a tree. */
 export const NO_REMEMBERED_ROWS = { hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS, allMatching: false, treeChecks: null } as const;
-
-type RowIdOf = (row: unknown, index: number) => string;
 
 /** Whether `data` is declared a window of a larger result (`totalRowCount`, `null` for an unknown size). */
 export function windowModeActive(s: Pick<DataGridStoreState, "totalRowCount">): boolean {

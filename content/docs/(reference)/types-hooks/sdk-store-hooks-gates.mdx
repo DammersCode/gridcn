@@ -39,6 +39,7 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `InternalSyncProps` | The grid props as the store keeps them. The row type is `unknown` there. |
 | `Resolved` | `Resolved<T>` makes every option of `T` required and removes `undefined`. `searchOptions` uses it. |
 | `TreeFeature` | What the grid reads from the `tree` prop. |
+| `TreeViewFeature` | The view builds and the tree readers inside `TreeFeature`. |
 | `DetailFeature` | What the grid reads from the `detail` prop. |
 | `AutosizeFonts` | The canvas fonts of body cells and header cells. Autosize measures text with them. |
 | `AutosizeMeasureContext` | The fonts and the mounted row window that autosize reads when it runs. |
@@ -49,6 +50,7 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `EchoSequence` | The order of the arrays sent to `onDataChange`. It tells a late echo from an array the app chose. |
 | `FrameTimer` | One pending callback for each animation frame. |
 | `RowIndexCache` | The map from row id to data index. It builds the map again when the data changed. |
+| `RowIdOf` | The `getRowId` function that `RowIndexCache` takes: a row and its data index in, the row id out. |
 
 ## Gates [#gates]
 
