@@ -102,6 +102,8 @@ type FilterMenuContext = {
   filterableColumns: readonly AnyColumnDef[];
   operatorsFor: (column: AnyColumnDef | undefined) => readonly FilterOperator[];
   customFor: (column: AnyColumnDef | undefined) => CustomOperators;
+  /** Every operator label of every column: each operator trigger reserves the widest, so the rows line up. */
+  operatorLabels: readonly string[];
   labels: DataGridLabels;
   onUpdate: (filterId: string, next: Partial<FilterSpec>) => void;
   /** The join of the top-level list. */
@@ -277,6 +279,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     filterableColumns,
     operatorsFor,
     customFor,
+    operatorLabels: [...new Set(gridColumns.flatMap((column) => operatorsFor(column).map((op) => operatorLabel(op, labels.filterOperators, customFor(column)))))],
     labels,
     onUpdate: (filterId, next) => actions.setFilterState(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
     rootJoin,
@@ -687,7 +690,13 @@ function FilterRow(props: FilterRowProps): ReactNode {
         }}
       >
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "flex-[0_1_auto] max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
-          <SelectValue className="truncate" />
+          {/* every row reserves the widest operator label, so the operator and value columns line up */}
+          <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
+            {ctx.operatorLabels.map((word, key) => (
+            <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
+          ))}
+            <SelectValue className="max-w-full truncate" />
+          </span>
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel}>
           {operators.map((op) => (

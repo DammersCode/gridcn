@@ -350,6 +350,7 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
   const finish = async (dataRows: string[][]): Promise<ImportBuildResult<TData>> => {
     const built = await buildImportedRows<TData>({
       unreadableMessage: (gridLabels ?? DEFAULT_LABELS).grid.editorTextRejected,
+      labels: gridLabels ?? undefined,
       ...rest,
       columns: buildColumns,
       // the store erases TData; the grid's cell types read this hook's rows

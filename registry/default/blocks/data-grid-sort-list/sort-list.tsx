@@ -361,7 +361,13 @@ function SortRow(props: SortRowProps): ReactNode {
       >
         <SelectTrigger className="h-8 min-w-0 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
           {/* explicit label lookup, same rationale as the column select above. */}
-          <SelectValue className="truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
+          {/* every row reserves the wider direction, so the rows line up */}
+          <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
+            {[labels.sort.ascending, labels.sort.descending].map((word, key) => (
+            <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
+          ))}
+            <SelectValue className="max-w-full truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
+          </span>
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.sort.directionAriaLabel}>
           <SelectItem value="asc">{labels.sort.ascending}</SelectItem>

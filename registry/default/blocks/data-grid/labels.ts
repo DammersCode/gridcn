@@ -508,7 +508,7 @@ export type DataGridPaginationLabels = {
   lastPage: string;
   /** aria-label for a numbered page button; `page` is 1-based. */
   pageAriaLabel: (page: number) => string;
-  /** Text of a numbered page button; `page` is 1-based. */
+  /** Text of a numbered page button; `page` is 1-based. The default writes the digits of the grid locale without group separators. */
   pageNumber: (page: number) => string;
   pageSizeAriaLabel: string;
   /** Option text in the page-size select, e.g. "25 / page". */

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridPaginationBar } from "./pagination-footer";
 import { DEFAULT_PAGE_SIZES } from "./pagination-math";
 
@@ -36,6 +37,7 @@ describe("DataGridPaginationBar labels", () => {
       </DataGridProvider>,
     );
     expect(screen.getByRole("button", { current: "page" }).textContent).toBe("١");
+    expect(buildDefaultLabels("en-US").pagination.pageNumber(1000)).toBe("1000");
   });
 
   it("lets the bar's own labels prop win over the grid labels", () => {
