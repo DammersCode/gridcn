@@ -325,16 +325,17 @@ describe("scroll-fade on scroll areas", () => {
     await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
   });
 
-  it("the grid fade hides while the keyboard moves the active cell, so the cell and its ring stay crisp", async () => {
+  it("the grid fade stays while the keyboard moves the active cell", async () => {
     await render(<PinnedGrid />);
     const grid = page.getByRole("grid").element();
     await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(true);
     await userEvent.click(page.getByRole("gridcell").nth(4));
     await userEvent.keyboard("{ArrowDown}");
-    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
+    await expect.poll(() => grid.contains(document.activeElement)).toBe(true);
+    expect(paints(layerOf(grid, "bottom"))).toBe(true);
   });
 
-  it("the grid fade hides while a clicked cell in the last visible row holds the focus", async () => {
+  it("the grid fade stays while a clicked cell in the last visible row holds the focus", async () => {
     await render(<PinnedGrid />);
     const grid = page.getByRole("grid").element();
     await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(true);
@@ -342,7 +343,8 @@ describe("scroll-fade on scroll areas", () => {
     const lastVisible = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"]')].filter((cell) => cell.getBoundingClientRect().bottom <= bottom).at(-1);
     if (!lastVisible) throw new Error("no visible cell");
     await userEvent.click(lastVisible);
-    await expect.poll(() => paints(layerOf(grid, "bottom"))).toBe(false);
+    await expect.poll(() => grid.contains(document.activeElement)).toBe(true);
+    expect(paints(layerOf(grid, "bottom"))).toBe(true);
   });
 
   it("the edge shadows and fades render without the shadcn scroll-fade utilities", async () => {

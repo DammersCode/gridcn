@@ -227,8 +227,8 @@ type PinShadowProps = {
 // A gradient, not box-shadow: a box-shadow's blur paints its darkest pixels off the pinned edge.
 // The gradient is a utility class, so a plain rule can restyle it.
 const EDGE = "pointer-events-none absolute opacity-0 transition-opacity from-(--grid-shadow-color) to-transparent";
-// Focus in the grid hides an open edge, because the active cell scrolls flush to the edge.
-const OPEN_EDGE = "forced-colors:hidden [:where(:is([role=grid],[role=treegrid]):focus-within)_&]:invisible";
+// Focus does not change an open edge: a popup editor takes the focus out of the grid, so a focus rule made the edge jump.
+const OPEN_EDGE = "forced-colors:hidden";
 
 /** One layer per edge while it has scrolled content: a shadow at a pinned band, a fade or the `--grid-scroll-shadow` color on an open edge. */
 function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: PinShadowProps): ReactNode {
