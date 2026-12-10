@@ -66,6 +66,26 @@ describe("150 percent text (guard)", () => {
     expect(clipped(document.body)).toEqual([]);
   });
 
+  it("the Where and And cells of the filter rows have one width", async () => {
+    await page.viewport(1280, 800); // a narrow viewport caps the popup width
+    const filters = ["a", "b", "c"].map((value) => ({ columnId: "name", operator: "contains", value }));
+    await render(
+      <DataGridProvider data={NO_ROWS} columns={columns} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={filters}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: grow("Filters") }));
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3);
+    const cells = [...document.querySelectorAll("[data-grid-filter-connector]")];
+    const widths = cells.map((cell) => Math.round(cell.getBoundingClientRect().width));
+    expect(widths).toHaveLength(3);
+    expect(new Set(widths).size).toBe(1);
+    expect(Math.round(cells[1]!.querySelector("[role=combobox]")!.getBoundingClientRect().width)).toBe(widths[0]);
+    expect(cells.map((cell) => cell.scrollWidth <= cell.clientWidth)).toEqual([true, true, true]);
+    expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
+    await page.viewport(414, 896);
+  });
+
   it("the filter menu with two filters does not clip its connector", async () => {
     const filters = [
       { columnId: "name", operator: "contains", value: "a" },
@@ -91,6 +111,7 @@ describe("150 percent text (guard)", () => {
     );
     await expect.poll(() => document.querySelector("[role=dialog]")?.textContent).toContain(grow("Semicolon (;)"));
     expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
+    await page.viewport(414, 896);
   });
 });
 

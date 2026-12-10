@@ -488,7 +488,11 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
     ) : undefined;
   const text = index === 0 ? labels.toolbar.filterWhere : join === "or" ? labels.toolbar.filterConnectorOr : labels.toolbar.filterConnectorAnd;
   return (
-    <div className={cn("flex h-8 w-auto min-w-18 shrink-0 items-center justify-center text-center", parentId !== undefined && "max-sm:w-full max-sm:justify-start")}>
+    <div data-grid-filter-connector="" className={cn("grid h-8 w-auto min-w-18 shrink-0 items-center justify-items-center text-center *:col-start-1 *:row-start-1", parentId !== undefined && "max-sm:w-full max-sm:justify-items-start")}>
+      {/* every cell reserves the widest of the three words, so the rows line up in any language */}
+      {[labels.toolbar.filterWhere, labels.toolbar.filterConnectorAnd, labels.toolbar.filterConnectorOr].map((word, key) => (
+        <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 pr-8 pl-2.5 text-sm whitespace-nowrap before:content-[attr(data-word)]" />
+      ))}
       {connector ?? <span className="text-sm text-muted-foreground">{text}</span>}
     </div>
   );
