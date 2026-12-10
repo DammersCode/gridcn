@@ -4,7 +4,6 @@ import { getInternalActions } from "./internal-actions";
 import { MAX_SORT_KEY_COLUMNS, sortKeyColumnCount } from "./sort-key-cache";
 import type { InternalSyncProps } from "./types";
 import type { SortSpec } from "../types";
-import { bestMs } from "../test/perf-budget.test-helper";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -102,18 +101,6 @@ describe("kept sort keys", () => {
     const server = mount(rowsOf(COUNT), { sortMode: "server" }).store;
     server.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]);
     expect(sortKeyColumnCount(server.getState().dataWrite, server.getState().data)).toBe(0);
-  });
-
-  it("make a direction change of 100k distinct texts at least 3x faster than the first sort of the same run", () => {
-    vi.stubEnv("NODE_ENV", "production"); // the dev check rebuilds kept keys on purpose
-    const data = rowsOf(100_000).map((row, i) => ({ ...row, t: `item-${(i * 7919) % 100_003}` }));
-    const dirs = ["asc", "desc"] as const;
-    const first = bestMs(() => mount(data.slice()).store.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]), 3);
-    const { store } = mount(data);
-    store.getState().actions.setSortState([{ columnId: "t", direction: "asc" }]);
-    let turn = 0;
-    const change = bestMs(() => store.getState().actions.setSortState([{ columnId: "t", direction: dirs[++turn % 2] ?? "asc" }]), 5);
-    expect(first / change).toBeGreaterThan(3);
   });
 });
 

@@ -7,7 +7,6 @@ import type { CellType, SortSpec } from "../types";
 import { buildViewIndex } from "./build-view-index";
 import { KEYED_SORT_MIN_ROWS } from "./keyed-sort";
 import { withSortLocale } from "./sort-collator";
-import { bestMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Cell = number | null;
 type Row = { value: Cell };
@@ -44,17 +43,5 @@ describe("a number column that holds NaN", () => {
       }),
       { numRuns: 25 },
     );
-  });
-
-  it("sorts as fast as the same column with empty cells in place of the NaN", () => {
-    const count = 100_000;
-    const plain = Array.from({ length: count }, (_, i) => ((i * 7919) % 1009) - 500);
-    const withNaN = plain.map((value, i): Cell => (i % 50 === 0 ? Number.NaN : value));
-    const withNull = plain.map((value, i): Cell => (i % 50 === 0 ? null : value));
-    const time = (values: Cell[]) => {
-      const data: Row[] = values.map((value) => ({ value }));
-      return bestMs(() => computeViewIndex(data, [column], [{ columnId: "value", direction: "asc" }], [], undefined, types), 5);
-    };
-    expect(time(withNaN)).toBeLessThan(time(withNull) * 3);
   });
 });

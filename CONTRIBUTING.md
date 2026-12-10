@@ -25,7 +25,7 @@ pnpm types:check
 pnpm types:check:ts5             # consumer TypeScript 5.9 baseline
 pnpm lint
 pnpm lint:typed
-npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --coverage   # jsdom suite
+npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --coverage   # jsdom suite
 npx vitest run --project browser --bail=1   # real-Chromium suite
 ```
 
