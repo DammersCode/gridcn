@@ -102,7 +102,7 @@ function snapshotsEqual(a: ScrollSnapshot, b: ScrollSnapshot): boolean {
 type ElementStore = {
   subscribe: (onChange: () => void) => () => void;
   getSnapshot: () => ScrollSnapshot;
-  /** Moves the canvas and pinned cells to the scroll position now, before the scroll event, so a popup opening in this tick measures the new place. */
+  /** Moves the rows and pinned cells before the scroll event, so a popup opening in this tick measures the new place; a scaled grid moves them sideways only. */
   syncOffsets: () => void;
   /** Registers the sticky Viewport element that receives the imperative `--grid-scroll-left` var write. */
   setViewportElement: (el: HTMLElement | null) => void;
