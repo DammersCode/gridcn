@@ -194,9 +194,13 @@ describe("variable row heights: windowing and navigation", () => {
 
 describe("variable row heights: frames and seams", () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight, scale: window.devicePixelRatio };
+  const pageViewport = () => ({ width: window.parent.innerWidth, height: window.parent.innerHeight });
+  const pageBefore = pageViewport();
   afterEach(async () => {
-    await cdp().send("Emulation.clearDeviceMetricsOverride");
+    // A clear also drops the runner's viewport emulation on the shared page, which the runner never re-applies for later files.
+    await cdp().send("Emulation.setDeviceMetricsOverride", { ...pageBefore, deviceScaleFactor: viewport.scale, mobile: false });
     expect({ width: window.innerWidth, height: window.innerHeight, scale: window.devicePixelRatio }).toEqual(viewport);
+    expect(pageViewport()).toEqual(pageBefore);
   });
 
   it("never paints a frame between the old and the new layout when a row inside the tracks grows", async () => {
