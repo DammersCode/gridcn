@@ -98,7 +98,7 @@ export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData>): {
   actions: DataGridActions<TData>;
 } {
   const { store, actions } = useGridStoreCore(props, undefined);
-  return { store, actions: actions as DataGridActions<TData> }; // the store is built row-erased and read back at the caller's TData
+  return { store, actions };
 }
 
 /** The recompute-phase slice: the inputs of derived state (`_syncProps` rebuilds the view index and search matches over them). */
