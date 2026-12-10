@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed `importView` of a file without a name and without `options.name`: it named the view "View" in every language. It takes `labels.views.importedName`.
 - Fixed clipped labels in translations about 50 percent longer than English: the import delimiter menu cut "Semicolon (;)", and the filter menu cut the "And" connector. Both grow with their text, and the import sheet menu grows with long sheet names.
 - Fixed the header menu items "Move start" and "Move end" on a column at the edge of its column group: they were disabled, so the keyboard could not move a group. They move the whole group one place, and so do Shift+Alt+Left and Right. The SDK exports `stepMoveId`, which names the column or group such a move takes.
 - Fixed the server selection demo: a header click showed the sort arrow, but the rows kept their order, and the demo warned about `totalRowCount` in development. Its fake server now sorts every row before it cuts the page.

@@ -109,7 +109,7 @@ export function useViewTransfer(ctx: ViewActions) {
       if (current.views.length >= MAX_VIEWS) return { ok: false, reason: "limit" };
       const parsed = parseViewFile(text, latest.current.columnMap);
       if (!parsed.ok) return parsed;
-      const view: DataGridView = { id: createViewId(), name: parsed.name || cleanViewName(importOptions?.name) || "View", state: parsed.state };
+      const view: DataGridView = { id: createViewId(), name: parsed.name || cleanViewName(importOptions?.name) || cleanViewName(latest.current.importedName), state: parsed.state };
       commit({ ...current, views: [...current.views, view] });
       applyState(view.state);
       setActive(view.id);

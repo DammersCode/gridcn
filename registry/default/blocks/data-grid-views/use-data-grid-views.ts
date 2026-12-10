@@ -100,7 +100,7 @@ export type UseDataGridViewsResult = {
   setDefaultView: (id: string | null) => boolean;
   /** The view as JSON text, or `null` for an unknown id or a view too large to import again. Default: the active view. */
   exportView: (id?: string) => string | null;
-  /** Reads JSON from `exportView`, drops what the live columns lack, and saves it as a new active view named `options.name` when the file has none (`"View"` without either). `dropped` counts the removed parts. */
+  /** Reads JSON from `exportView`, drops what the live columns lack, and saves it as a new active view named `options.name` when the file has none (`labels.views.importedName` without either). `dropped` counts the removed parts. */
   importView: (text: string, options?: { name?: string | undefined }) => ImportViewResult;
 };
 
@@ -159,6 +159,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const groupBy = useDataGridSelector(requestedGroupByOf);
   const filterState = useDataGridFilterState();
   const filterJoin = useDataGridSelector((s) => s.filterJoin);
+  const importedName = useDataGridSelector((s) => s.labels.views.importedName);
   const searchText = useDataGridSearchText();
   const searchOptions = useDataGridSelector((s) => s.searchOptions);
   const columnLayout = useDataGridSelector((s) => s.columnLayout);
@@ -179,9 +180,9 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const columnMap: ViewColumns = useMemo(() => new Map(allColumns.map((c) => [c.id, { sortable: c.sortable, groupable: c.groupable, filterable: c.filterable, operators: registeredOperators(c), choices: choiceValues(c.id) }])), [allColumns, registeredOperators, choiceValues]);
   // opting a column out of sort or filter UI does not stop programmatic specs, so applying a saved view skips those flags
   const knownColumns: ViewColumns = useMemo(() => new Map(allColumns.map((c) => [c.id, { operators: registeredOperators(c), choices: choiceValues(c.id) }])), [allColumns, registeredOperators, choiceValues]);
-  const latest = useRef({ columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue });
+  const latest = useRef({ columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue, importedName });
   useLayoutEffect(() => {
-    latest.current = { columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue };
+    latest.current = { columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue, importedName };
   });
 
   const [internalActiveId, setInternalActiveId] = useState<string | null>(defaultValue ?? null);
