@@ -100,6 +100,20 @@ describe("scroll-extent", () => {
     expect(scaler.read(real + 6, extent) - before).toBe(Math.round((real + 6) * k) - before);
   });
 
+  it("moves a wheel tick 1:1 when the settle of the tick before lands between its wheel event and its scroll", () => {
+    const { element, wheel } = fakeElement();
+    const scaler = createScrollScaler(element);
+    const start = scaler.toReal(20_000_000, extent);
+    scaler.read(start, extent);
+    wheel();
+    const moved = scaler.read(start + 100, extent);
+    wheel();
+    const target = scaler.settleTarget(start + 100, extent) ?? start + 100;
+    expect(scaler.toReal(moved, extent)).toBe(target);
+    expect(scaler.read(target, extent)).toBe(moved);
+    expect(scaler.read(target + 100, extent)).toBe(moved + 100);
+  });
+
   it.each([
     ["bottom", 2_000_000, 100],
     ["top", 12_000_000, -100],
