@@ -34,4 +34,21 @@ describe("zero rows without a header button", () => {
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
   });
+
+  it("gives the root the tab stop back when the rows of a grid with an active cell go away", async () => {
+    const view = (data: Row[]) => (
+      <div>
+        <button type="button">before</button>
+        <DataGrid data={data} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[300px]" />
+      </div>
+    );
+    const screen = await render(view([{ id: "a", name: "Ada", email: "ada@example.com", city: "London" }]));
+    await userEvent.click(page.getByRole("gridcell", { name: "Ada" }));
+    await screen.rerender(view(NO_ROWS));
+    const grid = page.getByRole("grid").element();
+    await expect.element(grid).toHaveAttribute("tabindex", "0");
+    page.getByRole("button", { name: "before" }).element().focus();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(grid);
+  });
 });
