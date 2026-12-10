@@ -27,7 +27,6 @@ const columns = defineColumns<Order>()([
 ]);
 
 const getRowId = (order: Order) => order.id;
-const detailHeight = (order: Order) => 24 + 20 * order.lines.length;
 
 function renderDetail({ row }: { row: Order }) {
   return (
@@ -49,7 +48,7 @@ export function Orders({ orders }: { orders: Order[] }) {
       getRowId={getRowId}
       detail={detailRows}
       renderDetail={renderDetail}
-      detailHeight={detailHeight}
+      detailHeight="auto"
     />
   );
 }

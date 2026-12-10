@@ -83,6 +83,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | --- | --- |
 | `createHistory` | Creates an undo and redo stack. |
 | `HistoryOptions` | The options of `createHistory`. |
+| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. |
 | `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
 | `ApplyChangeOptions` | The options of `applyChangeWith`. |
 | `buildRollback` | Builds the inverse of a change. A cell reverts only while it still holds the value of the change. |

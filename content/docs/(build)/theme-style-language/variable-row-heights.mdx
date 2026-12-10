@@ -145,7 +145,7 @@ A sort, a filter, or a client page change keeps the cached heights and only rebu
 
 - When a row above the first visible row changes height, the grid moves the scroll by the difference. The first visible row keeps its place on the screen.
 - <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the height of the viewport without the header and the pinned row bands. <kbd>PageUp</kbd> lands on the first row at or below that distance, so both keys move the same rows.
-- Keyboard moves, `scrollTo`, and a typed edit scroll a row into view. A row taller than the viewport shows its top. Inside that row, arrow keys do not scroll.
+- Keyboard moves, `scrollTo`, and every edit start scroll a row into view. An edit starts by typing, a double click, or `startEditing`. A row taller than the viewport shows its top. Inside that row, arrow keys do not scroll.
 
 ## Server mode [#server-mode]
 
