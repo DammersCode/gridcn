@@ -37,8 +37,17 @@ export function createScrollScaler(element: HTMLElement): ScrollScaler {
     inGesture = true;
     unreadInput = true;
   };
-  element.addEventListener("wheel", stamp, { passive: true });
+  // A sideways wheel or pan scrolls no row, so no read would clear its flag.
+  const wheel = ({ deltaY, shiftKey }: WheelEvent) => {
+    inGesture = true;
+    if (deltaY !== 0 && !shiftKey) unreadInput = true;
+  };
+  const lift = () => {
+    unreadInput = false;
+  };
+  element.addEventListener("wheel", wheel, { passive: true });
   element.addEventListener("touchmove", stamp, { passive: true });
+  element.addEventListener("touchend", lift, { passive: true });
 
   const read = (real: number, extent: ScrollExtent) => {
     const { realMax, virtualMax, viewport } = extent;
@@ -80,8 +89,9 @@ export function createScrollScaler(element: HTMLElement): ScrollScaler {
       return target === Math.round(real) ? null : target;
     },
     detach() {
-      element.removeEventListener("wheel", stamp);
+      element.removeEventListener("wheel", wheel);
       element.removeEventListener("touchmove", stamp);
+      element.removeEventListener("touchend", lift);
     },
   };
 }

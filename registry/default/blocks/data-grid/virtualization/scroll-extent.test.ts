@@ -6,9 +6,11 @@ const extent: ScrollExtent = { realMax: 15_000_000 - 400, virtualMax: 36_000_036
 const k = extent.virtualMax / extent.realMax;
 
 function fakeElement() {
-  const listeners = new Map<string, () => void>();
-  const element = { scrollTop: 0, addEventListener: (type: string, fn: () => void) => listeners.set(type, fn), removeEventListener: (type: string) => listeners.delete(type) };
-  return { element: element as unknown as HTMLElement, wheel: () => listeners.get("wheel")?.() };
+  type Listener = (event: { deltaY: number; shiftKey: boolean }) => void;
+  const listeners = new Map<string, Listener>();
+  const element = { scrollTop: 0, addEventListener: (type: string, fn: Listener) => listeners.set(type, fn), removeEventListener: (type: string) => listeners.delete(type) };
+  const fire = (type: string, deltaY = 0, shiftKey = false) => listeners.get(type)?.({ deltaY, shiftKey });
+  return { element: element as unknown as HTMLElement, wheel: (deltaY = 100, shiftKey = false) => fire("wheel", deltaY, shiftKey), touch: (type: "touchmove" | "touchend") => fire(type) };
 }
 
 /** Wheels from `start` to the edge in `step` px ticks without a settle; returns each tick's content move. */
@@ -112,6 +114,27 @@ describe("scroll-extent", () => {
     expect(scaler.toReal(moved, extent)).toBe(target);
     expect(scaler.read(target, extent)).toBe(moved);
     expect(scaler.read(target + 100, extent)).toBe(moved + 100);
+  });
+
+  it.each([
+    ["a sideways wheel", ({ wheel }: ReturnType<typeof fakeElement>) => wheel(0)],
+    ["a shift wheel", ({ wheel }: ReturnType<typeof fakeElement>) => wheel(100, true)],
+    [
+      "a sideways touch pan",
+      ({ touch }: ReturnType<typeof fakeElement>) => {
+        touch("touchmove");
+        touch("touchend");
+      },
+    ],
+  ])("ends the gesture at the settle after %s, so a later thumb drag keeps the gain", (_, pan) => {
+    const fake = fakeElement();
+    const scaler = createScrollScaler(fake.element);
+    const start = scaler.toReal(20_000_000, extent);
+    scaler.read(start, extent);
+    pan(fake);
+    scaler.read(start, extent);
+    scaler.settleTarget(start, extent);
+    expect(scaler.read(start + 10, extent)).toBe(baseVirtual(start + 10, extent));
   });
 
   it.each([
