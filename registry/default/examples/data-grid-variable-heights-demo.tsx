@@ -100,7 +100,7 @@ export default function DataGridVariableHeightsDemo(): ReactNode {
         columns={columns}
         getRowId={getRowId}
         // An inline function is fine: the grid re-reads the heights when a sampled row returns a new height.
-        getRowHeight={(row, _index, { rowHeight }) => (allLines ? 16 + 20 * Math.max(1, lineCount(row.note)) : rowHeight)}
+        getRowHeight={(row, _index, { rowHeight }) => (allLines ? rowHeight + 20 * (Math.max(1, lineCount(row.note)) - 1) : rowHeight)}
       >
         <HeightControls allLines={allLines} onAllLinesChange={setAllLines} />
         <div data-lines={allLines ? "all" : "first"} className="group/lines h-[380px] overflow-hidden rounded-md border border-border">
