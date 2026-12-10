@@ -79,6 +79,43 @@ describe("comments: accessibility and focus", () => {
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join(" | ")}`)).toEqual([]);
   });
 
+  it("a read-only thread taller than the popover scrolls from the keyboard and passes axe", async () => {
+    const text = "A long note that wraps over several lines of the popover. ".repeat(4);
+    const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob, text }));
+    await render(
+      <main>
+        <Harness options={{ readOnly: true, defaultComments }} />
+      </main>,
+    );
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell", { name: "Item 1" }).click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    // A popup mid open animation fails color-contrast; the scroll-driven fade never finishes.
+    await Promise.allSettled(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
+    const result = await axe.run({ include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] }, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    const thread = page.getByRole("region", { name: "Comments" }).element();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(thread);
+    expect(getComputedStyle(popup()!).outlineStyle).toBe("solid");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
+  });
+
+  it("opens the popover without its zoom animation under reduced motion", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    try {
+      await render(<Harness options={{ defaultComments: [comment()] }} />);
+      await expect.poll(() => markers().length).toBe(1);
+      markers()[0]?.click();
+      await expect.poll(() => popup()).not.toBeNull();
+      expect(getComputedStyle(popup()!).animationName).toBe("none");
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  });
+
   it("the popover is a non-modal dialog labelled with the column title and the cell text", async () => {
     await render(<Harness />);
     await page.getByRole("gridcell").first().click();

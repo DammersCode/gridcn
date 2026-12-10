@@ -193,14 +193,11 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
               if ((event.shiftKey && (active === first || active === popup)) || (!event.shiftKey && active === last)) closeWithFocusGrid("tab");
             }}
             className={cn(
-              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden has-[[data-comments-thread]:focus-visible]:outline-solid has-[[data-comments-thread]:focus-visible]:outline-2 has-[[data-comments-thread]:focus-visible]:-outline-offset-2 has-[[data-comments-thread]:focus-visible]:outline-primary forced-colors:has-[[data-comments-thread]:focus-visible]:outline-[Highlight] motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               options.className,
             )}
           >
-            {/* The mask sits on an inner scroller: on the popup it would hide the ring and shadow. */}
-            <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto p-2.5 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
-              <PopoverBody engine={engine} getOptions={getOptions} rowId={rowId} columnId={columnId} labels={labels} composerEl={composerEl} escapeFn={escapeFn} />
-            </div>
+            <PopoverBody engine={engine} getOptions={getOptions} rowId={rowId} columnId={columnId} labels={labels} composerEl={composerEl} escapeFn={escapeFn} />
           </PopoverPrimitive.Popup>
         </PopoverPrimitive.Positioner>
       </PopoverPrimitive.Portal>
@@ -319,9 +316,14 @@ function PopoverBody({ engine, getOptions, rowId, columnId, labels, composerEl, 
   const anySaving = entries.some((e) => e.saving);
 
   return (
+    // The mask sits on this inner scroller: on the popup it would hide the ring and shadow. Without buttons, it takes Tab so the keys scroll it.
     <div
       ref={rootEl}
-      className="flex flex-col gap-2"
+      data-comments-thread=""
+      tabIndex={writable ? undefined : 0}
+      role={writable ? undefined : "region"}
+      aria-label={writable ? undefined : labels.commentList}
+      className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2.5 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6"
       aria-busy={anySaving || undefined}
       onFocusCapture={() => setHolder(focusedInside, true)}
     >
