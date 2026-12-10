@@ -160,7 +160,7 @@ describe("starting an edit scrolls the cell into view", () => {
       await userEvent.keyboard(keys);
       if (keys === "{F2}") await expect.poll(() => editorOf(1, col)).toBe(true);
       else await expect.poll(() => cellEl(2, col).hasAttribute("data-active")).toBe(true);
-      await settle();
+      await stableJson(() => grid().scrollLeft);
       expect(grid().scrollLeft).toBe(80);
     });
   }
