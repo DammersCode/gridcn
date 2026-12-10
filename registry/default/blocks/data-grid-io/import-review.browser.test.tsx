@@ -130,6 +130,20 @@ describe("import review reasons", () => {
     ]);
     for (const line of lines) expectReadable(line);
   });
+
+  it("builds the hover titles of an invalid cell and badge from the io labels", async () => {
+    const reasonColumns: ColumnDef<Row>[] = [{ id: "code", header: "Code", accessorKey: "code", type: "text", validate: (value) => (value === "bad" ? "Codes start with A" : value === "worse" ? "Codes are short" : null) }];
+    const labels = { invalidCellTitle: (text: string, reason: string) => `${reason}: ${text}`, invalidReasonsTitle: (reasons: readonly string[]) => reasons.join(" | ") };
+    await render(
+      <DataGridProvider defaultData={[]} columns={reasonColumns} getRowId={(row) => row.id}>
+        <DataGridImportButton<Row> createRow={() => ({ id: crypto.randomUUID() })} onImport={() => {}} labels={labels} />
+      </DataGridProvider>,
+    );
+    await upload(new File(["Code\nbad\nworse"], "codes.csv", { type: "text/csv" }));
+    await expect.poll(() => document.querySelectorAll('td[data-invalid="true"]').length).toBe(2);
+    expect(document.querySelector<HTMLElement>('td[data-invalid="true"]')!.title).toBe("Codes start with A: bad");
+    expect(headCell("Code").querySelector<HTMLElement>('[title^="Codes"]')?.title).toBe("Codes start with A | Codes are short");
+  });
 });
 
 describe("import review timing", () => {

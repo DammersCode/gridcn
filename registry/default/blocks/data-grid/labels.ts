@@ -473,6 +473,10 @@ export type DataGridIOLabels = {
   notAnOption: (column: string) => string;
   /** Status line under the mapping preview, one per grid column with values that import empty; `reasons` are up to three distinct failure reasons. */
   invalidValuesSummary: (column: string, count: number, reasons: readonly string[]) => string;
+  /** Hover title of a mapping column's invalid badge: its distinct failure reasons as one line. */
+  invalidReasonsTitle: (reasons: readonly string[]) => string;
+  /** Hover title of a preview cell whose value imports empty: the cell text and its reason. */
+  invalidCellTitle: (text: string, reason: string) => string;
   /** First sentence of the import dialog's result once the rows are written and some cells were cleared. */
   importedRows: (count: number) => string;
   /** Sentence per grid column after `importedRows`: how many of its values the import cleared. */

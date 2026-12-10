@@ -221,6 +221,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
   const value = state === "undecided" ? null : state === "new" ? NEW_COLUMN_VALUE : (entry?.gridColumnId ?? SKIP_VALUE);
   const stateBadge = state === "mapped" ? null : STATE_BADGES[state];
   const invalidCount = entry?.gridColumnId ? (review?.counts.get(entry.gridColumnId) ?? 0) : 0;
+  const invalidReasons = entry?.gridColumnId ? review?.reasons.get(entry.gridColumnId) : undefined;
   const selectedLabel = mappingItems.find((item) => item.value === value)?.label;
   const triggerId = `${mappingId}-select-${importColumnIndex}`;
   const badgeId = `${mappingId}-state-${importColumnIndex}`;
@@ -288,7 +289,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
             </Badge>
           )}
           {invalidCount > 0 && (
-            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full" title={entry?.gridColumnId ? review?.reasons.get(entry.gridColumnId)?.join("; ") : undefined}>
+            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full" title={invalidReasons && labels.io.invalidReasonsTitle(invalidReasons)}>
               <TriangleAlert aria-hidden="true" />
               <span className="truncate">{labels.io.invalidValuesBadge(invalidCount)}</span>
             </Badge>
@@ -344,7 +345,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
                       key={columnIndex}
                       data-invalid={reason === undefined ? undefined : "true"}
                       className={cn("truncate p-1.5 text-muted-foreground", mappingStateOf(preview.mapping[columnIndex]) === "skipped" && "line-through", reason !== undefined && "text-destructive underline decoration-wavy")}
-                      title={reason ? `${text} — ${reason}` : text}
+                      title={reason ? labels.io.invalidCellTitle(text, reason) : text}
                     >
                       {text}
                       {reason && <span className="sr-only">{` — ${reason}`}</span>}
