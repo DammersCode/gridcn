@@ -83,6 +83,13 @@ describe("150 percent text (guard)", () => {
     expect(Math.round(cells[1]!.querySelector("[role=combobox]")!.getBoundingClientRect().width)).toBe(widths[0]);
     expect(cells.map((cell) => cell.scrollWidth <= cell.clientWidth)).toEqual([true, true, true]);
     expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
+    const textStart = (cell: Element) => {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      range.selectNodeContents(walker.nextNode()!);
+      return Math.round(range.getBoundingClientRect().left - cell.getBoundingClientRect().left);
+    };
+    expect(new Set(cells.map(textStart)).size).toBe(1);
     await page.viewport(414, 896);
   });
 
@@ -111,7 +118,6 @@ describe("150 percent text (guard)", () => {
     );
     await expect.poll(() => document.querySelector("[role=dialog]")?.textContent).toContain(grow("Semicolon (;)"));
     expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
-    await page.viewport(414, 896);
   });
 });
 
