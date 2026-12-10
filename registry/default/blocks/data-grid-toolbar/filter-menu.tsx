@@ -618,7 +618,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   );
 }
 
-const SEGMENT_TRIGGER = "h-8 min-w-0 flex-[0_0_30%] bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
+const SEGMENT_TRIGGER = "h-8 min-w-0 bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
 // Value inputs sit in a wrapper: they inherit its square corners and drop the left border so the divider is the neighbour's border.
 const VALUE_SEGMENT =
   "flex min-w-0 flex-1 [&>*]:min-w-0 [&>*]:flex-1 [&_:is(input,button)]:rounded-[inherit] [&_:is(input,button)]:border-s-0 max-sm:basis-[calc(100%-2rem)] max-sm:rounded-es-md! max-sm:[&_:is(input,button)]:border-s max-sm:[&_:is(input,button)]:border-t-0";
@@ -665,7 +665,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { columnId: value, operator: nextOperator, value: emptyValueFor(nextOperator, customFor(nextColumn)) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel}>
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "flex-[0_0_30%] max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
           <SelectValue className="truncate" />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel}>
@@ -686,7 +686,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { operator: nextOperator, value: emptyValueFor(nextOperator, custom) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel}>
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "flex-[0_1_auto] max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
           <SelectValue className="truncate" />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel}>

@@ -29,6 +29,15 @@ describe("DataGridPaginationBar labels", () => {
     expect(screen.getByLabelText("Letzte Seite")).toBeTruthy();
   });
 
+  it("writes the page buttons in the digits of the grid locale", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultPageSize={10} locale="ar-EG">
+        <DataGridPaginationBar />
+      </DataGridProvider>,
+    );
+    expect(screen.getByRole("button", { current: "page" }).textContent).toBe("١");
+  });
+
   it("lets the bar's own labels prop win over the grid labels", () => {
     render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultPageSize={10} labels={labels}>

@@ -41,10 +41,37 @@ export function formatIssues(issues: readonly StandardSchemaV1Issue[]): string {
 }
 
 function formatIssue(issue: StandardSchemaV1Issue): string {
-  const path = issue.path
-    ?.map((segment) => (typeof segment === "object" && segment !== null ? segment.key : segment))
-    .join(".");
-  return path ? `${path}: ${issue.message}` : issue.message;
+  const { path, message } = issueParts(issue);
+  return path ? `${path}: ${message}` : message;
+}
+
+/** One issue as text parts: `path` joins the keys with "." and is empty without a path. */
+export function issueParts(issue: StandardSchemaV1Issue): { path: string; message: string } {
+  const path = issue.path?.map((segment) => (typeof segment === "object" && segment !== null ? segment.key : segment)).join(".") ?? "";
+  return { path, message: issue.message };
+}
+
+type IssueJoin = (issues: readonly { path: string; message: string }[]) => string;
+const joinedSchemas = new WeakMap<StandardSchemaV1, { join: IssueJoin; bound: StandardSchemaV1 }>();
+
+/** `validate`, with the issues of a Standard Schema joined into one message by `join`; any other validate as it is. */
+export function withIssueJoin(validate: CellValidate, join: IssueJoin): CellValidate {
+  if (!isStandardSchema(validate)) return validate;
+  const cached = joinedSchemas.get(validate);
+  if (cached?.join === join) return cached.bound;
+  const standard = validate["~standard"];
+  const joined = (result: StandardSchemaV1Result<unknown>): StandardSchemaV1Result<unknown> => (result.issues ? { issues: [{ message: join(result.issues.map(issueParts)) }] } : result);
+  const bound: StandardSchemaV1 = {
+    "~standard": {
+      ...standard,
+      validate: (value: unknown) => {
+        const result = standard.validate(value);
+        return isThenable<StandardSchemaV1Result<unknown>>(result) ? Promise.resolve(result).then(joined) : joined(result);
+      },
+    },
+  };
+  joinedSchemas.set(validate, { join, bound });
+  return bound;
 }
 
 /** Turns one resolved (never a Promise) Standard Schema result into a {@link ValidateResult}. */

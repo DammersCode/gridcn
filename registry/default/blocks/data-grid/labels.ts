@@ -90,6 +90,8 @@ export type DataGridToolbarLabels = {
   headerFilterBlanks: string;
   /** Hint on a hidden column in the columns menu while a filter or sort still applies to it. */
   columnsMenuActiveHint: string;
+  /** Heading of a nested column group in the columns menu: the group names from the outermost in. */
+  columnGroupPath: (names: readonly string[]) => string;
   /** Status line when the value list stopped collecting at its limit. */
   headerFilterCapped: string;
   headerFilterLoadedRowsOnly: string;
@@ -323,6 +325,8 @@ export type DataGridGridLabels = {
   editorTextRejected: string;
   /** Validation message of a `longText` cell over its `maxLength`; receives the maximum. */
   longTextTooLong: (max: number) => string;
+  /** Error of a cell whose Standard Schema `validate` reports issues: one entry per issue, `path` empty without one. */
+  validationIssues: (issues: readonly { path: string; message: string }[]) => string;
   /** Error of an edit, and the `onValidationError` message of a pasted, filled, deleted, or cut cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
   rowIdTaken: string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
@@ -504,6 +508,8 @@ export type DataGridPaginationLabels = {
   lastPage: string;
   /** aria-label for a numbered page button; `page` is 1-based. */
   pageAriaLabel: (page: number) => string;
+  /** Text of a numbered page button; `page` is 1-based. */
+  pageNumber: (page: number) => string;
   pageSizeAriaLabel: string;
   /** Option text in the page-size select, e.g. "25 / page". */
   pageSizeOption: (size: number) => string;

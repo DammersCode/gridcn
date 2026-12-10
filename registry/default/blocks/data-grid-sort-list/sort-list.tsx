@@ -298,6 +298,8 @@ type SortRowProps = {
 function SortRow(props: SortRowProps): ReactNode {
   const { sort, index, total, availableColumns, labels, sortable, onUpdate, onRemove, onArrowReorder, gripRef } = props;
   const { ref, handleRef, isDragSource } = sortable;
+  const sorted = availableColumns.find((c) => c.id === sort.columnId);
+  const columnText = sorted ? columnLabelText(sorted) : sort.columnId;
 
   const onGripKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -336,11 +338,11 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { columnId: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-[0_0_55%] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.columnAriaLabel}>
+        <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.columnAriaLabel} title={columnText}>
           {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which
               the popup content isn't until first opened — this control's own trigger text must be
               correct on first render (no open required), same rationale as the filter menu's group select. */}
-          <SelectValue className="truncate">{(value: string) => { const c = availableColumns.find((col) => col.id === value); return c ? columnLabelText(c) : value; }}</SelectValue>
+          <SelectValue className="truncate">{() => columnText}</SelectValue>
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.sort.columnAriaLabel}>
           {availableColumns.map((c) => (
@@ -357,7 +359,7 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { direction: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
+        <SelectTrigger className="h-8 min-w-0 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
           {/* explicit label lookup, same rationale as the column select above. */}
           <SelectValue className="truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
         </SelectTrigger>

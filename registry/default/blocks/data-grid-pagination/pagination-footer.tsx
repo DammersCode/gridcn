@@ -200,7 +200,7 @@ export function DataGridPaginationPages(props: DataGridPaginationPagesProps): Re
           aria-current={p === page ? "page" : undefined}
           onClick={() => onPageChange(p)}
         >
-          {p}
+          {labels.pageNumber(p)}
         </Button>
       ))}
     </>
