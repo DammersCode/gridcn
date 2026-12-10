@@ -101,8 +101,7 @@ describe("layout param codec", () => {
   });
 });
 
-describe("layout param performance", () => {
-  // Three maximum-size parses per run; the budget scales with a plain split-and-scan of the same strings.
+describe("parseLayoutPart with an unknown part", () => {
   it("treats an unknown part as empty instead of throwing", () => {
     expect(parseLayoutPart("bogus" as UrlLayoutPart, "a,b")).toEqual({});
   });
