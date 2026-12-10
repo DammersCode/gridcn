@@ -4,10 +4,12 @@
   "pages": [
     "exported-types",
     "plugin-event-types",
+    "addon-types",
     "layout-display-types",
     "typescript-generics",
     "store-hooks",
     "sdk-helpers",
+    "query-layer-types",
     "sdk-server-query-helpers",
     "sdk-rows-groups-pivots",
     "sdk-filters-validation-history",
