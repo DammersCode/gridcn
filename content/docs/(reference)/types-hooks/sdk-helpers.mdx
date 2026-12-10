@@ -58,6 +58,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | `useDataGridFocusSearchRegistration` | `(focus) => void` | Registers `focus` as what the `focusSearch` action runs while the caller is mounted. A custom search box calls it. |
 | `useDataGridHasSearch` | `() => boolean` | True while a search box is registered, so the `focusSearch` action does something. |
 | `mergeLabelLayers` | `(...layers) => labels` | Merges label sets left to right and skips `undefined` values. It gives a flat set, not a deep merge. |
+| `deepMergeLabels` | `(base, override) => labels` | Merges an override into a label set. Plain objects merge at every depth. A function, an array, or a text replaces the base value. An `undefined` value keeps the base. |
 | `useStableByKey` | `(key, value) => value` | Returns the value of the last render with an equal key, so a new array or object with equal content keeps its first identity. |
 | `objectIdOf` | `(value) => number` | Returns a number that names an object for its lifetime. Join these numbers to build a key from identity. |
 | `usePluginOptions` | `(options) => PluginOptionsStore` | Holds the options of the last render of a hook that returns a stable plugin. The plugin reads a callback with `getState()` when it runs. A component of the plugin reads a rendered option with `useStore(store, selector)`. |
@@ -68,6 +69,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `warnDevOnce` | `(message, prefix?) => void` | Prints a development warning once for each distinct text, for the first 100 texts. A new text after that stays silent. It does nothing in production. |
+| `isDev` | `() => boolean` | True outside a production build. It reads `process.env.NODE_ENV`, and a build without `process` counts as development. |
 | `createWarnOnce` | `() => (key, message) => void` | Returns a development warning that prints once for each key. Each call makes its own memory. |
 
 ## Typed helpers [#typed-helpers]
