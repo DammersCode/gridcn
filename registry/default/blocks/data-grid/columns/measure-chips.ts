@@ -1,8 +1,9 @@
 import type { CellType } from "../types";
-import type { DataGridLabels } from "../labels";
 import { CHOICE_CHIP_CLASS, CHOICE_CHIP_OVERFLOW_CLASS, CHOICE_CHIP_ROW_CLASS } from "../cell-types/choice-chip";
 import { toSafeText } from "../cell-types/safe-text";
 import { canvasFont, measureTextWidths } from "./measure-column-text";
+
+type ChipGrid = Parameters<NonNullable<CellType["chips"]>>[2];
 
 /** Hard cap on the chips measured for one value (a hostile `chips` result must not stall a pass). */
 const MAX_MEASURED_CHIPS = 100;
@@ -49,7 +50,7 @@ export function readChipMetrics(root: HTMLElement): ChipMetrics {
  * A measure of one column's chip rows: the width (px) of the chips and the `+N` of a value, or `null` for a value that shows as text
  * (or whose `chips` throws or returns another shape). Each text is measured once.
  */
-export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options: unknown, metrics: ChipMetrics, grid?: { locale: string; labels: DataGridLabels }): (value: unknown) => number | null {
+export function createChipRowMeasure(cellType: Pick<CellType, "chips">, options: unknown, metrics: ChipMetrics, grid?: ChipGrid): (value: unknown) => number | null {
   const measured = new Map<string, number>();
   const widthOf = (text: string, font: string) => {
     const key = `${font}\n${text}`;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { unique } from "@/registry/default/blocks/data-grid/data-grid";
+import { DEFAULT_LABELS, unique } from "@/registry/default/blocks/data-grid/data-grid";
 import * as sdk from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   buildImportedRows as buildImportedRowsRaw,
@@ -475,6 +475,15 @@ describe("buildImportedRows with an async schema", () => {
     const { rows, rejected } = await buildImportedRowsRaw<Row>({ ...options([["Alice", "30"]]), columns });
     expect(rows).toEqual([{ id: "row-0", name: "Alice", age: null }]);
     expect(rejected).toEqual([{ rowIndex: 0, importColumnIndex: 1, gridColumnId: "age", message: "schema failed" }]);
+  });
+
+  it("joins the issues of a column schema with labels.grid.validationIssues", async () => {
+    const schema = { "~standard": { version: 1, vendor: "mock", validate: () => ({ issues: [{ message: "zu klein" }, { message: "keine Zahl" }] }) } };
+    const columns = asyncColumns().map((column) => (column.id === "age" ? { ...column, validate: schema as never } : column));
+    const labels = DEFAULT_LABELS;
+    const german = { ...labels, grid: { ...labels.grid, validationIssues: (issues: readonly { message: string }[]) => issues.map((issue) => issue.message).join(" / ") } };
+    const { rejected } = await buildImportedRowsRaw<Row>({ ...options([["Alice", "30"]]), columns, labels: german });
+    expect(rejected.map((cell) => cell.message)).toEqual(["zu klein / keine Zahl"]);
   });
 });
 

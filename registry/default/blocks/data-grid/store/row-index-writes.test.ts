@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
-import { diffRowIndex } from "./row-index";
+import { diffRowIndex } from "../test/row-index-diff.test-helper";
 import { dataIndexAt } from "./view-rows";
 import type { DataChange } from "../types";
 import type { InternalSyncProps } from "./types";

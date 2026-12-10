@@ -148,6 +148,9 @@ export {
   type DataGridActions,
   type DataGridStore,
   type DataGridProviderProps,
+  type ExternalStoreProps,
+  type OwnedStoreProps,
+  type GateAbortReason,
   type AnyColumnDef,
   createDataGridSelector,
 } from "./store";
@@ -293,7 +296,7 @@ export type {
 } from "./types";
 export { createFilterMatcher, createFilterTreeMatcher, type FilterMatcherOptions, type FilterTreeMatcherOptions, type SearchMatch } from "./sort-filter";
 export { isFilterGroup } from "./data-grid-shared";
-export type { ExpandedState, PivotSpec } from "./group-types";
+export type { AggregateReducer, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, PivotSpec } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */
 export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>) &

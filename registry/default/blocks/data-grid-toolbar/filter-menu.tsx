@@ -102,6 +102,8 @@ type FilterMenuContext = {
   filterableColumns: readonly AnyColumnDef[];
   operatorsFor: (column: AnyColumnDef | undefined) => readonly FilterOperator[];
   customFor: (column: AnyColumnDef | undefined) => CustomOperators;
+  /** Every operator label of every column: each operator trigger reserves the widest, so the rows line up. */
+  operatorLabels: readonly string[];
   labels: DataGridLabels;
   onUpdate: (filterId: string, next: Partial<FilterSpec>) => void;
   /** The join of the top-level list. */
@@ -277,6 +279,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
     filterableColumns,
     operatorsFor,
     customFor,
+    operatorLabels: [...new Set(gridColumns.flatMap((column) => operatorsFor(column).map((op) => operatorLabel(op, labels.filterOperators, customFor(column)))))],
     labels,
     onUpdate: (filterId, next) => actions.setFilterState(updateNode(latest(), filterId, (node) => (isFilterGroup(node) ? node : { ...node, ...next }))),
     rootJoin,
@@ -585,7 +588,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       ref={ref}
       data-grid-filter-group=""
       role="listitem"
-      className={cn("relative flex items-start gap-1.5 transition-transform", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
+      className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
     >
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
@@ -618,7 +621,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   );
 }
 
-const SEGMENT_TRIGGER = "h-8 min-w-0 flex-[0_0_30%] bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
+const SEGMENT_TRIGGER = "h-8 min-w-0 bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
 // Value inputs sit in a wrapper: they inherit its square corners and drop the left border so the divider is the neighbour's border.
 const VALUE_SEGMENT =
   "flex min-w-0 flex-1 [&>*]:min-w-0 [&>*]:flex-1 [&_:is(input,button)]:rounded-[inherit] [&_:is(input,button)]:border-s-0 max-sm:basis-[calc(100%-2rem)] max-sm:rounded-es-md! max-sm:[&_:is(input,button)]:border-s max-sm:[&_:is(input,button)]:border-t-0";
@@ -646,7 +649,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
       data-grid-filter-row=""
       role="listitem"
       className={cn(
-        "relative flex items-start gap-1.5 transition-transform",
+        "relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none",
         parentId !== undefined && "max-sm:flex-wrap",
         isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
@@ -665,7 +668,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { columnId: value, operator: nextOperator, value: emptyValueFor(nextOperator, customFor(nextColumn)) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel}>
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "flex-[0_0_30%] max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
           <SelectValue className="truncate" />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel}>
@@ -686,8 +689,14 @@ function FilterRow(props: FilterRowProps): ReactNode {
           ctx.onUpdate(filterId, { operator: nextOperator, value: emptyValueFor(nextOperator, custom) });
         }}
       >
-        <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel}>
-          <SelectValue className="truncate" />
+        <SelectTrigger className={cn(SEGMENT_TRIGGER, "flex-[0_1_auto] max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
+          {/* every row reserves the widest operator label, so the operator and value columns line up */}
+          <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
+            {ctx.operatorLabels.map((word, key) => (
+            <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
+          ))}
+            <SelectValue className="max-w-full truncate" />
+          </span>
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel}>
           {operators.map((op) => (

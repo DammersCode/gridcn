@@ -1,4 +1,4 @@
-import type { AccessorLike, AnyColumnDef, CellType, ColumnDefOf, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
+import type { AccessorLike, AnyColumnDef, CellType, ColumnDefOf, DataGridLabels, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import type { ValidateBatchItem, ValidateResult } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { isThenable, parseWithHook, reportCallbackErrorOnce, resolveColumnValidate, runValidateBatch, safeFromText, settleHookFailure, setCellValue, UNPARSEABLE_MESSAGE, validateContextsFor } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -68,6 +68,8 @@ export type BuildImportedRowsResult<TData> = {
 export type BuildImportedRowsOptions<TData> = {
   /** The `message` of a rejected or flagged cell whose text no `fromText` reads; the hook passes `labels.grid.editorTextRejected`. Absent: the English built-in text. */
   unreadableMessage?: string | undefined;
+  /** The grid labels that the column validators read, such as `labels.grid.validationIssues`; the hook passes the grid's. Absent: the English built-in text. */
+  labels?: DataGridLabels | undefined;
   /** Data rows only (header row, if any, already excluded by the caller). */
   dataRows: readonly string[][];
   mapping: readonly ImportColumnMapping[];
@@ -222,11 +224,11 @@ function startRows<TData>(count: number, createRow: BuildImportedRowsOptions<TDa
 const allBuilt = <TData>(created: (TData | Promise<TData>)[]): created is TData[] => !created.some((row) => isThenable(row));
 
 function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
-  const { dataRows, mapping, columns, cellTypes, createRow, signal, processCellFromText, existingRows = [] } = options;
+  const { dataRows, mapping, columns, cellTypes, createRow, signal, processCellFromText, existingRows = [], labels } = options;
   const columnsById = new Map(columns.map((column) => [column.id, column] as const));
   const seenColumns = new Set<string>();
   const warnedColumns = new Set<string>();
-  const activeMappings = mapping.filter((m): m is { importColumnIndex: number; gridColumnId: string } => {
+  const mapped = mapping.filter((m): m is { importColumnIndex: number; gridColumnId: string } => {
     if (m.gridColumnId === null) return false;
     if (!seenColumns.has(m.gridColumnId)) {
       seenColumns.add(m.gridColumnId);
@@ -237,6 +239,13 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
       console.warn(`[data-grid-io] buildImportedRows: grid column "${m.gridColumnId}" is mapped by more than one import column - the first mapping wins`);
     }
     return false;
+  });
+  // one validator per column, resolved once for the whole import
+  const activeMappings = mapped.map((m): ResolvedMapping => {
+    const column = columnsById.get(m.gridColumnId);
+    const cellType = column && cellTypes[column.type ?? "text"];
+    // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
+    return { ...m, validate: column && cellType ? resolveColumnValidate(column as AnyColumnDef, cellType, labels) : undefined };
   });
 
   if (dataRows.length > IMPORT_CHUNK_THRESHOLD_ROWS || processCellFromText) {
@@ -285,7 +294,7 @@ function storedDateText(cellType: { fromText: unknown }, date: Date): string | u
 }
 
 /** One resolved mapping entry: the source column index paired with its target column definition. */
-type ResolvedMapping = { importColumnIndex: number; gridColumnId: string };
+type ResolvedMapping = { importColumnIndex: number; gridColumnId: string; validate: ReturnType<typeof resolveColumnValidate> };
 
 /** Gives each function `validate` the imported cells of its column as the batch, over the rows the import joins. */
 function attachValidateContexts<TData>(items: ValidateBatchItem[], cells: readonly ImportCell<TData>[], existingRows: readonly unknown[]): void {
@@ -315,7 +324,7 @@ function buildCellsForRange<TData>(
     const sourceRow = at(dataRows, rowIndex);
     // createRow output is unchecked: an undefined row still parses, as the merged write spreads over it
     const row = rows[rowIndex] as TData;
-    for (const { importColumnIndex, gridColumnId } of activeMappings) {
+    for (const { importColumnIndex, gridColumnId, validate: columnValidate } of activeMappings) {
       const column = columnsById.get(gridColumnId);
       if (!column) continue;
       const cellType = cellTypes[column.type ?? "text"];
@@ -329,8 +338,6 @@ function buildCellsForRange<TData>(
         typeof origin === "number" && cellType.fromText === numberCellType.fromText && !readsAsPlainNumber(text)
           ? String(origin)
           : (origin instanceof Date && storedDateText(cellType, origin)) || text;
-      // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
-      const columnValidate = resolveColumnValidate(column as AnyColumnDef, cellType);
       const parsed = processCellFromText
         ? parseWithHook("processCellFromText", () => processCellFromText(text, { row, column, source: "import", signal, fromText: (raw) => (raw === text ? cellType.fromText(parseText, options) : cellType.fromText(raw, plainOptions)) }), columnValidate, { scope: processCellFromText, aborted: () => signal.aborted })
         : safeFromText(cellType, parseText, options, columnValidate);
@@ -341,7 +348,8 @@ function buildCellsForRange<TData>(
   return { items, cells };
 }
 
-function readsAsPlainNumber(text: string): boolean {
+/** Whether the built-in number type reads `text` without a format or locale. */
+export function readsAsPlainNumber(text: string): boolean {
   try {
     numberCellType.fromText(text, undefined);
     return true;
@@ -442,15 +450,9 @@ function rejectionMessage(result: ValidateResult): string | undefined {
 }
 
 /**
- * Folds each verdict into its row: the validator's output on success, the cell type's `clearValue()`
- * on rejection (the rejected cell is appended to `rejected`). `cells` is grouped by `rowIndex`
- * (built in mapping order per row), so a run of
- * consecutive plain-`accessorKey` cells for the same row is merged into one spread instead of one
- * spread per cell — this was the measured hot spot, one spread + 2 temp objects per cell at scale.
- * The run is flushed (a) before a `setValue` cell in the same row, so `setValue` still sees every
- * earlier cell's write, exactly as the un-merged left-to-right spreads did, and (b) at each row
- * boundary. A column with a custom `setValue` keeps writing through `setCellValue` per cell, since
- * only `setValue` knows how to fold its own value into the row.
+ * Folds each verdict into its row: the validator's output on success, the cell type's `clearValue()` on rejection
+ * (appended to `rejected`). Consecutive plain-`accessorKey` cells of one row merge into one spread; the run flushes
+ * before a `setValue` cell, so `setValue` sees every earlier write of the row, and at each row boundary.
  */
 function writeCells<TData>(
   rows: TData[],

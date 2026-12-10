@@ -51,7 +51,7 @@ function ColumnRow(props: { column: AnyColumnDef }): ReactNode {
 type MenuSection = { key: string; heading: string | null; columns: AnyColumnDef[] };
 
 /** Consecutive columns of the same innermost group form one section, headed by the group path. */
-function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel | null): MenuSection[] {
+function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel | null, joinPath: (names: readonly string[]) => string): MenuSection[] {
   const sections: MenuSection[] = [];
   for (const column of columns) {
     const path = groupPathOf(model, column.id);
@@ -64,12 +64,12 @@ function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel 
     const heading =
       path.length === 0
         ? null
-        : path
-            .map((id) => {
+        : joinPath(
+            path.map((id) => {
               const def = model?.groups.get(id)?.def;
               return def ? columnLabelText(def) : id;
-            })
-            .join(" / ");
+            }),
+          );
     sections.push({ key, heading, columns: [column] });
   }
   return sections;
@@ -84,8 +84,9 @@ export function DataGridColumnsMenu(props: DataGridColumnsMenuProps): ReactNode 
   const { className } = props;
   const columns = useDataGridAllColumns();
   const model = useDataGridColumnGroupModel();
-  const sections = useMemo(() => menuSections(columns, model), [columns, model]);
   const labels = useToolbarLabels();
+  const joinPath = labels.toolbar.columnGroupPath;
+  const sections = useMemo(() => menuSections(columns, model, joinPath), [columns, model, joinPath]);
 
   return (
     <DropdownMenu>

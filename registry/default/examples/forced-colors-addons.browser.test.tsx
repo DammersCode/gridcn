@@ -1,0 +1,56 @@
+import { cdp, page, userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridKeybindingsDialog } from "@/registry/default/blocks/data-grid-keybindings/keybindings-dialog";
+import { SetFilterList } from "@/registry/default/blocks/data-grid-toolbar/set-filter-list";
+import { Dropzone, DropzoneEmptyState } from "@/registry/default/blocks/dropzone/dropzone";
+import "@/app/global.css";
+
+const forcedColors = (value: "active" | "none") => cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value }] });
+const NO_ROWS: { id: string }[] = [];
+const outlineOf = (el: Element) => getComputedStyle(el).outlineStyle;
+
+afterEach(() => forcedColors("none"));
+
+describe("forced colors keep the add-on focus and active marks", () => {
+  it("outlines the focused keybindings list", async () => {
+    await forcedColors("active");
+    await render(
+      <DataGridProvider data={NO_ROWS} columns={defineColumns<{ id: string }>()([])} getRowId={(r) => r.id}>
+        <DataGridKeybindingsDialog defaultOpen />
+      </DataGridProvider>,
+    );
+    const list = await page.getByRole("region").findElement();
+    for (let i = 0; i < 3 && document.activeElement !== list; i++) await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(list);
+    expect(outlineOf(list.parentElement!)).toBe("solid");
+  });
+
+  it("outlines the focused dropzone", async () => {
+    await forcedColors("active");
+    await render(
+      <>
+        <button type="button">Before</button>
+        <Dropzone onDrop={() => {}}>
+          <DropzoneEmptyState />
+        </Dropzone>
+      </>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Before" }));
+    await userEvent.keyboard("{Tab}");
+    const zone = document.activeElement!;
+    expect(zone.getAttribute("role")).toBe("button");
+    expect(outlineOf(zone)).toBe("solid");
+  });
+
+  it("outlines the active value of the set filter list", async () => {
+    await forcedColors("active");
+    const options = ["Alpha", "Beta", "Gamma"].map((label) => ({ key: label, label }));
+    await render(<SetFilterList options={options} checked={new Set()} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
+    page.getByRole("listbox").element().focus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => document.querySelector("[role=option][data-active]")).toBeTruthy();
+    expect(outlineOf(document.querySelector("[role=option][data-active]")!)).toBe("solid");
+  });
+});

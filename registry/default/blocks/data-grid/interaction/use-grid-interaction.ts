@@ -96,12 +96,7 @@ export type GridInteractionHandlers = {
    * that hook's JSDoc for the full disambiguation rule.
    */
    cancelColumnSelectDrag: () => void;
-  /**
-   * Imperatively scrolls the container so `coord` (view-index) is visible, honoring the
-   * pinned-left/right bands. Public extension point for add-ons that move the active cell
-   * programmatically, e.g. `data-grid-toolbar`'s search next/prev — never `scrollIntoView`
-   * (see {@link scrollCellIntoView}'s own doc for why).
-   */
+  /** Scrolls `coord` into view past the pinned bands; registered as the store's `scrollToCellImpl`. */
   scrollCellIntoView: (coord: ViewCoord, options?: ScrollCellOptions) => void;
 };
 

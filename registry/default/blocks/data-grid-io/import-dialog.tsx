@@ -233,8 +233,8 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     },
     [allColumns, unreadableMessage, labels, columnLabel],
   );
-  // an import in flight writes rows and may add columns: the review waits, so unique() never meets the new rows
-  const { review, pending: reviewPending } = useImportReview<TData>(build, reviewOptions, reasonOf, importRows, isValidating);
+  // an import in flight writes rows and can add columns: the review waits, so unique() never meets the new rows
+  const { review, pending: reviewPending } = useImportReview<TData>(build, { options: reviewOptions, reasonOf, rows: importRows, paused: isValidating });
   const reviewLines = review ? [...review.counts].map(([id, count]) => labels.io.invalidValuesSummary(columnLabel(id), count, review.reasons.get(id) ?? [])) : [];
   const doneMessageOf = useCallback(
     (rowCount: number, rejected: readonly ImportRejectedCell[]) =>

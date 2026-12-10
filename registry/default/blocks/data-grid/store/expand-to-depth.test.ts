@@ -100,6 +100,28 @@ describe("expandToDepth in a tree", () => {
   });
 });
 
+describe("the expanded id cap", () => {
+  const manyIds = (count: number) => Array.from({ length: count }, (_, i) => `x${i}`);
+
+  it("keeps 10,000 ids of setExpanded and warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, actions } = make();
+    actions.setExpanded({ mode: "collapsed", ids: manyIds(10_001) });
+    actions.setExpanded({ mode: "collapsed", ids: [...manyIds(10_002)].reverse() });
+    expect(state().expanded.ids).toHaveLength(10_000);
+    expect(warn.mock.calls).toEqual([["[data-grid] expanded holds more than 10,000 group ids, so the grid keeps the first 10,000"]]);
+  });
+
+  it("warns once when toggleGroup cannot open a group at the cap", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, actions } = make({ defaultExpanded: { mode: "collapsed", ids: manyIds(10_000) } });
+    actions.toggleGroup("a");
+    actions.toggleGroup("b");
+    expect(state().expanded.ids).not.toContain("a");
+    expect(warn.mock.calls).toEqual([["[data-grid] expanded holds 10,000 group ids, so toggleGroup opened nothing. Close groups first, or use mode \"expanded\" and list the closed groups."]]);
+  });
+});
+
 describe("expandToDepth on groups", () => {
   it.each([
     [0, 2],

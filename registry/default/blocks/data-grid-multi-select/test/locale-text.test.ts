@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { multiSelectCellType } from "../multi-select-cell-type";
 import { resolveMultiSelectLabels } from "../multi-select-model";
 import { resolveCommentsLabels } from "@/registry/default/blocks/data-grid-comments/labels";
 import type { AnyCellType, AnyColumnDef } from "@/registry/default/blocks/data-grid/store";
 import { computeAutosizeWidths, type AutosizeState } from "@/registry/default/blocks/data-grid/columns/autosize-columns";
 import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
 const choices = ["a", "b", "c"];
 
@@ -24,8 +25,7 @@ describe("numbers and list separators read in the locale", () => {
   });
 
   it("autosize reserves the +N text of the grid labels in the grid locale", () => {
-    // jsdom has no canvas: every character measures 7 px
-    HTMLCanvasElement.prototype.getContext = (() => ({ font: "", measureText: (text: string) => ({ width: text.length * 7 }) })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    onTestFinished(stubCanvasMeasure());
     const column: AnyColumnDef = { id: "tags", header: "T", accessorKey: "tags", type: "multiSelect", options: { choices, maxChips: 1 } };
     const data = [{ tags: ["a", "b", "c"] }];
     const labels = buildDefaultLabels("en-US");

@@ -28,18 +28,20 @@ export function reviewOf(rejected: readonly ImportRejectedCell[], reasonOf: (cel
 
 export type ReviewBuild = <TData>(options: BuildImportOptions<TData>) => Promise<ImportBuildResult<TData> | null>;
 
+/** What {@link useImportReview} reviews: the build options, the reason text of a cell, the rows the review belongs to, and whether to wait. */
+export type ImportReviewOptions<TData> = {
+  options: Omit<BuildImportOptions<TData>, "createRow" | "signal"> | null;
+  reasonOf: (cell: ImportRejectedCell) => string;
+  rows: unknown;
+  paused?: boolean | undefined;
+};
+
 /**
  * Runs the import build on every mapping change, with empty base rows and without `processImportRows`, `checkImport`,
  * and `validateRow`, so the mapping step can show the cells the import would clear. A newer mapping aborts the older run;
  * the last review stays, marked `pending`, until it answers. `paused` starts no run and keeps the last review.
  */
-export function useImportReview<TData>(
-  build: ReviewBuild,
-  options: Omit<BuildImportOptions<TData>, "createRow" | "signal"> | null,
-  reasonOf: (cell: ImportRejectedCell) => string,
-  rows: unknown,
-  paused = false,
-): { review: ImportReview | null; pending: boolean } {
+export function useImportReview<TData>(build: ReviewBuild, { options, reasonOf, rows, paused = false }: ImportReviewOptions<TData>): { review: ImportReview | null; pending: boolean } {
   // keyed on the rows: a review of other rows (a new file, sheet, delimiter, or header row) never shows
   const [review, setReview] = useState<{ rows: unknown; options: unknown; value: ImportReview | null } | null>(null);
   // inline labels give a new reasonOf on each parent render; the build reads the latest instead of restarting
@@ -53,7 +55,7 @@ export function useImportReview<TData>(
     const answer = (value: ImportReview | null) => {
       if (!controller.signal.aborted) setReview({ rows, options, value });
     };
-    // empty base rows: the user's createRow may count its calls
+    // empty base rows, since the user's createRow can count its calls
     void build<TData>({ ...options, createRow: () => ({}) as TData, signal: controller.signal }).then(
       (result) => answer(result && reviewOf(result.rejected, reasonOfRef.current)),
       () => answer(null),

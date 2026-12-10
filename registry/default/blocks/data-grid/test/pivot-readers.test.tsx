@@ -13,6 +13,7 @@ import { pivotCellText } from "../store/pivot-view";
 import type { InternalSyncProps } from "../store/types";
 import type { ColumnDef } from "../types";
 import { viewIndex } from "../types";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
 type Row = { id: string; region: string; year: number; amount: number };
 
@@ -213,10 +214,7 @@ describe("writes", () => {
 });
 
 describe("autosize", () => {
-  beforeAll(() => {
-    HTMLCanvasElement.prototype.getContext = ((contextId: string) =>
-      contextId === "2d" ? { set font(_value: string) {}, measureText: (text: string) => ({ width: text.length * 7 }) } : null) as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  beforeAll(() => stubCanvasMeasure());
 
   it("measures the pivot cell text, not only the header", () => {
     const widthOf = (cell: number) => {

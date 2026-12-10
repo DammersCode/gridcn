@@ -5,11 +5,22 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolbar } from "./data-grid-toolbar";
 import { DataGridImportButton, DataGridImportDialog, DataGridExportButton } from "../data-grid-io/data-grid-io";
+import { DataGridSortList } from "../data-grid-sort-list/data-grid-sort-list";
 import { DataGridKeybindingsDialog } from "../data-grid-keybindings/keybindings-dialog";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
 const NO_ROWS: Row[] = [];
+const NO_AGES: { id: string; name: string; age: number }[] = [];
+const people = defineColumns<{ id: string; name: string; age: number }>()([
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "age", header: "Age", accessorKey: "age", type: "number" },
+] as const);
+/** The left and right edge of an element, rounded to whole px. */
+const edges = (el: Element) => {
+  const box = el.getBoundingClientRect();
+  return `${Math.round(box.left)}-${Math.round(box.right)}`;
+};
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 140 }] as const);
 
 // guard: every word 150 percent as long, so a fixed width or a clipped label shows up
@@ -119,6 +130,46 @@ describe("150 percent text (guard)", () => {
     await expect.poll(() => document.querySelector("[role=dialog]")?.textContent).toContain(grow("Semicolon (;)"));
     expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
   });
+
+  it("the sort list does not clip a direction, and its rows line up", async () => {
+    await page.viewport(1280, 800);
+    await render(
+      <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels} defaultSortState={[{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "desc" }]}>
+        <DataGridSortList />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: grow(buildDefaultLabels("en-US").sort.sortAriaLabel) }));
+    await expect.poll(() => document.querySelectorAll("[data-grid-sort-row]").length).toBe(2);
+    const rows = [...document.querySelectorAll("[data-grid-sort-row]")];
+    const direction = (row: Element) => row.querySelectorAll("[role=combobox]")[1]!;
+    expect(new Set(rows.map((row) => edges(direction(row)))).size).toBe(1);
+    expect(clipped(document.querySelector("[data-grid-sort-list]")!)).toEqual([]);
+    await page.viewport(414, 896);
+  });
+
+  for (const width of [1024, 1280]) {
+    it(`the filter menu does not clip a long operator, and its rows line up at ${width} px`, async () => {
+      await page.viewport(width, 800);
+      const filters = [
+        { columnId: "age", operator: "gte", value: "1" },
+        { columnId: "name", operator: "contains", value: "a" },
+        { columnId: "age", operator: "equals", value: "2" },
+      ];
+      await render(
+        <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={filters}>
+          <DataGridFilterMenu />
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: grow("Filters") }));
+      await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3);
+      const rows = [...document.querySelectorAll("[data-grid-filter-row]")];
+      const operator = (row: Element) => row.querySelectorAll("[data-grid-filter-segments] [role=combobox]")[1]!;
+      expect(new Set(rows.map((row) => edges(operator(row)))).size).toBe(1);
+      expect(new Set(rows.map((row) => edges(row.querySelector("[data-grid-filter-value]")!))).size).toBe(1);
+      expect(clipped(document.querySelector("[role=dialog]")!)).toEqual([]);
+      await page.viewport(414, 896);
+    });
+  }
 });
 
 const SEMICOLON_FILE = new File(["Name;Role\nAda;Admin"], "people.csv", { type: "text/csv" });

@@ -226,7 +226,7 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
 
       const text = filled[row]?.[col];
       if (text === undefined) continue;
-      const parsed = safeFromText(cellType, text, fillTextOptions(cellType, column.options), resolveColumnValidate(column, cellType));
+      const parsed = safeFromText(cellType, text, fillTextOptions(cellType, column.options), resolveColumnValidate(column, cellType, s.labels));
       if (plain && text !== plain.tiled[row]?.[col]) seriesRuns.add(runOf(row, col));
       if (plain && text !== "" && (isRejectedText(parsed) || (!isUnparseable(parsed) && cellType.isEmpty(parsed.value)))) rejectedRuns.add(runOf(row, col));
       entries.push({ row, col, viewRow, column, cellType, dataRow, rowId, parsed });
@@ -244,9 +244,9 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
         if (!sourceCell) return [];
         if (sourceCell.columnId === entry.column.id) {
           value = sourceCell.value;
-          validate = resolveColumnValidate(entry.column, entry.cellType);
+          validate = resolveColumnValidate(entry.column, entry.cellType, s.labels);
         } else if (rejected) {
-          ({ value, validate } = safeFromText(entry.cellType, at(at(plain.tiled, entry.row), entry.col), fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType)));
+          ({ value, validate } = safeFromText(entry.cellType, at(at(plain.tiled, entry.row), entry.col), fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType, s.labels)));
         }
       }
     }

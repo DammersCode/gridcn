@@ -12,6 +12,7 @@ import { pivotCellText } from "../store/pivot-view";
 import { useDataGridRawStore } from "../store/provider";
 import type { InternalSyncProps } from "../store/types";
 import { viewIndex } from "../types";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
 type Row = { id: string; region: string; country: string; year: number; amount: number };
 
@@ -201,10 +202,7 @@ describe("the store on nested pivot rows", () => {
 });
 
 describe("autosize of the groupBy column on nested pivot rows", () => {
-  beforeAll(() => {
-    HTMLCanvasElement.prototype.getContext = ((contextId: string) =>
-      contextId === "2d" ? { set font(_value: string) {}, measureText: (text: string) => ({ width: text.length * 7 }) } : null) as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  beforeAll(() => stubCanvasMeasure());
 
   const keyWidth = (rows: ServerGroupSlot[], metrics: Record<string, number> = {}) => {
     const { store, state } = make({ groupLayout: { rows, leafCount: 8, pivot: held } });

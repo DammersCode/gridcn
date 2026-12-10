@@ -73,7 +73,7 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
   }
 
   if (maxFiles !== undefined && accepted.length > maxFiles) {
-    for (const file of accepted.splice(maxFiles)) rejections.push({ file, reasons: ["maxFiles"] });
+    for (const file of accepted.splice(Math.max(0, maxFiles))) rejections.push({ file, reasons: ["maxFiles"] });
   }
 
   return { accepted, rejections };
@@ -227,7 +227,7 @@ export function Dropzone(props: DropzoneProps): ReactNode {
           compact
             ? "min-h-9 flex-row items-center gap-2 px-2 py-1.5 text-start"
             : "min-h-40 flex-col items-center justify-center gap-2 p-6 text-center",
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight]",
           isDragActive && "border-primary bg-primary/5 ring-2 ring-primary/20",
           disabled && "cursor-not-allowed opacity-50",
           className,

@@ -19,6 +19,18 @@ import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
 import { fromInteractiveContent } from "./interaction/event-ownership";
+import type { CellType } from "./types";
+
+type HeaderButtonContext = { hasHeaderMenu: boolean; hasHeaderFilter: boolean; cellTypes: Record<string, CellType> };
+
+function showsHeaderFilter(column: AnyColumnDef, { hasHeaderFilter, cellTypes }: HeaderButtonContext): boolean {
+  return hasHeaderFilter && offersSetFilter(column, cellTypes[column.type ?? "text"]);
+}
+
+/** Whether the header of `column` shows a menu trigger or a filter button; with zero rows, such a button is the tab stop of the grid. */
+export function hasHeaderButton(column: AnyColumnDef, ctx: HeaderButtonContext): boolean {
+  return (ctx.hasHeaderMenu && !isPivotColumn(column)) || showsHeaderFilter(column, ctx);
+}
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -119,7 +131,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
   const cellTypes = useDataGridCellTypes();
   const filtered = useDataGridIsColumnFiltered(column.id);
   const viewIsEmpty = useDataGridSelector((s) => s.viewIndex.length === 0);
-  const showHeaderFilter = Boolean(renderHeaderFilter) && offersSetFilter(column, cellTypes[column.type ?? "text"]);
+  const showHeaderFilter = showsHeaderFilter(column, { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes });
   const pinned = column.pin;
   const cellRef = useRef<HTMLDivElement | null>(null);
   const columnResizable = resizeProps.enabled && (column.resizable ?? true);

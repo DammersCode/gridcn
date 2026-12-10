@@ -2,18 +2,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { AnyColumnDef } from "../store";
 import type { CellType } from "../types";
 import { computeAutosizeWidths, type AutosizeState } from "./autosize-columns";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
-// jsdom has no real canvas 2d context; stub `measureText` with a char-count-based width
-// (7px/char) so the width arithmetic below still exercises the real engine logic.
-beforeAll(() => {
-  HTMLCanvasElement.prototype.getContext = ((contextId: string) => {
-    if (contextId !== "2d") return null;
-    return {
-      set font(_value: string) {},
-      measureText: (text: string) => ({ width: text.length * 7 }),
-    };
-  }) as typeof HTMLCanvasElement.prototype.getContext;
-});
+beforeAll(() => stubCanvasMeasure());
 
 const PX = 7; // stubbed canvas: 7px per char
 

@@ -442,7 +442,7 @@ async function fetchLazyRows(start: number, end: number, signal: AbortSignal, so
 
 /**
  * The lazy subtree: streaming, pinned totals, and import are all disabled here (the docs' "lazy +
- * X is not supported" constraints) — streaming patches rows by id into windows that may not be
+ * X is not supported" constraints) — streaming patches rows by id into windows that are not always
  * loaded, aggregate totals over a partially-loaded dataset would mislead, and import replaces
  * `data` wholesale, which the server hook owns.
  *

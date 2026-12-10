@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DataGridProvider, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridPaginationBar } from "./pagination-footer";
 import { DEFAULT_PAGE_SIZES } from "./pagination-math";
 
@@ -27,6 +28,16 @@ describe("DataGridPaginationBar labels", () => {
       </DataGridProvider>,
     );
     expect(screen.getByLabelText("Letzte Seite")).toBeTruthy();
+  });
+
+  it("writes the page buttons in the digits of the grid locale", () => {
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultPageSize={10} locale="ar-EG">
+        <DataGridPaginationBar />
+      </DataGridProvider>,
+    );
+    expect(screen.getByRole("button", { current: "page" }).textContent).toBe("١");
+    expect(buildDefaultLabels("en-US").pagination.pageNumber(1000)).toBe("1000");
   });
 
   it("lets the bar's own labels prop win over the grid labels", () => {

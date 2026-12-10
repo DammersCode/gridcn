@@ -77,6 +77,11 @@ describe("filterFiles", () => {
     expect(result.rejections).toEqual([{ file: files[2], reasons: ["maxFiles"] }]);
   });
 
+  it("reads a negative maxFiles as 0", () => {
+    const files = [makeFile("a.csv", "text/csv"), makeFile("b.csv", "text/csv")];
+    expect(filterFiles(files, { maxFiles: -1 }).accepted).toEqual([]);
+  });
+
   it("rejects a huge drop over maxFiles without a stack overflow", () => {
     const files = Array.from({ length: 500_000 }, () => ({ name: "a.csv", type: "text/csv", size: 1 }) as File);
     const result = filterFiles(files, { maxFiles: 1 });

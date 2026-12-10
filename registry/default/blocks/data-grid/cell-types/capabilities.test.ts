@@ -51,6 +51,18 @@ describe("resolveColumnValidate", () => {
     expect(await runValidatePending(resolved, " a ", {})).toEqual({ value: "a" });
   });
 
+  it("joins the issues of a column Standard Schema with labels.grid.validationIssues", async () => {
+    const issues = [{ message: "zu kurz", path: ["a"] }, { message: "keine Zahl" }];
+    const sync = { "~standard": { version: 1 as const, vendor: "test", validate: () => ({ issues }) } };
+    const later = { "~standard": { version: 1 as const, vendor: "test", validate: async () => ({ issues }) } };
+    const labels = defaultLabelsFor("de-DE");
+    const german = { ...labels, grid: { ...labels.grid, validationIssues: (list: readonly { path: string; message: string }[]) => list.map(({ path, message }) => (path ? `${path} – ${message}` : message)).join(" / ") } };
+    const run = (validate: object, gridLabels?: typeof german) => runValidatePending(resolveColumnValidate({ ...noopColumn, validate } as AnyColumnDef, undefined, gridLabels), "x", {});
+    expect(run(sync, german)).toEqual({ error: "a – zu kurz / keine Zahl" });
+    expect(await run(later, german)).toEqual({ issues: [{ message: "a – zu kurz / keine Zahl" }] });
+    expect(run(sync)).toEqual({ error: "a: zu kurz; keine Zahl" });
+  });
+
   it("falls back to the type's validate when the column declares none", () => {
     const typeValidate = vi.fn((value: unknown) => (value ? "type" : null));
     const cellType = { ...cellTypes.text, validate: typeValidate };

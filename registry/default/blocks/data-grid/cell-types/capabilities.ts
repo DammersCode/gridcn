@@ -5,7 +5,7 @@ import type { CellValidateContext } from "../validation/validate-context";
 import type { BuiltInFilterOperator, CellType, CellTypeValueInput, CustomFilterOperator, FilterOperator, FilterOperatorInput, FilterSpec, FilterValueInputProps } from "../types";
 import { isBuiltInOperator } from "../sort-filter/matches-filter";
 import { reportColumnOnce } from "../store/write-ack";
-import { composeValidate, lonelyContext, type CellValidate } from "../validation/validate-cell";
+import { composeValidate, lonelyContext, withIssueJoin, type CellValidate } from "../validation/validate-cell";
 
 type TypeValidateContext = CellValidateContext & { options: unknown; labels: DataGridLabels };
 import { withValidateMany } from "../validation/validate-batch";
@@ -138,7 +138,7 @@ export function resolveColumnValidate<TData = unknown, TValue = unknown, TOption
   cellType?: CellType<TData, TValue, TOptions>,
   labels?: DataGridLabels,
 ): CellValidate {
-  const base = resolveBaseValidate(column, cellType, labels);
+  const base = labels ? withIssueJoin(resolveBaseValidate(column, cellType, labels), labels.grid.validationIssues) : resolveBaseValidate(column, cellType);
   const many = column.validateMany;
   if (!many) return base;
   const cached = manyValidates.get(column);

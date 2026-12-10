@@ -148,6 +148,20 @@ describe("starting an edit scrolls the cell into view", () => {
     });
   }
 
+  for (const [name, col, keys] of [["F2 on the start-pinned column", 0, "{F2}"], ["F2 on the end-pinned column", 11, "{F2}"], ["ArrowDown in the start-pinned column", 0, "{ArrowDown}"]] as const) {
+    it(`${name} keeps the sideways scroll`, async () => {
+      await mount({ endPin: true });
+      await userEvent.click(cellEl(1, col));
+      grid().scrollTo({ left: 80 });
+      await expect.poll(() => grid().scrollLeft).toBe(80);
+      await userEvent.keyboard(keys);
+      if (keys === "{F2}") await expect.poll(() => editorOf(1, col)).toBe(true);
+      else await expect.poll(() => cellEl(2, col).hasAttribute("data-active")).toBe(true);
+      await settle();
+      expect(grid().scrollLeft).toBe(80);
+    });
+  }
+
   it("actions.startEditing from code", async () => {
     await mount();
     grid().scrollTo({ left: 900, top: 1500 });

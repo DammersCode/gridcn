@@ -8,18 +8,9 @@ import { DataGridHeader } from "../header";
 import { DataGridBody } from "../body";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
-// jsdom has no real canvas 2d context; stub `measureText` with a char-count-based width
-// (7px/char) so the committed widths below are deterministic.
-beforeAll(() => {
-  HTMLCanvasElement.prototype.getContext = ((contextId: string) => {
-    if (contextId !== "2d") return null;
-    return {
-      set font(_value: string) {},
-      measureText: (text: string) => ({ width: text.length * 7 }),
-    };
-  }) as typeof HTMLCanvasElement.prototype.getContext;
-});
+beforeAll(() => stubCanvasMeasure());
 
 type Row = { id: string; a: string; b: string };
 

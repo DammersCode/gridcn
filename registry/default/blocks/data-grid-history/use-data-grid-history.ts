@@ -7,7 +7,7 @@ import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, 
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type RecordSources<TData> =
+export type RecordSources<TData> =
   | readonly DataChange<TData>["source"][]
   | ((defaults: readonly DataChange<TData>["source"][]) => readonly DataChange<TData>["source"][]);
 
@@ -234,7 +234,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       }
       const taken = missing.length === 0 ? takenRowIdsOf(api.store, change) : [];
       if (taken.length > 0) {
-        // the other row may go, so the entry stays
+        // the other row can go, so the entry stays
         history.restore(change);
         forceUpdate((n) => n + 1);
         announceRef.current?.("historyIdTaken", taken.length);

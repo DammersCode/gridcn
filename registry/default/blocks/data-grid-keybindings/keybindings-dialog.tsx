@@ -151,7 +151,7 @@ export function DataGridKeybindingsDialog(props: DataGridKeybindingsDialogProps)
           <DialogDescription>{labels.keybindings.description}</DialogDescription>
         </DialogHeader>
         {/* The header stays put; the masked list scrolls inside a wrapper that draws its focus ring. */}
-        <div className="-mx-2 flex min-h-0 flex-col rounded-md has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+        <div className="-mx-2 flex min-h-0 flex-col rounded-md has-focus-visible:ring-2 has-focus-visible:ring-ring/50 forced-colors:has-focus-visible:outline-2 forced-colors:has-focus-visible:outline-[Highlight]">
           <div role="region" aria-label={labels.keybindings.title} tabIndex={0} className="flex min-h-0 flex-col gap-4 overflow-y-auto px-2 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y">
             {groups.map(({ category, rows }) => (
               <section key={category} data-keybindings-category={category}>

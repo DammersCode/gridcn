@@ -64,6 +64,7 @@ function toolbarLabels(fmt: Format): DataGridLabels["toolbar"] {
     headerFilterSelectedCount: (selected, total) => `${fmt(selected)} of ${fmt(total)} selected`,
     headerFilterBlanks: "(Blanks)",
     columnsMenuActiveHint: "Filtered or sorted",
+    columnGroupPath: (names) => names.join(" / "),
     headerFilterCapped: "Too many values. Showing the first values only.",
     headerFilterLoadedRowsOnly: "From loaded rows",
     headerFilterLoading: "Loading values…",
@@ -313,6 +314,7 @@ function gridLabels(fmt: Format): DataGridLabels["grid"] {
     cellRenderError: "Could not show this value.",
     editorTextRejected: "Could not read this value.",
     longTextTooLong: (max) => `Too long: max ${fmt(max)} characters`,
+    validationIssues: (issues) => issues.map(({ path, message }) => (path ? `${path}: ${message}` : message)).join("; "),
     rowIdTaken: "Another row already has this id.",
     loading: "Loading…",
     datePlaceholder: "yyyy-mm-dd",
@@ -421,13 +423,14 @@ function ioLabels(fmt: Format, locale: string): DataGridLabels["io"] {
   };
 }
 
-function paginationLabels(fmt: Format): DataGridLabels["pagination"] {
+function paginationLabels(fmt: Format, digits: Format): DataGridLabels["pagination"] {
   return {
     firstPage: "First page",
     previousPage: "Previous page",
     nextPage: "Next page",
     lastPage: "Last page",
     pageAriaLabel: (page) => `Go to page ${fmt(page)}`,
+    pageNumber: (page) => digits(page),
     pageSizeAriaLabel: "Rows per page",
     pageSizeOption: (size) => `${fmt(size)} / page`,
     range: (from, to, totalRowCount) => `${fmt(from)}–${fmt(to)} of ${fmt(totalRowCount)}`,
@@ -548,7 +551,7 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     markers: markersLabels(fmt),
     grid: gridLabels(fmt),
     io: ioLabels(fmt, locale),
-    pagination: paginationLabels(fmt),
+    pagination: paginationLabels(fmt, (value) => value.toLocaleString(locale, { useGrouping: false })),
     statusBar: statusBarLabels(fmt),
     views: viewsLabels(fmt),
     findReplace: findReplaceLabels(fmt),

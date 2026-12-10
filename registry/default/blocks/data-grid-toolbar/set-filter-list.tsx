@@ -174,7 +174,7 @@ const SetFilterRow = memo(function SetFilterRow({ id, optionKey, label, count, l
       aria-setsize={setSize}
       aria-posinset={index + 1}
       data-active={isActive || undefined}
-      className="absolute inset-x-0 flex cursor-default items-center gap-2 rounded-sm px-1.5 text-sm data-[active]:bg-accent data-[active]:text-accent-foreground"
+      className="absolute inset-x-0 flex cursor-default items-center gap-2 rounded-sm px-1.5 text-sm data-[active]:bg-accent data-[active]:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]"
       style={{ top: index * SET_FILTER_ROW_HEIGHT, height: SET_FILTER_ROW_HEIGHT }}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(index, optionKey)}
