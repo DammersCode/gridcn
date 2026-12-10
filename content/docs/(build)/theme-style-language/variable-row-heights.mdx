@@ -123,7 +123,9 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
   };
   return (
     <>
-      <button onClick={toggleActiveRow}>Toggle details</button>
+      <button data-grid-keep-selection="" onClick={toggleActiveRow}>
+        Toggle details
+      </button>
       <DataGrid
         ref={api}
         aria-label="Tasks"
