@@ -52,7 +52,7 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, stepMoveId, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, columnStepMove, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
 import { useContextMenuLabels } from "./context-menu-labels";
 import { useTreeRowMenuItems } from "./tree-menu-items";
@@ -384,18 +384,16 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   // The drag-free path to reorder and resize, for the keyboard (Shift+Alt+ArrowDown opens this menu) and single pointers.
   const position = visibleColumns.findIndex((c) => c.id === columnId);
   const neighbor = (step: -1 | 1) => {
-    const other = position === -1 ? undefined : visibleColumns[position + step];
-    if (!other) return undefined;
-    const moving = stepMoveId(groupModel, columnId, other.id);
-    return actions.canSetColumnOrder(moving, other.id, step === -1 ? "before" : "after").ok ? { moving, targetId: other.id } : undefined;
+    const move = columnStepMove(visibleColumns, groupModel, columnId, step);
+    return move && actions.canSetColumnOrder(move.moving, move.targetId, move.place).ok ? move : undefined;
   };
   const before = neighbor(-1);
   const after = neighbor(1);
   if (enableColumnReorder && column.reorderable !== false && position !== -1) {
     specs.push(
       { id: "sep-move", separator: true },
-      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(before.moving, before.targetId, "before") },
-      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(after.moving, after.targetId, "after") },
+      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(before.moving, before.targetId, before.place) },
+      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(after.moving, after.targetId, after.place) },
     );
   }
   if (resizable) {

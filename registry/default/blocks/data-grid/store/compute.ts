@@ -491,8 +491,8 @@ export function windowView(full: number[], window: ViewWindow, prev?: number[]):
 
 /**
  * Fraction of incremental view-index updates that re-derive the full {@link buildViewIndex} and
- * compare, in dev only. Same guard style as the rowId map's `diffRowIndex`: sampled, so a streaming
- * feed still runs at streaming speed while a systematic divergence surfaces within a few ticks.
+ * compare, in dev only. Sampled, so a streaming feed still runs at streaming speed while a
+ * systematic divergence surfaces within a few ticks.
  */
 export const INCREMENTAL_VIEW_ASSERT_RATE = 0.05;
 

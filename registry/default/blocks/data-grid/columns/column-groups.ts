@@ -239,12 +239,17 @@ export function dropUnit(orderedIds: readonly string[], model: ColumnGroupModel,
 }
 
 /**
- * The id a one-step move of `columnId` toward its neighbor `neighborId` moves: the column itself
- * inside its group, or at a group edge the outermost group that holds the column but not the neighbor.
+ * A one-step move of `columnId` toward its neighbor in `visibleColumns` (`step` -1 toward the start, 1 toward the end), as
+ * `setColumnOrder(moving, targetId, place)` takes it. `moving` is the column itself inside its group, or at a group edge the
+ * outermost group that holds the column but not the neighbor. `null` when the column has no neighbor on that side.
  */
-export function stepMoveId(model: ColumnGroupModel | null, columnId: string, neighborId: string): string {
+export function columnStepMove(visibleColumns: readonly { id: string }[], model: ColumnGroupModel | null, columnId: string, step: -1 | 1): { moving: string; targetId: string; place: "before" | "after" } | null {
+  const index = visibleColumns.findIndex((column) => column.id === columnId);
+  const neighbor = index === -1 ? undefined : visibleColumns[index + step];
+  if (!neighbor) return null;
   const path = groupPathOf(model, columnId);
-  return path[commonPrefix(path, groupPathOf(model, neighborId))] ?? columnId;
+  const moving = path[commonPrefix(path, groupPathOf(model, neighbor.id))] ?? columnId;
+  return { moving, targetId: neighbor.id, place: step === -1 ? "before" : "after" };
 }
 
 /** Whether `columnId` sits inside group `groupId`, at any depth. */

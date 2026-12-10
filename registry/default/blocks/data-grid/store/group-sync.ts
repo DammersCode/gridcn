@@ -40,7 +40,7 @@ export function isolatedExpandedRule(read: () => ExpandedRule | undefined, scope
     const rule = read();
     if (!rule) return false;
     try {
-      const open = rule(ctx) as unknown; // the consumer's rule may return anything; it is checked at runtime
+      const open = rule(ctx) as unknown; // the consumer's rule can return anything, so the runtime checks it
       if (process.env.NODE_ENV !== "production" && !warned && isPromise(open)) {
         warned = true;
         warn("isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");

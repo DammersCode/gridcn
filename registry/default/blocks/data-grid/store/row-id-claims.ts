@@ -6,7 +6,7 @@ import type { AnyColumnDef, DataGridStoreState } from "./types";
 
 /**
  * Whether a write gives the row at `dataRowIndex` the id `rowId` that another row holds, or that `claimed` gave another
- * row of the batch, as `replaceRowIds` refuses; a new id the row may take goes into `claimed`.
+ * row of the batch, as `replaceRowIds` refuses; a new id that the row can take goes into `claimed`.
  */
 export function takesHeldRowId(s: DataGridStoreState, rowId: string, priorId: string, dataRowIndex: number, claimed: Map<string, number>, freed?: ReadonlySet<string>): boolean {
   if (rowId === priorId) return false;

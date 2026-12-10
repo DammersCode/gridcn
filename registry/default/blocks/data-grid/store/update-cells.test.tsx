@@ -19,7 +19,8 @@ import { INCREMENTAL_PATCH_LIMIT } from "../sort-filter";
 import { cellTypes } from "../cell-types/cell-types";
 import { INCREMENTAL_VIEW_ASSERT_RATE } from "./compute";
 import * as compute from "./compute";
-import { createRowIndexCache, diffRowIndex, viewRowOfDataIndex } from "./row-index";
+import { createRowIndexCache, viewRowOfDataIndex } from "./row-index";
+import { diffRowIndex } from "../test/row-index-diff.test-helper";
 import * as sortFilter from "../sort-filter";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 

@@ -195,6 +195,8 @@ type MappingHeadCellProps = {
   header: string;
   importColumnIndex: number;
   mapping: readonly ImportColumnMapping[];
+  /** The import columns that map to each grid column; a grid column takes one source. */
+  sourcesOf: ReadonlyMap<string, ReadonlySet<number>>;
   mappingId: string;
   mappingItems: SelectItems<string>;
   setMapping: (importColumnIndex: number, gridColumnId: string | null) => void;
@@ -215,7 +217,19 @@ const STATE_BADGES = {
   undecided: { Icon: CircleDashed, variant: "outline", className: "border-dashed border-foreground/40" },
 } as const;
 
-function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappingItems, setMapping, setNewColumn, review, labels }: MappingHeadCellProps): ReactNode {
+/** The import columns that map to each grid column. */
+function sourcesByGridColumn(mapping: readonly ImportColumnMapping[]): Map<string, Set<number>> {
+  const sources = new Map<string, Set<number>>();
+  for (const { importColumnIndex, gridColumnId } of mapping) {
+    if (gridColumnId === null) continue;
+    const set = sources.get(gridColumnId) ?? new Set<number>();
+    set.add(importColumnIndex);
+    sources.set(gridColumnId, set);
+  }
+  return sources;
+}
+
+function MappingHeadCell({ header, importColumnIndex, mapping, sourcesOf, mappingId, mappingItems, setMapping, setNewColumn, review, labels }: MappingHeadCellProps): ReactNode {
   const entry = mapping[importColumnIndex];
   const state = mappingStateOf(entry);
   const value = state === "undecided" ? null : state === "new" ? NEW_COLUMN_VALUE : (entry?.gridColumnId ?? SKIP_VALUE);
@@ -228,11 +242,10 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
   const invalidId = `${mappingId}-invalid-${importColumnIndex}`;
   const labelledBy = [stateBadge && badgeId, invalidCount > 0 && invalidId].filter(Boolean).join(" ");
   // one source per grid column: a column mapped elsewhere is disabled
-  const takenElsewhere = new Set(
-    mapping
-      .filter((m) => m.importColumnIndex !== importColumnIndex && m.gridColumnId !== null)
-      .map((m) => m.gridColumnId),
-  );
+  const takenElsewhere = (gridColumnId: string) => {
+    const sources = sourcesOf.get(gridColumnId);
+    return sources !== undefined && (sources.size > 1 || !sources.has(importColumnIndex));
+  };
   return (
     <TableHead data-mapping-state={state} className="h-auto bg-muted/50 p-1.5 align-top whitespace-normal">
       <div data-mapping-label id={`${mappingId}-header-${importColumnIndex}`} className={cn("mb-1 truncate", state === "skipped" && "text-muted-foreground")} title={header}>
@@ -259,7 +272,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
           </SelectTrigger>
           <SelectContent role="dialog" aria-label={labels.io.mapColumnAriaLabel(header)}>
             {mappingItems.map((item) => (
-              <SelectItem key={item.value} value={item.value} disabled={takenElsewhere.has(item.value)}>
+              <SelectItem key={item.value} value={item.value} disabled={takenElsewhere(item.value)}>
                 {item.label}
               </SelectItem>
             ))}
@@ -300,7 +313,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, mappingId, mappin
   );
 }
 
-export type ImportMappingPreviewProps = Omit<MappingHeadCellProps, "header" | "importColumnIndex" | "mapping"> & {
+export type ImportMappingPreviewProps = Omit<MappingHeadCellProps, "header" | "importColumnIndex" | "mapping" | "sourcesOf"> & {
   preview: ImportFileState;
   previewRows: string[][];
   importRowCount: number;
@@ -313,6 +326,7 @@ export type ImportMappingPreviewProps = Omit<MappingHeadCellProps, "header" | "i
 };
 
 export function ImportMappingPreview({ preview, previewRows, importRowCount, mappingId, mappingItems, setMapping, setNewColumn, review, reviewLines, reviewPending, onSkipUndecided, labels }: ImportMappingPreviewProps): ReactNode {
+  const sourcesOf = sourcesByGridColumn(preview.mapping);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-h-7 items-center justify-between gap-2">
@@ -330,7 +344,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
           <TableHeader>
             <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
               {preview.importHeaders.map((header, importColumnIndex) => (
-                <MappingHeadCell key={importColumnIndex} header={header} importColumnIndex={importColumnIndex} mapping={preview.mapping} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} setNewColumn={setNewColumn} review={review} labels={labels} />
+                <MappingHeadCell key={importColumnIndex} header={header} importColumnIndex={importColumnIndex} mapping={preview.mapping} sourcesOf={sourcesOf} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} setNewColumn={setNewColumn} review={review} labels={labels} />
               ))}
             </TableRow>
           </TableHeader>

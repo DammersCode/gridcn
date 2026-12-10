@@ -245,7 +245,7 @@ export function getElementStore(element: HTMLElement): ElementStore {
     return anchorOffset ? { ...geometry, scrollTop: canvasScrollTop } : geometry;
   };
 
-  const syncOffsets = () => applyGeometry(readGeometry(element));
+  const applyCurrentGeometry = () => applyGeometry(readGeometry(element));
 
   /** Drains this tick's queued window-change updates into exactly one React commit. */
   const drainPendingFlushes = (sync: boolean) => {
@@ -305,7 +305,7 @@ export function getElementStore(element: HTMLElement): ElementStore {
     retryTop = null;
     writtenReal = scaler ? scaler.toReal(top, extentOf(readGeometry(element))) : top;
     if (element.scrollTop !== writtenReal) element.scrollTop = writtenReal;
-    snapshot = toSnapshot(syncOffsets(), snapshot.isScrolling, snapshot);
+    snapshot = toSnapshot(applyCurrentGeometry(), snapshot.isScrolling, snapshot);
     return snapshot;
   }
 
@@ -316,7 +316,7 @@ export function getElementStore(element: HTMLElement): ElementStore {
       const delta = top - readVirtualTop();
       if (scaler) scaler.shift(delta);
       else anchorOffset += delta;
-      snapshot = toSnapshot(syncOffsets(), true, snapshot);
+      snapshot = toSnapshot(applyCurrentGeometry(), true, snapshot);
       return snapshot;
     }
     // While scaled, the content height the root sets lags this commit until its layout effect runs.
@@ -365,23 +365,23 @@ export function getElementStore(element: HTMLElement): ElementStore {
       viewportElement = el;
       scrollLeftWritten = "";
       stickyTrackTopWritten = "";
-      if (el) syncOffsets();
+      if (el) applyCurrentGeometry();
     },
     setCanvasOffset(el, baseOffset) {
       canvasElement = el;
       canvasBaseOffset = baseOffset;
       if (!el) return;
       if (offsetsKnown) writeCanvasOffset();
-      else syncOffsets();
+      else applyCurrentGeometry();
     },
     requestFlush,
     clampScrollTop(maxTop) {
       return writeScrollTop(Math.min(readVirtualTop(), maxTop));
     },
     syncOffsets() {
-      // shortcut: a scaled grid moves only sideways here, because reading its scaled top has side effects; its rows follow on the scroll event
+      // shortcut: a scaled grid moves only sideways here, because reading its scaled top has side effects; its rows follow on the scroll event. Upgrade: a side-effect-free read of the scaled top.
       if (scaler) writeScrollLeft(clampedOffsets(readGeometry(element)).left);
-      else syncOffsets();
+      else applyCurrentGeometry();
     },
     writeScrollTop,
     anchorScrollTop,
@@ -410,7 +410,7 @@ export function getElementStore(element: HTMLElement): ElementStore {
       }
       if (retryTop !== null && resized) anchorScrollTop(retryTop, Math.max(0, height - snapshot.clientHeight));
       else if (toggled) writeScrollTop(keep);
-      else if (scaled && resized) snapshot = toSnapshot(syncOffsets(), snapshot.isScrolling, snapshot);
+      else if (scaled && resized) snapshot = toSnapshot(applyCurrentGeometry(), snapshot.isScrolling, snapshot);
       else return;
       notify();
       drainPendingFlushes(false);

@@ -1,5 +1,5 @@
-import { dateCellType, numberCellType } from "@/registry/default/blocks/data-grid/data-grid";
-import type { ImportColumnMapping } from "./build-imported-rows";
+import { dateCellType } from "@/registry/default/blocks/data-grid/data-grid";
+import { readsAsPlainNumber, type ImportColumnMapping } from "./build-imported-rows";
 import { cellOriginOf } from "./cell-origin";
 
 /** The basic cell type guessed for an {@link ImportNewColumn}. */
@@ -58,7 +58,7 @@ function readsAs(row: readonly string[], index: number, text: string): ImportNew
   if (origin instanceof Date) return "date";
   // a leading zero is a code, such as a postal code, not a number
   if (/^0\d/.test(text)) return "text";
-  if (tryRead(() => numberCellType.fromText(text, undefined))) return "number";
+  if (readsAsPlainNumber(text)) return "number";
   return tryRead(() => dateCellType.fromText(text, undefined)) ? "date" : "text";
 }
 

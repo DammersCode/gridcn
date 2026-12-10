@@ -234,7 +234,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       }
       const taken = missing.length === 0 ? takenRowIdsOf(api.store, change) : [];
       if (taken.length > 0) {
-        // the other row may go, so the entry stays
+        // the other row can go, so the entry stays
         history.restore(change);
         forceUpdate((n) => n + 1);
         announceRef.current?.("historyIdTaken", taken.length);

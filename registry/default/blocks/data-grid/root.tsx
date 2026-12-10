@@ -48,8 +48,7 @@ import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
 import { at, fieldOf } from "./lib/typed";
-import { offersSetFilter } from "./cell-types/capabilities";
-import { isPivotColumn } from "./store/pivot-view";
+import { hasHeaderButton } from "./header-cell";
 import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
 
@@ -63,14 +62,6 @@ const edgeColor = (pinned: boolean) => (pinned ? PIN_SHADOW : OPEN_EDGE_COLOR);
 const edgeSize = (pinned: boolean) => (pinned ? SHADOW_SIZE : SCROLL_FADE_SIZE);
 const shadowVar = (color: string) => ({ "--grid-shadow-color": color }) as CSSProperties; // CSS custom properties are not in CSSProperties
 
-/**
- * The scroll container: a plain `overflow:auto` div (real scroll element, native scrollbar) with
- * an in-flow Content div that provides the full virtual scroll extent, and inside it a
- * `position:sticky` Viewport that is pinned to the scrollport (controlled-virtualizer pattern).
- * Native scroll only moves the Content div under the sticky Viewport; 100% of visible row/header motion is the JS-written transform on the two
- * layers inside — the compositor can never reveal unrendered rows because rows never move via
- * native scroll.
- */
 function suppressNativeTouchContextMenu(event: ReactMouseEvent<HTMLElement>) {
   // portaled popups (comments, find and replace), nested grids, and the detail keep their native menu and their own handlers
   if (fieldOf(event.nativeEvent, "pointerType") !== "touch" || isPortaledEvent(event) || isForeignEvent(event)) return;
@@ -216,7 +207,7 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
   );
 }
 
-type PinShadowProps = {
+type ScrollEdgeProps = {
   pinnedLeftWidth: number;
   pinnedRightWidth: number;
   topInset: ReturnType<typeof tuckUnderBand>;
@@ -231,7 +222,7 @@ const EDGE = "pointer-events-none absolute opacity-0 transition-opacity from-(--
 const OPEN_EDGE = "forced-colors:hidden";
 
 /** One layer per edge while it has scrolled content: a shadow at a pinned band, a fade or the `--grid-scroll-shadow` color on an open edge. */
-function PinShadowLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: PinShadowProps): ReactNode {
+function ScrollEdgeLayers({ pinnedLeftWidth, pinnedRightWidth, topInset, bottomInset, pinned }: ScrollEdgeProps): ReactNode {
   const startX = `var(--grid-pin-shadow-start-x, ${pinnedLeftWidth}px)`;
   const endX = `var(--grid-pin-shadow-end-x, ${pinnedRightWidth}px)`;
   return (
@@ -471,9 +462,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const cellErrorScope = enableCellErrorBoundary ? storeApi.getState().dataWrite : undefined;
   const cellTypes = useDataGridCellTypes();
   // With zero rows the header buttons are the tab stops; without one, the root stays a stop so the keyboard can scroll it.
-  const rootIsTabStop =
-    !hasActiveCell &&
-    (rowCount > 0 || !visibleColumns.some((column) => (Boolean(renderHeaderMenu) && !isPivotColumn(column)) || (Boolean(renderHeaderFilter) && offersSetFilter(column, cellTypes[column.type ?? "text"]))));
+  const headerButtons = { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes };
+  const rootIsTabStop = !hasActiveCell && (rowCount > 0 || !visibleColumns.some((column) => hasHeaderButton(column, headerButtons)));
   const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({
@@ -539,6 +529,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     <DirectionProvider direction={direction}>
     <DataGridRootContext value={contextValue}>
     <DataGridCellContext value={cellContextValue}>
+      {/* Native scroll moves only the extent div under the sticky viewport; rows move by a JS transform, so the compositor never shows unrendered rows. */}
       <div
         ref={scrollRef}
         role={hierarchical ? "treegrid" : "grid"}
@@ -601,7 +592,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
                 skeleton={showLoadingSkeleton ? { rowCount: skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
                 showLoadingBar={showLoadingBar}
               />
-              <PinShadowLayers
+              <ScrollEdgeLayers
                 pinnedLeftWidth={interactionLayout.pinnedLeftWidth}
                 pinnedRightWidth={interactionLayout.pinnedRightWidth}
                 topInset={tuckUnderBand(effectiveHeaderHeight)}

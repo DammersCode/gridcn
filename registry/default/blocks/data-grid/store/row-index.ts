@@ -186,29 +186,6 @@ export function resolveCellRef(s: DataGridStoreState, cache: RowIndexCache, ref:
 }
 
 /**
- * Rebuilds the map from scratch and compares it against `cached`, returning the mismatching row ids.
- * Dev-only assertion surface for the invalidation invariant: a missed invalidation lands patches
- * on the wrong rows, a silent data-corruption class of bug.
- */
-export function diffRowIndex(
-  cached: ReadonlyMap<string, number>,
-  data: readonly unknown[],
-  getRowId: RowIdOf,
-): string[] {
-  const mismatches: string[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < data.length; i++) {
-    const rowId = getRowId(data[i], i);
-    seen.add(rowId);
-    if (cached.get(rowId) !== i) mismatches.push(rowId);
-  }
-  for (const rowId of cached.keys()) {
-    if (!seen.has(rowId)) mismatches.push(rowId);
-  }
-  return mismatches;
-}
-
-/**
  * Resolves `reorder` to what the store must actually do this tick. `"defer"` downgrades to `"never"`
  * when no touched column feeds the active sort or filter, so a ticker streaming into a
  * non-sort column never flips `viewStale` and never needs a reconcile.

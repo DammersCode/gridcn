@@ -341,7 +341,8 @@ function buildCellsForRange<TData>(
   return { items, cells };
 }
 
-function readsAsPlainNumber(text: string): boolean {
+/** Whether the built-in number type reads `text` without a format or locale. */
+export function readsAsPlainNumber(text: string): boolean {
   try {
     numberCellType.fromText(text, undefined);
     return true;
@@ -442,15 +443,9 @@ function rejectionMessage(result: ValidateResult): string | undefined {
 }
 
 /**
- * Folds each verdict into its row: the validator's output on success, the cell type's `clearValue()`
- * on rejection (the rejected cell is appended to `rejected`). `cells` is grouped by `rowIndex`
- * (built in mapping order per row), so a run of
- * consecutive plain-`accessorKey` cells for the same row is merged into one spread instead of one
- * spread per cell — this was the measured hot spot, one spread + 2 temp objects per cell at scale.
- * The run is flushed (a) before a `setValue` cell in the same row, so `setValue` still sees every
- * earlier cell's write, exactly as the un-merged left-to-right spreads did, and (b) at each row
- * boundary. A column with a custom `setValue` keeps writing through `setCellValue` per cell, since
- * only `setValue` knows how to fold its own value into the row.
+ * Folds each verdict into its row: the validator's output on success, the cell type's `clearValue()` on rejection
+ * (appended to `rejected`). Consecutive plain-`accessorKey` cells of one row merge into one spread; the run flushes
+ * before a `setValue` cell, so `setValue` sees every earlier write of the row, and at each row boundary.
  */
 function writeCells<TData>(
   rows: TData[],
