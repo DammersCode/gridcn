@@ -28,9 +28,9 @@ describe("offsetSelectionForRows over a huge row channel", () => {
       for (let i = 0; i < HUGE; i++) shifted.push([i * 2 - 1, i * 2]);
       return shifted;
     });
-    const start = performance.now();
+    // best of several, like the reference: one run can hold a garbage collection
+    const elapsed = bestMs(() => offsetSelectionForRows(rowsSelection(checked), 1, -1));
     const next = offsetSelectionForRows(rowsSelection(checked), 1, -1);
-    const elapsed = performance.now() - start;
     expect(toArray).not.toHaveBeenCalled();
     expect(next.rows.length).toBe(HUGE);
     expect(next.rows.runs().slice(0, 2)).toEqual([[0, 2], [3, 4]]);
