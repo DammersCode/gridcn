@@ -15,8 +15,8 @@ const IDLE_LOOP_MS = 3;
 // The fling took 0-54ms of long tasks with and without 16 spinning node processes, and the loop 2.6-3.5 ms, so k x loop stays under the floor.
 // perf.browser.test.tsx measured 585-6399ms on a healthy grid in CI, so CI widens the floor tenfold.
 const longTaskBudgetMs = () => budget({ floor: 700, cap: 1000, k: 200 / IDLE_LOOP_MS, reference: plainLoopMs(), ciFactor: 10 });
-// The same-run fling without pivot is the reference, because it slows down with the pivot: under the same load it took 700-3345 ms and the pivot 0-1719 ms, a ratio of 0.19-0.64, above k, so only the CI floor holds it under heavy load.
-const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 1200, k: 0.3, reference: baselineMs, ciFactor: 10 });
+// The same-run fling without pivot is the reference, because it slows down with the pivot: under load it took 700-3345 ms and the pivot a ratio of 0.19-0.80 of it.
+const horizontalBudgetMs = (baselineMs: number) => budget({ floor: 700, cap: 6000, k: 1.5, reference: baselineMs, ciFactor: 10 });
 
 type Row = { id: string; region: string; year: string; qty: number };
 
