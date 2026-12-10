@@ -585,7 +585,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       ref={ref}
       data-grid-filter-group=""
       role="listitem"
-      className={cn("relative flex items-start gap-1.5 transition-transform", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
+      className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
     >
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
@@ -646,7 +646,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
       data-grid-filter-row=""
       role="listitem"
       className={cn(
-        "relative flex items-start gap-1.5 transition-transform",
+        "relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none",
         parentId !== undefined && "max-sm:flex-wrap",
         isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}

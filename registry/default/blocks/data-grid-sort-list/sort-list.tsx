@@ -325,7 +325,7 @@ function SortRow(props: SortRowProps): ReactNode {
       data-grid-sort-row=""
       role="listitem"
       className={cn(
-        "flex items-center gap-1.5 transition-transform",
+        "flex items-center gap-1.5 transition-transform motion-reduce:transition-none",
         isDragSource && "z-10 scale-[1.01] opacity-90 shadow-lg",
       )}
     >
