@@ -1,7 +1,8 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import "@/app/global.css";
 
 type Row = { id: string } & Record<string, string>;
@@ -16,6 +17,9 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 const editorOf = (row: number, col: number) => document.activeElement?.closest("[role=gridcell]") === cellEl(row, col);
 
 let endPinned = false;
+let bottomRow = false;
+const TOTALS = Object.fromEntries([["id", "total"], ...ids.map((id) => [id, "sum"])]) as Row;
+afterEach(() => page.viewport(414, 896));
 let api: DataGridApi<Row> | null = null;
 
 function Probe() {
@@ -30,21 +34,30 @@ function hidden(row: number, col: number): { x: number; y: number } {
   const left = cellEl(row, 0).getBoundingClientRect().right;
   const right = endPinned ? cellEl(row, 11).getBoundingClientRect().left : box.left + grid().clientLeft + grid().clientWidth;
   const top = document.querySelector("[role=columnheader]")!.getBoundingClientRect().bottom;
-  return { x: Math.max(0, Math.round(Math.max(left - cell.left, cell.right - right))), y: Math.max(0, Math.round(Math.max(top - cell.top, cell.bottom - (box.top + grid().clientTop + grid().clientHeight)))) };
+  const bottom = bottomRow ? cellEl(rows.length, 0).getBoundingClientRect().top : box.top + grid().clientTop + grid().clientHeight;
+  return { x: Math.max(0, Math.round(Math.max(left - cell.left, cell.right - right))), y: Math.max(0, Math.round(Math.max(top - cell.top, cell.bottom - bottom))) };
 }
 
-async function mount(options: { endPin?: boolean } = {}) {
+function Grid() {
+  const { plugin } = useDataGridPinnedRows({ bottomRows: bottomRow ? [TOTALS] : [] });
+  return (
+    <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} plugins={[plugin]} defaultColumnLayout={{ widths: {}, order: ids, pins: endPinned ? { c0: "start", c11: "end" } : { c0: "start" }, hidden: [] }}>
+      <DataGridRoot className="h-[300px]">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+      <Probe />
+    </DataGridProvider>
+  );
+}
+
+async function mount(options: { endPin?: boolean; pinBottom?: boolean } = {}) {
   await page.viewport(1280, 800); // the page itself must not scroll or push a popup aside
   endPinned = options.endPin ?? false;
+  bottomRow = options.pinBottom ?? false;
   await render(
     <div style={{ width: 600 }}>
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultColumnLayout={{ widths: {}, order: ids, pins: endPinned ? { c0: "start", c11: "end" } : { c0: "start" }, hidden: [] }}>
-        <DataGridRoot className="h-[300px]">
-          <DataGridHeader />
-          <DataGridBody />
-        </DataGridRoot>
-        <Probe />
-      </DataGridProvider>
+      <Grid />
     </div>,
   );
   await expect.poll(() => cellEl(0, 1)).toBeTruthy();
@@ -57,9 +70,8 @@ describe("starting an edit scrolls the cell into view", () => {
         await mount();
         await userEvent.click(cellEl(1, 1));
         grid().scrollTo({ left, top });
-        await settle();
-        if (axis !== "down") expect(hidden(1, 1).x).toBeGreaterThan(0);
-        if (axis !== "sideways") expect(hidden(1, 1).y).toBeGreaterThan(0);
+        if (axis !== "down") await expect.poll(() => hidden(1, 1).x).toBeGreaterThan(0);
+        if (axis !== "sideways") await expect.poll(() => hidden(1, 1).y).toBeGreaterThan(0);
         await userEvent.keyboard(keys);
         await expect.poll(() => document.querySelector("[role=gridcell] input")).toBeTruthy();
         await expect.poll(() => hidden(1, 1)).toEqual({ x: 0, y: 0 });
@@ -109,6 +121,32 @@ describe("starting an edit scrolls the cell into view", () => {
     await settle();
     expect(Math.abs(box()!.left - cellEl(1, 2).querySelector("[role=combobox]")!.getBoundingClientRect().left)).toBeLessThan(2);
   });
+
+  it("double click on a select cell clipped under the header opens its list at the cell", async () => {
+    await mount();
+    grid().scrollTo({ top: 20 });
+    await expect.poll(() => hidden(0, 2).y).toBeGreaterThan(0);
+    await userEvent.dblClick(cellEl(0, 2), { position: { x: 10, y: 28 } });
+    await expect.poll(() => hidden(0, 2)).toEqual({ x: 0, y: 0 });
+    const box = () => document.querySelector("[role=listbox]")?.parentElement?.parentElement?.getBoundingClientRect();
+    await expect.poll(() => box()?.height ?? 0).toBeGreaterThan(0);
+    await settle();
+    expect(Math.abs(box()!.top - cellEl(0, 2).querySelector("[role=combobox]")!.getBoundingClientRect().top)).toBeLessThan(4);
+  });
+
+  for (const way of ["F2", "double click"] as const) {
+    it(`${way} on a cell clipped under a pinned bottom row`, async () => {
+      await mount({ pinBottom: true });
+      const row = Array.from({ length: 20 }, (_, r) => r).find((r) => hidden(r, 1).y > 0)!;
+      if (way === "F2") await userEvent.click(cellEl(row - 1, 1)).then(() => userEvent.keyboard("{ArrowDown}"));
+      if (way === "F2") grid().scrollTo({ top: 0 });
+      await expect.poll(() => hidden(row, 1).y).toBeGreaterThan(0);
+      if (way === "F2") await userEvent.keyboard("{F2}");
+      else await userEvent.dblClick(cellEl(row, 1), { position: { x: 10, y: 4 } });
+      await expect.poll(() => editorOf(row, 1)).toBe(true);
+      await expect.poll(() => hidden(row, 1)).toEqual({ x: 0, y: 0 });
+    });
+  }
 
   it("actions.startEditing from code", async () => {
     await mount();
