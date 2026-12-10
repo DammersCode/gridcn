@@ -102,6 +102,8 @@ function snapshotsEqual(a: ScrollSnapshot, b: ScrollSnapshot): boolean {
 type ElementStore = {
   subscribe: (onChange: () => void) => () => void;
   getSnapshot: () => ScrollSnapshot;
+  /** Moves the canvas and pinned cells to the scroll position now, before the scroll event, so a popup opening in this tick measures the new place. */
+  syncOffsets: () => void;
   /** Registers the sticky Viewport element that receives the imperative `--grid-scroll-left` var write. */
   setViewportElement: (el: HTMLElement | null) => void;
   /** Registers the rows canvas, which sits `baseOffset` px below the viewport top and is translated up by the live scrollTop on every tick. */
@@ -375,6 +377,11 @@ export function getElementStore(element: HTMLElement): ElementStore {
     requestFlush,
     clampScrollTop(maxTop) {
       return writeScrollTop(Math.min(readVirtualTop(), maxTop));
+    },
+    syncOffsets() {
+      // shortcut: a scaled grid moves only sideways here, because reading its scaled top has side effects; its rows follow on the scroll event
+      if (scaler) writeScrollLeft(clampedOffsets(readGeometry(element)).left);
+      else syncOffsets();
     },
     writeScrollTop,
     anchorScrollTop,

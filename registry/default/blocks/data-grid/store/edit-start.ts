@@ -59,6 +59,8 @@ export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDep
     openEditor(s: DataGridStoreState, coord: ViewCoord, { rowId, columnId }: CellRef, initialText: string | undefined): void {
       const store = getStore();
       if (s.editing) store.getState().actions.cancelEditing();
+      // every way into an edit passes here; before the editor mounts, so a popup is placed at the scrolled cell
+      store.getState().scrollToCellImpl?.(coord);
       store.setState({
         editing: { coord, rowId, columnId, initialText, session: ++editSessionCount },
         editingError: null,

@@ -172,4 +172,5 @@ export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord,
     // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
     applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
   }
+  if (nextScrollTop !== null || nextScrollLeft !== null) getElementStore(scrollElement).syncOffsets();
 }

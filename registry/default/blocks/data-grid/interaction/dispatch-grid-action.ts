@@ -137,11 +137,6 @@ function extendAndScroll({ actions, storeApi, scrollCellIntoView }: Dispatch, ta
   if (focus) scrollCellIntoView(focus);
 }
 
-function startEditingAndReveal({ actions, storeApi, scrollCellIntoView }: Dispatch, coord: ViewCoord, initialText?: string): void {
-  actions.startEditingAt(coord, initialText);
-  if (storeApi.getState().editing) scrollCellIntoView(coord);
-}
-
 /** Clicks the header trigger the `trigger` attribute marks; a virtualized-out header gets two frames to render, then a dev warning names the slot prop. */
 function openActiveColumnTrigger(d: Dispatch, trigger: { attr: "headerMenuTrigger" | "headerFilterTrigger"; label: string; slotProp: string }, offered: (column: Column) => boolean = () => true): void {
   const { state, scrollRef, headerColumnId, pendingFrameRef } = d;
@@ -303,7 +298,7 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     const { state } = d;
     if (state.readOnly || !state.activeCell) return;
     if (hasActivateCell(state, state.activeCell)) getInternalActions(d.storeApi)._activateCellAt(state.activeCell);
-    else startEditingAndReveal(d, state.activeCell);
+    else d.actions.startEditingAt(state.activeCell);
   },
   typeToReplace: (d) => {
     const { state } = d;
@@ -311,7 +306,7 @@ const EDITING_HANDLERS: { [A in GridAction]?: Handler<A> } = {
     d.preventDefault();
     if (hasActivateCell(state, state.activeCell)) return; // checkbox cells have no edit mode; the edit action toggles them, type-to-replace ignores them
     // printable trigger seeds the typed char (Excel replace mode); a non-printable binding (e.g. F3) starts a plain edit
-    startEditingAndReveal(d, state.activeCell, d.triggerKey);
+    d.actions.startEditingAt(state.activeCell, d.triggerKey);
   },
   clearContents: (d) => {
     d.preventDefault();
