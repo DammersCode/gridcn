@@ -478,6 +478,8 @@ export function dispatchGridAction(args: GridActionDispatch): void {
     pageInset: args.layout ? args.layout.dataRowTop + args.layout.pinnedBottomHeight : 0,
   };
   if (runCommand(d)) return;
+  // with no row to move to, the arrow and page keys keep their native scroll of the focused root
+  if (d.rowCount === 0 && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);
 }
 

@@ -305,15 +305,9 @@ async function commitFirstCell(grid: Element): Promise<void> {
   await frames(3);
 }
 
-const AXE_SKIP: Partial<Record<string, string>> = {
-  // core gap: an empty grid whose columns overflow has no tab stop to scroll it by keyboard
-  "linked-grids": "scrollable-region-focusable",
-};
-
-async function axeViolations(name: string): Promise<string[]> {
-  const skipped = AXE_SKIP[name];
+async function axeViolations(): Promise<string[]> {
   // color-contrast needs real paint timing headless mode lacks; region: the docs page supplies the landmarks
-  const rules = { "color-contrast": { enabled: false }, region: { enabled: false }, ...(skipped ? { [skipped]: { enabled: false } } : {}) };
+  const rules = { "color-contrast": { enabled: false }, region: { enabled: false } };
   const { violations } = await axe.run(document.body, { rules });
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
@@ -344,7 +338,7 @@ describe("registry demos smoke: installed demos work immediately", () => {
       );
       // the browser build has no `process`, so the dev warning for an unnamed grid stays off here
       const unnamed = [...document.querySelectorAll(GRID)].filter((g) => g.getAttribute("aria-label") === "Data grid").map(() => "grid without aria-label");
-      expect([...(await axeViolations(name)), ...unnamed], `${name}: axe violations and unnamed grids`).toEqual([]);
+      expect([...(await axeViolations()), ...unnamed], `${name}: axe violations and unnamed grids`).toEqual([]);
       await commitFirstCell(grid);
       // Controls the demo offers above the grid (before it in document order, outside the grid
       // itself): if the demo has any, at least one must be visible and enabled. Controls below the
