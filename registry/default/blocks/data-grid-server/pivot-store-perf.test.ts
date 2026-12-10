@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupIdOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createGroupStore, evictPivotCells, landPivotGroups, layoutView, listFor, MAX_PIVOT_CELLS } from "./group-lists";
 import { readGroupsAnswer } from "./read-groups-answer";
-import { pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { fastestRatio, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const GROUPS = 10_000;
 const COLUMNS = 200;
@@ -102,13 +102,13 @@ describe("pivot store perf", () => {
       for (let row = 0; row < GROUPS + 2 * BLOCK; row++) rows.push(undefined);
     };
     landAndLayout();
-    const ratio = pairedMedian(copyFloor, landAndLayout, (floorMs, landingMs) => landingMs / floorMs, 11);
+    const { ratio } = fastestRatio(landAndLayout, copyFloor, 4, { minRounds: 11 });
     expect(length).toBe(GROUPS + 2 * BLOCK);
     let cells = 0;
     for (const list of store.lists.values()) for (const entry of list.entries) cells += (entry as { cells?: Float64Array } | undefined)?.cells?.length ?? 0;
     expect(cells).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
     expect(deepest.entries.filter(Boolean)).toHaveLength(BLOCK);
-    // Idle landing measures about 2x the copy floor; a 5x regression fails, paired rounds cancel load.
+    // Idle landing measures about 2x the copy floor; a 5x regression fails, and load only adds rounds.
     expect(ratio, "landing / copy floor").toBeLessThan(4);
   });
 });

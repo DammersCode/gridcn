@@ -69,6 +69,11 @@ export function plainMarkScan(view: readonly number[], mark: Uint8Array): number
   return hits;
 }
 
+/** Same-run reference for a uniform row lookup: one clamped division. Coverage instruments this file like the source it is compared with. */
+export function plainUniformIndex(y: number, rowCount: number, rowHeight: number): number {
+  return Math.max(0, Math.min(rowCount - 1, Math.floor(y / rowHeight)));
+}
+
 /** Same-run CPU speed probe for wall-clock tests that have no work mix to mirror, such as browser long-task totals. */
 export function plainLoopMs(): number {
   return bestMs(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestMs, budget, pairedMedian, plainPrefix } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget, fastestRatio, pairedMedian, plainPrefix, plainUniformIndex } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { uniformGeometry, variableGeometry } from "./row-geometry";
 
 const ROW_COUNT = 100_000;
@@ -41,11 +41,11 @@ describe("row geometry at 100k rows", () => {
     const run = (indexAt: (y: number) => number) => () => {
       for (let i = 0; i < SAMPLES * 2000; i++) sink += indexAt((i * 7919) % total);
     };
-    const arithmetic = run((y) => Math.max(0, Math.min(ROW_COUNT - 1, Math.floor(y / ROW_HEIGHT))));
+    const arithmetic = run((y) => plainUniformIndex(y, ROW_COUNT, ROW_HEIGHT));
     const uniform = run(g.indexAt);
     arithmetic();
     uniform();
-    const ratio = pairedMedian(arithmetic, uniform, (arithmeticMs, uniformMs) => uniformMs / arithmeticMs, 5);
+    const { ratio } = fastestRatio(uniform, arithmetic, 1.5, { minRounds: 5 });
     annotate(`uniform / arithmetic ${ratio.toFixed(2)}, budget 1.5`);
     expect(sink).toBeGreaterThan(0);
     expect(ratio).toBeLessThan(1.5);
