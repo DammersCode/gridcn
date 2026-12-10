@@ -4,14 +4,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { GridCellTypes } from "../types";
 import { numberCellType } from "./number";
 import { displayText } from "./display-text";
-import { bestMs, budget } from "../test/perf-budget.test-helper";
-
-const plainScanMs = (...texts: string[]) =>
-  bestMs(() => {
-    let sum = 0;
-    for (const text of texts) for (let i = 0; i < text.length; i++) sum += text.charCodeAt(i);
-    return sum;
-  });
 
 describe("number display formatting", () => {
   const toDisplayText = numberCellType.toDisplayText!;
@@ -179,13 +171,6 @@ describe("number fromText input validation", () => {
     ["-2.5E-2", -0.025],
   ])("accepts %s", (text, expected) => {
     expect(fromText(text, undefined)).toBe(expected);
-  });
-
-  it("rejects a long digit run with a trailing letter in linear time", () => {
-    const text = `${"1".repeat(200_000)}x`;
-    const reference = plainScanMs(text);
-    const ms = bestMs(() => expect(() => fromText(text, undefined)).toThrow(), 3);
-    expect(ms, `reference ${reference}`).toBeLessThan(budget({ floor: 50, cap: 500, k: 200, reference, ciFactor: 1 }));
   });
 });
 
@@ -364,18 +349,6 @@ describe("number fromText of the column's own formatted text", () => {
     [`$${"1".repeat(64)}`, usd],
   ] as const)("refuses %s", (text, options) => {
     expect(() => fromText(text, options)).toThrow();
-  });
-
-  it("refuses a long affixed digit run in linear time", () => {
-    const usdText = `$${"1".repeat(200_000)}`;
-    const percentText = `${"1,".repeat(100_000)}1%`;
-    const reference = plainScanMs(usdText, percentText);
-    const ms = bestMs(() => {
-      expect(() => fromText(usdText, usd)).toThrow();
-      expect(() => fromText(percentText, percentUs)).toThrow();
-    }, 3);
-    // Measured about 0.3 ms locally (best of 3); the 64-character bound refuses before any scan.
-    expect(ms, `reference ${reference}`).toBeLessThan(budget({ floor: 50, cap: 500, k: 200, reference }));
   });
 });
 

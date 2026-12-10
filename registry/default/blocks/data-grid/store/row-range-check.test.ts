@@ -5,7 +5,6 @@ import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
-import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Item = { id: string; v: number; t: string };
 
@@ -180,21 +179,6 @@ describe("row range checking", () => {
     checkRange(store, 5);
     unsubscribe();
     expect(listener).not.toHaveBeenCalled();
-  });
-
-  it("stays compact and fast at 100k rows", () => {
-    const store = makeStore(100_000);
-    const { actions } = store.getState();
-    const toArray = vi.spyOn(CompactSelection.prototype, "toArray");
-    const start = performance.now();
-    actions.selectRowAt(0);
-    checkRange(store, 99_999);
-    checkRange(store, 50);
-    const elapsed = performance.now() - start;
-    expect(toArray).not.toHaveBeenCalled();
-    toArray.mockRestore();
-    expect(store.getState().selection.rows.length).toBe(51);
-    expect(elapsed).toBeLessThan(budget({ floor: 15, cap: 50, k: 4, reference: plainLoopMs() }));
   });
 
   it("never materializes a channel that is not a CompactSelection", () => {

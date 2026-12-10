@@ -60,6 +60,7 @@ A feature or fix ships the tests that prove its contract, and no more. A test ea
 - Test what a user or caller observes (value, DOM, event, request), not private structure. One test per behavior. Use a table for variants; do not add a test per prop combination.
 - Re-renders: a feature in the render path (cell, row, header, store subscription, context) has a render-count or commit-count test for its main interaction (`render-counter`, `commit-count`, `paint-parity` helpers in `registry/default/blocks/data-grid/test/`). Assert the count does not grow with row count: hover, resize, select or edit must not re-render unrelated rows.
 - Scale: code that walks rows (sort, filter, group, tree, undo, search, paste) has one load-proof perf test. Compare against a same-run reference (fastest of N runs, or 100k versus 1k rows). Never use absolute milliseconds. See `perf-budget.test-helper.ts`, `history-perf.test.ts`.
+- A unit test that asserts a time, a same-run ratio or a budget lives in a file whose name ends in `perf.test.ts` or `perf.test.tsx`, such as `sort-perf.test.ts`. The `unit-perf` and `unit-compiled-perf` projects run these files one at a time, after the other projects of the run, with no retry. A timing assertion in any other unit file runs next to parallel files and flakes.
 - Writes (edit, paste, fill, undo, import, export): one property or round-trip test (`fast-check`) for the invariant, such as undo restores the data.
 - Cleanup: a feature that adds a timer, listener, observer or cache has a test that a mount and unmount loop leaves none behind, and the cache has a size cap.
 - Tests render under StrictMode (`STRICT_MODE=0` turns it off for a one-off check). An effect is idempotent and a request starts once.
@@ -265,16 +266,16 @@ All green before committing — a red gate gets fixed, not committed around. Run
 1. `pnpm types:check`, then `pnpm types:check:ts5` (consumers run TypeScript 5.9, which infers some types differently from the repo's TypeScript 7)
 2. `pnpm lint`
 3. `pnpm lint:typed`
-4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage`
+4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --project conformance --coverage`
 5. `npx vitest run --project browser --bail=1` (about 2 minutes; `--bail=1` stops a failure cascade early)
 
 `pnpm lint` and `pnpm lint:typed` read the types that `pnpm types:check` generates (`pnpm types:gen` alone), so run that first in a fresh worktree.
 
-Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. `pnpm test:changed` runs only the unit tests that depend on your uncommitted changes. `pnpm gates:fast` runs types, lint and the unit project side by side (no coverage, so it is not the commit gate). Run the full gates before you commit.
+Fast check while you work: `npx vitest run <file> --project unit --project unit-perf` for a unit file, `npx vitest run <file> --project browser` for a browser file. `pnpm test:changed` runs only the unit tests that depend on your uncommitted changes. `pnpm gates:fast` runs types, lint and the unit project side by side (no coverage, so it is not the commit gate). Run the full gates before you commit.
 
 Browser runs share one port. Take the lock before a `--project browser` or `browser-compiled` run: loop `mkdir R:/repos/danny/.review-browser-lock` until it succeeds, run, then `rmdir` it, also on failure. Use `--maxWorkers=3` under load.
 
-A single failed test: rerun that one file once before debugging (timing-budget perf tests flake under machine load; the browser config's `retry: 2` absorbs them). Still red on the rerun = a real failure. Many failures in one file = shared-state pollution, not flake: look for an un-awaited `render()`/`unmount()` (both return Promises; `pnpm lint:typed` enforces `no-floating-promises` on browser tests).
+A single failed test: rerun that one file once before debugging (browser timing tests flake under machine load; the browser config's `retry: 2` absorbs them). The unit projects run without retry. Still red on the rerun = a real failure. Many failures in one file = shared-state pollution, not flake: look for an un-awaited `render()`/`unmount()` (both return Promises; `pnpm lint:typed` enforces `no-floating-promises` on browser tests).
 
 Before pushing, additionally mirror the remaining `.github/workflows/ci.yml` steps locally: `pnpm test:compiler`, `pnpm build` (stop any running dev server first — shared `.next`), `pnpm registry:build`, then `node scripts/normalize-payload-eol.mjs`, `git add public/r`, and `pnpm registry:verify`. When a registry payload changed, also run `pnpm test:e2e-install` (installs the affected demos into a fresh Next.js app, then type-checks, builds, and renders them; about 5–10 minutes). That run also executes the feature smoke suite (`scripts/e2e-smoke.mjs`, 14 scenarios against `next start` of the installed app, about 30 s) when a demo changed or you pass `--smoke`. `pnpm test:e2e-smoke [app dir]` runs only that suite against an app prepared by `pnpm test:e2e-install --reuse` (default `<tmpdir>/gridcn-e2e-scaffold`), and it needs the browser lock like the other browser runs. The CI-only steps (`shadcn registry validate`, hosted-registry verify — both need the pushed SHA or the deployment) are the final authority: a push is not done until GitHub CI is green on it.
 

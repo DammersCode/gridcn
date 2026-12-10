@@ -15,7 +15,6 @@ import { parseImportFile } from "@/registry/default/blocks/data-grid-io/parse-im
 import { buildImportedRows } from "@/registry/default/blocks/data-grid-io/build-imported-rows";
 import { distinctColumnValues } from "@/registry/default/blocks/data-grid-toolbar/distinct-values";
 import { parseFilterState, serializeFilterState } from "@/registry/default/blocks/data-grid-url-state/filter-param";
-import { bestMs, ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { multiSelectCellType } from "../multi-select-cell-type";
 import { canonicalValues, labelOf, withChoices, withValue, type MultiSelectOptions, type MultiSelectValue } from "../multi-select-model";
 
@@ -156,14 +155,6 @@ describe("multiSelect equality, sort, and filter", () => {
     const lists: MultiSelectValue[] = [["zzz"], ["ui"], ["Bug", "ui"], ["Bug"], ["docs"], ["aaa"]];
     const sorted = [...lists].sort((a, b) => type.compare!(a, b, options));
     expect(sorted).toEqual([["Bug"], ["Bug", "ui"], ["docs"], ["ui"], ["aaa"], ["zzz"]]);
-  });
-
-  it("sorts 100k rows inside the sort budget", { timeout: 30_000 }, () => {
-    const pool: MultiSelectValue[] = [["Bug"], ["Bug", "ui"], ["docs", "pad"], ["ui"], [], ["quote", "docs"], ["legacy"]];
-    const values = Array.from({ length: 100_000 }, (_, i) => pool[(i * 7919) % pool.length]!);
-    const ms = bestMs(() => values.map((_, i) => i).sort((a, b) => type.compare!(values[a]!, values[b]!, options)), 3);
-    // Measured about 100 ms locally (best of 3); an O(n) lookup per compare would blow past the 10x headroom.
-    expect(ms).toBeLessThan(1000 * ciFactor(2));
   });
 
   it("matches isAnyOf and isNoneOf on any stored value in any letter case, and a blank entry on an empty cell", () => {

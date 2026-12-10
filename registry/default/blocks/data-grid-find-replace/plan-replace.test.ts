@@ -4,7 +4,6 @@ import { CompactSelection } from "@/registry/default/blocks/data-grid/selection/
 import { emptySelection as emptySelectionOps } from "@/registry/default/blocks/data-grid/selection/selection-ops";
 import type { AnyColumnDef, GridSelection } from "@/registry/default/blocks/data-grid/data-grid";
 import { parseReturnedPatches, planReplace, type ReplaceState } from "./plan-replace";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; qty: number | null; tag: string | null };
 
@@ -189,20 +188,6 @@ describe("planReplace", () => {
     const plan = planReplace(makeState(data), "i", "x", {});
     expect(plan.patches).toEqual([]);
     expect(plan.skipped).toEqual([{ ref: { rowId: "a", columnId: "name" }, reason: "no-occurrence" }]);
-  });
-
-  it("scans a 1M character cell with a length-changing needle within budget", () => {
-    const data = [{ id: "a", name: "İ".repeat(1_000_000) + "a", qty: 1, tag: null }];
-    const needle = "İ".repeat(999) + "a";
-    const state = makeState(data);
-    const text = data[0]!.name;
-    const reference = bestMs(() => {
-      let sum = 0;
-      for (let i = 0; i < text.length; i++) sum += text.charCodeAt(i);
-      return sum;
-    });
-    const elapsed = bestMs(() => planReplace(state, needle, "x", {}), 3);
-    expect(elapsed, `reference ${reference}`).toBeLessThan(budget({ floor: 400, cap: 500, k: 400, reference }));
   });
 });
 

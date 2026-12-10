@@ -207,9 +207,16 @@ describe("exportGrid with a source", () => {
     captureDownload();
     const controller = new AbortController();
     const many = Array.from({ length: 400_000 }, (_, i) => row(`r${i}`));
-    const pending = exportGrid(makeState(), { source: () => many, signal: controller.signal });
-    setTimeout(() => controller.abort(new Error("stop")), 5);
-    await expect(pending).rejects.toThrow("stop");
+    // each clock read is 50 ms on, so the walk reaches its yield after every slice on any machine
+    let clock = performance.now();
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 50));
+    try {
+      const pending = exportGrid(makeState(), { source: () => many, signal: controller.signal });
+      setTimeout(() => controller.abort(new Error("stop")), 0);
+      await expect(pending).rejects.toThrow("stop");
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("rejects a batch that is not an array and downloads nothing", async () => {

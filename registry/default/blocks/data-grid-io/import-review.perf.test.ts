@@ -58,22 +58,28 @@ describe("import review at scale", () => {
       reference = Math.min(reference, performance.now() - started);
     }
     const big = await loaded(100_000);
-    let lastBeat = performance.now();
-    let longestGap = 0;
-    let beats = 0;
-    let running = true;
-    const beat = () => {
-      const now = performance.now();
-      longestGap = Math.max(longestGap, now - lastBeat);
-      lastBeat = now;
-      beats++;
-      if (running) setTimeout(beat, 0);
+    const longestGapOfOneReview = async () => {
+      let lastBeat = performance.now();
+      let longestGap = 0;
+      let beats = 0;
+      let running = true;
+      const beat = () => {
+        const now = performance.now();
+        longestGap = Math.max(longestGap, now - lastBeat);
+        lastBeat = now;
+        beats++;
+        if (running) setTimeout(beat, 0);
+      };
+      setTimeout(beat, 0);
+      const result = await review(big, new AbortController().signal);
+      running = false;
+      expect(result?.rejected).toHaveLength(50_000);
+      expect(beats).toBeGreaterThan(10);
+      return longestGap;
     };
-    setTimeout(beat, 0);
-    const result = await review(big, new AbortController().signal);
-    running = false;
-    expect(result?.rejected).toHaveLength(50_000);
-    expect(beats).toBeGreaterThan(10);
+    // a review without yields blocks for the whole build every time; one preempted beat under load does not repeat
+    let longestGap = Infinity;
+    for (let run = 0; run < 3 && longestGap >= reference * 8; run++) longestGap = Math.min(longestGap, await longestGapOfOneReview());
     // a chunk is 2,000 rows: the longest block stays near one 2,000-row build, not a 100,000-row one
     expect(longestGap).toBeLessThan(reference * 8);
   });

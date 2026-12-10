@@ -82,7 +82,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Unit + coverage (pure-lib branch thresholds enforced)
-        run: npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage
+        run: npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --project conformance --coverage
 
   browser:
     name: Browser tests
@@ -147,7 +147,7 @@ jobs:
 
       # Same suite with the React Compiler wired in; the guard tests fail if it is not.
       - name: Unit tests with the React Compiler
-        run: npx vitest run --project unit-compiled
+        run: npx vitest run --project unit-compiled --project unit-compiled-perf
 
   browser-compiled:
     name: Browser + React Compiler

@@ -82,7 +82,7 @@ describe("the query layer in mode FS (filterMode server)", () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
     act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gte", value: "90" }] as never));
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(5));
-    expect(ids(grid)).toEqual(["r90", "r91", "r92", "r93", "r94"].sort());
+    await waitFor(() => expect(ids(grid)).toEqual(["r90", "r91", "r92", "r93", "r94"]));
   });
 });
 

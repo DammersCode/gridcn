@@ -89,6 +89,26 @@ for (const key of Object.keys(perFileBranchThresholds)) {
 // runs as a separate rolldown-babel pass. Scoped per-project: the default projects stay untransformed.
 const reactCompiler = () => babel({ presets: [reactCompilerPreset({ target: "19" })] });
 
+/** Timing tests: a test that asserts a time, a same-run ratio, or a budget lives in a `*perf.test.ts(x)` file. */
+const PERF_TESTS = "**/*perf.test.{ts,tsx}";
+
+const unitTest = {
+  // One jsdom env per worker instead of per file (49% of run time); the VM context keeps per-file isolation.
+  pool: "vmThreads" as const,
+  environment: "jsdom",
+  include: ["registry/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
+  exclude: ["**/node_modules/**", "**/*.browser.test.{ts,tsx}", "tests/server-query/**", "tests/server-query-postgrest/**"],
+  setupFiles: ["./tests/setup.ts"],
+};
+
+// Timing tests run one file at a time, after the other projects of the run, so no parallel file skews a measurement.
+const perfTest = {
+  ...unitTest,
+  include: unitTest.include.map((glob) => glob.replace("*.test.", "*perf.test.")),
+  fileParallelism: false,
+  sequence: { groupOrder: 1 },
+};
+
 export default defineConfig({
   plugins: [react()],
   define: {
@@ -120,18 +140,11 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: {
-          name: "unit",
-          // The 100k-row timing-budget perf tests flake a random subset under full-suite
-          // load, passing in isolation; a real failure fails all retries.
-          retry: 2,
-          // One jsdom env per worker instead of per file (49% of run time); the VM context keeps per-file isolation.
-          pool: "vmThreads",
-          environment: "jsdom",
-          include: ["registry/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
-          exclude: ["**/node_modules/**", "**/*.browser.test.{ts,tsx}", "tests/server-query/**", "tests/server-query-postgrest/**"],
-          setupFiles: ["./tests/setup.ts"],
-        },
+        test: { name: "unit", ...unitTest, exclude: [...unitTest.exclude, PERF_TESTS] },
+      },
+      {
+        extends: true,
+        test: { name: "unit-perf", ...perfTest },
       },
       {
         extends: true,
@@ -175,23 +188,17 @@ export default defineConfig({
           },
         },
       },
-      // Opt-in mirrors of the two projects above, with the React Compiler wired in.
+      // Opt-in mirrors of the unit and browser projects, with the React Compiler wired in.
       // Not part of the default run: `pnpm test:compiler`.
       {
         extends: true,
         plugins: [reactCompiler()],
-        test: {
-          name: "unit-compiled",
-          // The 100k-row timing-budget perf tests flake a random subset under full-suite
-          // load, passing in isolation; a real failure fails all retries.
-          retry: 2,
-          // One jsdom env per worker instead of per file (49% of run time); the VM context keeps per-file isolation.
-          pool: "vmThreads",
-          environment: "jsdom",
-          include: ["registry/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
-          exclude: ["**/node_modules/**", "**/*.browser.test.{ts,tsx}", "tests/server-query/**", "tests/server-query-postgrest/**"],
-          setupFiles: ["./tests/setup.ts"],
-        },
+        test: { name: "unit-compiled", ...unitTest, exclude: [...unitTest.exclude, PERF_TESTS] },
+      },
+      {
+        extends: true,
+        plugins: [reactCompiler()],
+        test: { name: "unit-compiled-perf", ...perfTest },
       },
       {
         extends: true,

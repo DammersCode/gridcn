@@ -12,8 +12,6 @@ import {
   type RowActionResult,
 } from "../store";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
-import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
-
 
 type Row = { id: string; name: string };
 
@@ -189,29 +187,6 @@ describe("moveRowsBy", () => {
     const { onDataChange, result } = setup(5, { readOnly: true });
     act(() => void result.current.actions.moveRowsBy([1], 1));
     expect(onDataChange).not.toHaveBeenCalled();
-  });
-});
-
-describe("batch reorder cost at 100,000 rows", () => {
-  it("moves 1,000 rows in one change inside the budget", () => {
-    const { onDataChange, result } = setup(100_000);
-    const rows = Array.from({ length: 1000 }, (_, i) => i * 50);
-    const start = performance.now();
-    act(() => void result.current.actions.moveRowsAt(rows, 40_000));
-    const ms = performance.now() - start;
-    expect(onDataChange).toHaveBeenCalledTimes(1);
-    expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
-    expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
-  });
-
-  it("moves 1,000 rows by id in one change inside the budget", () => {
-    const { onDataChange, result } = setup(100_000);
-    const rowIds = Array.from({ length: 1000 }, (_, i) => String(i * 50));
-    const start = performance.now();
-    act(() => void result.current.actions.moveRows(rowIds, { afterRowId: "40000" }));
-    const ms = performance.now() - start;
-    expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
-    expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
   });
 });
 

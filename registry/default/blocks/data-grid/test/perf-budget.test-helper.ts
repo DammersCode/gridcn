@@ -17,6 +17,25 @@ export function bestMs(fn: () => unknown, runs = 5): number {
   return best;
 }
 
+/** Fastest runs of `subject` and `reference` in turn, until their ratio is under `bound` or `maxRounds` ran; load only slows runs, so a regression still fails. */
+export function fastestRatio(subject: () => unknown, reference: () => unknown, bound: number, { warmup = 1, minRounds = 3, maxRounds = 40 } = {}): { ratio: number; subjectMs: number; referenceMs: number } {
+  let subjectMs = Infinity;
+  let referenceMs = Infinity;
+  for (let round = 0; round < warmup + maxRounds; round++) {
+    let start = performance.now();
+    subject();
+    const subjectRun = performance.now() - start;
+    start = performance.now();
+    reference();
+    const referenceRun = performance.now() - start;
+    if (round < warmup) continue;
+    subjectMs = Math.min(subjectMs, subjectRun);
+    referenceMs = Math.min(referenceMs, referenceRun);
+    if (round + 1 - warmup >= minRounds && subjectMs / referenceMs < bound) break;
+  }
+  return { ratio: subjectMs / referenceMs, subjectMs, referenceMs };
+}
+
 /** Median of `measure(aMs, bMs)` over rounds that time `a` then `b`; a hybrid CPU moves a busy process to a slower core mid-test. */
 export function pairedMedian(a: () => unknown, b: () => unknown, measure: (aMs: number, bMs: number) => number, rounds = 5): number {
   const results: number[] = [];
@@ -48,6 +67,11 @@ export function plainMarkScan(view: readonly number[], mark: Uint8Array): number
     if (row < mark.length && mark[row] === 1) hits++;
   }
   return hits;
+}
+
+/** Same-run reference for a uniform row lookup: one clamped division. Coverage instruments this file like the source it is compared with. */
+export function plainUniformIndex(y: number, rowCount: number, rowHeight: number): number {
+  return Math.max(0, Math.min(rowCount - 1, Math.floor(y / rowHeight)));
 }
 
 /** Same-run CPU speed probe for wall-clock tests that have no work mix to mirror, such as browser long-task totals. */

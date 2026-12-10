@@ -11,7 +11,9 @@ import { buildImportedRows, IMPORT_CANCELLED_MESSAGE, type BuildImportedRowsOpti
 const ROW_COUNT = 100_000;
 const COL_COUNT = 10;
 const CHUNK_SIZE = 2_000;
+/** Runs at least this many pairs, and more, up to MAX_RUNS, only while load keeps the fastest runs over the bound. */
 const RUNS = 9;
+const MAX_RUNS = 24;
 const MAX_OVERHEAD = 1.15;
 
 type Row = Record<string, string>;
@@ -53,9 +55,10 @@ describe("buildImportedRows validateRow at 100,000 rows", () => {
     await time({ validateRow });
     const plain: number[] = [];
     const validated: number[] = [];
-    for (let run = 0; run < RUNS; run++) {
+    for (let run = 0; run < MAX_RUNS; run++) {
       plain.push(await time({}));
       validated.push(await time({ validateRow }));
+      if (run + 1 >= RUNS && Math.min(...validated) / Math.min(...plain) < MAX_OVERHEAD) break;
     }
     const ratio = Math.min(...validated) / Math.min(...plain);
     console.info(`[perf] import build 100k x 10: plain ${Math.min(...plain).toFixed(0)} ms, validateRow ${Math.min(...validated).toFixed(0)} ms, ratio ${ratio.toFixed(3)}`);

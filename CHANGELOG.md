@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Fixed the header menu that Shift+Alt+ArrowDown opens: when the mouse rested where the menu appeared, the first item lost its focus and no item was highlighted. A menu opened from the keyboard ignores hover until the mouse moves.
 - Fixed an edit that starts in a cell outside the visible area: a double click and `actions.startEditing` now scroll the cell into view, as the keys already did. A popup editor opens at the scrolled cell.
 - **Breaking:** fixed `importView` of a file without a name and without `options.name`: it named the view "View" in every language. It takes `labels.views.importedName`, "Imported view" in en-US. To keep "View", pass `options.name` or set `labels.views.importedName`. <!-- row: imported-view-name -->
 - Fixed the keys in a pinned column while the middle columns were scrolled sideways: ArrowDown, PageUp, PageDown, an edit start, `api.focus()` and `api.scrollTo` moved the middle columns to the start or the end. A pinned cell keeps the sideways scroll.

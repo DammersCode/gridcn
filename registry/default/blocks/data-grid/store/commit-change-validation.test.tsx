@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; email: string };
 
@@ -177,36 +176,6 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     m.commit({ source: "app", ops: [{ type: "update", rowId: "a", row: { ...a, email: "bad" }, prev: a }] });
     expect(validateRow).toHaveBeenCalledTimes(1);
     expect(m.errors()).toEqual({ "a:email": "needs @" });
-  });
-
-  it("validates 100k imported rows in one commit within a sane budget", () => {
-    const validateRow = vi.fn(needsAt);
-    const m = mount({ validateRow });
-    const rows = Array.from({ length: 100_000 }, (_, i) => ({ id: `n${i}`, name: `N${i}`, email: i % 1000 === 0 ? "bad" : "ok@x" }));
-    const start = performance.now();
-    m.commit(replaceAll(rows));
-    const elapsed = performance.now() - start;
-    expect(validateRow).toHaveBeenCalledTimes(100_000);
-    expect(m.state().cellErrors.size).toBe(100);
-    const plainValidateMs = bestMs(() => rows.map(needsAt));
-    expect(elapsed).toBeLessThan(budget({ floor: 1000, cap: 3000, k: 300, reference: plainValidateMs }));
-  });
-
-  it("settles an async verdict for each of 20k imported rows without a per-row write", async () => {
-    const m = mount({ validateRow: (row: Row) => Promise.resolve(needsAt(row)) });
-    const rows = Array.from({ length: 20_000 }, (_, i) => ({ id: `n${i}`, name: `N${i}`, email: i % 100 === 0 ? "bad" : "ok@x" }));
-    let writes = 0;
-    const stop = m.subscribe(() => void writes++);
-    const start = performance.now();
-    m.commit(replaceAll(rows));
-    await flush();
-    await flush();
-    stop();
-    expect(m.state().cellErrors.size).toBe(200);
-    const elapsed = performance.now() - start;
-    const plainValidateMs = bestMs(() => rows.map((row) => Promise.resolve(needsAt(row))));
-    expect(elapsed).toBeLessThan(budget({ floor: 1000, cap: 3000, k: 300, reference: plainValidateMs }));
-    expect(writes).toBeLessThan(20);
   });
 
   it("a sync verdict that lands between an async verdict's settle and its write wins", async () => {

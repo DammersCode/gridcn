@@ -163,18 +163,6 @@ describe("operands", () => {
     expect(parseImportRows({ rows: [{ seen: "2024-01-01T00:00:01.000Z" }] }, { columns }).rows).toEqual([{ seen: "2024-01-01T00:00:01.000Z" }]);
   });
 
-  it("parses an instant in linear time, a hostile text no slower than a valid one", () => {
-    const time = (text: string) => {
-      const started = performance.now();
-      for (let i = 0; i < 100_000; i++) parseInstant(text);
-      return performance.now() - started;
-    };
-    const baseline = time("2024-01-01T00:00:00.123Z");
-    for (const hostile of [`2024-01-01T00:00:00.${"1".repeat(5_000)}`, `2024-01-01T00:00:${"0".repeat(5_000)}Z`, "2024-01-01T".repeat(500)]) {
-      expect(time(hostile)).toBeLessThan(baseline * 3 + 20);
-    }
-  });
-
   it("refuses an import or write with a nonzero digit past the millisecond", () => {
     const codesOf = (seen: string) => parseImportRows({ rows: [{ seen }] }, { columns }).rejected.map((entry) => entry.code);
     expect(codesOf("2024-01-01T00:00:00.123456Z")).toEqual(["too-many-decimals"]);

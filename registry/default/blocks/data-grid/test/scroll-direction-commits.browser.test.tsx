@@ -1,6 +1,6 @@
 import { page, userEvent } from "vitest/browser";
 import { Profiler } from "react";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef } from "../data-grid";
 import "@/app/global.css";
@@ -14,16 +14,41 @@ const rows: Row[] = Array.from({ length: 1000 }, (_, r) => ({ id: `row-${r}`, ..
 const scroller = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const counter = { commits: 0 };
-// 24 quiet frames outlast the 150 ms idle reset of the velocity estimate and the scrollend commit.
+
+// The scroll debounce and the velocity idle reset run on page timers; under load they can fire after any frame count.
+const pendingTimers = new Set<number>();
+const realSetTimeout = window.setTimeout;
+const realClearTimeout = window.clearTimeout;
+beforeAll(() => {
+  window.setTimeout = ((handler: () => void, ms?: number, ...args: unknown[]) => {
+    const id = realSetTimeout(() => {
+      pendingTimers.delete(id);
+      handler(...(args as []));
+    }, ms);
+    pendingTimers.add(id);
+    return id;
+  }) as typeof window.setTimeout;
+  window.clearTimeout = ((id?: number) => {
+    if (id !== undefined) pendingTimers.delete(id);
+    realClearTimeout(id);
+  }) as typeof window.clearTimeout;
+});
+afterAll(() => {
+  window.setTimeout = realSetTimeout;
+  window.clearTimeout = realClearTimeout;
+});
+
+// Settled: no page timer pending, and the commits and scroll offsets unchanged for 24 frames.
 const settle = async (stableFrames = 24, maxFrames = 600) => {
   let last = "";
   let stable = 0;
   for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
     await frame();
-    const signature = [counter.commits, scroller()?.scrollTop, scroller()?.scrollLeft].join("|");
-    stable = signature === last ? stable + 1 : 0;
+    const signature = [counter.commits, scroller()?.scrollTop, scroller()?.scrollLeft, pendingTimers.size].join("|");
+    stable = signature === last && pendingTimers.size === 0 ? stable + 1 : 0;
     last = signature;
   }
+  expect(stable, "the grid settled within 600 frames").toBe(stableFrames);
 };
 
 async function renderCounted() {
@@ -38,7 +63,7 @@ async function renderCounted() {
   return counter;
 }
 
-describe("scroll direction and commits", () => {
+describe("scroll direction and commits", { timeout: 60_000 }, () => {
   it("commits as often per PageUp as per PageDown", async () => {
     const counter = await renderCounted();
     await userEvent.click(page.getByRole("gridcell", { name: "0:1", exact: true }));

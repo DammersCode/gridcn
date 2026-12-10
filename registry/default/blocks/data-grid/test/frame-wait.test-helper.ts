@@ -18,6 +18,20 @@ export async function untilStable<T>(read: () => T, { stableFrames = 3, maxFrame
   return last;
 }
 
+/** Records whether `check()` ever held from now on, tested on every DOM change; `onFirst` runs before any timer can end that state. */
+export function watchDom(check: () => boolean, onFirst?: () => void): { seen: () => boolean; stop: () => void } {
+  let seen = false;
+  const look = () => {
+    if (seen || !check()) return;
+    seen = true;
+    onFirst?.();
+  };
+  const observer = new MutationObserver(look);
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  look();
+  return { seen: () => (look(), seen), stop: () => observer.disconnect() };
+}
+
 /** `untilStable` for object values: compares JSON, and returns the last read. */
 export async function stableJson<T>(read: () => T): Promise<T> {
   await untilStable(() => JSON.stringify(read()));

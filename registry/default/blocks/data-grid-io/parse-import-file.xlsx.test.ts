@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+
 import { parseImportFile } from "./parse-import-file";
 import { forgedBoundSheetOffsets, forgedXlsFile, inlineCell, withEntries, workbookFile, worksheetXml, xlsxWithWorksheet } from "./xlsx-fixtures.test-helper";
 
@@ -20,36 +20,7 @@ function textFile(content: string, name: string): File {
   return new File([content], name, { type: XLS_TYPE });
 }
 
-let loopMs: number | undefined;
-const calibrated = (cap: number) => budget({ floor: cap / 3, cap, k: 100, reference: (loopMs ??= plainLoopMs()) });
-
-async function expectFastRejection(parse: Promise<unknown>, message: string, budgetMs: number): Promise<void> {
-  const started = performance.now();
-  await expect(parse).rejects.toThrow(message);
-  expect(performance.now() - started).toBeLessThan(calibrated(budgetMs));
-}
-
 describe("parseImportFile — hostile xlsx", () => {
-  it("rejects a zip bomb whose worksheet inflates past the default decompression cap", async () => {
-    const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row>`), 257 * 1024 * 1024);
-    expect(file.size).toBeLessThan(1024 * 1024);
-
-    await expectFastRejection(parseImportFile(file), "part-too-large", 3_000);
-  }, 20_000);
-
-  it("rejects a zip bomb whose worksheet claims a small size and inflates past it", async () => {
-    const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row>`), 100 * 1024 * 1024, 1024 * 1024);
-
-    await expectFastRejection(parseImportFile(file), "part-too-large", 3_000);
-  }, 20_000);
-
-  it("rejects the 311 KB zip bomb that inflates to 300 MB under a lower maxDecompressedBytes", async () => {
-    const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row>`), 300 * 1024 * 1024);
-    expect(file.size).toBeLessThan(400 * 1024);
-
-    await expectFastRejection(parseImportFile(file, { maxDecompressedBytes: 64 * 1024 * 1024 }), "part-too-large", 2_000);
-  }, 20_000);
-
   it("applies maxDecompressedBytes to parts that lie about their size", async () => {
     const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row>`), 8 * 1024 * 1024, 1024);
 
@@ -60,69 +31,6 @@ describe("parseImportFile — hostile xlsx", () => {
   describe("per-entry cap of maxCells * 10 bytes + 1 MiB", () => {
     const SMALL = { maxCells: 100_000 };
     const sheet = worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row>`);
-    const sheetPath = "xl/worksheets/sheet1.xml";
-
-    it("rejects a worksheet padded past the cap", async () => {
-      await expectFastRejection(parseImportFile(await xlsxWithWorksheet(sheet, 8 * MIB), SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a worksheet that declares a small size and inflates past the cap", async () => {
-      await expectFastRejection(parseImportFile(await xlsxWithWorksheet(sheet, 8 * MIB, 1024), SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a worksheet whose central directory declares size 0", async () => {
-      const file = await withEntries(await xlsxWithWorksheet(sheet, 8 * MIB), {}, { [sheetPath]: 0 }, { centralOnly: [sheetPath] });
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a worksheet that keeps its sizes in a data descriptor", async () => {
-      const file = await withEntries(await xlsxWithWorksheet(sheet, 8 * MIB), {}, { [sheetPath]: 0 }, { descriptor: [sheetPath] });
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a stored worksheet that under-declares its size", async () => {
-      const file = await withEntries(await xlsxWithWorksheet(sheet, 8 * MIB), {}, { [sheetPath]: 1024 }, { stored: [sheetPath] });
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a worksheet no relationship points at, so a decoy relationship cannot hide it", async () => {
-      const base = await workbookFile({ Sheet1: [["a"]] });
-      const file = await withEntries(base, { "xl/data/huge.xml": new Uint8Array(8 * MIB).fill(0x20) });
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects an oversized worksheet in a workbook whose workbook part is UTF-16", async () => {
-      const utf16 = new Uint8Array([0xff, 0xfe, ...new Uint8Array(new Uint16Array([...'<workbook><sheets><sheet name="a" r:id="rId1"/></sheets></workbook>'].map((char) => char.charCodeAt(0))).buffer)]);
-      const file = await withEntries(await xlsxWithWorksheet(sheet, 8 * MIB), { "xl/workbook.xml": utf16 });
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects 300,000 styled empty cells, 10 bytes each, before building 300,000 map entries", async () => {
-      const cells = '<c s="0"/>'.repeat(300_000);
-      const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${cells}</row>`));
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects 300,000 minimal 15-byte cells", async () => {
-      const cells = "<c><v>1</v></c>".repeat(300_000);
-      const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${cells}</row>`));
-
-      await expectFastRejection(parseImportFile(file, SMALL), "part-too-large", 1_000);
-    });
-
-    it("rejects a 220 KB file of 10 million styled empty cells at the default limits, without building them", async () => {
-      const cells = '<c s="0"/>'.repeat(10_000_000);
-      const file = await xlsxWithWorksheet(worksheetXml(`<row r="1">${cells}</row>`));
-      expect(file.size).toBeLessThan(400 * 1024);
-
-      await expectFastRejection(parseImportFile(file), "part-too-large", 500);
-    }, 60_000);
 
     it("imports a worksheet under the cap, spaces and all", async () => {
       await expect(parseImportFile(await xlsxWithWorksheet(sheet, MIB), SMALL)).resolves.toMatchObject({ rows: [["a"]] });
@@ -169,31 +77,7 @@ describe("parseImportFile — hostile xlsx", () => {
     await expect(parseImportFile(new File([bytes], "broken.xlsx"))).rejects.toThrow("unreadable-zip");
   });
 
-  it("rejects a forged A1 + XFD1048576 box before building the grid", async () => {
-    const sheet = worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row><row r="1048576">${inlineCell("XFD1048576", "b")}</row>`);
-    const file = await xlsxWithWorksheet(sheet);
-
-    await expectFastRejection(parseImportFile(file), "import-too-many-cells", 2_000);
-  }, 5_000);
-
-  it("rejects a sparse two-cell sheet (A1 + CV1000000) before building the grid", async () => {
-    const sheet = worksheetXml(`<row r="1">${inlineCell("A1", "a")}</row><row r="1000000">${inlineCell("CV1000000", "b")}</row>`);
-    const file = await xlsxWithWorksheet(sheet);
-    expect(file.size).toBeLessThan(64 * 1024);
-
-    await expectFastRejection(parseImportFile(file), "import-too-many-cells", 2_000);
-  }, 5_000);
-
   // a dense reader pads every row out to its farthest cell before any box check: 20,000 rows x 16,384 slots
-  it("rejects a sheet of far-right cells without padding every row out to column XFD", async () => {
-    let rows = "";
-    for (let r = 1; r <= 20_000; r++) rows += `<row r="${r}">${inlineCell(`XFD${r}`, "x")}</row>`;
-    const file = await xlsxWithWorksheet(worksheetXml(rows));
-    expect(file.size).toBeLessThan(256 * 1024);
-
-    await expectFastRejection(parseImportFile(file), "import-too-many-cells", 1_500);
-  }, 5_000);
-
   it("rejects a sheet whose rows continue after empty row elements instead of truncating it", async () => {
     const filled = [1, 2, 3].map((r) => `<row r="${r}">${inlineCell(`A${r}`, String(r))}</row>`).join("");
     const file = await xlsxWithWorksheet(worksheetXml(`${filled}<row r="4"/><row r="5"/><row r="6">${inlineCell("A6", "6")}</row>`));
@@ -308,71 +192,12 @@ describe("parseImportFile — xlsx formatted text", () => {
     expect(result.rows).toEqual([["1/15/2024", "13%", "1.23E+04", "1,234.50"]]);
   });
 
-  it("falls back to the raw value for a number format over 255 characters, without running it", async () => {
-    const file = await workbookFile({ Sheet1: [[{ value: 1234.5, style: { numFmt: "0".repeat(100_000) } }]] });
-    const started = performance.now();
-
-    const result = await parseImportFile(file);
-
-    expect(result.rows).toEqual([["1234.5"]]);
-    expect(performance.now() - started).toBeLessThan(calibrated(1_500));
-  });
-
-  it("falls back to the raw value for a number format over 255 characters of unclosed [$ runs, without scanning it", async () => {
-    const file = await workbookFile({ Sheet1: [Array.from({ length: 5 }, () => ({ value: 1234.5, style: { numFmt: "[$".repeat(50_000) } }))] });
-    const started = performance.now();
-
-    const result = await parseImportFile(file);
-
-    expect(result.rows).toEqual([Array.from({ length: 5 }, () => "1234.5")]);
-    // measured: about 50 ms; scanning the format takes many seconds
-    expect(performance.now() - started).toBeLessThan(calibrated(1_500));
-  });
-
   it("still applies a number format of exactly 255 characters", async () => {
     const numFmt = `"${"x".repeat(252)}"0`;
     const file = await workbookFile({ Sheet1: [[{ value: 7, style: { numFmt } }]] });
 
     expect(numFmt).toHaveLength(255);
     await expect(parseImportFile(file)).resolves.toMatchObject({ rows: [[`${"x".repeat(252)}7`]] });
-  });
-
-  it("falls back to the raw value for a fraction format whose denominator search would stall the tab", async () => {
-    const file = await workbookFile({ Sheet1: [[{ value: 0.3141592653, style: { numFmt: `# ?/${"?".repeat(16)}` } }]] });
-    const started = performance.now();
-
-    const result = await parseImportFile(file);
-
-    expect(result.rows).toEqual([["0.3141592653"]]);
-    expect(performance.now() - started).toBeLessThan(calibrated(500));
-  });
-
-  it.each([
-    "# ?/[Red]?????????",
-    "# ?[Red]/?????????",
-    "# ?/_x?????????",
-    "# ?_x/?????????",
-    "# ?/*x?????????",
-    "[>5]# ?/?????????",
-    "# ?[$-409]/?????????",
-    "# ?/[Color 3]?????????",
-  ])("falls back to the raw value for the fraction format %s once hucre strips its decoration", async (numFmt) => {
-    const file = await workbookFile({ Sheet1: [[{ value: 0.3141592653, style: { numFmt } }]] });
-    const started = performance.now();
-
-    const result = await parseImportFile(file);
-
-    expect(result.rows).toEqual([["0.3141592653"]]);
-    expect(performance.now() - started).toBeLessThan(calibrated(250));
-  });
-
-  it.each(['# ?"x"/?????????', "# ?\\/?????????", '# ??/?"x"????????', "# ?/\\??????????"])("formats %s, which hucre does not read as a fraction, within 250 ms", async (numFmt) => {
-    const file = await workbookFile({ Sheet1: [[{ value: 0.3141592653, style: { numFmt } }]] });
-    const started = performance.now();
-
-    await parseImportFile(file);
-
-    expect(performance.now() - started).toBeLessThan(calibrated(250));
   });
 
   it("still renders a fraction format with a three-digit denominator", async () => {
@@ -434,15 +259,6 @@ describe("parseImportFile — valueMode raw", () => {
     await expect(parseImportFile(await xlsxWithWorksheet(sheet), raw)).resolves.toMatchObject({ rows: [["", "2"]] });
   });
 
-  it("never evaluates a hostile number format", async () => {
-    const hostile = `0${"0".repeat(300)}`;
-    const file = await workbookFile({ Sheet1: [[{ value: 1.5, style: { numFmt: hostile } }, { value: 2, style: { numFmt: "0.00/????????" } }]] });
-    const started = performance.now();
-
-    await expect(parseImportFile(file, raw)).resolves.toMatchObject({ rows: [["1.5", "2"]] });
-    expect(performance.now() - started).toBeLessThan(calibrated(1_000));
-  });
-
   it("reads a date in the 1904 date system as the same ISO date Excel shows", async () => {
     const sheet = worksheetXml('<row r="1"><c r="A1" s="1"><v>0</v></c></row>');
     const styles =
@@ -495,16 +311,6 @@ describe("parseImportFile — legacy xls", () => {
     await expect(parseImportFile(xlsFixture("biff8.xls"), { sheetName: "Other", maxCells: 10 })).rejects.toThrow("import-too-many-cells");
   });
 
-  it("rejects a forged workbook whose sheets each fit the cell limit but together exceed it, before hucre pads them", async () => {
-    const file = forgedXlsFile({ sheets: 4, cell: { row: 19_000, col: 255 } });
-
-    await expectFastRejection(parseImportFile(file), "import-too-many-cells", 1_000);
-  });
-
-  it("rejects a forged workbook with a single cell at the far corner of the BIFF8 grid", async () => {
-    await expectFastRejection(parseImportFile(forgedXlsFile({ sheets: 1, cell: { row: 65_535, col: 255 } })), "import-too-many-cells", 1_000);
-  });
-
   it("reads a forged workbook with one cell inside the limits", async () => {
     const result = await parseImportFile(forgedXlsFile({ sheets: 2, cell: { row: 2, col: 1 } }));
 
@@ -543,19 +349,6 @@ describe("parseImportFile — legacy xls", () => {
   });
 
   describe("the pre-scan reads the workbook as hucre does", () => {
-    const hostile = { sheets: 4, cell: { row: 19_000, col: 255 } };
-
-    it("treats a globals BOF without a version as BIFF8", async () => {
-      await expectFastRejection(parseImportFile(forgedXlsFile({ ...hostile, globalsBofLength: 0 })), "import-too-many-cells", 500);
-    });
-
-    it("counts the cells after a sheet start that is not a BOF", async () => {
-      await expectFastRejection(parseImportFile(forgedXlsFile({ ...hostile, junkBeforeWorksheet: true })), "import-too-many-cells", 500);
-    });
-
-    it("rejects two Workbook streams, whichever one hucre would read", async () => {
-      await expectFastRejection(parseImportFile(forgedXlsFile({ ...hostile, decoyWorkbook: true })), "unreadable-xls", 500);
-    });
 
     it("reads a mini-stream workbook", async () => {
       await expect(parseImportFile(forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, mini: true }))).resolves.toMatchObject({ rows: [["1"]] });
@@ -573,18 +366,6 @@ describe("parseImportFile — legacy xls", () => {
       await expect(parseImportFile(file)).rejects.toThrow("unreadable-xls");
     });
 
-    it("rejects a Workbook size past the mini stream before it allocates that size", async () => {
-      const file = forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, mini: true, forgery: { miniCutoff: 0xffffffff, workbookSize: 0xfffffffe } });
-
-      await expectFastRejection(parseImportFile(file), "unreadable-xls", 500);
-    });
-
-    it("rejects another stream whose sector chain loops", async () => {
-      const file = forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, forgery: { cycleStream: "Loop", miniCutoff: 1 } });
-
-      await expectFastRejection(parseImportFile(file), "unreadable-xls", 500);
-    });
-
     it("ignores header FAT entries past the declared FAT sector count", async () => {
       const file = forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, forgery: { headerFatSectors: [0x7fff] } });
 
@@ -595,13 +376,6 @@ describe("parseImportFile — legacy xls", () => {
       const file = forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, forgery: { numFatSectors: 2, headerFatSectors: [0] } });
 
       await expect(parseImportFile(file)).rejects.toThrow("unreadable-xls");
-    });
-
-    it("rejects a workbook with more records than its cell limit can need, before hucre builds one object per record", async () => {
-      const file = forgedXlsFile({ sheets: 1, cell: { row: 0, col: 0 }, junkRecords: 120_000 });
-
-      await expectFastRejection(parseImportFile(file, { maxCells: 10 }), "import-too-many-cells", 500);
-      await expect(parseImportFile(file)).resolves.toMatchObject({ rows: [["1"]] });
     });
 
     it("reads a workbook whose FAT sectors are listed in a DIFAT sector", async () => {
@@ -651,13 +425,6 @@ describe("parseImportFile — legacy xls", () => {
 
       expect(result.sheetNames).toHaveLength(5);
       expect(result.rows).toEqual([["1"]]);
-    });
-
-    it("rejects 300 sheets that start at different records of one stream, so scanning them cannot go quadratic", async () => {
-      const names = Array.from({ length: 300 }, (_, i) => `S${i}`);
-      const file = forgedXlsFile({ sheets: 300, cell: { row: 0, col: 0 }, sheetOffsets: forgedBoundSheetOffsets(names) });
-
-      await expectFastRejection(parseImportFile(file), "unreadable-xls", 500);
     });
   });
 

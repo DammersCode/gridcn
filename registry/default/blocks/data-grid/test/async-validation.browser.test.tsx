@@ -40,7 +40,8 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 let validations = 0;
-let holdMs = 30;
+/** When set, validation waits for it instead of the default 30 ms, so a test decides when the schema resolves. */
+let hold: Promise<void> | null = null;
 
 /**
  * Async Standard Schema over the name column: uppercases what it accepts, rejects "bad". The delay
@@ -53,7 +54,7 @@ function asyncNameSchema() {
       version: 1,
       vendor: "mock",
       validate: async (value: unknown) => {
-        await latency(holdMs);
+        await (hold ?? latency(30));
         validations += 1;
         return value === "bad" ? { issues: [{ message: "not allowed" }] } : { value: String(value).toUpperCase() };
       },
@@ -151,13 +152,21 @@ describe("async Standard Schema on a click-away edit commit", () => {
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
-    // edit row 0's name, then click row 1's name while the schema (~30ms) is still pending —
+    // edit row 0's name, then click row 1's name while the schema is still pending —
     // the blur fires the commit, the click moves the selection
     await userEvent.dblClick(gridCells()[1]!);
     const input = document.querySelector<HTMLInputElement>('[role="gridcell"][data-editing="true"] input')!;
     await userEvent.clear(input);
     await userEvent.type(input, "alpha");
-    await userEvent.click(gridCells()[4]!);
+    const schema = Promise.withResolvers<void>();
+    hold = schema.promise;
+    try {
+      await userEvent.click(gridCells()[4]!);
+      expect(onDataChange).not.toHaveBeenCalled();
+    } finally {
+      schema.resolve();
+      hold = null;
+    }
 
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalledTimes(1));
     const [nextData] = onDataChange.mock.calls[0]!;
@@ -260,17 +269,21 @@ describe("restarting an edit session on the same cell", () => {
     await userEvent.dblClick(gridCells()[1]!);
     await userEvent.clear(editorInput()!);
     await userEvent.type(editorInput()!, "alpha");
-    holdMs = 400;
+    const schema = Promise.withResolvers<void>();
+    hold = schema.promise;
     const before = validations;
-    await userEvent.keyboard("{Enter}"); // the schema holds the commit for ~30 ms
-
-    getStore().getState().actions.startEditing({ rowId: "row-0", columnId: "name" });
+    try {
+      await userEvent.keyboard("{Enter}");
+      getStore().getState().actions.startEditing({ rowId: "row-0", columnId: "name" });
+    } finally {
+      schema.resolve();
+      hold = null;
+    }
     await vi.waitFor(() => expect(validations).toBeGreaterThan(before));
     await frames(2);
 
     expect(onDataChange).not.toHaveBeenCalled();
     expect(getStore().getState().editing).toMatchObject({ rowId: "row-0", columnId: "name" });
     expect(editorInput()?.readOnly).toBe(false);
-    holdMs = 30;
   });
 });

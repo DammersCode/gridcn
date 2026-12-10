@@ -11,7 +11,7 @@ execSync("pnpm types:gen", { stdio: "ignore" });
 const jobs = [
   ["types", "npx tsc --noEmit"],
   ["lint", "pnpm lint"],
-  ["unit", "npx vitest run --project unit"],
+  ["unit", "npx vitest run --project unit --project unit-perf"],
 ];
 const dir = mkdtempSync(join(tmpdir(), "gates-fast-"));
 

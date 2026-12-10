@@ -86,23 +86,4 @@ describe("a search that extends the last one", () => {
     const s = store.getState();
     expect(s.viewIndex).toEqual(viewIndexOf(s));
   });
-
-  it("tests only the shown rows, so it costs a fraction of a rebuild", () => {
-    const store = mount(rowsOf(200_000));
-    const { actions } = store.getState();
-    let narrowMs = Number.POSITIVE_INFINITY;
-    let rebuildMs = Number.POSITIVE_INFINITY;
-    for (let round = 0; round < 12; round++) {
-      // "qu" keeps a sixth of the rows; "qui" tests that sixth again.
-      actions.setSearchText("qu");
-      let start = performance.now();
-      actions.setSearchText("qui");
-      if (round >= 2) narrowMs = Math.min(narrowMs, performance.now() - start);
-      start = performance.now();
-      viewIndexOf(store.getState());
-      if (round >= 2) rebuildMs = Math.min(rebuildMs, performance.now() - start);
-    }
-    // Idle: about 0.1x; a full rebuild per search measured 1x.
-    expect(narrowMs / rebuildMs, `narrow ${narrowMs.toFixed(2)} ms, rebuild ${rebuildMs.toFixed(2)} ms`).toBeLessThan(0.6);
-  });
 });

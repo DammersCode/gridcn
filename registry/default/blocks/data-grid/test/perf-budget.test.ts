@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { IS_CI, budget, ciFactor } from "./perf-budget.test-helper";
+import { describe, expect, it, vi } from "vitest";
+import { IS_CI, budget, ciFactor, fastestRatio } from "./perf-budget.test-helper";
 
 describe("perf budget", () => {
   it("detects CI only for the string true", () => {
@@ -28,5 +28,22 @@ describe("perf budget", () => {
     expect(budget({ floor: 50, cap: 200, k: 3, reference: 120, ci: true })).toBe(360);
     expect(budget({ floor: 50, cap: 200, k: 3, reference: 1_000, ci: true })).toBe(400);
     expect(budget({ floor: 50, cap: 200, ci: true, ciFactor: 3 })).toBe(150);
+  });
+
+  it("times more rounds only while the ratio of the fastest runs is over the bound", () => {
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const run = (durations: number[]) => () => void (clock += durations.shift() ?? 1);
+    try {
+      // warmup 50/10, then a loaded 30/10, then idle 12/10 brings the ratio of the fastest runs to 1.2
+      const loaded = { subject: run([50, 30, 30, 12, 12]), reference: run([10, 10, 10, 10, 10]) };
+      expect(fastestRatio(loaded.subject, loaded.reference, 1.5, { minRounds: 2 })).toEqual({ ratio: 1.2, subjectMs: 12, referenceMs: 10 });
+      const regressed = { subject: run(Array(9).fill(30)), reference: run(Array(9).fill(10)) };
+      let rounds = 0;
+      expect(fastestRatio(() => (rounds++, regressed.subject()), regressed.reference, 1.5, { maxRounds: 8 }).ratio).toBe(3);
+      expect(rounds).toBe(9);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

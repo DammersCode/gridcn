@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, isValidElement, useContext, useRef, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useContext, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -69,13 +69,17 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   const labels = useContextMenuLabels();
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
+  // a keyboard-opened menu ignores hover until the pointer really moves: a resting pointer under the popup took the first item's focus
+  const [hoverHighlights, setHoverHighlights] = useState(true);
 
   return (
     <DropdownMenu
+      highlightItemOnHover={hoverHighlights}
       onOpenChange={(open, details) => {
         if (!open) return;
         const target = details.event?.target;
         keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
+        setHoverHighlights(!keyboardOpenedRef.current);
         const focused = document.activeElement;
         openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
       }}
@@ -90,6 +94,9 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         align="end"
         // size to the labels, not the chevron anchor, so no label wraps; a narrow viewport truncates them
         className={cn("w-auto max-w-(--available-width) whitespace-nowrap", className)}
+        onPointerMove={(event) => {
+          if (!hoverHighlights && (event.movementX !== 0 || event.movementY !== 0)) setHoverHighlights(true);
+        }}
         // the trigger is a tab stop only at zero rows; openColumnMenu opens it from a focused header button or the active cell
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;

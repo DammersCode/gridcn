@@ -18,7 +18,10 @@ import AnnouncementsDemo from "@/registry/default/examples/data-grid-announcemen
 import ColumnLayoutDemo from "@/registry/default/examples/data-grid-column-layout-demo";
 import CustomCellDemo from "@/registry/default/examples/data-grid-custom-cell-demo";
 import LargeDataDemo from "@/registry/default/examples/data-grid-large-data-demo";
+import { watchDom } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
+
+const pendingShows = () => document.body.textContent?.includes("Asking the server for the lock...") ?? false;
 
 const DEMOS = [
   ["announcements", <AnnouncementsDemo key="announcements" />],
@@ -123,16 +126,20 @@ describe("build docs demos", () => {
 
   it("gate-timeout: the pending line shows while the fast server answers, then the editor opens", async () => {
     await render(<GateTimeoutDemo />);
+    const pending = watchDom(pendingShows);
     await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
+    await expect.poll(pending.seen).toBe(true);
+    pending.stop();
     await expect.poll(() => document.querySelector('[role="grid"] input')).not.toBeNull();
   });
 
   it("gate-timeout: the slow server runs past the timeout, so the editor stays closed and onGateAborted logs it", async () => {
     await render(<GateTimeoutDemo />);
     await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
+    const pending = watchDom(pendingShows);
     await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
+    await expect.poll(pending.seen).toBe(true);
+    pending.stop();
     await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "timeout"'), { timeout: 4_000 }).toBeVisible();
     expect(page.getByText("Asking the server for the lock...").query()).toBeNull();
     expect(document.querySelector('[role="grid"] input')).toBeNull();
@@ -141,10 +148,17 @@ describe("build docs demos", () => {
   it("gate-timeout: Escape cancels the wait, so the editor stays closed and onGateAborted logs it", async () => {
     await render(<GateTimeoutDemo />);
     await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
-    await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.element(page.getByText("Asking the server for the lock...")).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "cancelled"')).toBeVisible();
+    const cell = await firstCell("title", "first-title");
+    // the gate timeout and the server answer wait on frozen timers, so the real Escape lands inside the wait however slow
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await userEvent.dblClick(cell);
+      await expect.poll(pendingShows).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "cancelled"')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(document.querySelector('[role="grid"] input')).toBeNull();
   });
 

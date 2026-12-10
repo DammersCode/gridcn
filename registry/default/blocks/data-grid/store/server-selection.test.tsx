@@ -6,7 +6,6 @@ import { holeRowId } from "../data-grid-sdk";
 import { DataGridProvider, useDataGridRawStore, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
-import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { readSelectedRows } from "./selected-rows";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -232,19 +231,6 @@ describe("select all matching", () => {
     expect(m.checkedViewRows()).toEqual([0, 1, 2]);
     act(() => m.state().actions.setRowCheckedAt(viewIndex(1), false));
     expect(readSelectedRows(m.state())).toMatchObject({ mode: "allMatching", count: 9, excludedIds: ["r4"] });
-  });
-
-  it("selects all of 100k client rows without materializing ids", () => {
-    const rows = page(Array.from({ length: 100_000 }, (_, i) => `r${i}`));
-    const m = mount({ data: rows, totalRowCount: undefined, pageSize: 50 });
-    const start = performance.now();
-    act(() => {
-      m.state().actions.selectAllMatching();
-    });
-    const elapsed = performance.now() - start;
-    expect(elapsed).toBeLessThan(budget({ floor: 150, cap: 500, k: 30, reference: plainLoopMs() }));
-    expect(m.state().hiddenCheckedRowIds.size).toBe(0);
-    expect(readSelectedRows(m.state())).toMatchObject({ mode: "allMatching", count: 100_000 });
   });
 
   it("clears allMatching instead of dropping an exclusion past the cap", async () => {

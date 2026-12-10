@@ -97,7 +97,7 @@ describe("xlsxWriter: stream", () => {
     expect(result).toEqual({ rowCount: 1_048_575, truncated: true });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("rows (the Excel sheet limit)"));
     warn.mockRestore();
-  }, 60_000);
+  }, 240_000); // a hang guard: the 1,048,576-row walk took 70 s under coverage on a loaded machine
 
   it("writes an empty sheet with only the header, and with no header at all", async () => {
     for (const how of ["loaded", "source"] as const) {
