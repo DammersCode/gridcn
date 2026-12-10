@@ -277,6 +277,16 @@ A single failed test: rerun that one file once before debugging (timing-budget p
 
 Before pushing, additionally mirror the remaining `.github/workflows/ci.yml` steps locally: `pnpm test:compiler`, `pnpm build` (stop any running dev server first — shared `.next`), `pnpm registry:build`, then `node scripts/normalize-payload-eol.mjs`, `git add public/r`, and `pnpm registry:verify`. When a registry payload changed, also run `pnpm test:e2e-install` (installs the affected demos into a fresh Next.js app, then type-checks, builds, and renders them; about 5–10 minutes). That run also executes the feature smoke suite (`scripts/e2e-smoke.mjs`, 14 scenarios against `next start` of the installed app, about 30 s) when a demo changed or you pass `--smoke`. `pnpm test:e2e-smoke [app dir]` runs only that suite against an app prepared by `pnpm test:e2e-install --reuse` (default `<tmpdir>/gridcn-e2e-scaffold`), and it needs the browser lock like the other browser runs. The CI-only steps (`shadcn registry validate`, hosted-registry verify — both need the pushed SHA or the deployment) are the final authority: a push is not done until GitHub CI is green on it.
 
+### UI screenshots
+
+A change to anything a user can see (grid, add-on, example, docs site) needs a before and an after screenshot of exactly the changed state, so a person can check it before it is accepted.
+
+- Take "before" on the old code and "after" on the new code: same page, same viewport, same theme, same state (open menu, focused cell, error text).
+- Crop each picture to the part that changed (the filter popup, the heading, one menu), with just enough around it to know where it is. Use the same crop for before and after. One pair per changed part.
+- Put the pictures and `index.html` in `.crew/screenshots/<change>/`. The page has a title, one line that says what changed, a heading per pair, "Before" on the left and "After" on the right. A click on a picture shows it full screen; a click or Escape closes it. All text is English.
+- Show the page to the user before you report the change as done.
+- In a pull or merge request, add the pictures to the description as a table with the columns `Before` and `After`. Upload them as attachments; never commit screenshots.
+
 ### Push and commits
 
 - Push only when the user explicitly asks for it.
