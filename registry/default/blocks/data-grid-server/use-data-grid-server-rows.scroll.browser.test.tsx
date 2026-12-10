@@ -81,6 +81,8 @@ function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (serve
 const skeletonCells = () => document.querySelectorAll('[role="gridcell"][data-skeleton]').length;
 const scrollGridTo = async (row: number) => {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+  // The row count arrives with block 0; a scroll before it commits clamps to the short grid.
+  await expect.poll(() => grid.scrollHeight - grid.clientHeight).toBeGreaterThanOrEqual(row * ROW_HEIGHT);
   grid.scrollTop = row * ROW_HEIGHT;
   grid.dispatchEvent(new Event("scroll"));
   await settle();
@@ -426,6 +428,7 @@ describe("scroll mode: after a scroll beyond the origin rebase", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await vi.waitFor(() => expect(server.pending).toHaveLength(1));
     await server.resolveAll();
+    await expect.element(page.getByText("Person 0")).toBeInTheDocument();
     const headerOffset = offsetsFromScroll()[0]!;
     expect(firstRowHeight()).toBe(ROW_HEIGHT);
 
