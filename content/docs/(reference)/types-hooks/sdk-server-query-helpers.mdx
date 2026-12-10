@@ -50,7 +50,7 @@ The four ORM adapters wrap `createGridQuery`. An adapter for another ORM supplie
 | `RawGroupRow` | `{ key, count, childCount, aggregates, pivotCells? }` | One group row as the database returns it from `selectGroups`. `pivotCells` holds one value for each key and aggregate, key first. |
 | `ParseQueryOptions` | `{ columns, request, rowCount?, limits?, timeZone?, paging?, capabilities? }` | The options of `parseQuery`. `request` is a `QueryRequestKind`. |
 | `CustomHandler` | `({ column, value }) => unknown` | The handler of a custom filter operator. It returns the SQL piece for the column and the filter value. |
-| `SqlAlgebra` | `{ dialect, raw, param, column, cat, native }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, a column reference, a join of pieces, and a driver value. `dialect` is `"pg"` or `"sqlite"`. |
+| `SqlAlgebra` | `{ dialect, raw, param, column, cat, native }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, and a column reference. `cat` joins pieces with no separator, and `native` wraps what a custom operator handler returned. `dialect` is `"pg"` or `"sqlite"`. |
 
 ## Query plans [#plans]
 

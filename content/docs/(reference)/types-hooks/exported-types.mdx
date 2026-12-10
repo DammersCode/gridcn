@@ -45,6 +45,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `EMPTY_SELECTION_STATE` | A frozen `SelectionState` | The selection with nothing selected. |
 | `CellRange` | `{ start, end }` | Two `CellRef` corners of a rectangle, in either diagonal order. |
 | `SelectionState` | `{ anchor, range, rangeStack, rowIds, columnIds }` | The selection in stable terms. It is the payload of `onSelectionChange`. The active cell is not part of it. The `selection` and `defaultSelection` props, `getSelection`, and `setSelection` use it too. |
 | `GridSelection` | `{ current, rows, columns }` | The selection in view index. `current` holds `cell`, `range`, and `rangeStack`. |
@@ -59,6 +60,9 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `SaveContext` | `{ actions, signal }` | The second argument of `onSave`. `signal` aborts on unmount or after `saveTimeoutMs`. |
+| `ClipboardCopyCtx` | `{ row, column, text }` | The ctx of `processCellForClipboard`. `text` is the copy text of the cell type. |
+| `ClipboardPasteCtx` | `{ row, column, fromText, signal }` | The ctx of `processCellFromClipboard`. `fromText` is the parser of the column. |
 | `DataOp<TData>` | An `update`, `insert`, `delete`, or `move` operation | One row operation, addressed by row id. |
 | `RowPatch` | `{ rowId, changes }` | One whole-row update for `actions.updateRows`. `changes` maps column ids to new values. |
 | `CellPatch` | `{ rowId, columnId, value }` | One cell write for `actions.updateCells`, addressed by row id and column id. The grid skips an unknown id. |
@@ -88,6 +92,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `FetchFilterValues` | `(ctx) => Promise<{ values }>` | Loads the values of a column for the header filter and the `isAnyOf` input. |
 | `SortSpec` | `{ columnId, direction }` | One sort. `direction` is `"asc"` or `"desc"`. |
 | `FilterSpec` | `{ filterId?, columnId, operator, value?, matchCase? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
 | `FilterOperator` | `BuiltInFilterOperator \| string` | A built-in operator, or the `id` of a custom operator. |

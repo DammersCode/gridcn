@@ -184,7 +184,7 @@ A resolver is a plain function. Read grid state from `ctx`. Read hook values in 
 
 ## Server mode
 
-On a server grid, **All matching** turns off Duplicate and Delete. Duplicate does nothing on unloaded rows, and Delete skips them, with the reason `"unloaded-rows"`. See [Row operations](/docs/rows-pages-menus/row-operations#server-mode).
+On a server grid, **All matching** turns off Duplicate and Delete. One unloaded target stops Duplicate, and Delete skips unloaded rows, with the reason `"unloaded-rows"`. See [Row operations](/docs/rows-pages-menus/row-operations#server-mode).
 
 ## Touch and paste
 
