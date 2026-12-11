@@ -19,6 +19,7 @@ import { stepRangeEdge } from "./group-positions";
 import { NO_REMEMBERED_ROWS, keepsCheckedRows } from "./hidden-checked-rows";
 import { isPivotColumn, pivotCellAt } from "./pivot-view";
 import { rowGestureAt } from "./row-gestures";
+import { isViewRowSelectable, withoutNewUnselectable } from "./selectable-rows";
 import { resolveSelectionState } from "./selection-state";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridStoreState } from "./types";
@@ -97,10 +98,17 @@ function clickedRows(selection: GridSelection, next: GridSelection): GridSelecti
 /** Without multi-range or range selection, ctrl-click and shift-click toggle only this row. */
 function rowClickModes(s: DataGridStoreState, opts: RowClickOptions) {
   return {
-    additive: opts.additive && s.enableMultiRange,
-    extendFromLast: opts.extendFromLast && s.enableRangeSelection,
+    additive: opts.additive && s.enableMultiRange && s.enableMultiRowSelection,
+    extendFromLast: opts.extendFromLast && s.enableRangeSelection && s.enableMultiRowSelection,
     from: opts.from ?? s.lastHighlightedRow ?? undefined,
   };
+}
+
+/** The check rule that holds only the row at `index`, for a grid that checks one row. */
+function checkedOnly(s: DataGridStoreState, checks: ReturnType<typeof treeChecksOf>, index: number) {
+  const dataIndex = dataIndexAt(s, index);
+  const row = dataIndex === undefined ? undefined : s.data[dataIndex];
+  return row === undefined || dataIndex === undefined ? undefined : checks?.fromIds(s, new Set([s.getRowId(row, dataIndex)]));
 }
 
 function selectRowAtImpl({ set, get, announceChecked }: StoreKit, index: number, opts: RowClickOptions): void {
@@ -108,12 +116,14 @@ function selectRowAtImpl({ set, get, announceChecked }: StoreKit, index: number,
   const { selection } = s;
   if (!s.enableRowSelection || s.pivot) return;
   const { additive, extendFromLast, from } = rowClickModes(s, opts);
-  const next = selectRowPure(selection, index, { additive, extendFromLast, from });
+  if (!extendFromLast && !isViewRowSelectable(s, index) && !(additive && selection.rows.hasIndex(index))) return;
+  const picked = selectRowPure(selection, index, { additive, extendFromLast, from });
+  const next = extendFromLast ? { ...picked, rows: withoutNewUnselectable(s, picked.rows, selection.rows) } : picked;
   const written = clickedRows(selection, next);
   // A plain number click checks only this row, so it cannot leave every unloaded row selected.
   const ended = s.allMatching && !additive && !extendFromLast ? NO_REMEMBERED_ROWS : {};
   const checks = treeChecksOf(s);
-  const tree = checks?.rowClick(s, index, additive, extendFromLast ? from : undefined);
+  const tree = s.enableMultiRowSelection ? checks?.rowClick(s, index, additive, extendFromLast ? from : undefined) : checkedOnly(s, checks, index);
   if (tree === null) return;
   set({
     ...tree,

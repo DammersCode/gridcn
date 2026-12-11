@@ -12,6 +12,7 @@ import type { DataGridStoreState } from "./types";
 import { clientSearchNarrows } from "./view-filters";
 import { dataIndexOf } from "./view-rows";
 import { warnerOf } from "./group-view";
+import { isDataRowSelectable } from "./selectable-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -20,7 +21,7 @@ type Rule = CheckRule;
 /** The store fields that a tree check decision reads. */
 export type CheckSource = { viewIndex: readonly number[] } & Pick<
   DataGridStoreState,
-  "data" | "getRowId" | "treeChecks" | "checkSubtree" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText" | "searchMode"
+  "data" | "getRowId" | "treeChecks" | "checkSubtree" | "selection" | "dataWrite" | "checkedRowsLifetime" | "sortMode" | "filterMode" | "totalRowCount" | "filterState" | "filterJoin" | "sortState" | "searchText" | "searchMode" | "isRowSelectable"
 >;
 
 /** A store patch, `null` when the rule would pass the decision cap, `undefined` when the view is no tree. */
@@ -116,9 +117,9 @@ function decidedOf(rule: Rule): boolean {
 }
 
 // Bit 1 checked, bit 2 unchecked, so 3 is mixed.
-function aggregateOf(m: Model, rule: Rule, own: Int8Array): { agg: Uint8Array; remembered: string[] } {
+function aggregateOf(m: Model, rule: Rule, own: Int8Array, neutral: Uint8Array | null): { agg: Uint8Array; remembered: string[] } {
   const agg = new Uint8Array(m.n);
-  for (const i of m.order) if (m.kept[i]) agg[i] = own[i] ? 1 : 2;
+  for (const i of m.order) if (m.kept[i]) agg[i] = neutral?.[i] ? 0 : own[i] ? 1 : 2;
   const remembered: string[] = [];
   for (const [id, kind] of rule.decisions) {
     if (m.idx.has(id)) continue;
@@ -134,14 +135,14 @@ function aggregateOf(m: Model, rule: Rule, own: Int8Array): { agg: Uint8Array; r
   return { agg, remembered };
 }
 
-function collectKept(m: Model, agg: Uint8Array, own: Int8Array) {
+function collectKept(m: Model, agg: Uint8Array, own: Int8Array, neutral: Uint8Array | null) {
   const checked: number[] = [];
   const checkedIds: string[] = [];
   const mixedIds: string[] = [];
   let allKept = true;
   let unloaded = false;
   for (const i of m.order) {
-    if (!m.kept[i]) continue;
+    if (!m.kept[i] || neutral?.[i]) continue;
     const id = m.id(i);
     if (agg[i] !== 1) allKept = false;
     if (id === undefined) unloaded ||= own[i] === 1;
@@ -154,14 +155,23 @@ function collectKept(m: Model, agg: Uint8Array, own: Int8Array) {
   return { checked, checkedIds, mixedIds, allKept, unloaded };
 }
 
-function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean): TreeChecks {
+/** The rows that show no check of their own: unselectable, and not checked by an explicit decision. */
+function neutralOf(s: CheckSource, m: Model, rule: Rule): Uint8Array | null {
+  if (!s.isRowSelectable) return null;
+  const dec = decisionsOf(m, rule);
+  const neutral = new Uint8Array(m.n);
+  for (let i = 0; i < m.n; i++) if (m.inTree[i] && (dec[i] ?? 0) < 2 && m.id(i) !== undefined && !isDataRowSelectable(s, i)) neutral[i] = 1;
+  return neutral;
+}
+
+function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: boolean, neutral: Uint8Array | null): TreeChecks {
   const dec = decisionsOf(m, rule);
   const own = ownStates(m, rule, dec);
-  const { agg, remembered } = aggregateOf(m, rule, own);
-  const { checked, checkedIds, mixedIds, allKept, unloaded } = collectKept(m, agg, own);
+  const { agg, remembered } = aggregateOf(m, rule, own, neutral);
+  const { checked, checkedIds, mixedIds, allKept, unloaded } = collectKept(m, agg, own, neutral);
   if (remembers && !m.server) {
     for (let i = 0; i < m.n; i++) {
-      const id = own[i] && !m.kept[i] ? m.id(i) : undefined;
+      const id = own[i] && !m.kept[i] && !neutral?.[i] ? m.id(i) : undefined;
       if (id !== undefined) remembered.push(id);
     }
   }
@@ -222,7 +232,7 @@ function patchOf(s: CheckSource, m: Model, rule: Rule | null): CheckPatch {
 
 function rulePatch(s: CheckSource, m: Model, rule: Rule): NonNullable<CheckPatch> {
   const empty = !rule.all && rule.decisions.size === 0;
-  const treeChecks = empty ? null : evaluate(m, rule, s.viewIndex, hiddenCheckedRowsActive(s));
+  const treeChecks = empty ? null : evaluate(m, rule, s.viewIndex, hiddenCheckedRowsActive(s), neutralOf(s, m, rule));
   return { treeChecks, selection: { ...s.selection, rows: rowsOf(treeChecks, s.viewIndex, m) } };
 }
 
@@ -236,6 +246,13 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
 }
 
 type Gesture = (m: Model, own: Int8Array, desired: Int8Array, touched: Uint8Array) => boolean | void;
+
+/** A gesture of the user: a row that may not be checked keeps the state it had, so only a host can check it. */
+const byUser = (s: CheckSource, gesture: Gesture): Gesture => (m, own, desired, touched) => {
+  const all = gesture(m, own, desired, touched);
+  if (s.isRowSelectable) for (let i = 0; i < m.n; i++) if (desired[i] === 1 && own[i] !== 1 && m.id(i) !== undefined && !isDataRowSelectable(s, i)) desired[i] = own[i] ?? 0;
+  return all;
+};
 
 /** The cap warning, once per grid and case: a gesture past the cap changes nothing, and a rebuild past it clears every check. */
 function warnCap(s: Pick<CheckSource, "dataWrite">, cleared: boolean): void {
@@ -281,16 +298,16 @@ const keptRoots = (m: Model, rows: Uint8Array) => m.order.filter((i) => rows[i] 
 
 /** The click rule on the data row `row`: it and its descendants take `checked`; filter-hidden descendants stay unchecked. */
 function click(s: CheckSource, row: number, checked: boolean, reset = false): CheckPatch {
-  return write(s, (m, _own, desired, touched) => {
+  return write(s, byUser(s, (m, _own, desired, touched) => {
     if (reset) desired.fill(0);
     if (m.inTree[row]) setSubtree(m, desired, touched, row, checked);
-  }, reset ? null : undefined);
+  }), reset ? null : undefined);
 }
 
 /** The range rule over the view rows `from` to `to` on `base`: each row takes `checked` with its subtree, and the shown descendants past the range take the opposite. */
 function range(s: CheckSource, from: number, to: number, checked: boolean, base: Rule | null): CheckPatch {
   const [lo, hi] = from <= to ? [from, to] : [to, from];
-  return write(s, (m, _own, desired, touched) => {
+  return write(s, byUser(s, (m, _own, desired, touched) => {
     const inRange = new Uint8Array(m.n);
     for (let v = lo; v <= hi; v++) {
       const row = dataIndexOf(s.viewIndex, v);
@@ -305,16 +322,16 @@ function range(s: CheckSource, from: number, to: number, checked: boolean, base:
       if (a < 0) break;
       setSubtree(m, desired, touched, row, !checked);
     }
-  }, base);
+  }), base);
 }
 
 /** The header box check; `wholeResult` sets `all` instead of checking each kept root. */
 function checkKept(s: CheckSource, wholeResult: boolean, everyPage = false): CheckPatch {
-  return write(s, (m, _own, desired, touched) => {
-    if (wholeResult) return true;
-    for (const root of keptRoots(m, everyPage ? m.inTree : m.kept)) setSubtree(m, desired, touched, root, true, true);
+  return write(s, byUser(s, (m, _own, desired, touched) => {
+    if (wholeResult && !(s.isRowSelectable && !m.server)) return true;
+    for (const root of keptRoots(m, everyPage || wholeResult ? m.inTree : m.kept)) setSubtree(m, desired, touched, root, true, true);
     return false;
-  });
+  }));
 }
 
 /** Every kept row becomes unchecked; the rows outside the kept rows keep their own state, and the `remembered` rows of the state before a write stay checked. */

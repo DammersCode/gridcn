@@ -35,6 +35,8 @@ export type DataGridMarkerCellProps = {
   cellErrorScope?: object | undefined;
   /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
   rowNumber?: number | undefined;
+  /** The row may be checked; the built-in checkbox is disabled otherwise. */
+  selectable: boolean;
   /** The rows channel holds this row. */
   checked: boolean;
   /** A tree parent under `checkSubtree` with a partly checked subtree. */
@@ -84,7 +86,7 @@ function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): Reac
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
+  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, selectable, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
   const storeApi = useDataGridRawStore();
   const { labels } = useDataGridCellContext();
@@ -135,6 +137,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             (isRowChannelSelected || isMixed) && "flex",
           )}
           checked={isRowChannelSelected}
+          disabled={!selectable}
           indeterminate={isMixed}
           tabIndex={-1}
           onCheckedChange={(checked, details) => {
@@ -213,7 +216,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             </>
           }
         >
-          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected }} ownHandle={showGrip ? ownHandle : null} />
+          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected, isSelectable: selectable }} ownHandle={showGrip ? ownHandle : null} />
         </RenderBoundary>
       ) : (
         <>

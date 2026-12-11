@@ -18,6 +18,7 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
   DataGridStoreState,
   | "rowMarkers"
   | "enableRowSelection"
+  | "enableMultiRowSelection"
   | "enableRowDelete"
   | "enablePasteNewRows"
   | "checkedRowsLifetime"
@@ -33,6 +34,7 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
   return {
     rowMarkers: props.rowMarkers ?? "none",
     enableRowSelection: props.enableRowSelection ?? true,
+    enableMultiRowSelection: props.enableMultiRowSelection ?? true,
     enableRowDelete: props.enableRowDelete ?? true,
     enablePasteNewRows: props.enablePasteNewRows ?? true,
     checkedRowsLifetime: resolveCheckedRowsLifetime(props),

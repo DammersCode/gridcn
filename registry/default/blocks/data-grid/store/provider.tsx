@@ -121,6 +121,8 @@ const CONFIG_KEYS = [
   "copyHeaders",
   "rowMarkers",
   "enableRowSelection",
+  "enableMultiRowSelection",
+  "isRowSelectable",
   "enableRowDelete",
   "enablePasteNewRows",
   "checkedRowsLifetime",

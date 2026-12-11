@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useShallow } from "zustand/react/shallow";
 import { useDataGridRowCellState, useDataGridStore, useDataGridRawStore } from "./store";
 import { dataIndexAt } from "./store/view-rows";
+import { isDataRowSelectable } from "./store/selectable-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
 import { markerContent } from "./rows/marker-width";
@@ -96,10 +97,10 @@ export const DataGridRow = memo(function DataGridRow({
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   // One subscription for the row and its data index; the index counts only with a row class hook, so a grid without one never re-renders a row for an index shift.
-  const { row, dataRowIndex } = useDataGridStore(
+  const { row, dataRowIndex, selectable } = useDataGridStore(
     useShallow((s) => {
       const index = dataIndexAt(s, viewRowIndex);
-      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined ? -1 : (index ?? -1) };
+      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined ? -1 : (index ?? -1), selectable: index === undefined || isDataRowSelectable(s, index) };
     }),
   );
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
@@ -157,6 +158,7 @@ export const DataGridRow = memo(function DataGridRow({
           cellErrorScope={cellErrorScope}
           isReorderDragging={isRowReorderDragging}
           rowNumber={groupPosInSet}
+          selectable={selectable}
           checked={cellState.checked}
           mixed={cellState.mixed}
           inCellRange={cellState.inCellRange}

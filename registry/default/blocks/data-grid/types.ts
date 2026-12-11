@@ -143,6 +143,7 @@ export type SelectionConfig = {
   enableColumnSelection: boolean;
   enableRangeSelection: boolean;
   enableMultiRange: boolean;
+  enableMultiRowSelection: boolean;
 };
 
 /** One data mutation. Operations are row-id-based so history survives sort/filter (never index-keyed). */

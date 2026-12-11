@@ -109,6 +109,7 @@ export type DataGridStoreState = Omit<
   | "commands"
   | "rowMarkers"
   | "enableRowSelection"
+  | "enableMultiRowSelection"
   | "enableRowDelete"
   | "enablePasteNewRows"
   | "checkedRowsLifetime"
@@ -148,6 +149,7 @@ export type DataGridStoreState = Omit<
   /** Defaulted (never undefined) — see `resolveSelectionConfig`. */
   rowMarkers: RowMarkersMode;
   enableRowSelection: boolean;
+  enableMultiRowSelection: boolean;
   enableRowDelete: boolean;
   enablePasteNewRows: boolean;
   checkedRowsLifetime: CheckedRowsLifetime;

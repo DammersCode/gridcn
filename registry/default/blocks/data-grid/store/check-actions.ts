@@ -7,6 +7,7 @@ import { clampIndex } from "./compute";
 import { NO_HIDDEN_CHECKED_ROWS, NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import { treeChecksOf, type CheckRule } from "./checked-rows";
 import type { CheckPatch } from "./tree-checks";
+import { isDataRowSelectable, isViewRowSelectable, withoutNewUnselectable } from "./selectable-rows";
 import { warnViewIndexIds, type DataWriteContext } from "./data-write-core";
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { nextAnnouncement } from "./announcements";
@@ -61,14 +62,20 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
     set({ ...patch, ...checks.announce(s, patch.treeChecks), ...extra });
     return true;
   };
+  /** The check rule patch for one row: a single-row grid checks only that row. */
+  const clickPatch = (s: DataGridStoreState, checks: ReturnType<typeof treeChecksOf>, dataIndex: number, checked: boolean): CheckPatch => {
+    if (!checks) return undefined;
+    const row = s.data[dataIndex];
+    return checked && !s.enableMultiRowSelection && row !== undefined ? checks.fromIds(s, new Set([s.getRowId(row, dataIndex)])) : checks.click(s, dataIndex, checked);
+  };
   return {
     _checkRowRangeAt(target, opts = {}) {
       const s = get();
       const { selection, viewIndex, enableRowSelection, enableRangeSelection } = s;
       if (!enableRowSelection || s.pivot || viewIndex.length === 0) return;
       const clamped = clampIndex(target, viewIndex.length - 1);
-      // Without range selection a Shift click only selects the row it hits.
-      if (!enableRangeSelection) {
+      // Without range selection or with a single checked row, a Shift click only selects the row it hits.
+      if (!enableRangeSelection || !s.enableMultiRowSelection) {
         get().actions.selectRowAt(clamped);
         return;
       }
@@ -88,7 +95,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         if (!applyTree(s, patch, { rowRangeGesture: next })) set({ rowRangeGesture: next });
         return;
       }
-      const computed = applyRowRange(gesture, clamped);
+      const computed = withoutNewUnselectable(s, applyRowRange(gesture, clamped), gesture.base);
       const rows = channel && computed.equals(channel) ? selection.rows : computed;
       const rowRangeGesture = { ...gesture, rows, current: null, edge: clamped };
       if (rows === selection.rows && selection.current === null) {
@@ -102,7 +109,8 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const s = get();
       warnViewIndexIds(dataWrite, [rowId], "setRowChecked");
       const dataRowIndex = rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
-      if (dataRowIndex !== undefined && s.enableRowSelection && applyTree(s, treeChecksOf(s)?.click(s, dataRowIndex, checked))) return;
+      if (dataRowIndex !== undefined && checked && !isDataRowSelectable(s, dataRowIndex)) return;
+      if (dataRowIndex !== undefined && s.enableRowSelection && applyTree(s, clickPatch(s, treeChecksOf(s), dataRowIndex, checked))) return;
       const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
       if (viewRow >= 0) get().actions.setRowCheckedAt(toViewIndex(viewRow), checked);
     },
@@ -113,7 +121,9 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const base = CompactSelection.adopt(selection.rows);
       const row = dataIndexAt(s, index) ?? -1;
       const checks = treeChecksOf(s);
-      const patch = row >= 0 ? checks?.click(s, row, checked) : undefined;
+      if (checked && !isViewRowSelectable(s, index)) return;
+      const single = checked && !s.enableMultiRowSelection;
+      const patch = row >= 0 ? clickPatch(s, checks, row, checked) : undefined;
       if (patch && checks) {
         const gesture = rowGestureAt(s, patch.selection, index, base, checked);
         gestureBase.set(gesture, checks.base(s));
@@ -121,23 +131,24 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return;
       }
       if (patch === null) return;
-      const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
-      set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
+      const next = checked ? { ...selection, rows: single ? CompactSelection.fromSingleSelection(index) : base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
+      const forget = single ? NO_REMEMBERED_ROWS : {};
+      set({ selection: next, ...announceChecked(s, { selection: next, ...forget }), rowRangeGesture: rowGestureAt(s, next, index, base, checked), ...forget });
     },
     setAllRowsChecked(checked) {
       const s = get();
       const { selection, viewIndex, enableRowSelection } = s;
-      if (!enableRowSelection || (checked && s.pivot)) return;
+      if (!enableRowSelection || (checked && (s.pivot || !s.enableMultiRowSelection))) return;
       const checks = treeChecksOf(s);
       if (checks) {
         if (!checked) return void applyTree(s, { selection: { ...selection, rows: CompactSelection.empty() }, ...NO_REMEMBERED_ROWS }, { rowRangeGesture: null });
         return void applyTree(s, checks.headerCheck(s), { rowRangeGesture: null });
       }
-      if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s)) {
+      if (checked && s.checkedRowsLifetime === "across-filters" && s.totalRowCount !== undefined && viewHoldsUnloadedRows(s) && !s.isRowSelectable) {
         get().actions.selectAllMatching();
         return;
       }
-      const rows = checked ? CompactSelection.fromSingleSelection([0, viewIndex.length]) : CompactSelection.empty();
+      const rows = checked ? withoutNewUnselectable(s, CompactSelection.fromSingleSelection([0, viewIndex.length]), selection.rows) : CompactSelection.empty();
       const next = { ...selection, rows };
       const forget = checked ? {} : { hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS, allMatching: false };
       set({ selection: next, ...announceChecked(s, { selection: next, ...forget }), rowRangeGesture: null, ...forget });
@@ -148,7 +159,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         if (process.env.NODE_ENV !== "production") warnOnce("pivot checks", "selectAllMatching() does nothing under pivot: pivot rows cannot be checked");
         return { ok: false, reason: "disabled" };
       }
-      if (!s.enableRowSelection) return { ok: false, reason: "disabled" };
+      if (!s.enableRowSelection || !s.enableMultiRowSelection) return { ok: false, reason: "disabled" };
       // The held rows belong to the previous spec: a check of the current one waits for its count.
       if (s.serverHeld) return { ok: false, reason: SERVER_HELD };
       const total = matchingRowTotal(s);
@@ -166,6 +177,8 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return { ok: true };
       }
       if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
+      // The grid cannot read the rows it has not loaded, so it cannot tell which of them may be checked.
+      if (s.isRowSelectable) return { ok: false, reason: "disabled" };
       const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
       set({
         selection: next,

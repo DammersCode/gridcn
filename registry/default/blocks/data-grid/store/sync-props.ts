@@ -206,6 +206,7 @@ function configCallbacks(props: InternalSyncProps) {
     autosizeOnMount: props.autosizeOnMount,
     onDataChange: props.onDataChange,
     validateRow: props.validateRow,
+    isRowSelectable: props.isRowSelectable,
     processCellForClipboard: props.processCellForClipboard,
     processCellFromClipboard: props.processCellFromClipboard,
     processPaste: props.processPaste,

@@ -34,6 +34,7 @@ import { rememberedCount } from "./checked-rows";
 import type { SelectionPointer } from "./types";
 import type { AnyColumnDef, ColumnDefOf, DataGridActions, DataGridCellState, DataGridInternalActions, DataGridRowCellState, DataGridStoreState, LiveAnnouncement, ResolvedPlugins } from "./types";
 import { dataIndexAt, rowIdsAtViewRows } from "./view-rows";
+import { holdsAllSelectable } from "./selectable-rows";
 import { groupRowMetaAt, type GroupRowMeta } from "./group-positions";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -716,6 +717,7 @@ export function useDataGridSelectionConfig(): {
   enableColumnSelection: boolean;
   enableRangeSelection: boolean;
   enableMultiRange: boolean;
+  enableMultiRowSelection: boolean;
   checkedRowsLifetime: CheckedRowsLifetime;
 } {
   return useDataGridStore(
@@ -726,6 +728,7 @@ export function useDataGridSelectionConfig(): {
       enableColumnSelection: s.enableColumnSelection,
       enableRangeSelection: s.enableRangeSelection,
       enableMultiRange: s.enableMultiRange,
+      enableMultiRowSelection: s.enableMultiRowSelection,
     })),
   );
 }
@@ -788,7 +791,7 @@ export function allRowsSelectedState(s: DataGridStoreState): "checked" | "indete
   const rowCount = s.viewIndex.length;
   const { rows } = s.selection;
   if (rowCount === 0 || rows.length === 0) return "unchecked";
-  return rows.hasAll([0, rowCount]) ? "checked" : "indeterminate";
+  return (s.isRowSelectable ? holdsAllSelectable(s, rows) : rows.hasAll([0, rowCount])) ? "checked" : "indeterminate";
 }
 
 /** Reactive {@link allRowsSelectedState}. */

@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import type { ColumnDef } from "../types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { createDataGridStore } from "./create-store";
+import { COLLAPSED } from "./group-state";
+import { allRowsSelectedState } from "./hooks";
+import { getInternalActions } from "./internal-actions";
+import { readSelectedRows } from "./selected-rows";
+import { rowIdAtViewRow } from "./view-rows";
+import type { InternalSyncProps } from "./types";
+
+type Row = { id: string; parent: string | null; name: string; locked: boolean };
+
+const columns: ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
+const flat = (): Row[] => ["r0", "r1", "r2", "r3", "r4", "r5"].map((id, i) => ({ id, parent: null, name: id, locked: i % 2 === 1 }));
+const open = (row: Row) => !row.locked;
+
+function make(props: Partial<InternalSyncProps> = {}) {
+  const init = { defaultData: flat(), columns, getRowId: (row: Row) => row.id, isRowSelectable: open, ...props } as unknown as InternalSyncProps;
+  const store = createDataGridStore(init);
+  const state = () => store.getState();
+  const channel = () => state().selection.rows.toArray().map((row) => rowIdAtViewRow(state(), row));
+  const selected = () => {
+    const value = readSelectedRows(state());
+    return value.mode === "ids" ? value.ids : value;
+  };
+  return { store, state, actions: state().actions, channel, selected };
+}
+
+describe("isRowSelectable on a flat grid", () => {
+  it("refuses to check an unselectable row by id and by view row, and checks a selectable one", () => {
+    const grid = make();
+    grid.actions.setRowChecked("r1", true);
+    grid.actions.setRowCheckedAt(3, true);
+    expect(grid.channel()).toEqual([]);
+    grid.actions.setRowChecked("r2", true);
+    expect(grid.channel()).toEqual(["r2"]);
+  });
+
+  it("a row number click on an unselectable row changes nothing", () => {
+    const grid = make();
+    grid.actions.setRowChecked("r0", true);
+    grid.actions.selectRowAt(1);
+    expect(grid.channel()).toEqual(["r0"]);
+  });
+
+  it("select all checks the selectable rows and reads checked", () => {
+    const grid = make();
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.channel()).toEqual(["r0", "r2", "r4"]);
+    expect(allRowsSelectedState(grid.state())).toBe("checked");
+    grid.actions.setAllRowsChecked(false);
+    expect(grid.channel()).toEqual([]);
+  });
+
+  it("a Shift click range and a marker drag skip the unselectable rows", () => {
+    const grid = make();
+    grid.actions.selectRowAt(0);
+    grid.actions.selectRowAt(5, { extendFromLast: true });
+    expect(grid.channel()).toEqual(["r0", "r2", "r4"]);
+    const second = make();
+    second.actions.setRowCheckedAt(0, true);
+    getInternalActions(second.store)._checkRowRangeAt(3);
+    expect(second.channel()).toEqual(["r0", "r2"]);
+  });
+
+  it("keeps a check the host sets and adds no other unselectable row to it", () => {
+    const grid = make();
+    grid.actions.setCheckedRowIds(["r1"]);
+    expect(grid.channel()).toEqual(["r1"]);
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.channel()).toEqual(["r0", "r1", "r2", "r4"]);
+  });
+
+  it("selectAllMatching refuses where unloaded rows hide the answer", () => {
+    const grid = make({ totalRowCount: 100, checkedRowsLifetime: "across-filters" } as Partial<InternalSyncProps>);
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
+    expect(grid.state().allMatching).toBe(false);
+  });
+});
+
+describe("isRowSelectable on a tree", () => {
+  // a > a1 > a1x, a > a2; a1 is locked
+  const treeRows = (): Row[] => [
+    { id: "a", parent: null, name: "a", locked: false },
+    { id: "a1", parent: "a", name: "a1", locked: true },
+    { id: "a1x", parent: "a1", name: "a1x", locked: false },
+    { id: "a2", parent: "a", name: "a2", locked: false },
+    { id: "b", parent: null, name: "b", locked: true },
+  ];
+  const tree = () => make({ defaultData: treeRows(), tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED } as unknown as Partial<InternalSyncProps>);
+
+  it("a checked parent covers its selectable descendants and skips the locked one", () => {
+    const grid = tree();
+    grid.actions.setRowChecked("a", true);
+    expect(grid.selected()).toEqual(["a", "a1x", "a2"]);
+  });
+
+  it("a locked row cannot be checked, and select all leaves it out and still reads checked", () => {
+    const grid = tree();
+    grid.actions.setRowChecked("b", true);
+    expect(grid.selected()).toEqual([]);
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.selected()).toEqual(["a", "a1x", "a2"]);
+    expect(allRowsSelectedState(grid.state())).toBe("checked");
+  });
+});
+
+describe("enableMultiRowSelection=false", () => {
+  it("a check replaces the checked row", () => {
+    const grid = make({ enableMultiRowSelection: false, isRowSelectable: undefined });
+    grid.actions.setRowChecked("r1", true);
+    grid.actions.setRowChecked("r3", true);
+    expect(grid.channel()).toEqual(["r3"]);
+    grid.actions.selectRowAt(4, { additive: true });
+    expect(grid.channel()).toEqual(["r4"]);
+    grid.actions.selectRowAt(0, { extendFromLast: true });
+    expect(grid.channel()).toEqual(["r0"]);
+  });
+
+  it("select all and select all matching do nothing", () => {
+    const grid = make({ enableMultiRowSelection: false, isRowSelectable: undefined });
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.channel()).toEqual([]);
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
+  });
+
+  it("a marker drag checks only the row it ends on", () => {
+    const grid = make({ enableMultiRowSelection: false, isRowSelectable: undefined });
+    grid.actions.setRowCheckedAt(0, true);
+    getInternalActions(grid.store)._checkRowRangeAt(3);
+    expect(grid.channel()).toEqual(["r3"]);
+  });
+
+  it("a tree check holds one row and no descendants", () => {
+    const grid = make({ defaultData: [
+      { id: "a", parent: null, name: "a", locked: false },
+      { id: "a1", parent: "a", name: "a1", locked: false },
+      { id: "b", parent: null, name: "b", locked: false },
+    ], enableMultiRowSelection: false, isRowSelectable: undefined, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED } as unknown as Partial<InternalSyncProps>);
+    grid.actions.setRowChecked("a", true);
+    grid.actions.setRowChecked("b", true);
+    expect(grid.selected()).toEqual(["b"]);
+  });
+});
