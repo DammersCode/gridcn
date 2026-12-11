@@ -27,6 +27,8 @@ export type StoreScope = SyncPhaseDeps &
     isTree: () => boolean;
     /** Set once the grid asked for the results announcements. */
     results: { armed: boolean };
+    /** Whether a sort or filter change goes back to page 1; a provider holds it off until its mount effects ran, so a URL or saved-view restore keeps the page. */
+    pageReset: { armed: boolean };
   };
 
 /** A store scope with the zustand store access its actions write through. */

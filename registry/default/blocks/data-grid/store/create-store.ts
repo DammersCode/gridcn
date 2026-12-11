@@ -134,6 +134,7 @@ function createStoreScope(rawInit: InternalSyncProps, getStore: GetStore): Store
     announceChecked: (s: DataGridStoreState, next: Parameters<typeof checkedChange>[1]) => checkedChange(s, next, () => rowIndexCache.resolve(s.data, s.getRowId)),
     edits: createEditStart({ getStore, gates, rowIndexCache }),
     results: { armed: false },
+    pageReset: { armed: true },
   });
 }
 

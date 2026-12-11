@@ -27,7 +27,7 @@ function syncPluginClaims({ set, get, api, memory, pluginWarnOnce }: StoreKit): 
 
 type LifecycleInternals = Pick<
   DataGridInternalActions,
-  "_syncConfig" | "_syncProps" | "_syncPluginClaims" | "_releasePluginClaims" | "_armWrites" | "_disposeWrites" | "_gates" | "_armResultsAnnouncement" | "_pruneFlashingCells"
+  "_syncConfig" | "_syncProps" | "_syncPluginClaims" | "_releasePluginClaims" | "_armWrites" | "_disposeWrites" | "_gates" | "_armResultsAnnouncement" | "_armPageReset" | "_pruneFlashingCells"
 >;
 
 /** The provider seams: the prop syncs, the plugin claims, and the arm and dispose of the writes. */
@@ -58,6 +58,9 @@ export function createLifecycleInternals(kit: StoreKit, syncPhase: ReturnType<ty
     _gates: () => gates,
     _armResultsAnnouncement() {
       kit.results.armed = true;
+    },
+    _armPageReset(armed) {
+      kit.pageReset.armed = armed;
     },
     _pruneFlashingCells: (keptViewRows) => pruneFlashingCells(kit, keptViewRows),
   };

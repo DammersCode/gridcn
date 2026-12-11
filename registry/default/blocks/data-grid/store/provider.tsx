@@ -226,7 +226,13 @@ function useGridStoreCore<TData>(
   const internalInit = toInternalSyncProps(withRenamedHandlers(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }), warnRenamedOnce));
   // Lazy: a shell with an external store must not build the initial view over the full dataset.
   // StrictMode runs a useState initializer twice, so it only makes the thunk; one store, one view build.
-  const [ownedStore] = useState(() => once(() => createDataGridStore(internalInit)));
+  const [ownedStore] = useState(() =>
+    once(() => {
+      const created = createDataGridStore(internalInit);
+      getInternalActions(created)._armPageReset(false);
+      return created;
+    }),
+  );
   const store = externalStore ?? ownedStore();
   const prevColumns = useRef<readonly AnyColumnDef[] | undefined>(undefined);
   const prevData = useRef<readonly unknown[] | undefined>(undefined);
@@ -240,6 +246,7 @@ function useGridStoreCore<TData>(
   // Runs after every descendant's mount effect, so a URL or saved-view apply on mount stays quiet.
   useEffect(() => {
     getInternalActions(store)._armResultsAnnouncement();
+    getInternalActions(store)._armPageReset(true);
   }, [store]);
   // A layout effect: before the paint, and before a descendant's passive mount restore (URL state), which then wins.
   useLayoutEffect(() => {
