@@ -89,107 +89,44 @@ export type UseDataGridUrlStateResult = {
   applyFromUrl: () => void;
 };
 
-/**
- * Syncs the grid store's sort and group state, and with `spec` its filter and search state, with the URL via
- * nuqs: applies any URL params to the store once on mount, then writes store changes back to the
- * URL (replacing, never pushing, history entries). Requires a `NuqsAdapter` (or the testing
- * adapter) above it in the tree — nuqs itself is router-agnostic. Writes are not delayed: the search
- * input debounces typing and nuqs coalesces the `history.replaceState` calls. A filter group lives inside the `filter` param. The join of the top-level
- * list is the `join` param: `join=or` when the list joins with "or", absent for "and".
- *
- * The URL→store direction runs on mount and on back/forward (`enableNavigationSync`); otherwise the store
- * wins. `applyFromUrl()` re-runs the apply when the URL changed outside the grid's own writes.
- */
-export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): UseDataGridUrlStateResult {
-  const { prefix, layout = DEFAULT_LAYOUT_PARTS, spec: specParts = DEFAULT_SPEC_PARTS, enableNavigationSync = true } = options;
-  const syncSort = specParts.includes("sort");
-  const syncGroup = specParts.includes("group");
-  const syncFilter = specParts.includes("filter");
-  const syncSearch = specParts.includes("search");
-  useWarnSharedPrefix("useDataGridUrlState", prefix);
-  const layoutParts = layout.join(",");
-  const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
-  const allColumns = useDataGridAllColumns();
+/** Every URL param as nuqs state with its setter; a missing param reads as `""`. */
+function useUrlParams(prefix: string | undefined) {
+  const queryOptions = { defaultValue: "", parse: (v: string) => v, serialize: (v: string) => v, history: "replace" } as const;
+  const [sortParam, setSortParam] = useQueryState(prefixedKey(prefix, "sort"), queryOptions);
+  const [groupParam, setGroupParam] = useQueryState(prefixedKey(prefix, "group"), queryOptions);
+  const [pivotParam, setPivotParam] = useQueryState(prefixedKey(prefix, "pivot"), queryOptions);
+  const [filterParam, setFilterParam] = useQueryState(prefixedKey(prefix, "filter"), queryOptions);
+  const [joinParam, setJoinParam] = useQueryState(prefixedKey(prefix, "join"), queryOptions);
+  const [searchParam, setSearchParam] = useQueryState(prefixedKey(prefix, "q"), queryOptions);
+  const [orderParam, setOrderParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.order), queryOptions);
+  const [hiddenParam, setHiddenParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.hidden), queryOptions);
+  const [widthsParam, setWidthsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.widths), queryOptions);
+  const [pinsParam, setPinsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.pins), queryOptions);
+  const params: UrlParams = { sort: sortParam, group: groupParam, pivot: pivotParam, filter: filterParam, join: joinParam, q: searchParam, order: orderParam, hidden: hiddenParam, widths: widthsParam, pins: pinsParam };
+  const setters = { setSortParam, setGroupParam, setPivotParam, setFilterParam, setJoinParam, setSearchParam, layout: { order: setOrderParam, hidden: setHiddenParam, widths: setWidthsParam, pins: setPinsParam } };
+  return { params, setters };
+}
+
+type UrlParamState = ReturnType<typeof useUrlParams>;
+
+type ApplyUrlInput = {
+  actions: ReturnType<typeof useDataGridActions>;
+  storeApi: ReturnType<typeof useDataGridStoreApi>;
+  allColumns: ReturnType<typeof useDataGridAllColumns>;
+  operatorInput: (columnId: string, operator: string) => FilterOperatorInput | undefined;
+  layoutParts: string;
+  syncSort: boolean;
+  syncGroup: boolean;
+  syncFilter: boolean;
+  syncSearch: boolean;
+};
+
+// Reads the current URL params and applies them to the store. Runs once on mount (via the
+// appliedRef guard below) and is exposed as applyFromUrl so a consumer can re-apply after an
+// external URL change (back/forward, setSearchParams, query-only route change).
+function useApplyUrl({ actions, storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch }: ApplyUrlInput) {
   const warnedChoiceColumns = useRef(new Set<string>());
-  const operatorInput = useCallback(
-    (columnId: string, operator: string): FilterOperatorInput | undefined => {
-      const column = allColumns.find((c) => c.id === columnId);
-      if (!column) return undefined;
-      const custom = resolveCustomFilterOperators(column, column.type ? storeApi.getState().cellTypes[column.type] : undefined).get(operator);
-      return custom && (custom.input ?? "single");
-    },
-    [allColumns, storeApi],
-  );
-  const sortState = useDataGridSortState();
-  const groupBy = useDataGridSelector(requestedGroupByOf);
-  const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
-  const filterState = useDataGridFilterState();
-  const filterJoin = useDataGridSelector((s) => s.filterJoin);
-  const searchText = useDataGridSearchText();
-  const columnLayout = useDataGridSelector((s) => s.columnLayout);
-
-  const [sortParam, setSortParam] = useQueryState(prefixedKey(prefix, "sort"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const [groupParam, setGroupParam] = useQueryState(prefixedKey(prefix, "group"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const [pivotParam, setPivotParam] = useQueryState(prefixedKey(prefix, "pivot"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const [filterParam, setFilterParam] = useQueryState(prefixedKey(prefix, "filter"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const [joinParam, setJoinParam] = useQueryState(prefixedKey(prefix, "join"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const [searchParam, setSearchParam] = useQueryState(prefixedKey(prefix, "q"), {
-    defaultValue: "",
-    parse: (v) => v,
-    serialize: (v) => v,
-    history: "replace",
-  });
-  const layoutQueryOptions = { defaultValue: "", parse: (v: string) => v, serialize: (v: string) => v, history: "replace" } as const;
-  const [orderParam, setOrderParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.order), layoutQueryOptions);
-  const [hiddenParam, setHiddenParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.hidden), layoutQueryOptions);
-  const [widthsParam, setWidthsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.widths), layoutQueryOptions);
-  const [pinsParam, setPinsParam] = useQueryState(prefixedKey(prefix, LAYOUT_KEYS.pins), layoutQueryOptions);
-  const currentParams: UrlParams = { sort: sortParam, group: groupParam, pivot: pivotParam, filter: filterParam, join: joinParam, q: searchParam, order: orderParam, hidden: hiddenParam, widths: widthsParam, pins: pinsParam };
-
-  // The nuqs setters change on an external URL change (back, forward, setSearchParams). Refs keep them
-  // out of the write-back deps, so an external change does not re-run a write-back that stomps the new
-  // URL value before applyFromUrl reads it.
-  const setSortParamRef = useRef(setSortParam);
-  const setGroupParamRef = useRef(setGroupParam);
-  const setPivotParamRef = useRef(setPivotParam);
-  const setFilterParamRef = useRef(setFilterParam);
-  const setJoinParamRef = useRef(setJoinParam);
-  const setSearchParamRef = useRef(setSearchParam);
-  const layoutSettersRef = useRef({ order: setOrderParam, hidden: setHiddenParam, widths: setWidthsParam, pins: setPinsParam });
-  // The query of the last popstate or of the last write: a popstate with the same query (a hash-only navigation) changes nothing.
-  const seenSearchRef = useRef<string | null>(null);
-  const noteWrite = (written: Promise<unknown>) => void written.then(() => (seenSearchRef.current = window.location.search), () => {});
-
-  // Reads the current URL params and applies them to the store. Runs once on mount (via the
-  // appliedRef guard below) and is exposed as applyFromUrl so a consumer can re-apply after an
-  // external URL change (back/forward, setSearchParams, query-only route change).
-  const applyUrl = useCallback((keepMountDefaults: boolean, params: UrlParams) => {
+  return useCallback((keepMountDefaults: boolean, params: UrlParams) => {
     const initialLayout = storeApi.getInitialState().columnLayout;
     const knownIds = new Set(allColumns.map((c) => c.id));
     const layoutPatch: Partial<ColumnLayout> = {};
@@ -253,18 +190,25 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
 
     if (Object.keys(layoutPatch).length > 0) actions.setColumnLayout(layoutPatch);
   }, [actions, allColumns, operatorInput, storeApi, syncSort, syncGroup, syncFilter, syncSearch, layoutParts]);
+}
+
+type ApplyUrl = ReturnType<typeof useApplyUrl>;
+
+/** Applies the URL on mount and on back or forward; refs to the latest nuqs setters, and `noteWrite`, which records the query a write leaves. */
+function useUrlApply({ params, setters }: UrlParamState, applyUrl: ApplyUrl, prefix: string | undefined, enableNavigationSync: boolean) {
+  // The nuqs setters change on an external URL change (back, forward, setSearchParams). Refs keep them
+  // out of the write-back deps, so an external change does not re-run a write-back that stomps the new
+  // URL value before applyFromUrl reads it.
+  const settersRef = useRef(setters);
+  // The query of the last popstate or of the last write: a popstate with the same query (a hash-only navigation) changes nothing.
+  const seenSearchRef = useRef<string | null>(null);
+  const noteWrite = (written: Promise<unknown>) => void written.then(() => (seenSearchRef.current = window.location.search), () => {});
   const applyUrlRef = useRef(applyUrl);
-  const currentParamsRef = useRef(currentParams);
+  const currentParamsRef = useRef(params);
   useLayoutEffect(() => {
-    setSortParamRef.current = setSortParam;
-    setGroupParamRef.current = setGroupParam;
-    setPivotParamRef.current = setPivotParam;
-    setFilterParamRef.current = setFilterParam;
-    setJoinParamRef.current = setJoinParam;
-    setSearchParamRef.current = setSearchParam;
-    layoutSettersRef.current = { order: setOrderParam, hidden: setHiddenParam, widths: setWidthsParam, pins: setPinsParam };
+    settersRef.current = setters;
     applyUrlRef.current = applyUrl;
-    currentParamsRef.current = currentParams;
+    currentParamsRef.current = params;
   });
   const applyFromUrl = useCallback(() => applyUrlRef.current(false, currentParamsRef.current), []);
 
@@ -274,7 +218,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   useEffect(() => {
     if (appliedRef.current) return;
     appliedRef.current = true;
-    applyUrl(true, currentParams);
+    applyUrl(true, params);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -289,30 +233,48 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [enableNavigationSync, prefix]);
+  return { settersRef, noteWrite, appliedRef, applyFromUrl };
+}
 
+type UrlWriteBackInput = Pick<ApplyUrlInput, "storeApi" | "allColumns" | "operatorInput" | "layoutParts" | "syncSort" | "syncGroup" | "syncFilter" | "syncSearch"> & {
+  latest: ReturnType<typeof useUrlApply>;
+  sortState: ReturnType<typeof useDataGridSortState>;
+  groupBy: ReturnType<typeof requestedGroupByOf>;
+  pivotColumnIds: readonly string[];
+  filterState: ReturnType<typeof useDataGridFilterState>;
+  filterJoin: "and" | "or";
+  searchText: string;
+  columnLayout: ColumnLayout;
+};
+
+/** Writes each synced store part back to its URL param after the mount apply. */
+function useUrlWriteBack(input: UrlWriteBackInput): void {
+  const { storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch, latest } = input;
+  const { sortState, groupBy, pivotColumnIds, filterState, filterJoin, searchText, columnLayout } = input;
+  const { settersRef, noteWrite, appliedRef } = latest;
   useEffect(() => {
     if (!appliedRef.current || !syncSort) return;
-    noteWrite(setSortParamRef.current(serializeSortState(sortState) || null));
+    noteWrite(settersRef.current.setSortParam(serializeSortState(sortState) || null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [sortState]);
 
   useEffect(() => {
     if (!appliedRef.current || !syncGroup) return;
-    noteWrite(setGroupParamRef.current(serializeGroupBy(groupBy) || null));
+    noteWrite(settersRef.current.setGroupParam(serializeGroupBy(groupBy) || null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [groupBy]);
 
   useEffect(() => {
     if (!appliedRef.current || !syncGroup) return;
-    noteWrite(setPivotParamRef.current(serializeGroupBy(pivotColumnIds) || null));
+    noteWrite(settersRef.current.setPivotParam(serializeGroupBy(pivotColumnIds) || null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [pivotColumnIds]);
 
   useEffect(() => {
     if (!appliedRef.current || !syncFilter) return;
     const choiceBounds = choiceBoundsOf(allColumns, storeApi.getState());
-    noteWrite(setFilterParamRef.current(serializeFilterState(filterState, { operatorInput, maxChoices: (columnId) => choiceBounds.get(columnId) }) || null));
-    noteWrite(setJoinParamRef.current(filterJoin === "or" ? "or" : null));
+    noteWrite(settersRef.current.setFilterParam(serializeFilterState(filterState, { operatorInput, maxChoices: (columnId) => choiceBounds.get(columnId) }) || null));
+    noteWrite(settersRef.current.setJoinParam(filterJoin === "or" ? "or" : null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [filterState, filterJoin]);
 
@@ -325,7 +287,7 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
     for (const part of layoutParts ? layoutParts.split(",").filter(isUrlLayoutPart) : []) {
       const value = serializeLayoutPart(part, columnLayout);
       next[part] = value === serializeLayoutPart(part, initialLayout) ? "" : value;
-      if (previous && part in previous && previous[part] !== next[part]) noteWrite(layoutSettersRef.current[part](next[part] || null));
+      if (previous && part in previous && previous[part] !== next[part]) noteWrite(settersRef.current.layout[part](next[part] || null));
     }
     lastWrittenLayoutRef.current = next;
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -334,9 +296,55 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
   // The search text is already debounced by the input; the adapter coalesces the writes, so none is waited for here.
   useEffect(() => {
     if (!appliedRef.current || !syncSearch) return;
-    noteWrite(setSearchParamRef.current(searchText.slice(0, MAX_SPEC_SEARCH_LENGTH) || null));
+    noteWrite(settersRef.current.setSearchParam(searchText.slice(0, MAX_SPEC_SEARCH_LENGTH) || null));
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
+}
 
-  return { applyFromUrl };
+/**
+ * Syncs the grid store's sort and group state, and with `spec` its filter and search state, with the URL via
+ * nuqs: applies any URL params to the store once on mount, then writes store changes back to the
+ * URL (replacing, never pushing, history entries). Requires a `NuqsAdapter` (or the testing
+ * adapter) above it in the tree — nuqs itself is router-agnostic. Writes are not delayed: the search
+ * input debounces typing and nuqs coalesces the `history.replaceState` calls. A filter group lives inside the `filter` param. The join of the top-level
+ * list is the `join` param: `join=or` when the list joins with "or", absent for "and".
+ *
+ * The URL→store direction runs on mount and on back/forward (`enableNavigationSync`); otherwise the store
+ * wins. `applyFromUrl()` re-runs the apply when the URL changed outside the grid's own writes.
+ */
+export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): UseDataGridUrlStateResult {
+  const { prefix, layout = DEFAULT_LAYOUT_PARTS, spec: specParts = DEFAULT_SPEC_PARTS, enableNavigationSync = true } = options;
+  const syncSort = specParts.includes("sort");
+  const syncGroup = specParts.includes("group");
+  const syncFilter = specParts.includes("filter");
+  const syncSearch = specParts.includes("search");
+  useWarnSharedPrefix("useDataGridUrlState", prefix);
+  const layoutParts = layout.join(",");
+  const actions = useDataGridActions();
+  const storeApi = useDataGridStoreApi();
+  const allColumns = useDataGridAllColumns();
+  const operatorInput = useCallback(
+    (columnId: string, operator: string): FilterOperatorInput | undefined => {
+      const column = allColumns.find((c) => c.id === columnId);
+      if (!column) return undefined;
+      const custom = resolveCustomFilterOperators(column, column.type ? storeApi.getState().cellTypes[column.type] : undefined).get(operator);
+      return custom && (custom.input ?? "single");
+    },
+    [allColumns, storeApi],
+  );
+  const sortState = useDataGridSortState();
+  const groupBy = useDataGridSelector(requestedGroupByOf);
+  const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
+  const filterState = useDataGridFilterState();
+  const filterJoin = useDataGridSelector((s) => s.filterJoin);
+  const searchText = useDataGridSearchText();
+  const columnLayout = useDataGridSelector((s) => s.columnLayout);
+
+  const url = useUrlParams(prefix);
+  const sync = { storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch };
+  const applyUrl = useApplyUrl({ ...sync, actions });
+  const latest = useUrlApply(url, applyUrl, prefix, enableNavigationSync);
+  useUrlWriteBack({ ...sync, latest, sortState, groupBy, pivotColumnIds, filterState, filterJoin, searchText, columnLayout });
+
+  return { applyFromUrl: latest.applyFromUrl };
 }
