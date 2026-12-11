@@ -257,7 +257,7 @@ export function buildViewIndex(
   return opts.sorts.length === 0 ? indices : sortRows(indices, rowCount, accessor, opts.sorts);
 }
 
-/** The stable multi-column sort of {@link buildViewIndex}, over `indices` (data indices below `rowCount`). */
+/** The stable multi-column sort of {@link buildViewIndex}, over `indices` (ascending data indices below `rowCount`, no repeats). */
 export function sortRows(indices: readonly number[], rowCount: number, accessor: CellAccessor, sorts: readonly SortSpec[]): number[] {
   if (indices.length >= KEYED_SORT_MIN_ROWS) {
     const keyed = sortByKeys(indices, accessor, sorts, rowCount);

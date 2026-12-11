@@ -2,6 +2,7 @@ import type { GridAction, Keymap } from "../types";
 import { warnDevOnce } from "../is-dev";
 import { bindingSignature, isDefaultBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
+import { DEFAULT_KEYMAP } from "./default-keymap";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -87,6 +88,16 @@ const REPEATED_MODIFIER_ISSUE = "repeats modifier";
 /** Whether the matcher can hit `binding`: no issue except a repeated modifier, which still matches. */
 export function bindingCanMatch(binding: string): boolean {
   return validateKeyBinding(binding).every((issue) => issue.startsWith(REPEATED_MODIFIER_ISSUE));
+}
+
+/** `keymap` without the bindings the matcher can never hit. */
+export function withoutDeadBindings(keymap: Keymap): Keymap {
+  const live: Keymap = {};
+  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
+    // a default binding is valid by test, so a mount checks only the app and plugin bindings
+    if (bindings) live[action] = bindings === DEFAULT_KEYMAP[action] ? bindings : bindings.filter(bindingCanMatch);
+  }
+  return live;
 }
 
 /**

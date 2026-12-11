@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_WARNED_TEXTS, resetWarnDevOnce } from "../is-dev";
 import { DEFAULT_KEYMAP } from "./default-keymap";
-import { validateKeyBinding, validateKeymap, validateSharedBindings } from "./key-syntax";
+import { validateKeyBinding, validateKeymap, validateSharedBindings, withoutDeadBindings } from "./key-syntax";
 import type { Keymap } from "../types";
 
 describe("validateKeyBinding", () => {
@@ -63,6 +63,16 @@ describe("validateKeyBinding", () => {
     const issues = validateKeyBinding(binding);
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.join("; ")).toContain(issue);
+  });
+});
+
+describe("withoutDeadBindings", () => {
+  it("drops the app bindings the matcher can never hit and keeps the default ones", () => {
+    const keymap: Keymap = { ...DEFAULT_KEYMAP, moveDown: ["j", "hyper+j", "mod+"], moveLeft: undefined };
+    const live = withoutDeadBindings(keymap);
+    expect(live.moveDown).toEqual(["j"]);
+    expect(live.moveUp).toEqual(["ArrowUp"]);
+    expect("moveLeft" in live).toBe(false);
   });
 });
 

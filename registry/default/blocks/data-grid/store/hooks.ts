@@ -6,7 +6,6 @@ import type {
   ViewCoord,
   CellType,
   FilterNode,
-  GridAction,
   GridCommand,
   GridSelection,
   HeaderClickBehavior,
@@ -24,7 +23,7 @@ import { cellErrorKey, completeColumnOrder, flashKeyColumnId, flashKeyRowId, get
 import { apiHandleOf } from "./api";
 import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
-import { bindingCanMatch } from "../keyboard/key-syntax";
+import { withoutDeadBindings } from "../keyboard/key-syntax";
 import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from "./provider";
 import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
@@ -109,14 +108,6 @@ export function useDataGridReadOnly(): boolean {
 export function useDataGridKeymap(): Keymap {
   const keymap = useDataGridStore((s) => s.keymap);
   return useMemo(() => withoutDeadBindings(keymap), [keymap]);
-}
-
-function withoutDeadBindings(keymap: Keymap): Keymap {
-  const live: Keymap = {};
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
-    if (bindings) live[action] = bindings.filter(bindingCanMatch);
-  }
-  return live;
 }
 
 /** The input that wrote the current selection. */
