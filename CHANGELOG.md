@@ -25,6 +25,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Fixed `createPrismaGridQuery` with a `maxGroupRows` that is not a positive integer: `NaN` turned the group limit off and a negative value paged backwards. It throws at creation.
 - Fixed `useDataGridFill` with a synchronous `processFill` that returns neither rows nor `false`: it threw from the key or pointer handler. The fill is cancelled with a dev warning. A grid hidden by `<Activity>` during a fill drag starts the next drag cleanly.
 - Fixed the `dateTime` editor calendar in an engine without `Intl.Locale` week info: it started every week on Sunday. It starts on the first day of the locale's region, as the `date` calendar does.
+- Fixed the Update button of the views popover with a long view name or a longer translation: its text ran past the button. The text wraps.
 - Added a `title` with the full text to the state badge of an import column and to the value summary of an "is any of" filter, which cut long translations.
 - Added the type exports `GroupPathSegment` and `PivotColumnDescriptor` to `data-grid`: `ServerGroupSlot` and `ServerPivotLayout` name them.
 - Fixed `data-grid-performance-demo` in a consumer app: its amber FPS state used a `warning` color that only the docs site defined. The item installs the `warning` color.
