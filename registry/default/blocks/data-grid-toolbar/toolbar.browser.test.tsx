@@ -861,8 +861,8 @@ describe("DataGridFilterMenu typed value inputs", () => {
     await page.getByRole("combobox", { name: "Filter operator" }).click();
     await page.getByRole("option", { name: "is any of" }).click();
 
-    // no choices checked yet — an empty list matches nothing
-    await expect.poll(() => document.querySelectorAll('[role="row"]').length - 1).toBe(0);
+    // no choices checked yet: the filter waits for a value and keeps every row
+    await expect.poll(() => document.querySelectorAll('[role="row"]').length - 1).toBe(3);
 
     await page.getByRole("button", { name: "Filter value" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Admin" }).click();
