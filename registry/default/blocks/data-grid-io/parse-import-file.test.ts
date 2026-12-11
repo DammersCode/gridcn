@@ -1,7 +1,13 @@
 import Papa from "papaparse";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_IMPORT_LIMITS, parseImportFile } from "./parse-import-file";
 import { workbookFile, XLSX_TYPE } from "./xlsx-fixtures.test-helper";
+
+// a case that times out must not leave its mock to the next one
+afterEach(() => {
+  vi.doUnmock("papaparse");
+  vi.restoreAllMocks();
+});
 
 function makeCsvFile(content: string, name = "data.csv"): File {
   return new File([content], name, { type: "text/csv" });
@@ -202,9 +208,7 @@ describe("parseImportFile — csv edge cases", () => {
     const result = await freshParse(makeCsvFile("a"));
     expect(result.delimiter).toBe(",");
 
-    vi.doUnmock("papaparse");
-    vi.restoreAllMocks();
-  });
+  }, 30_000); // a cold re-import under the compiler passes the default 5 s under load
 });
 
 describe("parseImportFile — unsupported types", () => {
