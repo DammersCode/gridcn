@@ -310,35 +310,9 @@ function useScaledContentHeight(scrollRef: RefObject<HTMLDivElement | null>, ena
   return { ...content, contentHeight: scaled ? BROWSER_HEIGHT_CAP_PX : rowsContentHeight };
 }
 
-/** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
-export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
-  const {
-    className,
-    "aria-label": ariaLabel,
-    "aria-labelledby": ariaLabelledBy,
-    rowHeight: rowHeightProp,
-    markerWidth: markerWidthProp,
-    density,
-    headerHeight: headerHeightProp,
-    columnOverscan,
-    direction: directionProp,
-    emptyState,
-    loading = false,
-    loadingState,
-    error,
-    onRetry,
-    errorState,
-    renderHeaderMenu,
-    renderHeaderFilter,
-    renderMarker,
-    renderMarkerHeader,
-    renderGroupLabel,
-    getRowClassName,
-    getCellClassName,
-    enableCellErrorBoundary = true,
-    enableScrollScaling = true,
-    children,
-  } = props;
+/** The header rows, the row metrics, and the store reads that size and label the grid. */
+function useRootShape<TData>(props: DataGridRootProps<TData>) {
+  const { rowHeight: rowHeightProp, density, headerHeight: headerHeightProp, direction: directionProp, loading = false, error } = props;
   const rowHeight = resolveRowHeight(density, rowHeightProp);
   const headerRowHeight = resolveHeaderHeight(density, headerHeightProp);
   const instanceId = useDataGridInstanceId();
@@ -373,6 +347,15 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const pinnedBottomHeight = bottomBandRowCount * rowHeight;
   // Where data row 0 starts: the header track plus the pinned-top band.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
+  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
+}
+
+type RootShape = ReturnType<typeof useRootShape>;
+
+/** The column layout, the interaction over it, and the root's registrations, warnings, and scroll-driven writers. */
+function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootShape) {
+  const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, rowHeight: rowHeightProp, markerWidth: markerWidthProp, density, renderHeaderMenu, renderHeaderFilter } = props;
+  const { scrollRef, viewportRef, rowHeight, rowGeometry, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
   // a boolean, not the full activeCell: a ViewCoord subscription would re-render the root on every cell move
   const hasActiveCell = useDataGridHasActiveCell();
   const storeApi = useDataGridRawStore();
@@ -388,8 +371,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
   const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted);
-  const { template, trackLefts: lefts, trackRights: rights, widths, pins, totalWidth } =
-    layout;
+  const { trackLefts: lefts, trackRights: rights, widths, pins } = layout;
 
   const keymap = useDataGridKeymap();
   const readOnly = useDataGridReadOnly();
@@ -425,7 +407,15 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   // The pin shadow anchors to the boundary header cell's rendered edge; a summed width drifts a subpixel from the grid tracks.
   // The signature holds the layout: a new marker column moves the pinned header without a resize the observer sees.
   usePinShadowEdges(viewportRef, hasPinnedLeft, hasPinnedRight, direction, `${pins.join(",")}|${layout.markerWidth}|${widths.join(",")}`);
+  return { hasActiveCell, storeApi, ariaMultiselectable, dimensions, mounted, layout, readOnly, interactionLayout, hasPinnedLeft, hasPinnedRight, interaction, actions };
+}
 
+type RootInteraction = ReturnType<typeof useRootInteraction>;
+
+/** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
+function useRootExtent<TData>({ columnOverscan, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
+  const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction } = shape;
+  const { widths, pins, totalWidth } = layout;
   const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: columnOverscan }, visibleColumns.length);
 
   const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
@@ -452,8 +442,16 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
     () => columnIndices.map((index) => ({ column: at(visibleColumns, index), index })),
     [columnIndices, visibleColumns],
   );
-  const bandShared = { renderedColumns, layout, rowHeight, template, headerHeight };
+  return { showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded, rootStyle, contentStyle, stickyTrackStyle, viewportStyle, renderedColumns };
+}
 
+type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootShape; interaction: RootInteraction; renderedColumns: ReturnType<typeof useRootExtent>["renderedColumns"] };
+
+/** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
+function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
+  const { renderHeaderMenu, renderHeaderFilter, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true } = props;
+  const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, direction, labels, rowCount } = shape;
+  const { template } = layout;
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
   // the class-name callbacks are stored row-erased at the row-generic boundary
@@ -523,6 +521,62 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
       classNames,
     ],
   );
+  return { rootIsTabStop, cellContextValue, contextValue };
+}
+
+type RootViewportProps<TData> = { props: DataGridRootProps<TData>; shape: RootShape; interaction: RootInteraction; extent: ReturnType<typeof useRootExtent> };
+
+/** The sticky viewport's layers: the children, the plugin mounts, the row bands, the status layers, and the scroll edges. */
+function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, storeApi, layout }, extent }: RootViewportProps<TData>): ReactNode {
+  const { children, loading = false, error, onRetry, emptyState, errorState, loadingState } = props;
+  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns } = shape;
+  const bandShared = { renderedColumns: extent.renderedColumns, layout, rowHeight, template: layout.template, headerHeight };
+  return (
+    <div ref={viewportRef} style={extent.viewportStyle}>
+      {children}
+      {mounts.map(({ name, Mount }) => (
+        <Mount key={name} />
+      ))}
+      <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
+      <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
+      <RootStatusLayers
+        rowCount={rowCount}
+        loading={loading}
+        hasError={hasError}
+        error={error}
+        onRetry={onRetry}
+        emptyState={emptyState}
+        emptyReason={emptyReason}
+        emptyStateLabel={emptyStateLabel}
+        errorState={errorState}
+        loadingState={loadingState}
+        gridLabels={gridLabels}
+        insetBlockStart={effectiveHeaderHeight}
+        focusGrid={() => storeApi.getState().focusImpl?.()}
+        skeleton={extent.showLoadingSkeleton ? { rowCount: extent.skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
+        showLoadingBar={extent.showLoadingBar}
+      />
+      <ScrollEdgeLayers
+        pinnedLeftWidth={interactionLayout.pinnedLeftWidth}
+        pinnedRightWidth={interactionLayout.pinnedRightWidth}
+        topInset={tuckUnderBand(effectiveHeaderHeight)}
+        bottomInset={tuckUnderBand(pinnedBottomHeight)}
+        pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 }}
+      />
+    </div>
+  );
+}
+
+/** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
+export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
+  const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
+  const shape = useRootShape(props);
+  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowGeometry, rowCount, headerRowCount, topBandRowCount, bottomBandRowCount, visibleColumns, gatesPending } = shape;
+  const interaction = useRootInteraction(props, shape);
+  const { storeApi, actions, ariaMultiselectable, readOnly } = interaction;
+  const handlers = interaction.interaction;
+  const extent = useRootExtent(props, shape, interaction);
+  const { rootIsTabStop, cellContextValue, contextValue } = useRootContextValues({ props, shape, interaction, renderedColumns: extent.renderedColumns });
 
   return (
     // Both are needed: `dir` drives the CSS `rtl:` variants and logical properties; DirectionProvider drives Base UI positioning and focus.
@@ -546,14 +600,14 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         aria-readonly={readOnly || undefined}
         aria-busy={loading || undefined}
         {...{ [GRID_ATTR.gatePending]: gatesPending || undefined }}
-        {...{ [GRID_ATTR.unbounded]: unbounded ? "" : undefined }}
+        {...{ [GRID_ATTR.unbounded]: extent.unbounded ? "" : undefined }}
         className={cn("relative touch-manipulation select-none overflow-auto rounded-md border border-border bg-background text-sm", className)}
-        style={rootStyle}
-        onKeyDown={interaction.onKeyDown}
-        onPointerDown={interaction.onRootPointerDown}
+        style={extent.rootStyle}
+        onKeyDown={handlers.onKeyDown}
+        onPointerDown={handlers.onRootPointerDown}
         onContextMenuCapture={suppressNativeTouchContextMenu}
         onPointerDownCapture={(event) => {
-          interaction.onRootPointerDownCapture(event);
+          handlers.onRootPointerDownCapture(event);
           pointerInteractionRef.current = true;
         }}
         onFocus={(event) => {
@@ -566,40 +620,9 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         }}
       >
         {/* in-flow, sized to the full virtual extent — provides native scroll range; zero visible children besides the viewport */}
-        <div style={contentStyle}>
-          <div data-grid-sticky-track="" style={stickyTrackStyle}>
-            <div ref={viewportRef} style={viewportStyle}>
-              {children}
-              {mounts.map(({ name, Mount }) => (
-                <Mount key={name} />
-              ))}
-              <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
-              <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
-              <RootStatusLayers
-                rowCount={rowCount}
-                loading={loading}
-                hasError={hasError}
-                error={error}
-                onRetry={onRetry}
-                emptyState={emptyState}
-                emptyReason={emptyReason}
-                emptyStateLabel={emptyStateLabel}
-                errorState={errorState}
-                loadingState={loadingState}
-                gridLabels={gridLabels}
-                insetBlockStart={effectiveHeaderHeight}
-                focusGrid={() => storeApi.getState().focusImpl?.()}
-                skeleton={showLoadingSkeleton ? { rowCount: skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
-                showLoadingBar={showLoadingBar}
-              />
-              <ScrollEdgeLayers
-                pinnedLeftWidth={interactionLayout.pinnedLeftWidth}
-                pinnedRightWidth={interactionLayout.pinnedRightWidth}
-                topInset={tuckUnderBand(effectiveHeaderHeight)}
-                bottomInset={tuckUnderBand(pinnedBottomHeight)}
-                pinned={{ start: hasPinnedLeft, end: hasPinnedRight, top: topBandRowCount > 0, bottom: bottomBandRowCount > 0 }}
-              />
-            </div>
+        <div style={extent.contentStyle}>
+          <div data-grid-sticky-track="" style={extent.stickyTrackStyle}>
+            <RootViewport props={props} shape={shape} interaction={interaction} extent={extent} />
           </div>
         </div>
       </div>

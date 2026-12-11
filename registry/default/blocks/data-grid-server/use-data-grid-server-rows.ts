@@ -211,7 +211,18 @@ export function useDataGridServerRows<TData, TCursor = never>(options: (UseDataG
   return resolved.mode === "scroll" ? useScrollRows(resolved as WithRowId<UseDataGridServerRowsScrollOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>) : pagerWatch.attach(usePagesRows(resolved as WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch));
 }
 
-function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>, pagerWatch: PagerWatch): UseDataGridServerRowsResult<TData> {
+type PagesOptions<TData, TCursor> = WithRowId<UseDataGridServerRowsOptions<TData, TCursor> & UseDataGridServerRowsGroupOptions, TData>;
+
+/** The page a pages source shows: a cursor source stops at the furthest page it reached, and a dropped chain starts at page 1. */
+function shownPageOf(settled: Settled<unknown>, chainKey: string, wantedPage: number) {
+  const cursorSource = settled.chainKey === chainKey && settled.cursorSource;
+  const awaitingChain = !cursorSource && settled.cursorSource;
+  const page = cursorSource ? Math.min(wantedPage, settled.furthestPage) : awaitingChain ? 1 : wantedPage;
+  return { cursorSource, awaitingChain, page };
+}
+
+/** The page and page size, controlled or not, the spec, the cursor chain, and the last settled answer. */
+function usePageState<TData, TCursor>(options: PagesOptions<TData, TCursor>) {
   const { pageSizeOptions = DEFAULT_PAGE_SIZES } = options;
   const [rawPageSize, setPageSize] = useControlled(options.pageSize, () => options.defaultPageSize ?? pageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0], options.onPageSizeChange, "onPageSizeChange");
   const pageSize = usablePageSize(rawPageSize) ?? pageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0];
@@ -228,18 +239,23 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     },
     grouping,
   );
-  const { spec, ready: specReady, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, gridStores } = specState;
+  const { spec, ready: specReady } = specState;
   const [tree] = useState(() => treeEnabled(options));
   const grouped = grouping && (tree || (spec.groupBy?.length ?? 0) > 0);
   const chainKey = `${serverSpecKey(spec)}|${pageSize}`;
   const chain = useRef<CursorChain<TCursor>>({ key: chainKey, cursors: new Map([[1, undefined]]) });
   const [initial] = useState(() => readInitial<TData, TCursor>(options, spec, wantedPage, pageSize));
   const [settled, setSettled] = useState<Settled<TData>>(() => initialSettled(initial, chainKey));
-  const cursorSource = settled.chainKey === chainKey && settled.cursorSource;
-  const awaitingChain = !cursorSource && settled.cursorSource;
-  const page = cursorSource ? Math.min(wantedPage, settled.furthestPage) : awaitingChain ? 1 : wantedPage;
+  const { cursorSource, awaitingChain, page } = shownPageOf(settled, chainKey, wantedPage);
   const [tick, setTick] = useState(0);
-  const { plugins: guardPlugins, protectedRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, savingRows, setSaveStartListener, setSavesSettledListener, setReshapeListener, setSettleListener } = useRefreshGuard({ gridStores: specState.gridStores });
+  return { options, pageSizeOptions, pageSize, setPageSize, setPage, maxPage, wantedPage, live, specState, spec, specReady, grouped, chainKey, chain, initial, settled, setSettled, cursorSource, awaitingChain, page, tick, setTick };
+}
+
+type PageState<TData, TCursor> = ReturnType<typeof usePageState<TData, TCursor>>;
+
+/** The request key of the flat rows, the save guard, and the refs a request, a landing, and a prefetch share. */
+function useFlatRequestState<TData, TCursor>({ specState, spec, page, pageSize, tick, specReady }: PageState<TData, TCursor>) {
+  const guard = useRefreshGuard({ gridStores: specState.gridStores });
   const retryRef = useRef(() => {});
   const [landed, setLanded] = useState<Landed<TData, TCursor> | null>(null);
 
@@ -258,38 +274,47 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     warned.current.add(kind);
     console.warn(`[data-grid-server] ${message}`);
   }, []);
+  return { guard, retryRef, landed, setLanded, specKey, view, key, deleted, prefetch, openMarks, adoptedKey, nextReason, warn };
+}
 
+type FlatState<TData, TCursor> = PageState<TData, TCursor> & ReturnType<typeof useFlatRequestState<TData, TCursor>>;
+
+/** Requests the flat page of each key, lands it, and drops a prefetch that a save made stale. */
+function useFlatRequests<TData, TCursor>(s: FlatState<TData, TCursor>) {
+  const { live: liveRef, chain, setSettled, chainKey, specState, guard, retryRef, deleted, prefetch: prefetchRef, openMarks: openMarksRef, setLanded, setTick, specReady, grouped, key, view, spec, initial, adoptedKey, nextReason, warn } = s;
+  const { gridStores } = specState;
+  const { protectedRows, saveMark, savedSince, pruneSaves, overlayPushed, savingRows, setSaveStartListener, setSavesSettledListener } = guard;
   const releaseMarks = useCallback(() => {
-    const { main, prefetch: ahead } = openMarks.current;
+    const { main, prefetch: ahead } = openMarksRef.current;
     pruneSaves(main === null ? ahead : ahead === null ? main : Math.min(main, ahead));
     if (main === null && ahead === null) pruneIds(deleted.current, savingRows());
-  }, [pruneSaves, savingRows]);
+  }, [pruneSaves, savingRows, openMarksRef, deleted]);
 
   const commitLanding = useCallback(
-    (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => landPage({ live, chain, deleted, setSettled, chainKey, savedSince, protectedRows, overlayPushed }, read, landing),
-    [savedSince, protectedRows, overlayPushed, chainKey],
+    (read: ReadAnswer<TData, TCursor>, landing: { key: string; view: string; page: number; start: number; guard: ProtectedRows; mark: number }) => landPage({ live: liveRef, chain, deleted, setSettled, chainKey, savedSince, protectedRows, overlayPushed }, read, landing),
+    [savedSince, protectedRows, overlayPushed, chainKey, liveRef, chain, deleted, setSettled],
   );
 
   const failRequest = useCallback((requestKey: string, error: unknown) => {
     const failure = error ?? new Error("fetchRows rejected");
-    live.current.settledOnce = true;
+    liveRef.current.settledOnce = true;
     // Set before the render, so a retry from the onError microtask is not a no-op.
-    live.current.error = failure;
+    liveRef.current.error = failure;
     setSettled((prev) => ({ ...prev, key: requestKey, error: failure }));
-    reportLoadFailure(gridStores, live.current.options.onError, failure, () => retryRef.current());
-  }, [gridStores]);
+    reportLoadFailure(gridStores, liveRef.current.options.onError, failure, () => retryRef.current());
+  }, [gridStores, liveRef, setSettled, retryRef]);
 
   const dropPrefetch = useCallback(() => {
-    const entry = prefetch.current;
+    const entry = prefetchRef.current;
     if (entry === null) return;
-    prefetch.current = null;
+    prefetchRef.current = null;
     if (entry.expiry !== null) clearTimeout(entry.expiry);
     if (!entry.landed) entry.controller.abort();
-    openMarks.current.prefetch = null;
+    openMarksRef.current.prefetch = null;
     releaseMarks();
     setLanded(null);
     if (entry.adopted !== null) setTick((n) => n + 1);
-  }, [releaseMarks]);
+  }, [releaseMarks, prefetchRef, openMarksRef, setLanded, setTick]);
 
   // A save can move a row to another page, so a page requested before it is stale.
   useEffect(() => {
@@ -306,15 +331,23 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
 
   useEffect(() => {
     if (!specReady || grouped) return;
-    return requestPage({ key, view, spec, chainKey, initial, live, chain, deleted, prefetch, openMarks, adoptedKey, nextReason, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn });
+    return requestPage({ key, view, spec, chainKey, initial, live: liveRef, chain, deleted, prefetch: prefetchRef, openMarks: openMarksRef, adoptedKey, nextReason, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn });
     // `key` stands for spec, page, pageSize, and tick.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  return { releaseMarks, commitLanding, failRequest, dropPrefetch, savesSettled };
+}
 
+type FlatRequests<TData, TCursor> = FlatState<TData, TCursor> & ReturnType<typeof useFlatRequests<TData, TCursor>>;
+
+/** The page on screen: the settled answer or an adopted prefetch, and the prefetch of the next page. */
+function useShownPage<TData, TCursor>(s: FlatRequests<TData, TCursor>) {
+  const { options, live: liveRef, chain, prefetch, openMarks, guard, releaseMarks, dropPrefetch, commitLanding, failRequest, warn, setLanded, landed, view, settled, key, deleted, adoptedKey, spec, page, pageSize, maxPage, grouped, savesSettled } = s;
+  const { savingRows, saveMark } = guard;
   const prefetchOn = options.prefetchNextPage === true && !grouped;
   const startPrefetch = useCallback(
-    () => prefetchNext({ live, chain, prefetch, openMarks, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn, setLanded }),
-    [dropPrefetch, savingRows, saveMark, commitLanding, failRequest, releaseMarks, warn],
+    () => prefetchNext({ live: liveRef, chain, prefetch, openMarks, savingRows, saveMark, releaseMarks, dropPrefetch, commitLanding, failRequest, warn, setLanded }),
+    [dropPrefetch, savingRows, saveMark, commitLanding, failRequest, releaseMarks, warn, liveRef, chain, prefetch, openMarks, setLanded],
   );
 
   const adoptable = landed !== null && landed.view === view && settled.key !== key ? landed : null;
@@ -323,11 +356,11 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const loading = shown.key !== key;
   const error = shown.key === key ? shown.error : null;
   useLayoutEffect(() => {
-    Object.assign(live.current, { options, spec, page, pageSize, error });
+    Object.assign(liveRef.current, { options, spec, page, pageSize, error });
   });
 
   useLayoutEffect(() => {
-    adoptLanded({ key, view, live, deleted, prefetch, openMarks, adoptedKey, savingRows, releaseMarks, commitLanding, setLanded }, adoptable);
+    adoptLanded({ key, view, live: liveRef, deleted, prefetch, openMarks, adoptedKey, savingRows, releaseMarks, commitLanding, setLanded }, adoptable);
     // The effect adopts once per landed entry and key.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [adoptable]);
@@ -345,9 +378,15 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [prefetchOn, settled.key, settled.error, settled.totalRowCount, settled.hasMore, key, savesSettled]);
 
-  useEffect(() => () => abortPrefetch(prefetch), []);
+  useEffect(() => () => abortPrefetch(prefetch), [prefetch]);
+  return { shown, loading, error };
+}
 
-  const status = error !== null ? "error" : loading ? "loading" : "ready";
+type ShownState<TData, TCursor> = FlatRequests<TData, TCursor> & ReturnType<typeof useShownPage<TData, TCursor>>;
+
+/** Development warnings of the pager and the prefetch, and the page kept in step with the spec and the chain. */
+function usePageSync<TData, TCursor>(s: ShownState<TData, TCursor>, pagerWatch: PagerWatch) {
+  const { options, settled, cursorSource, pageSize, warn, grouped, page, wantedPage, setPage, specKey, live } = s;
   const pagerNeeded = options.page === undefined && settled.key !== "" && (cursorSource ? settled.hasMore : settled.totalRowCount !== null && settled.totalRowCount > pageSize);
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" && pagerNeeded && !pagerWatch.seen) warn("pager", "pages mode has more rows than one page, but nothing read `pager`; spread `server.pager` onto DataGridPaginationBar or control `page`");
@@ -368,16 +407,21 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     seenSpecKey.current = specKey;
     // A spec the consumer changed from outside (browser back) lands here; a grid change already reset the page.
     if (live.current.settledOnce && !pageMoved && page !== 1) setPage(1);
-  }, [specKey, page, setPage]);
+  }, [specKey, page, setPage, live]);
+}
 
+/** Retry, refresh, and reshape of the flat rows, the revalidation clock, and the refresh after a settled save. */
+function usePagesRefresh<TData, TCursor>(s: ShownState<TData, TCursor>) {
+  const { options, live, nextReason: nextReasonRef, setTick, retryRef, grouped, spec, loading, view, warn, guard, key, specKey } = s;
+  const { setReshapeListener, setSettleListener } = guard;
   const retry = useCallback(() => {
     if (live.current.error === null) return;
-    nextReason.current = "retry";
+    nextReasonRef.current = "retry";
     setTick((n) => n + 1);
-  }, []);
+  }, [live, nextReasonRef, setTick]);
   useLayoutEffect(() => {
     retryRef.current = retry;
-  }, [retry]);
+  }, [retry, retryRef]);
   const restartClockRef = useRef<() => void>(() => {});
   const refreshRef = useRef<(reason: FetchReason) => void>(() => {});
   const { request: requestReshape, cancel: cancelReshape } = useReshape({ delay: grouped ? false : options.reshapeDelayMs, ordered: spec.sorts.length + spec.filters.length > 0, run: () => refreshRef.current("refresh"), busy: loading, resetKey: view, warn });
@@ -393,10 +437,10 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
       if (grouped) return void refreshGroups.current();
       cancelReshape();
       restartClockRef.current();
-      nextReason.current = reason;
+      nextReasonRef.current = reason;
       setTick((n) => n + 1);
     },
-    [cancelReshape, grouped],
+    [cancelReshape, grouped, nextReasonRef, setTick],
   );
   const refresh = useCallback(() => refreshFor("refresh"), [refreshFor]);
   const refreshAfterSave = useCallback(() => refreshFor("save"), [refreshFor]);
@@ -407,18 +451,26 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   useLayoutEffect(() => {
     keyRef.current = key;
   }, [key]);
-  useEffect(() => refreshOnSettle({ setSettleListener, live, keyRef, refreshRef }), [setSettleListener]);
+  useEffect(() => refreshOnSettle({ setSettleListener, live, keyRef, refreshRef }), [setSettleListener, live]);
   const restartClock = useRevalidation({ interval: grouped ? undefined : options.revalidateIntervalMs, onTick: () => refreshRef.current("refresh"), busy: loading, resetKey: specKey });
   useLayoutEffect(() => {
     restartClockRef.current = restartClock;
   }, [restartClock]);
+  return { retry, reshape, requestReshape, refreshGroups, refresh, refreshAfterSave, refreshRef };
+}
 
+type RefreshState<TData, TCursor> = ShownState<TData, TCursor> & ReturnType<typeof usePagesRefresh<TData, TCursor>>;
+
+/** The flat writes, the pager, the group engine, and the plugins the grid mounts. */
+function usePagesPlugins<TData, TCursor>(s: RefreshState<TData, TCursor>, pagerWatch: PagerWatch) {
+  const { options, live: liveRef, deleted, setSettled, dropPrefetch, requestReshape, guard, setPageSize, setPage, page, pageSize, pageSizeOptions, grouped, cursorSource, shown, awaitingChain, refreshAfterSave, specState, refreshRef, refreshGroups: refreshGroupsRef } = s;
+  const { updateRowOf, plugins: guardPlugins } = guard;
   const handledChanges = useRef(new WeakSet<object>());
   const onDataChange = useCallback(
-    (next: readonly TData[], change: DataChange<TData>) => applyPageChange({ handledChanges, deleted, live, setSettled, dropPrefetch, requestReshape, updateRowOf }, next, change),
-    [dropPrefetch, requestReshape, updateRowOf],
+    (next: readonly TData[], change: DataChange<TData>) => applyPageChange({ handledChanges, deleted, live: liveRef, setSettled, dropPrefetch, requestReshape, updateRowOf }, next, change),
+    [dropPrefetch, requestReshape, updateRowOf, deleted, liveRef, setSettled],
   );
-  const getRowId = useCallback((row: TData, index: number) => live.current.options.getRowId(row, index), []);
+  const getRowId = useCallback((row: TData, index: number) => liveRef.current.options.getRowId(row, index), [liveRef]);
 
   const onPageSizeChange = useCallback(
     (next: number) => {
@@ -440,11 +492,11 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   const { onSave, wrapSave } = useSaveRefresh(options, refreshAfterSave);
 
   // A save settles in the engine whose plugins wrote it; the refresh it asks for goes to the engine that answers the spec.
-  const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshRef.current("save") }), [specState]);
+  const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshRef.current("save") }), [specState, refreshRef]);
   const groupPages = useGroupBlocks(options, groupSpec, grouped, { fetchRows: options.fetchRows, pages: { page, pageSize, pageSizeOptions, onPageChange: setPage, onPageSizeChange } });
   useLayoutEffect(() => {
-    if (groupPages.groupCount !== null) live.current.settledOnce = true;
-    refreshGroups.current = groupPages.result.refresh;
+    if (groupPages.groupCount !== null) liveRef.current.settledOnce = true;
+    refreshGroupsRef.current = groupPages.result.refresh;
   });
   // oxlint-disable-next-line react/void-use-memo -- tags each new plugin set once; nothing reads a result
   useMemo(() => armPagerRead(groupPages.pagerPlugins, pagerWatch), [groupPages.pagerPlugins, pagerWatch]);
@@ -455,7 +507,15 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
     return [...guardPlugins, ...pagerGridProps.plugins];
   }, [guardPlugins, pagerGridProps.plugins, pagerWatch]);
   const plugins = useMountedPlugins(pagerGuardPlugins, options.plugins);
+  return { onDataChange, getRowId, pager, onSave, wrapSave, groupPages, plugins };
+}
 
+type PluginState<TData, TCursor> = RefreshState<TData, TCursor> & ReturnType<typeof usePagesPlugins<TData, TCursor>>;
+
+/** The provider and root props of the flat rows, held while the group engine takes over or hands back. */
+function usePagesGridProps<TData, TCursor>(s: PluginState<TData, TCursor>) {
+  const { options, grouped, groupPages, loading, error, shown, spec, getRowId, onDataChange, onSave, wrapSave, plugins, retry, specState } = s;
+  const { onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange } = specState;
   // Across a hand-off between the flat and the group engine, the engine on screen stays until the other one has answered.
   // Both report loading meanwhile, as the flat key carries `groupBy` and the group engine holds its view, and neither takes a user write.
   const [shownGrouped, setShownGrouped] = useState(grouped);
@@ -492,6 +552,20 @@ function usePagesRows<TData, TCursor>(options: WithRowId<UseDataGridServerRowsOp
   useRegisteredWiring(providerProps, wrapSave);
   const rootProps = useMemo<UseDataGridServerRowsRootProps>(() => ({ loading, error, onRetry: retry }), [loading, error, retry]);
   const gridProps = useMemo(() => ({ ...providerProps, ...rootProps }), [providerProps, rootProps]);
+  return { waiting, shownGrouped, providerProps, rootProps, gridProps };
+}
+
+function usePagesRows<TData, TCursor>(options: PagesOptions<TData, TCursor>, pagerWatch: PagerWatch): UseDataGridServerRowsResult<TData> {
+  const pageState = usePageState(options);
+  const flat = { ...pageState, ...useFlatRequestState(pageState) };
+  const requests = { ...flat, ...useFlatRequests(flat) };
+  const shownState = { ...requests, ...useShownPage(requests) };
+  usePageSync(shownState, pagerWatch);
+  const refreshState = { ...shownState, ...usePagesRefresh(shownState) };
+  const pluginState = { ...refreshState, ...usePagesPlugins(refreshState, pagerWatch) };
+  const { waiting, shownGrouped, providerProps, rootProps, gridProps } = usePagesGridProps(pluginState);
+  const { grouped, groupPages, spec, shown, pager, loading, error, retry, refresh, reshape } = pluginState;
+  const status = error !== null ? "error" : loading ? "loading" : "ready";
 
   // A refresh or a retry reaches the engine that answers the spec.
   const control = grouped ? groupPages.result : { retry, refresh, reshape };

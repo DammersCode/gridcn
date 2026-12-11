@@ -1,5 +1,5 @@
 import { type AdapterCapabilities, type ColumnMap, type GridQuery, QueryError, type QueryLimits, type RowCountMode, type RowScope } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type AggregatesPlan, type GroupsPlan, type PlanColumn, type RawGroupRow, createGridQuery, mapOf, serializeValue, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type AggregatesPlan, type GroupsPlan, type PlanColumn, type QueryExecutor, type RawGroupRow, createGridQuery, mapOf, serializeValue, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import {
   type PrismaNode,
   type PrismaOrderBy,
@@ -107,86 +107,23 @@ function aggregateValues(found: unknown, columns: AggregatesPlan["columns"]): Ro
   return out;
 }
 
-/**
- * Reads and counts rows with a Prisma 7 model delegate, from the column map and a request body. It renders Prisma's object
- * API only and imports no client: pass `prisma.user` and the schema's `provider`.
- *
- * - Prisma has no runtime data model, so the map is written by hand with {@link definePrismaColumnMap}, typed by the
- *   generated model: `nullable` decides the NULL branches and `nulls: "last"`, which Prisma refuses on a field without `?`.
- * - Every statement counts its bound values and answers `limit-exceeded` past the provider budget (PostgreSQL 32,766,
- *   SQLite 999), because Prisma splits a plain `in` beyond it and merges wrong rows. On SQLite a selection of about 990
- *   ids or excluded ids, and a page of about 990 groups that have a next level, is `limit-exceeded`. `where` also reserves one value per mapped column for the `data` of a write.
- * - Its `capabilities` refuse, before any call, what the object API has no exact form for (`unsupported`): on SQLite
- *   case-insensitive `equals` and set filters, case-sensitive LIKE leaves, and excluded ids on a uuid key; on PostgreSQL
- *   cursor sorts on and grouping by `time` columns; LIKE leaves on a native enum or uuid; set values of `time` columns and
- *   of text without `caseSensitive`, and a value query on a non-text column; min, max, and count of text without
- *   `keepBlankText`. A custom operator throws at creation, and so does a sortable native enum with `paging: "cursor"`.
- * - On SQLite a `%` or `_` in a LIKE leaf is `unsupported-value`: SQLite LIKE has no ESCAPE clause there. On an `epoch-s`
- *   column a comparison or range rounds a fraction of a second to the exact whole second; any other instant with a
- *   fraction, such as an `equals` value or a written value, is `unsupported-value`.
- * - Group child counts and group counts read one extra `groupBy` of at most `maxGroupRows` rows. On SQLite a group or pivot
- *   `sum`, `min`, or `max` of a decimal column is `unsupported`: the driver types an aggregate column by its first row.
- * - A pivot (`spec.pivot`) reads its keys in one `groupBy` and its cells in up to four calls, so the database reduces
- *   every cell. A pivot column with more than `maxGroupRows` keys, or a page whose groups times its kept keys exceed
- *   40,000, is `limit-exceeded`. On PostgreSQL a native enum pivot column is `unsupported`: Prisma orders it by declaration,
- *   the SQL renderers as text.
- *
- * @example
- * import { Prisma, PrismaClient, type User } from "@/generated/prisma/client";
- *
- * const columns = definePrismaColumnMap<User>()(Prisma.UserScalarFieldEnum, {
- *   id: { type: "number", numeric: "int4", primaryKey: true },
- *   name: { type: "text", searchable: true, nullable: true },
- *   tenantId: { type: "number", numeric: "int4", serverOnly: true },
- * });
- * export const usersQuery = createPrismaGridQuery<User, Session>({ model: prisma.user, provider: "postgresql", columns, rowScope: (s) => ({ tenantId: s.tenantId }) });
- */
-export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
-export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy>;
-/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
-export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
-export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string> {
-  const { model, provider, columns } = options;
-  if (provider !== "postgresql" && provider !== "sqlite") throw new Error('createPrismaGridQuery: `provider` must be "postgresql" or "sqlite"');
-  for (const column of mapOf(columns).byId.values()) {
-    if (column.operators.size > 0) throw new Error(`createPrismaGridQuery: column "${column.id}" declares a custom operator, which the Prisma adapter does not render. Remove it from the column, or use Drizzle or Kysely`);
-    if (options.paging === "cursor" && column.native === "enum" && column.sortable) {
-      throw new Error(`createPrismaGridQuery: column "${column.id}" is a native enum, and a Prisma enum filter has no gt or lt to resume a cursor after it; set \`sortable: false\``);
-    }
-  }
-  const maxGroupRows = options.maxGroupRows ?? 10_000;
-  const renderer = createPrismaRenderer(provider, nullableColumnIds(columns));
+const where =(node: PrismaNode): PrismaWhere => toWhere(node);
+
+function select(fields: readonly PlanColumn[]): Row {
+  const out: Row = {};
+  for (const column of fields) own(out, column.field, true);
+  return out;
+}
+
+function fromRow(row: unknown, projection: readonly PlanColumn[]): Row {
+  const out: Row = {};
+  for (const column of projection) own(out, column.id, plainValue(column, get(row, column.field)));
+  return out;
+}
+
+function prismaCapabilities(provider: PrismaProvider): AdapterCapabilities {
   const pg = provider === "postgresql";
-
-  // a generated delegate types each argument by its model, which no shared Row assigns to
-  const calls = model as PrismaModelCalls;
-  const run = async (method: keyof PrismaModelDelegate, args: Row): Promise<unknown> => {
-    for (const key of Object.keys(args)) boundValues(args[key]);
-    assertBindBudget(args["where"], provider);
-    return calls[method](args);
-  };
-  const many = async (method: "findMany" | "groupBy", args: Row): Promise<unknown[]> => {
-    const found: unknown = await run(method, args);
-    if (!Array.isArray(found)) throw new TypeError(`createPrismaGridQuery: \`${method}\` answered a value that is not an array, so the page has no rows. Pass the Prisma model delegate, such as \`prisma.order\`.`);
-    const rows: unknown[] = found;
-    return rows;
-  };
-  const where = (node: PrismaNode): PrismaWhere => toWhere(node);
-  const select = (fields: readonly PlanColumn[]): Row => {
-    const out: Row = {};
-    for (const column of fields) own(out, column.field, true);
-    return out;
-  };
-  const fromRow = (row: unknown, projection: readonly PlanColumn[]): Row => {
-    const out: Row = {};
-    for (const column of projection) own(out, column.id, plainValue(column, get(row, column.field)));
-    return out;
-  };
-  const tooMany = (rows: readonly unknown[]): void => {
-    if (rows.length > maxGroupRows) throw new QueryError("limit-exceeded", ["spec", "groupBy"]);
-  };
-
-  const capabilities: AdapterCapabilities = {
+  return {
     // SQLite: LIKE folds ASCII case and has no ESCAPE clause, `=` never folds, and `mode` is an unknown argument.
     caseInsensitiveText: pg ? "native" : "like-only",
     ...(pg ? {} : { caseSensitiveLike: false }),
@@ -206,11 +143,30 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     pivot: true,
     maxBoundIds: maxBoundIds(provider),
   };
+}
 
-  const pairWhere = (plan: GroupsPlan, keys: readonly unknown[], withBlank: boolean): PrismaWhere => {
-    const { level } = plan;
-    const blankLevel = withBlank ? renderer.blank(level, false, false, foldsEmptyText(level)) : false;
-    return where(and([renderer.node(plan.where), or([keys.length > 0 ? oneOf(level, keys) : false, blankLevel])]));
+/** The checked calls on the model delegate, and the renderer, shared by every read. */
+function createPrismaEnv(options: Pick<PrismaGridQueryOptions, "model" | "provider" | "columns" | "maxGroupRows">) {
+  const { model, provider, columns } = options;
+  const maxGroupRows = options.maxGroupRows ?? 10_000;
+  const renderer = createPrismaRenderer(provider, nullableColumnIds(columns));
+  const pg = provider === "postgresql";
+
+  // a generated delegate types each argument by its model, which no shared Row assigns to
+  const calls = model as PrismaModelCalls;
+  const run = async (method: keyof PrismaModelDelegate, args: Row): Promise<unknown> => {
+    for (const key of Object.keys(args)) boundValues(args[key]);
+    assertBindBudget(args["where"], provider);
+    return calls[method](args);
+  };
+  const many = async (method: "findMany" | "groupBy", args: Row): Promise<unknown[]> => {
+    const found: unknown = await run(method, args);
+    if (!Array.isArray(found)) throw new TypeError(`createPrismaGridQuery: \`${method}\` answered a value that is not an array, so the page has no rows. Pass the Prisma model delegate, such as \`prisma.order\`.`);
+    const rows: unknown[] = found;
+    return rows;
+  };
+  const tooMany = (rows: readonly unknown[]): void => {
+    if (rows.length > maxGroupRows) throw new QueryError("limit-exceeded", ["spec", "groupBy"]);
   };
   /** The aggregates of a `groupBy` with many rows: Prisma's SQLite adapter types each column by its first row, so a sum of 12.5 after a sum of 3 reads 12. */
   const assertGroupAggregates = (aggregates: GroupsPlan["aggregates"]): void => {
@@ -218,7 +174,70 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     const typedByFirstRow = pg ? undefined : aggregates.find(({ column, reducer }) => column.numeric === "decimal" && reducer !== "avg" && reducer !== "count");
     if (typedByFirstRow) throw unsupported(typedByFirstRow.column);
   };
-  const selectGroupPage = async (plan: GroupsPlan, page: { offset: number; limit: number }): Promise<RawGroupRow[]> => {
+  return { provider, columns, maxGroupRows, renderer, pg, run, many, tooMany, assertGroupAggregates };
+}
+
+type PrismaEnv = ReturnType<typeof createPrismaEnv>;
+
+/**
+ * The cells of a pivot page by group key id. A non-blank group and key pair is one `groupBy` bucket; the blank group and
+ * the blank key read their own calls, whose `where` folds `''` and NULL, so the database reduces every cell.
+ */
+function createPivotCells({ renderer, run, many }: PrismaEnv) {
+  return async (plan: GroupsPlan, pivot: NonNullable<GroupsPlan["pivot"]>, keys: readonly unknown[], blankOnPage: boolean): Promise<(id: string) => unknown[]> => {
+    const { level, aggregates } = plan;
+    const { column } = pivot;
+    // The page's group count is known only after its query, so the core's counts have started; they finish unread.
+    if ((keys.length + (blankOnPage ? 1 : 0)) * pivot.keys.length > MAX_PIVOT_PAIRS) throw new QueryError("limit-exceeded", ["spec", "pivot"]);
+    const width = pivot.keys.length * aggregates.length;
+    const keyAt = new Map<unknown, number>(pivot.keys.map(({ key }, index) => [key, index]));
+    const blankKey = keyAt.get(null);
+    const keyTests = or(pivot.keys.filter(({ key }) => key !== null).map(({ test }) => renderer.node(test)));
+    const blankEntry = blankKey === undefined ? undefined : pivot.keys[blankKey];
+    const blankKeyTest = blankEntry === undefined ? false : renderer.node(blankEntry.test);
+    const base = renderer.node(plan.where);
+    const pageKeys = keys.length > 0 ? oneOf(level, keys) : false;
+    const blankLevel = blankOnPage ? renderer.blank(level, false, false, foldsEmptyText(level)) : false;
+    const selection = aggregateSelection(aggregates);
+    const cells = new Map<string, unknown[]>();
+    const put = (groupId: string, index: number | undefined, found: unknown): void => {
+      // Every bucket passed a kept key's exact test, so a miss is a key form drift that would drop the cell silently.
+      if (index === undefined) throw new Error("gridcn query layer: a Prisma pivot bucket matched no kept key; report this as a gridcn bug");
+      const row = cells.get(groupId) ?? new Array<unknown>(width).fill(null);
+      cells.set(groupId, row);
+      aggregates.forEach(({ column: value, reducer }, a) => {
+        row[index * aggregates.length + a] = plainValue(value, get(get(found, `_${reducer}`), value.field));
+      });
+    };
+    const buckets = async (by: readonly PlanColumn[], groups: PrismaNode, tests: PrismaNode, at: (bucket: unknown) => [string, number | undefined]): Promise<void> => {
+      if (groups === false || tests === false) return;
+      const found = await many("groupBy", { by: by.map((entry) => entry.field), where: where(and([base, groups, tests])), ...selection });
+      for (const bucket of found) put(...at(bucket), bucket);
+    };
+    const bothBlank = async (): Promise<void> => {
+      if (blankLevel === false || blankKeyTest === false) return;
+      put("blank", blankKey, await run("aggregate", { where: where(and([base, blankLevel, blankKeyTest])), ...selection }));
+    };
+    await Promise.all([
+      buckets([level, column], pageKeys, keyTests, (bucket) => [keyId(level, get(bucket, level.field)), keyAt.get(pivotKey(column, get(bucket, column.field)))]),
+      buckets([column], blankLevel, keyTests, (bucket) => ["blank", keyAt.get(pivotKey(column, get(bucket, column.field)))]),
+      buckets([level], pageKeys, blankKeyTest, (bucket) => [keyId(level, get(bucket, level.field)), blankKey]),
+      bothBlank(),
+    ]);
+    return (id) => cells.get(id) ?? new Array<unknown>(width).fill(null);
+  };
+}
+
+/** One page of groups, with the blank group, the pivot cells, and the child group counts. */
+function createGroupPage(env: PrismaEnv) {
+  const { renderer, maxGroupRows, run, many, tooMany, assertGroupAggregates } = env;
+  const selectPivotCells = createPivotCells(env);
+  const pairWhere = (plan: GroupsPlan, keys: readonly unknown[], withBlank: boolean): PrismaWhere => {
+    const { level } = plan;
+    const blankLevel = withBlank ? renderer.blank(level, false, false, foldsEmptyText(level)) : false;
+    return where(and([renderer.node(plan.where), or([keys.length > 0 ? oneOf(level, keys) : false, blankLevel])]));
+  };
+  return async (plan: GroupsPlan, page: { offset: number; limit: number }): Promise<RawGroupRow[]> => {
     assertGroupAggregates(plan.aggregates);
     const { level } = plan;
     const base = renderer.node(plan.where);
@@ -268,53 +287,137 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     }
     return withCells.map((row, index) => ({ ...row, childCount: children.get(keyId(level, groupKeys[index]))?.size ?? 0 }));
   };
+}
 
-  /**
-   * The cells of a pivot page by group key id. A non-blank group and key pair is one `groupBy` bucket; the blank group and
-   * the blank key read their own calls, whose `where` folds `''` and NULL, so the database reduces every cell.
-   */
-  const selectPivotCells = async (plan: GroupsPlan, pivot: NonNullable<GroupsPlan["pivot"]>, keys: readonly unknown[], blankOnPage: boolean): Promise<(id: string) => unknown[]> => {
-    const { level, aggregates } = plan;
-    const { column } = pivot;
-    // The page's group count is known only after its query, so the core's counts have started; they finish unread.
-    if ((keys.length + (blankOnPage ? 1 : 0)) * pivot.keys.length > MAX_PIVOT_PAIRS) throw new QueryError("limit-exceeded", ["spec", "pivot"]);
-    const width = pivot.keys.length * aggregates.length;
-    const keyAt = new Map<unknown, number>(pivot.keys.map(({ key }, index) => [key, index]));
-    const blankKey = keyAt.get(null);
-    const keyTests = or(pivot.keys.filter(({ key }) => key !== null).map(({ test }) => renderer.node(test)));
-    const blankEntry = blankKey === undefined ? undefined : pivot.keys[blankKey];
-    const blankKeyTest = blankEntry === undefined ? false : renderer.node(blankEntry.test);
-    const base = renderer.node(plan.where);
-    const pageKeys = keys.length > 0 ? oneOf(level, keys) : false;
-    const blankLevel = blankOnPage ? renderer.blank(level, false, false, foldsEmptyText(level)) : false;
-    const selection = aggregateSelection(aggregates);
-    const cells = new Map<string, unknown[]>();
-    const put = (groupId: string, index: number | undefined, found: unknown): void => {
-      // Every bucket passed a kept key's exact test, so a miss is a key form drift that would drop the cell silently.
-      if (index === undefined) throw new Error("gridcn query layer: a Prisma pivot bucket matched no kept key; report this as a gridcn bug");
-      const row = cells.get(groupId) ?? new Array<unknown>(width).fill(null);
-      cells.set(groupId, row);
-      aggregates.forEach(({ column: value, reducer }, a) => {
-        row[index * aggregates.length + a] = plainValue(value, get(get(found, `_${reducer}`), value.field));
+/** The executor's row, value, and aggregate reads. */
+function createRowReads({ provider, columns, renderer, run, many }: PrismaEnv): Pick<QueryExecutor<PrismaWhere, PrismaOrderBy>, "where" | "orderBy" | "selectRows" | "countRows" | "selectValues" | "aggregate"> {
+  return {
+    where: (plan) => {
+      const rendered = where(renderer.node(plan.where));
+      // A write's `data` binds one value per written field, at most one per mapped column, next to the take and skip reserve.
+      assertBindBudget(rendered, provider, 2 + mapOf(columns).byId.size);
+      return rendered;
+    },
+    orderBy: (plan) => renderer.orderBy(plan.orderBy),
+    selectRows: async (plan, page) => {
+      const keyText = plan.keyText ?? [];
+      const fields = select([...plan.projection, ...keyText.map(({ column }) => column)]);
+      const rows = await many("findMany", { where: where(renderer.node(plan.where)), orderBy: renderer.orderBy(plan.orderBy), skip: page.offset, take: page.limit, select: fields });
+      return rows.map((row) => {
+        const out = fromRow(row, plan.projection);
+        // Only SQLite asks for `keyText`: the stored text or integer is the exact key, a `DateTime` a millisecond `Date`.
+        for (const { column, as } of keyText) {
+          const raw = get(row, column.field);
+          own(out, as, raw instanceof Date ? raw.toISOString() : raw);
+        }
+        return out;
       });
-    };
-    const buckets = async (by: readonly PlanColumn[], groups: PrismaNode, tests: PrismaNode, at: (bucket: unknown) => [string, number | undefined]): Promise<void> => {
-      if (groups === false || tests === false) return;
-      const found = await many("groupBy", { by: by.map((entry) => entry.field), where: where(and([base, groups, tests])), ...selection });
-      for (const bucket of found) put(...at(bucket), bucket);
-    };
-    const bothBlank = async (): Promise<void> => {
-      if (blankLevel === false || blankKeyTest === false) return;
-      put("blank", blankKey, await run("aggregate", { where: where(and([base, blankLevel, blankKeyTest])), ...selection }));
-    };
-    await Promise.all([
-      buckets([level, column], pageKeys, keyTests, (bucket) => [keyId(level, get(bucket, level.field)), keyAt.get(pivotKey(column, get(bucket, column.field)))]),
-      buckets([column], blankLevel, keyTests, (bucket) => ["blank", keyAt.get(pivotKey(column, get(bucket, column.field)))]),
-      buckets([level], pageKeys, blankKeyTest, (bucket) => [keyId(level, get(bucket, level.field)), blankKey]),
-      bothBlank(),
-    ]);
-    return (id) => cells.get(id) ?? new Array<unknown>(width).fill(null);
+    },
+    countRows: async (plan) => run("count", { where: where(renderer.node(plan.where)) }),
+    selectValues: async (plan, { limit }) => {
+      const { column } = plan;
+      if (column.time || (isTextual(column) && !column.caseSensitive) || (!isTextual(column) && plan.query !== "")) throw unsupported(column);
+      const base = renderer.node(plan.where);
+      const matched = plan.query === "" ? base : and([base, field(column, renderer.textFilter(column, "contains", plan.query, false))]);
+      const emptyIsBlank = foldsEmptyText(column);
+      const groups = await many("groupBy", {
+        by: [column.field],
+        where: where(and([matched, renderer.blank(column, true, false, emptyIsBlank)])),
+        _count: own({}, column.field, true),
+        orderBy: [{ _count: own({}, column.field, "desc") }, own({}, column.field, "asc")],
+        take: limit,
+      });
+      const found = groups.map((group) => ({ value: plainValue(column, get(group, column.field)), count: get(get(group, "_count"), column.field) }));
+      const blank = renderer.blank(column, false, false, emptyIsBlank);
+      // A value query never matches a blank value.
+      if (plan.query === "" && blank !== false) {
+        const count = await run("count", { where: where(and([base, blank])) });
+        if (Number(count) > 0) found.push({ value: null, count });
+      }
+      return found;
+    },
+    aggregate: async (plan) => {
+      assertAggregates(plan.columns);
+      return aggregateValues(await run("aggregate", { where: where(renderer.node(plan.where)), ...aggregateSelection(plan.columns) }), plan.columns);
+    },
   };
+}
+
+/** The executor's group reads: a page of groups, the pivot keys, and the group count. */
+function createGroupReads(env: PrismaEnv): Pick<QueryExecutor<PrismaWhere, PrismaOrderBy>, "selectGroups" | "selectPivotKeys" | "countGroups"> {
+  const { renderer, pg, maxGroupRows, many, tooMany, assertGroupAggregates } = env;
+  return {
+    selectGroups: createGroupPage(env),
+    selectPivotKeys: async (plan, { limit }) => {
+      assertGroupAggregates(plan.aggregates);
+      const { level } = plan;
+      if (pg && level.native === "enum") throw unsupported(level);
+      // Two rows past the bound, because `''` and NULL fold into one key.
+      const found = await many("groupBy", { by: [level.field], where: where(renderer.node(plan.where)), orderBy: [own({}, level.field, plan.direction)], take: maxGroupRows + 2 });
+      const keys = found.map((group) => get(group, level.field)).filter((key) => !isBlankValue(level, key));
+      const total = keys.length + (keys.length < found.length ? 1 : 0);
+      if (total > maxGroupRows) throw new QueryError("limit-exceeded", ["spec", "pivot"]);
+      return [...keys, ...(keys.length < found.length ? [null] : [])].slice(0, limit).map((key) => ({ key: plainValue(level, key), total }));
+    },
+    countGroups: async (plan) => {
+      const { level } = plan;
+      const groups = await many("groupBy", { by: [level.field], where: where(renderer.node(plan.where)), orderBy: [own({}, level.field, "asc")], take: maxGroupRows + 1 });
+      tooMany(groups);
+      // NULL and `''` are one group, as the SQL renderers' NULLIF folds them.
+      const blank = groups.some((group) => isBlankValue(level, get(group, level.field)));
+      return groups.filter((group) => !isBlankValue(level, get(group, level.field))).length + (blank ? 1 : 0);
+    },
+  };
+}
+
+/**
+ * Reads and counts rows with a Prisma 7 model delegate, from the column map and a request body. It renders Prisma's object
+ * API only and imports no client: pass `prisma.user` and the schema's `provider`.
+ *
+ * - Prisma has no runtime data model, so the map is written by hand with {@link definePrismaColumnMap}, typed by the
+ *   generated model: `nullable` decides the NULL branches and `nulls: "last"`, which Prisma refuses on a field without `?`.
+ * - Every statement counts its bound values and answers `limit-exceeded` past the provider budget (PostgreSQL 32,766,
+ *   SQLite 999), because Prisma splits a plain `in` beyond it and merges wrong rows. On SQLite a selection of about 990
+ *   ids or excluded ids, and a page of about 990 groups that have a next level, is `limit-exceeded`. `where` also reserves one value per mapped column for the `data` of a write.
+ * - Its `capabilities` refuse, before any call, what the object API has no exact form for (`unsupported`): on SQLite
+ *   case-insensitive `equals` and set filters, case-sensitive LIKE leaves, and excluded ids on a uuid key; on PostgreSQL
+ *   cursor sorts on and grouping by `time` columns; LIKE leaves on a native enum or uuid; set values of `time` columns and
+ *   of text without `caseSensitive`, and a value query on a non-text column; min, max, and count of text without
+ *   `keepBlankText`. A custom operator throws at creation, and so does a sortable native enum with `paging: "cursor"`.
+ * - On SQLite a `%` or `_` in a LIKE leaf is `unsupported-value`: SQLite LIKE has no ESCAPE clause there. On an `epoch-s`
+ *   column a comparison or range rounds a fraction of a second to the exact whole second; any other instant with a
+ *   fraction, such as an `equals` value or a written value, is `unsupported-value`.
+ * - Group child counts and group counts read one extra `groupBy` of at most `maxGroupRows` rows. On SQLite a group or pivot
+ *   `sum`, `min`, or `max` of a decimal column is `unsupported`: the driver types an aggregate column by its first row.
+ * - A pivot (`spec.pivot`) reads its keys in one `groupBy` and its cells in up to four calls, so the database reduces
+ *   every cell. A pivot column with more than `maxGroupRows` keys, or a page whose groups times its kept keys exceed
+ *   40,000, is `limit-exceeded`. On PostgreSQL a native enum pivot column is `unsupported`: Prisma orders it by declaration,
+ *   the SQL renderers as text.
+ *
+ * @example
+ * import { Prisma, PrismaClient, type User } from "@/generated/prisma/client";
+ *
+ * const columns = definePrismaColumnMap<User>()(Prisma.UserScalarFieldEnum, {
+ *   id: { type: "number", numeric: "int4", primaryKey: true },
+ *   name: { type: "text", searchable: true, nullable: true },
+ *   tenantId: { type: "number", numeric: "int4", serverOnly: true },
+ * });
+ * export const usersQuery = createPrismaGridQuery<User, Session>({ model: prisma.user, provider: "postgresql", columns, rowScope: (s) => ({ tenantId: s.tenantId }) });
+ */
+export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
+export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy>;
+/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
+export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext = never>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>;
+export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string> {
+  const { model, provider, columns } = options;
+  if (provider !== "postgresql" && provider !== "sqlite") throw new Error('createPrismaGridQuery: `provider` must be "postgresql" or "sqlite"');
+  for (const column of mapOf(columns).byId.values()) {
+    if (column.operators.size > 0) throw new Error(`createPrismaGridQuery: column "${column.id}" declares a custom operator, which the Prisma adapter does not render. Remove it from the column, or use Drizzle or Kysely`);
+    if (options.paging === "cursor" && column.native === "enum" && column.sortable) {
+      throw new Error(`createPrismaGridQuery: column "${column.id}" is a native enum, and a Prisma enum filter has no gt or lt to resume a cursor after it; set \`sortable: false\``);
+    }
+  }
+  const env = createPrismaEnv({ model, provider, columns, maxGroupRows: options.maxGroupRows });
 
   return createGridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string>({
     columns,
@@ -323,77 +426,6 @@ export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOp
     limits: options.limits,
     timeZone: options.timeZone,
     paging: options.paging,
-    executor: {
-      capabilities,
-      where: (plan) => {
-        const rendered = where(renderer.node(plan.where));
-        // A write's `data` binds one value per written field, at most one per mapped column, next to the take and skip reserve.
-        assertBindBudget(rendered, provider, 2 + mapOf(columns).byId.size);
-        return rendered;
-      },
-      orderBy: (plan) => renderer.orderBy(plan.orderBy),
-      nativeValue: writeValue,
-      selectRows: async (plan, page) => {
-        const keyText = plan.keyText ?? [];
-        const fields = select([...plan.projection, ...keyText.map(({ column }) => column)]);
-        const rows = await many("findMany", { where: where(renderer.node(plan.where)), orderBy: renderer.orderBy(plan.orderBy), skip: page.offset, take: page.limit, select: fields });
-        return rows.map((row) => {
-          const out = fromRow(row, plan.projection);
-          // Only SQLite asks for `keyText`: the stored text or integer is the exact key, a `DateTime` a millisecond `Date`.
-          for (const { column, as } of keyText) {
-            const raw = get(row, column.field);
-            own(out, as, raw instanceof Date ? raw.toISOString() : raw);
-          }
-          return out;
-        });
-      },
-      countRows: async (plan) => run("count", { where: where(renderer.node(plan.where)) }),
-      selectValues: async (plan, { limit }) => {
-        const { column } = plan;
-        if (column.time || (isTextual(column) && !column.caseSensitive) || (!isTextual(column) && plan.query !== "")) throw unsupported(column);
-        const base = renderer.node(plan.where);
-        const matched = plan.query === "" ? base : and([base, field(column, renderer.textFilter(column, "contains", plan.query, false))]);
-        const emptyIsBlank = foldsEmptyText(column);
-        const groups = await many("groupBy", {
-          by: [column.field],
-          where: where(and([matched, renderer.blank(column, true, false, emptyIsBlank)])),
-          _count: own({}, column.field, true),
-          orderBy: [{ _count: own({}, column.field, "desc") }, own({}, column.field, "asc")],
-          take: limit,
-        });
-        const found = groups.map((group) => ({ value: plainValue(column, get(group, column.field)), count: get(get(group, "_count"), column.field) }));
-        const blank = renderer.blank(column, false, false, emptyIsBlank);
-        // A value query never matches a blank value.
-        if (plan.query === "" && blank !== false) {
-          const count = await run("count", { where: where(and([base, blank])) });
-          if (Number(count) > 0) found.push({ value: null, count });
-        }
-        return found;
-      },
-      aggregate: async (plan) => {
-        assertAggregates(plan.columns);
-        return aggregateValues(await run("aggregate", { where: where(renderer.node(plan.where)), ...aggregateSelection(plan.columns) }), plan.columns);
-      },
-      selectGroups: selectGroupPage,
-      selectPivotKeys: async (plan, { limit }) => {
-        assertGroupAggregates(plan.aggregates);
-        const { level } = plan;
-        if (pg && level.native === "enum") throw unsupported(level);
-        // Two rows past the bound, because `''` and NULL fold into one key.
-        const found = await many("groupBy", { by: [level.field], where: where(renderer.node(plan.where)), orderBy: [own({}, level.field, plan.direction)], take: maxGroupRows + 2 });
-        const keys = found.map((group) => get(group, level.field)).filter((key) => !isBlankValue(level, key));
-        const total = keys.length + (keys.length < found.length ? 1 : 0);
-        if (total > maxGroupRows) throw new QueryError("limit-exceeded", ["spec", "pivot"]);
-        return [...keys, ...(keys.length < found.length ? [null] : [])].slice(0, limit).map((key) => ({ key: plainValue(level, key), total }));
-      },
-      countGroups: async (plan) => {
-        const { level } = plan;
-        const groups = await many("groupBy", { by: [level.field], where: where(renderer.node(plan.where)), orderBy: [own({}, level.field, "asc")], take: maxGroupRows + 1 });
-        tooMany(groups);
-        // NULL and `''` are one group, as the SQL renderers' NULLIF folds them.
-        const blank = groups.some((group) => isBlankValue(level, get(group, level.field)));
-        return groups.filter((group) => !isBlankValue(level, get(group, level.field))).length + (blank ? 1 : 0);
-      },
-    },
+    executor: { capabilities: prismaCapabilities(provider), nativeValue: writeValue, ...createRowReads(env), ...createGroupReads(env) },
   });
 }
