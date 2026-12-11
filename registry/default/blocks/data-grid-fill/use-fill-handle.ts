@@ -298,6 +298,287 @@ export type FillHandleHandlers = {
   cancelFillDrag: () => void;
 };
 
+type FillStoreApiOf = ReturnType<typeof useDataGridStoreApi>;
+type FillCallbacks = Pick<UseFillHandleOptions, "processFill" | "detectSeries">;
+
+type ProcessFillRun = { processFill: FillCallbacks["processFill"]; source: GridRect; strip: GridRect; filled: string[][]; run: GateRun };
+
+/** Calls `processFill` on the generated text, or passes the text through without one; null when it threw, which cancels the fill. */
+function runProcessFill({ processFill, source, strip, filled, run }: ProcessFillRun): { processed: ReturnType<NonNullable<FillCallbacks["processFill"]>> } | null {
+  try {
+    const gate = { signal: run.signal };
+    return { processed: processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled };
+  } catch (error) {
+    run.cancel();
+    reportCallbackError("processFill threw, so the fill is cancelled:", error);
+    return null;
+  }
+}
+
+type FillRunInput = {
+  storeApi: FillStoreApiOf;
+  callbacksRef: { current: FillCallbacks };
+};
+
+/** Applies processed fill text: one `applyCellUpdates` batch, held while an async schema validates, and the selection expanded over source and strip. */
+function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
+  const actions = useDataGridActions();
+  // One counter for this add-on's fill surface: a newer fill supersedes a still-validating one.
+  const guard = useBulkGeneration();
+  const gates = useDataGridGateTracker();
+  const heldRunRef = useRef<GateRun | null>(null);
+  const finishFill = useCallback(
+    (s: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
+      const { detectSeries } = callbacksRef.current;
+      const candidates = buildFillCandidatesFromText(s, strip, processed, plainFillOf(s, source, strip, { detect: detectSeries }));
+
+      const resolution = resolveBulkWrites(candidates, s);
+      if (resolution instanceof Promise) {
+        const token = guard.begin();
+        const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
+        if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
+        const settle = holdRun(gates, heldRunRef, gates.begin("validate", fillRefused));
+        void resolution.then((resolved) => {
+          const current = storeApi.getState();
+          if (!settle() || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
+          const applied = guard.reresolve(current, resolved.writes);
+          const flashed = flashCellsFor(current, applied);
+          // rejected cells are reported by the write itself (same source, after the write's emit)
+          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
+          // Pulse the cells that actually landed — the re-resolved batch, not the held one.
+          actions.flashCells(flashed);
+        }, settle).catch(fillThrew);
+      } else {
+        const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
+        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
+        actions.flashCells(flashed);
+      }
+
+      // expand selection to combineRects(source, strip): re-derive via the plain selectCell/extendTo
+      // primitives (anchor at source's top-left corner, extend to the combined rect's far corner).
+      const combined = combineRects(source, strip);
+      actions.selectCellAt({ col: combined.x, row: combined.y });
+      actions.extendToAt({ col: combined.x + combined.width - 1, row: combined.y + combined.height - 1 });
+    },
+    [actions, gates, guard, storeApi, callbacksRef],
+  );
+  return { finishFill, guard, gates, heldRunRef };
+}
+
+/**
+ * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
+ * `processFill` (which can rewrite or veto, and can answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
+ * the selection to `combineRects(source, strip)`.
+ *
+ * With an async schema on a filled column the write batch is HELD: the selection still expands
+ * right away (the gesture's own feedback, unrelated to validation), and the cells commit in one
+ * batch once every validator resolves. `guard` drops that resolution when a newer fill has started
+ * or the rows it targeted are gone. An async `processFill` holds the whole fill, selection included, under the same rules.
+ */
+function useRunFill(input: FillRunInput) {
+  const { storeApi, callbacksRef } = input;
+  const announce = useDataGridAnnounce();
+  const { finishFill, guard, gates, heldRunRef } = useFinishFill(input);
+  return useCallback(
+    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
+      const s = storeApi.getState();
+      const refusal = sourceRefusal(s, "fill");
+      if (refusal) {
+        // the handle stays live through a hold, so a refused drag says why
+        if (refusal === "server-held") announce("writeHeld", 0);
+        return;
+      }
+      // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
+      const cells = source.width * source.height + strip.width * strip.height;
+      const max = s.maxWriteCells ?? Infinity;
+      if (cells > max) {
+        if (process.env.NODE_ENV !== "production") warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`, "[data-grid-fill]");
+        announce("tooManyCells", cells);
+        return;
+      }
+      const { processFill, detectSeries } = callbacksRef.current;
+      const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
+      if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
+      const run = gates.begin("processFill", fillRefused);
+      const result = runProcessFill({ processFill, source, strip, filled, run });
+      if (!result) return;
+      const { processed } = result;
+      if (!isThenable<string[][] | false>(processed)) {
+        if (processed !== false) finishFill(s, source, strip, processed);
+        return;
+      }
+
+      const settle = holdRun(gates, heldRunRef, run);
+      const token = guard.begin();
+      const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
+      void processed.then(
+        (final) => {
+          const current = storeApi.getState();
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
+          finishFill(current, source, strip, final);
+        },
+        (error: unknown) => {
+          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error);
+        },
+      ).catch(fillThrew);
+    },
+    [announce, finishFill, gates, guard, storeApi, callbacksRef, heldRunRef],
+  );
+}
+
+type DragRefs = {
+  dragRef: { current: { pointerId: number; source: GridRect } | null };
+  rafRef: { current: number | null };
+  lastPointerRef: { current: { clientX: number; clientY: number; altKey: boolean } | null };
+  captureElementRef: { current: Element | null };
+  documentListenersRef: { current: (() => void) | null };
+};
+
+type DragEndInput = DragRefs & { fillStore: FillStoreApi; stopLoop: () => void; runFill: ReturnType<typeof useRunFill> };
+
+/** The end of a fill drag: a release fills the previewed strip, Escape or a cancel drops it. */
+function useFillDragEnd({ fillStore, stopLoop, runFill, dragRef, lastPointerRef, captureElementRef, documentListenersRef }: DragEndInput) {
+  /** Releases pointer capture and clears all drag refs/listeners/rAF loop; returns the drag that was active, if any. */
+  const teardownDrag = useCallback(() => {
+    const drag = dragRef.current;
+    const pointerId = drag?.pointerId;
+    // optional methods: jsdom elements have no pointer capture
+    const captureEl = captureElementRef.current;
+    if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
+      captureEl.releasePointerCapture?.(pointerId);
+    }
+    captureElementRef.current = null;
+    dragRef.current = null;
+    lastPointerRef.current = null;
+    stopLoop();
+    documentListenersRef.current?.();
+    documentListenersRef.current = null;
+    return drag;
+  }, [stopLoop, dragRef, captureElementRef, lastPointerRef, documentListenersRef]);
+
+  const endDrag = useCallback(() => {
+    const pointer = lastPointerRef.current;
+    const drag = teardownDrag();
+    if (!drag) return;
+    const strip = fillStore.getState().fillPreview;
+    fillStore.getState().setFillPreview(null);
+    if (!strip) return;
+
+    runFill(drag.source, strip, { forceCopy: pointer?.altKey === true });
+  }, [fillStore, runFill, teardownDrag, lastPointerRef]);
+
+  /** Escape mid-drag: tears down the drag and clears the preview without applying any writes. */
+  const cancelFillDrag = useCallback(() => {
+    const drag = teardownDrag();
+    if (!drag) return;
+    fillStore.getState().setFillPreview(null);
+  }, [fillStore, teardownDrag]);
+  return { endDrag, cancelFillDrag };
+}
+
+type DragStartInput = DragRefs & {
+  scrollRef: RefObject<HTMLElement | null>;
+  storeApi: FillStoreApiOf;
+  disabled: boolean;
+  runFrame: () => void;
+  stopLoop: () => void;
+  endDrag: () => void;
+  cancelFillDrag: () => void;
+};
+
+/** The start of a fill drag on the handle: pointer capture, the frame loop, and the document listeners that end it. */
+function useFillDragStart(input: DragStartInput) {
+  const { scrollRef, storeApi, disabled, runFrame, stopLoop, endDrag, cancelFillDrag, dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef } = input;
+  const beginDrag = useCallback(
+    (source: GridRect, pointerId: number, captureElement?: Element) => {
+      dragRef.current = { pointerId, source };
+      captureElementRef.current = captureElement ?? null;
+      if (rafRef.current === null) rafRef.current = requestAnimationFrame(runFrame);
+
+      if (!documentListenersRef.current) {
+        const onMove = (event: PointerEvent) => {
+          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+          lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY, altKey: event.altKey };
+        };
+        const onUp = (event: PointerEvent) => {
+          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+          if (lastPointerRef.current) lastPointerRef.current.altKey = event.altKey;
+          endDrag();
+        };
+        const onCancel = (event: PointerEvent) => {
+          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+          cancelFillDrag();
+        };
+        const onLostCapture = (event: PointerEvent) => {
+          if (event.target === captureElementRef.current) onCancel(event);
+        };
+        const onBlur = () => cancelFillDrag();
+        document.addEventListener("pointermove", onMove);
+        document.addEventListener("pointerup", onUp);
+        document.addEventListener("pointercancel", onCancel);
+        document.addEventListener("lostpointercapture", onLostCapture);
+        window.addEventListener("blur", onBlur);
+        documentListenersRef.current = () => {
+          document.removeEventListener("pointermove", onMove);
+          document.removeEventListener("pointerup", onUp);
+          document.removeEventListener("pointercancel", onCancel);
+          document.removeEventListener("lostpointercapture", onLostCapture);
+          window.removeEventListener("blur", onBlur);
+        };
+      }
+    },
+    [runFrame, endDrag, cancelFillDrag, dragRef, captureElementRef, rafRef, documentListenersRef, lastPointerRef],
+  );
+
+  useEffect(() => () => documentListenersRef.current?.(), [documentListenersRef]);
+  useEffect(() => stopLoop, [stopLoop]);
+
+  return useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (event.button !== 0 || disabled) return;
+      const s = storeApi.getState();
+      if (!s.selection.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // preventDefault above stops the native focus move, so undo shortcuts would miss the grid
+      const grid = scrollRef.current;
+      const active = grid && [...grid.querySelectorAll<HTMLElement>(gridAttrSelector("active"))].find((cell) => cell.closest(GRID_ROLE_SELECTOR) === grid);
+      (active ?? grid)?.focus({ preventScroll: true });
+      lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY, altKey: event.altKey };
+      // the handle unmounts when auto-scroll moves the source out of the window; the scroll element's capture outlives it
+      const captureElement = scrollRef.current ?? event.currentTarget;
+      safeSetPointerCapture(captureElement, event.pointerId);
+      beginDrag(s.selection.current.range, event.pointerId, captureElement);
+    },
+    [beginDrag, disabled, scrollRef, storeApi, lastPointerRef],
+  );
+}
+
+/** mod+D and mod+R: fill the selection from its first row or column, or from its first two with `series`. */
+function useFillShortcuts(disabled: boolean, storeApi: FillStoreApiOf, runFill: ReturnType<typeof useRunFill>) {
+  const fillDown = useCallback((series = false) => {
+    if (disabled) return;
+    const range = storeApi.getState().selection.current?.range;
+    if (!range || range.height <= 1) return;
+    // a series seed is the first two rows, so a third row and below take the next values
+    const seed = series && range.height > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: seed };
+    const strip: GridRect = { x: range.x, y: range.y + seed, width: range.width, height: range.height - seed };
+    runFill(source, strip);
+  }, [disabled, runFill, storeApi]);
+
+  const fillRight = useCallback((series = false) => {
+    if (disabled) return;
+    const range = storeApi.getState().selection.current?.range;
+    if (!range || range.width <= 1) return;
+    const seed = series && range.width > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: seed, height: range.height };
+    const strip: GridRect = { x: range.x + seed, y: range.y, width: range.width - seed, height: range.height };
+    runFill(source, strip);
+  }, [disabled, runFill, storeApi]);
+  return { fillDown, fillRight };
+}
+
 /**
  * Drives the fill-handle drag: pointerdown on the handle starts a document-level drag (capture +
  * rAF-throttled move + auto-scroll), live-updates
@@ -309,13 +590,7 @@ export type FillHandleHandlers = {
 export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers {
   const { scrollRef, layout, processFill, detectSeries, fillStore } = options;
   const disabled = options.disabled === true;
-  const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
-  const announce = useDataGridAnnounce();
-  // One counter for this add-on's fill surface: a newer fill supersedes a still-validating one.
-  const guard = useBulkGeneration();
-  const gates = useDataGridGateTracker();
-  const heldRun = useRef<GateRun | null>(null);
 
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -362,224 +637,11 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     rafRef.current = requestAnimationFrame(runFrame);
   }, [fillStore, scrollRef, storeApi]);
 
-  const finishFill = useCallback(
-    (s: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
-      const { detectSeries } = callbacksRef.current;
-      const candidates = buildFillCandidatesFromText(s, strip, processed, plainFillOf(s, source, strip, { detect: detectSeries }));
-
-      const resolution = resolveBulkWrites(candidates, s);
-      if (resolution instanceof Promise) {
-        const token = guard.begin();
-        const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
-        if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-        const settle = holdRun(gates, heldRun, gates.begin("validate", fillRefused));
-        void resolution.then((resolved) => {
-          const current = storeApi.getState();
-          if (!settle() || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
-          const applied = guard.reresolve(current, resolved.writes);
-          const flashed = flashCellsFor(current, applied);
-          // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
-          // Pulse the cells that actually landed — the re-resolved batch, not the held one.
-          actions.flashCells(flashed);
-        }, settle).catch(fillThrew);
-      } else {
-        const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
-        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
-        actions.flashCells(flashed);
-      }
-
-      // expand selection to combineRects(source, strip): re-derive via the plain selectCell/extendTo
-      // primitives (anchor at source's top-left corner, extend to the combined rect's far corner).
-      const combined = combineRects(source, strip);
-      actions.selectCellAt({ col: combined.x, row: combined.y });
-      actions.extendToAt({ col: combined.x + combined.width - 1, row: combined.y + combined.height - 1 });
-    },
-    [actions, gates, guard, storeApi],
-  );
-
-  /**
-   * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
-   * `processFill` (which can rewrite or veto, and can answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
-   * the selection to `combineRects(source, strip)`.
-   *
-   * With an async schema on a filled column the write batch is HELD: the selection still expands
-   * right away (the gesture's own feedback, unrelated to validation), and the cells commit in one
-   * batch once every validator resolves. `guard` drops that resolution when a newer fill has started
-   * or the rows it targeted are gone. An async `processFill` holds the whole fill, selection included, under the same rules.
-   */
-  const runFill = useCallback(
-    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
-      const s = storeApi.getState();
-      const refusal = sourceRefusal(s, "fill");
-      if (refusal) {
-        // the handle stays live through a hold, so a refused drag says why
-        if (refusal === "server-held") announce("writeHeld", 0);
-        return;
-      }
-      // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
-      const cells = source.width * source.height + strip.width * strip.height;
-      const max = s.maxWriteCells ?? Infinity;
-      if (cells > max) {
-        if (process.env.NODE_ENV !== "production") warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`, "[data-grid-fill]");
-        announce("tooManyCells", cells);
-        return;
-      }
-      const { processFill, detectSeries } = callbacksRef.current;
-      const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
-      if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-      const run = gates.begin("processFill", fillRefused);
-      let processed: ReturnType<NonNullable<typeof processFill>>;
-      try {
-        const gate = { signal: run.signal };
-        processed = processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled;
-      } catch (error) {
-        run.cancel();
-        reportCallbackError("processFill threw, so the fill is cancelled:", error);
-        return;
-      }
-      if (!isThenable<string[][] | false>(processed)) {
-        if (processed !== false) finishFill(s, source, strip, processed);
-        return;
-      }
-
-      const settle = holdRun(gates, heldRun, run);
-      const token = guard.begin();
-      const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
-      void processed.then(
-        (final) => {
-          const current = storeApi.getState();
-          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
-          finishFill(current, source, strip, final);
-        },
-        (error: unknown) => {
-          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error);
-        },
-      ).catch(fillThrew);
-    },
-    [announce, finishFill, gates, guard, storeApi],
-  );
-
-  /** Releases pointer capture and clears all drag refs/listeners/rAF loop; returns the drag that was active, if any. */
-  const teardownDrag = useCallback(() => {
-    const drag = dragRef.current;
-    const pointerId = drag?.pointerId;
-    // optional methods: jsdom elements have no pointer capture
-    const captureEl = captureElementRef.current;
-    if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
-      captureEl.releasePointerCapture?.(pointerId);
-    }
-    captureElementRef.current = null;
-    dragRef.current = null;
-    lastPointerRef.current = null;
-    stopLoop();
-    documentListenersRef.current?.();
-    documentListenersRef.current = null;
-    return drag;
-  }, [stopLoop]);
-
-  const endDrag = useCallback(() => {
-    const pointer = lastPointerRef.current;
-    const drag = teardownDrag();
-    if (!drag) return;
-    const strip = fillStore.getState().fillPreview;
-    fillStore.getState().setFillPreview(null);
-    if (!strip) return;
-
-    runFill(drag.source, strip, { forceCopy: pointer?.altKey === true });
-  }, [fillStore, runFill, teardownDrag]);
-
-  /** Escape mid-drag: tears down the drag and clears the preview without applying any writes. */
-  const cancelFillDrag = useCallback(() => {
-    const drag = teardownDrag();
-    if (!drag) return;
-    fillStore.getState().setFillPreview(null);
-  }, [fillStore, teardownDrag]);
-
-  const beginDrag = useCallback(
-    (source: GridRect, pointerId: number, captureElement?: Element) => {
-      dragRef.current = { pointerId, source };
-      captureElementRef.current = captureElement ?? null;
-      if (rafRef.current === null) rafRef.current = requestAnimationFrame(runFrame);
-
-      if (!documentListenersRef.current) {
-        const onMove = (event: PointerEvent) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY, altKey: event.altKey };
-        };
-        const onUp = (event: PointerEvent) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          if (lastPointerRef.current) lastPointerRef.current.altKey = event.altKey;
-          endDrag();
-        };
-        const onCancel = (event: PointerEvent) => {
-          if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          cancelFillDrag();
-        };
-        const onLostCapture = (event: PointerEvent) => {
-          if (event.target === captureElementRef.current) onCancel(event);
-        };
-        const onBlur = () => cancelFillDrag();
-        document.addEventListener("pointermove", onMove);
-        document.addEventListener("pointerup", onUp);
-        document.addEventListener("pointercancel", onCancel);
-        document.addEventListener("lostpointercapture", onLostCapture);
-        window.addEventListener("blur", onBlur);
-        documentListenersRef.current = () => {
-          document.removeEventListener("pointermove", onMove);
-          document.removeEventListener("pointerup", onUp);
-          document.removeEventListener("pointercancel", onCancel);
-          document.removeEventListener("lostpointercapture", onLostCapture);
-          window.removeEventListener("blur", onBlur);
-        };
-      }
-    },
-    [runFrame, endDrag, cancelFillDrag],
-  );
-
-  useEffect(() => () => documentListenersRef.current?.(), []);
-  useEffect(() => stopLoop, [stopLoop]);
-
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0 || disabled) return;
-      const s = storeApi.getState();
-      if (!s.selection.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      // preventDefault above stops the native focus move, so undo shortcuts would miss the grid
-      const grid = scrollRef.current;
-      const active = grid && [...grid.querySelectorAll<HTMLElement>(gridAttrSelector("active"))].find((cell) => cell.closest(GRID_ROLE_SELECTOR) === grid);
-      (active ?? grid)?.focus({ preventScroll: true });
-      lastPointerRef.current = { clientX: event.clientX, clientY: event.clientY, altKey: event.altKey };
-      // the handle unmounts when auto-scroll moves the source out of the window; the scroll element's capture outlives it
-      const captureElement = scrollRef.current ?? event.currentTarget;
-      safeSetPointerCapture(captureElement, event.pointerId);
-      beginDrag(s.selection.current.range, event.pointerId, captureElement);
-    },
-    [beginDrag, disabled, scrollRef, storeApi],
-  );
-
-  const fillDown = useCallback((series = false) => {
-    if (disabled) return;
-    const range = storeApi.getState().selection.current?.range;
-    if (!range || range.height <= 1) return;
-    // a series seed is the first two rows, so a third row and below take the next values
-    const seed = series && range.height > 2 ? 2 : 1;
-    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: seed };
-    const strip: GridRect = { x: range.x, y: range.y + seed, width: range.width, height: range.height - seed };
-    runFill(source, strip);
-  }, [disabled, runFill, storeApi]);
-
-  const fillRight = useCallback((series = false) => {
-    if (disabled) return;
-    const range = storeApi.getState().selection.current?.range;
-    if (!range || range.width <= 1) return;
-    const seed = series && range.width > 2 ? 2 : 1;
-    const source: GridRect = { x: range.x, y: range.y, width: seed, height: range.height };
-    const strip: GridRect = { x: range.x + seed, y: range.y, width: range.width - seed, height: range.height };
-    runFill(source, strip);
-  }, [disabled, runFill, storeApi]);
+  const runFill = useRunFill({ storeApi, callbacksRef });
+  const dragRefs = { dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef };
+  const { endDrag, cancelFillDrag } = useFillDragEnd({ fillStore, stopLoop, runFill, ...dragRefs });
+  const onPointerDown = useFillDragStart({ scrollRef, storeApi, disabled, runFrame, stopLoop, endDrag, cancelFillDrag, ...dragRefs });
+  const { fillDown, fillRight } = useFillShortcuts(disabled, storeApi, runFill);
 
   // Stable object identity when none of the four callbacks changed â€” the add-on's own plugin
   // closure and DataGridRoot's context value depend on this reference, so a fresh literal here
