@@ -732,3 +732,49 @@ describe("focus after the cell menu", () => {
     expect(document.activeElement?.closest(gridAttrSelector("active"))).not.toBeNull();
   });
 });
+
+describe("right-to-left header menu", () => {
+  const emailHeader = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="email"]');
+  const moveIconScales = async (open = (header: HTMLElement) => rightClick(header)) => {
+    await vi.waitFor(() => expect(emailHeader()).not.toBeNull());
+    open(emailHeader()!);
+    await vi.waitFor(() => expect(menuItem("Move end")).toBeDefined());
+    return ["Move start", "Move end"].map((name) => getComputedStyle(menuItem(name)!.querySelector("svg")!).scale);
+  };
+  const renderReorderable = (direction?: "rtl") =>
+    render(
+      <DataGridProvider data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
+        <DataGridContextMenu>
+          <DataGridRoot direction={direction} className="h-[300px]" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+
+  it("mirrors the move arrows on a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await renderReorderable();
+      expect(await moveIconScales()).toEqual(["-1 1", "-1 1"]);
+    } finally {
+      document.documentElement.dir = "";
+    }
+  });
+
+  it("mirrors the move arrows of a right-to-left grid on a left-to-right page", async () => {
+    await renderReorderable("rtl");
+    expect(await moveIconScales()).toEqual(["-1 1", "-1 1"]);
+  });
+
+  it("mirrors the move arrows of the header dropdown in a right-to-left grid on a left-to-right page", async () => {
+    await renderReorderable("rtl");
+    expect(await moveIconScales((header) => header.querySelector<HTMLElement>(gridAttrSelector("headerMenuTrigger"))!.click())).toEqual(["-1 1", "-1 1"]);
+  });
+
+  it("keeps the move arrows as drawn in a left-to-right grid", async () => {
+    await renderReorderable();
+    expect(await moveIconScales()).toEqual(["none", "none"]);
+  });
+});

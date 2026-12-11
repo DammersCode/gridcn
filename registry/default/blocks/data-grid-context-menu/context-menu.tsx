@@ -218,7 +218,8 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
           <ContextMenuTrigger className={className} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
             {children}
           </ContextMenuTrigger>
-          <ContextMenuContent data-grid-context-menu="" className="max-w-(--available-width)">
+          {/* the popup portals to body, so it takes the grid's direction for its `rtl:` styles */}
+          <ContextMenuContent data-grid-context-menu="" dir={scrollRoot?.closest<HTMLElement>("[dir]")?.dir} className="max-w-(--available-width)">
             {target?.kind === "cell" && target.group && <GroupRowMenuContent target={target} />}
             {target?.kind === "cell" && !target.group && (
               <CellMenuContent
