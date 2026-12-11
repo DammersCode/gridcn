@@ -29,7 +29,9 @@ describe("isRowSelectable", () => {
     await expect.poll(() => checkboxAt(1).getAttribute("aria-disabled")).toBe("true");
     expect(checkboxAt(0).getAttribute("aria-disabled")).not.toBe("true");
     await userEvent.click(checkboxAt(1), { force: true });
-    expect(apiRef.current!.getSelectedRows()).toMatchObject({ ids: [] });
+    // a later click on row a lands after the disabled click, so the ids prove that click checked nothing
+    await userEvent.click(checkboxAt(0));
+    await expect.poll(() => apiRef.current!.getSelectedRows()).toMatchObject({ ids: ["a"] });
     await userEvent.click(document.querySelector<HTMLElement>('[role="columnheader"] [role="checkbox"]')!);
     await expect.poll(() => apiRef.current!.getSelectedRows()).toMatchObject({ ids: ["a", "c"] });
     await expect.poll(() => document.querySelector('[role="columnheader"] [role="checkbox"]')?.getAttribute("aria-checked")).toBe("true");

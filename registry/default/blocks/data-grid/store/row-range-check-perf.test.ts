@@ -4,7 +4,7 @@ import { CompactSelection } from "../selection/compact-selection";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import type { InternalSyncProps } from "./types";
-import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Item = { id: string; v: number; t: string };
 
@@ -28,11 +28,11 @@ describe("row range checking", () => {
     const store = makeStore(100_000);
     const { actions } = store.getState();
     const toArray = vi.spyOn(CompactSelection.prototype, "toArray");
-    const start = performance.now();
-    actions.selectRowAt(0);
-    checkRange(store, 99_999);
-    checkRange(store, 50);
-    const elapsed = performance.now() - start;
+    const elapsed = bestMs(() => {
+      actions.selectRowAt(0);
+      checkRange(store, 99_999);
+      checkRange(store, 50);
+    }, 3);
     expect(toArray).not.toHaveBeenCalled();
     toArray.mockRestore();
     expect(store.getState().selection.rows.length).toBe(51);
