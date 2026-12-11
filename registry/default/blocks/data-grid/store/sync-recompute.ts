@@ -189,7 +189,7 @@ function syncGrouping({ memory, deps }: SyncEnv, w: Shaped) {
   const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;
   const nextServerLayout = props.groupLayout ?? null;
   const nextSearch = viewSearchOf({ searchMode: w.nextSearchMode, filterMode: w.nextFilterMode, searchText: w.nextSearchText, searchOptions: w.nextSearchOptions, columns: nextColumns, hiddenColumns: nextHiddenColumns, groupBy: nextGroup.groupBy, pivotColumnIds: nextPivotColumnIds });
-  const nextViewFilters = viewFilters(w.nextFilterMode, w.nextFilterState, w.nextFilterJoin, nextSearch, w.nextSearchOptions.ignoreDiacritics);
+  const nextViewFilters = viewFilters(w.nextFilterMode, w.nextFilterState, { join: w.nextFilterJoin, search: nextSearch, ignoreDiacritics: w.nextSearchOptions.ignoreDiacritics });
   return { nextGroup, nextPivotColumnIds, nextPage, nextGroupMode, nextRequestedGroupBy, nextServerLayout, nextViewFilters };
 }
 

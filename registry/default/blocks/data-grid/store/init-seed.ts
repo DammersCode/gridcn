@@ -100,7 +100,7 @@ export function resolveInitSpec(init: InternalSyncProps, layout: InitLayout, cel
     groupMode: groupModeOf(init),
     expanded,
     ...filters,
-    viewFilters: viewFilters(filterMode, filters.filterState, filters.filterJoin, search, filters.searchOptions.ignoreDiacritics),
+    viewFilters: viewFilters(filterMode, filters.filterState, { join: filters.filterJoin, search, ignoreDiacritics: filters.searchOptions.ignoreDiacritics }),
   };
 }
 
