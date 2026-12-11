@@ -7,7 +7,7 @@ type Handler<A> = (next: A) => void;
 
 /** Warns once per grid that `old` is a deprecated name of `current`. */
 export function warnRenamed(warnOnce: WarnOnce, old: string, current: string): void {
-  warnOnce(`renamed ${old}`, `\`${old}\` is deprecated; use \`${current}\`.`);
+  warnOnce(`renamed ${old}`, `\`${old}\` is deprecated: use \`${current}\`.`);
 }
 
 const sortJoins = new WeakMap<Handler<SortSpec[]>, WeakMap<Handler<SortSpec[]>, Handler<SortSpec[]>>>();

@@ -188,7 +188,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
         sliceStarted = performance.now();
       }
     }
-    if (onProgress) callIsolated("onProgress threw:", () => onProgress({ rowCount, byteCount }));
+    if (onProgress) callIsolated("onProgress threw:", () => onProgress({ rowCount, byteCount }), "[data-grid-io]");
   };
 
   try {

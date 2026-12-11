@@ -763,7 +763,7 @@ describe("buildImportedRows unique() against existing rows", () => {
       await Promise.resolve();
       expect(result.rejected.map((cell) => cell.rowIndex)).toEqual([0]);
       expect(validateRow).toHaveBeenCalledTimes(1);
-      expect(consoleError.mock.calls.map(([text]) => text)).toEqual(["[data-grid] getRowId threw during an import, so the row gets no verdict:"]);
+      expect(consoleError.mock.calls.map(([text]) => text)).toEqual(["[data-grid-io] getRowId threw during an import, so the row gets no verdict:"]);
       consoleError.mockRestore();
       vi.unstubAllGlobals();
     });

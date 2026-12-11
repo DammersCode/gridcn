@@ -32,9 +32,9 @@ export type SaveContext = {
 };
 
 /** Hands a throw of a consumer callback to the page (`reportError`), or to `console.error` where the platform has none. */
-export function reportCallbackError(message: string, error: unknown): void {
+export function reportCallbackError(message: string, error: unknown, prefix = "[data-grid]"): void {
   if (typeof reportError === "function") reportError(error);
-  else console.error(`[data-grid] ${message}`, error);
+  else console.error(`${prefix} ${message}`, error);
 }
 
 const reportedKeys = new WeakMap<object, Set<string>>();
@@ -43,13 +43,13 @@ const reportedKeys = new WeakMap<object, Set<string>>();
  * {@link reportCallbackError} once per `scope` (a grid, a column, a hook) and `key`, for a callback that runs per row, cell, or render.
  * The report waits for a microtask, so a throw during a render never reaches `reportError` inside it; a server render prints a console error.
  */
-export function reportCallbackErrorOnce(scope: object, key: string, message: string, error: unknown): void {
+export function reportCallbackErrorOnce(scope: object, key: string, message: string, error: unknown, prefix = "[data-grid]"): void {
   let keys = reportedKeys.get(scope);
   if (!keys) reportedKeys.set(scope, (keys = new Set()));
   if (keys.has(key)) return;
   keys.add(key);
-  if (typeof window === "undefined") console.error(`[data-grid] ${message}`, error);
-  else queueMicrotask(() => reportCallbackError(message, error));
+  if (typeof window === "undefined") console.error(`${prefix} ${message}`, error);
+  else queueMicrotask(() => reportCallbackError(message, error, prefix));
 }
 
 /** Reports the first throw of the per-row or per-cell function `key` per `scope` as "`key` threw:". */
@@ -79,17 +79,18 @@ export type Isolated<T> = [T] extends [never] ? undefined : T extends PromiseLik
 /**
  * Runs a consumer callback; a throw, or the rejection of a promise it returns, goes to {@link reportCallbackError}.
  * Returns the callback's value, or `undefined` after a throw. For a promise it returns a promise that never rejects: it resolves with the value, or `undefined` after a rejection.
+ * An add-on passes its own `prefix` for the console fallback.
  */
-export function callIsolated<T>(message: string, call: () => T): Isolated<T> {
+export function callIsolated<T>(message: string, call: () => T, prefix = "[data-grid]"): Isolated<T> {
   try {
     const result = call();
     if (!isThenable(result)) return result as Isolated<T>; // a non-thenable result is already the Isolated value
     return Promise.resolve(result).then(undefined, (error: unknown) => { // the rejection handler returns the same Isolated type
-      reportCallbackError(message, error);
+      reportCallbackError(message, error, prefix);
       return undefined;
     }) as Isolated<T>;
   } catch (error) {
-    reportCallbackError(message, error);
+    reportCallbackError(message, error, prefix);
     return undefined as Isolated<T>; // undefined stands for the Isolated void case
   }
 }

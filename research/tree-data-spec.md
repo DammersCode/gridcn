@@ -73,7 +73,7 @@ export type ExpandedState = { mode: "collapsed" | "expanded"; ids: readonly stri
 
 // DataGridSyncProps
 getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined; // recompute phase; null/undefined/"" = root
-treeColumn?: string;                    // column id with indent + toggle; default: first visible column (config phase)
+treeToggleColumn?: string;                    // column id with indent + toggle; default: first visible column (config phase)
 expanded?: ExpandedState;               // recompute phase
 defaultExpanded?: ExpandedState;        // seed; default { mode: "collapsed", ids: [] }
 onExpandedChange?: (next: ExpandedState) => void;

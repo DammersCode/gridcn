@@ -63,7 +63,7 @@ describe("deprecated state names", () => {
     rerender();
     act(() => run(result.current.actions));
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(count(`\`${old}\` is deprecated; use \`${current}\``)).toBe(1);
+    expect(count(`\`${old}\` is deprecated: use \`${current}\``)).toBe(1);
   });
 
   it.each([
@@ -76,7 +76,7 @@ describe("deprecated state names", () => {
     act(() => run(result.current.actions, 0));
     act(() => run(result.current.actions, 1));
     expect(read(result.current)).toBeGreaterThan(0);
-    expect(count(`\`${old}\` is deprecated; use \`${current}\``)).toBe(1);
+    expect(count(`\`${old}\` is deprecated: use \`${current}\``)).toBe(1);
   });
 
   it("runs both handlers once when the old and the new prop are given", () => {

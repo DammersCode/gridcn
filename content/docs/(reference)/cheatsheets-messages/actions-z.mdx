@@ -85,7 +85,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `startEditing` | Opens an editor at a `CellRef`, with optional first text, and scrolls the cell into view. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `startEditingAt` | Takes a `ViewCoord` in place of the `CellRef` of `startEditing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `toggleDetail` | Opens or closes the detail row of `rowId`. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |
-| `toggleGroup` | Opens a closed group and closes an open one. For a tree, takes the row id of a parent. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
+| `toggleGroup` | Opens a closed group and closes an open one. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `toggleGroupBy` | Adds the column as the innermost group level, or removes it. | [Row grouping](/docs/rows-pages-menus/row-grouping#control) |
 | `toggleSort` | Steps the sort of a column to the next direction or to no sort, as a header click does. `{ additive: true }` keeps the other sorts. | [Sort and filter events](/docs/events-state/sort-filter-events) |
 | `updateCells` | Writes cell patches by row id in one write, without a view rebuild. Every call needs a `source`. | [Push live values](/docs/rows-live-data/stream-updates) |

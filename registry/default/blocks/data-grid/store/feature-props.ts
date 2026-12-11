@@ -30,11 +30,11 @@ export type DataGridFeatureProps<TData> = {
    * ancestors of each match, a sort orders siblings, and `expanded` names the open parents by row id. Needs `tree`; ignored while `groupBy` is set.
    */
   getParentId?: ((row: ReadonlyRow<TData>, dataRowIndex: number) => string | null | undefined) | undefined;
-  /** The tree feature that `getParentId` and `treeColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. Read once at store creation. */
+  /** The tree feature that `getParentId` and `treeToggleColumn` need: `import { treeData } from "@/components/data-grid/tree-data"`, then `tree={treeData}`. Read once at store creation. */
   tree?: DataGridTreeFeature | undefined;
   /**
    * The height in px of a data row; tree rows use it too, while group rows and unloaded rows take `rowHeight`. The grid rounds each
-   * result to whole px and clamps it to [16, 10,000]; a result that is not a finite number >= 1 takes `rowHeight`. A new function
+   * result to whole px and clamps it to [16, 10,000]; any other result, not `"auto"` and not a finite number >= 1, takes `rowHeight`. A new function
    * re-reads every row only when the active row or one of 32 sampled rows changes height, so call `refreshRowHeights()` after a change to other rows.
    * Return `"auto"` to size the row to its cells: it takes `rowHeight` until it renders, then its measured height.
    */
@@ -52,10 +52,10 @@ export type DataGridFeatureProps<TData> = {
    */
   checkSubtree?: boolean | undefined;
   /** The column whose cells show the indent and the expand toggle of a tree. Default: the first visible column. */
-  treeColumn?: string | undefined;
+  treeToggleColumn?: string | undefined;
   /** The detail row feature that `renderDetail` and the other detail props need: `import { detailRows } from "@/components/data-grid/detail-rows"`, then `detail={detailRows}`. Read once at store creation. */
   detail?: DataGridDetailFeature | undefined;
-  /** Px of an open detail row, `"auto"` to measure its content (240 until measured), or a function of its row. Numbers are rounded to whole px and clamped to [16, 10,000]; a result that is not a finite number >= 1 takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
+  /** Px of an open detail row, `"auto"` to measure its content (240 until measured), or a function of its row. Numbers are rounded to whole px and clamped to [16, 10,000]; any other result, not `"auto"` and not a finite number >= 1, takes 240. A write re-reads only the rows it replaces; a new function re-reads every open row only when the active row or a sampled open row differs. Default 240. */
   detailHeight?: number | "auto" | ((row: ReadonlyRow<TData>, dataRowIndex: number, ctx: RowHeightCtx) => number | "auto") | undefined;
   /** Whether a data row can open a detail row. Default: every loaded data row; group rows and unloaded rows never have one. */
   hasDetail?: ((row: ReadonlyRow<TData>, dataRowIndex: number) => boolean) | undefined;
@@ -74,7 +74,7 @@ export type DataGridFeatureProps<TData> = {
   /** Seeds the checked rows by row id once at store creation. A function runs once on the client after mount. */
   defaultCheckedRowIds?: readonly string[] | (() => readonly string[] | null | undefined) | undefined;
   /** Fires with every checked row id, the hidden checks included, when the set changes. It does not fire while "all matching" is on. */
-  onCheckedRowIdsChange?: ((ids: string[]) => void) | undefined;
+  onCheckedRowIdsChange?: ((next: string[]) => void) | undefined;
   /** Renders the content of an open detail row. The detail toggle and the detail rows show only while it is set; without it an open row takes no detail height. A new function re-renders every open detail row. */
   renderDetail?: ((ctx: DetailRenderCtx<TData>) => ReactNode) | undefined;
 };

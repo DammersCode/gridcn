@@ -61,7 +61,7 @@ export type DataGridReadState = Pick<
   | "locale" | "maxWriteCells" | "page" | "pageSize" | "pageSizeOptions" | "pendingSaveCount" | "pivot" | "pivotColumnIds"
   | "processCellFromClipboard" | "readOnly" | "requestedGroupBy" | "rowGeometry" | "rowMarkers" | "rowMoveAnnouncement" | "sanitizeClipboardFormulas" | "saveStatus"
   | "saveTimeoutMs" | "searchMatchRows" | "searchMatches" | "searchMatchesCapped" | "searchMode" | "searchOptions" | "searchText" | "selection"
-  | "serverHeld" | "sortLocale" | "sortMode" | "sortState" | "staleRowIds" | "totalRowCount" | "treeChecks" | "treeColumn"
+  | "serverHeld" | "sortLocale" | "sortMode" | "sortState" | "staleRowIds" | "totalRowCount" | "treeChecks" | "treeToggleColumn"
   | "validateRow" | "viewIndex" | "viewStale" | "visibleColumns"
 >;
 

@@ -69,7 +69,7 @@ export type AutosizeState = {
   groupLayout?: GroupLayout | null | undefined;
   expanded?: ExpandedState | undefined;
   /** The tree column; the first visible column when unset or not visible. */
-  treeColumn?: string | undefined;
+  treeToggleColumn?: string | undefined;
   /** With `renderDetail`, the toggle column gets the width of a detail toggle on every row. */
   renderDetail?: unknown;
   detailToggleColumn?: string | undefined;
@@ -158,7 +158,7 @@ export function computeAutosizeWidths(
   const leadColumnId = (id: string | undefined) => (id !== undefined && visibleColumns.some((column) => column.id === id) ? id : visibleColumns[0]?.id);
   const treeShape = state.groupLayout === null ? viewShapeOf({ viewIndex, groupLayout: null }) : null;
   const shapeState = { viewIndex, groupLayout: null, expanded: state.expanded ?? COLLAPSED };
-  const treeColumnId = treeShape ? leadColumnId(state.treeColumn) : undefined;
+  const treeColumnId = treeShape ? leadColumnId(state.treeToggleColumn) : undefined;
   const detailColumnId = state.renderDetail ? leadColumnId(state.detailToggleColumn) : undefined;
   const treeToggleWidth = fonts.treeToggleWidth ?? DEFAULT_GROUP_TOGGLE_WIDTH;
   const detailToggleWidth = fonts.detailToggleWidth ?? DEFAULT_DETAIL_TOGGLE_WIDTH;

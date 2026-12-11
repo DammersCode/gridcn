@@ -804,18 +804,23 @@ function ownerText(owner) {
   return mode.length ? `${code(symbol)} (${mode.join(" ")})` : code(symbol);
 }
 
-/** Source of the JSDoc of option `name`: the AutoTypeTable types of the page that documents the row, the type named like the owner first. */
+/** Source of the JSDoc of option `name`: an AutoTypeTable type of the page that documents the row and is named like one of its owners. */
 function optionPurpose(row, name) {
   const override = OPTION_PURPOSE[`${row.owners[0]}.${name}`];
-  const owner = optionOwnerKey(row.owners[0].split(" ")[0]);
+  const owners = row.owners.map((owner) => optionOwnerKey(owner.split(" ")[0]));
   const declared =[...(pages.get(row.page.split("#")[0])?.body ?? "").matchAll(/<AutoTypeTable path="([^"]+)" name="(\w+)"/g)].map((m) => ({ file: m[1].replace(/^\.\//, ""), type: m[2] }));
-  const own = declared.filter(({ file, type }) => optionTypeMatchesOwner(type, owner) && members(file, type).includes(name));
+  const sources = row.owners.flatMap((owner) => OPTION_SOURCE_TYPES[owner.split(" ")[0]] ?? []);
+  const named = declared.filter(({ type }) => sources.includes(type) || owners.some((owner) => optionTypeMatchesOwner(type, owner)));
+  const withMember = named.filter(({ file, type }) => members(file, type).includes(name));
+  // An owner type built from Pick or an intersection lists no members, so its name alone counts then.
+  const own = withMember.length ? withMember : named;
   if (override) {
     const docs = (own.length ? own : declared).map(({ file }) => docsMentioning(file, name)).join("\n");
     for (const value of driftedDefaults(override, docs)) problems.push(`options: OPTION_PURPOSE of ${row.owners[0]}.${name} says ${value}, which its JSDoc does not`);
     return override;
   }
-  for (const { file, type } of own.length ? own : declared) {
+  // Another type's JSDoc of the same option name can describe another shape, so only an owner's type counts.
+  for (const { file, type } of own) {
     const text = jsdocOf(file, type, name);
     if (text && !text.startsWith("@internal")) return cell(tidy(text));
   }
@@ -825,6 +830,14 @@ function optionPurpose(row, name) {
 
 const optionOwnerKey = (name) => name.toLowerCase().replace(/(props|options)$/, "").replace(/^use/, "").replace(/[^a-z]/g, "");
 const OPTION_TYPE_OWNER = { UseDataGridServerPagerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
+/** Owners whose options type picks or intersects the members of another documented type: that type holds their JSDoc. */
+const OPTION_SOURCE_TYPES = {
+  useDataGridFindReplace: ["ReplaceOptions"],
+  useDataGridServerPager: ["UseDataGridPaginationOptions", "DataGridPaginationControls"],
+  useDataGridPager: ["UseDataGridPaginationOptions"],
+  aggregateRow: ["UseDataGridAggregateOptions"],
+  serverAggregateRow: ["UseDataGridServerAggregateOptions"],
+};
 const RETURNED_PROPS = /(Provider|Root)Props$/;
 const optionTypeMatchesOwner = (type, ownerKey) => { const k = optionOwnerKey(OPTION_TYPE_OWNER[type] ?? type); return k === ownerKey || k.startsWith(ownerKey) || ownerKey.startsWith(k); };
 

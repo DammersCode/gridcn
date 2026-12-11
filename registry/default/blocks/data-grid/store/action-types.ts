@@ -198,8 +198,8 @@ export type DataGridActions<TData = unknown> = {
   setPivot(next: undefined): void;
   /** Sets the open groups, or the open parents of a tree. */
   setExpanded(next: ExpandedState): void;
-  /** Opens a closed group and closes an open one; for a tree, takes the row id of a parent. */
-  toggleGroup(groupId: string): void;
+  /** Opens a closed group and closes an open one. `id` is a group id, or the row id of a tree parent. */
+  toggleGroup(id: string): void;
   /** Opens every group, or every parent of a tree. */
   expandAll(): GroupActionResult;
   /** Closes every group, or every parent of a tree. */
@@ -211,7 +211,7 @@ export type DataGridActions<TData = unknown> = {
    * `groupMode="server"` (`reason: "server-groups"`).
    */
   expandToDepth(depth: number): GroupActionResult | { ok: false; reason: "invalid" };
-  /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, and in a grid without a tree. */
+  /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, on a server tree, and in a grid without a tree. */
   reveal(rowId: string): void;
   /** Sets the filter tree; unknown columns drop. Fires `onFilterStateChange`; a controlled grid only emits. */
   setFilterState(filters: readonly FilterNode[]): void;
@@ -371,6 +371,6 @@ export type DataGridActions<TData = unknown> = {
   refreshRowHeights(): void;
   /** Sets the open detail rows. */
   setDetailExpanded(next: ExpandedState): void;
-  /** Opens or closes the detail row of `rowId`. Does nothing for a row id not in `data`, a group row, or a row whose `hasDetail` is false. */
+  /** Opens or closes the detail row of `rowId`. Does nothing under a pivot, and for a row id not in `data`, a group row, or a row whose `hasDetail` is false. */
   toggleDetail(rowId: string): void;
 };

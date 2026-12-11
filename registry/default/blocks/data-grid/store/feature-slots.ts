@@ -44,17 +44,17 @@ export type DetailFeature = {
   ShadowMask: ComponentType<DataGridDetailShadowMaskProps>;
 };
 
-type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "keepDetailsMounted" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
+type FeatureProps = Pick<InternalSyncProps, "getParentId" | "treeToggleColumn" | "checkSubtree" | "renderDetail" | "detailHeight" | "hasDetail" | "detailToggleColumn" | "keepDetailsMounted" | "detailExpanded" | "defaultDetailExpanded" | "onDetailExpandedChange">;
 
 const usedProps = (props: Partial<FeatureProps>, keys: readonly (keyof FeatureProps)[]): string => keys.filter((key) => props[key] !== undefined && props[key] !== false).join(", ");
 
 /** `props` without the props of a feature the grid did not get, so such a grid never applies half of a feature. */
 export function withoutMissingFeatures<Props extends Partial<FeatureProps>>(props: Props, features: Pick<InternalSyncProps, "tree" | "detail">, warnOnce: (key: string, message: () => string) => void): Props {
   let next = props;
-  const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeColumn", "checkSubtree"]);
+  const treeProps = features.tree ? "" : usedProps(props, ["getParentId", "treeToggleColumn", "checkSubtree"]);
   if (treeProps) {
     if (process.env.NODE_ENV !== "production") warnOnce("tree feature missing", () => `the tree feature is missing, so the grid ignores ${treeProps} and shows the rows flat. Add import { treeData } from "@/components/data-grid/tree-data" and pass tree={treeData} to the grid. The grid reads tree once, when it mounts: pass it from the first render, or remount the grid with a new key.`);
-    next = { ...next, getParentId: undefined, treeColumn: undefined, checkSubtree: undefined };
+    next = { ...next, getParentId: undefined, treeToggleColumn: undefined, checkSubtree: undefined };
   }
   if (process.env.NODE_ENV !== "production" && features.tree && props.checkSubtree && !props.getParentId) warnOnce("check subtree without tree", () => "checkSubtree needs a tree view, so the grid ignores it. Pass tree={treeData} and getParentId.");
   const detailProps = features.detail ? "" : usedProps(props, ["renderDetail", "detailHeight", "hasDetail", "detailToggleColumn", "detailExpanded", "defaultDetailExpanded", "onDetailExpandedChange", "keepDetailsMounted"]);

@@ -165,19 +165,19 @@ async function validateBuiltRows<TData>(
       try {
         rowId = getRowId(row, start + offset);
       } catch (error) {
-        reportCallbackErrorOnce(getRowId, "import getRowId threw", "getRowId threw during an import, so the row gets no verdict:", error);
+        reportCallbackErrorOnce(getRowId, "import getRowId threw", "getRowId threw during an import, so the row gets no verdict:", error, "[data-grid-io]");
         continue;
       }
       try {
         const verdict = validateRow(row, rowId, gateCtx);
         if (isThenable<Verdict>(verdict)) {
           const onRejected = (error: unknown) => {
-            if (!signal.aborted) reportCallbackErrorOnce(validateRow, "import validateRow rejected", "validateRow rejected during an import, so the row gets no verdict:", error);
+            if (!signal.aborted) reportCallbackErrorOnce(validateRow, "import validateRow rejected", "validateRow rejected during an import, so the row gets no verdict:", error, "[data-grid-io]");
           };
           settling.push(Promise.resolve(verdict).then((value) => void (verdicts[offset] = value), onRejected));
         } else verdicts[offset] = verdict;
       } catch (error) {
-        reportCallbackErrorOnce(validateRow, "import validateRow threw", "validateRow threw during an import, so the row gets no verdict:", error);
+        reportCallbackErrorOnce(validateRow, "import validateRow threw", "validateRow threw during an import, so the row gets no verdict:", error, "[data-grid-io]");
       }
     }
     if (settling.length > 0) await Promise.all(settling);

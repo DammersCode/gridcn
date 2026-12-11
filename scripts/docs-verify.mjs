@@ -43,11 +43,7 @@ const checks = {
   demos: () => runDemos({ root, strictRules: final }),
   prose: () => runProse({ root, files }),
   structure: () => runStructure({ root, requireType: final || has("--require-type"), requireRelated: final, worklist }),
-  coverage: () => {
-    const result = runCoverage({ root });
-    if (!final) return { ...result, failures: [], warnings: result.failures };
-    return result;
-  },
+  coverage: () => runCoverage({ root }),
   audit: runAudit,
 };
 

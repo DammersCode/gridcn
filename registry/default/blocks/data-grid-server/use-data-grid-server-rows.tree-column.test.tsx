@@ -10,9 +10,9 @@ const columns: ColumnDef<TreeRow, unknown>[] = [
   { id: "n", header: "N", accessorKey: "n", type: "number" },
 ];
 
-function Grid({ server, treeColumn, mode = "scroll" }: { server: ReturnType<typeof fakeTreeServer>; treeColumn: string; mode?: "scroll" | "pages" }) {
+function Grid({ server, treeToggleColumn, mode = "scroll" }: { server: ReturnType<typeof fakeTreeServer>; treeToggleColumn: string; mode?: "scroll" | "pages" }) {
   const hook = useDataGridServerRows<TreeRow>({ mode: mode as never, fetchRows: server.fetchRows, loadDelayMs: 0, getParentId: (row) => row.parent, hasChildren: server.hasChildren });
-  return <DataGrid {...hook.gridProps} tree={treeData} columns={columns} treeColumn={treeColumn} aria-label="Tree" />;
+  return <DataGrid {...hook.gridProps} tree={treeData} columns={columns} treeToggleColumn={treeToggleColumn} aria-label="Tree" />;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -21,7 +21,7 @@ describe("a server tree mount", () => {
   it.each(["scroll", "pages"] as const)("in %s mode keeps one empty data array until rows land, so no identity warning fires", async (mode) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const server = fakeTreeServer(treeRowsOf(3), { hold: () => true });
-    const view = render(<Grid server={server} treeColumn="name" mode={mode} />);
+    const view = render(<Grid server={server} treeToggleColumn="name" mode={mode} />);
     await waitFor(() => expect(server.parked.length).toBeGreaterThan(0));
     await act(async () => {
       for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -32,15 +32,15 @@ describe("a server tree mount", () => {
   });
 });
 
-describe("treeColumn on a server tree", () => {
+describe("treeToggleColumn on a server tree", () => {
   it.each([
     ["nope", 1],
     ["n", 0],
-  ])("treeColumn %s warns %s times once the tree lands", async (treeColumn, count) => {
+  ])("treeToggleColumn %s warns %s times once the tree lands", async (treeToggleColumn, count) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const server = fakeTreeServer(treeRowsOf(3));
-    render(<Grid server={server} treeColumn={treeColumn} />);
+    render(<Grid server={server} treeToggleColumn={treeToggleColumn} />);
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
-    await waitFor(() => expect(warn.mock.calls.filter(([message]) => String(message).includes(`treeColumn "${treeColumn}" names no column`))).toHaveLength(count));
+    await waitFor(() => expect(warn.mock.calls.filter(([message]) => String(message).includes(`treeToggleColumn "${treeToggleColumn}" names no column`))).toHaveLength(count));
   });
 });

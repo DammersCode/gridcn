@@ -47,7 +47,7 @@ Range selection, spreadsheet clipboard, typed cell editors, validation, and virt
 - **RTL and i18n.** A `direction` prop (or `dir="rtl"` on the page) mirrors layout, pinning, pointer math, and keyboard semantics. Nearly every user-facing string lives in one typed `labels` object with English defaults.
 - **Your theme.** Styled through your shadcn CSS tokens plus a few `--grid-*` variables, for example `--grid-column-border`. See the [styling guide](https://gridcn.vercel.app/docs/theme-style-language/colors-radius).
 - **Plugins.** A single `plugins` prop mounts add-ons and your own overlays, row bands, observers, commands, and keymap entries. See the [plugin guide](https://gridcn.vercel.app/docs/plugins/plugin-shape).
-- **Accessibility.** WAI-ARIA grid roles, roving tabindex, and live regions. axe-core reports zero violations in Chromium on three fixtures: the base grid with its toolbar, a grid with column groups, and the saved views menu. No screen reader and no WCAG conformance audit has run; see the [accessibility page](https://gridcn.vercel.app/docs/accessibility/accessibility-gaps).
+- **Accessibility.** WAI-ARIA grid roles, roving tabindex, and live regions. axe-core reports zero violations in Chromium on every registry demo and on three fixtures: the base grid with its toolbar, a grid with column groups, and the saved views menu. The demo run turns off the color-contrast and region rules. No screen reader and no WCAG conformance audit has run; see the [accessibility page](https://gridcn.vercel.app/docs/accessibility/accessibility-gaps).
 
 ## Install
 

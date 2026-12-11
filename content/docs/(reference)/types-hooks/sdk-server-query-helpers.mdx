@@ -11,7 +11,7 @@ aliases: ["server query sdk", "sql renderer", "like escape"]
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `parseQuery` | `(input, options) => plan` | Checks an untrusted request and returns its plan. A bad request throws a `QueryError`. |
-| `PivotKey` | `{ key, test }` | One generated pivot column of a plan: the key of the column and the test of its rows. |
+| `PivotKey` | `{ key, test }` | One pivot key of a plan: its key and the test of its rows. Each key yields one generated column per aggregate. |
 | `statusForCode` | `(code) => number` | The HTTP status that `handleGridRequest` answers for a `QueryError` code. |
 | `DEFAULT_LIMITS` | `{ maxFilterNodes, maxPageSize, ... }` | The default of each query limit. |
 | `resolveLimits` | `(limits?) => ResolvedLimits` | Fills the limits you set with the defaults and checks them. |

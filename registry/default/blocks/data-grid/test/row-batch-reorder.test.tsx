@@ -295,7 +295,7 @@ describe("deprecated reorderRows", () => {
     act(() => void (moved = result.current.actions.reorderRows([0, 1], 0)));
     expect(moved).toBe(false);
     expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "moveRows", reason: "nothing-to-do" });
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("reorderRows is deprecated"))).toHaveLength(1);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("`reorderRows` is deprecated: use `moveRowsAt`. It returns `{ ok, reason }`."))).toHaveLength(1);
     warn.mockRestore();
   });
 });

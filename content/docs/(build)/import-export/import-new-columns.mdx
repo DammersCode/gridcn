@@ -81,7 +81,7 @@ The import runs in this order:
 An `ImportNewColumn` is `{ id, header, type, importColumnIndex }`:
 
 - `id` comes from the header in camelCase, such as `unitPrice` for "Unit price". It never repeats a column id, an accessor key, or a field of the first row.
-- `type` is `number` or `date` when every value of the first 1,000 rows reads as one, and `text` otherwise. A value that starts with `0`, such as a postal code, reads as text.
+- `type` is `number` or `date` when every non-empty value of the first 1,000 rows reads as one, and `text` otherwise. A `0` followed by a digit, such as the postal code `01234`, reads as text.
 
 If `onAddColumns` throws or rejects, the dialog writes nothing and shows the import error. If a column is still missing then, the dialog writes nothing and names the column. Add the columns with a state update before the promise settles.
 

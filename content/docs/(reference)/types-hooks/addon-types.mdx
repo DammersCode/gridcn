@@ -79,6 +79,7 @@ The add-ons export these types next to their hooks and options. Import each type
 | `FillStoreApi` | `StoreApi<FillStoreState>` | The store of the fill add-on. The core store holds none of its state. |
 | `UseFillHandleOptions` | `{ scrollRef, layout, fillStore, disabled?, processFill?, detectSeries? }` | The options of the fill handle that the add-on mounts. `scrollRef` holds the scroll element of the grid, and `fillStore` holds the `FillStoreApi`. |
 | `HistorySkip` | `{ direction, reason, rowIds }` | What `onSkip` of `useDataGridHistory` receives. `reason` is `"rows-not-loaded"`, `"rows-gone"`, or `"id-taken"`. |
+| `RecordSources` | A list of change sources, or `(defaults) => sources` | The `recordSources` option of `useDataGridHistory`: the change sources that history records. |
 | `RecordedChange` | A `DataChange` with an optional `source` | The change that `record` of `useDataGridHistory` takes. `record` stores every entry with the source `"app"`. |
 | `UseDataGridKeybindingsResult` | `{ plugin, open, close }` | What `useDataGridKeybindings` returns: the plugin, and functions that open and close the shortcuts dialog. |
 

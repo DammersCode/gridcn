@@ -89,8 +89,8 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     duplicateSlot: { run: null },
     emitBulkRejections: (source, rejected) => emitBulkRejections(get(), ctx, source, rejected),
   };
-  const warnDeprecated = (name: string, replacement: string) => {
-    if (process.env.NODE_ENV !== "production") env.warnGateOnce(`deprecated ${name}`, `${name} is deprecated: call ${replacement}`);
+  const warnDeprecated = (name: string, replacement: string, reason = "") => {
+    if (process.env.NODE_ENV !== "production") env.warnGateOnce(`deprecated ${name}`, `\`${name}\` is deprecated: use \`${replacement}\`.${reason && ` ${reason}`}`);
   };
   const applyCellUpdates: ApplyCellUpdatesAnyForm = (updates, options, rejected, warnings, appended) => {
     if (typeof options === "object") return applyCellUpdatesImpl(env, updates, options);
@@ -146,7 +146,7 @@ export function createDataWriteActions(set: SetState, get: GetState, deps: DataW
     duplicateRows: (rowIds) => duplicateRowsImpl(env, rowIds),
     duplicateRowsAt: (viewRowIndexes) => duplicateRowsAtImpl(env, viewRowIndexes),
     reorderRows(rows, to) {
-      warnDeprecated("reorderRows", "moveRowsAt, which returns { ok, reason }");
+      warnDeprecated("reorderRows", "moveRowsAt", "It returns `{ ok, reason }`.");
       return moveRowsAtImpl(env, rows, to).ok;
     },
     moveRowsAt: (rows, to) => moveRowsAtImpl(env, rows, to),

@@ -65,7 +65,7 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
   // Pinned rows such as aggregates often carry no id, so a throwing or empty getRowId falls back to a band id.
   const rowId = resolvePinnedRowId(getRowId, row, bandIndex, position);
   const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
-  const treeCol = useDataGridSelector((s) => (s.groupLayout === null && viewShapeOf(s) !== null ? columnIndexOf(s.visibleColumns, s.treeColumn) : -1));
+  const treeCol = useDataGridSelector((s) => (s.groupLayout === null && viewShapeOf(s) !== null ? columnIndexOf(s.visibleColumns, s.treeToggleColumn) : -1));
   const detailCol = useDataGridSelector((s) => (s.renderDetail !== undefined && s.pivot === null ? columnIndexOf(s.visibleColumns, s.detailToggleColumn) : -1));
   return (
     <div

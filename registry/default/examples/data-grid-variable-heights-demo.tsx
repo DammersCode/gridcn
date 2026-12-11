@@ -66,7 +66,9 @@ const columns = defineColumns<Ticket>()([
 
 const getRowId = (row: Ticket) => row.id;
 
-function HeightControls({ allLines, onAllLinesChange }: { allLines: boolean; onAllLinesChange: (value: boolean) => void }): ReactNode {
+type HeightMode = "all" | "first" | "auto";
+
+function HeightControls({ mode, onModeChange }: { mode: HeightMode; onModeChange: (value: HeightMode) => void }): ReactNode {
   const actions = useDataGridActions();
   const api = useDataGridApi<Ticket>();
   const addLine = () => {
@@ -76,11 +78,14 @@ function HeightControls({ allLines, onAllLinesChange }: { allLines: boolean; onA
   };
   return (
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant={allLines ? "default" : "outline"} onClick={() => onAllLinesChange(true)}>
+      <Button size="sm" variant={mode === "all" ? "default" : "outline"} onClick={() => onModeChange("all")}>
         All note lines
       </Button>
-      <Button size="sm" variant={allLines ? "outline" : "default"} onClick={() => onAllLinesChange(false)}>
+      <Button size="sm" variant={mode === "first" ? "default" : "outline"} onClick={() => onModeChange("first")}>
         First line only
+      </Button>
+      <Button size="sm" variant={mode === "auto" ? "default" : "outline"} onClick={() => onModeChange("auto")}>
+        Measure the notes
       </Button>
       <Button size="sm" variant="outline" onClick={addLine}>
         Add a line to the first row
@@ -92,7 +97,7 @@ function HeightControls({ allLines, onAllLinesChange }: { allLines: boolean; onA
 /** 10,000 tickets whose rows grow with their notes through getRowHeight. */
 export default function DataGridVariableHeightsDemo(): ReactNode {
   const rows = useMemo(() => generateTickets(), []);
-  const [allLines, setAllLines] = useState(true);
+  const [mode, setMode] = useState<HeightMode>("all");
   return (
     <div className="flex w-full flex-col gap-2">
       <DataGridProvider
@@ -100,10 +105,15 @@ export default function DataGridVariableHeightsDemo(): ReactNode {
         columns={columns}
         getRowId={getRowId}
         // An inline function is fine: the grid re-reads the heights when a sampled row returns a new height.
-        getRowHeight={(row, _index, { rowHeight }) => (allLines ? rowHeight + 20 * (Math.max(1, lineCount(row.note)) - 1) : rowHeight)}
+        getRowHeight={(row, _index, { rowHeight }) => {
+          if (mode === "first") return rowHeight;
+          // "auto" measures the rendered note; a row without a note keeps the plain height.
+          if (mode === "auto") return row.note ? "auto" : rowHeight;
+          return rowHeight + 20 * (Math.max(1, lineCount(row.note)) - 1);
+        }}
       >
-        <HeightControls allLines={allLines} onAllLinesChange={setAllLines} />
-        <div data-lines={allLines ? "all" : "first"} className="group/lines h-[380px] overflow-hidden rounded-md border border-border">
+        <HeightControls mode={mode} onModeChange={setMode} />
+        <div data-lines={mode === "first" ? "first" : "all"} className="group/lines h-[380px] overflow-hidden rounded-md border border-border">
           <DataGridRoot aria-label="Tickets" className="h-full rounded-[inherit] border-none">
             <DataGridHeader />
             <DataGridBody />

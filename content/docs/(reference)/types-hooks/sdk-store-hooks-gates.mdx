@@ -34,7 +34,7 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | Export | Meaning |
 | --- | --- |
 | `GroupStoreState` | The grouping part of the state: `groupBy`, `expanded`, and the group layout. |
-| `TreeCheckState` | The tree check part of the state: the check rule of a tree. It is `null` on a flat grid and for an empty rule. |
+| `TreeCheckState` | The tree check part of the state: the check rule of a tree. It is `null` on a flat grid, for an empty rule, and on a server tree without `checkSubtree`. |
 | `DetailRowsState` | The open detail rows, and whether `detailExpanded` is controlled. |
 | `RowHeightsState` | `DetailRowsState` plus `rowGeometry`, the height and offset of each view row. |
 | `ReadableStoreState` | `DataGridStoreState` as readers see it, with the `ReadonlyStateArrays` fields typed `readonly`. A helper that only reads picks from it. |

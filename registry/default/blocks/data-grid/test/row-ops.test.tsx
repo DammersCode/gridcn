@@ -232,7 +232,7 @@ describe("deprecated insertRow and insertRows", () => {
     expect(verdict).toEqual({ ok: false, reason: "nothing-to-do" });
     expect(onRowActionSkipped).toHaveBeenCalledExactlyOnceWith({ action: "insertRowsAt", reason: "nothing-to-do" });
     const deprecations = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("is deprecated"));
-    expect(deprecations).toEqual([expect.stringContaining("insertRow is deprecated"), expect.stringContaining("insertRows is deprecated")]);
+    expect(deprecations).toEqual([expect.stringContaining("`insertRow` is deprecated: use `insertRowsAt(viewRowIndex, 1, position)`."), expect.stringContaining("`insertRows` is deprecated: use `insertRowsAt`.")]);
     warn.mockRestore();
   });
 });

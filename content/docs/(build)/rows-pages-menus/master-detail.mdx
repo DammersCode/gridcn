@@ -60,7 +60,7 @@ The toggle button, in front of the cell text, fires no `onCellClick`. A row whos
 
 ### Height [#height]
 
-`detailHeight` is a number of px, or a function of the row, its [data index](/docs/concepts/state-view-index), and `ctx.rowHeight`, the px of a plain row. The grid rounds the result to whole px and clamps it to 16 to 10,000 px. A result that is not a finite number of at least 1 takes 240 px and [warns once](/docs/cheatsheets-messages/messages/grid-parts#detailheight-returned-value-for-data-row-index-which) in development.
+`detailHeight` is a number of px, or a function of the row, its [data index](/docs/concepts/state-view-index), and `ctx.rowHeight`, the px of a plain row. The grid rounds the result to whole px and clamps it to 16 to 10,000 px. Any other result, not `"auto"` and not a finite number of at least 1, takes 240 px and [warns once](/docs/cheatsheets-messages/messages/grid-parts#detailheight-returned-value-for-data-row-index-which) in development.
 
 Pass `"auto"`, or return it for a row, and the detail row measures its content and follows changes. It takes 240 px until the first measure. A closed row keeps its measure.
 

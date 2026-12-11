@@ -107,7 +107,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
 
   const commitPivot = (requested: PivotSpec | undefined): void => {
     const s = get();
-    if (process.env.NODE_ENV !== "production" && requested === undefined) warnGroupOnce(s.dataWrite, "pivot undefined", "setPivot(undefined) is deprecated: call setPivot({ columnIds: [] }) to turn the pivot off");
+    if (process.env.NODE_ENV !== "production" && requested === undefined) warnGroupOnce(s.dataWrite, "pivot undefined", "`setPivot(undefined)` is deprecated: use `setPivot({ columnIds: [] })` to turn the pivot off.");
     const pivotColumnIds = normalizePivot(requested, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(pivotColumnIds, s.pivotColumnIds)) return;
     const emitted = { columnIds: pivotColumnIds };

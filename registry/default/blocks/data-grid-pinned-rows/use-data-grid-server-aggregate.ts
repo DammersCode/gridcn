@@ -66,7 +66,7 @@ function aggregateKey(spec: ServerSpec): string {
 }
 
 function reportChange(onChange: (result: ServerAggregateResult) => void, result: ServerAggregateResult): void {
-  callIsolated("DataGridServerAggregateReporter onChange threw:", () => onChange(result));
+  callIsolated("DataGridServerAggregateReporter onChange threw:", () => onChange(result), "[data-grid-pinned-rows]");
 }
 
 function sanitizeAnswer(answer: unknown, columnIds: readonly string[], warnDropped: (columnId: string) => void): Record<string, unknown> {
@@ -200,7 +200,7 @@ export type DataGridServerAggregateReporterProps = UseDataGridServerAggregateOpt
  */
 export function DataGridServerAggregateReporter(props: DataGridServerAggregateReporterProps): ReactNode {
   const storeApi = useDataGridStoreApi();
-  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "deprecated server reporter", "[data-grid-pinned-rows] `DataGridServerAggregateReporter` is deprecated: pin `serverAggregateRow(options)` in a band and read `serverAggregates`, or call `useDataGridServerAggregate` in a component under the provider.");
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "deprecated server reporter", "[data-grid-pinned-rows] `DataGridServerAggregateReporter` is deprecated: use `serverAggregateRow(options)` in a band and read `serverAggregates`, or `useDataGridServerAggregate` in a component under the provider.");
   const { onChange, ...options } = props;
   const result = useDataGridServerAggregate(options);
   const onChangeRef = useRef(onChange);

@@ -16,8 +16,8 @@ function* walk(dir, pattern) {
   }
 }
 
-function barrelValueNames(source) {
-  const names = [];
+export function barrelValueNames(source) {
+  const names = [...source.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((match) => match[1]);
   for (const match of source.matchAll(/export\s*\{([^}]*)\}\s*from/g)) {
     for (const part of match[1].split(",")) {
       const item = part.trim();
@@ -34,7 +34,7 @@ function undocumentedExports() {
   for (const dir of readdirSync(blocks, { withFileTypes: true })) {
     if (!dir.isDirectory() || !(dir.name === "data-grid" || dir.name.startsWith("data-grid-"))) continue;
     // An `-sdk` barrel is the plugin author's import surface, keyed apart so its baseline cannot mask the main barrel.
-    for (const key of [dir.name, `${dir.name}-sdk`, `${dir.name}-shared`]) {
+    for (const key of [dir.name, `${dir.name}-sdk`, `${dir.name}-shared`, `${dir.name}-sdk-shared`]) {
       const barrel = [".ts", ".tsx"].map((ext) => join(blocks, dir.name, `${key}${ext}`)).find(existsSync);
       if (!barrel) continue;
       const missing = barrelValueNames(readFileSync(barrel, "utf8")).filter((name) => !new RegExp(String.raw`\b${name}\b`).test(docs));
