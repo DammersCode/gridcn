@@ -62,6 +62,7 @@ The empty grid shows "Keine Zeilen". With the toolbar add-on, its search shows "
 - A component with its own `labels` prop merges three layers: the default, then the `labels.<group>` of the grid, then the `labels` prop of the component. These components are `DataGridPaginationBar`, `DataGridStatusBar`, `DataGridViews`, `DataGridSortList`, `DataGridKeybindingsDialog`, and the export, import, and print buttons and dialog. `useDataGridFindReplace` and `useDataGridComments` take it as an option.
 - The `labels` prop of `DataGridToolbar` also reaches the search, filter menu, and columns menu inside it. The `labels` prop of `DataGridContextMenu` also reaches the header dropdowns inside it.
 - `useDataGridLabels()` returns the merged result under the provider.
+- Three labels format numbers and paths, not sentences. `labels.grid.number` writes row numbers, count badges, and sort priorities. `labels.pagination.pageNumber` writes page buttons. `labels.toolbar.columnGroupPath` joins group names with ` / `.
 
 ## DataGridLabels [#datagridlabels]
 

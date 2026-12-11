@@ -751,6 +751,8 @@ export const OPTION_PURPOSE = {
   "useDataGridPagination.data": "Lists the items to page.",
   "useDataGridPagination.onPageChange": "Fires with the new page after a page change.",
   "useDataGridServerPager.onPageChange": "Fires with the new page after a page change.",
+  "useDataGridServerPager.hasMore": "Tells the pager that a page after the current one exists. Read only when `totalRowCount` is `null`. Default `false`.",
+  "useDataGridServerPager.unit": "Sets what a page counts: `\"rows\"`, top-level `\"groups\"`, or tree `\"roots\"`. Pass `\"groups\"` for a grouped grid. Default `\"rows\"`.",
   "DataGridPaginationBar.className": "Adds a class name to the bar.",
   "useDataGridHistory.datasetKey": "Identifies the result that the history belongs to. A change between renders clears both stacks, so undo cannot reinsert rows of the old result.",
   "useDataGridState.datasetKey": "Identifies the result that the history belongs to. A change between renders clears both stacks, so undo cannot reinsert rows of the old result.",

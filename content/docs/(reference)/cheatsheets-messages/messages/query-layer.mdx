@@ -86,6 +86,26 @@ The query layer throws these errors, or prints these warnings, on your server at
 | <span id="createsupabasegridquery-limits-maxpagesize-must-be-a-number-above" />`createSupabaseGridQuery: limits.maxPageSize must be a number above 0` | Pass a page size above 0, or leave `limits.maxPageSize` out. | [Supabase example](/docs/server-data-examples/orm-examples/supabase-example#limits) |
 | <span id="createsupabasegridquery-a-page-of-limits-maxpagesize-n-rows" />`createSupabaseGridQuery: a page of limits.maxPageSize (<n>) rows plus the look-ahead row exceeds maxRows (<n>), PostgREST's max-rows, which drops rows without an error. Set rpc to the table's grid function, or set limits.maxPageSize to <n> or less.` | Set `rpc` to the grid function of the table, or lower `limits.maxPageSize` below `maxRows`. | [Supabase example](/docs/server-data-examples/orm-examples/supabase-example#limits) |
 
+## Query layer refusals [#query-refusals]
+
+`parseImportRows`, `query.validateChange`, and `query.save` refuse a row or a cell with a `code` and an English `message`. A save route that answers them shows the `message` as the cell error. Map the `code` to your own text for another language.
+
+| Message | When it shows | Page |
+| --- | --- | --- |
+| <span id="not-a-number" />`Not a number` | Code `not-a-number`. A number cell holds text that reads as no number, such as `abc`, or a number that is not finite. Send a number. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-a-whole-number" />`Not a whole number` | Code `not-a-whole-number`. An integer column gets a value with a fraction, such as `2.5`. Send a whole number. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="out-of-range" />`Out of range` | Code `out-of-range`. The number is outside the range of the column type, or longer than `maxNumberLength` digits. Send a smaller number, or raise `maxNumberLength`. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="too-many-decimal-places" />`Too many decimal places` | Code `too-many-decimals`. A decimal cell has more places than the column `scale`, or an instant has a digit after the millisecond. Round the value. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-text" />`Not text` | Code `not-text`. A text column gets a value that is not a string. Send the value as text. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="too-long" />`Too long` | Code `too-long`. The text is longer than the column `maxLength`. Shorten the text, or raise `maxLength`. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-a-valid-id" />`Not a valid id` | Code `not-an-id`. A uuid column gets a text that is no uuid, or a change names a row id that does not fit the key type. Send a valid id. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-an-allowed-choice" />`Not an allowed choice` | Code `not-a-choice`. A select or enum column gets a value outside its `choices`. Send one of the choices. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-a-date" />`Not a date` | Code `not-a-date`. A date column gets a value that reads as no date or instant. Send ISO 8601 text, such as `2024-01-31`. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-true-or-false" />`Not true or false` | Code `not-a-boolean`. A checkbox column gets a value that reads as neither. Send `true` or `false`. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="required" />`Required` | Code `required`. A `required` column gets an empty value, or a new row leaves it out. Send a value. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-writable" />`Not writable` | Code `not-writable`. A change writes the primary key or a `rowScope` column. Leave that column out of the change. | [Validate server saves](/docs/save-server/validate-server-saves) |
+| <span id="not-found" />`Not found` | Code `not-found`. `query.save` found no row for a write: another user deleted it, or `rowScope` hides it. Refresh the rows. | [Validate server saves](/docs/save-server/validate-server-saves) |
+
 ## Related
 
 - [Message index](/docs/cheatsheets-messages/messages): all message pages
