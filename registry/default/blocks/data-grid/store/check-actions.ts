@@ -32,13 +32,36 @@ export function viewHoldsUnloadedRows(s: Pick<DataGridStoreState, "data"> & { vi
   return s.viewIndex.some((dataIndex) => dataIndex >= 0 && s.data[dataIndex] === undefined);
 }
 
+type Announce = (s: DataGridStoreState, next: CheckNext) => Partial<DataGridStoreState>;
+
+/** The check rule that holds only the data row `dataIndex`; `undefined` when the row has not loaded. */
+function oneRowRule(s: DataGridStoreState, checks: NonNullable<ReturnType<typeof treeChecksOf>>, dataIndex: number | undefined): CheckPatch {
+  const row = dataIndex === undefined ? undefined : s.data[dataIndex];
+  return row === undefined || dataIndex === undefined ? undefined : checks.fromIds(s, new Set([s.getRowId(row, dataIndex)]));
+}
+
+/**
+ * The write that leaves only the view row `index` checked, for a grid that checks one row. It also ends the
+ * remembered checks and "all matching", so a filter-hidden check cannot come back. `undefined` writes nothing.
+ */
+export function onlyRowChecked(s: DataGridStoreState, index: number, selection: GridSelection, announceChecked: Announce): (Partial<DataGridStoreState> & Pick<DataGridStoreState, "selection">) | undefined {
+  const checks = treeChecksOf(s);
+  if (checks) {
+    const patch = oneRowRule(s, checks, dataIndexAt(s, index));
+    return patch ? { ...patch, selection: { ...selection, rows: patch.selection.rows }, ...checks.announce(s, patch.treeChecks) } : undefined;
+  }
+  const only = CompactSelection.fromSingleSelection(index);
+  const next: CheckNext = { selection: { ...selection, rows: only.equals(CompactSelection.adopt(selection.rows)) ? selection.rows : only }, hiddenCheckedRowIds: NO_HIDDEN_CHECKED_ROWS, allMatching: false };
+  return { ...next, ...announceChecked(s, next) };
+}
+
 type Deps = {
   set: StoreApi<DataGridStoreState>["setState"];
   get: StoreApi<DataGridStoreState>["getState"];
   dataWrite: DataWriteContext;
   rowIndexCache: RowIndexCache;
   warnOnce: (key: string, message: string) => void;
-  announceChecked: (s: DataGridStoreState, next: CheckNext) => Partial<DataGridStoreState>;
+  announceChecked: Announce;
   rowGestureAt: (s: DataGridStoreState, selection: GridSelection, anchor: number, base: CompactSelection, checked: boolean) => RowRangeGesture;
   restartRowGesture: (s: DataGridStoreState, target: number) => RowRangeGesture;
 };
@@ -65,8 +88,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
   /** The check rule patch for one row: a single-row grid checks only that row. */
   const clickPatch = (s: DataGridStoreState, checks: ReturnType<typeof treeChecksOf>, dataIndex: number, checked: boolean): CheckPatch => {
     if (!checks) return undefined;
-    const row = s.data[dataIndex];
-    return checked && !s.enableMultiRowSelection && row !== undefined ? checks.fromIds(s, new Set([s.getRowId(row, dataIndex)])) : checks.click(s, dataIndex, checked);
+    return checked && !s.enableMultiRowSelection ? oneRowRule(s, checks, dataIndex) : checks.click(s, dataIndex, checked);
   };
   return {
     _checkRowRangeAt(target, opts = {}) {
@@ -119,11 +141,15 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       const { selection, enableRowSelection, enableMultiRange } = s;
       if (!enableRowSelection || (checked && s.pivot) || !(index >= 0 && index < s.viewIndex.length)) return;
       const base = CompactSelection.adopt(selection.rows);
+      if (checked && !isViewRowSelectable(s, index)) return;
+      if (checked && !s.enableMultiRowSelection) {
+        const only = onlyRowChecked(s, index, selection, announceChecked);
+        if (only) set({ ...only, rowRangeGesture: rowGestureAt(s, only.selection, index, base, true) });
+        return;
+      }
       const row = dataIndexAt(s, index) ?? -1;
       const checks = treeChecksOf(s);
-      if (checked && !isViewRowSelectable(s, index)) return;
-      const single = checked && !s.enableMultiRowSelection;
-      const patch = row >= 0 ? clickPatch(s, checks, row, checked) : undefined;
+      const patch = row >= 0 && checks ? checks.click(s, row, checked) : undefined;
       if (patch && checks) {
         const gesture = rowGestureAt(s, patch.selection, index, base, checked);
         gestureBase.set(gesture, checks.base(s));
@@ -131,9 +157,8 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return;
       }
       if (patch === null) return;
-      const next = checked ? { ...selection, rows: single ? CompactSelection.fromSingleSelection(index) : base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
-      const forget = single ? NO_REMEMBERED_ROWS : {};
-      set({ selection: next, ...announceChecked(s, { selection: next, ...forget }), rowRangeGesture: rowGestureAt(s, next, index, base, checked), ...forget });
+      const next = checked ? { ...selection, rows: base.add(index) } : removeRowFromSelection(selection, index, { multiRange: enableMultiRange });
+      set({ selection: next, ...announceChecked(s, { selection: next }), rowRangeGesture: rowGestureAt(s, next, index, base, checked) });
     },
     setAllRowsChecked(checked) {
       const s = get();
@@ -177,7 +202,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return { ok: true };
       }
       if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
-      // The grid cannot read the rows it has not loaded, so it cannot tell which of them may be checked.
+      // The grid cannot read the rows it has not loaded, so it cannot tell which of them accept a check.
       if (s.isRowSelectable) return { ok: false, reason: "disabled" };
       const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
       set({

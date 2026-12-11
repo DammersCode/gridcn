@@ -14,6 +14,7 @@ import {
 import { selectCellOf } from "./compute";
 import { resolveRefOrWarn } from "./data-write";
 import { checkedRowIdsPatch } from "./checked-row-ids";
+import { onlyRowChecked } from "./check-actions";
 import { treeChecksOf } from "./checked-rows";
 import { stepRangeEdge } from "./group-positions";
 import { NO_REMEMBERED_ROWS, keepsCheckedRows } from "./hidden-checked-rows";
@@ -98,23 +99,26 @@ function clickedRows(selection: GridSelection, next: GridSelection): GridSelecti
 /** Without multi-range or range selection, ctrl-click and shift-click toggle only this row. */
 function rowClickModes(s: DataGridStoreState, opts: RowClickOptions) {
   return {
-    additive: opts.additive && s.enableMultiRange && s.enableMultiRowSelection,
-    extendFromLast: opts.extendFromLast && s.enableRangeSelection && s.enableMultiRowSelection,
+    additive: opts.additive && s.enableMultiRange,
+    extendFromLast: opts.extendFromLast && s.enableRangeSelection,
     from: opts.from ?? s.lastHighlightedRow ?? undefined,
   };
 }
 
-/** The check rule that holds only the row at `index`, for a grid that checks one row. */
-function checkedOnly(s: DataGridStoreState, checks: ReturnType<typeof treeChecksOf>, index: number) {
-  const dataIndex = dataIndexAt(s, index);
-  const row = dataIndex === undefined ? undefined : s.data[dataIndex];
-  return row === undefined || dataIndex === undefined ? undefined : checks?.fromIds(s, new Set([s.getRowId(row, dataIndex)]));
+/** A row click on a grid that checks one row: a Ctrl, Cmd or Shift click also checks only the clicked row. */
+function selectOnlyRowAt({ set, get, announceChecked }: StoreKit, index: number): void {
+  const s = get();
+  if (!isViewRowSelectable(s, index)) return;
+  const only = onlyRowChecked(s, index, clickedRows(s.selection, selectRowPure(s.selection, index)), announceChecked);
+  if (only) set({ ...only, lastHighlightedRow: index, rowRangeGesture: rowGestureAt(s, only.selection, index, CompactSelection.empty(), true) });
 }
 
-function selectRowAtImpl({ set, get, announceChecked }: StoreKit, index: number, opts: RowClickOptions): void {
+function selectRowAtImpl(kit: StoreKit, index: number, opts: RowClickOptions): void {
+  const { set, get, announceChecked } = kit;
   const s = get();
   const { selection } = s;
   if (!s.enableRowSelection || s.pivot) return;
+  if (!s.enableMultiRowSelection) return selectOnlyRowAt(kit, index);
   const { additive, extendFromLast, from } = rowClickModes(s, opts);
   if (!extendFromLast && !isViewRowSelectable(s, index) && !(additive && selection.rows.hasIndex(index))) return;
   const picked = selectRowPure(selection, index, { additive, extendFromLast, from });
@@ -123,7 +127,7 @@ function selectRowAtImpl({ set, get, announceChecked }: StoreKit, index: number,
   // A plain number click checks only this row, so it cannot leave every unloaded row selected.
   const ended = s.allMatching && !additive && !extendFromLast ? NO_REMEMBERED_ROWS : {};
   const checks = treeChecksOf(s);
-  const tree = s.enableMultiRowSelection ? checks?.rowClick(s, index, additive, extendFromLast ? from : undefined) : checkedOnly(s, checks, index);
+  const tree = checks?.rowClick(s, index, additive, extendFromLast ? from : undefined);
   if (tree === null) return;
   set({
     ...tree,
