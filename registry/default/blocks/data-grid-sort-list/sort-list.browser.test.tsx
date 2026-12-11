@@ -394,3 +394,44 @@ describe("DataGridSortList i18n labels", () => {
     await expect.poll(() => document.querySelector('[aria-label="Sorts"]')?.textContent).toContain("Sortieren");
   });
 });
+
+describe("DataGridSortList grip on touch", () => {
+  // pointer id 1 is the live mouse pointer, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
+  const touchAt = (target: EventTarget, type: string, point: { x: number; y: number }) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
+  const center = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+  const grips = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Reorder sort"]')];
+  const sortColumns = () => [...document.querySelectorAll<HTMLElement>('[data-grid-sort-row] [aria-label="Sort column"]')].map((c) => c.textContent);
+
+  it("keeps the browser from panning on the grip and reorders the sorts with a held touch drag", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "desc" }]}>
+        <DataGridSortList />
+      </DataGridProvider>,
+    );
+    await page.getByRole("button", { name: "Sorts" }).click();
+    await expect.poll(sortColumns).toEqual(["Name", "Age"]);
+    expect(grips().map((grip) => getComputedStyle(grip).touchAction)).toEqual(["none", "none"]);
+    const from = center(grips()[1]!);
+    // dnd-kit starts a touch drag after a 250 ms hold; retry until its lazy chunk has mounted the sensor
+    await expect
+      .poll(async () => {
+        touchAt(grips()[1]!, "pointerdown", from);
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        const lifted = grips()[1]!.classList.contains("cursor-grabbing");
+        if (!lifted) touchAt(document, "pointerup", from);
+        return lifted;
+      })
+      .toBe(true);
+    const to = center(document.querySelectorAll("[data-grid-sort-row]")[0]!);
+    for (let i = 1; i <= 6; i++) {
+      touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
+    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+  });
+});
