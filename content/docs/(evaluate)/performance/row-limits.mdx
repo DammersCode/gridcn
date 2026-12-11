@@ -15,6 +15,7 @@ The browser limits how tall an element can be. The scroll height of a grid is th
 | Chromium and WebKit | About 33.5 million px | The height stops growing. The rows past the limit are out of reach. |
 | Rendered rows without a bounded height | 200 | The grid caps the rows that it mounts. |
 | Server row count | 10,000,000 | `useDataGridServerRows` clamps a larger `totalRowCount`, and a sequential source stops loading. |
+| Reverts that wait for a delete | 1,000 rows | A refused write of a row that a later delete removed waits for that delete. Past the limit the grid drops the oldest and warns in development. |
 
 ## Scroll height limit [#row-limit]
 

@@ -68,3 +68,20 @@ describe("a refused insert and a refused delete of the same row", () => {
     });
   }
 });
+
+describe("a refused insert whose row a later saved write brings back", () => {
+  it("keeps the row when a refused delete of the new copy reverts", async () => {
+    const grid = mount();
+    act(() => void grid.actions().insertRowsAt(0, 1, "below"));
+    act(() => void grid.actions().deleteRows(["new"]));
+    const [insert, firstDelete] = grid.pending;
+    await act(async () => insert!.reject(new Error("no")));
+    act(() => void grid.actions().insertRowsAt(0, 1, "below"));
+    act(() => void grid.actions().deleteRows(["new"]));
+    const [, , reinsert, secondDelete] = grid.pending;
+    await act(async () => secondDelete!.reject(new Error("no")));
+    await act(async () => reinsert!.resolve({}));
+    await act(async () => firstDelete!.resolve({}));
+    expect(grid.data().map((row) => (row as Row).id)).toEqual(["r0", "new", "r1"]);
+  });
+});

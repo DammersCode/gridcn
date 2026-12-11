@@ -93,6 +93,7 @@ export {
 export { displayText, exportText } from "./cell-types/display-text";
 export { textAccessorFor as rowAccessorFor } from "./store/compute";
 export { sortCollator, withSortLocale } from "./sort-filter/sort-collator";
+export { followSearchHit, type SearchHit } from "./sort-filter/find-search-matches";
 export { isBuiltInOperator } from "./sort-filter/matches-filter";
 export { makeFilterPredicate } from "./sort-filter/incremental-view-index";
 export { setFilterListBound, setFilterValuesOf, type SetFilterValuesInput } from "./sort-filter/set-filter-values";

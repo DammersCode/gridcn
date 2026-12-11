@@ -4,6 +4,19 @@ import type { SearchOptions } from "../types";
 /** One search hit, in row-major order, for highlight and next/prev navigation. A hit on a data row carries its `rowId`; a hit under a closed tree parent has `row: -1`, and `reveal(rowId)` opens it. */
 export type SearchMatch = { row: number; columnId: string; rowId?: string | undefined };
 
+/** The search hit that a find cursor stays on: its row id and column id. */
+export type SearchHit = { rowId: string; columnId: string };
+
+/** The index of `hit` in `matches` nearest to `stored`, or -1 when the hit is gone. Rows that share an id give equal hits, so the stored index wins over the first copy. */
+export function followSearchHit(matches: readonly SearchMatch[], hit: SearchHit | null, stored: number): number {
+  if (hit === null) return -1;
+  let found = -1;
+  matches.forEach((match, i) => {
+    if (match.rowId === hit.rowId && match.columnId === hit.columnId && (found === -1 || Math.abs(i - stored) < Math.abs(found - stored))) found = i;
+  });
+  return found;
+}
+
 /**
  * The cell-text predicate behind the quick search: the trimmed `search` as a literal substring (or,
  * with `wholeCell`, the whole text), case-insensitive unless `matchCase`. `null` for a blank search.

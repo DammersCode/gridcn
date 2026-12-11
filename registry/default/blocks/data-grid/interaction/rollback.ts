@@ -2,6 +2,9 @@ import type { DataChange } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { firstIndexOfIds, invertChange } from "./history";
 import { at as itemAt, fieldOf } from "../lib/typed";
+import { warnDevOnce } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = {
@@ -46,7 +49,10 @@ type OrphanRevert = OrphanReverts extends Map<string, (infer T)[]> ? T : never;
 const MAX_ORPHAN_ROWS = 1000;
 
 function keepOrphan(orphans: OrphanReverts, rowId: string, reverts: OrphanRevert[]): void {
-  if (!orphans.has(rowId) && orphans.size >= MAX_ORPHAN_ROWS) orphans.delete(orphans.keys().next().value ?? rowId);
+  if (!orphans.has(rowId) && orphans.size >= MAX_ORPHAN_ROWS) {
+    orphans.delete(orphans.keys().next().value ?? rowId);
+    if (process.env.NODE_ENV !== "production") warnDevOnce(`more than ${MAX_ORPHAN_ROWS} rows wait for a revert after a later delete, so the oldest is dropped; a refused value or row can come back when its delete is refused too. Settle saves sooner, or refuse fewer writes of deleted rows.`);
+  }
   orphans.set(rowId, [...(orphans.get(rowId) ?? []), ...reverts]);
 }
 

@@ -321,7 +321,7 @@ function useHistoryPlugin<TData>({ history, forceUpdate, options, apiRef, rolled
       name: "history",
       onDataChange: (next, change, ctx) => {
         // a kept revert holds only until another write touches its row
-        if (change.source !== "rollback") for (const op of change.ops) orphanReverts.delete(op.rowId);
+        if (change.source !== "rollback" && orphanReverts.size > 0) for (const op of change.ops) orphanReverts.delete(op.rowId);
         if (change.source === "rollback" || change.source === "merge") {
           const { reverts, serverRowIds } = change;
           const revertedEntry =

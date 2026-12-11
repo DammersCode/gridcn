@@ -44,7 +44,7 @@ type TrackerEnv = {
   // Row id -> refused "merge" changes in a row; a write of the user or an accepted save starts again.
   conflictRounds: Map<string, number>;
   conflictAborts: Map<string, AbortController>;
-  // Reverts of refused updates whose row a pending delete removed; the delete's own revert applies them.
+  // Reverts of refused updates and inserts whose row a pending delete removed; the delete's own revert applies them.
   orphanReverts: OrphanReverts;
   saveAborts: Set<AbortController>;
   writeSeq: number;
@@ -511,6 +511,8 @@ function trackWrite(env: TrackerEnv, change: DataChange<unknown>, result: Promis
     env.conflictAborts.get(rowId)?.abort();
     env.conflictAborts.delete(rowId);
     if (change.source !== "merge") env.conflictRounds.delete(rowId);
+    // a kept revert holds only until another write touches its row
+    if (change.source !== "rollback") env.orphanReverts.delete(rowId);
   }
   env.pendingSaves += 1;
   publishSaveStatus(env);
