@@ -192,6 +192,23 @@ describe("scroll-fade on scroll areas", () => {
     expect(popup.contains(document.activeElement)).toBe(tabFromScroller === "stays");
   });
 
+  it("a short dropdown opened with the mouse keeps its scroller out of the Tab order, so Tab leaves the menu", async () => {
+    await render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Only item</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    const popup = page.getByRole("menu").element();
+    await expect.poll(() => document.activeElement).toBe(popup);
+    await userEvent.keyboard("{Tab}");
+    expect(popup.contains(document.activeElement)).toBe(false);
+  });
+
   it("the keybindings dialog fades its list and keeps the dialog surface and title unmasked", async () => {
     await render(
       <DataGridProvider data={rows(2)} columns={columns} getRowId={(r) => r.id}>
