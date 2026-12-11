@@ -540,7 +540,7 @@ function findReplaceLabels(fmt: Format): DataGridLabels["findReplace"] {
 
 /** The default labels in English; every number in a label is formatted with `locale`. */
 export function buildDefaultLabels(locale: string): DataGridLabels {
-  // toLocaleString(locale) rebuilds its formatter whenever another locale format ran in between, such as a cell's
+  // toLocaleString(locale) rebuilds its formatter whenever another locale format ran in between
   const numberFormat = new Intl.NumberFormat(locale);
   const fmt = (value: number): string => numberFormat.format(value);
   const digitFormat = new Intl.NumberFormat(locale, { useGrouping: false });
