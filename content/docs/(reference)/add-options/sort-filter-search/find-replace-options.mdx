@@ -69,7 +69,7 @@ Runs after the panel builds the plan and before it writes. It gets `({ plan }, {
 
 ### findScope [#findscope]
 
-`"loaded"` steps through the matches of the loaded rows. `"result"` states that the server narrows the result by `spec.searchText`. The count line then shows the size of the result. Next and Previous go on into unloaded rows: scroll mode scrolls to the next block, and pages mode asks for the next page. Replace and Replace all stay on loaded rows. In pages mode, the panel reads the pager through `useStashedPager`.
+`"loaded"` steps through the matches of the loaded rows. `"result"` states that the server narrows the result by `spec.searchText`. The count line then shows the size of the result. Next and Previous go on into unloaded rows: scroll mode scrolls to the next block, and pages mode asks for the next page. Replace and Replace all stay on loaded rows. In pages mode, the panel reads the pager through `useDataGridStashedPager`.
 
 ### className [#classname]
 
