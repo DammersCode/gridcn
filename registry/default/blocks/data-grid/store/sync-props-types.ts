@@ -140,9 +140,9 @@ export type DataGridSyncProps<TData = unknown> = {
   rowMarkers?: RowMarkersMode | undefined;
   /** Whole-row selection channel gestures (marker click, Shift+Space); default true. */
   enableRowSelection?: boolean | undefined;
-  /** Whether a row may be checked; default every row. An unselectable row stays visible with a disabled check box, and no click, key, range, select all, or tree check adds it. A check the host sets through `checkedRowIds` or `selection` stays as given. */
+  /** Whether a row accepts a check; default every row. An unselectable row stays visible with a disabled check box, and no click, key, range, select all, or tree check adds it. A check the host sets through `checkedRowIds` or `selection` stays as given. Pass a stable function: a new one makes the grid read every view row again. */
   isRowSelectable?: ((row: ReadonlyRow<TData>, rowId: string) => boolean) | undefined;
-  /** Whether a check may hold more than one row; default true. `false` makes a check replace the checked row and hides the select-all box. */
+  /** Whether a check holds more than one row; default true. `false` makes a check replace the checked row, also a filter-hidden one, and hides the select-all box. */
   enableMultiRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default true. `false` skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
