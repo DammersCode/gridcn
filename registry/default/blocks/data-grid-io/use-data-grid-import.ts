@@ -381,13 +381,8 @@ async function buildFromPreview<TData>(buildOptions: BuildImportOptions<TData>, 
   return isThenable(hooked) ? Promise.resolve(hooked).then(accept) : accept(hooked);
 }
 
-/**
- * Owns the parse -> preview -> column-mapping state for the import dialog. File I/O and header
- * matching are pure functions ({@link parseImportFile}, {@link applyImportOptions}); this hook only
- * sequences them and exposes editable dialog state (header-row toggle, delimiter, per-column mapping).
- *
- */
-export function useDataGridImportPreview(options: UseDataGridImportPreviewOptions = {}): UseDataGridImportPreviewResult {
+/** The grid context and the resolved options of the import hook. */
+function useImportContext(options: UseDataGridImportPreviewOptions) {
   const gridLabels = useOptionalDataGridLabels();
   const grid = useOptionalDataGridColumnSource();
   const gates = useOptionalDataGridGateTracker();
@@ -401,6 +396,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const checkFailedLabel = labelsIo.checkFailed;
   const { defaults = {}, limits = {}, parseFile, csvEncoding } = options;
   const explicit = options.mappingMode === "explicit";
+  return { gridLabels, storeApi, mapGate, gridColumns, gridCellTypes, columnFallback, checkFailedLabel, defaults, limits, parseFile, csvEncoding, explicit, onError: options.onError };
+}
+
+type ImportContext = ReturnType<typeof useImportContext>;
+
+/** The preview state, the refs every async parse reads, and `parse` with its generation guard. */
+function useParseState({ defaults, limits, parseFile, csvEncoding, onError }: ImportContext) {
   const [preview, setPreview] = useState<ImportFileState | null>(null);
   const [error, setError] = useState<ImportErrorKey | null>(null);
   const [isParsing, setIsParsing] = useState(false);
@@ -413,17 +415,17 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
   const parseControllerRef = useRef<AbortController | null>(null);
   // generation guard for every async parse (file load, sheet switch, delimiter override): a newer parse or reset wins over a slower older one.
   const parseGenerationRef = useRef(0);
-  const { defaultHeaderRow = true, defaultSkipColumns, mapColumn } = defaults;
+  const { defaultHeaderRow = true } = defaults;
   const valueMode: ImportValueMode = defaults.valueMode === "raw" ? "raw" : "formatted";
   const headerRowIndex = typeof defaultHeaderRow === "number" ? Math.max(0, Math.floor(defaultHeaderRow) || 0) : 0;
   const initialHasHeaderRow = defaultHeaderRow !== false;
   // the header-row toggle as the async mapping steps read it; they cannot read a state updater's `prev`.
   const hasHeaderRowRef = useRef(initialHasHeaderRow);
   const parseFileRef = useRef(parseFile);
-  const onErrorRef = useRef(options.onError);
+  const onErrorRef = useRef(onError);
   useEffect(() => {
     parseFileRef.current = parseFile;
-    onErrorRef.current = options.onError;
+    onErrorRef.current = onError;
   });
   const { maxFileBytes, maxRows, maxColumns, maxCells, maxDecompressedBytes } = limits;
   const limitOptions = useMemo(
@@ -457,7 +459,16 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       parseOnce(file, extra, signal, { custom: parseFileRef.current, effectiveLimits, limitOptions, csvEncoding, headerRowIndex, valueMode }),
     [effectiveLimits, limitOptions, csvEncoding, headerRowIndex, valueMode],
   );
+  const refs = { currentFileRef, gridColumnsRef, takenIdsRef, parseControllerRef, parseGenerationRef, hasHeaderRowRef, onErrorRef };
+  return { preview, setPreview, error, setError, isParsing, setIsParsing, refs, initialHasHeaderRow, startParse, effectiveLimits, parse };
+}
 
+type ParseState = ReturnType<typeof useParseState>;
+
+/** `reset`, the header mapping of a parse, and the header-row toggle. */
+function useParseControls({ explicit, defaults, mapGate, columnFallback }: ImportContext, { setPreview, setError, setIsParsing, refs }: ParseState) {
+  const { currentFileRef, gridColumnsRef, parseControllerRef, parseGenerationRef, hasHeaderRowRef } = refs;
+  const { defaultSkipColumns, mapColumn } = defaults;
   const reset = useCallback(() => {
     parseGenerationRef.current += 1;
     parseControllerRef.current?.abort();
@@ -466,7 +477,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
     setIsParsing(false);
     currentFileRef.current = null;
     gridColumnsRef.current = [];
-  }, []);
+  }, [parseGenerationRef, parseControllerRef, setPreview, setError, setIsParsing, currentFileRef, gridColumnsRef]);
 
   const mapHeaders = useCallback(
     (importHeaders: readonly string[], signal: AbortSignal): ImportColumnMapping[] | Promise<ImportColumnMapping[]> => {
@@ -474,52 +485,8 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       const matched = mapImportHeaders(importHeaders, gridColumnsRef.current, { defaultSkipColumns, mapColumn }, mapGate(signal));
       return isThenable(matched) ? Promise.resolve(matched).then(toMapping) : toMapping(matched);
     },
-    [defaultSkipColumns, mapColumn, mapGate, explicit],
+    [defaultSkipColumns, mapColumn, mapGate, explicit, gridColumnsRef],
   );
-
-  const loadFile = useCallback(async (file: File, gridColumns: readonly ImportTargetColumn[]) => {
-    // a re-parse started while this file loads has no file to re-parse, so it cannot outlive this load
-    currentFileRef.current = null;
-    const { generation, controller } = startParse();
-    setError(null);
-    setIsParsing(true);
-    try {
-      const parsed = await parse(file, { csvDelimiter: defaults.defaultDelimiter }, controller.signal);
-      if (generation !== parseGenerationRef.current) return; // superseded by a newer file load or a reset
-      if (parsed.rows.length === 0) {
-        setError("errorNoRows");
-        setPreview(null);
-        return;
-      }
-      currentFileRef.current = file;
-      gridColumnsRef.current = gridColumns;
-      takenIdsRef.current = takenColumnIds(gridColumns, storeApi?.getState());
-      const hasHeaderRow = initialHasHeaderRow;
-      hasHeaderRowRef.current = hasHeaderRow;
-      const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRow, columnFallback);
-      const mapping = await mapHeaders(importHeaders, controller.signal);
-      if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
-      setPreview({
-        fileName: file.name,
-        rows: parsed.rows,
-        hasHeaderRow,
-        importHeaders,
-        mapping,
-        delimiter: parsed.delimiter,
-        sheetNames: parsed.sheetNames,
-        sheetName: parsed.sheetName,
-      });
-    } catch (err) {
-      const key = importErrorKey(err);
-      if (key === null || generation !== parseGenerationRef.current) return; // superseded by a newer file or a dialog reset
-      setError(key);
-      setPreview(null);
-    } finally {
-      // a superseded (aborted) load must not clear the newer load's parsing state
-      if (parseControllerRef.current === controller) setIsParsing(false);
-    }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
-  }, [columnFallback, initialHasHeaderRow, mapHeaders, parse, startParse, storeApi]);
 
   const setHasHeaderRow = useCallback(
     (hasHeaderRow: boolean) => {
@@ -530,40 +497,64 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
         return { ...prev, hasHeaderRow, importHeaders };
       });
     },
-    [columnFallback],
+    [columnFallback, hasHeaderRowRef, setPreview],
   );
+  return { reset, mapHeaders, setHasHeaderRow };
+}
 
-  /** Parses the current file again with `extra` and maps its headers; `patch` adds the fields of the new parse to the preview. */
-  const reparse = useCallback(
-    async (extra: ParseExtra, patch: (parsed: ParsedImportFile) => Partial<ImportFileState>, onEmpty: (parsed: ParsedImportFile) => void) => {
-      const file = currentFileRef.current;
-      if (!file) return;
-      const { generation, controller } = startParse();
-      setError(null);
-      setIsParsing(true);
-      try {
-        const parsed = await parse(file, extra, controller.signal);
-        if (generation !== parseGenerationRef.current) return; // superseded by a newer file load, sheet switch, or reset
-        if (parsed.rows.length === 0) {
-          onEmpty(parsed);
-          return;
-        }
-        const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRowRef.current, columnFallback);
-        const mapped = mapHeaders(importHeaders, controller.signal);
-        const mapping = isThenable(mapped) ? await mapped : mapped;
-        if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
-        setPreview((prev) => (prev ? { ...prev, ...patch(parsed), rows: parsed.rows, importHeaders, mapping } : prev));
-      } catch (err) {
-        const key = importErrorKey(err);
-        if (key === null) return;
-        if (generation === parseGenerationRef.current) setError(key);
-      } finally {
-        if (generation === parseGenerationRef.current) setIsParsing(false);
-      }
-    },
-    [columnFallback, mapHeaders, parse, startParse],
-  );
+type ParseStep = { ctx: ImportContext; state: ParseState; mapHeaders: ReturnType<typeof useParseControls>["mapHeaders"]; generation: number; signal: AbortSignal };
 
+/** The file load after `startParse`: parses `file`, then shows its preview unless a newer parse took over. */
+async function loadParsedFile(file: File, gridColumns: readonly ImportTargetColumn[], { ctx, state, mapHeaders, generation, signal }: ParseStep): Promise<void> {
+  const { currentFileRef, gridColumnsRef, takenIdsRef, parseGenerationRef, hasHeaderRowRef } = state.refs;
+  const { setError, setPreview } = state;
+  const parsed = await state.parse(file, { csvDelimiter: ctx.defaults.defaultDelimiter }, signal);
+  if (generation !== parseGenerationRef.current) return; // superseded by a newer file load or a reset
+  if (parsed.rows.length === 0) {
+    setError("errorNoRows");
+    setPreview(null);
+    return;
+  }
+  currentFileRef.current = file;
+  gridColumnsRef.current = gridColumns;
+  takenIdsRef.current = takenColumnIds(gridColumns, ctx.storeApi?.getState());
+  const hasHeaderRow = state.initialHasHeaderRow;
+  hasHeaderRowRef.current = hasHeaderRow;
+  const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRow, ctx.columnFallback);
+  const mapping = await mapHeaders(importHeaders, signal);
+  if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
+  setPreview({
+    fileName: file.name,
+    rows: parsed.rows,
+    hasHeaderRow,
+    importHeaders,
+    mapping,
+    delimiter: parsed.delimiter,
+    sheetNames: parsed.sheetNames,
+    sheetName: parsed.sheetName,
+  });
+}
+
+type Reparse = { extra: ParseExtra; patch: (parsed: ParsedImportFile) => Partial<ImportFileState>; onEmpty: (parsed: ParsedImportFile) => void };
+
+/** A re-parse after `startParse`: parses `file` with `extra` and maps its headers, unless a newer parse took over. */
+async function reparseFile(file: File, { extra, patch, onEmpty }: Reparse, { ctx, state, mapHeaders, generation, signal }: ParseStep): Promise<void> {
+  const { parseGenerationRef, hasHeaderRowRef } = state.refs;
+  const parsed = await state.parse(file, extra, signal);
+  if (generation !== parseGenerationRef.current) return; // superseded by a newer file load, sheet switch, or reset
+  if (parsed.rows.length === 0) {
+    onEmpty(parsed);
+    return;
+  }
+  const importHeaders = computeImportHeaders(parsed.rows, hasHeaderRowRef.current, ctx.columnFallback);
+  const mapped = mapHeaders(importHeaders, signal);
+  const mapping = isThenable(mapped) ? await mapped : mapped;
+  if (generation !== parseGenerationRef.current) return; // superseded while mapColumn was pending
+  state.setPreview((prev) => (prev ? { ...prev, ...patch(parsed), rows: parsed.rows, importHeaders, mapping } : prev));
+}
+
+/** The delimiter and sheet switches, which parse the current file again. */
+function useReparseSwitches(reparse: (extra: ParseExtra, patch: Reparse["patch"], onEmpty: Reparse["onEmpty"]) => Promise<void>, { setPreview, setError }: ParseState) {
   const setDelimiter = useCallback((delimiter: CsvDelimiter) => reparse({ csvDelimiter: delimiter }, () => ({ delimiter }), () => {}), [reparse]);
 
   const setSheetName = useCallback(
@@ -577,9 +568,13 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
           setError("errorNoRows");
         },
       ),
-    [reparse],
+    [reparse, setPreview, setError],
   );
+  return { setDelimiter, setSheetName };
+}
 
+/** The per-column mapping edits of the preview. */
+function useMappingEdits(setPreview: ParseState["setPreview"]) {
   const setMapping = useCallback((importColumnIndex: number, gridColumnId: string | null) => {
     setPreview((prev) => {
       if (!prev) return prev;
@@ -588,29 +583,95 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       );
       return { ...prev, mapping };
     });
-  }, []);
+  }, [setPreview]);
 
   const setNewColumn = useCallback((importColumnIndex: number) => {
     setPreview((prev) => prev && { ...prev, mapping: prev.mapping.map((m) => (m.importColumnIndex === importColumnIndex ? { importColumnIndex, gridColumnId: null, newColumn: true } : m)) });
-  }, []);
+  }, [setPreview]);
 
   const skipUndecided = useCallback(() => {
     setPreview((prev) => prev && { ...prev, mapping: prev.mapping.map((m) => (m.undecided ? { importColumnIndex: m.importColumnIndex, gridColumnId: null } : m)) });
-  }, []);
+  }, [setPreview]);
+  return { setMapping, setNewColumn, skipUndecided };
+}
 
+/** The data rows of the preview: the header row dropped, and the first rows the preview table shows. */
+function useImportRows(preview: ImportFileState | null) {
   // keyed on the rows, not the preview: a mapping change keeps this identity
   const parsedRows = preview?.rows;
   const skipsHeaderRow = preview?.hasHeaderRow;
   const importRows = useMemo(() => (!parsedRows ? [] : skipsHeaderRow ? parsedRows.slice(1) : parsedRows), [parsedRows, skipsHeaderRow]);
 
   const previewRows = useMemo(() => importRows.slice(0, IMPORT_PREVIEW_ROW_COUNT), [importRows]);
-  const newColumns = useMemo(() => (preview ? importNewColumns(preview.mapping, preview.importHeaders, importRows, takenIdsRef.current) : []), [preview, importRows]);
+  return { importRows, previewRows };
+}
+
+/**
+ * Owns the parse -> preview -> column-mapping state for the import dialog. File I/O and header
+ * matching are pure functions ({@link parseImportFile}, {@link applyImportOptions}); this hook only
+ * sequences them and exposes editable dialog state (header-row toggle, delimiter, per-column mapping).
+ *
+ */
+export function useDataGridImportPreview(options: UseDataGridImportPreviewOptions = {}): UseDataGridImportPreviewResult {
+  const ctx = useImportContext(options);
+  const { gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, columnFallback } = ctx;
+  const state = useParseState(ctx);
+  const { preview, error, isParsing, setPreview, setError, setIsParsing, refs, initialHasHeaderRow, startParse, effectiveLimits, parse } = state;
+  const { currentFileRef, takenIdsRef, parseControllerRef, parseGenerationRef, onErrorRef } = refs;
+  const { reset, mapHeaders, setHasHeaderRow } = useParseControls(ctx, state);
+
+  const loadFile = useCallback(async (file: File, gridColumns: readonly ImportTargetColumn[]) => {
+    // a re-parse started while this file loads has no file to re-parse, so it cannot outlive this load
+    currentFileRef.current = null;
+    const { generation, controller } = startParse();
+    setError(null);
+    setIsParsing(true);
+    try {
+      await loadParsedFile(file, gridColumns, { ctx, state, mapHeaders, generation, signal: controller.signal });
+    } catch (err) {
+      const key = importErrorKey(err);
+      if (key === null || generation !== parseGenerationRef.current) return; // superseded by a newer file or a dialog reset
+      setError(key);
+      setPreview(null);
+    } finally {
+      // a superseded (aborted) load must not clear the newer load's parsing state
+      if (parseControllerRef.current === controller) setIsParsing(false);
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
+  }, [columnFallback, initialHasHeaderRow, mapHeaders, parse, startParse, storeApi]);
+
+  /** Parses the current file again with `extra` and maps its headers; `patch` adds the fields of the new parse to the preview. */
+  const reparse = useCallback(
+    async (extra: ParseExtra, patch: Reparse["patch"], onEmpty: Reparse["onEmpty"]) => {
+      const file = currentFileRef.current;
+      if (!file) return;
+      const { generation, controller } = startParse();
+      setError(null);
+      setIsParsing(true);
+      try {
+        await reparseFile(file, { extra, patch, onEmpty }, { ctx, state, mapHeaders, generation, signal: controller.signal });
+      } catch (err) {
+        const key = importErrorKey(err);
+        if (key === null) return;
+        if (generation === parseGenerationRef.current) setError(key);
+      } finally {
+        if (generation === parseGenerationRef.current) setIsParsing(false);
+      }
+    },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the step reads the render's parse state, whose fields are these deps
+    [columnFallback, mapHeaders, parse, startParse],
+  );
+
+  const { setDelimiter, setSheetName } = useReparseSwitches(reparse, state);
+  const { setMapping, setNewColumn, skipUndecided } = useMappingEdits(setPreview);
+  const { importRows, previewRows } = useImportRows(preview);
+  const newColumns = useMemo(() => (preview ? importNewColumns(preview.mapping, preview.importHeaders, importRows, takenIdsRef.current) : []), [preview, importRows, takenIdsRef]);
 
   const warnedNoPreviewRef = useRef(false);
   const build = useCallback(
     <TData,>(buildOptions: BuildImportOptions<TData>): Promise<ImportBuildResult<TData> | null> =>
       buildFromPreview(buildOptions, { preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns, warnedNoPreviewRef, onErrorRef }),
-    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns],
+    [preview, importRows, effectiveLimits, gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, newColumns, onErrorRef],
   );
 
   return { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, setNewColumn, newColumns, skipUndecided, reset, previewRows, importRows, build };
