@@ -138,7 +138,8 @@ export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
   return createPortal(<PanelBody key={openCount} panelStore={panelStore} showReplace={mode === "replace"} />, document.body);
 }
 
-function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
+/** The grid state the panel reads: labels, matches, the find scope, and what resets a result walk. */
+function usePanelReads(panelStore: PanelStore) {
   const api = useDataGridApi();
   const storeLabels = useDataGridLabels();
   const localLabels = panelStore.getOptions().labels;
@@ -160,7 +161,13 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const sortState = useDataGridSelector<unknown, unknown>((state) => state.sortState);
   const filterState = useDataGridSelector<unknown, unknown>((state) => state.filterState);
   const scopeId = useId();
+  return { panelStore, api, gridLabels, labels, readOnly, replaceRefused, instanceId, replaceRowId, matches, capped, searchedText, scrollToCell, resultScope, scopeText, showScope, totalRowCount, sortState, filterState, scopeId };
+}
 
+type PanelReads = ReturnType<typeof usePanelReads>;
+
+/** The panel's own state: the replacement, the search options, the cursor that follows its hit, the status, and the position. */
+function usePanelState({ api, matches, searchedText }: PanelReads) {
   const delayMs = useDataGridInputDebounce();
   const [replacement, setReplacement] = useState("");
   const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
@@ -180,6 +187,15 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   }
   const [status, setStatus] = useState<Status>(null);
   const [position, setPosition] = useState<Position>({ top: 8, end: 8, rtl: false });
+  return { delayMs, replacement, setReplacement, searchOptions, setSearchOptions, setCursor, setCursorHit, cursor, queryKey, status, setStatus, position, setPosition };
+}
+
+type PanelState = ReturnType<typeof usePanelState>;
+
+/** The panel's refs, its find input, and the effects of its mount, a new search, and its position. */
+function usePanelSession(reads: PanelReads, state: PanelState) {
+  const { panelStore, api, instanceId, searchedText } = reads;
+  const { delayMs, searchOptions, setStatus, setPosition } = state;
   const findRef = useRef<HTMLInputElement | null>(null);
   const applyTokenRef = useRef(0);
   const hookRunRef = useRef<GateRun | null>(null);
@@ -206,7 +222,6 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   }, []);
 
   const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearchText(text, searchOptions), { delayMs });
-  const find = findInput.inputValue;
   const jumpOnCommitRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -224,14 +239,22 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     else api.focus();
   };
 
-  useLayoutEffect(() => trackPosition(instanceId, setPosition), [instanceId]);
+  useLayoutEffect(() => trackPosition(instanceId, setPosition), [instanceId, setPosition]);
 
   const runSearch = (text: string, options: { matchCase: boolean; wholeCell: boolean }) => {
     findInput.cancel();
     api.actions.setSearchText(text, options);
   };
+  return { findRef, applyTokenRef, hookRunRef, gates, abortHook, replacedRef, findInput, jumpOnCommitRef, closePanel, runSearch };
+}
 
-  const goTo = useCallback((index: number) => goToHit({ api, scrollToCell, setCursor, setCursorHit }, index), [api, scrollToCell]);
+type PanelSession = ReturnType<typeof usePanelSession>;
+
+/** Steps through the hits: within the loaded rows, or through the whole result when the find scope is `"result"`. */
+function useHitSteps(reads: PanelReads, state: PanelState, jumpOnCommitRef: PanelSession["jumpOnCommitRef"]) {
+  const { api, scrollToCell, resultScope, sortState, filterState, searchedText, matches } = reads;
+  const { setCursor, setCursorHit, cursor, queryKey } = state;
+  const goTo = useCallback((index: number) => goToHit({ api, scrollToCell, setCursor, setCursorHit }, index), [api, scrollToCell, setCursor, setCursorHit]);
 
   const walkResetKey = useMemo(() => ({}), [queryKey, sortState, filterState]); // eslint-disable-line react-hooks/exhaustive-deps
   const walk = useFindResultWalk({ enabled: resultScope, resetKey: walkResetKey, goTo });
@@ -245,27 +268,18 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     if (matches.length === 0) return;
     jumpOnCommitRef.current = null;
     goTo(0);
-  }, [searchedText, matches, goTo]);
+  }, [searchedText, matches, goTo, jumpOnCommitRef]);
+  return { goTo, walk, stepBy };
+}
 
-  const onFindChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setStatus(null);
-    applyTokenRef.current++;
-    abortHook();
-    replacedRef.current.clear();
-    jumpOnCommitRef.current = null;
-    findInput.inputProps.onChange(event);
-  };
-
-  const toggle = (key: "matchCase" | "wholeCell") => {
-    const next = { ...searchOptions, [key]: !searchOptions[key] };
-    setSearchOptions(next);
-    setStatus(null);
-    replacedRef.current.clear();
-    runSearch(find, next);
-  };
-
+/** The find and replace input handlers, and the panel's own keys. */
+function usePanelHandlers(reads: PanelReads, state: PanelState, session: PanelSession, steps: ReturnType<typeof useHitSteps>) {
+  const { panelStore, api, replaceRefused, searchedText } = reads;
+  const { replacement, setReplacement, searchOptions, setSearchOptions, cursor, setStatus } = state;
+  const { findRef, applyTokenRef, hookRunRef, gates, abortHook, replacedRef, findInput, jumpOnCommitRef, closePanel, runSearch } = session;
+  const { goTo, stepBy } = steps;
+  const find = findInput.inputValue;
   const canReplace = !replaceRefused && find.trim() !== "";
-
   const replaceCtx: ReplaceCtx = { api, panelStore, find, replacement, searchOptions, cursor, replacedRef, applyTokenRef, hookRunRef, gates, abortHook, setStatus, runSearch, goTo };
   const apply = (only: { rowId: string; columnId: string } | undefined, nextIndex = cursor) => applyReplace(replaceCtx, only, nextIndex);
 
@@ -280,51 +294,84 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     if (target) apply(target.ref, target.index);
   };
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    if (isComposingKey(event)) return;
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+  return {
+    find,
+    canReplace,
+    replaceOne,
+    replaceAll: () => apply(undefined),
+    onFindChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setStatus(null);
+      applyTokenRef.current++;
+      abortHook();
+      replacedRef.current.clear();
+      jumpOnCommitRef.current = null;
+      findInput.inputProps.onChange(event);
+    },
+    toggle: (key: "matchCase" | "wholeCell") => {
+      const next = { ...searchOptions, [key]: !searchOptions[key] };
+      setSearchOptions(next);
+      setStatus(null);
+      replacedRef.current.clear();
+      runSearch(find, next);
+    },
+    onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      event.stopPropagation();
+      if (isComposingKey(event)) return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        findRef.current?.focus();
+        findRef.current?.select();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        findInput.cancel();
+        closePanel();
+      }
+    },
+    onFindKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== "Enter" || isComposingKey(event)) return;
       event.preventDefault();
-      findRef.current?.focus();
-      findRef.current?.select();
-      return;
-    }
-    if (event.key === "Escape") {
+      if (findInput.inputValue !== searchedText) {
+        jumpOnCommitRef.current = findInput.inputValue;
+        findInput.flush();
+      } else stepBy(event.shiftKey ? -1 : 1);
+    },
+    onReplacementChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setReplacement(event.target.value);
+      replacedRef.current.clear();
+      applyTokenRef.current++;
+      abortHook();
+      setStatus(null);
+    },
+    onReplaceKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== "Enter" || isComposingKey(event) || !canReplace) return;
       event.preventDefault();
-      findInput.cancel();
-      closePanel();
-    }
+      if (event.ctrlKey || event.metaKey) apply(undefined);
+      else replaceOne();
+    },
   };
+}
 
-  const onFindKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter" || isComposingKey(event)) return;
-    event.preventDefault();
-    if (findInput.inputValue !== searchedText) {
-      jumpOnCommitRef.current = findInput.inputValue;
-      findInput.flush();
-    } else stepBy(event.shiftKey ? -1 : 1);
-  };
-
-  const onReplacementChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setReplacement(event.target.value);
-    replacedRef.current.clear();
-    applyTokenRef.current++;
-    abortHook();
-    setStatus(null);
-  };
-
-  const onReplaceKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter" || isComposingKey(event) || !canReplace) return;
-    event.preventDefault();
-    if (event.ctrlKey || event.metaKey) apply(undefined);
-    else replaceOne();
-  };
-
+/** The status line: the match position, a refusal or a replace count, or "no results". */
+function panelStatusOf({ gridLabels, matches, searchedText, resultScope, totalRowCount, capped }: PanelReads, { status, cursor }: PanelState, find: string) {
   const hasMatches = matches.length > 0;
   const resultHasRows = resultScope && typeof totalRowCount === "number" && totalRowCount > 0;
   const canStep = hasMatches || (resultHasRows && find.trim() !== "" && searchedText === find);
   const noResults = status === null && find.trim() !== "" && searchedText === find && !hasMatches && !resultHasRows;
   const statusText = statusTextOf({ labels: gridLabels, status, find, searchedText, resultScope, totalRowCount, hasMatches, cursor, matchCount: matches.length, capped });
+  return { hasMatches, canStep, noResults, statusText };
+}
+
+function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
+  const reads = usePanelReads(panelStore);
+  const { gridLabels, labels, readOnly, replaceRowId, resultScope, scopeText, showScope, scopeId } = reads;
+  const state = usePanelState(reads);
+  const { searchOptions, replacement, position } = state;
+  const session = usePanelSession(reads, state);
+  const steps = useHitSteps(reads, state, session.jumpOnCommitRef);
+  const handlers = usePanelHandlers(reads, state, session, steps);
+  const { hasMatches, canStep, noResults, statusText } = panelStatusOf(reads, state, handlers.find);
 
   // Not the Popover primitive: the panel docks to the grid corner without a trigger and keeps its own focus and Escape rules.
   return (
@@ -332,7 +379,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       role="dialog"
       aria-label={labels.dialogLabel}
       {...{ [GRID_ATTR.findReplacePanel]: "", [GRID_ATTR.keepFocus]: "" }}
-      onKeyDown={onKeyDown}
+      onKeyDown={handlers.onKeyDown}
       onCopy={(event) => event.stopPropagation()}
       onCut={(event) => event.stopPropagation()}
       onPaste={(event) => event.stopPropagation()}
@@ -347,16 +394,16 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
         showReplace={showReplace}
         replaceRowId={replaceRowId}
         panelStore={panelStore}
-        findRef={findRef}
-        inputProps={findInput.inputProps}
-        onFindChange={onFindChange}
-        onFindKeyDown={onFindKeyDown}
+        findRef={session.findRef}
+        inputProps={session.findInput.inputProps}
+        onFindChange={handlers.onFindChange}
+        onFindKeyDown={handlers.onFindKeyDown}
         describedBy={showScope ? scopeId : undefined}
         searchOptions={searchOptions}
-        toggle={toggle}
+        toggle={handlers.toggle}
         canStep={canStep}
-        stepBy={stepBy}
-        closePanel={closePanel}
+        stepBy={steps.stepBy}
+        closePanel={session.closePanel}
       />
       {showReplace && (
         <ReplaceRow
@@ -364,12 +411,12 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
           readOnly={readOnly}
           replaceRowId={replaceRowId}
           replacement={replacement}
-          onReplacementChange={onReplacementChange}
-          onReplaceKeyDown={onReplaceKeyDown}
-          disabled={!canReplace || !hasMatches}
+          onReplacementChange={handlers.onReplacementChange}
+          onReplaceKeyDown={handlers.onReplaceKeyDown}
+          disabled={!handlers.canReplace || !hasMatches}
           resultScope={resultScope}
-          replaceOne={replaceOne}
-          replaceAll={() => apply(undefined)}
+          replaceOne={handlers.replaceOne}
+          replaceAll={handlers.replaceAll}
         />
       )}
       {showScope && (
@@ -377,7 +424,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
           {scopeText}
         </p>
       )}
-      <div role="status" aria-live="polite" aria-busy={walk.busy} title={statusText} className={cn("h-5 truncate px-1 font-mono text-xs tabular-nums", noResults ? "text-destructive" : "text-muted-foreground")}>
+      <div role="status" aria-live="polite" aria-busy={steps.walk.busy} title={statusText} className={cn("h-5 truncate px-1 font-mono text-xs tabular-nums", noResults ? "text-destructive" : "text-muted-foreground")}>
         {statusText}
       </div>
     </div>
