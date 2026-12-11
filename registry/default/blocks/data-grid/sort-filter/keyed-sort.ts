@@ -11,6 +11,9 @@ const warnStaleOnce = createWarnOnce();
 /** Below this many rows the comparator-chain sort wins on setup cost, so the keyed sort stays out. */
 export const KEYED_SORT_MIN_ROWS = 256;
 
+/** Below this many distinct texts the plain collator sort costs less than building the presort's rank table on a first sort. */
+const PRESORT_MIN_TEXTS = 1024;
+
 /** What a {@link SortKeyReader} returns for an empty cell. */
 export const EMPTY_SORT_VALUE: unique symbol = Symbol("empty-sort-value");
 
@@ -143,7 +146,7 @@ function textKeys(
       rank = reversedRank;
     }
   }
-  const presorted = rank < 0 && typeof sortOrder !== "function" ? presortForCollator(distinct, sortOrder) : null;
+  const presorted = rank < 0 && typeof sortOrder !== "function" && distinct.length >= PRESORT_MIN_TEXTS ? presortForCollator(distinct, sortOrder) : null;
   if (presorted) {
     order = presorted;
     rank = assignRanks(order);
