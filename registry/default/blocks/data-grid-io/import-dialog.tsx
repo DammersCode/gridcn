@@ -16,13 +16,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { IMPORT_CANCELLED_MESSAGE, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
-import { importErrorKey, useDataGridImportPreview, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey, type ImportMappingMode } from "./use-data-grid-import";
+import { importErrorKey, useDataGridImportPreview, type UseDataGridImportPreviewResult, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey, type ImportMappingMode } from "./use-data-grid-import";
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
 import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
 import { acceptedTypeNames, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
-import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, NEW_COLUMN_VALUE, SKIP_VALUE } from "./import-dialog-steps";
+import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, NEW_COLUMN_VALUE, SKIP_VALUE, type ImportFooterProps } from "./import-dialog-steps";
 import { withNewColumnIds, type ImportNewColumn } from "./import-new-columns";
-import { reviewOf, translatesRejectedCells, useImportReview } from "./import-review";
+import { reviewOf, translatesRejectedCells, useImportReview, type ImportReviewOptions } from "./import-review";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -154,68 +154,36 @@ type CheckStep<TData> = {
   summary?: ImportCheckSummary | undefined;
 };
 
-/**
- * File-picker -> preview -> column-mapping -> confirm dialog. Parses via
- * {@link useDataGridImportPreview}, builds `TData` rows via {@link buildImportedRows} through each mapped
- * column's cell-type `fromText` + `validate`, then hands the rows to `onImport`. Without `onImport` it
- * appends them through `commitChange`; a replace or a server call passes `onImport`. A cell that
- * fails `validate` is cleared (via its cell type's `clearValue()`), not dropped as a row; the
- * rejected cells are listed in {@link buildImportedRows}'s `rejected` result.
- */
-export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TData>): ReactNode {
-  const { open, onOpenChange, createRow, onImport, onError, importDefaults, importLimits, parseFile, accept = IMPORT_ACCEPT, csvEncoding, processImportRows, processCellFromText, file, className, checkImport, onAddColumns, mappingMode, labels: localLabels } = props;
-  const onImportError = onError ? undefined : props.onImportError;
+/** The dialog labels over the grid's, with the development warnings of the deprecated label and callback. */
+function useImportLabels<TData>(props: DataGridImportDialogProps<TData>) {
   const hasLegacyOnImportError = props.onImportError !== undefined;
   useEffect(() => {
     if (hasLegacyOnImportError) warnDevOnce("`onImportError` is deprecated; pass `onError`, which receives an `import-failed` event", "[data-grid-io]");
   }, [hasLegacyOnImportError]);
-  const maxFileBytes = resolveImportLimits(importLimits).maxFileBytes;
   const gridLabels = useDataGridLabels();
+  const localLabels = props.labels;
   const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const translatedRejectedCells = translatesRejectedCells(labels.io.importRejectedCells);
   useEffect(() => {
     if (translatedRejectedCells) warnDevOnce("`labels.io.importRejectedCells` is deprecated and not shown; translate `importedRows` and `valuesLeftEmpty`", "[data-grid-io]");
   }, [translatedRejectedCells]);
-  const locale = useDataGridSelector((s) => s.locale);
-  const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
-  const commitWithFlags = useDataGridFlaggedCommit();
-  const allColumns = useDataGridAllColumns<TData>();
-  const [isValidating, setIsValidating] = useState(false);
-  /** Generation guard for a held async import: a newer confirm, or closing the dialog, drops the older batch. */
-  const confirmTokenRef = useRef(0);
-  /** Aborts the in-flight chunked build (large sync imports and async-schema imports alike) when Cancel is clicked or the dialog closes. */
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const headerRowId = useId();
-  const mappingId = useId();
-  const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
-  const returnFocusRef = useRef(false);
-  const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
-  const { preview, error, isParsing, loadFile, setHasHeaderRow, setDelimiter, setSheetName, setMapping, setNewColumn, newColumns, skipUndecided, reset, previewRows, importRows, build } =
-    useDataGridImportPreview({ labels: localLabels, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError, mappingMode });
-  useDataGridMarkGatePending("import", isParsing || isValidating);
-  // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
-  const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));
-  const mappingItems = [{ value: SKIP_VALUE, label: labels.io.skipColumn }, ...(onAddColumns ? [{ value: NEW_COLUMN_VALUE, label: labels.io.addAsNewColumn }] : []), ...allColumns.map((column) => ({ value: column.id, label: columnLabelText(column) }))];
-  const undecidedCount = preview?.mapping.filter((entry) => entry.undecided).length ?? 0;
-  /** The result once the rows are written with cleared cells; it keeps the dialog open with only Close. */
-  const [doneMessage, setDoneMessage] = useState<string | null>(null);
-  const imported = doneMessage !== null;
-  // a parent render with an inline parser or onImport keeps the running review
-  const processCellRef = useRef(processCellFromText);
-  useEffect(() => {
-    processCellRef.current = processCellFromText;
-  });
-  const hasCellParser = processCellFromText !== undefined;
-  const hasOnImport = onImport !== undefined;
-  const reviewOptions = useMemo(() => {
-    if (!open || !preview || checkStep || processImportRows || imported) return null;
-    const state = storeApi.getState();
-    const latestParser: ProcessCellFromText<TData> | undefined = hasCellParser ? (text, ctx) => (processCellRef.current ? processCellRef.current(text, ctx) : ctx.fromText(text)) : undefined;
-    // the same parse and checks as the import; existingRows feed unique() as the default append does
-    return { columns: allColumns, cellTypes: state.cellTypes, processCellFromText: cellParserOf<TData>(state, latestParser), existingRows: hasOnImport ? undefined : state.data };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- build changes with the preview and its mapping, which is when the review runs again
-  }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, hasCellParser, hasOnImport]);
+  return { gridLabels, labels };
+}
+
+type DialogLabels = ReturnType<typeof useImportLabels>["labels"];
+type DialogColumns<TData> = ReturnType<typeof useDataGridAllColumns<TData>>;
+
+type ReviewInput<TData> = {
+  preview: UseDataGridImportPreviewResult;
+  reviewOptions: ImportReviewOptions<TData>["options"];
+  isValidating: boolean;
+  allColumns: DialogColumns<TData>;
+  unreadableMessage: string;
+  labels: DialogLabels;
+};
+
+/** The review of the mapped values while the user maps, and the text of a finished import. */
+function useImportReviewState<TData>({ preview: { build, newColumns, importRows }, reviewOptions, isValidating, allColumns, unreadableMessage, labels }: ReviewInput<TData>) {
   const columnLabel = useCallback(
     (id: string) => {
       const column = allColumns.find((candidate) => candidate.id === id);
@@ -223,7 +191,6 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     },
     [allColumns, newColumns],
   );
-  const unreadableMessage = gridLabels.grid.editorTextRejected;
   const reasonOf = useCallback(
     (cell: ImportRejectedCell) => {
       const options = allColumns.find((candidate) => candidate.id === cell.gridColumnId)?.options;
@@ -241,36 +208,55 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       [labels.io.importedRows(rowCount), ...[...reviewOf(rejected).counts].map(([id, count]) => labels.io.valuesLeftEmpty(columnLabel(id), count))].join(" "),
     [labels, columnLabel],
   );
+  return { review, reviewPending, reviewLines, doneMessageOf };
+}
 
-  useEffect(() => {
-    if (open) return;
-    confirmTokenRef.current += 1;
-    abortControllerRef.current?.abort();
-    setIsValidating(false);
-    setUnsupportedDrop(false);
-    setDoneMessage(null);
-    setMergeFailed(false);
-    setMergeMessage(null);
-    setBuildError(null);
-    setCheckStep(null);
-    reset();
-  }, [open, reset]);
-
+/** The Back of the check step, which returns the focus to Import once the step closes. */
+function useCheckStepFocus(checkStep: unknown, setCheckStep: (value: null) => void) {
+  const confirmButtonRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef(false);
   useEffect(() => {
     if (checkStep || !returnFocusRef.current) return;
     returnFocusRef.current = false;
     confirmButtonRef.current?.focus();
   }, [checkStep]);
+  const backFromCheck = useCallback(() => {
+    returnFocusRef.current = true;
+    setCheckStep(null);
+  }, [setCheckStep]);
+  return { confirmButtonRef, backFromCheck };
+}
 
-  useEffect(
-    () => () => {
-      confirmTokenRef.current += 1;
-      abortControllerRef.current?.abort();
-    },
-    [],
-  );
-
+/** The dialog's alert state: a refused drop, a failed `onImport` with its message, and a failed build. */
+function useImportAlertState() {
   const [unsupportedDrop, setUnsupportedDrop] = useState(false);
+  /** True when `onImport` rejected; the dialog stays open and the import can be retried. */
+  const [mergeFailed, setMergeFailed] = useState(false);
+  /** Message of the last `onImport` rejection, when it had one. */
+  const [mergeMessage, setMergeMessage] = useState<string | null>(null);
+  /** Error key of a row hook or build that failed before `onImport`. */
+  const [buildError, setBuildError] = useState<ImportErrorKey | "importBuildFailed" | "checkFailed" | null>(null);
+  return { unsupportedDrop, setUnsupportedDrop, mergeFailed, setMergeFailed, mergeMessage, setMergeMessage, buildError, setBuildError };
+}
+
+type AlertState = ReturnType<typeof useImportAlertState>;
+
+type ConfirmRefs = { confirmTokenRef: { current: number }; abortControllerRef: { current: AbortController | null } };
+
+type FileInput<TData> = ConfirmRefs & {
+  open: boolean;
+  file: File | undefined;
+  allColumns: DialogColumns<TData>;
+  loadFile: UseDataGridImportPreviewResult["loadFile"];
+  alerts: AlertState;
+  setIsValidating: (value: boolean) => void;
+  setCheckStep: (value: null) => void;
+  setDoneMessage: (value: null) => void;
+};
+
+/** Loads a chosen, dropped, or `file` prop file, and drops whatever the previous file left. */
+function useImportFileInput<TData>({ open, file, allColumns, loadFile, alerts, setIsValidating, setCheckStep, setDoneMessage, confirmTokenRef, abortControllerRef }: FileInput<TData>) {
+  const { setUnsupportedDrop, setMergeFailed, setMergeMessage, setBuildError } = alerts;
   const onFile = useCallback(
     (file: File) => {
       confirmTokenRef.current += 1;
@@ -285,7 +271,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       setBuildError(null);
       void loadFile(file, targets);
     },
-    [allColumns, loadFile],
+    [allColumns, loadFile, confirmTokenRef, abortControllerRef, setIsValidating, setCheckStep, setUnsupportedDrop, setDoneMessage, setMergeFailed, setMergeMessage, setBuildError],
   );
 
   const loadedPropFileRef = useRef<File | null>(null);
@@ -313,17 +299,16 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       if (file) onFile(file);
       else if (rejections.some((r) => r.reasons.includes("accept"))) setUnsupportedDrop(true);
     },
-    [onFile],
+    [onFile, setUnsupportedDrop],
   );
+  return onDropFiles;
+}
 
-  /** True when `onImport` rejected; the dialog stays open and the import can be retried. */
-  const [mergeFailed, setMergeFailed] = useState(false);
-  /** Message of the last `onImport` rejection, when it had one. */
-  const [mergeMessage, setMergeMessage] = useState<string | null>(null);
-  /** Error key of a row hook or build that failed before `onImport`. */
-  const [buildError, setBuildError] = useState<ImportErrorKey | "importBuildFailed" | "checkFailed" | null>(null);
+/** The default append: one undoable `"import"` change, refused on a read-only grid or a grid that holds a window of its result. */
+function useAppendRows<TData>(storeApi: ReturnType<typeof useDataGridStoreApi>, labels: DialogLabels) {
+  const commitWithFlags = useDataGridFlaggedCommit();
   const warnedMissingOnImportRef = useRef(false);
-  const appendRows = useCallback(
+  return useCallback(
     (rows: TData[], flagged: readonly ImportRejectedCell[]) => {
       const state = storeApi.getState();
       const block = appendBlockOf(state) ?? (hasUnloadedRows(state.data) ? "importNeedsOnImport" : null);
@@ -349,6 +334,10 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     },
     [commitWithFlags, storeApi, labels],
   );
+}
+
+/** Asks the app for the columns the grid lacks, and throws, naming them, when one is still missing after the app's update renders. */
+function useAddNewColumns(storeApi: ReturnType<typeof useDataGridStoreApi>, onAddColumns: DataGridImportDialogProps<unknown>["onAddColumns"], labels: DialogLabels) {
   // the grid reads its columns prop in an effect, so a check waits for the commit after the app's update
   const [commitTick, setCommitTick] = useState(0);
   const commitWaitersRef = useRef<(() => void)[]>([]);
@@ -365,8 +354,7 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       }),
     [],
   );
-  /** Asks the app for the columns the grid lacks, and throws, naming them, when one is still missing after the app's update renders. */
-  const addNewColumns = useCallback(
+  return useCallback(
     async (columns: readonly ImportNewColumn[], signal: AbortSignal): Promise<void> => {
       const presentIds = () => new Set(storeApi.getState().columns.map((column) => column.id));
       const before = presentIds();
@@ -380,8 +368,28 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
     },
     [onAddColumns, storeApi, afterCommit, labels],
   );
+}
 
-  const finish = useCallback(
+type FinishInput<TData> = ConfirmRefs & {
+  props: DataGridImportDialogProps<TData>;
+  storeApi: ReturnType<typeof useDataGridStoreApi>;
+  labels: DialogLabels;
+  alerts: AlertState;
+  setIsValidating: (value: boolean) => void;
+  setCheckStep: (value: CheckStep<TData> | null) => void;
+  setDoneMessage: (value: string | null) => void;
+  doneMessageOf: (rowCount: number, rejected: readonly ImportRejectedCell[]) => string;
+};
+
+/** Lands built rows: adds the new columns, then hands the rows to `onImport` or the default append. */
+function useImportFinish<TData>({ props, storeApi, labels, alerts, setIsValidating, setCheckStep, setDoneMessage, doneMessageOf, confirmTokenRef, abortControllerRef }: FinishInput<TData>) {
+  const { onImport, onError, onOpenChange, onAddColumns } = props;
+  const onImportError = onError ? undefined : props.onImportError;
+  const { setMergeFailed, setMergeMessage } = alerts;
+  const actions = useDataGridActions();
+  const appendRows = useAppendRows<TData>(storeApi, labels);
+  const addNewColumns = useAddNewColumns(storeApi, onAddColumns, labels);
+  return useCallback(
     (built: Pick<CheckStep<TData>, "rows" | "rejected" | "flagged" | "source" | "newColumns">) => {
       setMergeFailed(false);
       setMergeMessage(null);
@@ -425,10 +433,49 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           },
         );
     },
-    [onImport, onImportError, onError, addNewColumns, appendRows, actions, onOpenChange, storeApi, labels, doneMessageOf],
+    [onImport, onImportError, onError, addNewColumns, appendRows, actions, onOpenChange, storeApi, labels, doneMessageOf, confirmTokenRef, abortControllerRef, setMergeFailed, setMergeMessage, setIsValidating, setCheckStep, setDoneMessage],
   );
+}
 
-  const onConfirm = useCallback(() => {
+type ConfirmInput<TData> = ConfirmRefs & {
+  props: DataGridImportDialogProps<TData>;
+  checkStep: CheckStep<TData> | null;
+  preview: UseDataGridImportPreviewResult;
+  storeApi: ReturnType<typeof useDataGridStoreApi>;
+  allColumns: DialogColumns<TData>;
+  finish: ReturnType<typeof useImportFinish<TData>>;
+  setBuildError: AlertState["setBuildError"];
+  setIsValidating: (value: boolean) => void;
+  setCheckStep: (value: CheckStep<TData> | null) => void;
+};
+
+/** Import, Import anyway, and Cancel: a build drops when the dialog cancels or unmounts. */
+function useImportConfirm<TData>(input: ConfirmInput<TData>) {
+  const { props, checkStep, finish, confirmTokenRef, abortControllerRef } = input;
+  const { onOpenChange } = props;
+  useEffect(
+    () => () => {
+      confirmTokenRef.current += 1;
+      abortControllerRef.current?.abort();
+    },
+    [confirmTokenRef, abortControllerRef],
+  );
+  const onConfirm = useBuildAndLand(input);
+  const onCancel = useCallback(() => {
+    abortControllerRef.current?.abort();
+    onOpenChange(false);
+  }, [onOpenChange, abortControllerRef]);
+  const importAnyway = () => {
+    if (checkStep) finish(checkStep);
+  };
+  return { onConfirm, onCancel, importAnyway };
+}
+
+/** Import: builds the rows, then lands them or opens the check step with the server's refusals. */
+function useBuildAndLand<TData>({ props, preview: previewResult, storeApi, allColumns, finish, setBuildError, setIsValidating, setCheckStep, confirmTokenRef, abortControllerRef }: ConfirmInput<TData>) {
+  const { createRow, processImportRows, processCellFromText, onImport, checkImport } = props;
+  const { preview, build, newColumns } = previewResult;
+  return useCallback(() => {
     if (!preview) return;
     const state = storeApi.getState();
     const abortController = new AbortController();
@@ -472,24 +519,132 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
       if (check && check.refusals.length > 0) return setCheckStep({ ...ready, refusals: check.refusals, more: check.more, summary: check.summary });
       finish(ready);
     }, fail);
-  }, [preview, build, allColumns, storeApi, createRow, finish, processImportRows, processCellFromText, onImport, checkImport, newColumns]);
+  }, [preview, build, allColumns, storeApi, createRow, finish, processImportRows, processCellFromText, onImport, checkImport, newColumns, confirmTokenRef, abortControllerRef, setBuildError, setIsValidating, setCheckStep]);
+}
 
-  const backFromCheck = useCallback(() => {
-    returnFocusRef.current = true;
-    setCheckStep(null);
-  }, []);
+type FooterInput = Pick<ImportFooterProps, "isValidating" | "labels"> & { preview: UseDataGridImportPreviewResult; importBlock: AppendBlock | null; isParsing: boolean; doneMessage: string | null };
 
-  const onCancel = useCallback(() => {
-    abortControllerRef.current?.abort();
-    onOpenChange(false);
-  }, [onOpenChange]);
-
-  const importBlock = useImportBlock(onImport, open);
-  const acceptedTypesLabel = labels.io.dropzoneDescription(acceptedTypeNames(accept), labels.io.maxFileSize(maxFileBytes));
-
-  const importAnyway = () => {
-    if (checkStep) finish(checkStep);
+/** The footer's state: Import disabled with its reason, and the done state. */
+function footerPropsOf({ preview: { preview, importRows }, importBlock, isParsing, isValidating, doneMessage, labels }: FooterInput): Pick<ImportFooterProps, "confirmDisabled" | "isValidating" | "done" | "confirmHint" | "labels"> {
+  const undecidedCount = preview?.mapping.filter((entry) => entry.undecided).length ?? 0;
+  return {
+    confirmDisabled: !preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || undecidedCount > 0,
+    isValidating,
+    done: doneMessage !== null,
+    confirmHint: undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null,
+    labels,
   };
+}
+
+type StepsProps<TData> = {
+  props: DataGridImportDialogProps<TData>;
+  preview: UseDataGridImportPreviewResult;
+  checkStep: CheckStep<TData> | null;
+  importBlock: AppendBlock | null;
+  alerts: AlertState;
+  doneMessage: string | null;
+  onDropFiles: (acceptedFiles: File[], rejections: DropzoneRejection[]) => void;
+  locale: string;
+  ids: { headerRowId: string; mappingId: string };
+  reviewState: Pick<ReturnType<typeof useImportReviewState>, "review" | "reviewPending" | "reviewLines">;
+  allColumns: DialogColumns<TData>;
+  labels: DialogLabels;
+};
+
+/** The dialog body: the file zone, the alerts, and the check step or the options and mapping of the preview. */
+function ImportSteps<TData>({ props, preview: previewResult, checkStep, importBlock, alerts, doneMessage, onDropFiles, locale, ids, reviewState, allColumns, labels }: StepsProps<TData>): ReactNode {
+  const { accept = IMPORT_ACCEPT, onAddColumns, mappingMode } = props;
+  const { preview, error, setHasHeaderRow, setDelimiter, setSheetName, setMapping, setNewColumn, skipUndecided, previewRows, importRows } = previewResult;
+  const { headerRowId, mappingId } = ids;
+  const maxFileBytes = resolveImportLimits(props.importLimits).maxFileBytes;
+  const acceptedTypesLabel = labels.io.dropzoneDescription(acceptedTypeNames(accept), labels.io.maxFileSize(maxFileBytes));
+  // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
+  const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));
+  const mappingItems = [{ value: SKIP_VALUE, label: labels.io.skipColumn }, ...(onAddColumns ? [{ value: NEW_COLUMN_VALUE, label: labels.io.addAsNewColumn }] : []), ...allColumns.map((column) => ({ value: column.id, label: columnLabelText(column) }))];
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} labels={labels} />
+      <ImportAlerts importBlock={importBlock} unsupportedDrop={alerts.unsupportedDrop} error={error} doneMessage={doneMessage} buildError={alerts.buildError} mergeFailed={alerts.mergeFailed} mergeMessage={alerts.mergeMessage} labels={labels} />
+      {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} labels={labels} />}
+      {preview && !checkStep && (
+        <>
+          <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} labels={labels} />
+          <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} setNewColumn={setNewColumn} review={reviewState.review} reviewLines={reviewState.reviewLines} reviewPending={reviewState.reviewPending} onSkipUndecided={mappingMode === "explicit" ? skipUndecided : undefined} labels={labels} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * File-picker -> preview -> column-mapping -> confirm dialog. Parses via
+ * {@link useDataGridImportPreview}, builds `TData` rows via {@link buildImportedRows} through each mapped
+ * column's cell-type `fromText` + `validate`, then hands the rows to `onImport`. Without `onImport` it
+ * appends them through `commitChange`; a replace or a server call passes `onImport`. A cell that
+ * fails `validate` is cleared (via its cell type's `clearValue()`), not dropped as a row; the
+ * rejected cells are listed in {@link buildImportedRows}'s `rejected` result.
+ */
+export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TData>): ReactNode {
+  const { open, onOpenChange, onImport, onError, importDefaults, importLimits, parseFile, csvEncoding, file, className, mappingMode, processImportRows, processCellFromText, labels: localLabels } = props;
+  const { gridLabels, labels } = useImportLabels(props);
+  const locale = useDataGridSelector((s) => s.locale);
+  const storeApi = useDataGridStoreApi();
+  const allColumns = useDataGridAllColumns<TData>();
+  const [isValidating, setIsValidating] = useState(false);
+  /** Generation guard for a held async import: a newer confirm, or closing the dialog, drops the older batch. */
+  const confirmTokenRef = useRef(0);
+  /** Aborts the in-flight chunked build (large sync imports and async-schema imports alike) when Cancel is clicked or the dialog closes. */
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const headerRowId = useId();
+  const mappingId = useId();
+  const [checkStep, setCheckStep] = useState<CheckStep<TData> | null>(null);
+  const previewResult = useDataGridImportPreview({ labels: localLabels, defaults: importDefaults, limits: importLimits, parseFile, csvEncoding, onError, mappingMode });
+  const { preview, build, isParsing, loadFile, reset } = previewResult;
+  useDataGridMarkGatePending("import", isParsing || isValidating);
+  /** The result once the rows are written with cleared cells; it keeps the dialog open with only Close. */
+  const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const imported = doneMessage !== null;
+  // a parent render with an inline parser or onImport keeps the running review
+  const processCellRef = useRef(processCellFromText);
+  useEffect(() => {
+    processCellRef.current = processCellFromText;
+  });
+  const hasCellParser = processCellFromText !== undefined;
+  const hasOnImport = onImport !== undefined;
+  const reviewOptions = useMemo(() => {
+    if (!open || !preview || checkStep || processImportRows || imported) return null;
+    const state = storeApi.getState();
+    const latestParser: ProcessCellFromText<TData> | undefined = hasCellParser ? (text, ctx) => (processCellRef.current ? processCellRef.current(text, ctx) : ctx.fromText(text)) : undefined;
+    // the same parse and checks as the import; existingRows feed unique() as the default append does
+    return { columns: allColumns, cellTypes: state.cellTypes, processCellFromText: cellParserOf<TData>(state, latestParser), existingRows: hasOnImport ? undefined : state.data };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- build changes with the preview and its mapping, which is when the review runs again
+  }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, hasCellParser, hasOnImport]);
+  const reviewState = useImportReviewState({ preview: previewResult, reviewOptions, isValidating, allColumns, unreadableMessage: gridLabels.grid.editorTextRejected, labels });
+
+  useEffect(() => {
+    if (open) return;
+    confirmTokenRef.current += 1;
+    abortControllerRef.current?.abort();
+    setIsValidating(false);
+    setUnsupportedDrop(false);
+    setDoneMessage(null);
+    setMergeFailed(false);
+    setMergeMessage(null);
+    setBuildError(null);
+    setCheckStep(null);
+    reset();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the alert setters are state setters, declared below
+  }, [open, reset]);
+
+  const { confirmButtonRef, backFromCheck } = useCheckStepFocus(checkStep, setCheckStep);
+  const alerts = useImportAlertState();
+  const { setUnsupportedDrop, setMergeFailed, setMergeMessage, setBuildError } = alerts;
+  const confirmRefs = { confirmTokenRef, abortControllerRef };
+  const onDropFiles = useImportFileInput({ open, file, allColumns, loadFile, alerts, setIsValidating, setCheckStep, setDoneMessage, ...confirmRefs });
+  const finish = useImportFinish({ props, storeApi, labels, alerts, setIsValidating, setCheckStep, setDoneMessage, doneMessageOf: reviewState.doneMessageOf, ...confirmRefs });
+  const { onConfirm, onCancel, importAnyway } = useImportConfirm({ props, checkStep, preview: previewResult, storeApi, allColumns, finish, setBuildError, setIsValidating, setCheckStep, ...confirmRefs });
+  const importBlock = useImportBlock(onImport, open);
+  const footer = footerPropsOf({ preview: previewResult, importBlock, isParsing, isValidating, doneMessage, labels });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -499,31 +654,9 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
           <DialogDescription>{labels.io.importDialogDescription}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <ImportFileZone hidden={checkStep !== null} preview={preview} accept={accept} acceptedTypesLabel={acceptedTypesLabel} maxFileBytes={maxFileBytes} onDrop={onDropFiles} labels={labels} />
-          <ImportAlerts importBlock={importBlock} unsupportedDrop={unsupportedDrop} error={error} doneMessage={doneMessage} buildError={buildError} mergeFailed={mergeFailed} mergeMessage={mergeMessage} labels={labels} />
-          {checkStep && <CheckStepTable refusals={checkStep.refusals} more={checkStep.more} summary={checkStep.summary} columns={allColumns} locale={locale} labels={labels} />}
-          {preview && !checkStep && (
-            <>
-              <ImportOptionsRow preview={preview} headerRowId={headerRowId} delimiterItems={delimiterItems} setHasHeaderRow={setHasHeaderRow} setDelimiter={setDelimiter} setSheetName={setSheetName} labels={labels} />
-              <ImportMappingPreview preview={preview} previewRows={previewRows} importRowCount={importRows.length} mappingId={mappingId} mappingItems={mappingItems} setMapping={setMapping} setNewColumn={setNewColumn} review={review} reviewLines={reviewLines} reviewPending={reviewPending} onSkipUndecided={mappingMode === "explicit" ? skipUndecided : undefined} labels={labels} />
-            </>
-          )}
-        </div>
+        <ImportSteps props={props} preview={previewResult} checkStep={checkStep} importBlock={importBlock} alerts={alerts} doneMessage={doneMessage} onDropFiles={onDropFiles} locale={locale} ids={{ headerRowId, mappingId }} reviewState={reviewState} allColumns={allColumns} labels={labels} />
 
-        <ImportFooter
-          checking={checkStep !== null}
-          onBack={backFromCheck}
-          onImportAnyway={importAnyway}
-          onCancel={onCancel}
-          onConfirm={onConfirm}
-          confirmButtonRef={confirmButtonRef}
-          confirmDisabled={!preview || importBlock !== null || importRows.length === 0 || isParsing || isValidating || undecidedCount > 0}
-          isValidating={isValidating}
-          done={doneMessage !== null}
-          confirmHint={undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null}
-          labels={labels}
-        />
+        <ImportFooter checking={checkStep !== null} onBack={backFromCheck} onImportAnyway={importAnyway} onCancel={onCancel} onConfirm={onConfirm} confirmButtonRef={confirmButtonRef} {...footer} />
         <DialogClose render={<Button variant="ghost" size="icon-sm" className="absolute top-2 end-2" aria-label={labels.io.close} />}>
           <X />
         </DialogClose>
