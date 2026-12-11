@@ -99,11 +99,14 @@ const unitTest = {
   include: ["registry/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
   exclude: ["**/node_modules/**", "**/*.browser.test.{ts,tsx}", "tests/server-query/**", "tests/server-query-postgrest/**"],
   setupFiles: ["./tests/setup.ts"],
+  // a cold import of the XLSX or CSV parser under the compiler and a loaded machine passes the default 5 s; the timing assertions have their own bounds
+  testTimeout: 20_000,
 };
 
 // Timing tests run one file at a time, after the other projects of the run, so no parallel file skews a measurement.
 const perfTest = {
   ...unitTest,
+  testTimeout: 5_000,
   include: unitTest.include.map((glob) => glob.replace("*.test.", "*perf.test.")),
   fileParallelism: false,
   sequence: { groupOrder: 1 },
