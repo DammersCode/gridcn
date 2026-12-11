@@ -87,7 +87,7 @@ export type DataGridActions<TData = unknown> = {
   setAllRowsChecked(checked: boolean): void;
   /**
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.
-   * Returns `{ ok: false, reason }` and changes nothing when row selection is off (`"disabled"`), when the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"` (`"needs-across-filters"`),
+   * Returns `{ ok: false, reason }` and changes nothing when row selection is off, one row holds the check, the grid pivots, or `isRowSelectable` meets rows the grid has not loaded (`"disabled"`), when the check rule of a tree outgrows its cap (`"too-many-checks"`), when the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"` (`"needs-across-filters"`),
    * or when a server-sorted or server-filtered grid lacks `totalRowCount` (`"needs-total-row-count"`), or while the server hook holds the rows of the previous spec (`"server-held"`). A client grid without paging checks its rows. Read the outcome with `useDataGridSelectedRows`.
    */
   selectAllMatching(): SelectAllMatchingResult;
