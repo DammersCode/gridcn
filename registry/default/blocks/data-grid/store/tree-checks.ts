@@ -247,7 +247,7 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
 
 type Gesture = (m: Model, own: Int8Array, desired: Int8Array, touched: Uint8Array, forced: Uint8Array) => boolean | void;
 
-/** A gesture of the user: a row that may not be checked keeps the state it had, so only a host can check it. */
+/** A gesture of the user: an unselectable row keeps the state it had, so only a host can check it. */
 const byUser = (s: CheckSource, gesture: Gesture): Gesture => (m, own, desired, touched, forced) => {
   const all = gesture(m, own, desired, touched, forced);
   if (s.isRowSelectable) for (let i = 0; i < m.n; i++) if (desired[i] === 1 && own[i] !== 1 && m.id(i) !== undefined && !isDataRowSelectable(s, i)) desired[i] = own[i] ?? 0;

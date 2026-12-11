@@ -87,7 +87,8 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. |
 | `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
 | `ApplyChangeOptions` | The options of `applyChangeWith`. |
-| `buildRollback` | Builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
+| `buildRollback` | `(change, source, orphans?)` builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
+| `OrphanReverts` | The reverts that found no row, by row id. `buildRollback` keeps them in its third argument, and a later rollback that puts the row back applies them. |
 | `RollbackSource` | What `buildRollback` reads from the store: `data`, `getRowId`, `columns`, and an optional `indexById`. |
 | `rebaseOntoCurrent` | Aims an undo or redo change at the rows as they are. An update with cells writes only those cells. |
 | `takenRowIdsOf` | Takes `api.store` and a change, and returns the ids that its updates give rows while other rows hold them. `commitChange` skips those updates. |

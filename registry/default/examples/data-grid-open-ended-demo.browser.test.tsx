@@ -33,9 +33,12 @@ describe("data-grid-open-ended-demo", () => {
 
   it("Infinite scroll: the grid is busy while the first request runs", async () => {
     const busy = watchDom(gridBusy);
-    await render(<DataGridOpenEndedDemo />);
-    await expect.poll(busy.seen).toBe(true);
-    busy.stop();
+    try {
+      await render(<DataGridOpenEndedDemo />);
+      await expect.poll(busy.seen).toBe(true);
+    } finally {
+      busy.stop();
+    }
   });
 
   it("Pages without a total: the grid is busy while the first request runs", async () => {
@@ -43,9 +46,12 @@ describe("data-grid-open-ended-demo", () => {
     await expect.element(page.getByText(/50 rows so far/)).toBeInTheDocument();
     await expect.poll(gridBusy).toBe(false);
     const busy = watchDom(gridBusy);
-    await page.getByRole("button", { name: "Pages without a total" }).click();
-    await expect.poll(busy.seen).toBe(true);
-    busy.stop();
+    try {
+      await page.getByRole("button", { name: "Pages without a total" }).click();
+      await expect.poll(busy.seen).toBe(true);
+    } finally {
+      busy.stop();
+    }
   });
 
   it("the pages tab keeps Next enabled while the server has more and shows no total", async () => {

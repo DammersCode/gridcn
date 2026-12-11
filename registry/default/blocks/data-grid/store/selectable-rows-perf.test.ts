@@ -3,7 +3,7 @@ import type { ColumnDef } from "../types";
 import { createDataGridStore } from "./create-store";
 import { allRowsSelectedState } from "./hooks";
 import type { InternalSyncProps } from "./types";
-import { bestMs, ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Item = { id: string; locked: boolean };
 
@@ -27,6 +27,6 @@ describe("isRowSelectable at scale", () => {
     run(large)();
     expect(allRowsSelectedState(large.getState())).toBe("checked");
     // a quadratic scan would cost 10,000 times the small grid; linear costs 100 times
-    expect(bestMs(run(large), 3)).toBeLessThan(bestMs(run(small), 3) * 100 * 8 * ciFactor(2));
+    expect(bestMs(run(large), 3)).toBeLessThan(bestMs(run(small), 3) * 100 * 8);
   });
 });

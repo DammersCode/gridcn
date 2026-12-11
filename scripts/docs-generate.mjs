@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { frontField, pageIndex, readLf, rowIdOf, splitFrontmatter, urlOfPage } from "./docs-verify-lib.mjs";
 import { parseTypes } from "./verify-docs-props.mjs";
 import { MESSAGES, OMITTED } from "./docs-generate-messages.mjs";
-import { FINDER, FEATURES, FEATURE_SINCE, ADDONS, TERM_PAGES, ACTION_PAGES, PROP_PAGES, HOOK_GROUPS, OPTION_GROUPS, OPTION_PURPOSE } from "./docs-generate-data.mjs";
+import { FINDER, FEATURES, FEATURE_SINCE, SINCE_BEFORE_OPTIONS, ADDONS, TERM_PAGES, ACTION_PAGES, PROP_PAGES, HOOK_GROUPS, OPTION_GROUPS, OPTION_PURPOSE } from "./docs-generate-data.mjs";
 
 const root = process.cwd();
 const BLOCKS = "registry/default/blocks";
@@ -227,8 +227,13 @@ ${read("CHANGELOG-2.0.md")}`.split(/^## (\S+).*$/m);
   return { order: releases.map((r) => r.name), firstNamed };
 }
 
-/** Fails a row whose title names a symbol that CHANGELOG.md first names in a release after the row's Since. */
+/** Fails a row whose title names a symbol, or whose options all are names, that CHANGELOG.md first names in a release after the row's Since. */
 function checkSinceAgainstChangelog(row, release, { order, firstNamed }) {
+  const optionReleases = (row.options ?? []).map((o) => firstNamed.get(o)).filter((i) => i !== undefined);
+  const oldestOption = optionReleases.length > 0 ? Math.max(...optionReleases) : undefined;
+  if (oldestOption !== undefined && oldestOption < order.indexOf(release) && !SINCE_BEFORE_OPTIONS.has(row.id)) {
+    problems.push(`feature matrix: ${row.id} says Since ${release}, but CHANGELOG.md first names its options under ${order[oldestOption]}; list it in FEATURE_SINCE under that release`);
+  }
   const symbols = new Set([...row.feature.matchAll(/`([A-Za-z_$][\w$]*)`|\b(use[A-Z]\w*|DataGrid[A-Z]\w*)\b/g)].map((m) => m[1] ?? m[2]));
   const sinceIndex = order.indexOf(release);
   for (const symbol of symbols) {
@@ -267,7 +272,11 @@ function featureMatrix() {
     const notBuilt = !f.item && statuses.length > 0 && statuses.every((s) => s === "gap");
     const kind = f.item ? "Add-on" : notBuilt ? "Not built" : "Core";
     const item = f.item ? code(f.item) : notBuilt ? "none" : code("data-grid");
-    const release = notBuilt ? "none" : (since.get(row.id) ?? FIRST_TAGGED_RELEASE);
+    const release = notBuilt ? "none" : since.get(row.id);
+    if (release === undefined) {
+      problems.push(`feature matrix: ${row.id} is in no FEATURE_SINCE list; add it under the release that first ships it (Unreleased for a new feature)`);
+      continue;
+    }
     if (!notBuilt) checkSinceAgainstChangelog(row, release, changelog);
     rows.push([cell(row.feature), kind, item, modeText(row, CLIENT), modeText(row, SERVER), release, link(f.guide[0], f.guide[1]), link(f.reference[0], f.reference[1])]);
   }
@@ -945,7 +954,7 @@ function scanMessageSites(rows) {
   }
 }
 
-const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy)\w*): *["'`(]/i;
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy|readonly|rowaction)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
 /** The key of the failure label on `lines[i]` and the text its row must hold; the next line joins only when it continues this label. */

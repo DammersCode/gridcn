@@ -127,9 +127,12 @@ describe("build docs demos", () => {
   it("gate-timeout: the pending line shows while the fast server answers, then the editor opens", async () => {
     await render(<GateTimeoutDemo />);
     const pending = watchDom(pendingShows);
-    await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.poll(pending.seen).toBe(true);
-    pending.stop();
+    try {
+      await userEvent.dblClick(await firstCell("title", "first-title"));
+      await expect.poll(pending.seen).toBe(true);
+    } finally {
+      pending.stop();
+    }
     await expect.poll(() => document.querySelector('[role="grid"] input')).not.toBeNull();
   });
 
@@ -137,9 +140,12 @@ describe("build docs demos", () => {
     await render(<GateTimeoutDemo />);
     await userEvent.click(page.getByRole("button", { name: "Server 4000 ms" }));
     const pending = watchDom(pendingShows);
-    await userEvent.dblClick(await firstCell("title", "first-title"));
-    await expect.poll(pending.seen).toBe(true);
-    pending.stop();
+    try {
+      await userEvent.dblClick(await firstCell("title", "first-title"));
+      await expect.poll(pending.seen).toBe(true);
+    } finally {
+      pending.stop();
+    }
     await expect.element(page.getByText('onGateAborted: onBeforeEditStart, "timeout"'), { timeout: 4_000 }).toBeVisible();
     expect(page.getByText("Asking the server for the lock...").query()).toBeNull();
     expect(document.querySelector('[role="grid"] input')).toBeNull();

@@ -10,9 +10,12 @@ describe("data-grid-write-ack-demo", () => {
     await render(<DataGridWriteAckDemo />);
     await page.getByText("Person 0", { exact: true }).dblClick();
     const saving = watchDom(() => document.querySelector('[data-save-status="saving"]') !== null);
-    await userEvent.keyboard("{Control>}a{/Control}Al{Enter}");
-    await expect.poll(saving.seen).toBe(true);
-    saving.stop();
+    try {
+      await userEvent.keyboard("{Control>}a{/Control}Al{Enter}");
+      await expect.poll(saving.seen).toBe(true);
+    } finally {
+      saving.stop();
+    }
     await expect.element(page.getByText('"Al" is too short'), { timeout: 4000 }).toBeInTheDocument();
     await expect.element(page.getByText("Person 0", { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText("All changes saved")).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridActions, type DataGridActions, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolbar } from "./data-grid-toolbar";
 import { DataGridImportButton, DataGridImportDialog, DataGridExportButton } from "../data-grid-io/data-grid-io";
@@ -205,17 +205,28 @@ describe("150 percent text (guard)", () => {
     });
   }
 
-  it("the views popover does not clip a label or scroll sideways", async () => {
+  it("the views popover does not clip a label or scroll sideways, also with the Update button of a long view name", async () => {
     await page.viewport(1024, 800);
-    const storage = createMemoryViewsStorage({ version: 1, defaultViewId: "a", views: [{ id: "a", name: "Alpha", state: emptyViewState() }] });
+    const name = "Quarterly revenue by region 2024";
+    const storage = createMemoryViewsStorage({ version: 1, defaultViewId: "a", views: [{ id: "a", name, state: emptyViewState() }] });
+    let actions: DataGridActions | undefined;
+    function GrabActions() {
+      actions = useDataGridActions();
+      return null;
+    }
     await render(
       <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels}>
+        <GrabActions />
         <DataGridViews storage={storage} />
       </DataGridProvider>,
     );
-    await userEvent.click(page.getByRole("button", { name: "Alpha" }));
+    await userEvent.click(page.getByRole("button", { name }));
     await expect.poll(() => document.querySelector("[data-grid-views]")).not.toBeNull();
+    actions?.setSearchText("modified");
     const views = document.querySelector("[data-grid-views]")!;
+    await expect.poll(() => [...views.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Update"))).toBeDefined();
+    const update = [...views.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Update"));
+    expect(update && update.scrollWidth - update.clientWidth).toBeLessThanOrEqual(1);
     expect(views.scrollWidth).toBeLessThanOrEqual(views.clientWidth);
     expect(clipped(views)).toEqual([]);
     expect(cutPlaceholders(views)).toEqual([]);

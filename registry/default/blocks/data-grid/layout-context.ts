@@ -200,7 +200,7 @@ export type MarkerHeaderRenderCtx = {
  */
 export type MarkerCellRenderer = (ctx: MarkerCellRenderCtx) => ReactNode;
 
-/** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. */
+/** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. Not called when `enableMultiRowSelection` is false. */
 export type MarkerHeaderRenderer = (ctx: MarkerHeaderRenderCtx) => ReactNode;
 
 /** Renders the content of a group row label. The default is "column: key (count)". */
@@ -243,7 +243,7 @@ export type DataGridRootContextValue = {
   renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Optional custom row-marker cell renderer; undefined renders the built-in number/checkbox. */
   renderMarker?: MarkerCellRenderer | undefined;
-  /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. */
+  /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. Not called when `enableMultiRowSelection` is false. */
   renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Optional group row label renderer; undefined renders the default label. */
   renderGroupLabel?: GroupLabelRenderer | undefined;

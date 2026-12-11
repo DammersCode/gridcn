@@ -140,9 +140,9 @@ export type DataGridSyncProps<TData = unknown> = {
   rowMarkers?: RowMarkersMode | undefined;
   /** Whole-row selection channel gestures (marker click, Shift+Space); default true. */
   enableRowSelection?: boolean | undefined;
-  /** Whether a row may be checked; default every row. An unselectable row stays visible with a disabled check box, and no click, key, range, select all, or tree check adds it. A check the host sets through `checkedRowIds` or `selection` stays as given. */
+  /** Whether a row accepts a check; default every row. An unselectable row stays visible with a disabled check box, and no click, key, range, select all, or tree check adds it. An unloaded row and a row whose predicate throws are unselectable. A check the host sets through `checkedRowIds` or `selection` stays as given. */
   isRowSelectable?: ((row: ReadonlyRow<TData>, rowId: string) => boolean) | undefined;
-  /** Whether a check may hold more than one row; default true. `false` makes a check replace the checked row and hides the select-all box. */
+  /** Whether a check holds more than one row; default true. `false` makes a check replace the checked row and hides the select-all box. */
   enableMultiRowSelection?: boolean | undefined;
   /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default true. `false` skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
@@ -291,7 +291,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * To follow the browser, read `navigator.language` after mount. Under `sortMode="server"` the grid does not sort rows; the server owns their order. A malformed or unsupported tag falls back to `"en-US"` with one development warning.
    */
   sortLocale?: string | undefined;
-  /** Ignores the accents of Latin letters in the text operators of the client column filters and in the quick search, so `"jose"` finds `"José"`. Default `false`. A server filter or search compares as your server does. */
+  /** Ignores the accents of Latin letters, so `"jose"` finds `"José"`. It covers the text operators of the client column filters, the quick search, and find and replace. Default `false`. A server filter or search compares as your server does. */
   ignoreDiacritics?: boolean | undefined;
   /** Seeds the sort ONCE at store creation (uncontrolled, like `defaultData`); later changes are ignored. `sortState` wins when both are given. A function runs once on the client after mount, never on the server, so it can read `localStorage` without a hydration mismatch. */
   defaultSortState?: readonly SortSpec[] | (() => readonly SortSpec[] | null | undefined) | undefined;
