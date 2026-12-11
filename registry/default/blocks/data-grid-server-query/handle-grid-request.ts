@@ -13,7 +13,7 @@ function warnRefusalOnce(code: string, body: unknown): void {
   const key = `${code} ${path}`;
   if (warnedRefusals.has(key) || warnedRefusals.size >= MAX_WARNED_REFUSALS) return;
   warnedRefusals.add(key);
-  console.warn(`gridcn query layer: handleGridRequest answered ${code}${path ? ` at ${path}` : ""}. The client sees the code only; set onRequestError to log the cause.`);
+  console.warn(`gridcn query layer: handleGridRequest answered ${code}${path ? ` at ${path}` : ""}. The client sees the code and path only; set onRequestError to log the cause.`);
 }
 
 /** What the `onRequestError` of {@link handleGridRequest} receives for an answer other than 200. */

@@ -42,11 +42,11 @@ const cellAt = (row: number, columnId: string) => document.querySelector<HTMLEle
 const markerAt = (row: number) => document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 3}"] ${gridAttrSelector("markerCell")}`)!;
 const headerOf = (text: string) => [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')].find((h) => h.textContent?.trim() === text)!;
 
-async function renderTouchGrid() {
+async function renderTouchGrid(rowMarkers: "number" | "checkbox" = "number") {
   let api!: StoreApi<DataGridStoreState>;
   await render(
     <div style={{ height: 400, width: 700 }}>
-      <DataGridProvider data={rows} columns={columns} columnGroups={groups} getRowId={(r) => r.id} rowMarkers="number" headerClickBehavior="select">
+      <DataGridProvider data={rows} columns={columns} columnGroups={groups} getRowId={(r) => r.id} rowMarkers={rowMarkers} headerClickBehavior="select">
         <StoreProbe onReady={(a) => (api = a)} />
         <DataGridRoot className="h-[380px] w-[680px]">
           <DataGridHeader />
@@ -71,6 +71,24 @@ describe("touch on markers, headers, and checkbox cells", () => {
     tapAt(markerAt(4));
     await nextFrames();
     expect(state().selection.rows.toArray()).toEqual([4]);
+  });
+
+  it("a pan over the marker checkboxes selects nothing; a tap on one toggles its row", async () => {
+    const state = await renderTouchGrid("checkbox");
+    const checkboxAt = (row: number) => markerAt(row).querySelector<HTMLElement>(gridAttrSelector("markerCheckbox"))!;
+    const start = center(checkboxAt(6));
+    touch(checkboxAt(6), "pointerdown", start);
+    for (const dy of [-30, -60, -90]) {
+      touch(document, "pointermove", { x: start.x, y: start.y + dy });
+      await nextFrames();
+    }
+    expect(state().selection.rows.length).toBe(0);
+    touch(document, "pointercancel", { x: start.x, y: start.y - 90 });
+    await nextFrames();
+    expect(state().selection.rows.length).toBe(0);
+    tapAt(checkboxAt(2));
+    checkboxAt(2).click();
+    await vi.waitFor(() => expect(state().selection.rows.toArray()).toEqual([2]));
   });
 
   it("a header tap selects its column and a group header tap selects the group's columns", async () => {
@@ -136,9 +154,9 @@ describe("fill on touch", () => {
 });
 
 describe("right-to-left layout", () => {
-  function RtlGrid({ pinned = false, topRows }: { pinned?: boolean; topRows?: readonly Row[] }) {
+  function RtlGrid({ pin, topRows }: { pin?: "start" | "end"; topRows?: readonly Row[] }) {
     const { plugin } = useDataGridPinnedRows({ topRows });
-    const cols = pinned ? columns.map((c, i) => (i < 2 ? { ...c, pin: "start" as const } : c)).concat([{ id: "extra", header: "Extra", accessorKey: "email" as const, width: 600 }]) : columns.concat([{ id: "extra", header: "Extra", accessorKey: "email" as const, width: 900 }]);
+    const cols = pin ? columns.map((c, i) => (i < 2 ? { ...c, pin } : c)).concat([{ id: "extra", header: "Extra", accessorKey: "email" as const, width: 600 }]) : columns.concat([{ id: "extra", header: "Extra", accessorKey: "email" as const, width: 900 }]);
     return (
       <div style={{ height: 400, width: 600 }}>
         <DataGridProvider data={rows} columns={cols} getRowId={(r) => r.id} plugins={[plugin]} enableColumnReorder>
@@ -158,7 +176,7 @@ describe("right-to-left layout", () => {
   };
 
   it("anchors the start pin shadow on the pinned band's inner edge and fades it toward the left", async () => {
-    await render(<RtlGrid pinned />);
+    await render(<RtlGrid pin="start" />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await scrollInline(-200);
     const pinnedHeaders = [...document.querySelectorAll<HTMLElement>(`[role="columnheader"]${gridAttrSelector("pinned", "start")}`)];
@@ -166,6 +184,34 @@ describe("right-to-left layout", () => {
     const shadow = document.querySelector<HTMLElement>(gridAttrSelector("pinShadow", "start"))!;
     await vi.waitFor(() => expect(Math.abs(shadow.getBoundingClientRect().right - bandEdge)).toBeLessThanOrEqual(1));
     expect(getComputedStyle(shadow).backgroundImage).toContain("to left");
+  });
+
+  it("anchors the end pin shadow on the end band's inner edge and fades it toward the right", async () => {
+    await render(<RtlGrid pin="end" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await scrollInline(-100);
+    const pinnedHeaders = [...document.querySelectorAll<HTMLElement>(`[role="columnheader"]${gridAttrSelector("pinned", "end")}`)];
+    expect(pinnedHeaders).toHaveLength(2);
+    const bandEdge = Math.max(...pinnedHeaders.map((h) => h.getBoundingClientRect().right));
+    const shadow = document.querySelector<HTMLElement>(gridAttrSelector("pinShadow", "end"))!;
+    await vi.waitFor(() => expect(Math.abs(shadow.getBoundingClientRect().left - bandEdge)).toBeLessThanOrEqual(1));
+    expect(getComputedStyle(shadow).backgroundImage).toContain("to right");
+  });
+
+  it("puts the touch selection handles at the tapped cell's top-right and bottom-left corners", async () => {
+    await render(<RtlGrid />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const cell = document.querySelector<HTMLElement>('[role="row"][aria-rowindex="3"] [role="gridcell"][data-column-id="email"]')!;
+    tapAt(cell);
+    await nextFrames();
+    const rect = cell.getBoundingClientRect();
+    const handle = (corner: "start" | "end") => center(document.querySelector(`${gridAttrSelector("selectionHandle")}[data-grid-selection-handle="${corner}"]`)!);
+    await vi.waitFor(() => {
+      expect(Math.abs(handle("end").x - rect.left)).toBeLessThan(2);
+      expect(Math.abs(handle("end").y - rect.bottom)).toBeLessThan(2);
+    });
+    expect(Math.abs(handle("start").x - rect.right)).toBeLessThan(2);
+    expect(Math.abs(handle("start").y - rect.top)).toBeLessThan(2);
   });
 
   it("keeps a pinned top row in line with the body columns after a sideways scroll", async () => {
@@ -194,5 +240,33 @@ describe("right-to-left layout", () => {
     touch(document, "pointerup", drop);
     await nextFrames();
     expect(headerIds().slice(0, 3)).toEqual(["done", "name", "email"]);
+  });
+});
+
+describe("row reorder grip on touch", () => {
+  it("keeps the browser from panning on the grip and reorders the rows with a touch drag", async () => {
+    await render(
+      <div style={{ height: 400, width: 700 }}>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} rowMarkers="reorder">
+          <DataGridRoot className="h-[380px] w-[680px]">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const names = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((c) => c.textContent);
+    const grip = document.querySelector<HTMLElement>(`[aria-rowindex="2"] ${gridAttrSelector("reorderHandle")}`)!;
+    expect(getComputedStyle(grip).touchAction).toBe("none");
+    const target = document.querySelector<HTMLElement>('[role="row"][aria-rowindex="5"]')!.getBoundingClientRect();
+    const start = center(grip);
+    touch(grip, "pointerdown", start);
+    for (let i = 1; i <= 3; i++) {
+      touch(document, "pointermove", { x: start.x, y: start.y + ((target.bottom - 5 - start.y) * i) / 3 });
+      await nextFrames();
+    }
+    touch(document, "pointerup", { x: start.x, y: target.bottom - 5 });
+    await expect.poll(() => names().slice(0, 4)).toEqual(["Person 1", "Person 2", "Person 3", "Person 0"]);
   });
 });

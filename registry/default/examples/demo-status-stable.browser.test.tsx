@@ -17,14 +17,17 @@ const suffix = () => [...document.querySelectorAll("span")].find((el) => el.text
 describe("demo status line above the grid", () => {
   it.each(DEMOS)("%s demo keeps the fetching suffix in the layout", async (_name, demo) => {
     const fetch = watchDom(() => suffix()?.classList.contains("invisible") === false);
-    await render(demo);
-    // sample through the first fetch until it ends, then a few frames past it
-    for (let i = 0; !fetch.seen() || !suffix()?.classList.contains("invisible"); i++) {
-      expect(i, "the first fetch ends within 600 frames").toBeLessThan(600);
-      expect(suffix()).toBeDefined();
-      await frame();
+    try {
+      await render(demo);
+      // sample through the first fetch until it ends, then a few frames past it
+      for (let i = 0; !fetch.seen() || !suffix()?.classList.contains("invisible"); i++) {
+        expect(i, "the first fetch ends within 600 frames").toBeLessThan(600);
+        expect(suffix()).toBeDefined();
+        await frame();
+      }
+    } finally {
+      fetch.stop();
     }
-    fetch.stop();
     for (let i = 0; i < 6; i++) {
       expect(suffix()).toBeDefined();
       await frame();

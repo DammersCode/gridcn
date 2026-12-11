@@ -9,12 +9,12 @@ import type { PluginCellMenuItems } from "./plugin-menu-types";
 /**
  * The imperative handle of one grid: the stable actions object, the read-only store, non-reactive
  * state reads, and the two DOM gestures (scroll, focus). Obtain it from `<DataGrid ref>`, from
- * `<DataGridProvider ref>`, or from {@link useDataGridApi} anywhere under the provider.
+ * `<DataGridProvider ref>`, or from `useDataGridApi` anywhere under the provider.
  */
 export type DataGridApi<TData> = {
   /** The same stable object `useDataGridActions` returns (public actions only), with its row parameters typed as `TData`. */
   actions: DataGridActions<TData>;
-  /** The read-only store view {@link useDataGridStoreApi} returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` and `getRowAt` are the typed reads). */
+  /** The read-only store view `useDataGridStoreApi` returns: no `setState` — the consumer's writable store is `useDataGridStoreProps` (row-agnostic — `getRow` and `getRowAt` are the typed reads). */
   store: DataGridStoreWrapper;
   /** Scrolls the cell named by the ref into view; a ref that no longer resolves no-ops (dev-warned once per grid). */
   scrollTo(ref: CellRef): void;
@@ -100,7 +100,7 @@ export type DataGridPlugin<TData = unknown> = {
   commands?: Record<string, GridCommand<TData>> | undefined;
   /** Binds keys to this plugin's own commands. An entry for any other name is dropped, dev-warned; a key another action already holds is dropped, dev-warned. An entry is the action's full binding list: it replaces the action's default bindings, and an empty list or `undefined` unbinds the action. */
   keymap?: Keymap | undefined;
-  /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through {@link useDataGridApi}). */
+  /** A component rendered inside `DataGridRoot` after its children (no props — read the grid through `useDataGridApi`). */
   Mount?: ComponentType | undefined;
   /** Items this plugin adds to the cell menu, after the built-in items and in plugin order; the consumer's `getCellMenuItems` resolver then sees the set. A throwing function adds no items. */
   cellMenuItems?: PluginCellMenuItems | undefined;

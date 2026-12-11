@@ -12,14 +12,14 @@ A server grid holds one page, or the loaded part of a scroll-mode source. Declar
 
 ## Declare the result [#selection-over-a-server-result]
 
-Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click. An explicit value overrides the default. `totalRowCount` also makes `sortMode` and `filterMode` default to `"server"`. See [Sorting](/docs/sort-filter-search/sorting). `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
+Set `totalRowCount` to the size of the whole result, or `null` when the size is unknown. `totalRowCount` makes `checkedRowsLifetime` default to `'across-filters'`, which keeps the checks across page changes and on a cell click. `totalRowCount` also makes `sortMode` and `filterMode` default to `"server"`. See [Sorting](/docs/sort-filter-search/sorting). `useDataGridServerRows` sets `totalRowCount` and `checkedRowsLifetime="across-filters"` in `gridProps` and `providerProps`.
 
-A negative or non-finite `totalRowCount` counts as `null`. With `'across-filters'`, a cell selection keeps the checks, and row operations act on the checked rows only. Without `totalRowCount`, the default follows `rowMarkers`.
+A negative or non-finite `totalRowCount` counts as `null`. With `'across-filters'`, row operations act on the checked rows only. Without `totalRowCount`, the default follows `rowMarkers`.
 
 With `totalRowCount` and `checkedRowsLifetime="across-filters"` in effect:
 
 - A checked row that leaves `data` stays checked by row id, in every mode. A page change, an eviction in scroll mode, and a server sort or filter change keep it. When the row returns, it shows as checked.
-- `actions.selectAllMatching()` checks every row of the result. Rows that load later show as checked. Unchecking a row excludes it by id. It returns `{ ok: true }`, or `{ ok: false, reason }` without a change.
+- `actions.selectAllMatching()` checks every row of the result. Rows that load later show as checked. Unchecking a row excludes it by id. It returns `{ ok: true }`, or a [`reason`](/docs/selection-shortcuts/status-bar#select-all-reasons) without a change.
 
 ## Read the selection as a value [#read-the-selection-as-a-value]
 
@@ -102,10 +102,10 @@ export async function POST(request: Request) {
 
 ## Use the select-all banner [#the-select-all-banner]
 
-Without `isRowSelectable`, `totalRowCount` and `checkedRowsLifetime="across-filters"` make `DataGridStatusBar` show a banner:
+With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` shows a banner, unless the grid sets `isRowSelectable` or `enableMultiRowSelection={false}`:
 
 - When you check every row of a page of a larger result, it reads "All 10 on this page are selected." The button reads "Select all 237 matching" ("Select all matching" for `null`).
-- After the button, it reads "All 237 selected." ("All matching rows are selected." for `null`) with the button "Clear selection". Each unchecked row lowers the count by one.
+- After the button, it reads "All 237 selected." ("All matching rows are selected." for `null`) with the button "Clear selection". Each unchecked row lowers the count.
 - The live region announces the count after each select all matching, check, or uncheck. When the size is unknown, it announces that all matching rows are checked, and later changes announce nothing.
 
 ## What ends "all matching"
@@ -132,7 +132,7 @@ While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortc
 
 A scroll-mode grid holds unloaded rows as holes. No gesture fetches a row:
 
-- The header checkbox selects all matching when `checkedRowsLifetime="across-filters"` holds, the view has unloaded rows, and `isRowSelectable` is unset.
+- Without `isRowSelectable`, the header checkbox selects all matching when `totalRowCount` and `checkedRowsLifetime="across-filters"` hold and the view has unloaded rows.
 - Ctrl/Cmd+A twice selects the cells of the full view, holes included, and checks no rows. `getRowIds` skips unloaded rows.
 - Copy writes empty cells for unloaded rows.
 - Export covers the loaded rows only and skips holes in every scope. Pass a `source` to export the whole result. See [Export the whole result](/docs/import-export/export-whole-result).

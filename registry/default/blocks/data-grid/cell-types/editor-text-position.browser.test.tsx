@@ -185,3 +185,21 @@ describe.each([
     expect(Math.abs(popup.right - cell.getBoundingClientRect().right)).toBeLessThanOrEqual(0.5);
   });
 });
+
+describe("date popover on touch", () => {
+  it("a touch tap on a day commits that day", async () => {
+    const changes: (readonly Row[])[] = [];
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} onDataChange={(next) => changes.push(next)} className="h-[200px] w-[1100px]" />);
+    await userEvent.click(cellOf("date"));
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector('[data-grid-cell-editor] [data-day="2026-03-15"] button')).not.toBeNull();
+    const day = document.querySelector<HTMLElement>('[data-grid-cell-editor] [data-day="2026-03-15"] button')!;
+    const box = day.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    day.dispatchEvent(new PointerEvent("pointerdown", init));
+    day.dispatchEvent(new PointerEvent("pointerup", init));
+    day.click();
+    await expect.poll(() => changes.at(-1)?.[0]?.date).toBe("2026-03-15");
+    expect(changes).toHaveLength(1);
+  });
+});

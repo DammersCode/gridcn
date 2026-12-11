@@ -572,6 +572,7 @@ const TRUNCATED_TITLE = "data-grid-truncated-title";
 
 /** Titles the hovered cell or header text with its full text while it is cut off; each hover recomputes it, as rows reuse their elements. */
 function titleTruncatedText(event: ReactPointerEvent<HTMLDivElement>): void {
+  // shortcut: only `.truncate` text gets a title; add a data attribute when renderers clip text another way.
   const text = event.target instanceof Element ? event.target.closest<HTMLElement>(".truncate") : null;
   const owner = text?.closest('[role="gridcell"], [role="columnheader"]');
   if (!text || !owner || owner.getAttribute("aria-invalid") === "true" || (text.title !== "" && !text.hasAttribute(TRUNCATED_TITLE))) return;

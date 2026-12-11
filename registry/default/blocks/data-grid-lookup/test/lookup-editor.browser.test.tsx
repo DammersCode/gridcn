@@ -104,6 +104,22 @@ describe("lookup editor", () => {
     expect(firstCustomer(onDataChange)).toEqual(globex);
   });
 
+  it("picks with a touch tap and cancels the press that would take the focus from the input", async () => {
+    const { onDataChange } = await setup(makeOptions());
+    await openEditor();
+    await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === "Globex")!;
+    const box = option.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    const down = new PointerEvent("pointerdown", init);
+    option.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    option.dispatchEvent(new PointerEvent("pointerup", init));
+    option.click();
+    await vi.waitFor(() => expect(onDataChange).toHaveBeenCalled());
+    expect(firstCustomer(onDataChange)).toEqual(globex);
+  });
+
   it("picks with ArrowDown and Enter", async () => {
     const { onDataChange } = await setup(makeOptions());
     await openEditor();

@@ -6,7 +6,7 @@ type: task
 aliases: ["server side sorting", "server sort", "server filter", "server search", "searchtext", "sortmode"]
 ---
 
-When your server owns the result, it must also sort, filter, and search it. The grid tracks what the user chose, which is the spec: `sorts`, `filters`, and `searchText`. `useDataGridServerRows` sends the spec to your `fetchRows` function with every request. The rows you return are the rows the grid shows.
+When your server owns the result, it must also sort, filter, and search it. The grid tracks what the user chose, which is the spec: `sorts`, `filters`, `filterJoin` (only `"or"`), and `searchText`. `useDataGridServerRows` sends the spec to your `fetchRows` function with every request. The rows you return are the rows the grid shows.
 
 <ComponentPreview name="data-grid-server-filter-demo" />
 
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   try {
     const body = JSON.parse(text);
     const spec = parseServerSpec(body.spec, { columns: ["customer", "total"] });
-    // map spec.sorts, spec.filters, and spec.searchText to your query layer
+    // map the sorts, filters, filterJoin, and searchText of spec
     const start = toIndex(body.start);
     const end = Math.max(start, Math.min(toIndex(body.end), start + MAX_ROWS));
     return Response.json(await queryOrders(spec, start, end));

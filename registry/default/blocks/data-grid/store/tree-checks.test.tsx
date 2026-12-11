@@ -753,10 +753,12 @@ describe("checkSubtree second inspection", () => {
   it("an async duplicateRow that resolves undefined gives no parent warning", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const grid = make({ duplicateRow: async () => undefined });
+    // b1 resolves a copy in the same batch, so its row proves that the resolved answers were handled
+    const grid = make({ duplicateRow: async (row: unknown) => (typeof row === "object" && row !== null && "id" in row && row.id === "b1" ? { id: "b1-copy", parent: "b", name: "Banana copy" } : undefined) });
     grid.actions.setRowChecked("a1", true);
-    grid.actions.duplicateRows(grid.state().treeChecks!.checkedIds);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const before = grid.state().data.length;
+    grid.actions.duplicateRows([...grid.state().treeChecks!.checkedIds, "b1"]);
+    await vi.waitFor(() => expect(grid.state().data).toHaveLength(before + 1));
     const messages = [...warn.mock.calls, ...error.mock.calls].map(([message]) => String(message));
     expect(messages.filter((message) => message.includes("ctx.parentId") || message.includes("getParentId threw"))).toEqual([]);
   });

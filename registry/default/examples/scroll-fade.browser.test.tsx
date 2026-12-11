@@ -60,12 +60,11 @@ async function expectEdgeFade(scroller: HTMLElement, axis: "x" | "y") {
     .toEqual([true, true]);
 }
 
-async function expectAxeClean(skip: string[] = []) {
+async function expectAxeClean() {
   // region is a page rule; the test renders bare components outside any landmark.
   // A popup mid open animation fails color-contrast; scroll-driven animations never finish, so only time-based ones are awaited.
   await Promise.allSettled(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
-  const rules = Object.fromEntries(["region", ...skip].map((id) => [id, { enabled: false }]));
-  const { violations } = await axe.run(document.body, { rules });
+  const { violations } = await axe.run(document.body, { rules: { region: { enabled: false } } });
   expect(violations.map((v) => v.id)).toEqual([]);
 }
 
@@ -99,7 +98,7 @@ describe("scroll-fade on scroll areas", () => {
   });
 
   const longItems = Array.from({ length: 80 }, (_, i) => `Item ${i}`);
-  const longMenus: { name: string; ui: () => ReactNode; open: () => Promise<void>; role: "menu" | "listbox"; skip: string[] }[] = [
+  const longMenus: { name: string; ui: () => ReactNode; open: () => Promise<void>; role: "menu" | "listbox"; tabFromScroller?: "leaves" | "stays" }[] = [
     {
       name: "dropdown menu",
       ui: () => (
@@ -114,7 +113,7 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByRole("button", { name: "Open" })),
       role: "menu",
-      skip: ["scrollable-region-focusable"],
+      tabFromScroller: "leaves",
     },
     {
       name: "context menu",
@@ -130,7 +129,7 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByText("Area"), { button: "right" }),
       role: "menu",
-      skip: ["scrollable-region-focusable"],
+      tabFromScroller: "stays",
     },
     {
       name: "select",
@@ -150,17 +149,14 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByRole("combobox", { name: "Pick" })),
       role: "listbox",
-      // axe exempts a combobox popup from the rule, so the select runs it.
-      skip: [],
     },
   ];
-  it.each(longMenus)("a long $name opened with the mouse passes axe outside its skip list, and End, Home and ArrowDown reach the last, first and next item", async ({ ui, open, role, skip }) => {
+  it.each(longMenus)("a long $name opened with the mouse passes axe, and End, Home and ArrowDown reach the last, first and next item", async ({ ui, open, role }) => {
     await page.viewport(800, 400);
     await render(ui());
     await open();
     await expect.element(page.getByRole(role)).toBeVisible();
-    // Base UI focuses the menu popup on a mouse open and leaves every item out of the tab order, so axe flags the scroller; the keys below reach every item.
-    await expectAxeClean(skip);
+    await expectAxeClean();
     const scroller = scrollerIn(page.getByRole(role).element(), "y");
     await userEvent.keyboard("{End}");
     await expect.element(page.getByRole(role === "menu" ? "menuitem" : "option", { name: "Item 79" })).toHaveFocus();
@@ -174,6 +170,43 @@ describe("scroll-fade on scroll areas", () => {
       await userEvent.keyboard(key);
       expect([key, document.activeElement === scroller]).toEqual([key, false]);
     }
+  });
+
+  it.each(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened with the mouse passes axe after the pointer leaves its items, and Tab reaches its scroller with a ring on the popup", async ({ ui, open, tabFromScroller }) => {
+    await page.viewport(800, 400);
+    await render(ui());
+    await open();
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    const popup = page.getByRole("menu").element();
+    const scroller = scrollerIn(popup, "y");
+    await userEvent.hover(page.getByRole("menuitem", { name: "Item 2" }));
+    await expect.element(page.getByRole("menuitem", { name: "Item 2" })).toHaveFocus();
+    await userEvent.hover(page.getByRole("menu"), { position: { x: 2, y: 2 } });
+    await expect.poll(() => document.activeElement).toBe(popup);
+    await expectAxeClean();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(scroller);
+    expect(getComputedStyle(popup).outlineStyle).toBe("solid");
+    // The modal context menu traps Tab; the dropdown lets it leave.
+    await userEvent.keyboard("{Tab}");
+    expect(popup.contains(document.activeElement)).toBe(tabFromScroller === "stays");
+  });
+
+  it("a short dropdown opened with the mouse keeps its scroller out of the Tab order, so Tab leaves the menu", async () => {
+    await render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Only item</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Open" }));
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    const popup = page.getByRole("menu").element();
+    await expect.poll(() => document.activeElement).toBe(popup);
+    await userEvent.keyboard("{Tab}");
+    expect(popup.contains(document.activeElement)).toBe(false);
   });
 
   it("the keybindings dialog fades its list and keeps the dialog surface and title unmasked", async () => {

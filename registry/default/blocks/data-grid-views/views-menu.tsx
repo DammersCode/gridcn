@@ -228,6 +228,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               type="button"
               variant="outline"
               size="sm"
+              className="h-auto min-h-7 min-w-0 py-1 text-start whitespace-normal"
               disabled={views.overLimit !== false}
               onClick={() => {
                 if (views.updateView()) {

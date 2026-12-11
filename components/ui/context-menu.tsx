@@ -36,12 +36,15 @@ function ContextMenuContent({
   side = "right",
   sideOffset = 0,
   children,
+  onFocus,
+  onBlur,
   ...props
 }: ContextMenuPrimitive.Popup.Props &
   Pick<
     ContextMenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
+  const [scrollerTabStop, setScrollerTabStop] = React.useState(false)
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Positioner
@@ -53,11 +56,21 @@ function ContextMenuContent({
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
-          className={cn("z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) flex flex-col overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
+          className={cn("z-50 max-h-(--available-height) min-w-36 origin-(--transform-origin) flex flex-col overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none has-[>:focus-visible]:outline-solid has-[>:focus-visible]:outline-2 has-[>:focus-visible]:-outline-offset-2 has-[>:focus-visible]:outline-primary forced-colors:has-[>:focus-visible]:outline-[Highlight] data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
+          onFocus={(event) => {
+            const scroller = event.currentTarget.firstElementChild
+            setScrollerTabStop(scroller !== null && (event.target === event.currentTarget || event.target === scroller) && scroller.scrollHeight > scroller.clientHeight)
+            onFocus?.(event)
+          }}
+          onBlur={(event) => {
+            // The positioner also holds the focus guards, which the modal trap tabs through.
+            if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setScrollerTabStop(false)
+            onBlur?.(event)
+          }}
           {...props}
         >
-          {/* A masked popup would hide its ring and shadow; tabIndex -1 stops Chrome making the scroller a Tab stop, and a menu child needs a role. */}
-          <div role="group" tabIndex={-1} className="min-h-0 overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
+          {/* Masked here to keep the popup ring; a Tab stop only while it overflows and no item holds focus, so the keyboard can reach it. */}
+          <div role="group" tabIndex={scrollerTabStop ? 0 : -1} className="min-h-0 focus-visible:outline-none overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
         </ContextMenuPrimitive.Popup>
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPrimitive.Portal>
