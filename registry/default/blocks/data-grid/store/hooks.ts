@@ -25,6 +25,7 @@ import { apiHandleOf } from "./api";
 import { createWarnOnce } from "../is-dev";
 import { getInternalActions } from "./internal-actions";
 import { bindingCanMatch } from "../keyboard/key-syntax";
+import { DEFAULT_KEYMAP } from "../keyboard/default-keymap";
 import { useDataGridStore, useDataGridRawStore, useOptionalDataGridStore } from "./provider";
 import { savedColumnWidth } from "../columns/resolve-column-width";
 import type { GateName } from "./gate-signal";
@@ -114,7 +115,8 @@ export function useDataGridKeymap(): Keymap {
 function withoutDeadBindings(keymap: Keymap): Keymap {
   const live: Keymap = {};
   for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
-    if (bindings) live[action] = bindings.filter(bindingCanMatch);
+    // a default binding is valid by test, so a mount checks only the app and plugin bindings
+    if (bindings) live[action] = bindings === DEFAULT_KEYMAP[action] ? bindings : bindings.filter(bindingCanMatch);
   }
   return live;
 }
