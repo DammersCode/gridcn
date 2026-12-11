@@ -473,6 +473,8 @@
       "options": [
         "rowMarkers",
         "enableRowSelection",
+        "enableMultiRowSelection",
+        "isRowSelectable",
         "checkedRowsLifetime",
         "checkedRowIds",
         "defaultCheckedRowIds",
@@ -489,7 +491,8 @@
         "L": {
           "status": "supported",
           "evidence": [
-            "registry/default/blocks/data-grid/store/checked-rows-lifetime.test.tsx"
+            "registry/default/blocks/data-grid/store/checked-rows-lifetime.test.tsx",
+            "registry/default/blocks/data-grid/store/selectable-rows.test.ts"
           ]
         },
         "PC": {

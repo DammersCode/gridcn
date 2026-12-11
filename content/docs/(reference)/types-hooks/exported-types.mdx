@@ -86,7 +86,7 @@ The `data-grid` module exports these types next to the components and hooks. Imp
 | `FilterGroup` | `{ filterId?, join, filters, not? }` | Filters that match together. `join` is a `FilterJoinOperator`, `"and"` or `"or"`. |
 | `FilterOperatorInput` | `"none" \| "single" \| "range" \| "list"` | The value shape that a filter operator takes. |
 | `FilterValue` | `{ value, label?, count? }` | One value that `fetchFilterValues` offers to a set filter. |
-| `SearchOptions` | `{ matchCase?, wholeCell? }` | The options of the quick search. |
+| `SearchOptions` | `{ matchCase?, wholeCell?, byWord? }` | The options of the quick search. |
 | `SearchMatch` | `{ row, columnId, rowId? }` | One quick-search hit. `row` is the position in the whole sorted and filtered view, also on a paged grid. A hit on a data row has its `rowId`. A hit under a closed tree parent has `row: -1`. |
 | `CellTypeFilter<TOptions>` | `{ operators?, match?, compare?, valueInput?, matchCase?, setValues? }` | The filter capabilities of a cell type. `compare(text, bound)` orders cell text against a bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. `setValues(value, options)` lists the set values of one cell. `TOptions` types the `options` of `match` and `setValues`. |
 | `CellTypeValueInput` | `"text" \| "number" \| "date" \| "boolean" \| "choices"` | The built-in widget of a filter value. |

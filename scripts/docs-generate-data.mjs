@@ -669,6 +669,8 @@ export const PROP_PAGES = {
   copyHeaders: "/docs/clipboard-undo/clipboard",
   enableRowDelete: "/docs/rows-pages-menus/row-operations",
   enableRowSelection: "/docs/rows-pages-menus/row-markers",
+  enableMultiRowSelection: "/docs/rows-pages-menus/row-markers#single-row",
+  isRowSelectable: "/docs/rows-pages-menus/row-markers#unselectable-rows",
   fetchFilterValues: "/docs/sort-filter-search/header-filter",
   gateTimeoutMs: "/docs/editing-cells/cancel-async-gates#gate-timeout",
   getRowId: "/docs/components-props/data-grid-props#rows-and-ids",

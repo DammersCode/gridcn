@@ -50,6 +50,8 @@ function MyGrid() {
 | --- | --- | --- |
 | `rowMarkers` | `RowMarkersMode` | `"none"` |
 | `enableRowSelection` | `boolean` | `true` |
+| `enableMultiRowSelection` | `boolean` | `true` |
+| `isRowSelectable` | `(row, rowId) => boolean` | every row |
 
 ## Selecting rows
 
@@ -60,6 +62,27 @@ The checkboxes are not tab stops. Use <kbd>Shift</kbd>+<kbd>Space</kbd> to selec
 The `reorder` family adds a drag handle to the marker cell. Only the handle starts a reorder. The number and the checkbox keep selecting rows. See [Row order](/docs/rows-pages-menus/row-order).
 
 The built-in checkboxes take their aria-labels from `labels.markers.selectRow` and `labels.markers.selectAll`.
+
+## Limit which rows can be checked [#unselectable-rows]
+
+`isRowSelectable(row, rowId)` returns `false` for a row that the user may not check. The row stays visible, and its checkbox is disabled. No click, key, span, header checkbox, tree check, or select all matching checks it.
+
+```tsx
+<DataGrid
+  data={orders}
+  columns={columns}
+  rowMarkers="checkbox"
+  isRowSelectable={(row) => row.status !== "shipped"}
+/>
+```
+
+The header checkbox reads checked when every selectable row is checked. In a tree, a checked parent checks its selectable descendants and skips the others.
+
+The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actions.setCheckedRowIds` keep an unselectable row that they name, and a later user action never adds another one. On a grid with `totalRowCount`, select all checks only the loaded rows, and `selectAllMatching()` returns the reason `"disabled"`, because the grid cannot read the rows it has not loaded.
+
+## Check one row at a time [#single-row]
+
+`enableMultiRowSelection={false}` lets one row hold the check. Checking a row unchecks the previous one. The header checkbox is gone, and a span, a Ctrl or Cmd click, and select all do nothing. In a tree, a check covers the row alone and not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
 
 ## Custom markers
 
@@ -73,7 +96,7 @@ The built-in checkboxes take their aria-labels from `labels.markers.selectRow` a
 | `renderMarkerHeader` | `MarkerHeaderRenderer` | built-in select-all checkbox |
 | `markerWidth` | `number` | width of the mode |
 
-`renderMarker` receives `rowId`, the 0-based `viewRowIndex`, and three flags. If the row is checked, `isChecked` is true. Under `checkSubtree`, `isMixed` is true for a parent with checked and unchecked descendants. If the selection covers at least one cell of the row, `isCellSelected` is true. A cell click sets `isCellSelected` and never sets `isChecked` or `isMixed`. With `'until-click'` (the default for markers without a checkbox), a cell click also clears the checked rows.
+`renderMarker` receives `rowId`, the 0-based `viewRowIndex`, and four flags. If `isRowSelectable` allows the row to be checked, `isSelectable` is true. If the row is checked, `isChecked` is true. Under `checkSubtree`, `isMixed` is true for a parent with checked and unchecked descendants. If the selection covers at least one cell of the row, `isCellSelected` is true. A cell click sets `isCellSelected` and never sets `isChecked` or `isMixed`. With `'until-click'` (the default for markers without a checkbox), a cell click also clears the checked rows.
 
 In a mode of the `reorder` family, `renderMarker` also receives `reorderHandleProps`. Spread it onto an element of the marker to make that element the drag handle. If the renderer never reads `reorderHandleProps`, the grid adds its own drag handle next to the custom content. `renderMarkerHeader` receives `allSelected`, which is `"checked"`, `"indeterminate"`, or `"unchecked"`. It also receives `ariaLabel`, the name of the select-all control, and `toggleAll()`, which checks every row or clears the checked rows. In modes without a checkbox, the header is blank, so the renderer fills the blank cell.
 
