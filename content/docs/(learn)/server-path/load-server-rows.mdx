@@ -105,7 +105,7 @@ export function OrdersGrid() {
 
 ## What your API receives and returns [#api-contract]
 
-- `spec` holds the sort, the filters, and the search text. It is untrusted input. On the server, check it with `parseServerSpec` (or the [query layer](/docs/data-modes/query-layer) on an ORM): it returns a bounded `ServerSpec` or throws `ServerSpecError`. See [Query server rows](/docs/data-modes/query-server-rows) and the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example).
+- `spec` holds the sort, the filters, the join, and the search text. It is untrusted input. On the server, check it with `parseServerSpec` (or the [query layer](/docs/data-modes/query-layer) on an ORM): it returns a bounded `ServerSpec` or throws `ServerSpecError`. See [Query server rows](/docs/data-modes/query-server-rows) and the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example).
 - `start` and `end` give the same page as a row range. `end - start` is `pageSize`.
 - After a change of the page, the page size, or the spec, the hook aborts `signal`.
 - `rows` holds at most `pageSize` rows. The hook drops the extra rows and warns in development.

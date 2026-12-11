@@ -38,7 +38,7 @@ The grid brings its roles, focus, and live regions. Your page adds these parts:
 
 ## Place the grid in a landmark [#landmark]
 
-A registry component cannot own the page shell, so the page supplies the landmark. One axe-core fixture of the test suite wraps the grid in a `<main>` for this reason. The other turns the `region` rule off. The next sample names a region, names the grid, and puts the grid inside the region:
+A registry component cannot own the page shell, so the page supplies the landmark. The axe-core fixture of `a11y.browser.test` wraps the grid in a `<main>` for this reason. The demo smoke test turns the `region` rule off. The next sample names a region, names the grid, and puts the grid inside the region:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

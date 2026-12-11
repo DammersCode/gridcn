@@ -109,7 +109,7 @@ Add-ons bring their own live regions:
 
 `useDataGridLiveAnnouncement()` returns the current announcement as a `LiveAnnouncement`, `{ kind, count, seq, partial?, label? }`, or `null` before the first one. Use it to mirror the message in your own UI.
 
-`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, `"writeHeld"`, `"clipboardTruncated"`, `"checkedRowsUnloaded"`, `"columnMoved"`, or `"columnResized"`.
+`kind` is a `LiveAnnouncementKind`: `"rowMove"`, `"rowsChecked"`, `"results"`, `"viewStale"`, `"saveRejected"`, `"historyBlocked"`, `"historyIdTaken"`, `"groupExpanded"`, `"groupCollapsed"`, `"groupFailed"`, `"groupTooManyOpen"`, `"detailOpened"`, `"detailClosed"`, `"tooManyCells"`, `"writeHeld"`, `"clipboardTruncated"`, `"checkedRowsUnloaded"`, `"columnMoved"`, or `"columnResized"`.
 
 A plugin sets the announcement with `useDataGridAnnounce()` from `data-grid-sdk`. The hook returns `(kind, count, partial?) => void`. It takes every kind except `"detailOpened"`, `"detailClosed"`, `"columnMoved"`, and `"columnResized"`, because these need a row or column label that only the grid sends. `partial` marks a count over the loaded rows only.
 

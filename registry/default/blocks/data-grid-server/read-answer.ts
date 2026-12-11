@@ -13,7 +13,7 @@ export type FetchReason = "load" | "refresh" | "save" | "retry";
 
 /** What `fetchRows` receives in every mode. */
 export type ServerRowsRequest<TCursor = never> = {
-  /** The sort, filter, and search of this request. */
+  /** The sorts, filters, filter join, and search text of this request; while grouped also `groupBy`, `aggregates`, and `pivot`. */
   spec: ServerSpec;
   /** Index of the first requested row in the result. */
   start: number;

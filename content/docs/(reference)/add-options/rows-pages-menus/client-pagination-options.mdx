@@ -69,11 +69,11 @@ Without `children`, the bar renders the range, the page-size select, and the fir
 | --- | --- |
 | `DataGridPaginationRange` | The range label, the empty label, or "Page 3" when the count is `null` |
 | `DataGridPaginationPageSize` | The rows-per-page select |
-| `DataGridPaginationFirst` | A button to page 1, disabled on page 1 |
-| `DataGridPaginationPrev` | A button to the previous page, disabled on page 1 |
+| `DataGridPaginationFirst` | A button to page 1, with `aria-disabled` on page 1 |
+| `DataGridPaginationPrev` | A button to the previous page, with `aria-disabled` on page 1 |
 | `DataGridPaginationPages` | The numbered buttons, `windowSize` at a time (default 5). The props type is `DataGridPaginationPagesProps`. |
-| `DataGridPaginationNext` | A button to the next page, disabled without a next page |
-| `DataGridPaginationLast` | A button to the last page, disabled on the last page and while the count is unknown |
+| `DataGridPaginationNext` | A button to the next page, with `aria-disabled` without a next page |
+| `DataGridPaginationLast` | A button to the last page, with `aria-disabled` on the last page and while the count is unknown |
 
 This sample builds a compact footer for a list:
 

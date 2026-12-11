@@ -80,6 +80,8 @@ export function useReadSelectedIds() {
 
 A server tree that checks whole subtrees sends mode `tree`, which your handler answers. `parseTreeSelection(body, options)` reads it into a `ParsedTreeSelection` and throws `ServerSpecError` for a bad request. It bounds each id to 1,024 characters and the four lists to 100,000 ids together. It checks `spec` with `parseServerSpec` and `options`.
 
+Over 12,000 uuid ids exceed the default body cap of `handleGridRequest`: pass `maxBodyBytes`.
+
 - `checkedIds` lists rows checked with their subtree.
 - `uncheckedIds` lists rows unchecked with their subtree.
 - `exactIds` lists rows checked without their subtree.
@@ -130,17 +132,15 @@ import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";
 import { getSession } from "./session";
 
-async function deleteSelected(input: unknown) {
-  const plan = ordersQuery.selectionPlan(input);
-  await db.delete(orders).where(ordersQuery.where(plan));
-  return { ok: true };
-}
-
 export const POST = async (req: Request) => {
   // this route deletes rows, so it must authenticate the request
-  if (!(await getSession(req))) return new Response(null, { status: 401 });
-  const maxBodyBytes = ordersQuery.selection.maxBodyBytes;
-  return handleGridRequest(req, deleteSelected, { maxBodyBytes });
+  const session = await getSession(req);
+  if (!session) return new Response(null, { status: 401 });
+  return handleGridRequest(req, async (input, opts) => {
+    const plan = ordersQuery.selectionPlan(input, opts);
+    await db.delete(orders).where(ordersQuery.where(plan));
+    return { ok: true };
+  }, { maxBodyBytes: ordersQuery.selection.maxBodyBytes, context: session });
 };
 ```
 

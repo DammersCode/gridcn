@@ -59,7 +59,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `GroupPosition` | Where a view row sits in a grouped view: `level`, `posInSet`, and `setSize`, counted from 1. |
 | `GroupRowMeta` | What a group row renders from: its position, its group, and whether it is open. |
 | `requestedGroupByOf` | Returns the group columns that the grid asked for. A server layout can differ until the `groupBy` prop catches up. |
-| `GroupLabelCtx` | What `renderGroupLabel` receives for a group row: its id, column, key, label, count, and depth. |
+| `GroupLabelCtx` | What `renderGroupLabel` receives for a group row: its id, column, key, label, count, depth, and whether it is open (`expanded`). |
 | `GroupActionResult` | What the grouping actions return: `ok`, or the reason that nothing changed. |
 | `ExpandedRule` | A function that says whether a group row or a tree parent opens by default. Only `true` opens it. |
 | `ExpandedRuleCtx` | The argument of an `ExpandedRule`: the row id, the row, and the 1-based level. |

@@ -12,7 +12,7 @@ export type QueryErrorCode =
   | "bad-cursor"
   | "payload-too-large";
 
-/** Thrown for a request the query layer refuses. `path` holds field names and indices, never request text; `fix`, a fixed text, names the remedy in the message. */
+/** Thrown for a request the query layer refuses. `path` holds field names and indices, plus the unknown key of an import row; `fix`, a fixed text, names the remedy in the message. */
 export class QueryError extends Error {
   readonly code: QueryErrorCode;
   readonly path: readonly (string | number)[];
