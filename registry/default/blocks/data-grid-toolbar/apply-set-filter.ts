@@ -1,5 +1,5 @@
 import type { FilterNode, FilterOperator, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { isFilterGroup } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { hasBlankOperand, isFilterGroup } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 export const MAX_SET_FILTER_ENTRIES = 1000;
 
@@ -33,8 +33,9 @@ export type SetFilterPlanInput = {
 /** The set-filter key of a text: the text itself under `matchCase`, else its lowercase form. */
 export const setFilterKey = (text: string, matchCase = false): string => (matchCase ? text : text.toLowerCase());
 
+/** A top-level set row of the column; a row without choices waits for its value and filters nothing, so the header filter leaves it alone. */
 const isSetFilterOf = (node: FilterNode, columnId: string): node is SetFilterSpec =>
-  !isFilterGroup(node) && node.columnId === columnId && (node.operator === "isAnyOf" || node.operator === "isNoneOf");
+  !isFilterGroup(node) && node.columnId === columnId && (node.operator === "isAnyOf" || node.operator === "isNoneOf") && !hasBlankOperand(node);
 
 const listOf = (filter: FilterSpec): string[] => (Array.isArray(filter.value) ? filter.value : []);
 

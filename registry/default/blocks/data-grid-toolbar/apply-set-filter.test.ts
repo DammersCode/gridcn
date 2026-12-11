@@ -296,6 +296,13 @@ describe("planSetValuesToggles", () => {
     expect(run([anyRow, second], [["green", false]])).toEqual({ status: "apply", filters: [{ ...anyRow, value: ["blue", "teal"] }, { ...second, value: ["blue"] }] });
   });
 
+  it("leaves a set row without choices alone: every value reads checked and a toggle applies", () => {
+    const blank: FilterSpec = { filterId: "b", columnId: "tags", operator: "isAnyOf", value: [] };
+    expect(checkedKeysFromFilters([blank], "tags", ["blue", "red"])).toEqual(new Set(["blue", "red"]));
+    expect(run([blank, noneRow], [["green", false]])).toBeUndefined();
+    expect(planSetFilter({ filters: [blank], columnId: "tags", keys: ["blue", "red"], checked: new Set(["blue"]), allowed: BOTH })).toEqual({ status: "apply", filters: [blank, { columnId: "tags", operator: "isAnyOf", value: ["blue"] }] });
+  });
+
   it("reports unchanged for a toggle that matches the rows, and blocks when nothing stays checked", () => {
     expect(run([anyRow, noneRow], [["green", true], ["red", false]])).toEqual({ status: "unchanged" });
     expect(run([anyRow, noneRow], [["blue", false], ["green", false]])).toEqual({ status: "blocked", reason: "none-checked" });
