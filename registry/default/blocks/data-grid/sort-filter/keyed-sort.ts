@@ -162,13 +162,6 @@ function textKeys(
   return { lo, hi: null, bytes: emptyKey > 0xffffff ? 4 : emptyKey > 0xffff ? 3 : emptyKey > 0xff ? 2 : 1, emptyKey };
 }
 
-// Typed-array reads below stay in range by construction; `?? 0` only answers noUncheckedIndexedAccess and never fires.
-const bump = (list: Uint32Array, index: number): number => {
-  const value = list[index] ?? 0;
-  list[index] = value + 1;
-  return value;
-};
-
 type Buffers = { order: Uint32Array; spareOrder: Uint32Array; lo: Uint32Array; spareLo: Uint32Array; hi: Uint32Array; spareHi: Uint32Array };
 
 /**
@@ -184,19 +177,29 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     lo[i] = keys.lo[row] ?? 0;
     if (highKeys) hi[i] = highKeys[row] ?? 0;
   }
+  // Typed-array reads below stay in range by construction; `?? 0` only answers noUncheckedIndexedAccess and never fires.
+  // The increments stay inline: a first sort runs in tiers that do not inline a helper call.
   const counts = new Uint32Array(8 * 256);
   for (let i = 0; i < count; i++) {
     const low = lo[i] ?? 0;
-    bump(counts, low & 0xff);
-    bump(counts, 256 + ((low >>> 8) & 0xff));
-    bump(counts, 512 + ((low >>> 16) & 0xff));
-    bump(counts, 768 + (low >>> 24));
+    let at = low & 0xff;
+    counts[at] = (counts[at] ?? 0) + 1;
+    at = 256 + ((low >>> 8) & 0xff);
+    counts[at] = (counts[at] ?? 0) + 1;
+    at = 512 + ((low >>> 16) & 0xff);
+    counts[at] = (counts[at] ?? 0) + 1;
+    at = 768 + (low >>> 24);
+    counts[at] = (counts[at] ?? 0) + 1;
     if (hasHigh) {
       const high = hi[i] ?? 0;
-      bump(counts, 1024 + (high & 0xff));
-      bump(counts, 1280 + ((high >>> 8) & 0xff));
-      bump(counts, 1536 + ((high >>> 16) & 0xff));
-      bump(counts, 1792 + (high >>> 24));
+      at = 1024 + (high & 0xff);
+      counts[at] = (counts[at] ?? 0) + 1;
+      at = 1280 + ((high >>> 8) & 0xff);
+      counts[at] = (counts[at] ?? 0) + 1;
+      at = 1536 + ((high >>> 16) & 0xff);
+      counts[at] = (counts[at] ?? 0) + 1;
+      at = 1792 + (high >>> 24);
+      counts[at] = (counts[at] ?? 0) + 1;
     }
   }
   const offsets = new Uint32Array(256);
@@ -216,7 +219,9 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     if (useHigh) {
       for (let i = 0; i < count; i++) {
         const high = hi[i] ?? 0;
-        const target = bump(offsets, (high >>> shift) & 0xff);
+        const bucket = (high >>> shift) & 0xff;
+        const target = offsets[bucket] ?? 0;
+        offsets[bucket] = target + 1;
         spareOrder[target] = order[i] ?? 0;
         spareLo[target] = lo[i] ?? 0;
         spareHi[target] = high;
@@ -225,7 +230,9 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     } else if (hasHigh) {
       for (let i = 0; i < count; i++) {
         const low = lo[i] ?? 0;
-        const target = bump(offsets, (low >>> shift) & 0xff);
+        const bucket = (low >>> shift) & 0xff;
+        const target = offsets[bucket] ?? 0;
+        offsets[bucket] = target + 1;
         spareOrder[target] = order[i] ?? 0;
         spareLo[target] = low;
         spareHi[target] = hi[i] ?? 0;
@@ -234,7 +241,9 @@ function radixStage(buffers: Buffers, keys: Keys, count: number): Buffers {
     } else {
       for (let i = 0; i < count; i++) {
         const low = lo[i] ?? 0;
-        const target = bump(offsets, (low >>> shift) & 0xff);
+        const bucket = (low >>> shift) & 0xff;
+        const target = offsets[bucket] ?? 0;
+        offsets[bucket] = target + 1;
         spareOrder[target] = order[i] ?? 0;
         spareLo[target] = low;
       }
@@ -267,18 +276,13 @@ function keysOfRows(ascending: Keys, rows: readonly number[], descending: boolea
   return { lo, hi, bytes: ascending.bytes, emptyKey };
 }
 
-function isEveryRow(indices: readonly number[], rowCount: number): boolean {
-  if (indices.length !== rowCount) return false;
-  for (let i = 0; i < rowCount; i++) if (indices[i] !== i) return false;
-  return true;
-}
-
 /** A column's keys for `indices`: from the accessor's kept ascending keys, which a sort of every row builds, else built for these rows. */
 function keysFor(indices: readonly number[], accessor: CellAccessor, sort: SortSpec, rowCount: number): Keys | null {
   const descending = sort.direction === "desc";
   const cache = accessor.sortKeyCache;
   if (!cache) return buildKeys(indices, accessor, sort.columnId, descending);
-  const everyRow = isEveryRow(indices, rowCount);
+  // indices ascend without repeats, so a full count is every row
+  const everyRow = indices.length === rowCount;
   let ascending = cache.get(sort.columnId);
   const kept = ascending !== undefined;
   if (!ascending && everyRow) {
