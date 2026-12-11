@@ -52,6 +52,29 @@ function renderSearch() {
   );
 }
 
+describe("DataGridSearch byWord", () => {
+  it.each([
+    [undefined, 2],
+    [false, 1],
+  ] as const)("byWord=%s finds %i cells for 'alice bob'", (byWord, count) => {
+    const pairs: Row[] = [{ id: "r0", name: "Alice Bob" }, { id: "r1", name: "Bob Alice" }];
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider data={pairs} columns={columns} getRowId={(r) => r.id} searchMode="highlight" inputDebounceMs={0}>
+        <DataGridSearch byWord={byWord} />
+        <Probe />
+      </DataGridProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search grid" }), { target: { value: "alice bob" } });
+    fireEvent.blur(screen.getByRole("textbox", { name: "Search grid" }));
+    expect(store!.getState().searchMatches).toHaveLength(count);
+  });
+});
+
 describe("DataGridSearch debounce", () => {
   it("does not filter rows immediately on keystroke", () => {
     vi.useFakeTimers();

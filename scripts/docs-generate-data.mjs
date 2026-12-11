@@ -518,7 +518,7 @@ export const OPTION_GROUPS = [
     intro: "Options of the sort, filter, search, saved views, and URL add-ons.",
     rows: [
       { names: ["allColumns"], owners: ["DataGridSortList","DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/sort-list-options#allcolumns" },
-      { names: ["debounceMs","placeholder","className"], owners: ["DataGridSearch"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridsearch" },
+      { names: ["debounceMs","placeholder","className","byWord"], owners: ["DataGridSearch"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridsearch" },
       { names: ["className","onError"], owners: ["DataGridFilterMenu"], page: "/docs/add-options/sort-filter-search/toolbar-options" },
       { names: ["aria-label"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },
       { names: ["className","children","labels"], owners: ["DataGridToolbar"], page: "/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar" },

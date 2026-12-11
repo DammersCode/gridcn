@@ -137,7 +137,7 @@ Pages mode sends a `ServerRowsPageRequest`, which adds:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/read-answer.ts" name="ServerRowsPageRequest" />
 
-`spec` is a `ServerSpec`: `sorts`, `filters`, `filterJoin` (only `"or"`), and `searchText`. While the grid groups, it also holds `groupBy`, `aggregates`, and `pivot`. Parse it with `parseServerSpec`. Treat it as untrusted input in your backend.
+`spec` is a `ServerSpec`: `sorts`, `filters`, `filterJoin` (only `"or"`), `searchText`, and `searchByWord` (only `false`, for a search of one phrase). While the grid groups, it also holds `groupBy`, `aggregates`, and `pivot`. Parse it with `parseServerSpec`. Treat it as untrusted input in your backend.
 
 ## Answer [#serverrowsanswer]
 

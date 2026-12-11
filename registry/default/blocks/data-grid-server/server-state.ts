@@ -139,6 +139,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
       const merged = { ...live.current.spec, ...next };
       if (merged.groupBy?.length === 0) delete merged.groupBy;
       if (merged.filterJoin !== "or") delete merged.filterJoin;
+      if (merged.searchByWord !== false) delete merged.searchByWord;
       if (!merged.pivot?.columnIds.length) delete merged.pivot;
       // Two changes in one effect (a URL restore) merge instead of overwriting each other.
       live.current.spec = merged;
@@ -151,6 +152,9 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
+  const onSearchByWordChange = useCallback((byWord: boolean) => {
+    if ((live.current.spec.searchByWord !== false) !== byWord) changeSpec({ searchByWord: byWord ? undefined : false });
+  }, [changeSpec]);
   const onGroupByChange = useCallback((groupBy: readonly string[]) => changeSpec({ groupBy }), [changeSpec]);
   const onPivotChange = useCallback(
     (next: PivotSpec) => {
@@ -178,7 +182,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   }, [spec, controlled]);
   const pivot = shown.pivot ?? PIVOT_OFF;
   const [gridStores] = useState<GridStores>(() => new Set());
-  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange, gridStores };
+  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores };
 }
 
 /** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */
@@ -190,6 +194,7 @@ const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   filters: [...(seed?.filters ?? EMPTY_SERVER_SPEC.filters)],
   ...(seed?.filterJoin === "or" ? { filterJoin: "or" as const } : null),
   searchText: seed?.searchText ?? EMPTY_SERVER_SPEC.searchText,
+  ...(seed?.searchByWord === false ? { searchByWord: false as const } : null),
   ...(groups && seed?.groupBy?.length ? { groupBy: [...seed.groupBy] } : null),
   ...(groups && seed?.aggregates?.length ? { aggregates: [...seed.aggregates] } : null),
   ...(groups && seed?.pivot?.columnIds.length ? { pivot: { columnIds: [...seed.pivot.columnIds] } } : null),

@@ -10,6 +10,8 @@ export type ServerSpec = {
   /** How the top-level `filters` combine. Present only as `"or"`; absent means `"and"`. */
   filterJoin?: "or" | undefined;
   searchText: string;
+  /** Present only as `false`: the grid searches `searchText` as one phrase, as the find and replace panel does. Absent means one word for each space. */
+  searchByWord?: false | undefined;
   /** Group column ids, outermost first. Present only while the grid is grouped. */
   groupBy?: readonly string[] | undefined;
   /** The reducers of the group rows, one per column. Present only while the grid is grouped and a column has an aggregate. */
@@ -24,9 +26,9 @@ export type ServerAggregate = { columnId: string; reducer: "sum" | "avg" | "min"
 /** A server spec with no sort, no filter, and no search. */
 export const EMPTY_SERVER_SPEC: ServerSpec = { sorts: [], filters: [], searchText: "" };
 
-/** The spec of a grid state: `filterJoin` is set only for `"or"`. */
-export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; filterJoin?: FilterJoinOperator | undefined; searchText: string }): ServerSpec {
-  return { sorts: state.sortState, filters: state.filterState, ...(state.filterJoin === "or" ? { filterJoin: "or" as const } : null), searchText: state.searchText };
+/** The spec of a grid state: `filterJoin` is set only for `"or"`, `searchByWord` only for `false`. */
+export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; filterJoin?: FilterJoinOperator | undefined; searchText: string; searchOptions?: { byWord?: boolean | undefined } | undefined }): ServerSpec {
+  return { sorts: state.sortState, filters: state.filterState, ...(state.filterJoin === "or" ? { filterJoin: "or" as const } : null), searchText: state.searchText, ...(state.searchOptions?.byWord === false ? { searchByWord: false as const } : null) };
 }
 
 const isEmptyGroupField = (key: string, value: unknown) => (key === "groupBy" || key === "aggregates") && Array.isArray(value) && value.length === 0;

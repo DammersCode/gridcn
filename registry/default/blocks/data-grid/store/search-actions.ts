@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import { freezeForSpec } from "./checked-rows";
 import { computeSearchMatches, fullViewOf, viewWindowOf, windowView } from "./compute";
+import { MAX_SPEC_SEARCH_LENGTH } from "../sort-filter/filter-tree";
 import { narrowedSearchView } from "./search-narrow";
 import { isSettledPlainView, recallSearchView, rememberSearchView } from "./search-view-cache";
 import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
@@ -20,7 +21,8 @@ type Deps = {
 
 export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }: Deps): Pick<DataGridActions, "setSearchText"> {
   return {
-    setSearchText(text, options) {
+    setSearchText(fullText, options) {
+      const text = fullText.slice(0, MAX_SPEC_SEARCH_LENGTH);
       const s = get();
       // `byWord` holds for one call only, so the find panel that turns it off leaves the toolbar search by word.
       const wanted = { ...s.searchOptions, matchCase: options?.matchCase ?? s.searchOptions.matchCase, wholeCell: options?.wholeCell ?? s.searchOptions.wholeCell, byWord: options?.byWord };

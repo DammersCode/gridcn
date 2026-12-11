@@ -264,7 +264,7 @@ export type DataGridStoreState = Omit<
   searchText: string;
   /** Mirrors the `searchMode` sync prop. */
   searchMode: SearchMode;
-  /** How `searchText` matches; set through `actions.setSearchText` and kept across searches. `ignoreDiacritics` mirrors the sync prop. */
+  /** How `searchText` matches; set through `actions.setSearchText`; `matchCase` and `wholeCell` are kept across searches, `byWord` holds for one call. `ignoreDiacritics` mirrors the sync prop. */
   searchOptions: Resolved<Omit<SearchOptions, "byWord">> & Pick<SearchOptions, "byWord"> & { ignoreDiacritics: boolean };
   /**
    * Whether `sortState`/`filterState`/`searchText` are controlled (their sync prop

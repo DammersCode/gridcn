@@ -893,7 +893,6 @@ describe("useDataGridViews limits", () => {
     ["an isAnyOf list of 1,001 entries", "filters", () => ({ filters: [{ columnId: "name", operator: "isAnyOf", value: Array.from({ length: 1001 }, (_, i) => `v${i}`) }] as FilterNode[] })],
     ["an isNoneOf list of 1,001 entries", "filters", () => ({ filters: [{ columnId: "name", operator: "isNoneOf", value: Array.from({ length: 1001 }, (_, i) => `v${i}`) }] as FilterNode[] })],
     ["65 short filters", "filters", () => ({ filters: Array.from({ length: 65 }, (_, i) => ({ columnId: "name", operator: "contains", value: `v${i}` })) as FilterNode[] })],
-    ["a search text of 501 characters", "search", () => ({ search: "s".repeat(501) })],
     ["a column width of 12,000 px", "layout", () => ({ layout: { widths: { name: 12_000 }, order: [], pins: {}, hidden: [] } })],
   ])("%s is refused: overLimit names %s, saveView returns null, updateView returns false", async (_name, part, make) => {
     const { probe } = setup({ storage: createMemoryViewsStorage() });
@@ -903,10 +902,9 @@ describe("useDataGridViews limits", () => {
       first = probe.current!.views.saveView("Fine");
     });
     expect(first).not.toBeNull();
-    const change = make() as { filters?: FilterNode[]; search?: string; layout?: DataGridViewState["columnLayout"] };
+    const change = make() as { filters?: FilterNode[]; layout?: DataGridViewState["columnLayout"] };
     act(() => {
       if (change.filters) probe.current!.actions.setFilterState(change.filters);
-      if (change.search) probe.current!.actions.setSearchText(change.search);
       if (change.layout) probe.current!.actions.setColumnLayout(change.layout);
     });
     expect(probe.current!.views.overLimit).toBe(part);
@@ -920,6 +918,17 @@ describe("useDataGridViews limits", () => {
     expect(updated).toBe(false);
     expect(probe.current!.views.views).toHaveLength(1);
     expect(probe.current!.views.activeView!.name).toBe("Fine");
+  });
+
+  it("a controlled search text of 501 characters is refused: overLimit names search, saveView returns null", async () => {
+    const { probe } = setup({ storage: createMemoryViewsStorage() }, { searchText: "s".repeat(501) });
+    await ready(probe);
+    expect(probe.current!.views.overLimit).toBe("search");
+    let result: unknown = "unset";
+    act(() => {
+      result = probe.current!.views.saveView("Too much");
+    });
+    expect(result).toBeNull();
   });
 
   it("a grid with a 300-character column id can save, sort on it, and reads as not modified", async () => {

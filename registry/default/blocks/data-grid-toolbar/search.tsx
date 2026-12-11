@@ -36,6 +36,7 @@ import {
   pageStartOf,
   pageUnitsOf,
   followSearchHit,
+  MAX_SPEC_SEARCH_LENGTH,
   type SearchHit,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -49,6 +50,8 @@ export type DataGridSearchProps = {
    * Debounce (ms) between typing and the store's `searchText` update. Default: the provider's `inputDebounceMs` (200).
    */
   debounceMs?: number | undefined;
+  /** Splits the text into words, so a row matches when every word matches some cell. `false` searches the whole text as one phrase. Default `true`. */
+  byWord?: boolean | undefined;
 };
 
 /** True when `target` sits in this grid's DOM outside its detail rows and nested grids, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
@@ -67,7 +70,7 @@ function isInsideGridScope(target: EventTarget | null, instanceId: string, input
  * Escape clears the field and the store's search text.
  */
 export function DataGridSearch(props: DataGridSearchProps): ReactNode {
-  const { className, placeholder, debounceMs } = props;
+  const { className, placeholder, debounceMs, byWord } = props;
   const labels = useToolbarLabels();
   const actions = useDataGridActions();
   const searchText = useDataGridSearchText();
@@ -80,7 +83,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
 
   const providerDebounceMs = useDataGridInputDebounce();
   // the input value is decoupled from the store's debounced searchText, so typing never stalls.
-  const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text), { delayMs: debounceMs ?? providerDebounceMs });
+  const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text, { byWord }), { delayMs: debounceMs ?? providerDebounceMs });
   const [storedIndex, setMatchIndex] = useState(0);
   // The active hit follows its cell when a write adds or drops an earlier hit.
   const [activeHit, setActiveHit] = useState<SearchHit | null>(null);
@@ -186,6 +189,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
         </InputGroupAddon>
         <InputGroupInput
           ref={inputRef}
+          maxLength={MAX_SPEC_SEARCH_LENGTH}
           {...input.inputProps}
           onChange={(event) => {
             jumpOnCommitRef.current = null;

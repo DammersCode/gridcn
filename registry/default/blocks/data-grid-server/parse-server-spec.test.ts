@@ -80,6 +80,12 @@ describe("parseServerSpec", () => {
     expect(() => parse({ filters: [{ join: "xor", filters: [] }] })).toThrow(/join/);
   });
 
+  it("keeps searchByWord only as false and refuses other values", () => {
+    expect(parse({ searchByWord: false }).searchByWord).toBe(false);
+    expect("searchByWord" in parse({})).toBe(false);
+    expect(() => parse({ searchByWord: true })).toThrow("searchByWord");
+  });
+
   it("keeps filterJoin only as or and reads and or none as and", () => {
     expect(parse({ filterJoin: "or" }).filterJoin).toBe("or");
     expect("filterJoin" in parse({ filterJoin: "and" })).toBe(false);

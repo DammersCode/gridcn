@@ -231,6 +231,7 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "safeFromText",
   "safeSetPointerCapture",
   "scrollContentBy",
+  "searchWords",
   "selectionContainsCell",
   "selectionRects",
   "serverSpecOf",

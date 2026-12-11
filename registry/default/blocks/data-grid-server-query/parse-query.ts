@@ -237,7 +237,7 @@ function groupEquality(column: PlanColumn, key: unknown, path: Path, ctx: KeyCtx
 
 function parseWhere(spec: Raw, ctx: Ctx): Predicate {
   const filters = parseFilters(spec["filters"], ctx, spec["filterJoin"] === "or" ? "or" : "and");
-  const search = parseSearch(spec["searchText"], ctx);
+  const search = parseSearch(spec["searchText"], spec["searchByWord"] !== false, ctx);
   return combine("and", [filters, search]);
 }
 
@@ -730,23 +730,39 @@ function compileDate(column: PlanColumn, op: string, { text, pair, list }: Shape
   return hasBlank ? combine("and", [blank(column, true), ...excluded]) : combine("or", [blank(column, false), combine("and", excluded)]);
 }
 
-function parseSearch(value: unknown, ctx: Ctx): Predicate {
+/** Most words of one quick search; later words are dropped, as the grid drops them. */
+const MAX_SEARCH_WORDS = 32;
+
+// A copy of the grid's word rule, since this item does not depend on the grid; a parity test pins the two.
+const SEARCH_WORD = /["“„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
+
+/** The words of a quick search, split as the grid splits them: at whitespace, a quoted phrase as one word, repeats once, at most {@link MAX_SEARCH_WORDS}. */
+export function searchWords(search: string): string[] {
+  const words = [...search.matchAll(SEARCH_WORD)].map((match) => match[1] ?? match[2] ?? "").filter((word) => word.trim() !== "");
+  return [...new Set(words)].slice(0, MAX_SEARCH_WORDS);
+}
+
+function parseSearch(value: unknown, byWord: boolean, ctx: Ctx): Predicate {
   if (value === undefined || value === null) return TRUE;
   if (typeof value !== "string") throw new QueryError("invalid-request", ["spec", "searchText"]);
   if (value.length > ctx.limits.maxSearchLength) throw new QueryError("invalid-value", ["spec", "searchText"]);
-  const phrase = value.trim();
-  if (phrase === "") return TRUE;
   const searched = ctx.map.visible.filter((column) => column.searchable);
   if (searched.length === 0) return TRUE;
-  const number = parseDecimal(phrase);
+  const words = byWord ? searchWords(value) : [value];
+  return combine("and", words.flatMap((word) => (word.trim() === "" ? [] : [searchWord(word.trim(), searched, ctx)])));
+}
+
+/** One word of a quick search: a match in some searchable column. */
+function searchWord(word: string, searched: readonly PlanColumn[], ctx: Ctx): Predicate {
+  const number = parseDecimal(word);
   const items: Predicate[] = [];
   for (const column of searched) {
     if (column.kind === "number") {
       const operand = number && !outgrows(column, number, ctx) ? numberOperand(column, number) : null;
       if (operand) items.push(leaf(column, { k: "eq", value: operand }));
     } else {
-      assertTextTest(column, true, false, phrase, ctx, ["spec", "searchText"], ["spec", "searchText"]);
-      items.push(leaf(column, { k: "text", mode: "contains", text: phrase, negate: false, caseSensitive: false }));
+      assertTextTest(column, true, false, word, ctx, ["spec", "searchText"], ["spec", "searchText"]);
+      items.push(leaf(column, { k: "text", mode: "contains", text: word, negate: false, caseSensitive: false }));
     }
   }
   return combine("or", items);

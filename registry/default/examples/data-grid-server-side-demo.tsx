@@ -117,7 +117,7 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, page, pageSize, signal }) => {
-      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
+      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
@@ -155,7 +155,7 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, start, end, signal }) => {
-      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
+      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });

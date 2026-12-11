@@ -64,7 +64,7 @@ type ResolvedSpecLimits = { [K in keyof ServerSpecLimits]-?: Exclude<ServerSpecL
 
 type Budget = { filters: number; groups: number };
 
-type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
+type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; searchByWord?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
 
 const isRawSpec = (value: unknown): value is Raw => isRecord(value);
 
@@ -86,10 +86,11 @@ export function parseServerSpec(input: unknown, options: ParseServerSpecOptions)
     searchText: parseSearch(input.searchText, limits),
   };
   const filterJoin = parseFilterJoin(input.filterJoin);
+  if (input.searchByWord !== undefined && input.searchByWord !== false) throw new ServerSpecError("searchByWord", "must be false or absent");
   const groupBy = parseGroupBy(input.groupBy, rules, limits);
   const aggregates = parseAggregates(input.aggregates, groupBy.length > 0, rules, limits);
   const pivot = parsePivot(input.pivot, groupBy, aggregates.length > 0, rules);
-  return { ...spec, ...(filterJoin === "or" ? { filterJoin } : null), ...(groupBy.length > 0 ? { groupBy } : null), ...(aggregates.length > 0 ? { aggregates } : null), ...(pivot ? { pivot } : null) };
+  return { ...spec, ...(filterJoin === "or" ? { filterJoin } : null), ...(input.searchByWord === false ? { searchByWord: false as const } : null), ...(groupBy.length > 0 ? { groupBy } : null), ...(aggregates.length > 0 ? { aggregates } : null), ...(pivot ? { pivot } : null) };
 }
 
 /**

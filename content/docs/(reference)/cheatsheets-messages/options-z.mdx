@@ -21,6 +21,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="allowwhenreadonly-usedatagridcomments" />`allowWhenReadOnly` | Let comment writes through on a `readOnly` grid. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="blocksize-usedatagridserverrows-scroll-mode" />`blockSize` | Rows per request. | `useDataGridServerRows` (scroll mode) | [Server rows options](/docs/add-options/server/server-rows-options#usedatagridserverrowsscrolloptions) |
 | <span id="bottomrows-usedatagridpinnedrows" />`bottomRows` | Rows pinned in a sticky band at the bottom edge of the viewport. | `useDataGridPinnedRows` | [Pinned rows options](/docs/add-options/rows-pages-menus/pinned-rows-options#usedatagridpinnedrowsoptions) |
+| <span id="byword-datagridsearch" />`byWord` | Splits the text into words, so a row matches when every word matches some cell. | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
 | <span id="cancreate-usedatagridcomments" />`canCreate` | Gate for creating a comment. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="candelete-usedatagridcomments" />`canDelete` | Gate for deleting. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
 | <span id="canedit-usedatagridcomments" />`canEdit` | Gate for editing. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
@@ -309,7 +310,7 @@ Options of the sort, filter, search, saved views, and URL add-ons.
 | Options | Used by | Page |
 | --- | --- | --- |
 | `allColumns` | `DataGridSortList`, `DataGridFilterMenu` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options#allcolumns) |
-| `debounceMs`, `placeholder`, `className` | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
+| `debounceMs`, `placeholder`, `className`, `byWord` | `DataGridSearch` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridsearch) |
 | `className`, `onError` | `DataGridFilterMenu` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options) |
 | aria-label | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |
 | `className`, `children`, `labels` | `DataGridToolbar` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridtoolbar) |

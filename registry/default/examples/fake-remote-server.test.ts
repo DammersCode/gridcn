@@ -28,6 +28,30 @@ describe("createRemoteServer set filters", () => {
   });
 });
 
+describe("createRemoteServer search and join", () => {
+  const people = [
+    { id: "1", name: "Ada Lovelace", city: "London" },
+    { id: "2", name: "Ada Byron", city: "Paris" },
+    { id: "3", name: "Bob", city: "London" },
+  ];
+
+  it("needs every search word in some field, with a quoted phrase as one word", async () => {
+    const server = createRemoteServer({ rows: people });
+    const found = async (search: string) => (await server.fetchPage({ page: 1, pageSize: 10, search })).rows.map((row) => row.id);
+    expect(await found("ada london")).toEqual(["1"]);
+    expect(await found("“ada london”")).toEqual([]);
+  });
+
+  it("joins the top-level filters by join", async () => {
+    const server = createRemoteServer({ rows: people });
+    const filters = [{ columnId: "name", operator: "contains", value: "bob" }, { columnId: "city", operator: "equals", value: "Paris" }];
+    const and = await server.fetchPage({ page: 1, pageSize: 10, filters });
+    const or = await server.fetchPage({ page: 1, pageSize: 10, filters, join: "or" });
+    expect(and.rows.map((row) => row.id)).toEqual([]);
+    expect(or.rows.map((row) => row.id)).toEqual(["2", "3"]);
+  });
+});
+
 describe("createRemoteServer applyOps", () => {
   it("applies a two-move batch with snapshot positions", async () => {
     const server = createRemoteServer();

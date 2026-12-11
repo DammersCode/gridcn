@@ -10,6 +10,7 @@ import type { UseDebouncedInputResult } from "@/registry/default/hooks/use-debou
 import type { DataGridLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import type { Status } from "./apply-replace";
 import type { PanelStore } from "./find-replace-panel";
+import { MAX_SPEC_SEARCH_LENGTH } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_REPLACE_INPUT_LENGTH } from "./plan-replace";
 
 type Labels = DataGridLabels;
@@ -71,7 +72,7 @@ export function FindRow({ labels, readOnly, showReplace, replaceRowId, panelStor
       <div data-find-field="" className="flex h-9 min-w-0 flex-1 items-center rounded-md border border-input bg-transparent pe-0.5 focus-within:ring-2 focus-within:ring-ring/50 forced-colors:focus-within:outline-2 forced-colors:focus-within:outline-[Highlight]">
         <Input
           ref={findRef}
-          maxLength={MAX_REPLACE_INPUT_LENGTH}
+          maxLength={MAX_SPEC_SEARCH_LENGTH}
           {...inputProps}
           onChange={onFindChange}
           onKeyDown={onFindKeyDown}

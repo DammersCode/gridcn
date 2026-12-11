@@ -25,7 +25,7 @@ type Remote = ReturnType<typeof createRemoteServer>;
 function createExportSource(remote: Remote) {
   return async function* exportSource({ spec, signal }: ExportSourceContext): AsyncGenerator<DemoRow[]> {
     for (let start = 0; ; start += BATCH) {
-      const answer = await remote.fetchRange({ start, end: start + BATCH, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
+      const answer = await remote.fetchRange({ start, end: start + BATCH, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, signal });
       if (answer.rows.length === 0) return;
       yield answer.rows;
     }
@@ -38,7 +38,7 @@ export default function DataGridExportAllDemo(): ReactNode {
   const server = useDataGridServerRows<DemoRow>({
     defaultPageSize: 25,
     fetchRows: async ({ spec, page, pageSize, signal }) => {
-      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, search: spec.searchText, signal });
+      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
     onSave: async (change) => remote.applyOps(change.ops),

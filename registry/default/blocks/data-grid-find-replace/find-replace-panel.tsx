@@ -218,6 +218,11 @@ function usePanelSession(reads: PanelReads, state: PanelState) {
   }, []);
 
   const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearchText(text, searchOptions), { delayMs });
+  const storeByWord = useDataGridSelector<unknown, boolean>((state) => state.searchOptions.byWord !== false);
+  // A toolbar search splits words; the panel searches the phrase again, so its hits are the cells Replace changes.
+  useEffect(() => {
+    if (storeByWord && api.store.getState().searchOptions.byWord !== false) api.actions.setSearchText(searchedText, searchOptions);
+  }, [api, searchedText, searchOptions, storeByWord]);
   const jumpOnCommitRef = useRef<string | null>(null);
 
   useEffect(() => {

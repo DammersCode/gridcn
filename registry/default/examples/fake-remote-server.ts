@@ -1,4 +1,5 @@
 import { applyChange, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
+import { searchWords } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { generateDemoRows, type DemoRow } from "./demo-data";
 
 const collator = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
@@ -13,6 +14,8 @@ export type RemoteQuery = {
   search?: string | undefined;
   sorts?: readonly RemoteSort[] | undefined;
   filters?: readonly RemoteFilterNode[] | undefined;
+  /** How the top-level filters combine. Default "and". */
+  join?: "and" | "or" | undefined;
   signal?: AbortSignal | undefined;
 };
 
@@ -130,12 +133,12 @@ function createServer<T extends { id: string }>(initialRows: readonly T[], filte
     }
   };
 
-  async function select(query: Pick<RemoteQuery, "search" | "sorts" | "filters" | "signal">): Promise<T[]> {
+  async function select(query: Pick<RemoteQuery, "search" | "sorts" | "filters" | "join" | "signal">): Promise<T[]> {
     await delay(query.signal);
     let list = [...rows.values()];
-    if (query.search) {
-      const needle = query.search.toLowerCase();
-      list = list.filter((row) => Object.values(row).some((value) => String(value).toLowerCase().includes(needle)));
+    const words = searchWords(query.search ?? "").map((word) => word.trim().toLowerCase());
+    if (words.length > 0) {
+      list = list.filter((row) => words.every((word) => Object.values(row).some((value) => String(value).toLowerCase().includes(word))));
     }
     const filters = query.filters ?? [];
     if (filters.length > 0) {
@@ -146,7 +149,7 @@ function createServer<T extends { id: string }>(initialRows: readonly T[], filte
         const match = node.join === "or" ? node.filters.some((f) => matchNode(row, f)) : node.filters.every((f) => matchNode(row, f));
         return node.not === true ? !match : match;
       };
-      list = list.filter((row) => filters.every((f) => matchNode(row, f)));
+      list = list.filter((row) => matchNode(row, { join: query.join ?? "and", filters }));
     }
     const sorts = query.sorts ?? [];
     if (sorts.length > 0) {

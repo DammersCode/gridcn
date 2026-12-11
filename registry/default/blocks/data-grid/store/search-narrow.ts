@@ -6,7 +6,10 @@ import type { DataGridStoreState } from "./types";
 import { viewFiltersOf, viewSearchOf, type ViewSearch } from "./view-filters";
 
 /** A single word narrows by substring; several words or a quoted phrase do not, since a longer text can match fewer or other cells. */
-const isOneWord = (text: string): boolean => searchWords(text).length === 1 && !/\s/.test(text.trim()) && !text.includes("\"");
+const isOneWord = (text: string): boolean => {
+  const words = searchWords(text);
+  return words.length === 1 && words[0] === text.trim();
+};
 
 const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, search.options.matchCase === true);
 

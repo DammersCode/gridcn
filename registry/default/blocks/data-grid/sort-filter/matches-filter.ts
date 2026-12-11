@@ -1,6 +1,6 @@
 import type { BuiltInFilterOperator, FilterSpec } from "../types";
 import { defaultCompareText } from "./default-compare-text";
-import { stripDiacritics } from "./strip-diacritics";
+import { foldOf } from "./strip-diacritics";
 import { reportColumnOnce } from "../store/write-ack";
 
 function parseNumber(text: string): number | null {
@@ -24,13 +24,7 @@ export type FilterMatcherOptions = {
 /** The grid a throw of `compare` or `custom` reports once for, per column; without it, once per function. */
 export type ScopedFilterMatcherOptions = FilterMatcherOptions & { errorScope?: object | undefined };
 
-const lowerCase = (text: string) => text.toLowerCase();
-const sameCase = (text: string) => text;
-const lowerCaseNoAccents = (text: string) => stripDiacritics(text.toLowerCase());
-
-const foldOf = ({ matchCase, ignoreDiacritics }: FilterMatcherOptions): ((text: string) => string) =>
-  ignoreDiacritics ? (matchCase ? stripDiacritics : lowerCaseNoAccents) : matchCase ? sameCase : lowerCase;
-const setFoldOf = ({ matchCase }: FilterMatcherOptions): ((text: string) => string) => (matchCase ? sameCase : lowerCase);
+const setFoldOf = ({ matchCase }: FilterMatcherOptions): ((text: string) => string) => foldOf({ matchCase });
 
 const BUILT_IN_OPERATORS: ReadonlySet<string> = new Set<BuiltInFilterOperator>([
   "contains",
