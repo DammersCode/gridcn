@@ -95,7 +95,7 @@ The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actio
 
 ## Check one row at a time [#single-row]
 
-`enableMultiRowSelection={false}` lets one row hold the check. A new check replaces the old one. The header checkbox disappears. A Shift click, a marker drag, and a Ctrl or Cmd click check only the row they end on. A check that a filter hides ends too. Select all does nothing. In a tree, a check covers the row alone, not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
+`enableMultiRowSelection={false}` lets one row hold the check. A new check replaces the old one, also a check that a filter hides. The header checkbox disappears. A Shift click, a marker drag, and a Ctrl or Cmd click check only the row they end on. Select all does nothing. In a tree, a check covers the row alone, not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
 
 ## Custom markers
 
