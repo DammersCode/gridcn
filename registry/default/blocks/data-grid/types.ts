@@ -445,7 +445,7 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
   pin?: ColumnPin | undefined;
   /** Removes the column from click-to-sort (header clicks no longer sort it); programmatic `setSortState`/`toggleSort` still apply, and the header shows their arrow and `aria-sort`. Default true. */
   sortable?: boolean | undefined;
-  /** The directions a header click cycles through, in order; `null` is unsorted. Default `["asc", "desc", null]`. An unsorted column starts at the first entry. */
+  /** The directions a header click cycles through, in order; `null` is unsorted. Default `["asc", "desc", null]`. A click moves to the entry after the current one, and an unsorted column counts as `null`. Without `null` in the list, an unsorted column starts at the first entry. */
   sortingOrder?: readonly (SortSpec["direction"] | null)[] | undefined;
   /** Draws the built-in sort arrow in the header, for string and node headers alike. Set `false` when a node header draws its own arrow, such as `DataGridSortIndicator`. Default true. */
   sortIndicator?: boolean | undefined;

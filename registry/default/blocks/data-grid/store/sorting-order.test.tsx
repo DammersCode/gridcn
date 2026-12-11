@@ -34,6 +34,7 @@ describe("sortingOrder", () => {
     { name: "descending first", order: ["desc", "asc", null], expected: ["desc", "asc", null, "desc"] },
     { name: "no unsorted step", order: ["asc", "desc"], expected: ["asc", "desc", "asc", "desc"] },
     { name: "an empty list", order: [], expected: ["asc", "desc", null, "asc"] },
+    { name: "a leading unsorted step", order: [null, "asc", "desc"], expected: ["asc", "desc", null, "asc"] },
   ] satisfies { name: string; order: Order | undefined; expected: (SortSpec["direction"] | null)[] }[])("cycles a header click through $name", ({ order, expected }) => {
     const { result } = harness(order ? { sortingOrder: order } : {});
     expect(clicks(result, 4)).toEqual(expected);
