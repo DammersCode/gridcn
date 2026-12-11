@@ -733,6 +733,11 @@
           "target": "components/data-grid/selection/selection-ops.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/selection/subtract-runs.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/selection/subtract-runs.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/sort-filter/build-view-index.ts",
           "type": "registry:component",
           "target": "components/data-grid/sort-filter/build-view-index.ts"
@@ -1401,6 +1406,11 @@
           "path": "registry/default/blocks/data-grid/store/row-action-skip.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/row-action-skip.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/selectable-rows.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/selectable-rows.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/selected-rows.ts",

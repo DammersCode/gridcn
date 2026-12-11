@@ -73,7 +73,7 @@ describe("isRowSelectable on a flat grid", () => {
   });
 
   it("selectAllMatching refuses where unloaded rows hide the answer", () => {
-    const grid = make({ totalRowCount: 100, checkedRowsLifetime: "across-filters" } as Partial<InternalSyncProps>);
+    const grid = make({ totalRowCount: 100, checkedRowsLifetime: "across-filters" });
     expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
     expect(grid.state().allMatching).toBe(false);
   });
