@@ -2,6 +2,9 @@ import type { DataChange } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import { firstIndexOfIds, invertChange } from "./history";
 import { at as itemAt, fieldOf } from "../lib/typed";
+import { warnDevOnce } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** What {@link buildRollback} reads from the store. */
 export type RollbackSource<TData> = {
@@ -35,11 +38,50 @@ function shallowEqualRows(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * Reverts of updates and inserts whose row a later write deleted, by row id. A later rollback that puts the row back
+ * from its delete snapshot applies them, because that snapshot still holds the reverted values; a reverted insert keeps the row out.
+ */
+export type OrphanReverts = Map<string, { columnId: string | null; value: unknown; prev: unknown; removed?: boolean | undefined }[]>;
+
+/** One revert that found no row to write: the value it undoes and the value it restores; a null column reverts the whole row, and `removed` marks a reverted insert. */
+type OrphanRevert = OrphanReverts extends Map<string, (infer T)[]> ? T : never;
+
+const MAX_ORPHAN_ROWS = 1000;
+
+function keepOrphan(orphans: OrphanReverts, rowId: string, reverts: OrphanRevert[]): void {
+  if (!orphans.has(rowId) && orphans.size >= MAX_ORPHAN_ROWS) {
+    orphans.delete(orphans.keys().next().value ?? rowId);
+    if (process.env.NODE_ENV !== "production") warnDevOnce(`more than ${MAX_ORPHAN_ROWS} rows wait for a revert after a later delete, so the oldest is dropped; a refused value or row can come back when its delete is refused too. Settle saves sooner, or refuse fewer writes of deleted rows.`);
+  }
+  orphans.set(rowId, [...(orphans.get(rowId) ?? []), ...reverts]);
+}
+
+/** `row` with every orphan revert applied whose value it still holds; reverts can arrive in any order, so it repeats until none applies. */
+function applyOrphans<TData>(row: TData, reverts: OrphanRevert[], columnsById: ReadonlyMap<string, { id: string }>): TData {
+  const left = [...reverts];
+  for (let applied = true; applied; ) {
+    applied = false;
+    for (let i = left.length - 1; i >= 0; i--) {
+      const revert = itemAt(left, i);
+      const column = revert.columnId === null ? undefined : columnsById.get(revert.columnId);
+      const holds = revert.columnId === null ? shallowEqualRows(row, revert.value) : column !== undefined && Object.is(getCellValue(row, column), revert.value);
+      if (!holds) continue;
+      // a whole-row revert restores the row the update replaced, which has the caller's row type
+      row = column ? setCellValue(row, column, revert.prev) : (revert.prev as TData);
+      left.splice(i, 1);
+      applied = true;
+    }
+  }
+  return row;
+}
+
+/**
  * Builds the inverse of `change` against the current data: a cell reverts only while it still holds
  * the change's value, so later edits to the same row (or the same cell) survive the rollback.
- * The result names `change` in `reverts`.
+ * The result names `change` in `reverts`. With `orphans`, an update whose row is gone keeps its revert there,
+ * and a row that this rollback puts back gets the reverts kept for it.
  */
-export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSource<TData>): DataChange<TData> {
+export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSource<TData>, orphans?: OrphanReverts): DataChange<TData> {
   const rowById = rowsById(s, change);
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
   const working = new Map<string, TData>();
@@ -54,17 +96,29 @@ export function buildRollback<TData>(change: DataChange<TData>, s: RollbackSourc
   };
   for (const op of [...change.ops].reverse()) {
     if (op.type !== "update") {
-      const inverse = invertChange({ ops: [op], source: "rollback" }, "rollback").ops;
-      for (const inverted of inverse) {
-        if (inverted.type !== "insert") continue;
-        working.set(inverted.rowId, inverted.row);
-        reinsertedAt.set(inverted.rowId, ops.length + inverse.indexOf(inverted));
+      for (const inverted of invertChange({ ops: [op], source: "rollback" }, "rollback").ops) {
+        const gone = (working.get(inverted.rowId) ?? rowById.get(inverted.rowId)) === undefined;
+        if (inverted.type === "delete" && gone && orphans) keepOrphan(orphans, inverted.rowId, [{ columnId: null, value: inverted.row, prev: null, removed: true }]);
+        if (inverted.type !== "insert") {
+          ops.push(inverted);
+          continue;
+        }
+        const kept = orphans?.get(inverted.rowId);
+        orphans?.delete(inverted.rowId);
+        // the row's own insert was reverted already, so the row stays out
+        if (kept?.some((revert) => revert.removed)) continue;
+        const row = kept ? applyOrphans(inverted.row, kept, columnsById) : inverted.row;
+        working.set(inverted.rowId, row);
+        reinsertedAt.set(inverted.rowId, ops.length);
+        ops.push({ ...inverted, row });
       }
-      ops.push(...inverse);
       continue;
     }
     const current = working.get(op.rowId) ?? rowById.get(op.rowId);
-    if (current === undefined) continue;
+    if (current === undefined) {
+      if (orphans) keepOrphan(orphans, op.rowId, op.cells ? op.cells.map((cell) => ({ columnId: cell.columnId, value: cell.value, prev: cell.prev })) : [{ columnId: null, value: op.row, prev: op.prev }]);
+      continue;
+    }
     if (!op.cells) {
       if (!shallowEqualRows(current, op.row)) continue;
       pushUpdate({ type: "update", rowId: op.rowId, row: op.prev, prev: current });

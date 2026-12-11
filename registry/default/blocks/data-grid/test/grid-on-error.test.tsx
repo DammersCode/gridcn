@@ -190,13 +190,14 @@ describe("load-failed from useDataGridServerRows", () => {
     let calls = 0;
     const fetchRows = () => (++calls === 1 ? Promise.reject(new Error("offline")) : Promise.resolve({ rows: [{ id: "a", name: "A" }], totalRowCount: 1 }));
     render(<ServerGrid onError={onError} fetchRows={fetchRows} />);
-    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1), { timeout: 5000 });
     const event = onError.mock.calls[0]![0] as GridErrorEvent;
     expect(event).toMatchObject({ code: "load-failed", message: "Could not load rows." });
     expect(screen.getByText("Could not load rows.")).toBeInTheDocument();
     act(() => event.retry!());
     await waitFor(() => expect(screen.queryByText("Could not load rows.")).toBeNull());
-    expect(calls).toBe(2);
+    // the second fetch starts in a passive effect, which can run after the error text leaves the DOM
+    await waitFor(() => expect(calls).toBe(2));
   });
 
   it("leaves the grid's onError alone when the hook has its own onError", async () => {

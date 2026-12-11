@@ -93,6 +93,7 @@ export {
 export { displayText, exportText } from "./cell-types/display-text";
 export { textAccessorFor as rowAccessorFor } from "./store/compute";
 export { sortCollator, withSortLocale } from "./sort-filter/sort-collator";
+export { followSearchHit, type SearchHit } from "./sort-filter/find-search-matches";
 export { isBuiltInOperator } from "./sort-filter/matches-filter";
 export { makeFilterPredicate } from "./sort-filter/incremental-view-index";
 export { setFilterListBound, setFilterValuesOf, type SetFilterValuesInput } from "./sort-filter/set-filter-values";
@@ -261,7 +262,7 @@ export { columnLabelText } from "./columns/column-format-helpers";
 export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";
-export { buildRollback, rebaseOntoCurrent, type RollbackSource } from "./interaction/rollback";
+export { buildRollback, rebaseOntoCurrent, type OrphanReverts, type RollbackSource } from "./interaction/rollback";
 export { dataIndexesOf, takenRowIdsOf } from "./store/api";
 export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, type DataGridFilterOperatorLabels, type DataGridCommentsLabels, type DataGridLookupLabels, type DataGridMultiSelectLabels, type DataGridDateTimeLabels } from "./labels";
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";

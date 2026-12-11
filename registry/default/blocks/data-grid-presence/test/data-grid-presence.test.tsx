@@ -1182,3 +1182,32 @@ describe("presence store — untrusted peer entries", () => {
     expect(load(Array.from({ length: MAX_PRESENCE_ENTRIES + 5 }, (_, i) => ({ id: String(i), color: "red", range })))).toHaveLength(MAX_PRESENCE_ENTRIES);
   });
 });
+
+describe("multiplayer presence: dev warnings for peer data", () => {
+  it("caps the once-warnings when peers send many distinct ids on an unknown column", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let setPresenceHighlights: ReturnType<typeof useDataGridPresence>["setPresenceHighlights"] | null = null;
+    function Harness() {
+      const presence = useDataGridPresence();
+      setPresenceHighlights = presence.setPresenceHighlights;
+      return (
+        <DataGridProvider data={makeRows(3)} columns={columns} getRowId={(r) => r.id} plugins={[presence.plugin]}>
+          <DataGridRoot aria-label="Test">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    for (let batch = 0; batch < 3; batch++) {
+      act(() => {
+        setPresenceHighlights!(Array.from({ length: MAX_PRESENCE_ENTRIES }, (_, i) => ({ id: `peer-${batch}-${i}`, color: "#f00", rowId: "1", columnId: "missing" })));
+      });
+    }
+    const dropped = warn.mock.calls.filter(([text]) => String(text).includes("not in the visible columns"));
+    expect(dropped.length).toBeGreaterThan(0);
+    expect(dropped.length).toBeLessThanOrEqual(100);
+    warn.mockRestore();
+  });
+});

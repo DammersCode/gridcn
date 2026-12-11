@@ -404,7 +404,8 @@ function useRunFill(input: FillRunInput) {
       if (!result) return;
       const { processed } = result;
       if (!isThenable<string[][] | false>(processed)) {
-        if (processed !== false) finishFill(s, source, strip, processed);
+        if (Array.isArray(processed)) finishFill(s, source, strip, processed);
+        else if (processed !== false && process.env.NODE_ENV !== "production") warnDevOnce("processFill returned neither rows of text nor false, so the fill is cancelled. Return the rows, or false.", "[data-grid-fill]");
         return;
       }
 
@@ -530,7 +531,15 @@ function useFillDragStart(input: DragStartInput) {
     [runFrame, endDrag, cancelFillDrag, dragRef, captureElementRef, rafRef, documentListenersRef, lastPointerRef],
   );
 
-  useEffect(() => () => documentListenersRef.current?.(), [documentListenersRef]);
+  // An <Activity> hide mid-drag runs this cleanup and keeps the hook, so the next press must find no stale drag.
+  useEffect(
+    () => () => {
+      documentListenersRef.current?.();
+      documentListenersRef.current = null;
+      dragRef.current = null;
+    },
+    [documentListenersRef, dragRef],
+  );
   useEffect(() => stopLoop, [stopLoop]);
 
   return useCallback(

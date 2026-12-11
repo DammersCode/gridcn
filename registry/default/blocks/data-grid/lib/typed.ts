@@ -27,6 +27,12 @@ export function fieldOf(value: object, key: PropertyKey): unknown {
   return Reflect.get(value, key);
 }
 
+/** `items.findLastIndex(predicate)` without the ES2023 lib, which the create-vite tsconfig lacks. */
+export function findLastIndex<T>(items: readonly T[], predicate: (item: T) => boolean): number {
+  for (let i = items.length - 1; i >= 0; i--) if (predicate(at(items, i))) return i;
+  return -1;
+}
+
 /** A non-null object that is not an array. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

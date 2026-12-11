@@ -411,6 +411,8 @@ export function createPrismaGridQuery<TRow = Record<string, unknown>, TContext =
 export function createPrismaGridQuery<TRow, TContext>(options: PrismaGridQueryOptions<TContext>): GridQuery<TRow, TContext, PrismaWhere, PrismaOrderBy, string> {
   const { model, provider, columns } = options;
   if (provider !== "postgresql" && provider !== "sqlite") throw new Error('createPrismaGridQuery: `provider` must be "postgresql" or "sqlite"');
+  const { maxGroupRows } = options;
+  if (maxGroupRows !== undefined && !(Number.isSafeInteger(maxGroupRows) && maxGroupRows > 0)) throw new Error("createPrismaGridQuery: `maxGroupRows` must be a positive integer");
   for (const column of mapOf(columns).byId.values()) {
     if (column.operators.size > 0) throw new Error(`createPrismaGridQuery: column "${column.id}" declares a custom operator, which the Prisma adapter does not render. Remove it from the column, or use Drizzle or Kysely`);
     if (options.paging === "cursor" && column.native === "enum" && column.sortable) {

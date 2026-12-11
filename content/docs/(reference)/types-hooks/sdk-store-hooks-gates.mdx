@@ -24,6 +24,8 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `useDataGridInputDebounce` | Returns `inputDebounceMs`: the wait between the last key and the commit of a text input. |
 | `useDataGridIsColumnFiltered` | True while a column has an active filter. A header re-renders only when its own column changes. |
 | `useDataGridSearchMatches` | Returns every cell that matches the search text, up to 1000 hits. |
+| `followSearchHit` | Returns the index of a hit in the search matches, nearest to a stored index, or -1 when the hit is gone. A find cursor stays on its cell with it. |
+| `SearchHit` | The hit that `followSearchHit` looks for: a row id and a column id. |
 | `useDataGridSearchCapped` | True when more than 1000 cells match. |
 | `useDataGridFlaggedCommit` | Returns a stable function that commits a change and merges cell flags in the same write. |
 

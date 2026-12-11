@@ -106,6 +106,19 @@ describe("data-grid-validation-demo: hard rules", () => {
     expect(paintsOnTop(alertElement()!)).toBe(true);
   });
 
+  it("the inline message paints on top in the last row and the last column of a right-to-left page", async () => {
+    await render(
+      <div dir="rtl">
+        <DataGridValidationDemo />
+      </div>,
+    );
+    await typeIntoCell("tag", "ab", 7);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(alertElement()).not.toBeNull());
+    await pointerAway();
+    expect(paintsOnTop(alertElement()!)).toBe(true);
+  });
+
   it("the inline message of a narrow column paints on top of the next row", async () => {
     await render(<DataGridValidationDemo />);
     await typeIntoCell("age", "12", 0);

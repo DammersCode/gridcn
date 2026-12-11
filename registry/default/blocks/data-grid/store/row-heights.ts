@@ -300,7 +300,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
   const geometryOf = createGeometryOf(c, reads, detail);
 
   /** The geometry of `inputs` as a patch, with the open ids an id swap renamed. */
-  const derived = (s: DataGridStoreState, inputs: Inputs): Partial<DataGridStoreState> | null => {
+  const derived = (s: Pick<DataGridStoreState, "rowGeometry">, inputs: Inputs): Partial<DataGridStoreState> | null => {
     const { rowGeometry, renamed } = geometryOf(inputs);
     if (rowGeometry === s.rowGeometry && !renamed) return null;
     return renamed ? { rowGeometry, detailExpanded: renamed } : { rowGeometry };
@@ -334,7 +334,7 @@ export function createRowHeights(init: HeightProps & Pick<InternalSyncProps, (ty
         c.builtView = null;
       } else if (!c.stale && !("viewIndex" in patch) && !("data" in patch) && !("detailExpanded" in patch)) return patch;
       const inputs = { viewIndex: patch.viewIndex ?? s.viewIndex, data: patch.data ?? s.data, getRowId: patch.getRowId ?? s.getRowId, dataWrite: s.dataWrite, detailExpanded: patch.detailExpanded ?? s.detailExpanded, rowGeometry: s.rowGeometry };
-      const extra = derived({ ...s, ...patch }, inputs);
+      const extra = derived({ rowGeometry: patch.rowGeometry ?? s.rowGeometry }, inputs);
       return extra ? { ...patch, ...extra } : patch;
     },
     actions(set: SetState, get: GetState, dataWrite: DataWriteContext): Pick<DataGridActions, "refreshRowHeights" | "setDetailExpanded" | "toggleDetail"> {

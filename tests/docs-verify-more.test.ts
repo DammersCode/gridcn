@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 60_000 });
+// A cold Node process loads every validator; under full-suite load with coverage that outlasts 60 s.
+const COLD_SPAWN_TIMEOUT = 180_000;
 import * as libMod from "../scripts/docs-verify-lib.mjs";
 import * as codeMod from "../scripts/verify-docs-code.mjs";
 import * as demosMod from "../scripts/verify-docs-demos.mjs";
@@ -50,13 +52,13 @@ describe("normalizeFile", () => {
     const result = spawnSync(process.execPath, [join(scriptsDir, "docs-verify.mjs"), "--root", root, "--only", "prose", "--files", "README.md"], { encoding: "utf8" });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("not a docs page");
-  });
+  }, COLD_SPAWN_TIMEOUT);
 
   it("reports the failures of a page given as ./content/docs/x.mdx", () => {
     const root = fixture({ "content/docs/a.mdx": page("A", "You should read this.") });
     const result = spawnSync(process.execPath, [join(scriptsDir, "docs-verify.mjs"), "--root", root, "--only", "prose", "--files", "./content/docs/a.mdx"], { encoding: "utf8" });
     expect(result.status).toBe(1);
-  });
+  }, COLD_SPAWN_TIMEOUT);
 });
 
 describe("verify-docs-links, more cases", () => {

@@ -16,5 +16,6 @@ export function nextHoleRow(s: WalkView, from: number, direction: WalkDirection)
 /** The index of the first match past `origin` in `direction`, or -1; matches are in view order. */
 export function matchPast(matches: readonly { row: number }[], origin: number, direction: WalkDirection): number {
   if (direction === 1) return matches.findIndex((match) => match.row > origin);
-  return matches.findLastIndex((match) => match.row < origin);
+  for (let i = matches.length - 1; i >= 0; i--) if ((matches[i]?.row ?? origin) < origin) return i;
+  return -1;
 }

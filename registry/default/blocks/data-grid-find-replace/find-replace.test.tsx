@@ -96,6 +96,20 @@ describe("useDataGridFindReplace", () => {
     expect({ status: screen.getByRole("status").textContent, active: harness.activeCell() }).toEqual({ status: "2 of 2 cells", active: { col: 0, row: 2 } });
   });
 
+  it("Next walks every match when two rows share one row id", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const harness = setup({ rows: [{ id: "a", name: "foo 1" }, { id: "a", name: "foo 2" }, { id: "b", name: "foo 3" }, { id: "c", name: "foo 4" }] });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    const steps = [];
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+      steps.push({ status: screen.getByRole("status").textContent, row: harness.activeCell()?.row });
+    }
+    expect(steps).toEqual([{ status: "2 of 4 cells", row: 1 }, { status: "3 of 4 cells", row: 2 }, { status: "4 of 4 cells", row: 3 }]);
+    vi.restoreAllMocks();
+  });
+
   it("under searchMode filter, Replace keeps the replaced row and moves to the next match", async () => {
     const harness = setup({ searchMode: "filter" });
     act(() => harness.findReplace().open("replace"));

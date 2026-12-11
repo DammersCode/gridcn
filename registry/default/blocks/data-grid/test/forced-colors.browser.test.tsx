@@ -6,6 +6,7 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import { gridAttrSelector } from "../data-grid-sdk";
 import type { DataGridStoreState } from "../store";
 import { StoreProbe } from "./store-probe.test-helper";
+import { useDataGridPresence } from "@/registry/default/blocks/data-grid-presence/data-grid-presence";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -39,6 +40,10 @@ async function renderGrid() {
 }
 
 const cell = (row: number) => document.querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${row}"] [role="gridcell"]`)!;
+const present = <T,>(value: T | null): T => {
+  if (value === null) throw new Error("not rendered yet");
+  return value;
+};
 const outline = (el: Element) => {
   const style = getComputedStyle(el);
   return { style: style.outlineStyle, width: style.outlineWidth };
@@ -63,6 +68,34 @@ describe.skipIf(server.browser !== "chromium")("forced-colors mode", () => {
     const ring = document.querySelector<HTMLElement>(gridAttrSelector("activeCellOverlay"))!;
     expect(outline(ring).style).toBe("solid");
     expect(parseFloat(outline(ring).width)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("draws the selection range with a thick Highlight border and a remote range with a dashed one", async () => {
+    let setHighlights!: ReturnType<typeof useDataGridPresence>["setPresenceHighlights"];
+    let api!: StoreApi<DataGridStoreState>;
+    function Grid() {
+      const presence = useDataGridPresence();
+      setHighlights = presence.setPresenceHighlights;
+      return (
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} plugins={[presence.plugin]}>
+          <StoreProbe onReady={(a) => (api = a)} />
+          <DataGridRoot className="h-[300px]">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    await render(<Grid />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    api.getState().actions.selectCellAt({ col: 0, row: 1 });
+    api.getState().actions.extendSelection("down");
+    setHighlights([{ id: "u1", color: "#2563eb", range: { x: 0, y: 3, width: 1, height: 2 } }]);
+    const range = await vi.waitFor(() => present(document.querySelector<HTMLElement>("[data-grid-selection-overlay]")));
+    const remote = await vi.waitFor(() => present(document.querySelector<HTMLElement>("[data-grid-presence-overlay]")));
+    expect(getComputedStyle(range).borderTopWidth).toBe("1px");
+    await setForcedColors("active");
+    expect({ range: getComputedStyle(range).borderTopWidth, remote: [getComputedStyle(remote).borderTopStyle, getComputedStyle(remote).borderTopWidth] }).toEqual({ range: "2px", remote: ["dashed", "2px"] });
   });
 
   it("draws none of the outlines without forced colors", async () => {

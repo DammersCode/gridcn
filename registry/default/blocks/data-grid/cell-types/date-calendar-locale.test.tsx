@@ -27,6 +27,21 @@ describe.each([
     expect(screen.getByRole("button", { name: "Dienstag, 1. Dezember 2026, ausgewählt" })).toBeTruthy();
   });
 
+  it("starts the week by the locale's region in an engine without week info", () => {
+    const proto = Intl.Locale.prototype;
+    const saved = ["getWeekInfo", "weekInfo"].map((key) => [key, Object.getOwnPropertyDescriptor(proto, key)] as const);
+    for (const [key] of saved) Object.defineProperty(proto, key, { configurable: true, value: undefined });
+    try {
+      render(<Calendar localeTag="de-DE" labels={labels} mode="single" defaultMonth={december} />);
+      expect(document.querySelector("th[aria-label]")?.getAttribute("aria-label")).toBe("Montag");
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(proto, key, descriptor);
+        else Reflect.deleteProperty(proto, key);
+      }
+    }
+  });
+
   it("shows bare day numbers in a locale whose day format adds a suffix", () => {
     render(<Calendar localeTag="ja-JP" labels={labels} mode="single" defaultMonth={december} />);
     const days = [...document.querySelectorAll("td button")].map((button) => button.textContent);

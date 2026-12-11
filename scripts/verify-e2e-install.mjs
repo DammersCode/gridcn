@@ -28,10 +28,10 @@ const forceSmoke = args.includes("--smoke");
 const strictTypes = args.includes("--strict");
 const itemArgs = args.filter((a) => !["--reuse", "--all", "--vite", "--smoke", "--strict"].includes(a));
 
-// data-grid-url-state-demo is excluded: it hardcodes nuqs/adapters/next/app (imports
+// data-grid-url-state-demo and data-grid-url-pages-demo are excluded: both hardcode nuqs/adapters/next/app (imports
 // next/navigation), which is the correct choice for the docs site's own Next.js demo but fails to
-// build under Vite by design — see content/docs/addons/url-state.mdx, which tells a Vite consumer
-// to use nuqs/adapters/react instead. Not a gridcn bug; pass it explicitly to still exercise it.
+// build under Vite by design — see content/docs/(build)/sort-filter-search/url-state.mdx, which tells a Vite consumer
+// to use nuqs/adapters/react instead. Not a gridcn bug; pass one explicitly to still exercise it.
 const VITE_DEFAULT_ITEMS = [
   "data-grid-demo",
   "data-grid-io-demo",

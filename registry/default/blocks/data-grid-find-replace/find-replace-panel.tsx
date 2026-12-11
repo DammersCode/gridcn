@@ -43,6 +43,8 @@ import {
   pageStartOf,
   pageUnitsOf,
   sourceRefusal,
+  followSearchHit,
+  type SearchHit,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -167,8 +169,8 @@ function usePanelState({ api, matches, searchedText }: PanelReads) {
   const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
   const [storedCursor, setCursor] = useState(0);
   // The cursor follows its cell when a write adds or drops an earlier hit.
-  const [cursorHit, setCursorHit] = useState<{ rowId: string; columnId: string } | null>(null);
-  const followed = cursorHit === null ? -1 : matches.findIndex((m) => m.rowId === cursorHit.rowId && m.columnId === cursorHit.columnId);
+  const [cursorHit, setCursorHit] = useState<SearchHit | null>(null);
+  const followed = followSearchHit(matches, cursorHit, storedCursor);
   if (followed !== -1 && followed !== storedCursor) setCursor(followed);
   const cursor = Math.max(0, Math.min(followed === -1 ? storedCursor : followed, matches.length - 1));
   // restart at the first hit during render when the query changes; a data change keeps the position

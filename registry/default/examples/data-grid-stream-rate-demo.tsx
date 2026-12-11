@@ -105,7 +105,7 @@ function RateFeed({
       }
       const elapsed = now - windowStart;
       if (elapsed >= 1000) {
-        const sorted = frames.toSorted((a, b) => a - b);
+        const sorted = [...frames].sort((a, b) => a - b);
         const perSecond = 1000 / elapsed;
         settings.current.onStats({
           fps: Math.round(frames.length * perSecond),

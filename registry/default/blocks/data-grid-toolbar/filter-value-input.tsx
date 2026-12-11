@@ -124,7 +124,7 @@ function AnyOfValueInput(props: {
       <DropdownMenuTrigger
         render={
           <Button type="button" variant="outline" className="h-8 w-full justify-start font-normal" aria-label={ariaLabel}>
-            <span className="truncate">{summary}</span>
+            <span className="truncate" title={summary}>{summary}</span>
           </Button>
         }
       />
@@ -196,7 +196,7 @@ function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: 
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" className="h-8 w-full justify-start font-normal" aria-label={ariaLabel}>
-            <span className="truncate">{summary}</span>
+            <span className="truncate" title={summary}>{summary}</span>
           </Button>
         }
       />

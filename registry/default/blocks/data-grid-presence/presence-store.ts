@@ -118,6 +118,7 @@ export type PresenceStoreApi = StoreApi<PresenceStoreState>;
 
 /** Upper bounds on peer-supplied data; entries past a bound are dropped or truncated. */
 export const MAX_PRESENCE_ENTRIES = 1000;
+const MAX_WARNED_KEYS = 100;
 const MAX_PRESENCE_ID_LENGTH = 256;
 const MAX_PRESENCE_COLOR_LENGTH = 128;
 const MAX_PRESENCE_LABEL_LENGTH = 64;
@@ -188,7 +189,8 @@ export function createPresenceStore(): PresenceStoreApi {
   const warnOnce = (key: () => string, message: string): void => {
     if (process.env.NODE_ENV === "production") return;
     const k = key();
-    if (warned.has(k)) return;
+    // peer data keys this set, so it stops at a cap
+    if (warned.has(k) || warned.size >= MAX_WARNED_KEYS) return;
     warned.add(k);
     warnDev(message);
   };

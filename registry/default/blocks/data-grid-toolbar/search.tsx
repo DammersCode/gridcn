@@ -35,6 +35,8 @@ import {
   pageOfFullRow,
   pageStartOf,
   pageUnitsOf,
+  followSearchHit,
+  type SearchHit,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { useToolbarLabels } from "./toolbar-labels";
@@ -81,8 +83,8 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text), { delayMs: debounceMs ?? providerDebounceMs });
   const [storedIndex, setMatchIndex] = useState(0);
   // The active hit follows its cell when a write adds or drops an earlier hit.
-  const [activeHit, setActiveHit] = useState<{ rowId: string; columnId: string } | null>(null);
-  const followed = activeHit === null ? -1 : matches.findIndex((m) => m.rowId === activeHit.rowId && m.columnId === activeHit.columnId);
+  const [activeHit, setActiveHit] = useState<SearchHit | null>(null);
+  const followed = followSearchHit(matches, activeHit, storedIndex);
   if (followed !== -1 && followed !== storedIndex) setMatchIndex(followed);
   const matchIndex = Math.max(0, Math.min(followed === -1 ? storedIndex : followed, matches.length - 1));
   const inputRef = useRef<HTMLInputElement | null>(null);

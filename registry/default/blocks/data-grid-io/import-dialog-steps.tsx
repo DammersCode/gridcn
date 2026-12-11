@@ -298,7 +298,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, sourcesOf, mappin
           {stateBadge && (
             <Badge id={badgeId} data-mapping-label variant={stateBadge.variant} className={cn("max-w-full", stateBadge.className)}>
               <stateBadge.Icon aria-hidden="true" />
-              <span className="truncate">{stateBadge.label(labels)}</span>
+              <span className="truncate" title={stateBadge.label(labels)}>{stateBadge.label(labels)}</span>
             </Badge>
           )}
           {invalidCount > 0 && (

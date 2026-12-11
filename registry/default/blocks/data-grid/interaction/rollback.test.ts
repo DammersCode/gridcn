@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef, DataChange } from "../types";
-import { buildRollback, rebaseOntoCurrent } from "./rollback";
+import { buildRollback, rebaseOntoCurrent, type OrphanReverts } from "./rollback";
 
 type Row = { id: string; name: string };
 
@@ -22,5 +22,19 @@ describe("lazy holes in the rows the history reads", () => {
 
   it("rebaseOntoCurrent skips an unloaded slot", () => {
     expect(rebaseOntoCurrent(change, source).ops).toMatchObject([{ type: "update", rowId: "a" }]);
+  });
+});
+
+describe("kept reverts of rows that a later write deleted", () => {
+  it("keeps 1,000 rows, drops the oldest past that, and warns in development", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const orphans: OrphanReverts = new Map();
+    const editOf = (id: string): DataChange<Row> => ({ source: "edit", ops: [{ type: "update", rowId: id, row: { id, name: "new" }, prev: { id, name: "old" }, cells: [{ columnId: "name", value: "new", prev: "old" }] }] });
+    for (let i = 0; i < 1000; i++) buildRollback(editOf(`gone${i}`), { data: [], getRowId, columns }, orphans);
+    expect(warn).not.toHaveBeenCalled();
+    buildRollback(editOf("gone1000"), { data: [], getRowId, columns }, orphans);
+    expect({ size: orphans.size, oldest: orphans.has("gone0"), newest: orphans.has("gone1000") }).toEqual({ size: 1000, oldest: false, newest: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("more than 1000 rows wait for a revert"));
+    warn.mockRestore();
   });
 });

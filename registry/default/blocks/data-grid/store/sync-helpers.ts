@@ -4,6 +4,7 @@ import { cellTypes as defaultCellTypes } from "../cell-types/cell-types";
 import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import type { AnyCellType, DataGridStoreState } from "./types";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
+import { findLastIndex } from "../lib/typed";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -68,7 +69,7 @@ export function sampledRowIdsDiffer(
   }
   const first = data.findIndex((row) => row !== undefined);
   if (first === -1) return false;
-  if (differs(first) || differs(data.findLastIndex((row) => row !== undefined))) return true;
+  if (differs(first) || differs(findLastIndex(data, (row) => row !== undefined))) return true;
   for (let k = 1; k < ROW_ID_SAMPLES - 1; k++) if (differs(Math.round((k * (data.length - 1)) / (ROW_ID_SAMPLES - 1)))) return true;
   return false;
 }
