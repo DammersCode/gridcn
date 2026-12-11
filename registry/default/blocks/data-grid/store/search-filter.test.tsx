@@ -169,4 +169,12 @@ describe("a search of several words", () => {
     act(() => s.getState().actions.setSearchText("oslo ada", { byWord: false }));
     expect(shownIds(s)).toEqual([]);
   });
+
+  it("byWord: false holds for one call only", () => {
+    const s = store();
+    act(() => s.getState().actions.setSearchText("ada oslo", { byWord: false }));
+    expect(shownIds(s)).toEqual([]);
+    act(() => s.getState().actions.setSearchText("ada oslo"));
+    expect(shownIds(s)).toEqual(["a"]);
+  });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { createDataGridStore } from "./create-store";
@@ -72,6 +72,21 @@ describe("isRowSelectable on a flat grid", () => {
     expect(grid.channel()).toEqual(["r0", "r1", "r2", "r4"]);
   });
 
+  it("select all and a range leave out a row that has not loaded", () => {
+    const rows = flat();
+    const grid = make({ defaultData: [...rows.slice(0, 2), undefined, ...rows.slice(3)] as unknown as Row[] });
+    grid.actions.setAllRowsChecked(true);
+    expect(grid.state().selection.rows.toArray()).toEqual([0, 3, 4, 5].filter((i) => i % 2 === 0));
+    expect(grid.state().selection.rows.hasIndex(2)).toBe(false);
+  });
+
+  it("a throwing predicate rejects the row", () => {
+    const grid = make({ isRowSelectable: () => { throw new Error("boom"); } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    grid.actions.setRowChecked("r0", true);
+    expect(grid.channel()).toEqual([]);
+  });
+
   it("selectAllMatching refuses where unloaded rows hide the answer", () => {
     const grid = make({ totalRowCount: 100, checkedRowsLifetime: "across-filters" });
     expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
@@ -88,12 +103,20 @@ describe("isRowSelectable on a tree", () => {
     { id: "a2", parent: "a", name: "a2", locked: false },
     { id: "b", parent: null, name: "b", locked: true },
   ];
-  const tree = () => make({ defaultData: treeRows(), tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED } as unknown as Partial<InternalSyncProps>);
+  const tree = (props: Partial<InternalSyncProps> = {}) => make({ defaultData: treeRows(), tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as Partial<InternalSyncProps>);
 
   it("a checked parent covers its selectable descendants and skips the locked one", () => {
     const grid = tree();
     grid.actions.setRowChecked("a", true);
     expect(grid.selected()).toEqual(["a", "a1x", "a2"]);
+  });
+
+  it("a host check on a locked leaf survives a later check of its parent", () => {
+    const grid = tree({ isRowSelectable: (row: Row) => row.id !== "a2" } as Partial<InternalSyncProps>);
+    grid.actions.setCheckedRowIds(["a2"]);
+    expect(grid.selected()).toEqual(["a2"]);
+    grid.actions.setRowChecked("a", true);
+    expect(grid.selected()).toEqual(["a", "a1", "a1x", "a2"]);
   });
 
   it("a locked row cannot be checked, and select all leaves it out and still reads checked", () => {

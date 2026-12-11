@@ -224,6 +224,7 @@ describe("selection config defaults and gating", () => {
       enableColumnSelection: true,
       enableRangeSelection: true,
       enableMultiRange: true,
+      enableMultiRowSelection: true,
       checkedRowsLifetime: "until-click",
     });
   });

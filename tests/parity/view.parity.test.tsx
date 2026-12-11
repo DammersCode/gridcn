@@ -29,7 +29,7 @@ describe("sort, filter, and search with client pagination", () => {
 
   it("search counts the matches on every page and highlights the shown page", async () => {
     const grid = await mountMode("PC", { props: { searchMode: "highlight" } });
-    grid.act(() => grid.state().actions.setSearchText("Name 5"));
+    grid.act(() => grid.state().actions.setSearchText("\"Name 5\""));
     expect(grid.state().searchMatches).toHaveLength(1);
     expect(grid.state().searchMatchSet.size).toBe(0);
     grid.goToPage(2);

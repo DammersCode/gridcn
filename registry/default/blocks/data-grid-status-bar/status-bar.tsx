@@ -102,7 +102,7 @@ export function DataGridStatusBar({
 
   const showStats = stats.cells >= 2;
   const total = useDataGridSelector(matchingRowTotal);
-  const canSelectAllMatching = useDataGridSelector((s) => s.checkedRowsLifetime === "across-filters");
+  const canSelectAllMatching = useDataGridSelector((s) => s.checkedRowsLifetime === "across-filters" && s.enableMultiRowSelection && !s.isRowSelectable);
   const allMatching = useDataGridSelector((s) => s.allMatching || s.treeChecks?.all === true);
   const pageRows = useDataGridSelector(dataRowsInView);
   const pageChecked = useDataGridSelector((s) => (s.treeChecks ? s.treeChecks.allKept : s.viewIndex.length > 0 && s.selection.rows.hasAll([0, s.viewIndex.length])));

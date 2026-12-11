@@ -14,10 +14,10 @@ import { useDataGridServerRows } from "./use-data-grid-server-rows";
 const columns = [{ id: "name", header: "Name", accessorKey: "name" }];
 
 // A server tree in pages mode (pagination by roots) with checkSubtree; the grid store reads the hook's props as the grid would.
-function mount(extra: Record<string, unknown> = {}) {
+function mount(extra: Record<string, unknown> = {}, gridExtra: Record<string, unknown> = {}) {
   const server = fakeTreeServer(treeRowsOf(4));
   const hook = renderHook(() => useDataGridServerRows<TreeRow>({ fetchRows: server.fetchRows, defaultPageSize: 2, getParentId: (row) => row.parent, hasChildren: server.hasChildren, ...extra }));
-  const props = () => ({ ...hook.result.current.gridProps, columns, getRowId: (row: TreeRow) => row.id, tree: treeData, checkSubtree: true }) as unknown as InternalSyncProps;
+  const props = () => ({ ...hook.result.current.gridProps, columns, getRowId: (row: TreeRow) => row.id, tree: treeData, checkSubtree: true, ...gridExtra }) as unknown as InternalSyncProps;
   let store: ReturnType<typeof createDataGridStore> | null = null;
   const grid = () => (store ??= createDataGridStore(props()));
   const sync = () => getInternalActions(grid())._syncProps(props());
@@ -89,6 +89,14 @@ describe("checkSubtree on a server tree", () => {
     store.getState().actions.setSelection({ rowIds: ["r0"], columnIds: [] } as never);
     expect(store.getState().treeChecks).toBe(before);
     expect(t.selected()).toMatchObject({ mode: "tree", checkedIds: ["r0"], count: null });
+  });
+
+  it("isRowSelectable keeps an unselectable root out of the header check and refuses selectAllMatching", async () => {
+    const t = mount({}, { isRowSelectable: (row: TreeRow) => row.id !== "r1" });
+    await waitFor(() => expect(t.hook.result.current.gridProps.data.map((row) => row?.id)).toEqual(["r0", "r1"]));
+    t.grid().getState().actions.setAllRowsChecked(true);
+    expect(t.selected()).toMatchObject({ mode: "tree", all: false, checkedIds: ["r0"] });
+    expect(t.grid().getState().actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
   });
 
   it("selectAllMatching while server-held returns server-held (guard)", async () => {

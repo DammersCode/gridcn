@@ -61,9 +61,9 @@ Put a phrase in double quotes to keep it as one word: `"new york"`. The highligh
 
 The search reads each cell as its search text. That is the `toSearchText` of its cell type, or else its `toText`. A column without a registered `type` matches its raw value as text. The built-in `select` type declares `toSearchText`, so a `select` column matches the choice label. Its filters match the stored value.
 
-`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false`, and `byWord` to `true`. All three stay set across later searches.
+`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false` and stay set across later searches. `byWord` defaults to `true` and holds for that call only.
 
-The [find and replace](/docs/sort-filter-search/find-replace) panel sets `byWord` to `false`, so it finds the exact text that it replaces. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
+The [find and replace](/docs/sort-filter-search/find-replace) panel passes `byWord: false`, so it finds the exact text that it replaces. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 

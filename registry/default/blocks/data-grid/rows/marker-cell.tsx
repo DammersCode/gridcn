@@ -133,6 +133,8 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
             "after:inset-x-0",
             showGrip && "cursor-pointer",
+            // the checkbox is a span, so the `disabled:` variant of the base style never matches
+            "data-disabled:cursor-not-allowed data-disabled:opacity-50",
             swapOnHover && "hidden group-hover:flex data-checked:flex",
             (isRowChannelSelected || isMixed) && "flex",
           )}

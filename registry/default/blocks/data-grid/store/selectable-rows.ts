@@ -2,14 +2,17 @@ import { CompactSelection, compactSelectionFromRuns } from "../selection/compact
 import { subtractRuns } from "../selection/subtract-runs";
 import type { CompactSelectionLike } from "../types";
 import type { DataGridStoreState } from "./types";
+import { callOnce } from "./write-ack";
 import { dataIndexAt } from "./view-rows";
 
-type Source = Pick<DataGridStoreState, "data" | "getRowId" | "viewIndex" | "isRowSelectable">;
+type Source = Pick<DataGridStoreState, "data" | "getRowId" | "viewIndex" | "isRowSelectable"> & { dataWrite?: object | undefined };
 
-/** Whether the data row may be checked; an unloaded row counts as selectable because the predicate cannot read it. */
-export function isDataRowSelectable(s: Pick<Source, "data" | "getRowId" | "isRowSelectable">, dataIndex: number): boolean {
+/** Whether the data row may be checked; an unloaded row may not, since the predicate cannot read it, and a predicate that throws rejects the row. */
+export function isDataRowSelectable(s: Pick<Source, "data" | "getRowId" | "isRowSelectable"> & { dataWrite?: object | undefined }, dataIndex: number): boolean {
+  const test = s.isRowSelectable;
+  if (!test) return true;
   const row = s.data[dataIndex];
-  return !s.isRowSelectable || row === undefined || s.isRowSelectable(row, s.getRowId(row, dataIndex));
+  return row !== undefined && callOnce(s.dataWrite, "isRowSelectable", () => test(row, s.getRowId(row, dataIndex)), () => false);
 }
 
 /** Whether the view row may be checked; a group row always may. */
@@ -42,8 +45,14 @@ export function withoutNewUnselectable(s: Source, rows: CompactSelectionLike, pr
   return kept.equals(own) ? own : kept;
 }
 
-/** Whether every selectable view row is in `rows`, with at least one selectable row. */
+let lastHeld: { rows: CompactSelectionLike; blocked: CompactSelection; length: number; held: boolean } | null = null;
+
+/** Whether every selectable view row is in `rows`, with at least one selectable row; the last answer is reused while the inputs stay the same objects. */
 export function holdsAllSelectable(s: Source, rows: CompactSelectionLike): boolean {
-  const gaps = subtractRuns([[0, s.viewIndex.length]], unselectableViewRows(s).runs());
-  return gaps.length > 0 && subtractRuns(gaps, rows.runs()).length === 0;
+  const blocked = unselectableViewRows(s);
+  if (lastHeld?.rows === rows && lastHeld.blocked === blocked && lastHeld.length === s.viewIndex.length) return lastHeld.held;
+  const gaps = subtractRuns([[0, s.viewIndex.length]], blocked.runs());
+  const held = gaps.length > 0 && subtractRuns(gaps, rows.runs()).length === 0;
+  lastHeld = { rows, blocked, length: s.viewIndex.length, held };
+  return held;
 }

@@ -89,7 +89,7 @@ function Orders({ orders }: { orders: Order[] }) {
 }
 ```
 
-The header checkbox reads checked once every selectable row holds a check. In a tree, a checked parent checks its selectable descendants and skips the others.
+Pass a stable function, defined outside the component or wrapped in `useCallback`. A new function makes the grid read every row again. The header checkbox reads checked once every selectable row holds a check. In a tree, a checked parent checks its selectable descendants and skips the others.
 
 The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actions.setCheckedRowIds` keep an unselectable row that they name. A user action never adds another one. With `totalRowCount`, select all checks the loaded rows only. `selectAllMatching()` returns the reason `"disabled"`, since the grid cannot read rows it has not loaded.
 

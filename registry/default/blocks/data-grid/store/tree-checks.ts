@@ -191,8 +191,8 @@ function evaluate(m: Model, rule: Rule, view: readonly number[], remembers: bool
   };
 }
 
-/** The minimal rule whose own states are `desired`; rows in `touched` lose an exact decision, and a server decision below one of them goes. */
-function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touched: Uint8Array, all: boolean): Rule | null {
+/** The minimal rule whose own states are `desired`, plus a decision for each `forced` row; rows in `touched` lose an exact decision, and a server decision below one of them goes. */
+function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touched: Uint8Array, forced: Uint8Array, all: boolean): Rule | null {
   const decisions = new Map<string, CheckDecision>();
   const paths = new Map<string, readonly string[]>();
   const exact = (i: number) => dec[i] === 3 && !touched[i] && desired[i] === 1;
@@ -204,7 +204,7 @@ function ruleOf(m: Model, prev: Rule, dec: Int8Array, desired: Int8Array, touche
       desired[i] = inherited;
       continue;
     }
-    if (!exact(i) && desired[i] === inherited) continue;
+    if (!exact(i) && desired[i] === inherited && !forced[i]) continue;
     decisions.set(id, exact(i) ? 2 : (desired[i] as 0 | 1)); // desired[i] is 0 or 1 here; the bounds exclude undefined
     if (m.server) {
       const ancestors: string[] = [];
@@ -245,11 +245,11 @@ function rowsOf(checks: TreeChecks | null, view: readonly number[], m: Model): C
   return CompactSelection.fromArray(rows);
 }
 
-type Gesture = (m: Model, own: Int8Array, desired: Int8Array, touched: Uint8Array) => boolean | void;
+type Gesture = (m: Model, own: Int8Array, desired: Int8Array, touched: Uint8Array, forced: Uint8Array) => boolean | void;
 
 /** A gesture of the user: a row that may not be checked keeps the state it had, so only a host can check it. */
-const byUser = (s: CheckSource, gesture: Gesture): Gesture => (m, own, desired, touched) => {
-  const all = gesture(m, own, desired, touched);
+const byUser = (s: CheckSource, gesture: Gesture): Gesture => (m, own, desired, touched, forced) => {
+  const all = gesture(m, own, desired, touched, forced);
   if (s.isRowSelectable) for (let i = 0; i < m.n; i++) if (desired[i] === 1 && own[i] !== 1 && m.id(i) !== undefined && !isDataRowSelectable(s, i)) desired[i] = own[i] ?? 0;
   return all;
 };
@@ -281,8 +281,11 @@ function write(s: CheckSource, gesture: Gesture, base: Rule | null = s.treeCheck
   const own = ownStates(m, prev, dec);
   const desired = own.slice();
   const touched = new Uint8Array(m.n);
-  if (gesture(m, own, desired, touched)) return patchOf(s, m, { all: true, decisions: new Map(), paths: new Map() });
-  const rule = ruleOf(m, prev, dec, desired, touched, prev.all);
+  const forced = new Uint8Array(m.n);
+  if (gesture(m, own, desired, touched, forced)) return patchOf(s, m, { all: true, decisions: new Map(), paths: new Map() });
+  // A check the host made on an unselectable row stays a decision of its own, so the row keeps it under a parent.
+  if (s.isRowSelectable) for (let i = 0; i < m.n; i++) if ((dec[i] ?? 0) >= 2 && desired[i] === 1 && !isDataRowSelectable(s, i)) forced[i] = 1;
+  const rule = ruleOf(m, prev, dec, desired, touched, forced, prev.all);
   if (!rule) warnCap(s, cleared);
   // A flat gesture that leaves no row checked ends the rule, so the header reads unchecked; a carry keeps it for a later rename.
   return patchOf(s, m, rule && m.flat && !cleared && !desired.includes(1) ? EMPTY_RULE : rule);
@@ -328,7 +331,7 @@ function range(s: CheckSource, from: number, to: number, checked: boolean, base:
 /** The header box check; `wholeResult` sets `all` instead of checking each kept root. */
 function checkKept(s: CheckSource, wholeResult: boolean, everyPage = false): CheckPatch {
   return write(s, byUser(s, (m, _own, desired, touched) => {
-    if (wholeResult && !(s.isRowSelectable && !m.server)) return true;
+    if (wholeResult && !s.isRowSelectable) return true;
     for (const root of keptRoots(m, everyPage || wholeResult ? m.inTree : m.kept)) setSubtree(m, desired, touched, root, true, true);
     return false;
   }));
@@ -352,12 +355,14 @@ const dropShown = (s: CheckSource, remembered: readonly string[] = NONE): CheckP
 function fromIds(s: CheckSource, ids: ReadonlySet<string>): CheckPatch {
   const current = s.treeChecks?.checkedIds ?? NONE;
   if (current.length === ids.size && current.every((id) => ids.has(id))) return { treeChecks: s.treeChecks, selection: s.selection };
-  return write(s, (m, _own, desired, touched) => {
+  return write(s, (m, _own, desired, touched, forced) => {
     desired.fill(0);
     for (const root of keptRoots(m, m.inTree)) setSubtree(m, desired, touched, root, false, true);
     for (const id of ids) {
       const i = m.idx.get(id);
-      if (i !== undefined) desired[i] = 1;
+      if (i === undefined) continue;
+      desired[i] = 1;
+      if (s.isRowSelectable && !isDataRowSelectable(s, i)) forced[i] = 1;
     }
   }, null);
 }
@@ -429,8 +434,9 @@ function rowClick(s: CheckSource, index: number, additive: boolean | undefined, 
 const headerCheck = (s: CheckSource): CheckPatch => checkKept(s, isServer(s) ? viewHoldsUnloadedRows(s) : !paged(s) && s.filterState.length === 0 && !clientSearchNarrows(s));
 
 /** `selectAllMatching` on a tree: a refusal, `"header"` when the kept rows are the whole result, else the patch that checks it. */
-function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "filterMode">, total: number | null | undefined): CheckPatch | "header" | { ok: false; reason: "needs-total-row-count" | "needs-across-filters" } {
+function allMatching(s: CheckSource & Pick<DataGridStoreState, "sortMode" | "filterMode">, total: number | null | undefined): CheckPatch | "header" | { ok: false; reason: "needs-total-row-count" | "needs-across-filters" | "disabled" } {
   const server = isServer(s);
+  if (s.isRowSelectable && server) return { ok: false, reason: "disabled" };
   const loaded = s.viewIndex.filter((row) => row >= 0 && s.data[row] !== undefined).length;
   if (!(server ? (typeof total === "number" ? total > loaded : viewHoldsUnloadedRows(s)) : paged(s))) {
     return !server && (s.sortMode === "server" || s.filterMode === "server") ? { ok: false, reason: "needs-total-row-count" } : "header";

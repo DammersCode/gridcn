@@ -22,8 +22,10 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
   return {
     setSearchText(text, options) {
       const s = get();
-      const searchOptions = options ? { ...s.searchOptions, matchCase: options.matchCase ?? s.searchOptions.matchCase, wholeCell: options.wholeCell ?? s.searchOptions.wholeCell, byWord: options.byWord ?? s.searchOptions.byWord } : s.searchOptions;
-      const optionsChanged = searchOptions.matchCase !== s.searchOptions.matchCase || searchOptions.wholeCell !== s.searchOptions.wholeCell || searchOptions.byWord !== s.searchOptions.byWord;
+      // `byWord` holds for one call only, so the find panel that turns it off leaves the toolbar search by word.
+      const wanted = { ...s.searchOptions, matchCase: options?.matchCase ?? s.searchOptions.matchCase, wholeCell: options?.wholeCell ?? s.searchOptions.wholeCell, byWord: options?.byWord };
+      const optionsChanged = wanted.matchCase !== s.searchOptions.matchCase || wanted.wholeCell !== s.searchOptions.wholeCell || wanted.byWord !== s.searchOptions.byWord;
+      const searchOptions = optionsChanged ? wanted : s.searchOptions;
       const applies = !s.searchControlled || optionsChanged;
       const nextText = s.searchControlled ? s.searchText : text;
       // The old list first: the memo keeps one list per filters array, and the sync baseline must hold the new one.
