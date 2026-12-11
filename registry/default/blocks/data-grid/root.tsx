@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
 import { cn } from "@/lib/utils";
@@ -567,6 +567,28 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
   );
 }
 
+const TRUNCATED_TITLE = "data-grid-truncated-title";
+
+/** Titles the hovered cell or header text with its full text while it is cut off; each hover recomputes it, as rows reuse their elements. */
+function titleTruncatedText(event: ReactPointerEvent<HTMLDivElement>): void {
+  const text = event.target instanceof Element ? event.target.closest<HTMLElement>(".truncate") : null;
+  const owner = text?.closest('[role="gridcell"], [role="columnheader"]');
+  if (!text || !owner || owner.getAttribute("aria-invalid") === "true" || (text.title !== "" && !text.hasAttribute(TRUNCATED_TITLE))) return;
+  if (text.scrollWidth > text.clientWidth) {
+    text.title = text.textContent ?? "";
+    text.setAttribute(TRUNCATED_TITLE, "");
+  } else {
+    text.removeAttribute("title");
+    text.removeAttribute(TRUNCATED_TITLE);
+  }
+}
+
+/** Refreshes a title the grid set when its text changed under a resting pointer; a move over other text reads no layout. */
+function refreshTruncatedTitle(event: ReactPointerEvent<HTMLDivElement>): void {
+  const text = event.target instanceof Element ? event.target.closest<HTMLElement>(`[${TRUNCATED_TITLE}]`) : null;
+  if (text && text.title !== text.textContent) titleTruncatedText(event);
+}
+
 /** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
 export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
@@ -605,6 +627,8 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         style={extent.rootStyle}
         onKeyDown={handlers.onKeyDown}
         onPointerDown={handlers.onRootPointerDown}
+        onPointerOver={props.tooltipWhenTruncated ? titleTruncatedText : undefined}
+        onPointerMove={props.tooltipWhenTruncated ? refreshTruncatedTitle : undefined}
         onContextMenuCapture={suppressNativeTouchContextMenu}
         onPointerDownCapture={(event) => {
           handlers.onRootPointerDownCapture(event);

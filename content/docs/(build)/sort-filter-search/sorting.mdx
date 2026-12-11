@@ -63,6 +63,25 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 By default, a plain header click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column.
 
+`sortingOrder` on a column sets the cycle of a header click. `["asc", "desc"]` leaves out the unsorted step. To set it for every column, pass it in `defaultColumn`. This date column sorts newest first:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string; updatedAt: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+  {
+    id: "updatedAt",
+    header: "Updated",
+    accessorKey: "updatedAt",
+    type: "date",
+    sortingOrder: ["desc", "asc", null],
+  },
+]);
+```
+
 A header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
 
 `sortable: false` on a column removes it from the header click and from the sort list. Code can still sort it with `actions.setSortState()`, and the header then shows the arrow and `aria-sort`. Read the sorts with `useDataGridSortState()`.

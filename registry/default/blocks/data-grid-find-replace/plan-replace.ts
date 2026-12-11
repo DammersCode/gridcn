@@ -1,5 +1,5 @@
 import { numberCellType, type AnyColumnDef, type CellPatch, type CellRef, type SearchOptions } from "@/registry/default/blocks/data-grid/data-grid";
-import { createTextMatcher, dataIndexOf, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { createTextMatcher, dataIndexOf, stripDiacritics, fullViewOf, isColumnReadOnly, isUnparseable, reportCallbackErrorOnce, safeFromText, selectionContainsCell, toSafeText, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fieldOf, at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest find or replacement text; longer input is cut. */
@@ -19,6 +19,8 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 
 /** The options of one replace: the search options, the scope, and the cell limit. */
 export type ReplaceOptions = SearchOptions & {
+  /** Ignores the accents of Latin letters, as the grid's `ignoreDiacritics` does. */
+  ignoreDiacritics?: boolean | undefined;
   /** `"view"` (default) covers every visible column of the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;
   /** Most cells one plan targets; default 10,000, clamped to 1..100,000. */
@@ -78,15 +80,22 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
   };
 }
 
-/** Lowercases `text` for matching; `sourceAt` maps each folded index to its source index when lowercasing changed the length. */
-function foldText(text: string, matchCase: boolean): { folded: string; sourceAt: number[] | null } {
+/** Folds `text` for matching: lowercase unless `matchCase`, and without accents with `ignoreDiacritics`. */
+const foldOf = (matchCase: boolean, ignoreDiacritics: boolean) => (text: string): string => {
   const lower = matchCase ? text : text.toLowerCase();
-  if (lower.length === text.length) return { folded: lower, sourceAt: null };
+  return ignoreDiacritics ? stripDiacritics(lower) : lower;
+};
+
+/** Folds `text` for matching; `sourceAt` maps each folded index to its source index when folding changed the length. */
+function foldText(text: string, fold: (text: string) => string, ignoreDiacritics: boolean): { folded: string; sourceAt: number[] | null } {
+  const whole = fold(text);
+  // An accent fold can shrink and grow one text at once, so only a plain case fold keeps equal lengths aligned.
+  if (whole.length === text.length && (!ignoreDiacritics || whole === text.toLowerCase())) return { folded: whole, sourceAt: null };
   const parts: string[] = [];
   const sourceAt: number[] = [];
   let i = 0;
   for (const char of text) {
-    const lowered = char.toLowerCase();
+    const lowered = fold(char);
     parts.push(lowered);
     for (let k = 0; k < lowered.length; k++) sourceAt.push(i);
     i += char.length;
@@ -95,9 +104,9 @@ function foldText(text: string, matchCase: boolean): { folded: string; sourceAt:
 }
 
 /** Replaces every occurrence of `needle` in `text`; `null` when the result would pass the cell cap, `found: false` when no whole-character occurrence exists. */
-function replaceOccurrences(text: string, needle: string, replacement: string, matchCase: boolean): { text: string; found: boolean } | null {
-  const target = matchCase ? needle : needle.toLowerCase();
-  const { folded, sourceAt } = foldText(text, matchCase);
+function replaceOccurrences(text: string, needle: string, replacement: string, fold: (text: string) => string, ignoreDiacritics: boolean): { text: string; found: boolean } | null {
+  const target = fold(needle);
+  const { folded, sourceAt } = foldText(text, fold, ignoreDiacritics);
   const startsOnChar = (map: readonly number[], hit: number) => hit === 0 || hit === folded.length || map[hit - 1] !== map[hit];
   const spans: [number, number][] = [];
   let projected = text.length;
@@ -142,7 +151,8 @@ export function planReplace(
   const isMatch = createTextMatcher(needle, options);
   if (isMatch === null) return plan;
 
-  const { matchCase = false, wholeCell = false, scope = "view", only, skip } = options;
+  const { matchCase = false, wholeCell = false, ignoreDiacritics = false, scope = "view", only, skip } = options;
+  const fold = foldOf(matchCase, ignoreDiacritics);
   const to = replacement.slice(0, MAX_REPLACE_INPUT_LENGTH);
   const limit = resolveReplaceLimit(options.replaceAllLimit);
   const columns = state.visibleColumns.map((column) => planColumn(column, state.cellTypes));
@@ -158,7 +168,7 @@ export function planReplace(
       plan.skipped.push({ ref, reason: "readOnly" });
       return true;
     }
-    const replaced = wholeCell ? { text: to, found: true } : replaceOccurrences(text, needle, to, matchCase);
+    const replaced = wholeCell ? { text: to, found: true } : replaceOccurrences(text, needle, to, fold, ignoreDiacritics);
     if (replaced === null) {
       plan.skipped.push({ ref, reason: "too-long" });
       return true;

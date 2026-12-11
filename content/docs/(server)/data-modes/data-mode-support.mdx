@@ -85,6 +85,17 @@ A grid feature can behave differently on a local array, on server pages and on s
       <td className="text-center"><ParityCell status="n/a" note={"Search highlights loaded rows and never filters."} /></td>
       <td className="text-center"><ParityCell status="n/a" note={"Search writes no data."} /></td>
     </tr>
+    <tr id="parity-ignore-diacritics">
+      <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/sort-filter-search/filtering">Accent-insensitive filter and search</a></th>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"Your server compares the text."} /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"Your server compares the text."} /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="supported" /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"Your server compares the text."} /></td>
+      <td className="text-center"><ParityCell status="n/a" note={"Filter and search write no data."} /></td>
+    </tr>
     <tr id="parity-search-mode">
       <th scope="row" className="sticky left-0 z-10 w-32 min-w-32 max-w-32 whitespace-normal sm:w-52 sm:min-w-52 sm:max-w-52 bg-fd-card text-left font-normal"><a href="/docs/sort-filter-search/quick-search#search-mode">Search hides rows</a></th>
       <td className="text-center"><ParityCell status="supported" /></td>
@@ -780,6 +791,12 @@ A sort or filter on a column that is not in `columns` drops with a development w
 - The grid search highlights and navigates loaded rows. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.
 - **FS**: n/a: Search highlights loaded rows and never filters.
 - **API**: n/a: Search writes no data.
+
+### Accent-insensitive filter and search
+
+- A server request does not carry it.
+- **PS, Z, FS**: n/a: Your server compares the text.
+- **API**: n/a: Filter and search write no data.
 
 ### Search hides rows
 

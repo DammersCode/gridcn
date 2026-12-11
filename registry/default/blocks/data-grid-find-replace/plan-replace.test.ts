@@ -177,6 +177,15 @@ describe("planReplace", () => {
     expect(second.remaining).toBe(true);
   });
 
+  it.each([
+    ["José Ruiz", "jose", "X Ruiz"],
+    ["Jose\u0301 and Josè", "josé", "X and X"],
+    ["Ünal Ünal", "un", "Xal Xal"],
+  ])("ignoreDiacritics replaces the accented occurrences in %s", (name, find, expected) => {
+    const plan = planReplace(makeState([{ id: "a", name, qty: 1, tag: null }]), find, "X", { ignoreDiacritics: true });
+    expect(plan.patches[0]!.value).toBe(expected);
+  });
+
   it("replaces a needle with a length-changing character in decomposed text", () => {
     const data = [{ id: "a", name: "i̇ and İ", qty: 1, tag: null }];
     const plan = planReplace(makeState(data), "İ", "x", {});

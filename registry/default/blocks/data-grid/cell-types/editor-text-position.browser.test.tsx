@@ -148,17 +148,20 @@ describe("long text editor in a tall row", () => {
   });
 });
 
-describe("popover editors open over the cell on a right-to-left page", () => {
+describe.each([
+  { setup: "a right-to-left page", pageDir: "rtl", direction: undefined },
+  { setup: "a right-to-left grid on a left-to-right page", pageDir: "", direction: "rtl" },
+] as const)("popover editors open over the cell in $setup", ({ pageDir, direction }) => {
   beforeEach(async () => {
     await page.viewport(1280, 800);
-    document.documentElement.dir = "rtl";
+    document.documentElement.dir = pageDir;
   });
   afterEach(() => {
     document.documentElement.dir = "";
   });
 
   it("long text: the first line starts where the display text starts", async () => {
-    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[1100px]" />);
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} direction={direction} className="h-[200px] w-[1100px]" />);
     const cell = cellOf("notes") as HTMLElement;
     await userEvent.click(cell);
     const before = measureText(cell, true);
@@ -172,7 +175,7 @@ describe("popover editors open over the cell on a right-to-left page", () => {
   });
 
   it("date: the calendar popup starts at the cell's right edge", async () => {
-    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[1100px]" />);
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} direction={direction} className="h-[200px] w-[1100px]" />);
     const cell = cellOf("date") as HTMLElement;
     await userEvent.click(cell);
     await userEvent.keyboard("{F2}");

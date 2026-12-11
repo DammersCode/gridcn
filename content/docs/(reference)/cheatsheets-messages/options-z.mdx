@@ -124,6 +124,7 @@ The first table has one row for each option. The Purpose column gives the first 
 | <span id="headers-exportgrid" />`headers` | Replaces the header text of the named columns. | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#shape-output) |
 | <span id="headers-printgrid" />`headers` | Header text per column id, replacing the column's label. | `printGrid` | [Export options](/docs/add-options/import-export/export-options#printgridoptions) |
 | <span id="hideresolved-usedatagridcomments" />`hideResolved` | Hide the markers of resolved-only cells. | `useDataGridComments` | [Comments options](/docs/add-options/server/comments-options) |
+| <span id="ignorediacritics-planreplace" />`ignoreDiacritics` | Ignores the accents of Latin letters, as the grid's `ignoreDiacritics` does. | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | <span id="importdefaults-datagridimportbutton" />`importDefaults` | Consumer-configurable preselection defaults. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="importlimits-datagridimportbutton" />`importLimits` | Size, row, column, cell, and unpacked-size bounds for the file. Omitted fields use `DEFAULT_IMPORT_LIMITS`. | `DataGridImportButton`, `DataGridImportDialog` | [Import options](/docs/add-options/import-export/import-options#datagridimportdialogprops) |
 | <span id="includeheaders-exportgrid" />`includeHeaders` | Whether to emit a header row. Default true. | `exportGrid` | [Export options](/docs/add-options/import-export/export-options#exportgridoptions) |
@@ -316,7 +317,7 @@ Options of the sort, filter, search, saved views, and URL add-ons.
 | `className`, `labels` | `DataGridSortList` | [Sort list options](/docs/add-options/sort-filter-search/sort-list-options) |
 | `column`, `index`, `className`, `setFilterOperator`, `onError`, `labels` | `DataGridHeaderFilter` | [Toolbar options](/docs/add-options/sort-filter-search/toolbar-options#datagridheaderfilter) |
 | `scope`, `replaceAllLimit`, `processReplace`, `findScope`, `className`, `labels` | `useDataGridFindReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#usedatagridfindreplace) |
-| `matchCase`, `wholeCell`, `only`, `skip`, `scope`, `replaceAllLimit` | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
+| `matchCase`, `wholeCell`, `ignoreDiacritics`, `only`, `skip`, `scope`, `replaceAllLimit` | `planReplace` | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#planreplace) |
 | `storage`, `value`, `defaultValue`, `onValueChange`, `enableDefaultView`, `onError` | `useDataGridViews`, `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | `className`, `labels` | `DataGridViews` | [Saved views options](/docs/add-options/sort-filter-search/saved-views-options#options) |
 | `prefix`, `spec`, `layout`, `enableNavigationSync` | `DataGridUrlState`, `useDataGridUrlState` | [URL state options](/docs/add-options/sort-filter-search/url-state-options#usedatagridurlstate) |

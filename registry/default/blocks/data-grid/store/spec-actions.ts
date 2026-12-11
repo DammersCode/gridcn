@@ -70,7 +70,7 @@ export function createSpecActions(kit: StoreKit): SpecActions {
   return {
     toggleSort(columnId, { additive = false } = {}) {
       const s = get();
-      const direction = nextDirection(s.sortState.find((sort) => sort.columnId === columnId)?.direction);
+      const direction = nextDirection(s.sortState.find((sort) => sort.columnId === columnId)?.direction, s.columns.find((column) => column.id === columnId)?.sortingOrder);
       const single = direction === null ? [] : [{ columnId, direction }];
       commitSorts(kit, s, additive ? toggleSortAdditive(s.sortState, columnId, direction) : single);
     },

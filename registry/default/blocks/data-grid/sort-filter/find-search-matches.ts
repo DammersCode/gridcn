@@ -1,5 +1,6 @@
 import { searchTextReader, type CellAccessor } from "./build-view-index";
 import type { SearchOptions } from "../types";
+import { stripDiacritics } from "./strip-diacritics";
 
 /** One search hit, in row-major order, for highlight and next/prev navigation. A hit on a data row carries its `rowId`; a hit under a closed tree parent has `row: -1`, and `reveal(rowId)` opens it. */
 export type SearchMatch = { row: number; columnId: string; rowId?: string | undefined };
@@ -19,12 +20,18 @@ export function followSearchHit(matches: readonly SearchMatch[], hit: SearchHit 
 
 /**
  * The cell-text predicate behind the quick search: the trimmed `search` as a literal substring (or,
- * with `wholeCell`, the whole text), case-insensitive unless `matchCase`. `null` for a blank search.
+ * with `wholeCell`, the whole text), case-insensitive unless `matchCase`, accent-insensitive with
+ * `ignoreDiacritics`. `null` for a blank search.
  */
-export function createTextMatcher(search: string, options: SearchOptions = {}): ((text: string) => boolean) | null {
+export function createTextMatcher(search: string, options: SearchOptions & { ignoreDiacritics?: boolean | undefined } = {}): ((text: string) => boolean) | null {
   const trimmed = search.trim();
   if (trimmed === "") return null;
-  const { matchCase = false, wholeCell = false } = options;
+  const { matchCase = false, wholeCell = false, ignoreDiacritics = false } = options;
+  if (ignoreDiacritics) {
+    const fold = matchCase ? stripDiacritics : (text: string) => stripDiacritics(text.toLowerCase());
+    const folded = fold(trimmed);
+    return wholeCell ? (text) => fold(text) === folded : (text) => fold(text).includes(folded);
+  }
   if (matchCase) return wholeCell ? (text) => text === trimmed : (text) => text.includes(trimmed);
   const needle = trimmed.toLowerCase();
   return wholeCell ? (text) => text.toLowerCase() === needle : (text) => text.toLowerCase().includes(needle);
@@ -44,7 +51,7 @@ export function findSearchMatches(
   search: string,
   columnIds: string[],
   maxMatches?: number,
-  options?: SearchOptions,
+  options?: SearchOptions & { ignoreDiacritics?: boolean | undefined },
 ): SearchMatch[] {
   const matches: SearchMatch[] = [];
   const isMatch = createTextMatcher(search, options);

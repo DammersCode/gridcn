@@ -15,7 +15,7 @@ const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, sea
 export function narrowedSearchView(s: DataGridStoreState, next: DataGridStoreState): number[] | null {
   const before = viewSearchOf(s);
   const after = viewSearchOf(next);
-  if (!before || !after || after.options.wholeCell || before.options.wholeCell || before.options.matchCase !== after.options.matchCase) return null;
+  if (!before || !after || after.options.wholeCell || before.options.wholeCell || before.options.matchCase !== after.options.matchCase || before.options.ignoreDiacritics !== after.options.ignoreDiacritics) return null;
   if (!needleOfSearch(after).includes(needleOfSearch(before)) || !sameIds(before.columnIds, after.columnIds)) return null;
   // A pending, deferred, or stale row can sit where a rebuild would not put it.
   if (!isSettledPlainView(s) || s.data !== next.data || s.columns !== next.columns || s.sortState !== next.sortState) return null;

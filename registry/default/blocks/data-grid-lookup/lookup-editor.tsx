@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useDebouncedInput } from "@/registry/default/hooks/use-debounce";
-import { useCommitGuard, useDataGridLabels, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCellTextInsets, useCommitGuard, useDataGridLabels, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, emitAddonError, isComposingKey, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   adoptOwner,
@@ -43,6 +43,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
   const grid = useDataGridStoreApi();
   const gridLocale = useDataGridSelector((s) => s.locale);
   const gridLabels = useDataGridLabels();
+  const { align, dir } = useCellTextInsets();
   const labels = resolveLookupLabels({ locale: gridLocale, labels: gridLabels }, options?.labels);
   const minQueryLength = Math.max(0, options?.minQueryLength ?? 0);
   const providerDelay = useDataGridInputDebounce();
@@ -166,7 +167,7 @@ export function LookupEditor(props: CellEditorProps<unknown, LookupValue, Lookup
       <PopoverTrigger nativeButton={false} tabIndex={-1} render={<span className="block w-full min-w-0 truncate" />}>
         {current?.label ?? ""}
       </PopoverTrigger>
-      <PopoverContent aria-label={columnLabelText(column)} data-grid-cell-editor="" align="start" className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
+      <PopoverContent aria-label={columnLabelText(column)} data-grid-cell-editor="" align={align} dir={dir} className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none" onKeyDown={wrapTab}>
         <div className="p-1.5">
           <Input
             ref={inputRef}

@@ -22,7 +22,7 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
   return {
     setSearchText(text, options) {
       const s = get();
-      const searchOptions = options ? { matchCase: options.matchCase ?? s.searchOptions.matchCase, wholeCell: options.wholeCell ?? s.searchOptions.wholeCell } : s.searchOptions;
+      const searchOptions = options ? { ...s.searchOptions, matchCase: options.matchCase ?? s.searchOptions.matchCase, wholeCell: options.wholeCell ?? s.searchOptions.wholeCell } : s.searchOptions;
       const optionsChanged = searchOptions.matchCase !== s.searchOptions.matchCase || searchOptions.wholeCell !== s.searchOptions.wholeCell;
       const applies = !s.searchControlled || optionsChanged;
       const nextText = s.searchControlled ? s.searchText : text;

@@ -8,7 +8,7 @@ type ViewInputs = Pick<
   | "searchMode" | "searchText" | "searchOptions" | "hiddenColumns" | "groupBy" | "pivotColumnIds" | "groupLayout" | "viewIndex"
 >;
 
-type Entry = { inputs: ViewInputs; needle: string; matchCase: boolean; wholeCell: boolean; columnIds: readonly string[]; view: number[] };
+type Entry = { inputs: ViewInputs; needle: string; matchCase: boolean; wholeCell: boolean; ignoreDiacritics: boolean; columnIds: readonly string[]; view: number[] };
 
 /** Most searched views a grid keeps. */
 export const MAX_CACHED_VIEWS = 6;
@@ -31,13 +31,13 @@ export function isSettledPlainView(s: ViewInputs & Pick<DataGridStoreState, "vie
 
 function entryOf(s: ViewInputs, view: number[]): Entry {
   const search = viewSearchOf(s);
-  return { inputs: s, needle: search ? needleOf(search.text, search.options.matchCase === true) : "", matchCase: search?.options.matchCase === true, wholeCell: search?.options.wholeCell === true, columnIds: search?.columnIds ?? [], view };
+  return { inputs: s, needle: search ? needleOf(search.text, search.options.matchCase === true) : "", matchCase: search?.options.matchCase === true, wholeCell: search?.options.wholeCell === true, ignoreDiacritics: s.searchOptions.ignoreDiacritics, columnIds: search?.columnIds ?? [], view };
 }
 
 function sameView(a: Entry, b: Entry): boolean {
   const x = a.inputs;
   const y = b.inputs;
-  return a.needle === b.needle && a.matchCase === b.matchCase && a.wholeCell === b.wholeCell && sameIds(a.columnIds, b.columnIds)
+  return a.needle === b.needle && a.matchCase === b.matchCase && a.wholeCell === b.wholeCell && a.ignoreDiacritics === b.ignoreDiacritics && sameIds(a.columnIds, b.columnIds)
     && x.data === y.data && x.columns === y.columns && x.cellTypes === y.cellTypes && x.sortMode === y.sortMode && x.sortState === y.sortState
     && x.filterMode === y.filterMode && x.filterState === y.filterState && x.filterJoin === y.filterJoin && x.sortLocale === y.sortLocale;
 }

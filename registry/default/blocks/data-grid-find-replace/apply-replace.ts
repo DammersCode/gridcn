@@ -208,7 +208,7 @@ export function applyReplace(ctx: ReplaceCtx, only: CellRef | undefined, nextInd
   const replacedAt = only ? refOfIndex(s, nextIndex) : null;
   const skip = only ? undefined : (ref: CellRef) => replaced.get(ref.rowId)?.has(ref.columnId) === true;
   const closedParents = !only && s.searchMatches.some((match) => match.row < 0);
-  const plan = planReplace(s, ctx.find, ctx.replacement, { ...ctx.panelStore.getOptions(), ...ctx.searchOptions, only, skip });
+  const plan = planReplace(s, ctx.find, ctx.replacement, { ...ctx.panelStore.getOptions(), ...ctx.searchOptions, ignoreDiacritics: s.searchOptions.ignoreDiacritics, only, skip });
   const job: ReplaceJob = { only, nextIndex, replacedAt, closedParents, replaced };
   const processReplace = ctx.panelStore.getOptions().processReplace;
   if (!processReplace) {

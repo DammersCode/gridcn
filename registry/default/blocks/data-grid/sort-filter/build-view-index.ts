@@ -44,6 +44,8 @@ export type CellAccessor = {
   filterCompare?(columnId: string): ((text: string, bound: string) => number) | undefined;
   /** Whether the column's built-in text and set operators respect letter case. */
   filterMatchCase?(columnId: string): boolean;
+  /** Whether the text filters of a column ignore the accents of Latin letters; the grid marks its own filter specs instead. */
+  filterIgnoreDiacritics?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Reads a row's value in `columnId` and tells whether the read threw, such as a throwing `accessorFn`; `undefined` for a column whose read cannot throw. */
@@ -76,6 +78,11 @@ export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: str
 
 const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
 
+/** Marks an internal filter spec that ignores the accents of Latin letters, under the grid's `ignoreDiacritics`. */
+export const IGNORE_DIACRITICS: unique symbol = Symbol("ignoreDiacritics");
+
+const ignoresDiacritics = (filter: FilterSpec): boolean => IGNORE_DIACRITICS in filter;
+
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
 
@@ -106,7 +113,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
     }
   }
   // custom matchers and accessors are stored row-erased at the row-generic boundary
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), ignoreDiacritics: ignoresDiacritics(filter) || accessor.filterIgnoreDiacritics?.(filter.columnId) === true, errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest && getValue) {
     return (row: number) => {
@@ -174,6 +181,7 @@ export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { get
     filterCompare: (columnId) => optionsOf?.(columnId)?.compare,
     customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
     filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
+    filterIgnoreDiacritics: (columnId) => optionsOf?.(columnId)?.ignoreDiacritics === true,
   };
   const test = makeGroupTest(accessor, Array.isArray(filters) ? filters : [], "and", false);
   return (row) => {

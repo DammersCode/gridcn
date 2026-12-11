@@ -15,7 +15,7 @@ A `ColumnDef` describes one column. It names the column, says how to read and wr
 | Cell type | `type`, `options` | [Fields](#fields) |
 | Validation | `validate`, `validationMode` | [Validation](#validation) |
 | Size | `width`, `minWidth`, `maxWidth`, `flex`, `resizable` | [Width and flex](#width) |
-| Sort and filter | `sortable`, `sortCompare`, `filterable`, `filter` | [Sort and filter](#sort-and-filter) |
+| Sort and filter | `sortable`, `sortingOrder`, `sortCompare`, `filterable`, `filter` | [Sort and filter](#sort-and-filter) |
 | Layout | `pin`, `pinnable`, `reorderable`, `hidden`, `hideable` | [Fields](#fields) |
 
 `defineColumns<TData>()` returns the column array unchanged. The `type` key of each column sets its value type and `options` type. A column without `type` is a `text` column. This sample defines three columns:
@@ -79,6 +79,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `flex` | `number` | none | Share of the free width of the grid. |
 | `pin` | `"start" \| "end"` | none | Starting pin side, applied when the column id first appears. `"start"` and `"end"` follow the inline axis, so both flip in a right-to-left page. |
 | `sortable` | `boolean` | `true` | `false` removes the column from header-click sorting, the sort list, and the sort items of the header menu. |
+| `sortingOrder` | `("asc" \| "desc" \| null)[]` | `["asc", "desc", null]` | The directions a header click cycles through. `null` is no sort. An unsorted column starts at the first entry. |
 | `sortIndicator` | `boolean` | `true` | `false` hides the built-in sort arrow of the header. |
 | `groupable` | `boolean` | `true` | `false` stops the grid from grouping by this column. See [Row grouping](/docs/rows-pages-menus/row-grouping). |
 | `aggregate` | `AggregateReducer<TData>` | none | Reduces the column over each row group, and the group row shows the result. |

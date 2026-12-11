@@ -34,7 +34,7 @@ function useSearch() {
 describe("setSearchText options", () => {
   it("starts case-insensitive and partial", () => {
     const { result } = renderHook(useSearch, { wrapper: makeWrapper() });
-    expect(result.current.options).toEqual({ matchCase: false, wholeCell: false });
+    expect(result.current.options).toEqual({ matchCase: false, wholeCell: false, ignoreDiacritics: false });
   });
 
   it("matchCase narrows the matches", () => {
