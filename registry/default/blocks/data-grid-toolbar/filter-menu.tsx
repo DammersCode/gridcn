@@ -26,8 +26,8 @@ import {
 import {
   MAX_FILTER_GROUP_DEPTH,
   columnLabelText,
-  countFilterSpecs,
   forEachFilterSpec,
+  hasBlankOperand,
   isFilterGroup,
   operatorsForColumnType,
   resolveCustomFilterOperators,
@@ -43,6 +43,13 @@ import { DataGridFilterValueInput } from "./filter-value-input";
 import { useToolbarLabels } from "./toolbar-labels";
 
 /** The id the store gives every filter node; a node without one is a store bug. */
+/** The filters that narrow the rows; a row still waiting for its value does not count. */
+function activeFilterCount(filters: readonly FilterNode[]): number {
+  let count = 0;
+  forEachFilterSpec(filters, (spec) => (count += hasBlankOperand(spec) ? 0 : 1));
+  return count;
+}
+
 function assignedId(node: FilterNode): string {
   if (node.filterId === undefined) throw new RangeError("[data-grid-toolbar] a filter node has no filterId");
   return node.filterId;
@@ -151,7 +158,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
   const labels = useToolbarLabels();
   const cellTypes = useDataGridCellTypes();
   const filterableColumns = columns.filter((c) => c.filterable !== false);
-  const rowCount = countFilterSpecs(filters);
+  const activeCount = activeFilterCount(filters);
 
   // per-column operator list: the column's filter.operators > the cell type's declared operators > the name-based type default
   const clientFiltering = useDataGridSelector((s) => s.filterMode !== "server");
@@ -343,9 +350,9 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} aria-label={labels.toolbar.filterAriaLabel}>
             <Filter />
             {labels.toolbar.filter}
-            {rowCount > 0 && (
+            {activeCount > 0 && (
               <Badge data-grid-filter-count="" variant="secondary" className="ms-1">
-                {labels.grid.number(rowCount)}
+                {labels.grid.number(activeCount)}
               </Badge>
             )}
           </Button>

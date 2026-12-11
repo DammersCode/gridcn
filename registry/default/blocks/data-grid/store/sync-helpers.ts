@@ -5,6 +5,8 @@ import { NO_REMEMBERED_ROWS } from "./hidden-checked-rows";
 import type { AnyCellType, DataGridStoreState } from "./types";
 import { checkSortLocale, DEFAULT_SORT_LOCALE } from "../sort-filter/sort-collator";
 import { findLastIndex } from "../lib/typed";
+import { hasBlankOperand, pruneFilterSpecs } from "../sort-filter/filter-tree";
+import type { FilterNode } from "../types";
 
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -44,6 +46,9 @@ export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: 
 export function filterSpecKey(filters: readonly unknown[]): string {
   return JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "matchCase" || (key === "not" && value === false) ? undefined : value));
 }
+
+/** {@link filterSpecKey} of the filters that narrow the rows: a filter with a blank operand changes no row. */
+export const activeFilterSpecKey = (filters: readonly FilterNode[]): string => filterSpecKey(pruneFilterSpecs(filters, (spec) => !hasBlankOperand(spec)));
 
 /** A sort list compared by content: a controlled prop re-creates an equal array on every render. */
 export function sortSpecKey(sorts: readonly unknown[]): string {

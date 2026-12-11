@@ -11,6 +11,7 @@ import { COLLAPSED, type OpenTest } from "./group-state";
 import { clientSearchNarrows } from "./view-filters";
 import type { TreeViewFeature } from "./tree-ops";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
+import { hasActiveFilters } from "../sort-filter/filter-tree";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -133,7 +134,7 @@ export function treeRowHeldOpen(s: HeldState, full: readonly number[], viewRow: 
 
 /** Whether every tree parent shows open whatever `expanded` says: under a filter or a client search, and under a search of a server tree. */
 export function treeParentsHeldOpen(s: HeldState): boolean {
-  return s.filterState.length > 0 || clientSearchNarrows(s) || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
+  return hasActiveFilters(s.filterState) || clientSearchNarrows(s) || (s.groupMode === "server" && s.serverGroupLayout?.tree !== undefined && s.searchText.trim() !== "");
 }
 
 /** Indent steps a tree row at `level` shows: at most 31, so deeper rows keep their true `aria-level` without the indent. */

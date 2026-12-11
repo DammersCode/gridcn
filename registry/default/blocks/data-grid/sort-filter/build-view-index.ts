@@ -1,5 +1,5 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
-import { forEachFilterSpec, groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
+import { forEachFilterSpec, groupChildren, hasBlankOperand, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
 import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
 import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyCache, type SortKeyReader } from "./keyed-sort";
@@ -61,7 +61,7 @@ export type CellAccessor = {
 export function readThrowChecks(accessor: CellAccessor, filters: readonly FilterNode[]): ((row: number) => boolean)[] {
   if (!accessor.readThrows) return [];
   const columnIds = new Set<string>();
-  forEachFilterSpec(filters, (spec) => columnIds.add(spec.columnId));
+  forEachFilterSpec(filters, (spec) => hasBlankOperand(spec) || columnIds.add(spec.columnId));
   const checks: ((row: number) => boolean)[] = [];
   for (const columnId of columnIds) {
     const check = accessor.readThrows(columnId);
@@ -98,6 +98,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
     const readSearchText = searchTextReader(accessor);
     return (row: number) => searchTest(readSearchText(row, filter.columnId));
   }
+  if (hasBlankOperand(filter)) return () => true;
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
   if (custom && getValue && isBuiltInOperator(filter.operator)) return (row: number) => custom(getValue(row, filter.columnId), filter);
@@ -150,15 +151,19 @@ export function filterRows(accessor: CellAccessor, node: FilterNode, rows: numbe
 /**
  * One node's per-row test. A group compiles to one closure over its children's tests: `every` for
  * `"and"`, `some` for `"or"`; any join other than `"or"` evaluates as `"and"`, and an empty group
- * matches every row. `not: true` negates a non-empty group.
+ * matches every row. `not: true` negates a non-empty group. A filter with a blank operand counts as absent.
  */
 export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (row: number) => boolean {
   if (!isFilterGroup(node)) return makeFilterTest(accessor, node);
   return makeGroupTest(accessor, groupChildren(node), node.join, node.not === true);
 }
 
+/** A filter with a blank operand, or a group of only such filters: the tree evaluates as if it were absent. */
+const isBlankNode = (node: FilterNode): boolean => (isFilterGroup(node) ? groupChildren(node).length > 0 && groupChildren(node).every(isBlankNode) : hasBlankOperand(node));
+
 function makeGroupTest(accessor: CellAccessor, children: readonly FilterNode[], join: FilterJoinOperator, not: boolean): (row: number) => boolean {
-  const tests = children.map((child) => makeFilterNodeTest(accessor, child));
+  // A test that passed every row in place of a blank node would decide an `or` group.
+  const tests = children.flatMap((child) => (isBlankNode(child) ? [] : [makeFilterNodeTest(accessor, child)]));
   if (tests.length === 0) return () => true;
   const match = tests.length === 1 ? at(tests, 0) : join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
   return not ? (row) => !match(row) : match;

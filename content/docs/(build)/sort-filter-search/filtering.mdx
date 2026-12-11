@@ -70,12 +70,12 @@ By default, every column offers the text operators: `contains`, `notContains`, `
 |---|---|---|
 | Text operators | `string` | The cell text compares to the value. |
 | `gt`, `gte`, `lt`, `lte` | `string` | The cell is not blank and compares to the value. |
-| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. An empty bound is open. |
-| `isAnyOf` | `string[]` | The cell text equals one entry. An empty list matches no row. |
-| `isNoneOf` | `string[]` | The cell text equals no entry. An empty list matches every row. |
+| `isBetween` | `[from, to]` | The cell is not blank and lies between both bounds, inclusive. One empty bound is open. |
+| `isAnyOf` | `string[]` | The cell text equals one entry. |
+| `isNoneOf` | `string[]` | The cell text equals no entry. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
 
-Case does not matter unless the column sets `filter.matchCase`. Accents matter unless the grid sets `ignoreDiacritics`. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
+A filter without a value (`""`, `[]`, or `["", ""]`) does nothing. Case does not matter unless the column sets `filter.matchCase`. Accents matter unless the grid sets `ignoreDiacritics`. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
 
 The `filter` object of a column changes this behavior for that column:
 

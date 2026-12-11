@@ -39,6 +39,15 @@ describe("createFilterTreeMatcher", () => {
     expect(rows.filter(matcher).map((r) => r.city)).toEqual(["Tokyo", "Paris"]);
   });
 
+  it("ignores a filter with a blank operand at the root, in an or group, and in a not group", () => {
+    const berlin: FilterNode = { columnId: "city", operator: "equals", value: "Berlin" };
+    expect(pass([{ columnId: "city", operator: "notContains", value: "" }])).toHaveLength(3);
+    expect(pass([{ join: "or", filters: [berlin, { columnId: "rank", operator: "lt", value: "" }] }])).toEqual(["Berlin"]);
+    expect(pass([{ join: "and", not: true, filters: [{ columnId: "rank", operator: "gt", value: "" }] }])).toHaveLength(3);
+    expect(pass([{ join: "and", not: true, filters: [berlin, { columnId: "city", operator: "isAnyOf", value: [] }] }])).toEqual(["Tokyo", "Paris"]);
+    expect(pass([{ join: "or", filters: [berlin, { join: "and", filters: [{ columnId: "rank", operator: "gt", value: "" }] }] }])).toEqual(["Berlin"]);
+  });
+
   it("reads a filters value that is not an array as no filters", () => {
     expect(rows.filter(createFilterTreeMatcher(null as never, { getText: read })).length).toBe(rows.length);
   });

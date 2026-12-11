@@ -41,27 +41,36 @@ const code = (run: () => unknown): string | undefined => {
 
 describe("blank operands", () => {
   it.each([
-    ["equals", "", { t: "leaf" }],
-    ["notEquals", "", { t: "leaf" }],
-    ["contains", "", { t: "true" }],
-    ["startsWith", "", { t: "true" }],
-    ["endsWith", "", { t: "true" }],
-    ["notContains", "", { t: "false" }],
-    ["gt", "", { t: "false" }],
-    ["gte", "", { t: "false" }],
-    ["lt", "", { t: "leaf" }],
-    ["lte", "", { t: "leaf" }],
-    ["isBetween", ["", ""], { t: "leaf" }],
-    ["isAnyOf", [], { t: "false" }],
-    ["isNoneOf", [], { t: "true" }],
-  ])("%s with a blank operand", (operator, value, expected) => {
-    expect(only([leaf("name", operator, value)])).toMatchObject(expected);
+    ["equals", ""],
+    ["notEquals", ""],
+    ["contains", ""],
+    ["startsWith", ""],
+    ["endsWith", ""],
+    ["notContains", ""],
+    ["gt", ""],
+    ["gte", ""],
+    ["lt", ""],
+    ["lte", ""],
+    ["equals", undefined],
+    ["isBetween", ["", ""]],
+    ["isAnyOf", []],
+    ["isNoneOf", []],
+  ])("%s %j is left out, also before the kind check", (operator, value) => {
+    expect(only([leaf("name", operator, value)])).toEqual({ t: "true" });
+    expect(only([leaf("qty", operator, value)])).toEqual({ t: "true" });
   });
 
-  it("maps the blank operand before the kind check", () => {
-    expect(only([leaf("qty", "contains", "")]).t).toBe("true");
-    expect(test([leaf("qty", "equals", "")])).toEqual({ k: "blank", negate: false });
-    expect(test([leaf("qty", "lt", "")])).toEqual({ k: "blank", negate: true });
+  it("leaves the filter out of an or group and a not group", () => {
+    const or = only([{ join: "or", filters: [leaf("name", "equals", "a"), leaf("name", "gt", "")] }]);
+    expect(or).toEqual(only([leaf("name", "equals", "a")]));
+    expect(only([{ join: "and", not: true, filters: [leaf("name", "isAnyOf", [])] }])).toEqual({ t: "true" });
+    expect(only([{ join: "or", filters: [leaf("name", "equals", "a"), { join: "and", filters: [leaf("name", "gt", "")] }] }])).toEqual(only([leaf("name", "equals", "a")]));
+  });
+
+  it("keeps empty, notEmpty, and a blank list entry", () => {
+    expect(test([leaf("name", "empty")])).toMatchObject({ k: "blank", negate: false });
+    expect(test([leaf("name", "notEmpty")])).toMatchObject({ k: "blank", negate: true });
+    expect(test([leaf("name", "isAnyOf", [""])])).toMatchObject({ k: "blank", negate: false });
   });
 
   it("keeps an open side of isBetween", () => {

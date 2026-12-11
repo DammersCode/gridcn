@@ -181,7 +181,7 @@ mirror the change there.
 | ORM adapter | The add-on that runs a query plan with one ORM, such as `createDrizzleGridQuery`. Write "ORM adapter" for it and "driver adapter" for the Prisma database driver layer. | |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | |
 | row scope | `rowScope`: equalities on `serverOnly` columns that every query of a factory adds with AND, such as the tenant. | tenant filter |
-| blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The query layer gives it the meaning the grid gives it. | empty value |
+| blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The grid and the query layer ignore such a filter until it has a value. | empty value |
 | native fragment | A piece of SQL in the type of one ORM, such as the `sql` fragment of Drizzle. `where(plan)`, `orderBy(plan)`, and `customOperators` use it. | |
 | keyset cursor | The opaque string of key texts and a plan hash that resumes a page after the last row. | offset cursor |
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | |

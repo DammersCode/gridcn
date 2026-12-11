@@ -11,6 +11,7 @@ import type { DataGridStoreState } from "./types";
 import { clientSearchNarrows } from "./view-filters";
 import { registerViewShape } from "./view-shape";
 import { at } from "../lib/typed";
+import { hasActiveFilters } from "../sort-filter/filter-tree";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -39,7 +40,7 @@ export function treeGroupingOf(s: TreeGroupingState, warn: (key: string, message
     if (process.env.NODE_ENV !== "production") warn("tree window", "getParentId needs every row on the client: with totalRowCount (a server or lazy source) the grid shows the rows flat. Hold every row in data, or pass getParentId and hasChildren to useDataGridServerRows.");
     return null;
   }
-  const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: s.filterState.length > 0 || clientSearchNarrows(s), warn };
+  const tree: TreeInput = { getParentId, getRowId: s.getRowId, rowIndexCache: s.dataWrite.rowIndexCache, filterActive: hasActiveFilters(s.filterState) || clientSearchNarrows(s), warn };
   return { groupBy: NO_GROUPS, isOpen, warn, tree };
 }
 

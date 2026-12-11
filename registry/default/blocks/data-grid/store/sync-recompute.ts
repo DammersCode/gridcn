@@ -41,7 +41,7 @@ import { pivotWidthsOf, withoutGeneratedWidths } from "./pivot-view";
 import type { DataGridStoreState, InternalSyncProps, SyncInputs } from "./types";
 import { syncInputsEqual, treeSyncInputs } from "./types";
 import { viewFilters, viewSearchOf } from "./view-filters";
-import { endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sameCellTypeEntries, sampledRowIdsDiffer, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes } from "./sync-helpers";
+import { activeFilterSpecKey, endAllMatching, filterSpecKey, resolveCellTypes, resolveSortLocale, sameCellTypeEntries, sampledRowIdsDiffer, sortSpecKey, withCheckboxLabels, type ProvidedCellTypes } from "./sync-helpers";
 import type { SyncMemory, SyncPhaseDeps } from "./sync-props";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -81,7 +81,7 @@ function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilt
   const nextSearchMode: DataGridStoreState["searchMode"] = props.searchMode === "highlight" ? "highlight" : "filter";
   const searchFilterKey = (mode: string, text: string) => (mode === "filter" && nextFilterMode === "client" ? text.trim() : "");
   const searchFilterChanged = searchFilterKey(nextSearchMode, nextSearchText) !== searchFilterKey(s.searchMode, s.searchText);
-  const specChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged || nextSortState !== s.sortState;
+  const specChanged = activeFilterSpecKey(nextFilterState) !== activeFilterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged || nextSortState !== s.sortState;
   const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
   const nextPage = props.page ?? (specChanged ? 1 : s.page);
   if (specChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));

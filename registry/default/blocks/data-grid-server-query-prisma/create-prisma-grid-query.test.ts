@@ -325,9 +325,9 @@ describe("selection modes", () => {
 describe("constants, groups, and not", () => {
   it("never emits {} under OR, and renders FALSE as { OR: [] }", async () => {
     expect(await whereOf({ filters: [{ filters: [] }, filter("name", "contains", "")] })).toStrictEqual(SCOPE);
-    expect(await whereOf({ filterJoin: "or", filters: [filter("name", "contains", ""), filter("qty", "gt", "1")] })).toStrictEqual(SCOPE);
+    expect(await whereOf({ filterJoin: "or", filters: [filter("name", "contains", ""), filter("qty", "gt", "1")] })).toStrictEqual(scoped({ qty: { gt: 1 } }));
     expect(await whereOf({ filterJoin: "or", filters: [filter("name", "isAnyOf", []), filter("qty", "gt", "1")] })).toStrictEqual(scoped({ qty: { gt: 1 } }));
-    expect(await whereOf({ filters: [filter("name", "isAnyOf", [])] })).toStrictEqual({ OR: [] });
+    expect(await whereOf({ filters: [{ not: true, filters: [{ filters: [] }] }] })).toStrictEqual({ OR: [] });
   });
 
   it("not: makes each nullable leaf two-valued, keeps leaves with a NULL branch, and wraps in NOT", async () => {

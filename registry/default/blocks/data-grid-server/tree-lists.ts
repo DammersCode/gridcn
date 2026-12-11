@@ -1,5 +1,5 @@
-import type { DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { expandedTest, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { DataChange, FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
+import { expandedTest, hasActiveFilters, reportCallbackErrorOnce, type ExpandedRule, type ExpandedState, type ServerTreeLayout, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { blockOf, landRows, treeListId, type GroupList, type GroupStore, type GroupView, type RowsList, type TreeStore } from "./group-lists";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 import { MAX_ROW_COUNT } from "./read-answer";
@@ -259,7 +259,7 @@ export function clearOpenFailures(failed: Failures, isOpen: ServerOpenTest): voi
 }
 
 /** Whether the spec holds every tree parent open: the server answers a filter or a search with the path to each match. */
-export const specHoldsParentsOpen = (spec: { filters: readonly unknown[]; searchText?: string | undefined }) => spec.filters.length > 0 || (spec.searchText ?? "").trim() !== "";
+export const specHoldsParentsOpen = (spec: { filters: readonly FilterNode[]; searchText?: string | undefined }) => hasActiveFilters(spec.filters) || (spec.searchText ?? "").trim() !== "";
 
 /** The end of a list from the lengths its blocks answered without a total: the first short block ends it, else one row past the last full block. */
 export function countFromAnswers(answered: ReadonlyMap<number, number>, size: number): number {

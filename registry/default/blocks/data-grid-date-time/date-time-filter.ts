@@ -1,4 +1,5 @@
 import type { FilterOperator, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { hasBlankOperand } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { canonicalInstant, dayOfWall, instantMsOf, readDateTimeText } from "./date-time-model";
 import { instantOfWall, midnight, startOfDay, utcDayMs, wallPartsOf } from "./zoned-time";
 
@@ -53,17 +54,11 @@ const timed = (test: (ms: number) => boolean): Test => (value) => test(instantMs
 
 const textOf = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** The test of an operator without a bound to compare: the blank operators, and an empty operand; `null` for any other filter. */
-function operandlessTest(op: FilterOperator, text: string, pair: readonly [string, string], list: readonly string[]): Test | null {
-  if (op === "empty" || (op === "equals" && text === "")) return blankTest(false);
-  if (op === "notEmpty") return blankTest(true);
-  if (op === "notEquals" && text === "") return blankTest(true);
-  if ((op === "gt" || op === "gte") && text === "") return NEVER;
-  if ((op === "lt" || op === "lte") && text === "") return blankTest(true);
-  if (op === "isBetween" && pair[0] === "" && pair[1] === "") return blankTest(true);
-  if (op === "isAnyOf" && list.length === 0) return NEVER;
-  if (op === "isNoneOf" && list.length === 0) return ALWAYS;
-  return null;
+/** The test of a filter without a bound to compare: the blank operators, and a blank operand, which keeps every row; `null` for any other filter. */
+function operandlessTest(filter: FilterSpec): Test | null {
+  if (filter.operator === "empty") return blankTest(false);
+  if (filter.operator === "notEmpty") return blankTest(true);
+  return hasBlankOperand(filter) ? ALWAYS : null;
 }
 
 function equalsTest(negate: boolean, text: string, timeZone: string): Test {
@@ -135,7 +130,7 @@ function compileFilter(filter: FilterSpec, timeZone: string): Test {
   const text = textOf(filter.value);
   const pair: [string, string] = Array.isArray(filter.value) ? [textOf(filter.value[0]), textOf(filter.value[1])] : ["", ""];
   const list = Array.isArray(filter.value) ? filter.value.filter((entry): entry is string => typeof entry === "string") : [];
-  const operandless = operandlessTest(op, text, pair, list);
+  const operandless = operandlessTest(filter);
   if (operandless) return operandless;
   if (op === "equals" || op === "notEquals") return equalsTest(op === "notEquals", text, timeZone);
   if (op === "gt" || op === "gte" || op === "lt" || op === "lte") return comparisonTest(op, text, timeZone);

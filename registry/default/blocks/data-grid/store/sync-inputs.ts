@@ -2,6 +2,7 @@ import type { ColumnGroupModel } from "../columns/column-groups";
 import type { CellType, FilterNode, SortSpec } from "../types";
 import type { ExpandedState, ServerGroupLayout } from "../group-types";
 import type { AnyColumnDef } from "./types";
+import { hasActiveFilters } from "../sort-filter/filter-tree";
 
 /**
  * Everything `computeViewIndex`/`computeSearchMatches`/`computeVisibleColumns` read on a
@@ -60,6 +61,6 @@ export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
 }
 
 /** The tree fields of {@link SyncInputs}. */
-export function treeSyncInputs(getParentId: SyncInputs["getParentId"], filterState: readonly unknown[]): Pick<SyncInputs, "getParentId" | "treeFilterActive"> {
-  return { getParentId, treeFilterActive: getParentId !== undefined && filterState.length > 0 };
+export function treeSyncInputs(getParentId: SyncInputs["getParentId"], filterState: readonly FilterNode[]): Pick<SyncInputs, "getParentId" | "treeFilterActive"> {
+  return { getParentId, treeFilterActive: getParentId !== undefined && hasActiveFilters(filterState) };
 }

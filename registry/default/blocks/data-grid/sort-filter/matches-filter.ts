@@ -1,5 +1,6 @@
 import type { BuiltInFilterOperator, FilterSpec } from "../types";
 import { defaultCompareText } from "./default-compare-text";
+import { hasBlankOperand } from "./filter-tree";
 import { stripDiacritics } from "./strip-diacritics";
 import { reportColumnOnce } from "../store/write-ack";
 
@@ -97,13 +98,14 @@ function stringChoices(filter: FilterSpec): string[] {
 
 /**
  * Evaluates a single {@link FilterSpec} against a cell's text value.
+ * A built-in operator with a blank operand (`""`, `[]`, `["", ""]`) matches every row: the filter waits for its value.
  * `gt`/`gte`/`lt`/`lte` compare numerically when both sides parse as
  * numbers, else fall back to `defaultCompareText`; blank cell text never
  * satisfies these comparisons. `empty`/`notEmpty` ignore `filter.value`.
- * `isBetween` is inclusive on both ends; an empty bound (`""`) leaves that
+ * `isBetween` is inclusive on both ends; one empty bound (`""`) leaves that
  * side open (e.g. `["", "10"]` means "<= 10"). `isAnyOf` matches when the cell
  * text equals any entry of its `string[]`, compared case-insensitively like `equals`;
- * `isNoneOf` is the complement (an empty list matches every row).
+ * `isNoneOf` is the complement.
  *
  * This is the correctness reference (re-parses `filter.value` on every call) — {@link createFilterMatcher}
  * is the same semantics with the bound(s) parsed once, for a hot per-row loop over many rows.
@@ -111,13 +113,13 @@ function stringChoices(filter: FilterSpec): string[] {
 export function matchesFilter(text: string, filter: FilterSpec, options: FilterMatcherOptions = {}): boolean {
   const op = filter.operator;
   if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options)(text);
+  if (hasBlankOperand(filter)) return true;
   const fold = foldOf(options);
   const setFold = setFoldOf(options);
   if (op === "empty") return text === "";
   if (op === "notEmpty") return text !== "";
 
   if (op === "isAnyOf") {
-    // an empty choice list matches nothing, so a half-built filter row hides every row rather than being a no-op
     const textLower = setFold(text);
     return stringChoices(filter).some((choice) => setFold(choice) === textLower);
   }
@@ -199,6 +201,7 @@ function compareTextToParsedBound(text: string, bound: ParsedBound, columnId: st
 export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOptions = {}): (text: string) => boolean {
   const op = filter.operator;
   if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options);
+  if (hasBlankOperand(filter)) return () => true;
   const fold = foldOf(options);
   const setFold = setFoldOf(options);
   if (op === "empty") return (text) => text === "";

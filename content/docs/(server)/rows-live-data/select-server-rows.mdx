@@ -102,9 +102,7 @@ export async function POST(request: Request) {
 
 ## Use the select-all banner [#the-select-all-banner]
 
-The banner and select all matching need `enableMultiRowSelection` and no `isRowSelectable`. Otherwise `selectAllMatching()` returns the reason `"disabled"`. With `isRowSelectable`, the header checkbox checks the loaded rows only.
-
-With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatusBar` shows a banner:
+Without `isRowSelectable`, `totalRowCount` and `checkedRowsLifetime="across-filters"` make `DataGridStatusBar` show a banner:
 
 - When you check every row of a page of a larger result, it reads "All 10 on this page are selected." The button reads "Select all 237 matching" ("Select all matching" for `null`).
 - After the button, it reads "All 237 selected." ("All matching rows are selected." for `null`) with the button "Clear selection". Each unchecked row lowers the count by one.
@@ -115,7 +113,7 @@ With `totalRowCount` and `checkedRowsLifetime="across-filters"`, `DataGridStatus
 - `clearSelection()`, `setSelection(null)`, and an empty controlled `selection`
 - Escape, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd>, and the header checkbox turned off
 - A plain click on a row number, or <kbd>Shift</kbd>+<kbd>Space</kbd>
-- In `allMatching` mode, a change of the filter or the search text ends all matching and unchecks every row. The banner starts again from the next checked page.
+- In `allMatching` mode, a filter or search change ends all matching and unchecks every row. The banner starts again from the next checked page.
 - A row delete: `deleteRowsAt`, or `deleteRows` without `source: "stream"`. A server push keeps "all matching".
 - `checkedRowsLifetime` set to another value, or `totalRowCount` removed
 
@@ -134,7 +132,7 @@ While "all matching" is on, the Delete rows, Duplicate row, and Move rows shortc
 
 A scroll-mode grid holds unloaded rows as holes. No gesture fetches a row:
 
-- The header checkbox selects all matching when `checkedRowsLifetime="across-filters"` holds, the view has unloaded rows, and the grid has no `isRowSelectable`.
+- The header checkbox selects all matching when `checkedRowsLifetime="across-filters"` holds, the view has unloaded rows, and `isRowSelectable` is unset.
 - Ctrl/Cmd+A twice selects the cells of the full view, holes included, and checks no rows. `getRowIds` skips unloaded rows.
 - Copy writes empty cells for unloaded rows.
 - Export covers the loaded rows only and skips holes in every scope. Pass a `source` to export the whole result. See [Export the whole result](/docs/import-export/export-whole-result).

@@ -26,6 +26,8 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
 | <span id="cancel-action-label" />`labels.keybindings.actions.cancel` | `Cancel edit`, under Editing | `Clear selection`, under Selection | Set the label, or update tests. |
+| <span id="addon-failed-label-keys" />Lookup and comments failure labels | `lookup.error`, `comments.failed`, and the same keys in the column and `useDataGridComments` `labels` | `lookup.loadFailed`, `comments.saveFailed`, and the same keys in the column and `useDataGridComments` `labels` | Rename the keys. |
+| <span id="views-over-limit-label" />`labels.views.overLimit` | `(part) => string` | `(part, limits) => string` | Read `limits`. |
 | <span id="group-row-action-labels" />`labels.keybindings.actions.toggleGroupRow`, `expandGroupRow`, and `collapseGroupRow` | `Open or close group`, `Open group`, `Close group` | `Open or close a group or parent row`, `Open a group or parent row`, `Close a group or parent row` | Set the three labels, or update tests. |
 | <span id="addon-load-failed-period" />The lookup and comments load failure texts | `Could not load options`, `Could not load comments` | The same texts with a period at the end | Set `loadFailed` in the `lookup` and `comments` labels, or update tests. |
 | <span id="dropzone-size-text" />`Dropzone` size text | `2.0 MB`, `1000 B`, `1024 KB` | `2 MB`, `1,000 B`, `1,024 KB` | Update tests, or pass `formatSize`. |
@@ -43,6 +45,7 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | <span id="status-bar-cap-title" />The cell cap note of the status bar | The `title` of the whole bar | A tooltip on the `≈` sign and a screen reader note | Query the `≈` tooltip, not the `title` of the bar. |
 | <span id="keybindings-native-action" />`data-keybindings-action` of the copy, cut, and paste shortcuts | The translated label | `nativeCopy`, `nativeCut`, `nativePaste` | Update tests and styles. |
 | <span id="import-button-enabled" />The import button of a grid without a default append | `disabled`, with a `title` | Enabled and dimmed, with a `title`. It opens a dialog that shows the reason. | Assert the `title` or the reason in the dialog, not `disabled`. |
+| <span id="pagination-edge-aria-disabled" />Pagination edge buttons | `disabled` | `aria-disabled` | Update tests and styles. |
 
 ## Related
 

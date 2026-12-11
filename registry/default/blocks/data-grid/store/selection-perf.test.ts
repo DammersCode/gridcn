@@ -142,7 +142,7 @@ describe("hidden checked rows perf (100k rows)", () => {
     const store = makeStore(rows, undefined, { checkedRowsLifetime: "across-filters" });
     store.getState().actions.setAllRowsChecked(true);
     const plainMs = bestMs(() => plainIdMap(rows, getRowId));
-    const filter = [{ filterId: "f", columnId: "v", operator: "equals", value: 1000 }] as never;
+    const filter = [{ filterId: "f", columnId: "v", operator: "equals", value: "1000" }] as never;
 
     const t0 = performance.now();
     store.getState().actions.setFilterState(filter);

@@ -99,7 +99,7 @@ export { makeFilterPredicate } from "./sort-filter/incremental-view-index";
 export { setFilterListBound, setFilterValuesOf, type SetFilterValuesInput } from "./sort-filter/set-filter-values";
 export type { CellAccessor } from "./sort-filter/build-view-index";
 export type { SortKeyCache, SortKeyReader, SortKeys } from "./sort-filter/keyed-sort";
-export { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, countFilterSpecs, forEachFilterSpec, groupChildren, isFilterGroup, pruneFilterSpecs } from "./sort-filter/filter-tree";
+export { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, countFilterSpecs, forEachFilterSpec, groupChildren, hasActiveFilters, hasBlankOperand, isFilterGroup, pruneFilterSpecs } from "./sort-filter/filter-tree";
 export { compareSelect, resolveSelectChoices, type Choice } from "./cell-types/select";
 export { ChoiceChip, CHOICE_CHIP_ROW_CLASS, CHOICE_CHIP_OVERFLOW_CLASS } from "./cell-types/choice-chip";
 export { toSafeText } from "./cell-types/safe-text";

@@ -37,7 +37,7 @@ const leafArb: fc.Arbitrary<FilterSpec> = fc.oneof(
   fc.record({ columnId: fc.constant("name"), operator: fc.constantFrom("contains", "startsWith", "equals"), value: fc.constantFrom("a", "item", "alpha", "Z") }),
   fc.record({ columnId: fc.constant("qty"), operator: fc.constantFrom("gt", "lte", "equals"), value: fc.constantFrom("0", "2", "-1") }),
   fc.record({ columnId: fc.constantFrom(...COLUMN_IDS), operator: fc.constantFrom("empty", "notEmpty") }),
-  fc.record({ columnId: fc.constant("tier"), operator: fc.constant("isAnyOf"), value: fc.subarray(TIERS) }),
+  fc.record({ columnId: fc.constant("tier"), operator: fc.constant("isAnyOf"), value: fc.subarray(TIERS, { minLength: 1 }) }),
 );
 
 function makeStore(data: readonly Row[]) {

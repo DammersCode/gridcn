@@ -51,6 +51,7 @@ import { at, fieldOf } from "./lib/typed";
 import { hasHeaderButton } from "./header-cell";
 import type { ResolvedPlugins } from "./store/types";
 import { useScrollToCellRegistration, useStoreRegistrations } from "./use-root-registrations";
+import { hasActiveFilters } from "./sort-filter/filter-tree";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
@@ -332,7 +333,7 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   const dataLength = useDataGridStore((s) => s.data.length);
   const gatesPending = useDataGridStore((s) => (s.gatesPending.size === 0 ? "" : Array.from(s.gatesPending).join(" ")));
   const hierarchical = useDataGridStore((s) => viewShapeOf(s) !== null);
-  const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (s.filterState.length > 0 || s.searchText !== ""));
+  const serverFiltered = useDataGridStore((s) => s.filterMode === "server" && (hasActiveFilters(s.filterState) || s.searchText !== ""));
   const hasError = error != null && error !== false;
   // labels.grid.emptyState is the translatable default; the emptyState prop (node or function) still wins when provided.
   const labels = useDataGridLabels();

@@ -2,6 +2,7 @@ import type { FilterJoinOperator, FilterNode, SortSpec } from "../types";
 import type { OpenTest } from "../store/group-state";
 import type { TreeIndex } from "../store/tree-index";
 import { buildViewIndex, sortRows, type CellAccessor } from "./build-view-index";
+import { hasActiveFilters } from "./filter-tree";
 
 /**
  * Sibling lists of the kept rows, each in display order. The list of data index `i` is
@@ -20,7 +21,7 @@ export type TreeSiblingsOptions = {
   sorts: readonly SortSpec[];
   /** Read `viewFilters`: it is empty under a server filter. */
   filters: readonly FilterNode[];
-  /** True when any filter is set, also under a server filter. Defaults to `filters.length > 0`. */
+  /** True when any filter narrows the rows, also under a server filter. Defaults to {@link hasActiveFilters} of `filters`. */
   filterActive?: boolean | undefined;
   filterJoin?: FilterJoinOperator | undefined;
   /** `"server"` keeps every loaded row: the server sends the matches plus their ancestors. */
@@ -34,7 +35,7 @@ export type TreeSiblingsOptions = {
 export function buildTreeSiblings(rows: readonly unknown[], accessor: CellAccessor, tree: TreeIndex, options: TreeSiblingsOptions): TreeSiblings {
   const n = rows.length;
   const { parentIndex } = tree;
-  const revealed = options.filterActive ?? options.filters.length > 0;
+  const revealed = options.filterActive ?? hasActiveFilters(options.filters);
   const kept = new Uint8Array(n);
 
   if (options.filters.length > 0 && options.filterMode !== "server") {

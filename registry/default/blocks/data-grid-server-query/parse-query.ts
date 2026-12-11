@@ -367,19 +367,21 @@ function parseFilters(value: unknown, ctx: Ctx, join: "and" | "or" = "and"): Pre
 
 function parseNodes(value: unknown, path: Path, depth: number, ctx: Ctx): Predicate[] {
   if (!Array.isArray(value)) throw new QueryError("invalid-request", path);
-  return value.map((node: unknown, index) => {
+  return value.flatMap((node: unknown, index) => {
     const nodePath = [...path, index];
     if (!isRecord(node)) throw new QueryError("invalid-request", nodePath);
     if (++ctx.budget.nodes > ctx.limits.maxFilterNodes) throw new QueryError("limit-exceeded", nodePath);
-    if (Array.isArray(node["filters"])) {
+    const children: unknown = node["filters"];
+    if (Array.isArray(children)) {
       if (depth + 1 > MAX_FILTER_DEPTH) throw new QueryError("limit-exceeded", nodePath);
-      const items = parseNodes(node["filters"], [...nodePath, "filters"], depth + 1, ctx);
-      if (items.length === 0) return TRUE;
+      const items = parseNodes(children, [...nodePath, "filters"], depth + 1, ctx);
+      // A group of blank operands only is left out; a group that was empty from the start matches every row.
+      if (items.length === 0) return children.length === 0 ? [TRUE] : [];
       const combined = combine(node["join"] === "or" ? "or" : "and", items);
-      return node["not"] === true ? negate(combined) : combined;
+      return [node["not"] === true ? negate(combined) : combined];
     }
     if (++ctx.budget.leaves > ctx.limits.maxFilterLeaves) throw new QueryError("limit-exceeded", nodePath);
-    return parseLeaf(node, nodePath, ctx);
+    return parseLeaf(node, nodePath, ctx) ?? [];
   });
 }
 
@@ -419,12 +421,18 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
   return { ...NO_SHAPE, text: value };
 }
 
-function parseLeaf(node: Raw, path: Path, ctx: Ctx): Predicate {
+/** Whether a built-in operator that takes a value has none: the grid ignores such a filter, so the query does too. */
+const hasBlankOperand = (op: string, { text, pair, list }: Shaped): boolean =>
+  op === "isAnyOf" || op === "isNoneOf" ? list.length === 0 : op === "isBetween" ? pair[0] === "" && pair[1] === "" : op !== "empty" && op !== "notEmpty" && text === "";
+
+/** The test of one filter, or `null` for a filter with a blank operand, which the group leaves out. */
+function parseLeaf(node: Raw, path: Path, ctx: Ctx): Predicate | null {
   const column = lookupColumn(node["columnId"], ctx, [...path, "columnId"], "filter");
   const operator = node["operator"];
   if (typeof operator !== "string") throw new QueryError("invalid-request", [...path, "operator"]);
   if (!isBuiltInOperatorId(operator)) return parseCustom(column, operator, node["value"], path, ctx);
-  return compile(column, operator, { ...shape(operator, node["value"], path, ctx), matchCase: node["matchCase"] === true }, path, ctx);
+  const shaped = shape(operator, node["value"], path, ctx);
+  return hasBlankOperand(operator, shaped) ? null : compile(column, operator, { ...shaped, matchCase: node["matchCase"] === true }, path, ctx);
 }
 
 function parseCustom(column: PlanColumn, id: string, value: unknown, path: Path, ctx: Ctx): Predicate {
@@ -449,18 +457,8 @@ function parseCustom(column: PlanColumn, id: string, value: unknown, path: Path,
 const blank = (column: PlanColumn, negate: boolean): Predicate => leaf(column, { k: "blank", negate });
 
 function compile(column: PlanColumn, op: string, shaped: Shaped, path: Path, ctx: Ctx): Predicate {
-  const { text, pair, list } = shaped;
   if (op === "empty") return blank(column, false);
   if (op === "notEmpty") return blank(column, true);
-  if (op === "equals" && text === "") return blank(column, false);
-  if (op === "notEquals" && text === "") return blank(column, true);
-  if ((op === "contains" || op === "startsWith" || op === "endsWith") && text === "") return TRUE;
-  if (op === "notContains" && text === "") return FALSE;
-  if ((op === "gt" || op === "gte") && text === "") return FALSE;
-  if ((op === "lt" || op === "lte") && text === "") return blank(column, true);
-  if (op === "isBetween" && pair[0] === "" && pair[1] === "") return blank(column, true);
-  if (op === "isAnyOf" && list.length === 0) return FALSE;
-  if (op === "isNoneOf" && list.length === 0) return TRUE;
 
   const { kind } = column;
   const bad = (kind === "number" || kind === "date" || kind === "checkbox") && TEXT_ONLY.has(op);

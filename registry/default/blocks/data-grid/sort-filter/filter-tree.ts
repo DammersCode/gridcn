@@ -22,6 +22,19 @@ export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOpe
   return wrapped;
 }
 
+const TEXT_VALUE_OPERATORS: ReadonlySet<string> = new Set(["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "gt", "gte", "lt", "lte"]);
+
+/**
+ * Whether a built-in filter that takes a value has none yet: `""`, an empty list, or a range with two empty bounds.
+ * The grid and the query layer ignore such a filter until it gets a value. A custom operator decides for itself.
+ */
+export function hasBlankOperand(spec: FilterSpec): boolean {
+  const { operator, value } = spec;
+  if (operator === "isAnyOf" || operator === "isNoneOf") return !Array.isArray(value) || value.length === 0;
+  if (operator === "isBetween") return !Array.isArray(value) || ((value[0] ?? "") === "" && (value[1] ?? "") === "");
+  return TEXT_VALUE_OPERATORS.has(operator) && (typeof value !== "string" || value === "");
+}
+
 /** Whether a filter node is a group of filters. */
 export function isFilterGroup(node: FilterNode): node is FilterGroup {
   return "filters" in node;
@@ -40,8 +53,14 @@ export function forEachFilterSpec(nodes: readonly FilterNode[], visit: (spec: Fi
   }
 }
 
+/** Whether a filter on `columnId` narrows the rows; a filter with a blank operand does not. */
 export function hasFilterOnColumn(nodes: readonly FilterNode[], columnId: string): boolean {
-  return nodes.some((node) => (isFilterGroup(node) ? hasFilterOnColumn(groupChildren(node), columnId) : node.columnId === columnId));
+  return nodes.some((node) => (isFilterGroup(node) ? hasFilterOnColumn(groupChildren(node), columnId) : node.columnId === columnId && !hasBlankOperand(node)));
+}
+
+/** Whether any filter of the tree narrows the rows: one without a {@link hasBlankOperand blank operand}. */
+export function hasActiveFilters(nodes: readonly FilterNode[]): boolean {
+  return nodes.some((node) => (isFilterGroup(node) ? hasActiveFilters(groupChildren(node)) : !hasBlankOperand(node)));
 }
 
 /** The number of single filters in a filter tree; groups do not count. */

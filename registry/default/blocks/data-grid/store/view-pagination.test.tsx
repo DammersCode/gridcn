@@ -54,6 +54,17 @@ describe("paging the view", () => {
     expect(onPageChange).toHaveBeenLastCalledWith(1);
   });
 
+  it("a filter row without a value keeps the page and every row", () => {
+    const onPageChange = vi.fn();
+    const m = mount({ onPageChange });
+    act(() => m.state().actions.setPage(3));
+    onPageChange.mockClear();
+    act(() => m.state().actions.setFilterState([{ columnId: "n", operator: "gt", value: "" }]));
+    expect(m.state().page).toBe(3);
+    expect(fullViewOf(m.state().viewIndex)).toHaveLength(10);
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
+
   it("a sort goes back to page 1 and reports it once", () => {
     const onPageChange = vi.fn();
     const m = mount({ onPageChange });

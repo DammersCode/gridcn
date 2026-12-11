@@ -1,6 +1,6 @@
 import type { FilterGroup, FilterNode, FilterOperator, FilterOperatorInput, FilterSpec, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupKey, GroupPathSegment, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, isBuiltInOperator, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, filterOperatorInput, hasBlankOperand, isBuiltInOperator, isRecord, pruneFilterSpecs } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_PARENT_ID_LENGTH } from "./parent-id-limit";
 
 /** What a request can do with one column. Every field is optional. */
@@ -71,7 +71,7 @@ const isRawSpec = (value: unknown): value is Raw => isRecord(value);
 /**
  * Turns an untrusted request body into a bounded, typed {@link ServerSpec}, or throws {@link ServerSpecError}. It checks the
  * shape, the column ids, the operators, the value shapes, and the size of the tree, and drops every key it does not know.
- * It does not build a query: map the result to your query layer.
+ * It leaves out a filter with a blank operand ({@link hasBlankOperand}), as the grid ignores it. It does not build a query: map the result to your query layer.
  *
  * @example
  * const spec = parseServerSpec(body.spec, { columns: ["name", "status", "age"] });
@@ -254,7 +254,7 @@ function knownColumn(value: unknown, rules: ReadonlyMap<string, ServerSpecColumn
 function parseFilters(value: unknown, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits): FilterNode[] {
   if (value === undefined || value === null) return [];
   const budget: Budget = { filters: 0, groups: 0 };
-  return parseNodes(value, "filters", 0, rules, limits, budget);
+  return pruneFilterSpecs(parseNodes(value, "filters", 0, rules, limits, budget), (spec) => !hasBlankOperand(spec));
 }
 
 function parseNodes(value: unknown, path: string, depth: number, rules: ReadonlyMap<string, ServerSpecColumnRules>, limits: ResolvedSpecLimits, budget: Budget): FilterNode[] {

@@ -5,6 +5,7 @@ import { withMatchCase } from "./filter-match-case";
 import { warnRenamed } from "./renamed-names";
 import type { StoreKit } from "./store-kit";
 import { endAllMatching, filterSpecKey, sortSpecKey } from "./sync-props";
+import { activeFilterSpecKey } from "./sync-helpers";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import type { FilterNode } from "../types";
 import { pageUnitsOf } from "./view-paging";
@@ -52,11 +53,12 @@ function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters
   // backfills a filterId for any row the caller added without one (e.g. hand-built controlled updates).
   const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
   if (!s.viewStale && filterSpecKey(withIds) === filterSpecKey(s.filterState)) return;
-  const resetPage = s.pageSize !== null && s.page !== 1 && filterSpecKey(withIds) !== filterSpecKey(s.filterState);
+  const narrows = activeFilterSpecKey(withIds) !== activeFilterSpecKey(s.filterState);
+  const resetPage = s.pageSize !== null && s.page !== 1 && narrows;
   if (!s.filterControlled) {
     set((s2) => {
       const page = resetPage && !s2.pageControlled ? 1 : s2.page;
-      const changed = filterSpecKey(withIds) !== filterSpecKey(s2.filterState);
+      const changed = activeFilterSpecKey(withIds) !== activeFilterSpecKey(s2.filterState);
       return {
         page,
         filterState: withIds,

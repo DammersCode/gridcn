@@ -27,6 +27,12 @@ describe("parseServerSpec", () => {
     expect(spec.filters).toEqual([{ columnId: "name", operator: "equals", value: "Bonn", matchCase: true }, { columnId: "name", operator: "equals", value: "x" }]);
   });
 
+  it("leaves out a filter with a blank operand and a group left empty", () => {
+    const name = { columnId: "name", operator: "equals", value: "a" };
+    const spec = parse({ filters: [name, { columnId: "age", operator: "gt", value: "" }, { join: "or", filters: [{ columnId: "status", operator: "isAnyOf", value: [] }] }, { join: "and", filters: [] }] });
+    expect(spec.filters).toEqual([name, { join: "and", filters: [] }]);
+  });
+
   it("reads a missing part as empty", () => {
     expect(parse({})).toEqual({ sorts: [], filters: [], searchText: "" });
   });

@@ -155,7 +155,7 @@ describe("enableMultiRowSelection=false", () => {
     expect(grid.channel()).toEqual(["r3"]);
   });
 
-  type Writer = (grid: ReturnType<typeof make>, viewRow: number) => void;
+  type Writer = (grid: Pick<ReturnType<typeof make>, "store" | "state" | "actions">, viewRow: number) => void;
   const writers: [string, Writer][] = [
     ["a row number click or Shift+Space", (grid, row) => grid.actions.selectRowAt(row)],
     ["a Ctrl or Cmd click", (grid, row) => grid.actions.selectRowAt(row, { additive: true })],
@@ -179,10 +179,10 @@ describe("enableMultiRowSelection=false", () => {
   it.each(writers)("%s drops a check that left a server window", (_, write) => {
     const init = { data: flat(), columns, getRowId: (row: Row) => row.id, enableMultiRowSelection: false, totalRowCount: 6 } as unknown as InternalSyncProps;
     const store = createDataGridStore(init);
-    const grid = { store, state: () => store.getState(), actions: store.getState().actions, channel: () => [], selected: () => [] };
+    const grid = { store, state: () => store.getState(), actions: store.getState().actions };
     grid.actions.setRowChecked("r1", true);
     getInternalActions(store)._syncProps({ ...init, data: flat().filter((row) => row.id !== "r1"), totalRowCount: 5 });
-    write(grid as unknown as ReturnType<typeof make>, 2);
+    write(grid, 2);
     const value = readSelectedRows(store.getState());
     expect(value.mode === "ids" ? value.ids : value).toEqual(["r3"]);
   });

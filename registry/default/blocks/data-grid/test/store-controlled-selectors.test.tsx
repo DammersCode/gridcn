@@ -53,12 +53,12 @@ describe("controlled sortState/filterState/searchText (server escape hatch)", ()
       expect(result.current.viewIndex).toEqual([1, 2]);
     });
 
-    it("an isAnyOf filter with no choices selected keeps no rows", () => {
+    it("an isAnyOf filter with no choices selected keeps every row until it has one", () => {
       const wrapper = makeWrapper();
       const { result, rerender } = renderHook(useFilterProbe, { wrapper });
       act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "isAnyOf", value: [] }]));
       rerender();
-      expect(result.current.viewIndex).toEqual([]);
+      expect(result.current.viewIndex).toEqual([0, 1, 2]);
     });
 
     it("setSearchText mutates searchText/searchMatches directly", () => {
