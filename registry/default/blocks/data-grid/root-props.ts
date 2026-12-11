@@ -116,6 +116,8 @@ export type DataGridRootProps<TData = unknown> = {
    * there goes to React. Default `true`.
    */
   enableCellErrorBoundary?: boolean | undefined;
+  /** Shows the full text as a native tooltip when a cell or header cuts its text off. Default `false`. */
+  tooltipWhenTruncated?: boolean | undefined;
   /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */
   children?: ReactNode | undefined;
 } & DataGridScrollProps;
@@ -146,5 +148,6 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "getCellClassName",
   "enableCellErrorBoundary",
   "enableScrollScaling",
+  "tooltipWhenTruncated",
   "children",
 ] as const satisfies readonly (keyof DataGridRootProps)[];

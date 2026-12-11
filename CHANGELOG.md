@@ -9,6 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
+- Added the `tooltipWhenTruncated` root prop: a cell or a header that cuts its text off shows the full text as a native tooltip on hover. Default `false`. One delegated root handler does the work, so cells get no listener.
 - Added the `ignoreDiacritics` grid prop: the client column filters, the quick search, and find and replace ignore the accents of Latin letters, so `"jose"` finds `"José"`. Default `false`. A server filter or search compares as your server does. The SDK exports `stripDiacritics`.
 - Added `sortingOrder` to `ColumnDef`: the directions a header click cycles through, such as `["desc", "asc", null]` for newest first or `["asc", "desc"]` without the unsorted step. Set it for every column through `defaultColumn`. The default `["asc", "desc", null]` keeps the cycle as it was. A server-sorted grid gets the same sort state.
 - Fixed the popover editors of `date`, `longText`, `dateTime`, lookup, and multi-select cells in a right-to-left grid on a left-to-right page: they opened at the physical left of the cell, and their content ran left to right. They open at the inline start of the cell in the grid's direction. `useCellTextInsets()` returns the `align` and `dir` for a popover editor of your own.
