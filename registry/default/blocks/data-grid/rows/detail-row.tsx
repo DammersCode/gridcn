@@ -45,7 +45,7 @@ export type DataGridDetailRowProps = {
   level?: number | undefined;
   /** The visible column count, which the one detail cell spans. */
   colSpan: number;
-  renderDetail: DetailRenderer;
+  renderDetail: NonNullable<DataGridStoreState["renderDetail"]>;
   /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
   onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
   /** Set while `keepDetailsMounted` is on: `true` hides the row and keeps its content mounted. */

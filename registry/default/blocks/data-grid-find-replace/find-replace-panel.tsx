@@ -45,11 +45,10 @@ import {
   sourceRefusal,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
-import type { GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import type { DataGridFindReplaceLabels, DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useFindResultWalk } from "./use-find-result-walk";
-import type { ReplaceOptions, ReplacePlan } from "./plan-replace";
+import type { ReplaceOptions } from "./plan-replace";
+import type { UseDataGridFindReplaceOptions } from "./use-data-grid-find-replace";
 import { applyReplace, refOfMatch, type ReplaceCtx, type Status } from "./apply-replace";
 import { FindRow, ReplaceRow, statusTextOf } from "./find-replace-rows";
 
@@ -64,12 +63,7 @@ export type PanelStore = {
 };
 
 /** Replace options plus the panel's own. */
-export type PanelOptions = ReplaceOptions & {
-  processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
-  className?: string | undefined;
-  findScope?: "loaded" | "result" | undefined;
-  labels?: DeepPartialLabels<DataGridFindReplaceLabels> | undefined;
-};
+export type PanelOptions = ReplaceOptions & Pick<UseDataGridFindReplaceOptions, "processReplace" | "className" | "findScope" | "labels">;
 
 type PanelProps = { panelStore: PanelStore };
 

@@ -3,11 +3,12 @@ import { isFilterGroup } from "@/registry/default/blocks/data-grid/data-grid-sdk
 
 export const MAX_SET_FILTER_ENTRIES = 1000;
 
-type SetOperator = "isAnyOf" | "isNoneOf";
 type SetFilterSpec = FilterSpec & { operator: SetOperator };
 
 /** `"auto"` writes the shorter of the checked and unchecked lists; the others always write that operator when the column allows it. */
-export type SetFilterOperatorChoice = "auto" | SetOperator;
+export type SetFilterOperatorChoice = "auto" | "isAnyOf" | "isNoneOf";
+
+type SetOperator = Exclude<SetFilterOperatorChoice, "auto">;
 
 export type SetFilterPlan =
   | { status: "unchanged" }

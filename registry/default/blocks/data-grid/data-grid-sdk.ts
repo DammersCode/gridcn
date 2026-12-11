@@ -97,6 +97,7 @@ export { isBuiltInOperator } from "./sort-filter/matches-filter";
 export { makeFilterPredicate } from "./sort-filter/incremental-view-index";
 export { setFilterListBound, setFilterValuesOf, type SetFilterValuesInput } from "./sort-filter/set-filter-values";
 export type { CellAccessor } from "./sort-filter/build-view-index";
+export type { SortKeyCache, SortKeyReader, SortKeys } from "./sort-filter/keyed-sort";
 export { MAX_FILTER_GROUP_DEPTH, MAX_SPEC_SEARCH_LENGTH, MAX_SPEC_SORTS, countFilterSpecs, forEachFilterSpec, groupChildren, isFilterGroup, pruneFilterSpecs } from "./sort-filter/filter-tree";
 export { compareSelect, resolveSelectChoices, type Choice } from "./cell-types/select";
 export { ChoiceChip, CHOICE_CHIP_ROW_CLASS, CHOICE_CHIP_OVERFLOW_CLASS } from "./cell-types/choice-chip";
@@ -266,7 +267,7 @@ export { canonicalLocale, deepMergeLabels, mergeLabelLayers, withLocalLabels, ty
 export { useOptionalDataGridColumnSource, useOptionalDataGridLabels } from "./store";
 export { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector, type GridAttrName, type GridAttr, type GridAttrValue } from "./data-attributes";
 export { EMPTY_SERVER_SPEC, serverSpecOf, type ServerAggregate } from "./server-spec";
-export { defaultGetRowId, type AutosizeMeasureContext, type InternalSyncProps, type LiveAnnouncementKind } from "./store/types";
+export { defaultGetRowId, type AutosizeMeasureContext, type InternalSyncProps, type LiveAnnouncementKind, type DataGridInternalStateKey } from "./store/types";
 export { dataIndexAt, dataIndexOf, forEachDataIndex, groupIndexAt, groupLayoutOfView, rowAtViewRow, viewEntryAt, type ViewEntry, type ViewRowsState } from "./store/view-rows";
 export { isPivotColumn, pivotCellAt, pivotCellText, pivotWidthsOf } from "./store/pivot-view";
 export { leafCountOf, leafViewOf, groupRowsOf, type GroupedState } from "./store/group-readers";

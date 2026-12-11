@@ -38,6 +38,7 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `DetailRowsState` | The open detail rows, and whether `detailExpanded` is controlled. |
 | `RowHeightsState` | `DetailRowsState` plus `rowGeometry`, the height and offset of each view row. |
 | `ReadableStoreState` | `DataGridStoreState` as readers see it, with the `ReadonlyStateArrays` fields typed `readonly`. A helper that only reads picks from it. |
+| `DataGridInternalStateKey` | The keys of the engine state that `DataGridStoreStateOf` leaves out, such as `dataWrite` and `rowRangeGesture`. |
 | `InternalSyncProps` | The grid props as the store keeps them. The row type is `unknown` there. |
 | `Resolved` | `Resolved<T>` makes every option of `T` required and removes `undefined`. `searchOptions` uses it. |
 | `TreeFeature` | What the grid reads from the `tree` prop. |

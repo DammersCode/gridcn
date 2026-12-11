@@ -20,7 +20,7 @@ type ChoiceIndex = { byValue: Map<string, Choice>; byLowerLabel: Map<string, Cho
 const resolvedChoices = new WeakMap<ChoiceInput, readonly Choice[]>();
 
 /** The `{ value, label }` list of a `choices` array: a string becomes a choice with equal value and label. Cached per array. */
-export function resolveSelectChoices(input: ChoiceInput | undefined): readonly Choice[] {
+export function resolveSelectChoices(input: GridCellTypes["select"]["options"]["choices"] | undefined): readonly Choice[] {
   if (!input) return [];
   let resolved = resolvedChoices.get(input);
   if (resolved) return resolved;

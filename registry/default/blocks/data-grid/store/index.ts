@@ -29,6 +29,7 @@ export type {
   DataGridCellState,
   DataGridRowCellState,
   LiveAnnouncement,
+  LiveAnnouncementKind,
   RowActionName,
   SelectionChangePhase,
   SelectionPointer,

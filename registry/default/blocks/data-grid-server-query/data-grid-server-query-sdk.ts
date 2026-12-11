@@ -1,5 +1,5 @@
 /** The adapter-facing surface of the query layer. ORM adapters import this barrel; consumers import `data-grid-server-query`. */
-export { parseQuery, MAX_FILTER_DEPTH, type ParseQueryOptions } from "./parse-query";
+export { parseQuery, MAX_FILTER_DEPTH, type ParseQueryOptions, type Paging } from "./parse-query";
 export { createGridQuery, assertCustomOperatorHandlers, MAX_TOTAL_ROW_COUNT, type CreateGridQueryOptions, type QueryExecutor, type RawGroupRow } from "./create-grid-query";
 export { mapOf, isBuiltInOperatorId, isTextual, type PlanColumn } from "./column-map";
 export { getOrThrow, isRecord } from "./typed";

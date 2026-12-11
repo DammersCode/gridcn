@@ -5,10 +5,6 @@ import { LIKE_ESCAPE, escapeLike } from "./like";
 import type { GroupsPlan, Operand, OrderTerm, Predicate, Test, ValuesPlan } from "./plan";
 import { toSafeText } from "./safe-text";
 
-/**
- * The few SQL pieces an ORM supplies, so one renderer holds every semantic decision. `raw` takes text from the closed tables
- * in this file only; `param` binds a value; `column` is a qualified identifier from the column map.
- */
 /** What a SQL adapter that renders through {@link createSqlRenderer} supports on `dialect`. */
 export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): AdapterCapabilities {
   return {
@@ -25,7 +21,11 @@ export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): Adapte
   };
 }
 
-/** The SQL parts that an adapter gives `createSqlRenderer`: raw text, bound values, joins, and column references, in its dialect. */
+/**
+ * The SQL parts that an adapter gives `createSqlRenderer`: raw text, bound values, joins, and column references, in its dialect.
+ * The renderer holds every semantic decision. `raw` takes text from the closed tables of the renderer only; `param` binds a
+ * value; `column` is a qualified identifier from the column map.
+ */
 export type SqlAlgebra<S> = {
   dialect: "pg" | "sqlite";
   raw(text: string): S;
