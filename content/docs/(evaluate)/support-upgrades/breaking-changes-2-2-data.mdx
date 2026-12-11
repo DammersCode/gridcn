@@ -58,6 +58,7 @@ Each row is one **Breaking:** entry of the [changelog](https://github.com/Dammer
 | <span id="command-run-isolated" />A throw or a rejection in the `run` of a command | Leaves `api.runShortcut(action)` and the key handler | Goes to `reportError`. `runShortcut` returns normally. | Catch the error inside `run`. |
 | <span id="cell-render-errors" />A throw of `renderCell`, `Cell`, `Editor`, `accessorFn`, `renderMarker`, `renderGroupLabel`, a class hook, or `readOnly` | Reaches the app's error boundary, which unmounts the grid and its uncontrolled data. A `readOnly` throw ends a paste or fill. | The cell shows `labels.grid.cellRenderError` or its built-in content. An `Editor` throw ends the edit. A `readOnly` throw makes the cell read-only for every write. In a sort, filter, search, or group, an `accessorFn` throw reads as empty, and a filter fails its row. The first throw goes to `reportError`. On the server, a render throw goes to React as in 2.1. | Catch the error in the function. To send render throws to your boundary, pass `enableCellErrorBoundary={false}`. |
 | <span id="query-limits-invalid" />A query-layer `limits` entry that is `NaN`, negative, or `maxPageSize: 0` | The default | A throw | Pass a number. |
+| <span id="prisma-max-group-rows" />A `maxGroupRows` of `createPrismaGridQuery` that is `NaN`, `0`, a fraction, negative, or `Infinity` | `NaN` turns the group limit off, and a negative value pages backwards | A throw at creation | Pass a positive integer, or leave it out for the default of 10,000. |
 
 ## Related
 
