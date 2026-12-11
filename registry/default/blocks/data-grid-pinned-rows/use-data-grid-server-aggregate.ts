@@ -62,7 +62,7 @@ const EMPTY_ROW: Record<string, unknown> = {};
 export const PENDING_SERVER_AGGREGATE: ServerAggregateResult = { row: EMPTY_ROW, status: "loading", error: null, loading: true, refresh: () => {}, retry: () => {} };
 
 function aggregateKey(spec: ServerSpec): string {
-  return serverSpecKey({ sorts: [], filters: spec.filters, ...(spec.filterJoin ? { filterJoin: spec.filterJoin } : null), searchText: spec.searchText });
+  return serverSpecKey({ sorts: [], filters: spec.filters, ...(spec.filterJoin ? { filterJoin: spec.filterJoin } : null), searchText: spec.searchText, ...(spec.searchByWord === false ? { searchByWord: false as const } : null) });
 }
 
 function reportChange(onChange: (result: ServerAggregateResult) => void, result: ServerAggregateResult): void {

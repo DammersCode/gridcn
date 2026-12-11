@@ -6,7 +6,7 @@ import { holeRowId } from "../data-grid-sdk";
 import { DataGridProvider, useDataGridRawStore, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
-import { readSelectedRows } from "./selected-rows";
+import { readSelectedRows, sameSelectedRowsInputs } from "./selected-rows";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string };
@@ -358,6 +358,21 @@ describe("useDataGridSelectedRows", () => {
 });
 
 describe("select all matching and the result spec", () => {
+  it("turning a search of two words into one phrase leaves allMatching, as a text change does", () => {
+    const m = mount();
+    act(() => m.state().actions.setSearchText("ada london"));
+    act(() => m.state().actions.selectAllMatching());
+    expect(m.state().allMatching).toBe(true);
+    act(() => m.state().actions.setSearchText("ada london", { byWord: false }));
+    expect(m.state().allMatching).toBe(false);
+  });
+
+  it("reads the selected rows again when only the search options change", () => {
+    const m = mount();
+    const before = m.state();
+    expect(sameSelectedRowsInputs(before, { ...before, searchOptions: { ...before.searchOptions, byWord: false } })).toBe(false);
+  });
+
   it("a filter or search change leaves allMatching and unchecks the rows", () => {
     for (const change of [
       (s: DataGridStoreState) => s.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never),

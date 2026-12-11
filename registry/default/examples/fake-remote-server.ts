@@ -16,6 +16,8 @@ export type RemoteQuery = {
   filters?: readonly RemoteFilterNode[] | undefined;
   /** How the top-level filters combine. Default "and". */
   join?: "and" | "or" | undefined;
+  /** `false` searches the whole text as one phrase. */
+  searchByWord?: false | undefined;
   signal?: AbortSignal | undefined;
 };
 
@@ -133,10 +135,11 @@ function createServer<T extends { id: string }>(initialRows: readonly T[], filte
     }
   };
 
-  async function select(query: Pick<RemoteQuery, "search" | "sorts" | "filters" | "join" | "signal">): Promise<T[]> {
+  async function select(query: Pick<RemoteQuery, "search" | "searchByWord" | "sorts" | "filters" | "join" | "signal">): Promise<T[]> {
     await delay(query.signal);
     let list = [...rows.values()];
-    const words = searchWords(query.search ?? "").map((word) => word.trim().toLowerCase());
+    const search = query.search ?? "";
+    const words = (query.searchByWord === false ? [search] : searchWords(search)).map((word) => word.trim().toLowerCase()).filter((word) => word !== "");
     if (words.length > 0) {
       list = list.filter((row) => words.every((word) => Object.values(row).some((value) => String(value).toLowerCase().includes(word))));
     }
