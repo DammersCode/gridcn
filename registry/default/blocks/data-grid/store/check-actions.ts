@@ -132,7 +132,9 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
       warnViewIndexIds(dataWrite, [rowId], "setRowChecked");
       const dataRowIndex = rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
       if (dataRowIndex !== undefined && checked && !isDataRowSelectable(s, dataRowIndex)) return;
-      if (dataRowIndex !== undefined && s.enableRowSelection && applyTree(s, clickPatch(s, treeChecksOf(s), dataRowIndex, checked))) return;
+      // A single-row check replaces the rule, so a range gesture of the old rule ends with it.
+      const gestureEnd = checked && !s.enableMultiRowSelection ? { rowRangeGesture: null } : {};
+      if (dataRowIndex !== undefined && s.enableRowSelection && applyTree(s, clickPatch(s, treeChecksOf(s), dataRowIndex, checked), gestureEnd)) return;
       const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
       if (viewRow >= 0) get().actions.setRowCheckedAt(toViewIndex(viewRow), checked);
     },

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { serverSpecKey, type DataChange, type DataGridPlugin, type FilterNode, type GridErrorEvent, type RowRange, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { holeRowId } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { hasActiveFilters, holeRowId } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { isGroupsAnswer } from "./group-pages";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
 import type { FetchReason, ServerFetchAnswer, ServerRowsAnswer, ServerRowsRequest, WithRowId } from "./read-answer";
@@ -136,7 +136,7 @@ export function useScrollBlocks<TData, TCursor = never>(options: WithRowId<UseDa
   }, [specKey, specReady]);
   useLayoutEffect(() => void (getEngine().env.live.current.retry = retry), [getEngine, retry]);
   useLayoutEffect(() => getEngine().applyUnloaded(), [rows, getEngine]);
-  const ordered = spec.sorts.length + spec.filters.length > 0;
+  const ordered = spec.sorts.length > 0 || hasActiveFilters(spec.filters);
   const { reshapeDelayMs, revalidateIntervalMs } = options;
   const { canRevalidate, canRunTimed, requestReshape, reshape, refreshFor, refresh } = useScrollRefresh({ getEngine, warn, specReady, specKey, loading, ordered, reshapeDelayMs, revalidateIntervalMs, setSettleListener, setReshapeListener });
   const getLoadedRanges = useCallback(() => coreOf(getEngine().env).loaded.slice(), [getEngine]);

@@ -1,5 +1,5 @@
 import type { DataChange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { groupIdOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { groupIdOf, hasActiveFilters } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { GroupList } from "./group-lists";
 
 /** What a settled save reloads: every list, nothing, or the group rows above these rows. */
@@ -7,7 +7,7 @@ export type GroupSaveScope = "all" | "none" | { rowIds: string[] };
 
 /** Narrows the reload after saves: a change to a group, sort, or aggregate column is the only one that moves a row or a group row. */
 export function groupSaveScope(changes: readonly DataChange<unknown>[], spec: Pick<ServerSpec, "sorts" | "filters" | "searchText" | "groupBy" | "aggregates">): GroupSaveScope {
-  if (spec.filters.length > 0 || spec.searchText) return "all";
+  if (hasActiveFilters(spec.filters) || spec.searchText) return "all";
   const wide = new Set([...(spec.groupBy ?? []), ...spec.sorts.map((sort) => sort.columnId)]);
   const aggregated = new Set((spec.aggregates ?? []).map((aggregate) => aggregate.columnId));
   const rowIds = new Set<string>();
