@@ -57,13 +57,15 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 The search splits the text into words at spaces. A row matches when every word matches some cell of the row. The words can match different cells.
 
-Put a phrase in double quotes to keep it as one word: `"new york"`. The highlight marks the cells that match any word, and next and previous step through all of them. A word is a literal text match that ignores case by default. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
+Put a phrase in quotes to keep it as one word: `"new york"`. The quotes `“ ”`, `„ “`, `« »`, and `「 」` work the same way. The search uses the first 32 different words and ignores the rest. `setSearchText` and the search fields cut the text at 500 characters.
+
+The highlight marks the cells that match any word, and next and previous step through all of them. A word is a literal text match that ignores case by default. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
 
 The search reads each cell as its search text. That is the `toSearchText` of its cell type, or else its `toText`. A column without a registered `type` matches its raw value as text. The built-in `select` type declares `toSearchText`, so a `select` column matches the choice label. Its filters match the stored value.
 
-`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false` and stay set across later searches. `byWord` defaults to `true` and holds for that call only.
+`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false` and stay set across later searches. `byWord` defaults to `true` and holds for that call only. `DataGridSearch` passes its own `byWord` prop.
 
-The [find and replace](/docs/sort-filter-search/find-replace) panel passes `byWord: false`, so it finds the exact text that it replaces. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
+The [find and replace](/docs/sort-filter-search/find-replace) panel passes `byWord: false`, so it finds the exact text that it replaces. When the panel opens after a search by word, it searches the text again as one phrase. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 
@@ -106,6 +108,7 @@ Typed text is not lost. Blur, <kbd>Enter</kbd>, and unmount commit text that is 
 |---|---|---|---|
 | `placeholder` | `string` | `labels.toolbar.searchPlaceholder` | Placeholder text. |
 | `debounceMs` | `number` | the grid's `inputDebounceMs` | Typing delay in ms. |
+| `byWord` | `boolean` | `true` | Splits the text into words. `false` searches the whole text as one phrase. |
 | `className` | `string` | none | Classes for the root. The root is `w-72` wide. Pass a `w-*` class to change it. |
 
 `defaultSearchText` seeds the text once. `searchText` and `onSearchTextChange(next)` control it.
@@ -115,6 +118,8 @@ Typed text is not lost. Blur, <kbd>Enter</kbd>, and unmount commit text that is 
 Search has no server mode. It highlights and navigates the rows the grid holds, in every data mode. Under `filterMode="server"`, `searchMode="filter"` hides no rows. In scroll mode, rows that are not loaded yet are not searched. `sortMode` and `filterMode` do not change this.
 
 `useDataGridServerRows` puts the search text in each request as `request.spec.searchText`. Your server can narrow the rows by it. The grid still only highlights the rows that come back.
+
+The [query layer](/docs/data-modes/query-layer) splits the text into words as the grid does. A row matches when every word matches some `searchable` column. While the grid searches one phrase, the request holds `searchByWord: false`, and the query layer matches the whole text. For your own server, `searchWords(text)` from `data-grid-sdk-shared` returns the words by the same rule.
 
 ## Related
 

@@ -1,10 +1,11 @@
 import type { StoreApi } from "zustand/vanilla";
 import { freezeForSpec } from "./checked-rows";
 import { computeSearchMatches, fullViewOf, viewWindowOf, windowView } from "./compute";
+import { MAX_SPEC_SEARCH_LENGTH } from "../sort-filter/filter-tree";
 import { narrowedSearchView } from "./search-narrow";
 import { isSettledPlainView, recallSearchView, rememberSearchView } from "./search-view-cache";
 import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
-import { clearStaleRows } from "./server-stale";
+import { clearStaleRows, serverSpecChanged } from "./server-stale";
 import { endAllMatching } from "./sync-helpers";
 import type { SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
@@ -20,7 +21,8 @@ type Deps = {
 
 export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }: Deps): Pick<DataGridActions, "setSearchText"> {
   return {
-    setSearchText(text, options) {
+    setSearchText(fullText, options) {
+      const text = fullText.slice(0, MAX_SPEC_SEARCH_LENGTH);
       const s = get();
       // `byWord` holds for one call only, so the find panel that turns it off leaves the toolbar search by word.
       const wanted = { ...s.searchOptions, matchCase: options?.matchCase ?? s.searchOptions.matchCase, wholeCell: options?.wholeCell ?? s.searchOptions.wholeCell, byWord: options?.byWord };
@@ -40,8 +42,8 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
         set((s2) => {
           const page = resetPage && !s2.pageControlled ? 1 : s2.page;
           const next = { ...s2, searchText: nextText, searchOptions, page };
-          const textChanged = nextText !== s2.searchText;
-          const frozen = textChanged ? freezeForSpec(s2) : s2;
+          const specChanged = nextText !== s2.searchText || serverSpecChanged(s2, next);
+          const frozen = specChanged ? freezeForSpec(s2) : s2;
           // Read before the stale rows clear below: they rule the narrowing out.
           if (narrows && isSettledPlainView(s2)) rememberSearchView(dataWrite, s2, fullViewOf(s2.viewIndex));
           const recalled = narrows ? recallSearchView(dataWrite, next) : null;
@@ -51,9 +53,9 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
           return {
             searchText: nextText,
             searchOptions,
-            ...(textChanged && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
+            ...(specChanged && dataWrite.staleRows.size > 0 ? clearStaleRows(dataWrite) : {}),
             ...(rebuilt ? { page, ...rebuilt } : { ...computeSearchMatches(next), ...(frozen !== s2 ? { treeChecks: frozen.treeChecks } : {}) }),
-            ...(s2.allMatching && textChanged ? endAllMatching(s2.selection) : {}),
+            ...(s2.allMatching && specChanged ? endAllMatching(s2.selection) : {}),
           };
         });
       }

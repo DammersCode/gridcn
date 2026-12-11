@@ -94,6 +94,16 @@ describe("stale rows under a server spec", () => {
     expect(grid.stale()).toEqual([]);
   });
 
+  it("keeps stale rows through an equal sort array while a phrase search is on", () => {
+    const props = { data: seed(), sortMode: "server" as const, sortState: sortByName, searchText: "ali bob" };
+    const grid = renderGrid(props);
+    act(() => grid.result.current.store.getState().actions.setSearchText("ali bob", { byWord: false }));
+    grid.push([{ rowId: "a", columnId: "name", value: "Aaron" }]);
+    expect(grid.stale()).toEqual(["a"]);
+    grid.update({ ...props, data: grid.result.current.store.getState().data as Row[], sortState: [{ columnId: "name", direction: "asc" }] });
+    expect(grid.stale()).toEqual(["a"]);
+  });
+
   it("marks nothing without a server spec", () => {
     const grid = renderGrid({ data: seed(), sortMode: "server" });
     grid.push([{ rowId: "a", columnId: "name", value: "Aaron" }]);

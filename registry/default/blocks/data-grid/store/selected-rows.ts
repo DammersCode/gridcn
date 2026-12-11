@@ -163,6 +163,7 @@ export function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreSt
     a.filterState === b.filterState &&
     a.filterJoin === b.filterJoin &&
     a.searchText === b.searchText &&
+    a.searchOptions === b.searchOptions &&
     a.rowIdentityVersion === b.rowIdentityVersion &&
     a.serverHeld === b.serverHeld &&
     a.treeChecks === b.treeChecks &&

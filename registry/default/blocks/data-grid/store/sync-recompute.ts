@@ -352,7 +352,7 @@ function syncStaleRows({ deps }: SyncEnv, w: Viewed): DataGridStoreState["staleR
   const { s } = w;
   const { dataWrite } = deps;
   if (dataWrite.staleRows.size === 0) return s.staleRowIds;
-  if (serverSpecChanged(s, { sortState: w.nextSortState, filterState: w.nextFilterState, filterJoin: w.nextFilterJoin, searchText: w.nextSearchText })) return clearStaleRows(dataWrite).staleRowIds;
+  if (serverSpecChanged(s, { sortState: w.nextSortState, filterState: w.nextFilterState, filterJoin: w.nextFilterJoin, searchText: w.nextSearchText, searchOptions: s.searchOptions })) return clearStaleRows(dataWrite).staleRowIds;
   if (w.foreignData) return staleStateAfterPrune(dataWrite, s.staleRowIds, pruneStaleRows(dataWrite, w.nextData, w.nextGetRowId));
   return s.staleRowIds;
 }

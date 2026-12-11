@@ -1,6 +1,6 @@
 import { searchTextReader, type CellAccessor } from "./build-view-index";
 import type { SearchOptions } from "../types";
-import { stripDiacritics } from "./strip-diacritics";
+import { foldOf } from "./strip-diacritics";
 
 /** One search hit, in row-major order, for highlight and next/prev navigation. A hit on a data row carries its `rowId`; a hit under a closed tree parent has `row: -1`, and `reveal(rowId)` opens it. */
 export type SearchMatch = { row: number; columnId: string; rowId?: string | undefined };
@@ -26,20 +26,31 @@ export function followSearchHit(matches: readonly SearchMatch[], hit: SearchHit 
 export function createTextMatcher(search: string, options: SearchOptions & { ignoreDiacritics?: boolean | undefined } = {}): ((text: string) => boolean) | null {
   const trimmed = search.trim();
   if (trimmed === "") return null;
-  const { matchCase = false, wholeCell = false, ignoreDiacritics = false } = options;
-  if (ignoreDiacritics) {
-    const fold = matchCase ? stripDiacritics : (text: string) => stripDiacritics(text.toLowerCase());
-    const folded = fold(trimmed);
-    return wholeCell ? (text) => fold(text) === folded : (text) => fold(text).includes(folded);
-  }
-  if (matchCase) return wholeCell ? (text) => text === trimmed : (text) => text.includes(trimmed);
-  const needle = trimmed.toLowerCase();
-  return wholeCell ? (text) => text.toLowerCase() === needle : (text) => text.toLowerCase().includes(needle);
+  const fold = foldOf(options);
+  const needle = fold(trimmed);
+  return options.wholeCell ? (text) => fold(text) === needle : (text) => fold(text).includes(needle);
 }
 
-/** The words of a search: split on whitespace, with a double-quoted phrase kept as one word. */
+/** Most words of one search; later words are dropped. */
+const MAX_SEARCH_WORDS = 32;
+
+// The server query layer keeps a copy of this rule; a parity test pins the two.
+const SEARCH_WORD = /["“„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
+
+/**
+ * The words of a search: split on whitespace, with a quoted phrase kept as one word without its quotes.
+ * The quotes are `"…"`, `“…”`, `„…“`, `«…»` and `「…」`. Repeated words count once, and words past
+ * {@link MAX_SEARCH_WORDS} are dropped.
+ */
 export function searchWords(search: string): string[] {
-  return [...search.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "").filter((word) => word.trim() !== "");
+  const words = [...search.matchAll(SEARCH_WORD)].map((match) => match[1] ?? match[2] ?? "").filter((word) => word.trim() !== "");
+  return [...new Set(words)].slice(0, MAX_SEARCH_WORDS);
+}
+
+/** Whether `search` is one word that reads as typed: no spaces, no quotes taken off, not blank. */
+export function isLiteralWord(search: string): boolean {
+  const words = searchWords(search);
+  return words.length === 1 && words[0] === search.trim();
 }
 
 /** One cell-text predicate per word of `search`, or `null` for a blank search; with `byWord: false` the whole search is one word. */
@@ -68,12 +79,12 @@ export function matchedColumns(matchers: readonly ((text: string) => boolean)[],
 }
 
 /**
- * Finds every cell whose search text matches `search` (a literal substring, case-insensitive unless
- * `options.matchCase`; the whole text with `options.wholeCell`) across
- * `columnIds`, in row-major order — the order next/prev navigation and
- * highlight rendering expect. `maxMatches`, when given, early-exits the scan
- * the moment that many hits are collected (bounds worst-case work
- * at 100k+ rows for a common search term; omitted keeps the full scan).
+ * Finds every cell of `columnIds` that matches a word of `search`, in the rows where each word matches
+ * some cell (one word with `options.byWord: false`), in row-major order: the order next/prev navigation
+ * and highlight rendering expect. A word matches as a substring, case-insensitive unless
+ * `options.matchCase`, the whole text with `options.wholeCell`, and accent-insensitive with
+ * `options.ignoreDiacritics`. `maxMatches`, when given, stops the scan once that many hits are
+ * collected; omitted keeps the full scan.
  */
 export function findSearchMatches(
   rowCount: number,

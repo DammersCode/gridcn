@@ -146,13 +146,16 @@ function pruneSavesOn(holder: Holder, oldestGeneration: number | null) {
   }
 }
 
-function createGuardPlugin(holder: Holder, gridStores: Set<DataGridStoreWrapper> | undefined): DataGridPlugin<unknown> {
+function createGuardPlugin(holder: Holder, gridStores: Set<DataGridStoreWrapper> | undefined, onSearchByWordChange: ((byWord: boolean) => void) | undefined): DataGridPlugin<unknown> {
   function RefreshGuardMount() {
     const store = useDataGridStoreApi();
     useEffect(() => {
       holder.store = store;
       gridStores?.add(store);
-      const unsubscribe = store.subscribe((state, prev) => trackSaves(holder, state, prev));
+      const unsubscribe = store.subscribe((state, prev) => {
+        trackSaves(holder, state, prev);
+        if (state.searchOptions !== prev.searchOptions) onSearchByWordChange?.(state.searchOptions.byWord !== false);
+      });
       setServerReshapeHandler(store, (trigger) => holder.onReshape?.(trigger));
       return () => {
         setServerReshapeHandler(store, null);
@@ -179,12 +182,14 @@ export type RefreshGuardOptions = {
   trackUnacknowledged?: boolean | undefined;
   /** The set the guard adds its grid store to while it is mounted. */
   gridStores?: Set<DataGridStoreWrapper> | undefined;
+  /** Called when the grid switches between a search by word and a search of one phrase. */
+  onSearchByWordChange?: ((byWord: boolean) => void) | undefined;
 };
 
 /** A plugin that gives the hook, which sits outside the provider, read access to the grid's save status and edit session. */
-export function useRefreshGuard({ trackUnacknowledged = false, gridStores }: RefreshGuardOptions = {}) {
+export function useRefreshGuard({ trackUnacknowledged = false, gridStores, onSearchByWordChange }: RefreshGuardOptions = {}) {
   const [holder] = useState<Holder>(() => ({ store: null, generation: 0, recording: false, savedAt: new Map(), structural: new Set(), onStructuralSettled: null, onSaveStarted: null, onSavesSettled: null, onReshape: null, pushed: new Map(), trackUnacknowledged, unacknowledged: new Set() }));
-  const [plugins] = useState(() => [createGuardPlugin(holder, gridStores)]);
+  const [plugins] = useState(() => [createGuardPlugin(holder, gridStores, onSearchByWordChange)]);
   const savingRows = useCallback((): ProtectedRows => {
     const state = holder.store?.getState();
     if (!state) return null;

@@ -62,7 +62,7 @@ const EMPTY_ROW: Record<string, unknown> = {};
 export const PENDING_SERVER_AGGREGATE: ServerAggregateResult = { row: EMPTY_ROW, status: "loading", error: null, loading: true, refresh: () => {}, retry: () => {} };
 
 function aggregateKey(spec: ServerSpec): string {
-  return serverSpecKey({ sorts: [], filters: spec.filters, ...(spec.filterJoin ? { filterJoin: spec.filterJoin } : null), searchText: spec.searchText });
+  return serverSpecKey({ sorts: [], filters: spec.filters, ...(spec.filterJoin ? { filterJoin: spec.filterJoin } : null), searchText: spec.searchText, ...(spec.searchByWord === false ? { searchByWord: false as const } : null) });
 }
 
 function reportChange(onChange: (result: ServerAggregateResult) => void, result: ServerAggregateResult): void {
@@ -101,9 +101,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
   const filterJoin = useStore(storeApi, (s) => s.filterJoin);
   const sorts = useStore(storeApi, (s) => s.sortState);
   const searchText = useStore(storeApi, (s) => s.searchText);
+  const byWord = useStore(storeApi, (s) => s.searchOptions.byWord !== false);
   const columns = useStore(storeApi, (s) => s.columns);
 
-  const spec = useMemo<ServerSpec>(() => serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }), [sorts, filters, filterJoin, searchText]);
+  const spec = useMemo<ServerSpec>(() => serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText, searchOptions: { byWord } }), [sorts, filters, filterJoin, searchText, byWord]);
   const key = aggregateKey(spec);
   const columnIds = useMemo(() => options.columnIds ?? columns.map((c) => c.id), [options.columnIds, columns]);
   const columnKey = columnIds.join("\u0000");

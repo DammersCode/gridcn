@@ -17,8 +17,20 @@ describe("searchWords", () => {
     ['  "  " x', ["x"]],
     ['"open phrase', ['"open', "phrase"]],
     ["   ", []],
+    ["“red apple” pie", ["red apple", "pie"]],
+    ["„rote Äpfel“ kuchen", ["rote Äpfel", "kuchen"]],
+    ["«pomme rouge» tarte", ["pomme rouge", "tarte"]],
+    ["「赤い林檎」 パイ", ["赤い林檎", "パイ"]],
+    ["«a «b c»", ["«a", "b c"]],
+    ["ada london ada", ["ada", "london"]],
   ])("splits %j into %j", (search, words) => {
     expect(searchWords(search)).toEqual(words);
+  });
+
+  it("keeps the first 32 distinct words", () => {
+    const words = searchWords(Array.from({ length: 40 }, (_, i) => `w${i}`).join(" "));
+    expect(words).toHaveLength(32);
+    expect(words.at(-1)).toBe("w31");
   });
 });
 

@@ -125,9 +125,9 @@ export function staleStateAfterPrune(ctx: DataWriteContext, previous: ReadonlySe
 }
 
 /** True when the server spec of `next` differs from the one of `previous`; compared by content. */
-type SpecState = { sortState: SortSpec[]; filterState: FilterNode[]; filterJoin: FilterJoinOperator; searchText: string };
+type SpecState = { sortState: SortSpec[]; filterState: FilterNode[]; filterJoin: FilterJoinOperator; searchText: string; searchOptions: DataGridStoreState["searchOptions"] };
 
 export function serverSpecChanged(previous: SpecState, next: SpecState): boolean {
-  if (previous.sortState === next.sortState && previous.filterState === next.filterState && previous.filterJoin === next.filterJoin && previous.searchText === next.searchText) return false;
+  if (previous.sortState === next.sortState && previous.filterState === next.filterState && previous.filterJoin === next.filterJoin && previous.searchText === next.searchText && previous.searchOptions === next.searchOptions) return false;
   return serverSpecKey(serverSpecOf(previous)) !== serverSpecKey(serverSpecOf(next));
 }

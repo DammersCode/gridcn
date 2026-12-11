@@ -1,4 +1,4 @@
-import { searchWords } from "../sort-filter/find-search-matches";
+import { isLiteralWord } from "../sort-filter/find-search-matches";
 import { filterRows } from "../sort-filter/build-view-index";
 import { fullViewOf, textAccessorFor, viewWindowOf, windowView } from "./compute";
 import { isSettledPlainView, needleOf, sameIds } from "./search-view-cache";
@@ -6,7 +6,6 @@ import type { DataGridStoreState } from "./types";
 import { viewFiltersOf, viewSearchOf, type ViewSearch } from "./view-filters";
 
 /** A single word narrows by substring; several words or a quoted phrase do not, since a longer text can match fewer or other cells. */
-const isOneWord = (text: string): boolean => searchWords(text).length === 1 && !/\s/.test(text.trim()) && !text.includes("\"");
 
 const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, search.options.matchCase === true);
 
@@ -19,7 +18,7 @@ const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, sea
 export function narrowedSearchView(s: DataGridStoreState, next: DataGridStoreState): number[] | null {
   const before = viewSearchOf(s);
   const after = viewSearchOf(next);
-  if (!before || !after || !isOneWord(before.text) || !isOneWord(after.text) || after.options.wholeCell || before.options.wholeCell || before.options.matchCase !== after.options.matchCase || before.options.ignoreDiacritics !== after.options.ignoreDiacritics) return null;
+  if (!before || !after || !isLiteralWord(before.text) || !isLiteralWord(after.text) || after.options.wholeCell || before.options.wholeCell || before.options.matchCase !== after.options.matchCase || before.options.ignoreDiacritics !== after.options.ignoreDiacritics) return null;
   if (!needleOfSearch(after).includes(needleOfSearch(before)) || !sameIds(before.columnIds, after.columnIds)) return null;
   // A pending, deferred, or stale row can sit where a rebuild would not put it.
   if (!isSettledPlainView(s) || s.data !== next.data || s.columns !== next.columns || s.sortState !== next.sortState) return null;

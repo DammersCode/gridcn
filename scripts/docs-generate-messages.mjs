@@ -589,6 +589,7 @@ export const MESSAGES = [
       spec("<path>: must be a string", '"must be a string")', `Send a string at this path.${SENT}`),
       spec("<path>: must be a boolean", '"must be a boolean")', `Send \`true\` or \`false\` at this path.${SENT}`),
       spec('<path>: must be "and" or "or"', `'must be "and" or "or"'`, 'Send `"and"` or `"or"` as the join.'),
+      spec("searchByWord: must be false or absent", `"must be false or absent"`, "Send `false` for a search of one phrase, or leave the field out."),
       spec('<path>.direction: must be "asc" or "desc"', `'must be "asc" or "desc"'`, 'Send `"asc"` or `"desc"` as the sort direction.'),
       spec("<path>: must be a string, a finite number, a boolean, or null", '"must be a string, a finite number, a boolean, or null"', `Send a group key of one of these types. The grid sends the key of the group row that it opens.${SENT}`),
       spec("<path>: must hold two bounds", '"must hold two bounds"', "Send an array of two values for an operator that takes a range."),

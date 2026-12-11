@@ -124,7 +124,7 @@ export { createWarnOnce, isDev, warnDevOnce } from "./is-dev";
 export { isThenable } from "./store/async-gate";
 export { keepsCheckedRows } from "./store/hidden-checked-rows";
 export { isComposingKey } from "./interaction/is-composing-key";
-export { createTextMatcher } from "./sort-filter";
+export { createTextMatcher, searchWords } from "./sort-filter";
 export { stripDiacritics } from "./sort-filter/strip-diacritics";
 export {
   useDataGridColumnFeatureFlags,

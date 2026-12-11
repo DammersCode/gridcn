@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LABELS, serverSpecKey, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { searchWords } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -131,6 +132,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
     setReady(true);
   }, [seedSpec, groups]);
   const live = useRef({ spec, afterChange, source });
+  const byWordRef = useRef(true);
   useLayoutEffect(() => {
     live.current = { spec, afterChange, source };
   });
@@ -140,6 +142,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
       const merged = { ...live.current.spec, ...next };
       if (merged.groupBy?.length === 0) delete merged.groupBy;
       if (merged.filterJoin !== "or") delete merged.filterJoin;
+      delete merged.searchByWord;
+      if (!byWordRef.current && splitsPhrase(merged.searchText)) merged.searchByWord = false;
       if (!merged.pivot?.columnIds.length) delete merged.pivot;
       // Two changes in one effect (a URL restore) merge instead of overwriting each other.
       live.current.spec = merged;
@@ -153,6 +157,15 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
+  // The flag reaches the spec only when it changes the answer, so opening Find on one word refetches nothing.
+  const onSearchByWordChange = useCallback(
+    (byWord: boolean) => {
+      if (byWordRef.current === byWord) return;
+      byWordRef.current = byWord;
+      if (splitsPhrase(live.current.spec.searchText)) changeSpec({});
+    },
+    [changeSpec],
+  );
   const onGroupByChange = useCallback((groupBy: readonly string[]) => changeSpec({ groupBy }), [changeSpec]);
   const onPivotChange = useCallback(
     (next: PivotSpec) => {
@@ -180,7 +193,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   }, [spec, controlled]);
   const pivot = shown.pivot ?? PIVOT_OFF;
   const [gridStores] = useState<GridStores>(() => new Set());
-  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange, gridStores };
+  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores };
 }
 
 /** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */
@@ -196,6 +209,12 @@ const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   ...(groups && seed?.aggregates?.length ? { aggregates: [...seed.aggregates] } : null),
   ...(groups && seed?.pivot?.columnIds.length ? { pivot: { columnIds: [...seed.pivot.columnIds] } } : null),
 });
+
+/** Whether a search of `text` by word differs from a search of it as one phrase. */
+function splitsPhrase(text: string): boolean {
+  const words = searchWords(text);
+  return text.trim() !== "" && !(words.length === 1 && words[0] === text.trim());
+}
 
 /** `spec` without `pivot`. */
 export function withoutPivot(spec: ServerSpec): ServerSpec {

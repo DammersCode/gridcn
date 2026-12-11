@@ -349,6 +349,12 @@ describe("useDataGridFindReplace", () => {
     expect(screen.getByRole("status").textContent).toBe("0 replaced, 2 skipped");
   });
 
+  it("takes at most 500 characters in Find, the length the search keeps", () => {
+    const harness = setup();
+    act(() => harness.findReplace().open("replace"));
+    expect(screen.getByLabelText("Find").getAttribute("maxlength")).toBe("500");
+  });
+
   it("Escape closes the panel", () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));

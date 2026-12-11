@@ -260,8 +260,23 @@ describe("find and replace in a browser", () => {
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 3 cells");
     await toolbar.fill("item 1");
     await expect.element(find).toHaveValue("item 1");
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 10 cells");
     await find.fill("item 2");
     await expect.element(toolbar).toHaveValue("item 2");
+  });
+
+  it.each([false, true])("after a toolbar search of two words, Ctrl+F counts the cells Replace all changes (controlled %s)", async (controlledSearch) => {
+    await render(<Harness withToolbar controlledSearch={controlledSearch} />);
+    await page.getByLabelText("Search grid").fill("item 1");
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Control>}f{/Control}");
+    const status = page.getByRole("dialog").getByRole("status");
+    // By word, "item 21" also matches; as a phrase, 10 cells hold "item 1".
+    await expect.element(status).toHaveTextContent("1 of 10 cells");
+    await page.getByRole("button", { name: "Toggle replace" }).click();
+    await page.getByRole("textbox", { name: "Replace with" }).fill("x");
+    await page.getByRole("button", { name: "Replace all" }).click();
+    await expect.element(status).toHaveTextContent("10 replaced");
   });
 
   it("clicking Replace all keeps the cell range, so scope selection replaces only inside it", async () => {

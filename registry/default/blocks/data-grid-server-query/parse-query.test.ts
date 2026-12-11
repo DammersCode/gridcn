@@ -303,6 +303,24 @@ describe("tree, sorts, ranges, search", () => {
     expect(code(() => rows([], {}, { searchText: "x".repeat(501) }))).toBe("invalid-value");
   });
 
+  it("needs every search word in some searchable column, with a quoted phrase as one word", () => {
+    const shape = (p: Predicate): unknown => (p.t === "and" || p.t === "or" ? { [p.t]: p.items.map(shape) } : p.t === "leaf" && p.test.k === "text" ? `${p.column.id}~${p.test.text}` : p.t);
+    expect(shape(rows([], {}, { searchText: 'ada “new york”' }).where)).toEqual({
+      and: [{ or: ["name~ada", "tag~ada"] }, { or: ["name~new york", "tag~new york"] }],
+    });
+  });
+
+  it("searches the whole text as one phrase with searchByWord false", () => {
+    const where = rows([], {}, { searchText: " ada london ", searchByWord: false }).where;
+    expect(where.t === "or" && where.items.map((item) => (item.t === "leaf" && item.test.k === "text" ? item.test.text : item.t))).toEqual(["ada london", "ada london"]);
+  });
+
+  it("keeps the first 32 distinct search words, as the grid does", () => {
+    const words = Array.from({ length: 40 }, (_, i) => `w${i}`);
+    const where = rows([], {}, { searchText: ["w0", ...words].join(" ") }).where;
+    expect(where.t === "and" && where.items.length).toBe(32);
+  });
+
   it("answers a pivot with unsupported and ignores unknown top-level keys", () => {
     expect(code(() => rows([], {}, { pivot: { columnId: "name" } }))).toBe("unsupported");
     expect(code(() => rows([], { signal: {}, extra: 1 }))).toBeUndefined();

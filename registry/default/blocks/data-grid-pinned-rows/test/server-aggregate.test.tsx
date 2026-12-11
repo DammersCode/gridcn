@@ -116,6 +116,17 @@ describe("useDataGridServerAggregate", () => {
     expect(s.call(1).req.spec.searchText).toBe("a");
   });
 
+  it("asks again when a search of two words turns into one phrase", async () => {
+    const s = await setup();
+    await act(async () => s.call(0).resolve({ qty: 1 }));
+    act(() => s.actions.setSearchText("ada london"));
+    await vi.waitFor(() => expect(s.calls).toHaveLength(2));
+    await act(async () => s.call(1).resolve({ qty: 1 }));
+    act(() => s.actions.setSearchText("ada london", { byWord: false }));
+    await vi.waitFor(() => expect(s.calls).toHaveLength(3));
+    expect(s.call(2).req.spec.searchByWord).toBe(false);
+  });
+
   it("does not refetch on a sort change", async () => {
     const s = await setup();
     await act(async () => s.call(0).resolve({ qty: 1 }));

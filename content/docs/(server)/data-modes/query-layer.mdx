@@ -141,7 +141,7 @@ The route must pass `context` when the factory sets `rowScope`. A missing value,
 - A number column parses the value with the HTML number grammar. An integer column rounds a bound the exact way: `gt 2.5` becomes `gt 2`. A bound outside the width of the column matches all rows or none.
 - A `date` column with `time: true` holds instants, such as a [`dateTime`](/docs/cell-types/date-time-cell) column. Its filter values are exact to the millisecond. A day filter covers the local day in the `timeZone` option, which defaults to `UTC`. Set it to the zone of the column.
 - Text tests ignore letter case. A filter row of a column with `matchCase` carries `matchCase: true`, and the layer then compares case. Set `caseSensitive` on the column to compare case for every request.
-- Quick search is a case-insensitive substring match over the columns with `searchable`. The search narrows the result.
+- Quick search splits the text into words, as the grid does. Every word must match some column with `searchable`, case-insensitive.
 - Every sort ends with the primary key, so a page never repeats a row. NULL values sort last in both directions.
 - The count runs for the first scroll block and for every page. `rowCount: "always"` counts every request. Use it on a scroll grid that writes rows, because the first-block count goes stale after a save. `rowCount: "none"` never counts, and the answer carries `hasMore`.
 

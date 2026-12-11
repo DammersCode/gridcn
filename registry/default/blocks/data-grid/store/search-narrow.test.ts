@@ -87,3 +87,24 @@ describe("a search that extends the last one", () => {
     expect(s.viewIndex).toEqual(viewIndexOf(s));
   });
 });
+
+describe("a search that closes a quote", () => {
+  it("rebuilds the view, since the quotes drop out of the word", () => {
+    const store = mount(rowsOf(30));
+    store.getState().actions.setSearchText("“bo");
+    store.getState().actions.setSearchText("“bo”");
+    const s = store.getState();
+    expect(s.viewIndex.length).toBeGreaterThan(0);
+    expect(s.viewIndex).toEqual(viewIndexOf(s));
+  });
+});
+
+describe("setSearchText", () => {
+  it("cuts the text at 500 characters and emits the cut text", () => {
+    const onSearchTextChange = vi.fn();
+    const store = mount(rowsOf(3), { onSearchTextChange });
+    store.getState().actions.setSearchText("a".repeat(600));
+    expect(store.getState().searchText).toHaveLength(500);
+    expect(onSearchTextChange).toHaveBeenCalledWith("a".repeat(500));
+  });
+});

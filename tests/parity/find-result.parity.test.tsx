@@ -28,8 +28,9 @@ beforeAll(() => {
 });
 afterAll(() => database.close());
 afterEach(cleanup);
+let requests = 0;
 
-async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result") {
+async function mountGrid(mode: "pages" | "scroll", findScope: "loaded" | "result") {
   let server!: ReturnType<typeof useDataGridServerRows<Row>>;
   let api!: StoreApi<DataGridStoreState>;
   let findReplace!: ReturnType<typeof useDataGridFindReplace>;
@@ -38,7 +39,10 @@ async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result
     return null;
   }
   function Tree() {
-    const fetchRows = ({ signal, ...request }: Parameters<typeof query.fetchRows>[0] & { signal: AbortSignal }) => query.fetchRows(request, { signal });
+    const fetchRows = ({ signal, ...request }: Parameters<typeof query.fetchRows>[0] & { signal: AbortSignal }) => {
+      requests += 1;
+      return query.fetchRows(request, { signal });
+    };
     const options = mode === "scroll" ? { mode: "scroll", getRowId: (row: Row) => row.id, fetchRows, blockSize: 10, overscan: 0 } : { getRowId: (row: Row) => row.id, fetchRows, defaultPageSize: 10 };
     server = useDataGridServerRows<Row>(options as never) as never;
     findReplace = useDataGridFindReplace({ findScope });
@@ -54,7 +58,13 @@ async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result
   render(<Tree />);
   await waitFor(() => expect(server.status).toBe("ready"));
   api.setState({ scrollToCellImpl: ({ row }: { row: number }) => (server.providerProps as unknown as { onRenderedRowsChange?: (range: { start: number; end: number }) => void }).onRenderedRowsChange?.({ start: row, end: row + 1 }) } as never);
-  act(() => findReplace.open("find"));
+  return { api: () => api, openFind: () => act(() => findReplace.open("find")) };
+}
+
+async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result") {
+  const { api: apiOf, openFind } = await mountGrid(mode, findScope);
+  const api = apiOf();
+  openFind();
   const input = await screen.findByLabelText("Find");
   fireEvent.change(input, { target: { value: "Name 7" } });
   fireEvent.keyDown(input, { key: "Enter" });
@@ -86,5 +96,20 @@ describe.each(["scroll", "pages"] as const)("find over the server result in %s m
     await waitFor(() => expect(grid.activeId()).toBe(oracle[0]));
     expect(screen.getByRole("status").textContent).not.toBe("11 rows match");
     expect(screen.getByText("Searches loaded rows only")).toBeTruthy();
+  });
+});
+
+describe("opening Find on a server grid", () => {
+  it.each(["", "Name"])("sends no request after a toolbar search of %j", async (text) => {
+    const grid = await mountGrid("pages", "result");
+    act(() => grid.api().getState().actions.setSearchText(text));
+    await waitFor(() => expect(grid.api().getState().searchText).toBe(text));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const before = requests;
+    grid.openFind();
+    await screen.findByLabelText("Find");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(grid.api().getState().searchOptions.byWord).toBe(false);
+    expect(requests).toBe(before);
   });
 });

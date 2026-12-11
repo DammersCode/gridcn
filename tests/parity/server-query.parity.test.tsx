@@ -132,9 +132,12 @@ describe("the query layer with a negated group", () => {
 describe("the query layer in mode C (controlled state)", () => {
   it("quick search narrows the result, and a half-built filter row keeps every row, as on the client", async () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
+    // By word: the names that hold a 7, 9 ending in 7 and 70-79, with 77 once.
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBeGreaterThan(11));
     const all = grid.server().pager.totalRowCount;
     act(() => grid.state().actions.setSearchText("Name 7"));
+    await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(18));
+    act(() => grid.state().actions.setSearchText('"Name 7"'));
     await waitFor(() => expect(grid.server().pager.totalRowCount).toBe(11));
     act(() => grid.state().actions.setSearchText(""));
     act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "" }] as never));
