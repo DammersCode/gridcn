@@ -47,6 +47,12 @@ export function searchWords(search: string): string[] {
   return [...new Set(words)].slice(0, MAX_SEARCH_WORDS);
 }
 
+/** Whether `search` is one word that reads as typed: no spaces, no quotes taken off, not blank. */
+export function isLiteralWord(search: string): boolean {
+  const words = searchWords(search);
+  return words.length === 1 && words[0] === search.trim();
+}
+
 /** One cell-text predicate per word of `search`, or `null` for a blank search; with `byWord: false` the whole search is one word. */
 export function createWordMatchers(search: string, options: SearchOptions & { ignoreDiacritics?: boolean | undefined } = {}): ((text: string) => boolean)[] | null {
   const words = options.byWord === false ? [search] : searchWords(search);

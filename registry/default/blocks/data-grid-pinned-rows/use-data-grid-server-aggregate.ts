@@ -101,9 +101,10 @@ export function useDataGridServerAggregate(options: UseDataGridServerAggregateOp
   const filterJoin = useStore(storeApi, (s) => s.filterJoin);
   const sorts = useStore(storeApi, (s) => s.sortState);
   const searchText = useStore(storeApi, (s) => s.searchText);
+  const byWord = useStore(storeApi, (s) => s.searchOptions.byWord !== false);
   const columns = useStore(storeApi, (s) => s.columns);
 
-  const spec = useMemo<ServerSpec>(() => serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }), [sorts, filters, filterJoin, searchText]);
+  const spec = useMemo<ServerSpec>(() => serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText, searchOptions: { byWord } }), [sorts, filters, filterJoin, searchText, byWord]);
   const key = aggregateKey(spec);
   const columnIds = useMemo(() => options.columnIds ?? columns.map((c) => c.id), [options.columnIds, columns]);
   const columnKey = columnIds.join("\u0000");

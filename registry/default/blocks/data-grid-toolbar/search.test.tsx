@@ -52,6 +52,13 @@ function renderSearch() {
   );
 }
 
+describe("DataGridSearch field", () => {
+  it("takes at most 500 characters, the length the search keeps", () => {
+    renderSearch();
+    expect(screen.getByRole("textbox", { name: "Search grid" }).getAttribute("maxlength")).toBe("500");
+  });
+});
+
 describe("DataGridSearch byWord", () => {
   it.each([
     [undefined, 2],

@@ -433,16 +433,17 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const filters = useDataGridFilterState();
       const searchText = useDataGridSearchText();
       const filterJoin = useDataGridSelector((s) => s.filterJoin);
+      const byWord = useDataGridSelector((s) => s.searchOptions.byWord !== false);
       const groupBy = useDataGridSelector((s) => s.groupBy);
       const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
       const specKey = useMemo(
         () =>
           options.getState().specKeyOf?.({
-            ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText }),
+            ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText, searchOptions: { byWord } }),
             ...(groupBy.length > 0 ? { groupBy } : null),
             ...(pivotColumnIds.length > 0 ? { pivot: { columnIds: pivotColumnIds } } : null),
           }),
-        [sorts, filters, filterJoin, searchText, groupBy, pivotColumnIds],
+        [sorts, filters, filterJoin, searchText, byWord, groupBy, pivotColumnIds],
       );
       const lastSpecKey = useRef(specKey);
       useEffect(() => {

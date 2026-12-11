@@ -57,7 +57,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 The search splits the text into words at spaces. A row matches when every word matches some cell of the row. The words can match different cells.
 
-Put a phrase in quotes to keep it as one word: `"new york"`. The quotes `“ ”`, `„ “`, `« »`, and `「 」` work the same way. The search uses the first 32 different words and ignores the rest. It reads at most 500 characters of text.
+Put a phrase in quotes to keep it as one word: `"new york"`. The quotes `“ ”`, `„ “`, `« »`, and `「 」` work the same way. The search uses the first 32 different words and ignores the rest. `setSearchText` and the search fields cut the text at 500 characters.
 
 The highlight marks the cells that match any word, and next and previous step through all of them. A word is a literal text match that ignores case by default. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
 
