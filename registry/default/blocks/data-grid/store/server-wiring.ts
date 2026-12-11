@@ -22,6 +22,9 @@ const OBSERVERS = [
   ["onFilterStateChange", "filterState"],
   ["onFilterJoinChange", "filterJoin"],
   ["onSearchTextChange", "searchText"],
+  ["onGroupByChange", "groupBy"],
+  ["onPivotChange", "pivot"],
+  ["onExpandedChange", "expanded"],
 ] as const;
 
 const wirings = new WeakMap<object, ServerWiring>();

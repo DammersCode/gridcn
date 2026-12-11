@@ -27,4 +27,20 @@ describe("applyServerWiring", () => {
     applyServerWiring({ data: [{ id: "b" }], onDataChange: () => {} });
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["onGroupByChange", "groupBy", ["region"]],
+    ["onPivotChange", "pivot", { columnIds: ["year"] }],
+    ["onExpandedChange", "expanded", { mode: "rule", ids: [] }],
+  ])("runs the hook's %s and then a %s handler placed after the spread", (key, state, value) => {
+    const calls: string[] = [];
+    const hookData = [{ id: "a" }];
+    const own = { data: hookData, [state]: value, [key]: () => calls.push("hook") };
+    registerServerWiring(hookData, { props: own, wrapSave: (save) => save });
+
+    const wired: Record<string, unknown> = applyServerWiring({ ...own, [key]: () => calls.push("app") });
+    const handler = wired[key];
+    if (typeof handler === "function") handler(value);
+    expect(calls).toEqual(["hook", "app"]);
+  });
 });
