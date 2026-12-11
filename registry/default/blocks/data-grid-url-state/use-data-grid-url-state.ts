@@ -121,10 +121,8 @@ type ApplyUrlInput = {
   syncSearch: boolean;
 };
 
-// Reads the current URL params and applies them to the store. Runs once on mount (via the
-// appliedRef guard below) and is exposed as applyFromUrl so a consumer can re-apply after an
-// external URL change (back/forward, setSearchParams, query-only route change).
-function useApplyUrl({ actions, storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch }: ApplyUrlInput) {
+/** The apply of the URL params to the store; `keepMountDefaults` keeps the grid's state for an absent param. */
+function useUrlApplier({ actions, storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch }: ApplyUrlInput) {
   const warnedChoiceColumns = useRef(new Set<string>());
   return useCallback((keepMountDefaults: boolean, params: UrlParams) => {
     const initialLayout = storeApi.getInitialState().columnLayout;
@@ -192,10 +190,10 @@ function useApplyUrl({ actions, storeApi, allColumns, operatorInput, layoutParts
   }, [actions, allColumns, operatorInput, storeApi, syncSort, syncGroup, syncFilter, syncSearch, layoutParts]);
 }
 
-type ApplyUrl = ReturnType<typeof useApplyUrl>;
+type ApplyUrl = ReturnType<typeof useUrlApplier>;
 
 /** Applies the URL on mount and on back or forward; refs to the latest nuqs setters, and `noteWrite`, which records the query a write leaves. */
-function useUrlApply({ params, setters }: UrlParamState, applyUrl: ApplyUrl, prefix: string | undefined, enableNavigationSync: boolean) {
+function useUrlNavigationSync({ params, setters }: UrlParamState, applyUrl: ApplyUrl, prefix: string | undefined, enableNavigationSync: boolean) {
   // The nuqs setters change on an external URL change (back, forward, setSearchParams). Refs keep them
   // out of the write-back deps, so an external change does not re-run a write-back that stomps the new
   // URL value before applyFromUrl reads it.
@@ -237,7 +235,7 @@ function useUrlApply({ params, setters }: UrlParamState, applyUrl: ApplyUrl, pre
 }
 
 type UrlWriteBackInput = Pick<ApplyUrlInput, "storeApi" | "allColumns" | "operatorInput" | "layoutParts" | "syncSort" | "syncGroup" | "syncFilter" | "syncSearch"> & {
-  latest: ReturnType<typeof useUrlApply>;
+  latest: ReturnType<typeof useUrlNavigationSync>;
   sortState: ReturnType<typeof useDataGridSortState>;
   groupBy: ReturnType<typeof requestedGroupByOf>;
   pivotColumnIds: readonly string[];
@@ -342,8 +340,8 @@ export function useDataGridUrlState(options: UseDataGridUrlStateOptions = {}): U
 
   const url = useUrlParams(prefix);
   const sync = { storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch };
-  const applyUrl = useApplyUrl({ ...sync, actions });
-  const latest = useUrlApply(url, applyUrl, prefix, enableNavigationSync);
+  const applyUrl = useUrlApplier({ ...sync, actions });
+  const latest = useUrlNavigationSync(url, applyUrl, prefix, enableNavigationSync);
   useUrlWriteBack({ ...sync, latest, sortState, groupBy, pivotColumnIds, filterState, filterJoin, searchText, columnLayout });
 
   return { applyFromUrl: latest.applyFromUrl };

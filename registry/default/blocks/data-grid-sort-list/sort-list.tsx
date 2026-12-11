@@ -207,7 +207,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
             {labels.sort.sort}
             {sorts.length > 0 && (
               <Badge data-grid-sort-count="" variant="secondary" className="ms-1">
-                {sorts.length}
+                {labels.grid.number(sorts.length)}
               </Badge>
             )}
           </Button>

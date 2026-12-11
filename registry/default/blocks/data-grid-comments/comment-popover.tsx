@@ -314,15 +314,16 @@ function PopoverBody({ engine, getOptions, rowId, columnId, labels, composerEl, 
   const canShowDelete = (c: CellComment): boolean => writable && options.enableDelete !== false && (hasCustomGate("canDelete") || defaultCanModify(c, currentUser));
   const max = engine.bounds().maxTextLength;
   const anySaving = entries.some((e) => e.saving);
+  const rowControls = writable && (resolveEnabled || entries.some((e) => canShowEdit(e.comment) || canShowDelete(e.comment)));
 
   return (
     // The mask sits on this inner scroller: on the popup it would hide the ring and shadow. Without buttons, it takes Tab so the keys scroll it.
     <div
       ref={rootEl}
       data-comments-thread=""
-      tabIndex={writable ? undefined : 0}
-      role={writable ? undefined : "region"}
-      aria-label={writable ? undefined : labels.commentList}
+      tabIndex={rowControls ? undefined : 0}
+      role={rowControls ? undefined : "region"}
+      aria-label={rowControls ? undefined : labels.commentList}
       className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2.5 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6"
       aria-busy={anySaving || undefined}
       onFocusCapture={() => setHolder(focusedInside, true)}

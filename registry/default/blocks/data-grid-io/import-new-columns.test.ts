@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { numberCellType, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { guessImportColumnType, importColumnId, MAX_IMPORT_COLUMN_ID_LENGTH } from "./import-new-columns";
+import { guessImportColumnType, importColumnId, importNewColumns, MAX_IMPORT_COLUMN_ID_LENGTH } from "./import-new-columns";
 import { useDataGridImportPreview, type ImportTargetColumn } from "./use-data-grid-import";
 import { workbookFile } from "./xlsx-fixtures.test-helper";
 
@@ -88,6 +88,24 @@ const columns = [
 ] as unknown as ColumnDef<Row, unknown>[];
 const targets: ImportTargetColumn[] = [{ id: "name", header: "Name" }, { id: "notes", header: "Remarks" }];
 const csv = (text: string) => new File([text], "people.csv", { type: "text/csv" });
+
+describe("importNewColumns", () => {
+  it("guesses each column type once per file, so a mapping edit reads no row again", () => {
+    let reads = 0;
+    const rows = new Proxy(Array.from({ length: 50 }, (_, i) => [String(i), "x"]), {
+      get: (target, key, receiver) => {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const mapping = [{ importColumnIndex: 0, gridColumnId: null, newColumn: true }, { importColumnIndex: 1, gridColumnId: null, newColumn: true }];
+    const first = importNewColumns(mapping, ["Age", "Name"], rows, new Set());
+    expect(first.map((column) => column.type)).toEqual(["number", "text"]);
+    reads = 0;
+    importNewColumns([mapping[0]!], ["Age", "Name"], rows, new Set());
+    expect(reads).toBe(0);
+  });
+});
 
 describe("new columns in useDataGridImportPreview", () => {
   it("lists each file column set to a new column, with an id clear of the grid's ids", async () => {

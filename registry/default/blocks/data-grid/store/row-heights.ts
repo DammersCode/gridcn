@@ -127,12 +127,16 @@ function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
   const readTouched = (data: readonly unknown[], cache: Float64Array): number[] | null => {
     let rows: number[] | null = [];
     const { readFrom, autoIndex } = c;
+    const left: string[] = [];
     for (let i = 0; i < data.length; i++) {
       if (data[i] === readFrom[i]) continue;
       // a moved row can already sit at its new index, set earlier in this loop
       if (autoIndex.size > 0 && readFrom[i] !== undefined) {
         const oldId = idOf(readFrom[i], i);
-        if (autoIndex.get(oldId) === i) autoIndex.delete(oldId);
+        if (autoIndex.get(oldId) === i) {
+          autoIndex.delete(oldId);
+          left.push(oldId);
+        }
       }
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
       if (height === cache[i]) continue;
@@ -140,6 +144,8 @@ function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
       if (rows && rows.length < MAX_REUSED_ROWS) rows.push(i);
       else rows = null;
     }
+    // a row that moved sits in autoIndex again at its new index, so only a row that left the data loses its measure
+    for (const id of left) if (!autoIndex.has(id)) c.measured.delete(id);
     return rows;
   };
 

@@ -87,6 +87,27 @@ describe("import mapping step layout", () => {
   }
 });
 
+describe("import preview cells", () => {
+  it("wraps a long value, so the whole value shows without a pointer hover", async () => {
+    await page.viewport(1024, 800);
+    const note = "A very long note that does not fit the preview column of the import dialog";
+    await render(<Harness />);
+    await openWithFile(`Customer billing address line one,Note\nAda,${note}`);
+    const cell = page.getByRole("cell", { name: note }).element();
+    expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth);
+    expect(cell.getBoundingClientRect().height).toBeGreaterThan(parseFloat(getComputedStyle(cell).lineHeight) * 1.5);
+  });
+
+  it("stops a huge value after four lines", async () => {
+    await page.viewport(1024, 800);
+    const note = "very long note ".repeat(2000).trim();
+    await render(<Harness />);
+    await openWithFile(`Name,Note\nAda,${note}`);
+    const cell = page.getByRole("cell", { name: note }).element();
+    expect(cell.getBoundingClientRect().height).toBeLessThan(parseFloat(getComputedStyle(cell).lineHeight) * 5.5);
+  });
+});
+
 describe("import mapping states", () => {
   it("marks a skipped and a new column in the header, the preview cells, and the select name", async () => {
     await render(<Harness onAddColumns={() => {}} />);

@@ -11,4 +11,4 @@ export type { RowScope } from "./row-scope";
 export type { PlanColumn } from "./column-map";
 export type { Operand, OrderTerm, Predicate, RowsPlan, Test } from "./plan";
 export type { BuiltInOperatorName } from "./describe-filter-operators";
-export type { ValidatedChange, WriteRefusal, WriteRefusalCode, WriteCounts, SaveAnswer } from "./validate-change";
+export { type ValidatedChange, type WriteRefusal, type WriteRefusalCode, type WriteCounts, type SaveAnswer, WRITE_REFUSAL_MESSAGES } from "./validate-change";

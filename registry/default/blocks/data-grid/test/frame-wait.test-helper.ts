@@ -1,3 +1,5 @@
+import { onTestFinished } from "vitest";
+
 export const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 export async function frames(count: number): Promise<void> {
@@ -18,7 +20,7 @@ export async function untilStable<T>(read: () => T, { stableFrames = 3, maxFrame
   return last;
 }
 
-/** Records whether `check()` ever held from now on, tested on every DOM change; `onFirst` runs before any timer can end that state. */
+/** Records whether `check()` ever held from now on, tested on every DOM change; `onFirst` runs before any timer can end that state. The observer stops at the end of the test, also after a failed assertion. */
 export function watchDom(check: () => boolean, onFirst?: () => void): { seen: () => boolean; stop: () => void } {
   let seen = false;
   const look = () => {
@@ -28,6 +30,7 @@ export function watchDom(check: () => boolean, onFirst?: () => void): { seen: ()
   };
   const observer = new MutationObserver(look);
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  onTestFinished(() => observer.disconnect());
   look();
   return { seen: () => (look(), seen), stop: () => observer.disconnect() };
 }

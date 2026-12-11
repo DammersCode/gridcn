@@ -615,6 +615,7 @@ function useImportRows(preview: ImportFileState | null) {
 export function useDataGridImportPreview(options: UseDataGridImportPreviewOptions = {}): UseDataGridImportPreviewResult {
   const ctx = useImportContext(options);
   const { gridColumns, gridCellTypes, gridLabels, storeApi, checkFailedLabel, columnFallback } = ctx;
+  const { defaultDelimiter } = ctx.defaults;
   const state = useParseState(ctx);
   const { preview, error, isParsing, setPreview, setError, setIsParsing, refs, initialHasHeaderRow, startParse, effectiveLimits, parse } = state;
   const { currentFileRef, takenIdsRef, parseControllerRef, parseGenerationRef, onErrorRef } = refs;
@@ -638,7 +639,7 @@ export function useDataGridImportPreview(options: UseDataGridImportPreviewOption
       if (parseControllerRef.current === controller) setIsParsing(false);
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- destructured option fields are the real deps; `defaults` itself is often a fresh object each render.
-  }, [columnFallback, initialHasHeaderRow, mapHeaders, parse, startParse, storeApi]);
+  }, [columnFallback, defaultDelimiter, initialHasHeaderRow, mapHeaders, parse, startParse, storeApi]);
 
   /** Parses the current file again with `extra` and maps its headers; `patch` adds the fields of the new parse to the preview. */
   const reparse = useCallback(

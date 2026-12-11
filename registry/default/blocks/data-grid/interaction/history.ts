@@ -1,6 +1,7 @@
 import type { DataChange, DataOp } from "../types";
 import { defaultGetRowId } from "../store/types";
 import { at as itemAt } from "../lib/typed";
+import { warnDev } from "../is-dev";
 
 /** Inverts a single operation: update swaps row/prev, insert becomes delete, delete becomes insert. */
 function invertOp<TData>(op: DataOp<TData>): DataOp<TData> {
@@ -301,7 +302,15 @@ function rowPatch(oldRow: unknown, newRow: unknown): { set: [string, unknown][];
 
 /** Creates a row-id-based undo/redo history. */
 export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> {
-  let capacity = opts.capacity ?? 100;
+  let warnedCapacity = false;
+  // every length compare with NaN is false, so a NaN capacity would keep every entry
+  const toCapacity = (value: number): number => {
+    if (!Number.isNaN(value)) return value;
+    if (!warnedCapacity) warnDev("the history capacity is NaN, so the history keeps 100 entries. Pass a whole number from 0, or Infinity.");
+    warnedCapacity = true;
+    return 100;
+  };
+  let capacity = toCapacity(opts.capacity ?? 100);
   let undoStack: DataChange<TData>[] = [];
   let redoStack: DataChange<TData>[] = [];
   const applied = new WeakMap<DataChange<TData>, Applied<TData>>();
@@ -467,7 +476,7 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       redoStack = [];
     },
     setCapacity(next) {
-      capacity = next;
+      capacity = toCapacity(next);
       if (undoStack.length > capacity) undoStack = undoStack.slice(undoStack.length - capacity);
     },
     get size() {

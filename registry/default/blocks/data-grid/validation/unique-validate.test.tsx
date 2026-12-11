@@ -38,6 +38,24 @@ describe("validate ctx and unique()", () => {
     expect(m.emails()).toEqual(["bob@x", "ann@x", ""]);
   });
 
+  it("takes its default message from labels.grid.notUnique, and message wins over it", () => {
+    const rejectedText = (validate: ReturnType<typeof unique>) => {
+      const onValidationError = vi.fn();
+      const store = createDataGridStore({
+        defaultData: data(),
+        columns: [{ id: "email", header: "Email", accessorKey: "email", validate }],
+        getRowId: (row: unknown) => (row as Row).id,
+        labels: { grid: { notUnique: "Muss eindeutig sein" } },
+        onValidationError,
+      });
+      store.getState().actions.selectCellAt({ col: 0, row: 2 });
+      pasteText(store.getState(), store.getState().actions, "ann@x", undefined, store);
+      return onValidationError.mock.calls[0]?.[0].rejected.map((cell: { message: string }) => cell.message);
+    };
+    expect(rejectedText(unique())).toEqual(["Muss eindeutig sein"]);
+    expect(rejectedText(unique({ message: "Taken" }))).toEqual(["Taken"]);
+  });
+
   it("checks an updateCells batch against the other rows and the batch", () => {
     const m = mount(unique());
     const verdict = m.store.getState().actions.updateCells([{ rowId: "c", columnId: "email", value: "bob@x" }], { source: "edit" });

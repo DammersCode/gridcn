@@ -12,16 +12,20 @@ describe("data-grid-io-hooks-demo", () => {
 
   it("uploads the CSV instead of downloading it and shows what the file holds", async () => {
     const download = vi.spyOn(URL, "createObjectURL");
+    // the frozen upload ticks hold "Uploading" until the test advances them
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await render(<DataGridIOHooksDemo />);
     await userEvent.click(page.getByRole("switch", { name: "Upload instead of download" }));
     await userEvent.click(page.getByRole("button", { name: "Export CSV" }));
     await expect.element(page.getByText(/^Uploading/)).toBeInTheDocument();
-    await expect.element(page.getByText(/^Uploaded: orders\.csv/), { timeout: 4000 }).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(1200);
+    await expect.element(page.getByText(/^Uploaded: orders\.csv/)).toBeInTheDocument();
     await expect.element(page.getByText(/Id,Name,Price,Qty/)).toBeInTheDocument();
     expect(download).not.toHaveBeenCalled();
   });
 
   it("cancels a running upload", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await render(<DataGridIOHooksDemo />);
     await userEvent.click(page.getByRole("switch", { name: "Upload instead of download" }));
     await userEvent.click(page.getByRole("button", { name: "Export CSV" }));

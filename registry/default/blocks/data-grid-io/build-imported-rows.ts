@@ -225,6 +225,7 @@ const allBuilt = <TData>(created: (TData | Promise<TData>)[]): created is TData[
 
 function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const { dataRows, mapping, columns, cellTypes, createRow, signal, processCellFromText, existingRows = [], labels } = options;
+  const against: ValidateAgainst = { rows: existingRows, labels };
   const columnsById = new Map(columns.map((column) => [column.id, column] as const));
   const seenColumns = new Set<string>();
   const warnedColumns = new Set<string>();
@@ -249,17 +250,17 @@ function buildNow<TData>(options: BuildImportedRowsOptions<TData>): BuildImporte
   });
 
   if (dataRows.length > IMPORT_CHUNK_THRESHOLD_ROWS || processCellFromText) {
-    return buildImportedRowsChunked(dataRows, activeMappings, columnsById, cellTypes, createRow, signal ?? new AbortController().signal, existingRows, processCellFromText);
+    return buildImportedRowsChunked(dataRows, activeMappings, columnsById, cellTypes, createRow, signal ?? new AbortController().signal, against, processCellFromText);
   }
 
   const created = startRows(dataRows.length, createRow, signal ?? NEVER_ABORTED);
   if (!allBuilt(created)) {
     return Promise.all(created).then((rows) => {
       if (signal?.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-      return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, rows, existingRows, signal);
+      return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, rows, against, signal);
     });
   }
-  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created, existingRows, signal);
+  return finishSmallImport(dataRows, activeMappings, columnsById, cellTypes, created, against, signal);
 }
 
 function finishSmallImport<TData>(
@@ -268,13 +269,13 @@ function finishSmallImport<TData>(
   columnsById: ReadonlyMap<string, ColumnDefOf<TData>>,
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   rows: TData[],
-  existingRows: readonly unknown[],
+  against: ValidateAgainst,
   signal: AbortSignal | undefined,
 ): BuildImportedRowsResult<TData> | Promise<BuildImportedRowsResult<TData>> {
   const rejected: ImportRejectedCell[] = [];
   const flagged: ImportRejectedCell[] = [];
   const { items, cells } = buildCellsForRange(dataRows, 0, dataRows.length, activeMappings, columnsById, cellTypes, rows);
-  attachValidateContexts(items, cells, existingRows);
+  attachValidateContexts(items, cells, against);
   const results = runValidateBatch(items, undefined, signal);
   if (results instanceof Promise)
     return results.then((resolved) => {
@@ -297,9 +298,12 @@ function storedDateText(cellType: { fromText: unknown }, date: Date): string | u
 type ResolvedMapping = { importColumnIndex: number; gridColumnId: string; validate: ReturnType<typeof resolveColumnValidate> };
 
 /** Gives each function `validate` the imported cells of its column as the batch, over the rows the import joins. */
-function attachValidateContexts<TData>(items: ValidateBatchItem[], cells: readonly ImportCell<TData>[], existingRows: readonly unknown[]): void {
+/** The rows a function `validate` compares with, and the labels for its default message. */
+type ValidateAgainst = { rows: readonly unknown[]; labels: DataGridLabels | undefined };
+
+function attachValidateContexts<TData>(items: ValidateBatchItem[], cells: readonly ImportCell<TData>[], against: ValidateAgainst): void {
   // as AnyColumnDef: the SDK takes row-erased columns (accessorFn is contravariant in TData)
-  const contexts = validateContextsFor(existingRows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]?.row, value: items[i]?.value })));
+  const contexts = validateContextsFor(against.rows, cells.map((cell) => cell.column as AnyColumnDef), cells.map((cell, i) => ({ columnId: cell.column.id, row: items[i]?.row, value: items[i]?.value })), against.labels);
   items.forEach((item, i) => {
     const cell = cells[i];
     if (cell) item.ctx = contexts.get(cell.column.id);
@@ -396,7 +400,7 @@ async function buildImportedRowsChunked<TData>(
   cellTypes: Record<string, CellType<TData, unknown, unknown>>,
   createRow: (index: number, ctx: GateContext) => TData | Promise<TData>,
   signal: AbortSignal,
-  existingRows: readonly unknown[],
+  against: ValidateAgainst,
   processCellFromText?: ProcessCellFromText<TData>,
 ): Promise<BuildImportedRowsResult<TData>> {
   const created = startRows(dataRows.length, createRow, signal);
@@ -417,7 +421,7 @@ async function buildImportedRowsChunked<TData>(
     if (wholeImportBatch) held.push(chunk);
     else {
       if (signal.aborted) throw new Error(IMPORT_CANCELLED_MESSAGE);
-      attachValidateContexts(chunk.items, chunk.cells, existingRows);
+      attachValidateContexts(chunk.items, chunk.cells, against);
       writeCells(rows, chunk.cells, chunk.items, await runValidateBatch(chunk.items, undefined, signal), rejected, flagged);
     }
     await yieldToEventLoop();
@@ -427,7 +431,7 @@ async function buildImportedRowsChunked<TData>(
     attachValidateContexts(
       held.flatMap((chunk) => chunk.items),
       held.flatMap((chunk) => chunk.cells),
-      existingRows,
+      against,
     );
     let lastYield = performance.now();
     for (const { items, cells } of held) {

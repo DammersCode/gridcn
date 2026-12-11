@@ -103,6 +103,30 @@ describe("comments: accessibility and focus", () => {
     await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
   });
 
+  it("a writable thread whose comments have no buttons takes Tab, so the keyboard scrolls it", async () => {
+    const text = "A long note that wraps over several lines of the popover. ".repeat(4);
+    const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob, text }));
+    await render(
+      <main>
+        <Harness options={{ enableResolve: false, defaultComments }} />
+      </main>,
+    );
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell", { name: "Item 1" }).click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    await userEvent.keyboard("{Tab}");
+    const thread = page.getByRole("region", { name: "Comments" }).element();
+    expect(document.activeElement).toBe(thread);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
+    await userEvent.keyboard("{Tab}");
+    const composer = page.getByRole("textbox").element();
+    expect(document.activeElement).toBe(composer);
+    const shown = popup()!.getBoundingClientRect();
+    await expect.poll(() => composer.getBoundingClientRect().bottom <= shown.bottom && composer.getBoundingClientRect().top >= shown.top).toBe(true);
+  });
+
   it("opens the popover without its zoom animation under reduced motion", async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {

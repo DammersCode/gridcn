@@ -3,6 +3,7 @@ import type { GridBulkValidationError, StandardSchemaV1Result } from "../types";
 import { toSafeText } from "../cell-types/safe-text";
 import { isStandardSchema, resolveSchemaResult, runValidatePending, type CellValidate, type ValidateResult } from "./validate-cell";
 import { validateContextsFor, type CellValidateContext } from "./validate-context";
+import type { DataGridLabels } from "../labels";
 import type { AnyColumnDef } from "../store/types";
 import { at } from "../lib/typed";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -182,8 +183,8 @@ export type BulkResolution = { writes: BulkWrite[]; rejected: GridBulkValidation
  * straight-line behavior; returns a Promise for it when at least one column's schema was async,
  * and the caller holds the batch until it resolves.
  */
-export function resolveBulkWrites(candidates: readonly BulkCandidate[], grid?: { data: readonly unknown[]; columns: readonly AnyColumnDef[] }): BulkResolution | Promise<BulkResolution> {
-  const contexts = grid && candidates.some((candidate) => typeof candidate.validate === "function") ? validateContextsFor(grid.data, grid.columns, candidates) : null;
+export function resolveBulkWrites(candidates: readonly BulkCandidate[], grid?: { data: readonly unknown[]; columns: readonly AnyColumnDef[]; labels?: DataGridLabels | undefined }): BulkResolution | Promise<BulkResolution> {
+  const contexts = grid && candidates.some((candidate) => typeof candidate.validate === "function") ? validateContextsFor(grid.data, grid.columns, candidates, grid.labels) : null;
   const results = runValidateBatch(contexts ? candidates.map((candidate) => ({ ...candidate, ctx: contexts.get(candidate.columnId) })) : candidates);
   if (results instanceof Promise) return results.then((resolved) => toResolution(candidates, resolved, true));
   return toResolution(candidates, results, false);

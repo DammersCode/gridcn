@@ -72,7 +72,8 @@ export function filterFiles(files: readonly File[], options: FilterFilesOptions 
     accepted.push(file);
   }
 
-  if (maxFiles !== undefined && accepted.length > maxFiles) {
+  // a NaN limit fails closed like a negative one: every compare with NaN is false, and splice reads NaN as 0
+  if (maxFiles !== undefined && !(accepted.length <= maxFiles)) {
     for (const file of accepted.splice(Math.max(0, maxFiles))) rejections.push({ file, reasons: ["maxFiles"] });
   }
 
@@ -107,7 +108,7 @@ export type DropzoneProps = {
   children?: ReactNode | undefined;
   /** MIME-to-extensions map filtering which files are accepted; omit to accept every file. */
   accept?: DropzoneAccept | undefined;
-  /** Maximum number of files accepted per drop/pick; also sets the file input's `multiple` (true unless this is 1). Default unlimited. */
+  /** Maximum number of files accepted per drop/pick; also sets the file input's `multiple` (true unless this is 1). Default unlimited. A negative or `NaN` value rejects every file. */
   maxFiles?: number | undefined;
   /** Maximum file size in bytes. */
   maxSize?: number | undefined;
