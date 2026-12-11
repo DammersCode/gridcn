@@ -742,8 +742,8 @@ describe("keys in a tree", () => {
     expect(onExpandedChange).not.toHaveBeenCalled();
   });
 
-  it("acts on the column that treeColumn names and leaves Enter to the cell", () => {
-    const grid = mount({ treeColumn: "n" });
+  it("acts on the column that treeToggleColumn names and leaves Enter to the cell", () => {
+    const grid = mount({ treeToggleColumn: "n" });
     press(grid, "ArrowRight");
     expect(ids()).toEqual(["a", "b", "c"]);
     expect(state().activeCell).toEqual({ col: 1, row: 0 });

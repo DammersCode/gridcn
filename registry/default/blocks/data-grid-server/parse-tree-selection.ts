@@ -6,10 +6,10 @@ import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shar
 /** Most ids the four lists of a tree selection hold together: the grid's cap on check decisions. */
 const MAX_TREE_SELECTION_IDS = 100_000;
 
-const LISTS = ["checkedIds", "uncheckedIds", "exactIds", "mixedIds"] as const;
+const LISTS = ["checkedIds", "uncheckedIds", "exactIds", "mixedIds"] as const satisfies readonly (keyof ParsedTreeSelection)[];
 
 /** A tree selection that {@link parseTreeSelection} read. Each list holds row ids; see `DataGridSelectedRows` for their meaning. */
-export type ParsedTreeSelection = { [K in (typeof LISTS)[number]]: string[] } & { all: boolean; spec: ServerSpec };
+export type ParsedTreeSelection = { checkedIds: string[]; uncheckedIds: string[]; exactIds: string[]; mixedIds: string[]; all: boolean; spec: ServerSpec };
 
 function rowId(value: unknown, path: string): string {
   if (typeof value !== "string" || value === "") throw new ServerSpecError(path, "must be a non-empty string");

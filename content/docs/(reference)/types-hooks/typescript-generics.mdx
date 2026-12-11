@@ -69,6 +69,15 @@ declare module "@/components/data-grid/types" {
 
 The module name is the import path of the installed `types.ts`. If your `components.json` aliases differ, use your path. A plugin that offers a global shortcut extends `DataGridGlobalShortcutActions` the same way, from `@/components/data-grid/keyboard/global-shortcuts`. See [Plugin API](/docs/plugins/plugin-contract#global-shortcut-flags).
 
+## Custom types without augmentation [#extra-cell-types]
+
+`defineColumns<Row, typeof extraTypes>()` takes custom cell types without augmentation. Two types describe them:
+
+| Type | Meaning |
+| --- | --- |
+| `ExtraCellTypes` | `Record<string, AnyCellType>`: the custom cell types by name. |
+| `ExtraTypedColumnDef<TData, TExtra, K>` | A column of the custom type `K`. Its `options`, `filter`, and `accessorKey` follow the options and the value of that type. |
+
 ## Related
 
 - [ColumnDef](/docs/components-props/column-def#types): the column types

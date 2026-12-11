@@ -63,6 +63,7 @@ A client grid with `defaultPageSize` holds every row, so its plain items cover a
 | `maxBytes` | 256 MiB | Stops at the first 1,000-row slice that passes this much file text. The header row and the byte order mark are not counted. An xlsx file counts characters. |
 | `signal` | none | Cancels the export. The promise rejects and no file downloads. |
 | `onProgress` | none | Called after each batch with `{ rowCount, byteCount }`. |
+| `typed` | `false` | For `exportRows` only. Keeps numbers, booleans, and Dates typed, as XLSX rows need. Without it, every cell becomes a string. |
 
 - Each batch must be an array. Any other value rejects the export and downloads nothing.
 - The export skips `null` and `undefined` rows.

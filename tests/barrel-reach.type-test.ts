@@ -8,8 +8,30 @@ import type {
   CompactSelectionSlice,
   DataGridFeatureProps,
   DataGridKeyProps,
+  DataGridDateTimeLabels,
+  DataGridLookupLabels,
+  DataGridMultiSelectLabels,
   DataGridScrollProps,
   DeleteRowsOptions,
+  EditingKey,
+  ExtraCellTypes,
+  ExtraTypedColumnDef,
+  FunctionKey,
+  GridColumnLayout,
+  KeyPart,
+  LetterKey,
+  LiveAnnouncementKind,
+  ModifierPrefix,
+  NavigationKey,
+  NumberKey,
+  PunctuationKey,
+  RenderedColumn,
+  ServerAggregate,
+  ServerGroupLayout,
+  ServerGroupSlot,
+  ServerPivotLayout,
+  ServerTreeLayout,
+  TreeCellMeta,
   ExpandedRuleCtx,
   ExtendDirection,
   ExternalStoreProps,
@@ -39,8 +61,8 @@ import type { RejectExcessColumnKeys as SharedRejectExcessColumnKeys } from "@/r
 import type { RecordSources } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import type { CommentMenuSeparator } from "@/registry/default/blocks/data-grid-comments/data-grid-comments";
 import type { MenuItemId } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
-import type { FillStoreApi, FillStoreOptions, FillStoreState, UseFillHandleOptions } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
-import type { ExportShapeOptions, ImportBuildResult, ResolvedImportLimits } from "@/registry/default/blocks/data-grid-io/data-grid-io";
+import type { FillHandleHandlers, FillStoreApi, FillStoreOptions, FillStoreState, InteractionLayout, RowGeometry, UseFillHandleOptions } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
+import type { ExportCell, ExportShapeOptions, ImportBuildResult, ResolvedImportLimits } from "@/registry/default/blocks/data-grid-io/data-grid-io";
 import type {
   UseDataGridPaginationClientOptions,
   UseDataGridPaginationOptions,
@@ -48,15 +70,33 @@ import type {
   UseDataGridServerPagerOptions,
 } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import type { PresenceStoreState } from "@/registry/default/blocks/data-grid-presence/data-grid-presence";
+import type { SetFilterOperatorChoice } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
+import type { PrismaColumnSpec } from "@/registry/default/blocks/data-grid-server-query-prisma/data-grid-server-query-prisma";
 import type {
   FetchReason,
+  GroupPathSegment,
+  PivotColumnDescriptor,
+  SaveRefreshOptions,
+  ServerGroupLayout as ServerBarrelGroupLayout,
+  ServerGroupSlot as ServerBarrelGroupSlot,
+  ServerPivotLayout as ServerBarrelPivotLayout,
+  ServerTreeLayout as ServerBarrelTreeLayout,
   ServerPivotOptions,
   UseDataGridServerRowsProviderProps,
   UseDataGridServerRowsRootProps,
   UseDataGridServerRowsScrollProviderProps,
 } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import type { GridQueryCallArgs } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import type { BuiltInOperatorName, PivotKey, ResolvedQueryLimits } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import type {
+  BuiltInOperatorName as MainBuiltInOperatorName,
+  GridQueryCallArgs,
+  Operand,
+  OrderTerm,
+  PlanColumn,
+  Predicate,
+  RowsPlan,
+  Test,
+} from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import type { BuiltInOperatorName, Paging, PivotKey, ResolvedQueryLimits } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import type { UrlSpecPart } from "@/registry/default/blocks/data-grid-url-state/data-grid-url-state";
 import type { ViewStatePart } from "@/registry/default/blocks/data-grid-views/data-grid-views";
 
@@ -101,6 +141,28 @@ export type CoreBarrelTypes = [
   StandardSchemaV1Result<Row>,
   StandardSchemaV1SuccessResult<Row>,
   StandardSchemaV1Types,
+  DataGridDateTimeLabels,
+  DataGridLookupLabels,
+  DataGridMultiSelectLabels,
+  EditingKey,
+  ExtraCellTypes,
+  ExtraTypedColumnDef<Row, ExtraCellTypes, string>,
+  FunctionKey,
+  GridColumnLayout,
+  KeyPart,
+  LetterKey,
+  LiveAnnouncementKind,
+  ModifierPrefix,
+  NavigationKey,
+  NumberKey,
+  PunctuationKey,
+  RenderedColumn,
+  ServerAggregate,
+  ServerGroupLayout,
+  ServerGroupSlot,
+  ServerPivotLayout,
+  ServerTreeLayout,
+  TreeCellMeta,
 ];
 
 export type AddOnBarrelTypes = [
@@ -124,6 +186,26 @@ export type AddOnBarrelTypes = [
   GridQueryCallArgs<never>,
   UrlSpecPart,
   ViewStatePart,
+  FillHandleHandlers,
+  InteractionLayout,
+  RowGeometry,
+  ExportCell,
+  SetFilterOperatorChoice,
+  PrismaColumnSpec,
+  GroupPathSegment,
+  PivotColumnDescriptor,
+  SaveRefreshOptions<Row>,
+  ServerBarrelGroupLayout,
+  ServerBarrelGroupSlot,
+  ServerBarrelPivotLayout,
+  ServerBarrelTreeLayout,
+  MainBuiltInOperatorName,
+  Operand,
+  OrderTerm,
+  PlanColumn,
+  Predicate,
+  RowsPlan,
+  Test,
 ];
 
 export type StoreStateTypes = [
@@ -201,7 +283,14 @@ export type SdkHelperTypes = [
   Sdk.ViewRowsState,
   Sdk.ViewShape,
   Sdk.ViewShapeState,
+  Sdk.DataGridInternalStateKey,
+  Sdk.SortKeyCache,
+  Sdk.SortKeyReader,
+  Sdk.SortKeys,
+  Paging,
 ];
+
+export const setFilterOperators: SetFilterOperatorChoice[] = ["auto", "isAnyOf", "isNoneOf"];
 
 export const accessorKey: AccessorKeyOf<Row> = "name";
 // @ts-expect-error a key outside the row type

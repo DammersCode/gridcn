@@ -26,7 +26,7 @@ The add-ons export these types next to their hooks and options. Import each type
 | `CommentSaveRejectReason` | `"stale" \| "forbidden" \| "invalid" \| "limit"` | The reasons that a transport can refuse a write with. |
 | `CommentSaveAck` | `{ comment? }` or `{ rejected: { reason, message?, current? } }` | What `onCommentSave` can answer: the saved comment, or a refusal. |
 | `CommentSaveResult` | `void`, a `CommentSaveAck`, or a promise of one | The return type of `onCommentSave`. `void` accepts the write as the transport sent it. |
-| `CommentRejectReason` | `CommentSaveRejectReason \| "read-only" \| "row-busy" \| "error"` | Every reason that refuses or reverts a write. |
+| `CommentRejectReason` | `CommentSaveRejectReason \| "readOnly" \| "row-busy" \| "error"` | Every reason that refuses or reverts a write. |
 | `CommentRejectedCtx` | `{ action, change?, reason, message?, current?, error? }` | The argument of `onCommentRejected`. |
 | `ApplyRemoteSkipReason` | `"stale" \| "duplicate" \| "invalid" \| "limit" \| "tombstoned" \| "unknown"` | Why `applyRemote` skipped a change. |
 | `OrphanedCommentsCtx` | `{ comments, rowIds, source }` | The argument of `onOrphanedComments`: the comments of deleted rows, which stay in the store. `source` is the source of the delete. |
@@ -41,6 +41,7 @@ The add-ons export these types next to their hooks and options. Import each type
 | `ExportFormat` | `"xlsx" \| "csv"` | A file format that the export button writes. |
 | `ExportScope` | `"view" \| "page" \| "all" \| "selection" \| "checked-rows" \| "ranges"` | The rows that an export covers, as the `scope` option takes them. |
 | `ExportShapeOptions` | `{ headers?, columns?, formatCell? }` | The column choice and the cell format that every export shares. |
+| `ExportCell` | `string \| number \| boolean \| Date \| null` | One exported cell after the format step. CSV rows hold strings only, and XLSX rows keep typed values. |
 | `ExportSource` | `(ctx) => rows`, a promise of rows, or an async iterable of row batches | The rows of the whole result for an all rows export. An async generator can page through your API. |
 | `ExportSourceContext` | `{ spec, signal, columnIds }` | What an `ExportSource` receives: the sort, filters, and search of the grid, an abort signal, and the exported column ids. |
 | `RowsToCsvOptions` | `{ delimiter?, sanitizeFormulas? }` | The options of `rowsToCsv`. |
@@ -74,9 +75,11 @@ The add-ons export these types next to their hooks and options. Import each type
 | --- | --- | --- |
 | `FillStoreOptions` | `{ processFill?, detectSeries?, enableFill? }` | The fill options that the fill store holds. |
 | `FillStoreState` | `{ options, fillPreview, fillDown, fillRight, ... }` | The state of the fill add-on: its options, the preview rect of a drag, and the handlers that the overlay and the shortcuts call. |
+| `FillHandleHandlers` | `{ onPointerDown, fillDown, fillRight, cancelFillDrag }` | The handlers of the fill handle drag and of the fill shortcuts, as `FillStoreState` holds them. |
 | `FillStoreApi` | `StoreApi<FillStoreState>` | The store of the fill add-on. The core store holds none of its state. |
 | `UseFillHandleOptions` | `{ scrollRef, layout, fillStore, disabled?, processFill?, detectSeries? }` | The options of the fill handle that the add-on mounts. `scrollRef` holds the scroll element of the grid, and `fillStore` holds the `FillStoreApi`. |
 | `HistorySkip` | `{ direction, reason, rowIds }` | What `onSkip` of `useDataGridHistory` receives. `reason` is `"rows-not-loaded"`, `"rows-gone"`, or `"id-taken"`. |
+| `RecordSources` | A list of change sources, or `(defaults) => sources` | The `recordSources` option of `useDataGridHistory`: the change sources that history records. |
 | `RecordedChange` | A `DataChange` with an optional `source` | The change that `record` of `useDataGridHistory` takes. `record` stores every entry with the source `"app"`. |
 | `UseDataGridKeybindingsResult` | `{ plugin, open, close }` | What `useDataGridKeybindings` returns: the plugin, and functions that open and close the shortcuts dialog. |
 

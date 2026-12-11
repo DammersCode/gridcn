@@ -217,7 +217,7 @@ function configCallbacks(props: InternalSyncProps) {
     onGroupByChange: props.onGroupByChange,
     onPivotChange: props.onPivotChange,
     onExpandedChange: props.onExpandedChange,
-    treeColumn: props.treeColumn,
+    treeToggleColumn: props.treeToggleColumn,
     onDetailExpandedChange: props.onDetailExpandedChange,
     detailToggleColumn: props.detailToggleColumn,
     keepDetailsMounted: props.keepDetailsMounted,

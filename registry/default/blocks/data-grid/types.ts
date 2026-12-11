@@ -298,16 +298,10 @@ export type GridBulkValidationError = { rowId: string; columnId: string; viewRow
 export type GridValidationErrorEvent = { source: DataChange<unknown>["source"]; rejected: GridBulkValidationError[] };
 
 /**
- * Method-shorthand holder purely so {@link ColumnDef.cellClassName}'s function branch can pull its
- * signature via indexed access (`CellClassNameFnHolder<...>["fn"]`) instead of writing the function
- * type directly in the union — a function type embedded straight in a union property is checked
- * contravariantly, but one recovered from a method-shorthand declaration via indexed access keeps
- * that declaration's bivariant check, so a `defineColumns` literal's narrow `TValue`-specific
- * callback stays assignable to `ColumnDef<TData, unknown>`.
+ * `F` with a method's bivariant parameter check. A function type written straight into a union is checked
+ * contravariantly; one read from a method declaration keeps the bivariant check, so a narrow callback of a
+ * `defineColumns` literal stays assignable to `ColumnDef<TData, unknown>`.
  */
-type CellClassNameFnHolder<TData, TValue> = { fn(ctx: CellClassNameCtx<TData, TValue>): string | undefined };
-
-/** `F` with a method's bivariant parameter check, for an optional member that also takes `undefined` (the holder trick above). */
 export type BivariantMethod<F extends (...args: never[]) => unknown> = { fn(...args: Parameters<F>): ReturnType<F> }["fn"];
 
 /**
@@ -488,9 +482,9 @@ export type ColumnDef<TData, TValue = unknown, TValidate = TValue> = {
    * Per-column cell class, merged via `cn()` after the built-in cell classes so it wins on
    * conflicting utilities. A plain string applies to every cell in the
    * column; the function form gets the same per-cell context as the grid-level `getCellClassName`
-   * prop (see `CellClassNameFnHolder` for why it's spelled via indexed access, not inline).
+   * prop.
    */
-  cellClassName?: string | CellClassNameFnHolder<TData, TValue>["fn"] | undefined;
+  cellClassName?: string | BivariantMethod<(ctx: CellClassNameCtx<TData, TValue>) => string | undefined> | undefined;
   /** Per-column header cell class, merged via `cn()` after the built-in header classes. */
   headerClassName?: string | undefined;
 };

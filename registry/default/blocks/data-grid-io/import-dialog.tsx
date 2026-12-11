@@ -158,14 +158,14 @@ type CheckStep<TData> = {
 function useImportLabels<TData>(props: DataGridImportDialogProps<TData>) {
   const hasLegacyOnImportError = props.onImportError !== undefined;
   useEffect(() => {
-    if (hasLegacyOnImportError) warnDevOnce("`onImportError` is deprecated; pass `onError`, which receives an `import-failed` event", "[data-grid-io]");
+    if (hasLegacyOnImportError) warnDevOnce("`onImportError` is deprecated: use `onError`, which receives an `import-failed` event.", "[data-grid-io]");
   }, [hasLegacyOnImportError]);
   const gridLabels = useDataGridLabels();
   const localLabels = props.labels;
   const labels = useMemo(() => withLocalLabels(gridLabels, "io", localLabels), [gridLabels, localLabels]);
   const translatedRejectedCells = translatesRejectedCells(labels.io.importRejectedCells);
   useEffect(() => {
-    if (translatedRejectedCells) warnDevOnce("`labels.io.importRejectedCells` is deprecated and not shown; translate `importedRows` and `valuesLeftEmpty`", "[data-grid-io]");
+    if (translatedRejectedCells) warnDevOnce("`labels.io.importRejectedCells` is deprecated: use `importedRows` and `valuesLeftEmpty`. The dialog does not show it.", "[data-grid-io]");
   }, [translatedRejectedCells]);
   return { gridLabels, labels };
 }
@@ -424,7 +424,7 @@ function useImportFinish<TData>({ props, storeApi, labels, alerts, setIsValidati
             if (error instanceof Error && error.message === IMPORT_CANCELLED_MESSAGE) return;
             setMergeFailed(true);
             setMergeMessage(error instanceof Error && error.message !== "" ? error.message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : null);
-            if (onImportError) callIsolated("onImportError threw:", () => onImportError(error));
+            if (onImportError) callIsolated("onImportError threw:", () => onImportError(error), "[data-grid-io]");
             else if (!(error instanceof AppendBlockedError)) {
               emitAddonError(onError, storeApi, { code: "import-failed", message: labels.io.importMergeFailed, error }, () => {
                 if (onImport && process.env.NODE_ENV !== "production") console.warn("[data-grid-io] onImport rejected; the dialog stays open", error);

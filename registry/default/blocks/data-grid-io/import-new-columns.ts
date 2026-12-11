@@ -11,7 +11,7 @@ export type ImportNewColumn = {
   id: string;
   /** The header text of the file column. */
   header: string;
-  /** `number` or `date` when every value of the first 1,000 rows reads as one; otherwise `text`. */
+  /** `number` or `date` when every non-empty value of the first 1,000 rows reads as one; otherwise `text`. */
   type: ImportNewColumnType;
   /** The 0-based index of the file column. */
   importColumnIndex: number;

@@ -13,7 +13,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 function missingToggleColumns(s: DataGridStoreState): string {
   const known = (id: string | undefined) => id === undefined || s.columns.some((column) => column.id === id);
   const lines: string[] = [];
-  if (s.groupLayout === null && viewShapeOf(s) !== null && !known(s.treeColumn)) lines.push(`treeColumn "${s.treeColumn}" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.`);
+  if (s.groupLayout === null && viewShapeOf(s) !== null && !known(s.treeToggleColumn)) lines.push(`treeToggleColumn "${s.treeToggleColumn}" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.`);
   if (s.renderDetail !== undefined && s.pivot === null && !known(s.detailToggleColumn)) lines.push(`detailToggleColumn "${s.detailToggleColumn}" names no column, so the detail toggle shows in the first visible column. Pass the id of a column.`);
   return lines.join("\n");
 }

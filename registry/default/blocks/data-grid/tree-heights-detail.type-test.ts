@@ -47,7 +47,7 @@ export function treeAndHeightsInferTheRow() {
     data: rows,
     columns,
     tree: treeData, getParentId: (row, dataRowIndex) => (dataRowIndex > 0 ? row.parent : null),
-    treeColumn: "name",
+    treeToggleColumn: "name",
     defaultExpanded: open,
     getRowHeight: (row, dataRowIndex) => row.lines * 20 + dataRowIndex,
   });
@@ -65,8 +65,8 @@ export function treeAndHeightsRejectMisuse() {
   DataGrid({ data: rows, columns, getRowHeight: (row: Row) => row.name });
   // @ts-expect-error getRowHeight rejects a string other than "auto"
   DataGrid({ data: rows, columns, getRowHeight: () => "fit" as const });
-  // @ts-expect-error treeColumn is one column id
-  DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.parent, treeColumn: ["name"] });
+  // @ts-expect-error treeToggleColumn is one column id
+  DataGrid({ data: rows, columns, tree: treeData, getParentId: (row: Row) => row.parent, treeToggleColumn: ["name"] });
 }
 
 export const renderOrderDetail =(ctx: DetailRenderCtx<Row>): ReactNode => ctx.row.name;

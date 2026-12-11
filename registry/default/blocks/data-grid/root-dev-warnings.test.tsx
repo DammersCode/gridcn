@@ -32,14 +32,14 @@ function mount(props: Record<string, unknown>) {
 }
 
 describe("toggle column warnings", () => {
-  it("warns once per grid with the fix when treeColumn names an unknown column", () => {
-    const grid = mount({ tree: treeData, getParentId, treeColumn: "nope" });
-    grid.rerender({ tree: treeData, getParentId, treeColumn: "nope" });
-    expect(grid.columnWarnings()).toEqual(['[data-grid] treeColumn "nope" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.']);
+  it("warns once per grid with the fix when treeToggleColumn names an unknown column", () => {
+    const grid = mount({ tree: treeData, getParentId, treeToggleColumn: "nope" });
+    grid.rerender({ tree: treeData, getParentId, treeToggleColumn: "nope" });
+    expect(grid.columnWarnings()).toEqual(['[data-grid] treeToggleColumn "nope" names no column, so the tree toggle shows in the first visible column. Pass the id of a column.']);
   });
 
   it("does not warn when a toggle column names a column that is hidden, as the user can show it", () => {
-    expect(mount({ tree: treeData, getParentId, treeColumn: "secret", detail: detailRows, renderDetail, detailToggleColumn: "secret" }).columnWarnings()).toEqual([]);
+    expect(mount({ tree: treeData, getParentId, treeToggleColumn: "secret", detail: detailRows, renderDetail, detailToggleColumn: "secret" }).columnWarnings()).toEqual([]);
   });
 
   it("warns once per grid with the fix when detailToggleColumn names an unknown column", () => {
@@ -49,11 +49,11 @@ describe("toggle column warnings", () => {
   });
 
   it("does not warn for a visible column or while the feature is off", () => {
-    expect(mount({ tree: treeData, getParentId, treeColumn: "n", detail: detailRows, renderDetail, detailToggleColumn: "n" }).columnWarnings()).toEqual([]);
+    expect(mount({ tree: treeData, getParentId, treeToggleColumn: "n", detail: detailRows, renderDetail, detailToggleColumn: "n" }).columnWarnings()).toEqual([]);
     cleanup();
-    expect(mount({ treeColumn: "nope", detailToggleColumn: "nope" }).columnWarnings()).toEqual([]);
+    expect(mount({ treeToggleColumn: "nope", detailToggleColumn: "nope" }).columnWarnings()).toEqual([]);
     cleanup();
-    expect(mount({ tree: treeData, getParentId, groupBy: ["name"], treeColumn: "nope" }).columnWarnings()).toEqual([]);
+    expect(mount({ tree: treeData, getParentId, groupBy: ["name"], treeToggleColumn: "nope" }).columnWarnings()).toEqual([]);
   });
 
   it("does not warn under pivot, which shows no detail row", () => {

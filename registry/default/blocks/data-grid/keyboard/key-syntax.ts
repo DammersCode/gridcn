@@ -16,22 +16,28 @@ export type LetterKey =
   | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t"
   | "u" | "v" | "w" | "x" | "y" | "z";
 
+/** A digit key. */
 export type NumberKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 
+/** A function key, `F1` to `F24`. */
 export type FunctionKey =
   | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9"
   | "F10" | "F11" | "F12" | "F13" | "F14" | "F15" | "F16" | "F17" | "F18" | "F19"
   | "F20" | "F21" | "F22" | "F23" | "F24";
 
+/** An arrow, `Home`, `End`, `PageUp`, or `PageDown`. */
 export type NavigationKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown";
 
+/** `Enter`, `Escape`, `Tab`, `Backspace`, or `Delete`. */
 export type EditingKey = "Enter" | "Escape" | "Tab" | "Backspace" | "Delete";
 
+/** A printable character other than a letter, a digit, or `+`. */
 export type PunctuationKey =
   | "/" | "[" | "]" | "\\" | "=" | "-" | "," | "." | ";" | "`" | "'"
   | "?" | "!" | "@" | "#" | "$" | "%" | "^" | "&" | "*" | "(" | ")"
   | "_" | "{" | "}" | "|" | ":" | '"' | "<" | ">" | "~";
 
+/** The key of a binding: its last `+`-separated part. */
 export type KeyPart = LetterKey | NumberKey | FunctionKey | NavigationKey | EditingKey | PunctuationKey | " ";
 
 /** Canonical modifier prefixes (see the union's order); `mod` + `ctrl` is excluded because the matcher's `ctrl` path ignores `mod`. */

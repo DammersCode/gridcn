@@ -238,7 +238,7 @@ async function settleMapping(
   try {
     return await Promise.race([mapped, aborted]);
   } catch (error) {
-    if (!gate.signal.aborted) reportCallbackError("mapColumn rejected, so the built-in column match is used:", error);
+    if (!gate.signal.aborted) reportCallbackError("mapColumn rejected, so the built-in column match is used:", error, "[data-grid-io]");
     // the mapColumn calls of the other headers can still run on the signal
     gate.abort();
     return fallback();
@@ -261,7 +261,7 @@ function mapImportHeaders(
   } catch (error) {
     // a mapColumn call of an earlier header can still run on the signal
     gate.abort();
-    reportCallbackError("mapColumn threw, so the built-in column match is used:", error);
+    reportCallbackError("mapColumn threw, so the built-in column match is used:", error, "[data-grid-io]");
     return builtIn();
   }
   if (isThenable(mapped)) return settleMapping(mapped, builtIn, gate);
@@ -297,7 +297,7 @@ async function parseOnce(file: File, extra: ParseExtra, signal: AbortSignal | un
     try {
       checked = await custom(file, { signal: signal ?? new AbortController().signal, limits: effectiveLimits, valueMode, ...extra });
     } catch (error) {
-      if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error);
+      if (!signal?.aborted && importErrorKey(error) === "errorParseFailed") reportCallbackError("parseFile failed, so the dialog shows errorParseFailed:", error, "[data-grid-io]");
       throw error;
     }
     if (typeof checked !== "object" || checked === null) throw new Error("invalid-import-rows");

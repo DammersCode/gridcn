@@ -385,7 +385,7 @@ W6 decisions (recommendations accepted):
 | W6-09 | FEAT-5 | Find & replace (mod+H): replace / replace all through `fromText` + validation, readOnly skipped, one undo entry, new change source `"replace"` | M | MED | W6-05, W4-01 | #65 | `research/find-replace-spec.md` |
 | W6-10 | FEAT-7 | Column groups / multi-level headers: `columnGroups` prop, header tracks with `grid-column: span`, pin splits groups per band, `aria-colspan` | M-L | MED | W5-11, spec | #66 | `research/column-groups-spec.md` |
 | W6-11 | FEAT-8 | Touch / coarse pointer: tap select, double-tap edit, long-press range, corner handles, larger hit areas under `(pointer: coarse)` | M-L | MED | W2-09 | #67 | `research/touch-input-spec.md` |
-| W6-12 | FEAT-9 | Tree data: `getParentId(row)`, controlled `expandedRowIds`, `treeColumn` indent/toggle, filter keeps ancestors | L | MED-HIGH | W5-07, W5-08, W4-01, spec | #68 | `research/tree-data-spec.md` |
+| W6-12 | FEAT-9 | Tree data: `getParentId(row)`, controlled `expandedRowIds`, `treeToggleColumn` indent/toggle, filter keeps ancestors | L | MED-HIGH | W5-07, W5-08, W4-01, spec | #68 | `research/tree-data-spec.md` |
 | W6-13 | FEAT-10 | Variable row heights (known heights): `getRowHeight(row)`, per-column `wrap`, prefix-offset window math; measured auto-height stays out | L | HIGH | perf suite, plan 010 | #69 | `research/variable-row-heights-spec.md` |
 | W6-14 | FEAT-11 | Master-detail / expandable full-width rows (`renderDetail`, `detailHeight`) | XL | HIGH | W6-12, W6-13 | #70 | `research/master-detail-spec.md` |
 | W6-15 | FEAT-12 | Row grouping + aggregation (reopens the PLAN v1 non-goal) | XL | HIGH | W6-12, spec | #71 | `research/row-grouping-spec.md` |

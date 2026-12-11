@@ -106,7 +106,7 @@ The `viewIndex` of a grid lists one entry for each shown row. An entry of 0 or m
 | `DataGridDetailShadowMaskProps` | The props of the shadow mask over open detail rows. |
 | `DetailProps` | The `detailHeight` and `hasDetail` props. |
 | `DetailRowsInputs` | What the detail rows read: `data`, `getRowId`, `dataWrite`, and `detailExpanded`. |
-| `DetailRowsWarn` | `(key, message) => void`. It writes a warning once for each key. |
+| `DetailRowsWarn` | `(key, message: () => string) => void`. It writes a warning once for each key, and builds the message only then. |
 | `DetailAt` | The detail row of a view row: its row id, whether it is open, and its height in pixels. |
 | `OpenDetailRows` | The open detail rows by data index and by row id, with their heights. It is `null` when none is open. |
 | `DetailFocusState` | What the detail focus request reads from the state. |

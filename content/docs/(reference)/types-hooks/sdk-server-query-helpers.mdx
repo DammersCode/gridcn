@@ -11,7 +11,7 @@ aliases: ["server query sdk", "sql renderer", "like escape"]
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `parseQuery` | `(input, options) => plan` | Checks an untrusted request and returns its plan. A bad request throws a `QueryError`. |
-| `PivotKey` | `{ key, test }` | One generated pivot column of a plan: the key of the column and the test of its rows. |
+| `PivotKey` | `{ key, test }` | One pivot key of a plan: its key and the test of its rows. Each key yields one generated column per aggregate. |
 | `statusForCode` | `(code) => number` | The HTTP status that `handleGridRequest` answers for a `QueryError` code. |
 | `DEFAULT_LIMITS` | `{ maxFilterNodes, maxPageSize, ... }` | The default of each query limit. |
 | `resolveLimits` | `(limits?) => ResolvedLimits` | Fills the limits you set with the defaults and checks them. |
@@ -48,6 +48,7 @@ The four ORM adapters wrap `createGridQuery`. An adapter for another ORM supplie
 | `CreateGridQueryOptions` | `{ columns, executor, rowScope?, rowCount?, limits?, timeZone?, paging? }` | The options of `createGridQuery`. The defaults match the [factory options](/docs/data-modes/query-layer#options). |
 | `QueryExecutor` | `{ capabilities, selectRows, countRows, selectValues, aggregate, selectGroups, countGroups, where, orderBy, ... }` | The part that an adapter supplies: it renders plans and runs them. `selectPivotKeys` is required while `capabilities.pivot` is on. The optional `QueryExecutor.nativeValue` turns a written value into the driver form. |
 | `RawGroupRow` | `{ key, count, childCount, aggregates, pivotCells? }` | One group row as the database returns it from `selectGroups`. `pivotCells` holds one value for each key and aggregate, key first. |
+| `Paging` | `"offset" \| "cursor"` | How a query pages: by row offset, or by the cursor of the last row. Cursor paging cannot group. |
 | `ParseQueryOptions` | `{ columns, request, rowCount?, limits?, timeZone?, paging?, capabilities? }` | The options of `parseQuery`. `request` is a `QueryRequestKind`. |
 | `CustomHandler` | `({ column, value }) => unknown` | The handler of a custom filter operator. It returns the SQL piece for the column and the filter value. |
 | `SqlAlgebra` | `{ dialect, raw, param, column, cat, native }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, and a column reference. `cat` joins pieces with no separator, and `native` wraps what a custom operator handler returned. `dialect` is `"pg"` or `"sqlite"`. |

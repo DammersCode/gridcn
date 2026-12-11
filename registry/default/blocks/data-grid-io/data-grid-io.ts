@@ -1,6 +1,7 @@
 /** Public entry point for the data-grid-io add-on — the only module consumers import from. */
 
 export { exportGrid, exportRows, buildExportRows, rowsToCsv, type RowsToCsvOptions, type ExportGridOptions, type ExportShapeOptions, type ExportOutput, type ExportCellValue, type ExportCellContext, type FormatExportCell, type ExportRowsOptions, type BuildExportRowsOptions, type ExportSource, type ExportSourceContext, type ExportProgress, type ExportResult, type ExportScope, type XlsxWriterMode } from "./export-grid";
+export type { ExportCell } from "./export-source";
 export { useDataGridExport, type UseDataGridExportResult } from "./use-data-grid-export";
 
 export { printGrid, type PrintGridOptions, type PrintGridResult, type PrintPaperSize } from "./print-grid";

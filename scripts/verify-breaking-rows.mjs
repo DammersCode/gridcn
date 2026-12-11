@@ -9,7 +9,7 @@ const pagePath = (slug) => `content/docs/(evaluate)/support-upgrades/${slug}.mdx
 const RELEASES = [
   { name: "2.0", pages: ["breaking-changes-2-0", "breaking-changes-2-0-addons"].map(pagePath), section: /^## 2\.0\.\d+\b/ },
   { name: "2.1", pages: [pagePath("breaking-changes-2-1")], section: /^## 2\.1\.\d+\b/ },
-  { name: "2.2", pages: ["breaking-changes-2-2", "breaking-changes-2-2-data", "breaking-changes-2-2-api"].map(pagePath), section: /^## (?:Unreleased|2\.2\.\d+)\b/ },
+  { name: "2.2", pages: ["breaking-changes-2-2", "breaking-changes-2-2-data", "breaking-changes-2-2-api", "breaking-changes-2-2-text"].map(pagePath), section: /^## (?:Unreleased|2\.2\.\d+)\b/ },
 ];
 
 /** The `**Breaking` entries of the changelog sections that match `section`: `{ line, id }`, `id` null without a row comment. */

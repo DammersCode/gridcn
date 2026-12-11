@@ -173,7 +173,7 @@ export type DataGridAggregateReporterProps<TData = unknown> = {
  */
 export function DataGridAggregateReporter<TData = unknown>(props: DataGridAggregateReporterProps<TData>): ReactNode {
   const storeApi = useDataGridStoreApi();
-  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "deprecated reporter", "[data-grid-pinned-rows] `DataGridAggregateReporter` is deprecated: pin `aggregateRow(specs)` in a band, or call `useDataGridAggregate` in a component under the provider.");
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "deprecated reporter", "[data-grid-pinned-rows] `DataGridAggregateReporter` is deprecated: use `aggregateRow(specs)` in a band, or `useDataGridAggregate` in a component under the provider.");
   const { specs, options, onChange } = props;
   const row = useDataGridAggregate(specs, options);
   // Hold the latest callback in a ref and key the effect on `row` alone: an inline `onChange`
@@ -186,7 +186,7 @@ export function DataGridAggregateReporter<TData = unknown>(props: DataGridAggreg
     // a StrictMode remount re-runs this effect with the row already reported
     if (reported.current === row) return;
     reported.current = row;
-    callIsolated("DataGridAggregateReporter onChange threw:", () => onChangeRef.current(row));
+    callIsolated("DataGridAggregateReporter onChange threw:", () => onChangeRef.current(row), "[data-grid-pinned-rows]");
   }, [row]);
   return null;
 }

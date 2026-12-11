@@ -25,6 +25,12 @@ describe("comments labels layers", () => {
     expect(labels.cancel).toBe("Hook cancel");
   });
 
+  it("writes the counter in the grid locale", () => {
+    const engine = make();
+    engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({ locale: "de-DE" }) });
+    expect(engine.labels().counter(1234, 2000)).toBe("1.234 / 2.000");
+  });
+
   it("lets a hook locale beat the grid locale", () => {
     const engine = make({ labels: { locale: "fr-FR" } });
     engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({ locale: "de-DE" }) });

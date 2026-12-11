@@ -67,6 +67,7 @@ Each factory also takes `rowScope`, `rowCount`, `limits`, `timeZone`, and `pagin
 | `PrismaGridQueryOptions` | `{ model, provider, columns, maxGroupRows?, ... }` | The options of `createPrismaGridQuery`. `maxGroupRows` bounds the `groupBy` that counts groups or pivot keys. It defaults to 10,000. |
 | `PrismaModelDelegate` | `{ findMany, count, groupBy, aggregate }` | A model of the generated Prisma client, such as `prisma.user`. |
 | `PrismaProvider` | `"postgresql" \| "sqlite"` | The `provider` of the datasource in the Prisma schema. |
+| `PrismaColumnSpec` | `ColumnSpec & { nullable? }` | One column spec of a Prisma model. `nullable` mirrors the `?` of the field in the schema. |
 | `PrismaColumnSpecs` | Column specs by column id | The specs that `definePrismaColumnMap` takes. Each `field`, or the id, names a scalar field of the model. `nullable: true` marks each field that admits `null`. |
 | `PrismaWhere` | `Record<string, unknown>` | The Prisma `where` input that `where` of a Prisma query returns. |
 | `PrismaOrderBy` | `Record<string, unknown>[]` | The Prisma `orderBy` input that `orderBy` of a Prisma query returns. |

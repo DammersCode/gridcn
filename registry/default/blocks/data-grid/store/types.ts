@@ -400,7 +400,7 @@ export type LiveAnnouncement = { kind: LiveAnnouncementKind; count: number; seq:
 /** Full store shape: interaction state + the stable actions object. */
 export type DataGridStore = DataGridStoreState;
 
-/** The row actions that report through `onRowActionSkipped`; `deleteRowsAt` as `deleteRows`, `duplicateRowsAt` as `duplicateRows`, and `moveRowsAt` and `moveRowsBy` as `moveRows`. */
+/** The row actions that report through `onRowActionSkipped`; `deleteRowsAt` as `deleteRows`, `duplicateRowsAt` as `duplicateRows`, and `moveRowsAt` and `moveRowsBy` as `moveRows`. Each name is a live action; `insertRowsAt` keeps the `At` because `insertRows` is its deprecated form. */
 export type RowActionName = "insertRowsAt" | "duplicateRows" | "deleteRows" | "moveRows";
 
 export type { SyncInputs } from "./sync-inputs";

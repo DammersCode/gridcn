@@ -380,7 +380,7 @@ function NumberEditor(props: CellEditorProps<unknown, number | null, NumberOptio
 }
 
 /** `number`: comma-decimal and grouped-thousands parse that rejects ambiguous or non-numeric text, min/max clamp, decimals rounding, plain `String()` serialization; `options.format` (implied as `{}` by `options.locale` alone) renders locale formatting — copy, export, and the editor seed keep the raw value (with a trailing zero where the locale would read it as a grouped integer, such as `1.2340` in de-DE), and `fromText` reads text in the locale's separators first, bare or with the column's own currency or percent sign. */
-export const numberCellType: CellType<unknown, number | null, NumberOptions> = {
+export const numberCellType: CellType<unknown, number | null, GridCellTypes["number"]["options"]> = {
   Cell: NumberCell,
   Editor: NumberEditor,
   numeric: true,

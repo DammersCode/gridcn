@@ -22,15 +22,6 @@ export type SaveRefreshReport = {
   pending: number;
 };
 
-/**
- * When the hook fetches again after `onSave` settles.
- * - `"settled"`: once, after every save in flight has settled (or after 10 seconds, so one stuck save cannot stop the refresh). A burst of saves costs one request. After the 10 seconds, each save still in flight refreshes when it settles, until a new save starts a new wait.
- * - `"each"`: after saves settle, without waiting for the saves still in flight. Saves that settle in the same task share one refresh.
- * - `false`: never. Call `refresh()` yourself.
- * - a function: once after every save in flight has settled (or after the same 10 seconds), when it returns `true`. A throw counts as `false`.
- *
- * Only a promise from `onSave` counts as a save: a handler that returns nothing has not told the grid when the server has the change, so it never triggers a refresh (call `refresh()` yourself). A refresh needs at least one save the server answered; saves that all threw skip it.
- */
 /** The report as the hook sees it, with the changes typed by the row. */
 export type SaveRefreshReportOf<TData> = Omit<SaveRefreshReport, "changes"> & { changes: readonly DataChange<TData>[] };
 
@@ -45,9 +36,18 @@ type SaveState<TData> = {
   maxWait: ReturnType<typeof setTimeout> | null;
 };
 
-/** When the grid reloads after a save: never, after each save, after the saves settle, or by a function of the report. */
+/**
+ * When the hook fetches again after `onSave` settles.
+ * - `"settled"`: once, after every save in flight has settled (or after 10 seconds, so one stuck save cannot stop the refresh). A burst of saves costs one request. After the 10 seconds, each save still in flight refreshes when it settles, until a new save starts a new wait.
+ * - `"each"`: after saves settle, without waiting for the saves still in flight. Saves that settle in the same task share one refresh.
+ * - `false`: never. Call `refresh()` yourself.
+ * - a function: once after every save in flight has settled (or after the same 10 seconds), when it returns `true`. A throw counts as `false`.
+ *
+ * Only a promise from `onSave` counts as a save: a handler that returns nothing has not told the grid when the server has the change, so it never triggers a refresh (call `refresh()` yourself). A refresh needs at least one save the server answered; saves that all threw skip it.
+ */
 export type SaveRefreshPolicy = false | "each" | "settled" | ((report: SaveRefreshReport) => boolean);
 
+/** The save options of the server rows hooks: the save handler and when the hook fetches again after it. */
 export type SaveRefreshOptions<TData> = {
   /** Saves a change. Spread through `gridProps.onSave`; it behaves as the `DataGridProvider` prop of the same name. */
   onSave?: ((change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>) | undefined;

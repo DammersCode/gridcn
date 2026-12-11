@@ -6,7 +6,7 @@ type: reference
 aliases: ["2.2 breaking changes", "renamed in 2.2", "removed in 2.2"]
 ---
 
-Each row is one **Breaking:** entry of the 2.2 [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md). [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data) and [API](/docs/support-upgrades/breaking-changes-2-2-api) list the rest.
+Each row is one **Breaking:** entry of the 2.2 [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md). [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data), [API](/docs/support-upgrades/breaking-changes-2-2-api), and [Text](/docs/support-upgrades/breaking-changes-2-2-text) list the rest.
 
 
 ## Plugin SDK [#plugin-sdk]
@@ -108,8 +108,6 @@ Text reads in the column locale, a paste tiles on both axes, and CSV keeps formu
 | <span id="paste-tiling" />A paste into a range that is a whole multiple of the block in height and width | Only one row repeats down | The block repeats down and across | Select one cell to paste the block once. |
 | <span id="csv-formula-guard" />A CSV cell that starts with `'` before formula-like text | Import keeps the `'` | Import drops one `'`. Export also guards LF and full-width leads, and quotes `;` and TAB | Write the `'` twice to keep it in a file from another tool. |
 | <span id="url-state-hidden-columns" />A sort, group column, or filter on a hidden column in a URL of `DataGridUrlState` | The grid drops it when it reads the URL | The grid applies it | To keep a column out of links, set `sortable`, `filterable`, or `groupable` to `false` on it. `hidden` does not exclude it. A shared view file of the saved views add-on still drops specs on a hidden column. |
-| <span id="dead-row-labels" />`labels.contextMenu.deleteRow` and `duplicateRow` | Declared, and never read | Removed | Set `deleteRows` and `duplicateRows`, which take the row count. |
-| <span id="views-limit-label" />`labels.views.limit` | A string with 50 in it | `(max) => string` | Return the text from `max`, such as ``(max) => `Limite von ${max} Ansichten erreicht.` ``. |
 | <span id="grid-fallback-height" />The height limit of an unbounded grid | `--data-grid-fallback-height` | `--grid-fallback-height` | Rename the variable in your CSS. |
 | <span id="paste-adds-rows" />A paste past the last row | Rows past the end dropped | Adds rows through `createRow` | Set `enablePasteNewRows={false}`. A `"paste"` change can hold insert operations. |
 | <span id="date-text-locale-order" />Typed `date` text | Month first | `locale` order | Set the grid `locale`, or use ISO. A column `options.locale` sets the display too. |

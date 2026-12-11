@@ -3,7 +3,7 @@ title: Tree data
 description: Show rows as a tree of parent rows and child rows through getParentId, on a local array or on your server.
 icon: FolderTree
 type: feature
-aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeColumn", "hasChildren", "reveal"]
+aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeToggleColumn", "hasChildren", "reveal"]
 ---
 
 In a tree, such as a file system, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
@@ -54,7 +54,7 @@ A row whose parent is itself, a cycle, no row, or a throw of `getParentId` becom
 |---|---|---|
 | `tree` | `DataGridTreeFeature` | None: a flat grid |
 | `getParentId` | `(row, dataRowIndex) => string \| null \| undefined` | None: a flat grid |
-| `treeColumn` | `string` (a column id) | The first visible column |
+| `treeToggleColumn` | `string` (a column id) | The first visible column |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
 | `defaultExpanded` | `{ mode, ids }` or a function | `"rule"` with `isExpandedByDefault`, else all closed |
 | `onExpandedChange` | `(next) => void` | None |

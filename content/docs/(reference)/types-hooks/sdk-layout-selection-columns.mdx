@@ -76,6 +76,9 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `setCellValue` | Writes a value onto a row without changing the row. It throws for an `accessorFn` column without `setValue`. |
 | `rowAccessorFor` | Builds the function that reads the text of a cell for search and filters. |
 | `CellAccessor` | What that function returns: the text of a cell for filters, search, and the default sort. |
+| `SortKeyReader` | What `sortKeys` of a `CellAccessor` returns for a column: `kind` and `read(rowIndex)`. `kind` states how the column orders, so the keyed sort can build keys. |
+| `SortKeys` | The ascending sort keys of one column by row position. |
+| `SortKeyCache` | Keeps the `SortKeys` of each column between sorts. The owner drops them when the rows, the column, or the sort locale change. |
 | `matchKeymap` | Resolves a keyboard event to an action with a `keymap`, or `null` when no key matches. It parses each keymap object once, so pass a new object after a change. |
 | `KeymapEvent` | The fields of a keyboard event that `matchKeymap` reads. A DOM event and a React event both fit. |
 

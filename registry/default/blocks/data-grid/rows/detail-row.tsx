@@ -45,7 +45,7 @@ export type DataGridDetailRowProps = {
   level?: number | undefined;
   /** The visible column count, which the one detail cell spans. */
   colSpan: number;
-  renderDetail: DetailRenderer;
+  renderDetail: NonNullable<DataGridStoreState["renderDetail"]>;
   /** Reports focus entering (`true`) and leaving (`false`) the detail, so the body keeps it mounted off-window meanwhile. */
   onFocusWithin?: ((rowId: string, focused: boolean) => void) | undefined;
   /** Set while `keepDetailsMounted` is on: `true` hides the row and keeps its content mounted. */
@@ -82,7 +82,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
   const row = useDataGridRow(viewRowIndex);
   const dataRowIndex = useDataGridSelector((s) => dataIndexAt(s, viewRowIndex) ?? -1);
   const cellRef = useRef<HTMLDivElement | null>(null);
-  const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
+  const label = useDataGridSelector((s) => s.labels.detail.panel(treeRowLabel({ visibleColumns: s.visibleColumns, treeToggleColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, row)));
   const errorLabel = useDataGridSelector((s) => s.labels.detail.error);
   const close = useCallback(() => {
     if (isExpanded(storeApi.getState().detailExpanded, rowId)) actions.toggleDetail(rowId);

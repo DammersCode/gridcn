@@ -14,7 +14,7 @@ Some rows hold more than others: a ticket with a note, an order with several lin
 
 ## Set the heights [#set-heights]
 
-Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and its [data index](/docs/concepts/state-view-index), the position of the row in `data`. It returns a number. This grid gives rows with a note three lines:
+Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and its [data index](/docs/concepts/state-view-index), the position of the row in `data`. It returns a number or `"auto"`. This grid gives rows with a note three lines:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -77,7 +77,7 @@ A measured row that shares its line with an open [detail row](/docs/rows-pages-m
 
 - The result depends only on the row, its data index, and `ctx.rowHeight`. The grid keeps each height until one of them changes.
 - The grid rounds the result to whole px and clamps it to 16 to 10,000 px.
-- A result that is not a finite number of at least 1 takes `rowHeight`. A development build warns once per grid: [the message](/docs/cheatsheets-messages/messages/grid-parts#getrowheight-returned-value-for-data-row-index-which).
+- Any other result, not `"auto"` and not a finite number of at least 1, takes `rowHeight`. A development build warns once per grid: [the message](/docs/cheatsheets-messages/messages/grid-parts#getrowheight-returned-value-for-data-row-index-which).
 - Group rows, unloaded rows, and the [pinned row](/docs/rows-pages-menus/pinned-rows) bands take `rowHeight`. Tree rows take `getRowHeight`.
 
 ## When the grid reads the heights again [#refresh]

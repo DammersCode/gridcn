@@ -5,7 +5,7 @@ export function visibleColumnIndex(visibleColumns: DataGridStoreState["visibleCo
   return columnId === undefined ? 0 : Math.max(0, visibleColumns.findIndex((column) => column.id === columnId));
 }
 
-/** The visible column that shows the indent and the toggle of a tree: `treeColumn` while it shows, else the first one. */
-export function treeColumnIndex(s: Pick<DataGridStoreState, "treeColumn" | "visibleColumns">): number {
-  return visibleColumnIndex(s.visibleColumns, s.treeColumn);
+/** The visible column that shows the indent and the toggle of a tree: `treeToggleColumn` while it shows, else the first one. */
+export function treeColumnIndex(s: Pick<DataGridStoreState, "treeToggleColumn" | "visibleColumns">): number {
+  return visibleColumnIndex(s.visibleColumns, s.treeToggleColumn);
 }

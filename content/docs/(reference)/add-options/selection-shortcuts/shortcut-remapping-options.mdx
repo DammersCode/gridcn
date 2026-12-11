@@ -32,6 +32,20 @@ The key is a letter, a digit, a function key `F1` to `F24`, a named key, or a pr
 
 The modifiers of the key event must equal the modifiers of the binding. The exception is a punctuation key such as `?` or `/`: without `shift` in the binding, <kbd>Shift</kbd> is ignored. A binding that names `shift` requires it, and wins over a binding without it. A binding with an unknown modifier never matches. A binding with an unknown modifier or key name warns in the browser console in development.
 
+The types of a binding name these parts:
+
+| Type | Values |
+| --- | --- |
+| `KeyBinding` | A `KeyPart`, a `ModifierPrefix` and a `KeyPart` joined with `+`, or any other string. |
+| `KeyPart` | One key: a `LetterKey`, `NumberKey`, `FunctionKey`, `NavigationKey`, `EditingKey`, `PunctuationKey`, or the space `" "`. |
+| `LetterKey` | `a` to `z`, in lowercase. |
+| `NumberKey` | `0` to `9`. |
+| `FunctionKey` | `F1` to `F24`. |
+| `NavigationKey` | The arrow keys, `Home`, `End`, `PageUp`, and `PageDown`. |
+| `EditingKey` | `Enter`, `Escape`, `Tab`, `Backspace`, and `Delete`. |
+| `PunctuationKey` | A printable character such as `/`, `?`, or `[`. The plus key is not one. |
+| `ModifierPrefix` | The modifiers of the table above joined with `+`, in that order, such as `mod+shift`. `mod` and `ctrl` never appear together. |
+
 ## Keymap
 
 `keymap` has the type `Keymap`, a partial map from action to `KeyBinding[]`. The grid merges it over `DEFAULT_KEYMAP`.

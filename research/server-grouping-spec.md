@@ -408,7 +408,7 @@ re-layouts with anchors, and the rule-based selection are the risky parts.
   parity test; Z, SS, FS cite the groups scroll test (it asserts `sortMode` and `filterMode`) and
   `group-mode.test.tsx`; the row `note` says SS and FS group only through
   the scroll hook (supported cells render no note, `verify-parity.mjs:103`). PS track `G2`.
-- `tree-data` options: `getParentId`, `treeColumn`, `expanded`, `defaultExpanded`, `onExpandedChange`
+- `tree-data` options: `getParentId`, `treeToggleColumn`, `expanded`, `defaultExpanded`, `onExpandedChange`
   (#68 adds the pair, `tree-data-spec.md:64-66`; `grouping` lists it too); L, PC, C, API cite
   `tests/parity/tree-data.parity.test.tsx`; *the `G3` cells note "Server tree data follows."
 - Z evidence: `row-check` → groups-selection test; `row-ops`, `streaming` → groups-save test; the rest

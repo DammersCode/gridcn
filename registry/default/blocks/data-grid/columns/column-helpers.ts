@@ -43,18 +43,15 @@ export type TypedTextColumnDef<TData> = Omit<TypedColumnDef<TData, "text">, "typ
 export type ExtraCellTypes = Record<string, AnyCellType>;
 
 /** A column of the custom cell type named `K` in `TExtra`: `options` and the accessor follow that type's options and value. */
-export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> = Omit<
-  ColumnDef<TData, ExtraValueOf<TExtra[K]>>,
-  "type" | "options" | "accessorKey" | "filter"
-> & {
-  type: K;
-  options?: ExtraOptionsOf<TExtra[K]> | undefined;
-  filter?: ColumnFilter<ExtraOptionsOf<TExtra[K]>> | undefined;
-  accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>> | undefined;
-};
-
-type ExtraValueOf<T> = T extends CellType<infer _TData, infer V, infer _TOptions> ? V : never;
-type ExtraOptionsOf<T> = T extends CellType<infer _TData, infer _TValue, infer O> ? O : never;
+export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> =
+  TExtra[K] extends CellType<infer _TData, infer V, infer O>
+    ? Omit<ColumnDef<TData, V>, "type" | "options" | "accessorKey" | "filter"> & {
+        type: K;
+        options?: O | undefined;
+        filter?: ColumnFilter<O> | undefined;
+        accessorKey?: KeysMatching<TData, V> | undefined;
+      }
+    : never;
 
 /** A `TypedColumnDef` for some cell-type key, used where the specific `K` need not be named. */
 export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
@@ -62,23 +59,19 @@ export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
   | { [K in Exclude<CellTypeKey, "text">]: TypedColumnDef<TData, K> }[Exclude<CellTypeKey, "text">]
   | { [K in Exclude<keyof TExtra & string, CellTypeKey>]: ExtraTypedColumnDef<TData, TExtra, K> }[Exclude<keyof TExtra & string, CellTypeKey>];
 
-/** All keys any `AnyTypedColumn<TData>` branch can carry (for excess-property rejection). */
-type KnownColumnKey<TData, TExtra extends ExtraCellTypes> = keyof AnyTypedColumn<TData, TExtra>;
-
-/** Every key of a column literal in `T` that lies outside the known column shape. */
-type ExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = {
-  [I in keyof T]: Exclude<keyof T[I], KnownColumnKey<TData, TExtra>>;
-}[number];
-
 /**
  * Rejects excess properties: generic inference against a union constraint (as `defineColumns`
  * does against `AnyTypedColumn`) skips TypeScript's normal excess-property check on object
  * literals. An unknown key turns this into a required argument, so the call fails to compile and
  * the missing argument's type names the key.
  */
-export type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
-  ? []
-  : [unknownColumnKey: `unknown column key: ${ExcessColumnKeys<TData, TExtra, T> & string}`];
+export type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = {
+  [I in keyof T]: Exclude<keyof T[I], keyof AnyTypedColumn<TData, TExtra>>;
+}[number] extends infer Excess
+  ? [Excess] extends [never]
+    ? []
+    : [unknownColumnKey: `unknown column key: ${Excess & string}`]
+  : never;
 
 /**
  * Identity helper that gives each column literal in the array its own

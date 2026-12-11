@@ -272,7 +272,7 @@ export function createDetailRows(init: DetailProps & Pick<InternalSyncProps, "de
           commit(next);
           // A row under a closed parent or group keeps its open id but has nothing to announce.
           if (s.renderDetail === undefined || viewRowOfDataIndex(s.viewIndex, i) === -1) return;
-          const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
+          const label = treeRowLabel({ visibleColumns: s.visibleColumns, treeToggleColumn: s.detailToggleColumn, cellTypes: s.cellTypes, labels: s.labels }, s.data[i]);
           set((s2) => ({ liveAnnouncement: nextAnnouncement(s2.liveAnnouncement, isExpanded(next, rowId) ? "detailOpened" : "detailClosed", 0, false, label) }));
         },
       };

@@ -497,7 +497,7 @@ export function useDataGridIsRowCellSelected(viewRowIndex: number): boolean {
  */
 export function useDataGridCellEditingError(coord: ViewCoord): string | null {
   const storeApi = useDataGridRawStore();
-  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellEditingError", "`useDataGridCellEditingError` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read `editingError` of `useDataGridRowCellState`, one subscription per row.");
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellEditingError", "`useDataGridCellEditingError` is deprecated: use `editingError` of `useDataGridRowCellState`, one subscription per row. The old hook runs its selector once per cell on every write.");
   return useDataGridStore((s) =>
     s.editing !== null && s.editing.coord.col === coord.col && s.editing.coord.row === coord.row ? s.editingError : null,
   );
@@ -512,7 +512,7 @@ export function useDataGridCellEditingError(coord: ViewCoord): string | null {
  */
 export function useDataGridCellState(coord: ViewCoord): DataGridCellState {
   const storeApi = useDataGridRawStore();
-  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellState", "`useDataGridCellState` is deprecated: it subscribes each cell to the store, so every write runs its selector once per cell. Read one row with `useDataGridRowCellState`, or `isActive` from the props of `renderCell`.");
+  if (process.env.NODE_ENV !== "production") warnOnce(storeApi, "useDataGridCellState", "`useDataGridCellState` is deprecated: use `useDataGridRowCellState` for one row, or `isActive` from the props of `renderCell`. The old hook runs its selector once per cell on every write.");
   return useDataGridStore(
     useShallow((s) => {
       const isActive = s.activeCell !== null && s.activeCell.col === coord.col && s.activeCell.row === coord.row;

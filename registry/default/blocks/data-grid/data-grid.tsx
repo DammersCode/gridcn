@@ -31,6 +31,7 @@ export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, typ
 export { DataGridBody, type DataGridBodyProps } from "./body";
 /** The per-cell renderer — `data-grid-pinned-rows`'s `DataGridPinnedRow` reuses this in `pinned` mode for identical cell-type rendering/alignment as data rows. */
 export { DataGridCell, type DataGridCellProps } from "./cell";
+export type { TreeCellMeta } from "./rows/tree-cell-meta";
 export type { DetailCellMeta } from "./rows/detail-cell-meta";
 export type { CellClassNameReader } from "./rows/use-class-name-revision";
 export {
@@ -67,7 +68,7 @@ export type {
   StandardSchemaV1SuccessResult,
   StandardSchemaV1Types,
 } from "./standard-schema";
-export { type RowBandRenderCtx } from "./layout-context";
+export { type RowBandRenderCtx, type GridColumnLayout, type RenderedColumn } from "./layout-context";
 /** The custom row-marker render slots (`DataGridRootProps.renderMarker`/`renderMarkerHeader`) and their ctx types. */
 export { type HeaderFilterRenderer, type HeaderMenuRenderer, type MarkerCellRenderCtx, type MarkerHeaderRenderCtx, type MarkerCellRenderer, type MarkerHeaderRenderer } from "./layout-context";
 
@@ -133,6 +134,7 @@ export {
   type SelectionPointer,
   type RowActionName,
   type LiveAnnouncement,
+  type LiveAnnouncementKind,
   type DetailRenderCtx,
   type RowHeightCtx,
   type SelectLineActionOptions,
@@ -165,7 +167,7 @@ export {
   type DataGridGlobalShortcutActions,
 } from "./keyboard/global-shortcuts";
 export { isMacPlatform, formatShortcut, useShortcutLabel } from "./keyboard";
-export { serverSpecKey, type RowRange, type ServerSpec } from "./server-spec";
+export { serverSpecKey, type RowRange, type ServerAggregate, type ServerSpec } from "./server-spec";
 export { isPlaceholderRowId } from "./store/compute";
 
 export {
@@ -190,7 +192,8 @@ export { CompactSelection, type CompactSelectionSlice } from "./selection/compac
 export { viewIndex, viewIndexes } from "./types";
 export { getCellValue } from "./columns/column-helpers";
 export { defineColumns } from "./data-grid-shared";
-export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue, RejectExcessColumnKeys } from "./columns/column-helpers";
+export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue, RejectExcessColumnKeys, ExtraCellTypes, ExtraTypedColumnDef } from "./columns/column-helpers";
+export type { KeyPart, ModifierPrefix, LetterKey, NumberKey, FunctionKey, NavigationKey, EditingKey, PunctuationKey } from "./keyboard/key-syntax";
 /** A column's sort-direction arrow + multi-sort priority number — string headers get it automatically while the column is sorted and not `sortable: false`; embed it inside a custom (ReactNode) header when you want it there. */
 export { DataGridSortIndicator, type DataGridSortIndicatorProps } from "./columns/sort-indicator";
 
@@ -220,6 +223,9 @@ export {
   type DataGridSortLabels,
   type DataGridFindReplaceLabels,
   type DataGridFilterOperatorLabels,
+  type DataGridLookupLabels,
+  type DataGridMultiSelectLabels,
+  type DataGridDateTimeLabels,
 } from "./labels";
 
 
@@ -296,7 +302,7 @@ export type {
 } from "./types";
 export { createFilterMatcher, createFilterTreeMatcher, type FilterMatcherOptions, type FilterTreeMatcherOptions, type SearchMatch } from "./sort-filter";
 export { isFilterGroup } from "./data-grid-shared";
-export type { AggregateReducer, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, PivotSpec } from "./group-types";
+export type { AggregateReducer, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */
 export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>) &

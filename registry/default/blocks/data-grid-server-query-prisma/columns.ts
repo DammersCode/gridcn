@@ -3,15 +3,20 @@ import { type ColumnMap, type ColumnMapOptions, type ColumnSpec, defineColumnMap
 /** A column spec of a Prisma model: `nullable` mirrors the schema's `?` on the field. */
 export type PrismaColumnSpec = ColumnSpec & { nullable?: boolean | undefined };
 
-type FieldOf<K, S> = S extends { field: infer F extends string } ? F : K;
-type Nullability<M, F> = F extends keyof M ? (null extends M[F] ? { nullable: true } : { nullable?: false | undefined }) : unknown;
-
 /**
  * Column specs whose `field` (or id, when `field` is absent) names a scalar field of the model, with `nullable: true`
  * exactly on the fields whose model type admits `null`.
  */
 export type PrismaColumnSpecs<M, Field extends string, C> = {
-  [K in keyof C]: PrismaColumnSpec & (K extends Field ? { field?: Field | undefined } : { field: Field }) & Nullability<M, FieldOf<K, C[K]>>;
+  [K in keyof C]: PrismaColumnSpec &
+    (K extends Field ? { field?: Field | undefined } : { field: Field }) &
+    ((C[K] extends { field: infer F extends string } ? F : K) extends infer F
+      ? F extends keyof M
+        ? null extends M[F]
+          ? { nullable: true }
+          : { nullable?: false | undefined }
+        : unknown
+      : never);
 };
 
 const nullableIds = new WeakMap<ColumnMap, ReadonlySet<string>>();

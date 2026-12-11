@@ -1,6 +1,6 @@
 import type { ServerAggregate } from "./server-spec";
 import type { PivotView } from "./store/pivot-view";
-import type { ReadonlyRow } from "./types";
+import type { BivariantMethod, ReadonlyRow } from "./types";
 
 /** The stored value a row group shares; `null` is the empty group (`null`, `undefined`, `""`, and an empty array). */
 export type GroupKey = string | number | boolean | null;
@@ -41,14 +41,12 @@ export type GroupNode = {
   readonly status?: "loading" | "failed" | undefined;
 };
 
-type ReduceFn<TData> = { reduce(values: readonly unknown[], rows: readonly TData[]): unknown }["reduce"];
-
 /**
  * What `ColumnDef.aggregate` and the pinned-rows add-on reduce a column with. `count` counts values other than `null`, `undefined`, `""`, and an empty array.
  * `sum`, `avg`, `min`, and `max` read finite numbers and skip the rest; `min` and `max` also read a `Date` or ISO date text and give the earliest or latest value as it was. A reducer with no counted value gives `null` (`count` gives `0`).
  * A function receives every value and its rows, empty values included, and runs on the client only.
  */
-export type AggregateReducer<TData = unknown> = "sum" | "avg" | "min" | "max" | "count" | ReduceFn<TData>;
+export type AggregateReducer<TData = unknown> = "sum" | "avg" | "min" | "max" | "count" | BivariantMethod<(values: readonly unknown[], rows: readonly TData[]) => unknown>;
 
 /** One reducer per column id. */
 export type AggregateSpecs<TData = unknown> = Record<string, AggregateReducer<TData>>;

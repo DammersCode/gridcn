@@ -12,7 +12,6 @@ import {
 
 /** The `where` and `order` fragment type of the Kysely adapter, for `ApplyChange<KyselyFragment, Session>`. */
 export type KyselyFragment = RawBuilder<unknown>;
-type Fragment = KyselyFragment;
 type Row = Record<string, unknown>;
 type Rows = Row[];
 
@@ -40,16 +39,16 @@ export type KyselyGridQueryOptions<TContext = never> = {
 const isExpression = (value: unknown): value is Expression<unknown> => typeof value === "object" && value !== null && "toOperationNode" in value;
 
 /** Reads and counts rows with Kysely, from the column map and a request body. */
-export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, Fragment, Fragment, string>;
-export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, Fragment, Fragment>;
+export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, KyselyFragment, KyselyFragment, string>;
+export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, KyselyFragment, KyselyFragment>;
 /** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
-export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string>;
-export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, Fragment, Fragment, string> {
+export function createKyselyGridQuery<TRow = Record<string, unknown>, TContext = never>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, KyselyFragment, KyselyFragment, string>;
+export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOptions<TContext>): GridQuery<TRow, TContext, KyselyFragment, KyselyFragment, string> {
   const { db, dialect, columns } = options;
   if (dialect !== "pg" && dialect !== "sqlite") throw new Error('createKyselyGridQuery: `dialect` must be "pg" or "sqlite"');
   const table = options.table.split(".");
   assertCustomOperatorHandlers(columns, options.customOperators);
-  const algebra: SqlAlgebra<Fragment> = {
+  const algebra: SqlAlgebra<KyselyFragment> = {
     dialect,
     raw: (text) => sql.raw(text),
     param: (value) => sql`${sql.val(value)}`,
@@ -65,9 +64,9 @@ export function createKyselyGridQuery<TRow, TContext>(options: KyselyGridQueryOp
   const run = async <R extends Row>(query: RawBuilder<R>): Promise<R[]> => (await query.execute(db)).rows;
   const capabilities = sqlCapabilities(dialect);
   const from = sql`from ${sql.id(...table)}`;
-  const aliasList = (items: { alias: string; expr: Fragment }[]): Fragment => sql.join(items.map(({ alias, expr }) => sql`${expr} as ${sql.id(alias)}`));
+  const aliasList = (items: { alias: string; expr: KyselyFragment }[]): KyselyFragment => sql.join(items.map(({ alias, expr }) => sql`${expr} as ${sql.id(alias)}`));
 
-  return createGridQuery<TRow, TContext, Fragment, Fragment, string>({
+  return createGridQuery<TRow, TContext, KyselyFragment, KyselyFragment, string>({
     columns,
     rowScope: options.rowScope,
     rowCount: options.rowCount,

@@ -117,8 +117,7 @@ export type DataGridContextMenuProps = {
    * Resolves the header-surface item set (Sort asc/desc/clear, Pin to start/end/unpin, Hide column,
    * Autosize column, Autosize all columns). `defaults` is the built-in set as {@link GridMenuItemSpec} entries for the
    * current state; the return value is the complete item set. Applies to the right-click header
-   * menu AND every `DataGridHeaderDropdown` rendered inside this wrapper (it flows through
-   * {@link DataGridHeaderMenuItemsContext}). Runs during the menu content's render, so it must
+   * menu AND every `DataGridHeaderDropdown` rendered inside this wrapper. Runs during the menu content's render, so it must
    * not call hooks. Omit for the built-in set.
    */
   getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;

@@ -1,10 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useState, type ComponentType } from "react";
-import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import type { DataGridFindReplaceLabels, DataGridPlugin, DeepPartialLabels, GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { FindReplacePanel, type PanelStore } from "./find-replace-panel";
 import type { PanelOptions } from "./find-replace-panel";
-import type { ReplaceOptions } from "./plan-replace";
+import type { ReplaceOptions, ReplacePlan } from "./plan-replace";
 
 /** The options of `useDataGridFindReplace`. */
 export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "replaceAllLimit"> & {
@@ -14,7 +14,7 @@ export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "repl
    * more cancels the replace. A string patch value for a cell that holds a non-string (a number cell, say) runs through the column's `fromText`; an unparseable one is skipped. Every other value is written as given. Each patch still goes through the column's `validate`.
    * A patched row that changes or goes away, a `readOnly` grid, or an open cell editor also cancels. `signal` aborts when the find text, the replacement, or an option changes, a newer replace starts, or the panel closes; a late answer is dropped.
    */
-  processReplace?: PanelOptions["processReplace"] | undefined;
+  processReplace?: ((payload: { plan: ReplacePlan; /** @deprecated Read `ctx.signal`; removed in 3.0. */ signal: AbortSignal }, ctx: GateContext) => ReplacePlan | false | Promise<ReplacePlan | false>) | undefined;
   /** Merged into the class list of the panel root. */
   className?: string | undefined;
   /**
@@ -24,7 +24,7 @@ export type UseDataGridFindReplaceOptions = Pick<ReplaceOptions, "scope" | "repl
    */
   findScope?: "loaded" | "result" | undefined;
   /** Overrides the strings of the panel. A key set to `undefined` keeps its default. */
-  labels?: PanelOptions["labels"] | undefined;
+  labels?: DeepPartialLabels<DataGridFindReplaceLabels> | undefined;
 };
 
 /** What `useDataGridFindReplace` returns. */

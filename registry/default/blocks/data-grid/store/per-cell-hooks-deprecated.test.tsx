@@ -51,7 +51,7 @@ describe("per-cell store hooks", () => {
     expect(texts.filter((text) => text.includes("`useDataGridCellState` is deprecated"))).toHaveLength(2);
     const editingError = texts.filter((text) => text.includes("`useDataGridCellEditingError` is deprecated"));
     expect(editingError).toHaveLength(2);
-    expect(editingError[0]).toContain("Read `editingError` of `useDataGridRowCellState`");
+    expect(editingError[0]).toContain("use `editingError` of `useDataGridRowCellState`");
     expect(editingError[0]).not.toContain("isActive");
   });
 });
