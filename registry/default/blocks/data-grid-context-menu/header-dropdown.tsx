@@ -1,6 +1,7 @@
 "use client";
 
 import { cloneElement, isValidElement, useContext, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { useDirection } from "@base-ui/react/direction-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +72,7 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   const openerRef = useRef<HTMLElement | null>(null);
   // a keyboard-opened menu ignores hover until the pointer really moves: a resting pointer under the popup took the first item's focus
   const [hoverHighlights, setHoverHighlights] = useState(true);
+  const dir = useDirection();
 
   return (
     <DropdownMenu
@@ -91,6 +93,8 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
       <DropdownMenuContent
         data-grid-header-dropdown=""
         data-grid-header-menu-popup=""
+        // the popup portals to body, so it takes the grid's direction for its `rtl:` styles
+        dir={dir}
         align="end"
         // size to the labels, not the chevron anchor, so no label wraps; a narrow viewport truncates them
         className={cn("w-auto max-w-(--available-width) whitespace-nowrap", className)}

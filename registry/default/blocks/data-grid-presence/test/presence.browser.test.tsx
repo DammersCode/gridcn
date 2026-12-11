@@ -42,6 +42,7 @@ async function renderEngine(opts: {
   rowCount?: number;
   width?: number;
   height?: number;
+  direction?: "ltr" | "rtl";
 }) {
   let setPresenceHighlights!: (h: ViewRangePresenceHighlight[]) => void;
 
@@ -50,7 +51,7 @@ async function renderEngine(opts: {
     setPresenceHighlights = setHighlights;
     return (
       <DataGridProvider data={makeRows(opts.rowCount ?? 200)} columns={opts.columns} getRowId={(r) => r.id} plugins={[plugin]}>
-        <DataGridRoot className={`h-[${opts.height ?? 300}px] w-[${opts.width ?? 400}px]`}>
+        <DataGridRoot direction={opts.direction} className={`h-[${opts.height ?? 300}px] w-[${opts.width ?? 400}px]`}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -227,6 +228,19 @@ describe("multiplayer presence — label chip visibility", () => {
     const chip = document.querySelector(gridAttrSelector("presenceLabel"));
     expect(chip).not.toBeNull();
     expect(chip!.textContent).toBe("Ada");
+  });
+
+  it("starts the chip at the range's right edge in a right-to-left grid", async () => {
+    const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20, direction: "rtl" });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+
+    setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 1, y: 1, width: 2, height: 1 }, label: "Ada" }]);
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull());
+    await frames();
+
+    const cell = [...document.querySelectorAll<HTMLElement>('[role="gridcell"]')].find((c) => c.getAttribute("aria-colindex") === "2" && c.closest('[role="row"]') === document.querySelectorAll('[role="row"]')[2])!;
+    const chip = document.querySelector<HTMLElement>(`${gridAttrSelector("presenceLabel")} span`)!.getBoundingClientRect();
+    expect(Math.abs(chip.right - cell.getBoundingClientRect().right)).toBeLessThan(1);
   });
 
   it("hides the label chip once the top-left corner scrolls out of the rendered window", async () => {

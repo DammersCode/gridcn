@@ -1,5 +1,5 @@
-import { userEvent } from "vitest/browser";
-import { describe, expect, it, vi } from "vitest";
+import { cdp, userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import {
@@ -594,5 +594,20 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
       await vi.waitFor(() => expect(popup()).toBeNull());
       expect(getApi().getState().filterState).toEqual([noneRed]);
     });
+  });
+});
+
+describe("DataGridHeaderFilter trigger under a coarse pointer", () => {
+  afterEach(async () => {
+    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  });
+
+  it("gives the trigger a hit area of at least 24 px", async () => {
+    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    expect(matchMedia("(pointer: coarse)").matches).toBe(true);
+    await renderGrid();
+    const rect = trigger("city")!.getBoundingClientRect();
+    expect(rect.width).toBeGreaterThanOrEqual(24);
+    expect(rect.height).toBeGreaterThanOrEqual(24);
   });
 });
