@@ -583,6 +583,12 @@ function titleTruncatedText(event: ReactPointerEvent<HTMLDivElement>): void {
   }
 }
 
+/** Refreshes a title the grid set when its text changed under a resting pointer; a move over other text reads no layout. */
+function refreshTruncatedTitle(event: ReactPointerEvent<HTMLDivElement>): void {
+  const text = event.target instanceof Element ? event.target.closest<HTMLElement>(`[${TRUNCATED_TITLE}]`) : null;
+  if (text && text.title !== text.textContent) titleTruncatedText(event);
+}
+
 /** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
 export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
@@ -622,6 +628,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         onKeyDown={handlers.onKeyDown}
         onPointerDown={handlers.onRootPointerDown}
         onPointerOver={props.tooltipWhenTruncated ? titleTruncatedText : undefined}
+        onPointerMove={props.tooltipWhenTruncated ? refreshTruncatedTitle : undefined}
         onContextMenuCapture={suppressNativeTouchContextMenu}
         onPointerDownCapture={(event) => {
           handlers.onRootPointerDownCapture(event);

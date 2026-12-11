@@ -26,6 +26,17 @@ it.each([
   await screen.unmount();
 });
 
+it("follows a text change under a resting pointer on the next move", async () => {
+  const props = { columns, getRowId: (r: Row) => r.id, tooltipWhenTruncated: true, className: "h-[200px] w-[400px]" } as const;
+  const screen = await render(<DataGrid data={rows} {...props} />);
+  const cell = '[role="gridcell"][data-column-id="name"]';
+  await userEvent.hover(textOf(cell));
+  await screen.rerender(<DataGrid data={[{ ...rows[0]!, name: "Wilhelmina Featherstonehaugh" }]} {...props} />);
+  textOf(cell).dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+  expect(textOf(cell).getAttribute("title")).toBe("Wilhelmina Featherstonehaugh");
+  await screen.unmount();
+});
+
 it("adds no title without tooltipWhenTruncated", async () => {
   const screen = await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
   const cell = '[role="gridcell"][data-column-id="name"]';
