@@ -25,6 +25,11 @@ describe("breakingRowProblems", () => {
     expect(problems.some((p) => /"stale"/.test(p))).toBe(true);
   });
 
+  it("fails a page row id that appears twice", () => {
+    const log = changelog("- **Breaking:** one. <!-- row: one -->\n");
+    expect(breakingRowProblems({ changelog: log, changelog20: "", page22: page(["one", "one"]) })).toEqual([expect.stringMatching(/row "one" appears more than once/)]);
+  });
+
   it("fails a Breaking marker in CHANGELOG-2.0.md and ignores released sections", () => {
     const problems = breakingRowProblems({ changelog: changelog(""), changelog20: "## Add-ons\n\n- Labels merge. **Breaking:** undefined keeps the default.\n", page22: page([]) });
     expect(problems).toEqual([expect.stringMatching(/CHANGELOG-2\.0\.md line 3/)]);

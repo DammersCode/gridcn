@@ -30,7 +30,7 @@ export type EngineBase = {
 };
 
 export function callSafely(fn: () => unknown): void {
-  callIsolated("a comments callback threw:", fn);
+  callIsolated("a comments callback threw:", fn, "[data-grid-comments]");
 }
 
 export function refreshBounds(ctx: EngineBase): Bounds {

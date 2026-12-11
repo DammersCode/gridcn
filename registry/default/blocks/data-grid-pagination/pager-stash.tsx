@@ -56,7 +56,7 @@ export function usePagerStashPlugin(pager: DataGridPaginationControls): DataGrid
 }
 
 /** The pager that a server hook stashed for the enclosing grid, or `null`. */
-export function useStashedPager(): DataGridPaginationControls | null {
+export function useDataGridStashedPager(): { pager: DataGridPaginationControls | null } {
   const store = useDataGridStoreApi();
   const box = useSyncExternalStore(
     subscribeRegistry,
@@ -72,5 +72,10 @@ export function useStashedPager(): DataGridPaginationControls | null {
     () => null,
   );
   useEffect(() => box?.onRead(), [box]);
-  return pager;
+  return { pager };
+}
+
+/** @deprecated Use {@link useDataGridStashedPager}, which returns `{ pager }`. */
+export function useStashedPager(): DataGridPaginationControls | null {
+  return useDataGridStashedPager().pager;
 }

@@ -23,7 +23,10 @@ export type DateTimeOptions = {
   valueType?: "string" | "date" | undefined;
 };
 
-export const DEFAULT_LABELS: DateTimeLabels = { placeholder: "yyyy-mm-dd hh:mm", invalid: "Not a valid date and time" };
+export const DEFAULT_LABELS: DateTimeLabels = {
+  placeholder: "yyyy-mm-dd hh:mm",
+  invalid: "Not a valid date and time",
+};
 
 const MAX_TEXT = 40;
 // The instant grammar of data-grid-server-query, with the zone optional and the time optional.

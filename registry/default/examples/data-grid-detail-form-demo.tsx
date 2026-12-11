@@ -68,7 +68,7 @@ function Shipments({ orderId }: { orderId: string }): ReactNode {
 
 function renderDetail({ row, close }: { row: Order; close: () => void }): ReactNode {
   return (
-    <div className="flex h-full flex-col justify-center gap-2 px-3">
+    <div className="flex flex-col gap-2 p-3">
       <NoteForm order={row} close={close} />
       <Shipments orderId={row.id} />
     </div>
@@ -90,7 +90,7 @@ export default function DataGridDetailFormDemo(): ReactNode {
         getRowId={(row) => row.id}
         detail={detailRows}
         renderDetail={renderDetail}
-        detailHeight={96}
+        detailHeight="auto"
         detailExpanded={{ mode: "collapsed", ids: openId ? [openId] : [] }}
         onDetailExpandedChange={(next) => setOpenId(next.mode === "collapsed" ? (next.ids.at(-1) ?? null) : null)}
       />

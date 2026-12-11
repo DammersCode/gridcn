@@ -77,7 +77,7 @@ export function OrdersGrid() {
 }
 ```
 
-In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, filters, and search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
+In `ids` mode, `ids` lists the checked loaded rows and the remembered ones. Unloaded rows have no id and stay out. A server tree with `checkSubtree` sends mode [`tree`](/docs/rows-live-data/query-selected-rows). In `allMatching` mode, `excludedIds` lists the unchecked rows, and `spec` holds the sort, the filters, the join, and the search text. `count` is `totalRowCount` minus the exclusions, or `null` for an unknown size.
 
 The server applies the action to every row that matches `spec`, except the excluded ids. This route treats the body as untrusted input. It bounds each id list to the 100,000 ids that the grid keeps, and `parseServerSpec` checks the spec:
 

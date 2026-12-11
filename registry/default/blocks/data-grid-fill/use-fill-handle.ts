@@ -46,7 +46,7 @@ import type { FillStoreApi } from "./fill-store";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const fillRefused = (s: Parameters<typeof sourceRefusal>[0]) => sourceRefusal(s, "fill") !== null;
-const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error);
+const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error, "[data-grid-fill]");
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
 /** Holds `run` as the fill in flight; the returned settle releases it and reports whether the run still counts. */
 function holdRun(gates: ReturnType<typeof useDataGridGateTracker>, heldRun: { current: GateRun | null }, run: GateRun): () => boolean {
@@ -310,7 +310,7 @@ function runProcessFill({ processFill, source, strip, filled, run }: ProcessFill
     return { processed: processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled };
   } catch (error) {
     run.cancel();
-    reportCallbackError("processFill threw, so the fill is cancelled:", error);
+    reportCallbackError("processFill threw, so the fill is cancelled:", error, "[data-grid-fill]");
     return null;
   }
 }
@@ -418,7 +418,7 @@ function useRunFill(input: FillRunInput) {
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
-          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error);
+          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error, "[data-grid-fill]");
         },
       ).catch(fillThrew);
     },

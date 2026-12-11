@@ -97,7 +97,7 @@ export function OrdersGrid() {
 | `getRowId`, `checkedRowsLifetime: "across-filters"` | The row id, and checked rows that stay across pages. |
 | `plugins` | The refresh guard of the hook, then your `plugins` option. |
 
-- A handler or `plugins` prop after the spread joins the hook wiring. An `onSave` prop runs in place of the `onSave` option.
+- Without grouping, a handler or `plugins` prop after the spread joins the hook wiring. An `onSave` prop runs in place of the `onSave` option.
 - A composed layout spreads `server.providerProps` onto `DataGridProvider` and `server.rootProps` onto `DataGridRoot`. The demo does this.
 
 <Callout type="warn">

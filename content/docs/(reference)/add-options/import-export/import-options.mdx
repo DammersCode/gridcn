@@ -186,9 +186,9 @@ On the server, `parseImportRows` gives the `rejected` list. See [Query layer ref
 | Prop | Type | Default | What it does |
 |---|---|---|---|
 | `accept` | `DropzoneAccept` | every file | Maps MIME types to extensions, such as `{ "text/csv": [".csv"] }`. |
-| `maxFiles` | `number` | unlimited | Sets the most files per drop or pick. `1` turns off multiple files. |
-| `maxSize` | `number` | none | Sets the largest file, in bytes. |
-| `minSize` | `number` | none | Sets the smallest file, in bytes. |
+| `maxFiles` | `number` | unlimited | Most files per drop or pick. `1` takes one. `0`, less, or `NaN` takes none. |
+| `maxSize` | `number` | none | The largest file, in bytes. |
+| `minSize` | `number` | none | The smallest file, in bytes. |
 | `disabled` | `boolean` | `false` | Ignores drops, clicks, and keys. |
 | `compact` | `boolean` | `false` | Shows the zone as one row. |
 | `onDrop` | `(accepted: File[], rejections: DropzoneRejection[]) => void` | none | Receives the accepted files and the rejections after a drop or a pick. |

@@ -9,7 +9,7 @@ import { DEFAULT_LABELS, type DataGridPaginationLabels } from "@/registry/defaul
 import { GRID_ATTR, mergeLabelLayers, useDataGridSelector, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridPaginationControls } from "./use-data-grid-pagination";
 import { useDataGridPager } from "./use-data-grid-pager";
-import { useStashedPager } from "./pager-stash";
+import { useDataGridStashedPager } from "./pager-stash";
 import { DEFAULT_PAGE_SIZES, pageWindow } from "./pagination-math";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
@@ -69,7 +69,7 @@ export function DataGridPaginationBar(props: DataGridPaginationBarProps): ReactN
 /** The bar of a grid without controls on the bar: the pager comes from the server hook of the enclosing `DataGridProvider`, else from the grid's own paging. */
 function ProviderPaginationBar(props: DataGridPaginationBarProps): ReactNode {
   const { pager: viewPager } = useDataGridPager(props.pageSizeOptions ? { pageSizeOptions: props.pageSizeOptions } : {});
-  const stashed = useStashedPager();
+  const { pager: stashed } = useDataGridStashedPager();
   const controls = stashed ? { ...stashed, pageSizeOptions: stashed.pageSizeOptions.length > 0 ? (props.pageSizeOptions ?? stashed.pageSizeOptions) : stashed.pageSizeOptions } : viewPager;
   const serverRows = useDataGridSelector<unknown, boolean>((s) => s.totalRowCount !== undefined && s.pageSize === null) && !stashed;
   const warned = useRef(false);

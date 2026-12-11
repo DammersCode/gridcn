@@ -146,7 +146,7 @@ function reportSaveFailure(ctx: EngineCtx, rejected: CommentRejectedCtx): void {
   const { rowId, columnId } = change.kind === "delete" ? change : change.comment;
   const input: GridErrorInput = { code: "comments-save-failed", message: labelsOf(ctx).saveFailed, rowIds: [rowId], columnId, error: failed ? rejected.error : null };
   // a throw or a rejection of onCommentSave is a fault of the app, so it outlives production builds
-  const fallback = failed ? () => reportCallbackError("onCommentSave failed, so the comment rolls back:", rejected.error) : undefined;
+  const fallback = failed ? () => reportCallbackError("onCommentSave failed, so the comment rolls back:", rejected.error, "[data-grid-comments]") : undefined;
   reportFailure(ctx, input, fallback);
 }
 

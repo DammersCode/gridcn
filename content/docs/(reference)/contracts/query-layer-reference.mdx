@@ -139,7 +139,7 @@ A groups request with `spec.pivot` also resolves `pivotColumns`, `pivotOmitted`,
 
 ## Errors [#errors]
 
-The query layer throws `QueryError` with a `code` and a `path`. The path holds field names and indices, never request text. `handleGridRequest` answers `{ error, path }`.
+The query layer throws `QueryError` with a `code` and a `path`. The path holds field names, indices, and unknown import keys. `handleGridRequest` answers `{ error, path }`.
 
 | Code | Status | Meaning |
 |---|---|---|

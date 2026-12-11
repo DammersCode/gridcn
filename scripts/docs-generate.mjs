@@ -943,13 +943,26 @@ function scanMessageSites(rows) {
   }
 }
 
-const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped)\w*): *["'`(]/i;
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
 /** The key of the failure label on `lines[i]` and the text its row must hold; the next line joins only when it continues this label. */
 export function failureLabelAt(lines, i) {
   const key = FAILURE_LABEL.exec(lines[i])?.[1];
   return key ? { key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? lines[i] : lines.slice(i, i + 2).join("\n") } : null;
+}
+
+const REFUSAL_FILES = ["parse-import-rows.ts", "validate-change.ts"].map((name) => `${BLOCKS}/data-grid-server-query/${name}`);
+
+/** Fails for an entry of a `*_REFUSAL_MESSAGES` map with no row in Query layer refusals. */
+function scanRefusalMessages(rows) {
+  for (const file of REFUSAL_FILES) {
+    for (const [, body] of read(file).matchAll(/_REFUSAL_MESSAGES = \{([^}]*)\}/g)) {
+      for (const [, code, text] of body.matchAll(/"?([\w-]+)"?: "([^"]+)"/g)) {
+        if (!rows.some((m) => m.text === text)) problems.push(`messages: the refusal ${code} (${file}) has no row in Query layer refusals`);
+      }
+    }
+  }
 }
 
 /** Fails for a default failure label with no row in Text the grid shows. */
@@ -993,7 +1006,7 @@ const MESSAGE_PAGES = [
   { slug: "grid-parts", title: "Clipboard, layout, and plugin messages", description: "Look up the warnings about the clipboard, the layout, plugins, and column groups, and fix their cause.", sections: ["clipboard-warnings", "layout-warnings", "plugin-warnings", "column-group-warnings"] },
   { slug: "thrown-errors", title: "Thrown errors", description: "Look up the errors that the grid throws, and fix their cause.", sections: ["thrown-errors"] },
   { slug: "server", title: "Server rows messages", description: "Look up the warnings of useDataGridServerRows and the request errors of parseServerSpec, and fix their cause.", sections: ["server-warnings", "server-spec"] },
-  { slug: "query-layer", title: "Query layer messages", description: "Look up the errors that the query layer and its database adapters throw on your server, and fix their cause.", sections: ["query-layer"] },
+  { slug: "query-layer", title: "Query layer messages", description: "Look up the errors that the query layer and its database adapters throw on your server, and fix their cause.", sections: ["query-layer", "query-refusals"] },
   { slug: "addons", title: "Add-on messages", description: "Look up the warnings of the history, pinned rows, saved views, URL state, presence, comments, import and export, fill, and find and replace add-ons.", sections: ["addon-warnings"] },
   { slug: "shown-text", title: "Shown text", description: "Look up the default text that the grid shows the user after a failure.", sections: ["shown-text"] },
 ];
@@ -1034,10 +1047,11 @@ function messagePages() {
       return [`${messageAnchor(m.text, anchors)}${code(m.text)}`, cell(m.fix), m.page ? link(m.page) : ""];
     });
     counts.set(section.id, rows.length);
-    rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.id === "shown-text" ? "When it shows" : "What to do", "Page"], rows)]);
+    rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.column ?? "What to do", "Page"], rows)]);
   }
   scanMessageSites(all);
   scanFailureLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
+  scanRefusalMessages(MESSAGES.find((s) => s.id === "query-refusals").rows);
   for (const o of OMITTED) if (!(sources.get(o.file) ?? read(o.file)).includes(o.line)) problems.push(`messages: OMITTED line "${o.line}" is gone from ${o.file}`);
   const used = new Set(MESSAGE_PAGES.flatMap((p) => p.sections));
   for (const id of rendered.keys()) if (!used.has(id)) problems.push(`messages: section ${id} is on no page of MESSAGE_PAGES`);

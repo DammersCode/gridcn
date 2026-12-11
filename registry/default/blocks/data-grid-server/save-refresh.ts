@@ -111,7 +111,7 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
     current.changes = [];
     if (typeof policy === "function") {
       let wanted: unknown = false;
-      callIsolated("refreshAfterSave threw:", () => (wanted = policy(report)));
+      callIsolated("refreshAfterSave threw:", () => (wanted = policy(report)), "[data-grid-server]");
       if (process.env.NODE_ENV !== "production" && isThenable(wanted) && !warnedPolicies.has(policy)) {
         warnedPolicies.add(policy);
         console.warn("[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.");

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDataGridApi, useDataGridScrollToCellAt } from "@/registry/default/blocks/data-grid/data-grid";
 import { reportCallbackError, viewEntryAt } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
-import { useStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
+import { useDataGridStashedPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { matchPast, nextHoleRow, type WalkDirection } from "./result-walk";
 
 const WAIT_LIMIT_MS = 15_000;
@@ -32,7 +32,7 @@ function attempt(run: () => void): { thrown: unknown } | undefined {
 export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
   const api = useDataGridApi();
   const scrollToCell = useDataGridScrollToCellAt();
-  const pager = useStashedPager();
+  const { pager } = useDataGridStashedPager();
   const pagerRef = useRef(pager);
   const goToRef = useRef(goTo);
   useEffect(() => {
@@ -56,7 +56,7 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
       const error = attempt(() => (wait.hole >= 0 ? scrollToCell({ col: 0, row: wait.hole }) : pagerRef.current?.onPageChange(wait.page)));
       if (error === undefined) return true;
       waitRef.current = null;
-      reportCallbackError("onPageChange threw:", error.thrown);
+      reportCallbackError("onPageChange threw:", error.thrown, "[data-grid-find-replace]");
       return false;
     },
     [scrollToCell],

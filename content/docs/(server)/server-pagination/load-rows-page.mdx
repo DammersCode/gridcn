@@ -14,7 +14,7 @@ When your server returns one page of rows per request, use `useDataGridServerRow
 
 ## Fetch a page [#fetch-a-page]
 
-1. Send `start`, `end`, and `spec` (the sort, the filters, and the search text) from `fetchRows` to your API.
+1. Send `start`, `end`, and `spec` (the sort, the filters, the join, and the search text) from `fetchRows` to your API.
 2. Answer with the rows of that page and the row count of the whole result.
 3. Spread `server.gridProps` onto the grid and `server.pager` onto `DataGridPaginationBar`.
 

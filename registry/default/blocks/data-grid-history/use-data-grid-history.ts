@@ -34,7 +34,7 @@ export type UseDataGridHistoryOptions<TData> = {
   recordSources?: RecordSources<TData> | undefined;
   /**
    * Called when `undo` or `redo` finds a row its change needs missing from `data`, and applies nothing.
-   * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
+   * `"unloaded-rows"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
    * server page or a cursor source); the entry stays, so the same call works after the rows load.
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
    * `"id-taken"`: the change would give a row an id that another row holds; the entry stays, so the same call works once that row is gone.
@@ -46,7 +46,7 @@ export type UseDataGridHistoryOptions<TData> = {
 /** What {@link UseDataGridHistoryOptions.onSkip} receives. */
 export type HistorySkip = {
   direction: "undo" | "redo";
-  reason: "rows-not-loaded" | "rows-gone" | "id-taken";
+  reason: "unloaded-rows" | "rows-gone" | "id-taken";
   /** Ids of the rows the change needs and `data` lacks; for `"id-taken"`, the ids the change would give its rows while other rows hold them. */
   rowIds: readonly string[];
 };
@@ -241,7 +241,7 @@ function useHistorySteps<TData>({ history, forceUpdate, options, warnNotMounted,
         history.restore(change);
         forceUpdate((n) => n + 1);
         announceRef.current?.("historyIdTaken", taken.length);
-        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }));
+        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }), "[data-grid-history]");
         return;
       }
       if (missing.length === 0) {
@@ -253,7 +253,7 @@ function useHistorySteps<TData>({ history, forceUpdate, options, warnNotMounted,
       else history.discard(change);
       forceUpdate((n) => n + 1);
       announceRef.current?.("historyBlocked", missing.length, partial);
-      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
+      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "unloaded-rows" : "rows-gone", rowIds: missing }), "[data-grid-history]");
     },
     [history, options, warnNotMounted, apiRef, announceRef, forceUpdate],
   );

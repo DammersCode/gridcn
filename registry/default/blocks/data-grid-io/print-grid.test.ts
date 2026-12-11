@@ -201,6 +201,16 @@ describe("printGrid", () => {
     }
   });
 
+  it("prints the checked rows for the checked-rows scope", () => {
+    const { restore } = stubIframePrint();
+    try {
+      printGrid(makeState({ selection: { current: null, rows: CompactSelection.fromArray([1]), columns: CompactSelection.empty() } }), { scope: "checked-rows" });
+      expect(tableOf(lastIframe()).rows).toEqual([["Bob", "b"]]);
+    } finally {
+      restore();
+    }
+  });
+
   it("prints visible columns only, in view order", () => {
     const { restore } = stubIframePrint();
     try {

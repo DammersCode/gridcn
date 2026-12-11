@@ -267,7 +267,7 @@ function writeCells<TData>(row: TData, cells: NonNullable<UpdateOp<TData>["cells
     try {
       row = writeStoreCell(row, column, cell.value);
     } catch (error) {
-      reportCallbackErrorOnce(grid ?? column, `setValue ${column.id}`, "a column setValue threw, so the whole changed row is written:", error);
+      reportCallbackErrorOnce(grid ?? column, `setValue ${column.id}`, "a column setValue threw, so the whole changed row is written:", error, "[data-grid-server]");
       return null;
     }
   }

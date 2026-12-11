@@ -28,7 +28,7 @@ function labelFor(cellType: CellType | undefined, raw: unknown, options: unknown
   try {
     return toSafeText(displayText(cellType, raw, options));
   } catch (error) {
-    reportCallbackErrorOnce(cellType.toDisplayText ?? cellType.toText, "toText", "a cell type's toText threw, so the raw value is shown:", error);
+    reportCallbackErrorOnce(cellType.toDisplayText ?? cellType.toText, "toText", "a cell type's toText threw, so the raw value is shown:", error, "[data-grid-toolbar]");
     return toSafeText(raw);
   }
 }
@@ -59,7 +59,7 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
       try {
         return setValues(accessor.getValue?.(row, columnId), column.options);
       } catch (error) {
-        reportCallbackErrorOnce(setValues, "setValues", "setValues threw:", error);
+        reportCallbackErrorOnce(setValues, "setValues", "setValues threw:", error, "[data-grid-toolbar]");
         return [];
       }
     };
@@ -146,7 +146,7 @@ function collectSetEntries(
       const order = compare(a.text, b.text);
       return Number.isNaN(order) ? byLabel(a, b) : order;
     } catch (error) {
-      reportCallbackErrorOnce(compare, "filter.compare", "filter.compare threw:", error);
+      reportCallbackErrorOnce(compare, "filter.compare", "filter.compare threw:", error, "[data-grid-toolbar]");
       return byLabel(a, b);
     }
   } : byLabel);

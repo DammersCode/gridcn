@@ -3,7 +3,7 @@ import type { FilterJoinOperator, FilterNode, SortSpec } from "./types";
 /** A half-open row range: `start` is included, `end` is excluded. */
 export type RowRange = { start: number; end: number };
 
-/** The sort, filter, and quick-search text of a server request, handed to `fetchRows` so a request carries its own spec. */
+/** The sorts, filters, filter join, and quick-search text of a server request, plus the grouping while grouped, handed to `fetchRows` so a request carries its own spec. */
 export type ServerSpec = {
   sorts: readonly SortSpec[];
   filters: readonly FilterNode[];

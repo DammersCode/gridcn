@@ -386,6 +386,7 @@ describe("id lists and the bound-parameter budget", () => {
     expect(calls).toHaveLength(1);
     expect(await codeOf(query.selection(selectionOf("ids", ids(997)), CONTEXT))).toBe("limit-exceeded");
     expect(calls).toHaveLength(1);
+    await expect(query.selection(selectionOf("ids", ids(997)), CONTEXT)).rejects.toThrow(/binds more values than sqlite takes/);
   });
 
   it("PostgreSQL holds 32,000 ids", async () => {

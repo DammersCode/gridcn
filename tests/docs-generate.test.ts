@@ -126,6 +126,8 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     expect(failureLabelAt(lines, 0)).toEqual({ key: "editorTextRejected", window: lines[0] });
     const wrapped = ["      importFailed: (count) =>", "        `${count} rows failed`,"];
     expect(failureLabelAt(wrapped, 0)?.window).toBe(wrapped.join("\n"));
+    const keys = ['  limit: (max) => "x",', '  refused: "x",', '  rowBusyHint: "x",', '  changedByOther: "x",', '  delimiter: "x",'].map((line) => failureLabelAt([line], 0)?.key);
+    expect(keys).toEqual(["limit", "refused", "rowBusyHint", "changedByOther", undefined]);
   });
 });
 

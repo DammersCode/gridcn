@@ -63,7 +63,7 @@ function loadSortable(): void {
     (error: unknown) => {
       sortableLoad = null;
       sortableFailed = true;
-      reportCallbackError("the drag code of the filter rows failed to load:", error);
+      reportCallbackError("the drag code of the filter rows failed to load:", error, "[data-grid-toolbar]");
     },
   );
 }

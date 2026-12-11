@@ -27,7 +27,7 @@ export function landTreeBlock<TData>(store: GroupStore<TData>, list: GroupList<T
     try {
       return getParentId(row, index);
     } catch (error) {
-      reportCallbackErrorOnce(warn, "getParentId", "getParentId threw, so the row is filed under the requested parent:", error);
+      reportCallbackErrorOnce(warn, "getParentId", "getParentId threw, so the row is filed under the requested parent:", error, "[data-grid-server]");
       return list.parentId;
     }
   };
