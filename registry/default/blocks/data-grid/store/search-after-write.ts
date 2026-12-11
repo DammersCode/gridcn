@@ -1,4 +1,4 @@
-import { createTextMatcher, type SearchMatch } from "../sort-filter/find-search-matches";
+import { createWordMatchers, matchedColumns, type SearchMatch } from "../sort-filter/find-search-matches";
 import { searchTextReader } from "../sort-filter/build-view-index";
 import type { DataOp } from "../types";
 import { buildSearchMatchRows, computeSearchMatches, fullViewOf, MAX_SEARCH_MATCHES, searchMatchKey, textAccessorFor } from "./compute";
@@ -53,8 +53,8 @@ export function cancelSearchScan(ctx: object): void {
  * `{}`, so the slice keeps its identity.
  */
 function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], touchedRows: readonly number[] | null): Partial<SearchSlice> | null {
-  const isMatch = createTextMatcher(s.searchText, s.searchOptions);
-  if (!isMatch) return {};
+  const matchers = createWordMatchers(s.searchText, s.searchOptions);
+  if (!matchers) return {};
   const view = s.viewIndex;
   if (touchedRows === null || touchedRows.length > INCREMENTAL_SEARCH_ROW_LIMIT || s.searchMatchesCapped || fullViewOf(view) !== view || s.groupLayout || groupLayoutOfView(view) !== null || treeLeavesOf(view) !== null) return null;
   const rescanned = viewRowsOf(view, touchedRows);
@@ -63,7 +63,8 @@ function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], 
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
     const dataIndex = at(view, row);
-    for (const column of s.visibleColumns) if (isMatch(read(dataIndex, column.id))) fresh.push({ row, columnId: column.id, rowId: s.getRowId(nextData[dataIndex], dataIndex) });
+    const rowId = s.getRowId(nextData[dataIndex], dataIndex);
+    for (const columnId of matchedColumns(matchers, s.visibleColumns.map((column) => column.id), (id) => read(dataIndex, id)) ?? []) fresh.push({ row, columnId, rowId });
   }
   const rescannedSet = new Set(rescanned);
   const kept: SearchMatch[] = [];

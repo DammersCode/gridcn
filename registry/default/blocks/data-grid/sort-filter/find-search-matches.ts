@@ -37,6 +37,36 @@ export function createTextMatcher(search: string, options: SearchOptions & { ign
   return wholeCell ? (text) => text.toLowerCase() === needle : (text) => text.toLowerCase().includes(needle);
 }
 
+/** The words of a search: split on whitespace, with a double-quoted phrase kept as one word. */
+export function searchWords(search: string): string[] {
+  return [...search.matchAll(/"([^"]*)"|(\S+)/g)].map((match) => match[1] ?? match[2] ?? "").filter((word) => word.trim() !== "");
+}
+
+/** One cell-text predicate per word of `search`, or `null` for a blank search; with `byWord: false` the whole search is one word. */
+export function createWordMatchers(search: string, options: SearchOptions & { ignoreDiacritics?: boolean | undefined } = {}): ((text: string) => boolean)[] | null {
+  const words = options.byWord === false ? [search] : searchWords(search);
+  const matchers = words.flatMap((word) => createTextMatcher(word, options) ?? []);
+  return matchers.length > 0 ? matchers : null;
+}
+
+/** The columns of one row whose text matches any word; `null` when some word matches no cell of the row. */
+export function matchedColumns(matchers: readonly ((text: string) => boolean)[], columnIds: readonly string[], textOf: (columnId: string) => string): string[] | null {
+  const found = new Set<number>();
+  const columns: string[] = [];
+  for (const columnId of columnIds) {
+    const text = textOf(columnId);
+    let hit = false;
+    matchers.forEach((matches, word) => {
+      if (matches(text)) {
+        found.add(word);
+        hit = true;
+      }
+    });
+    if (hit) columns.push(columnId);
+  }
+  return found.size === matchers.length ? columns : null;
+}
+
 /**
  * Finds every cell whose search text matches `search` (a literal substring, case-insensitive unless
  * `options.matchCase`; the whole text with `options.wholeCell`) across
@@ -54,16 +84,26 @@ export function findSearchMatches(
   options?: SearchOptions & { ignoreDiacritics?: boolean | undefined },
 ): SearchMatch[] {
   const matches: SearchMatch[] = [];
-  const isMatch = createTextMatcher(search, options);
-  if (isMatch === null) return matches;
+  const matchers = createWordMatchers(search, options);
+  if (matchers === null) return matches;
 
   const readSearchText = searchTextReader(accessor);
-  for (let row = 0; row < rowCount; row++) {
-    for (const columnId of columnIds) {
-      if (isMatch(readSearchText(row, columnId))) {
+  const [only] = matchers;
+  if (only && matchers.length === 1) {
+    // the one-word scan is the hot path at 100k rows, so it allocates nothing per row
+    for (let row = 0; row < rowCount; row++) {
+      for (const columnId of columnIds) {
+        if (!only(readSearchText(row, columnId))) continue;
         matches.push({ row, columnId });
         if (maxMatches !== undefined && matches.length >= maxMatches) return matches;
       }
+    }
+    return matches;
+  }
+  for (let row = 0; row < rowCount; row++) {
+    for (const columnId of matchedColumns(matchers, columnIds, (id) => readSearchText(row, id)) ?? []) {
+      matches.push({ row, columnId });
+      if (maxMatches !== undefined && matches.length >= maxMatches) return matches;
     }
   }
   return matches;

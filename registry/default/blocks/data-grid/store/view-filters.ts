@@ -1,7 +1,7 @@
 import type { FilterJoinOperator, FilterNode } from "../types";
 import { IGNORE_DIACRITICS, SEARCH_TEST, type SearchFilterSpec } from "../sort-filter/build-view-index";
 import { withRootJoin } from "../sort-filter/filter-tree";
-import { createTextMatcher } from "../sort-filter/find-search-matches";
+import { createWordMatchers } from "../sort-filter/find-search-matches";
 import type { DataGridStoreState } from "./types";
 
 const NO_FILTERS: FilterNode[] = [];
@@ -26,13 +26,13 @@ const searchFilters = new WeakMap<readonly FilterNode[], { key: string; filters:
 
 /** `filters` with an `or` group of one search spec per searched column; the list keeps its identity while the filters and the search stay equal. */
 function withSearch(filters: FilterNode[], search: ViewSearch): FilterNode[] {
-  const test = createTextMatcher(search.text, search.options);
-  if (!test) return filters;
-  const key = JSON.stringify([search.options.matchCase === true, search.options.wholeCell === true, search.options.ignoreDiacritics === true, search.text, search.columnIds]);
+  const tests = createWordMatchers(search.text, search.options);
+  if (!tests) return filters;
+  const key = JSON.stringify([search.options.matchCase === true, search.options.wholeCell === true, search.options.byWord !== false, search.options.ignoreDiacritics === true, search.text, search.columnIds]);
   const cached = searchFilters.get(filters);
   if (cached?.key === key) return cached.filters;
-  const specs: SearchFilterSpec[] = search.columnIds.map((columnId) => ({ columnId, operator: "contains", value: search.text, [SEARCH_TEST]: test }));
-  const next = [...filters, { join: "or" as const, filters: specs }];
+  const groups = tests.map((test) => ({ join: "or" as const, filters: search.columnIds.map((columnId): SearchFilterSpec => ({ columnId, operator: "contains", value: search.text, [SEARCH_TEST]: test })) }));
+  const next = [...filters, ...groups];
   searchFilters.set(filters, { key, filters: next });
   return next;
 }

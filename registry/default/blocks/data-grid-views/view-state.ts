@@ -31,7 +31,7 @@ export type DataGridViewState = {
   /** How the top-level `filters` combine. A capture stores it only as `"or"`; absent means `"and"`. */
   filterJoin?: "and" | "or" | undefined;
   searchText: string;
-  searchOptions: { [K in keyof SearchOptions]-?: Exclude<SearchOptions[K], undefined> };
+  searchOptions: { [K in "matchCase" | "wholeCell"]-?: Exclude<SearchOptions[K], undefined> };
   columnLayout: ColumnLayout;
   /** The pivot column, or `null` for no pivot. It needs `groupBy` and is never a `groupBy` column. A view without the field leaves the pivot as it is. */
   pivotColumnId?: string | null | undefined;

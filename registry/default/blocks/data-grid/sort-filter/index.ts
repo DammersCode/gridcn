@@ -2,7 +2,7 @@
 export { defaultCompareText } from "./default-compare-text";
 export { matchesFilter, createFilterMatcher, isBuiltInOperator, type FilterMatcherOptions } from "./matches-filter";
 export { buildViewIndex, isEmptyCell, createFilterTreeMatcher, makeFilterNodeTest, makeFilterTest, searchTextReader, SEARCH_TEST, type CellAccessor, type SearchFilterSpec, type FilterTreeMatcherOptions, type ViewIndexOptions } from "./build-view-index";
-export { createTextMatcher, findSearchMatches, type SearchMatch } from "./find-search-matches";
+export { createTextMatcher, createWordMatchers, searchWords, matchedColumns, findSearchMatches, type SearchMatch } from "./find-search-matches";
 export {
   updateViewIndex,
   makeViewComparator,

@@ -143,3 +143,30 @@ describe("searchMode", () => {
     expect(s.getState().data).toBe(before);
   });
 });
+
+describe("a search of several words", () => {
+  it("filter mode keeps the rows where every word matches some cell", () => {
+    const s = store();
+    act(() => s.getState().actions.setSearchText("ada oslo"));
+    expect(shownIds(s)).toEqual(["a"]);
+    act(() => s.getState().actions.setSearchText("oslo rome"));
+    expect(shownIds(s)).toEqual(["d"]);
+  });
+
+  it("highlight mode marks the cells of every word and keeps every row", () => {
+    const s = store({ searchMode: "highlight" });
+    act(() => s.getState().actions.setSearchText("ada oslo"));
+    expect(shownIds(s)).toEqual(["a", "b", "c", "d"]);
+    expect(s.getState().searchMatches.map((m) => m.rowId + ":" + m.columnId)).toEqual(["a:name", "a:city"]);
+  });
+
+  it("a longer text with another word does not reuse the rows of the shorter one", () => {
+    const s = store();
+    act(() => s.getState().actions.setSearchText("oslo"));
+    act(() => s.getState().actions.setSearchText("oslo ada"));
+    expect(shownIds(s)).toEqual(["a"]);
+    act(() => s.getState().actions.setSearchText("oslo", { byWord: false }));
+    act(() => s.getState().actions.setSearchText("oslo ada", { byWord: false }));
+    expect(shownIds(s)).toEqual([]);
+  });
+});

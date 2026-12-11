@@ -52,8 +52,8 @@ export type ViewCellRef = CellRef & {
   viewColumnIndex: number;
 };
 
-/** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text. */
-export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined };
+/** How the quick search compares text: `matchCase` (default `false`) respects letter case, `wholeCell` (default `false`) matches only cells equal to the search text, `byWord` (default `true`) splits the search on whitespace so a row matches when every word matches some cell; `false` matches the whole text as one word. */
+export type SearchOptions = { matchCase?: boolean | undefined; wholeCell?: boolean | undefined; byWord?: boolean | undefined };
 
 /** What the quick search does to the rows: `"filter"` (default) marks the matches and hides the rows without one, `"highlight"` keeps every row. */
 export type SearchMode = "highlight" | "filter";

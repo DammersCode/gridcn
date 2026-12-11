@@ -166,7 +166,7 @@ type PanelReads = ReturnType<typeof usePanelReads>;
 function usePanelState({ api, matches, searchedText }: PanelReads) {
   const delayMs = useDataGridInputDebounce();
   const [replacement, setReplacement] = useState("");
-  const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
+  const [searchOptions, setSearchOptions] = useState(() => ({ ...api.store.getState().searchOptions, byWord: false }));
   const [storedCursor, setCursor] = useState(0);
   // The cursor follows its cell when a write adds or drops an earlier hit.
   const [cursorHit, setCursorHit] = useState<SearchHit | null>(null);
