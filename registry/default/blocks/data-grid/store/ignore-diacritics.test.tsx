@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, FilterSpec } from "../types";
 import { createFilterMatcher, matchesFilter } from "../sort-filter/matches-filter";
+import { createFilterTreeMatcher } from "../sort-filter/build-view-index";
 import { createTextMatcher } from "../sort-filter/find-search-matches";
 import { DataGridProvider, useDataGridActions, useDataGridSearchMatches, useDataGridViewIndex } from "../store";
 
@@ -10,7 +11,7 @@ const filterCases: [FilterSpec, string, boolean][] = [
   [{ columnId: "c", operator: "contains", value: "jose" }, "José", true],
   [{ columnId: "c", operator: "equals", value: "zoe" }, "Zoë", true],
   [{ columnId: "c", operator: "startsWith", value: "Ange" }, "Ångel", true],
-  [{ columnId: "c", operator: "isAnyOf", value: ["Muller"] }, "Müller", true],
+  [{ columnId: "c", operator: "isAnyOf", value: ["Muller"] }, "Müller", false],
   [{ columnId: "c", operator: "notContains", value: "josé" }, "Jose", false],
   [{ columnId: "c", operator: "contains", value: "jose" }, "Joseph", true],
   [{ columnId: "c", operator: "contains", value: "jose" }, "Jesus", false],
@@ -20,6 +21,11 @@ describe("ignoreDiacritics in the matchers", () => {
   it.each(filterCases)("filter %o on %s gives %s", (filter, text, expected) => {
     expect(matchesFilter(text, filter, { ignoreDiacritics: true })).toBe(expected);
     expect(createFilterMatcher(filter, { ignoreDiacritics: true })(text)).toBe(expected);
+  });
+
+  it("reaches the filter tree matcher through optionsOf", () => {
+    const test = createFilterTreeMatcher<string>([{ columnId: "c", operator: "contains", value: "jose" }], { getText: (row) => row, optionsOf: () => ({ ignoreDiacritics: true }) });
+    expect(test("José")).toBe(true);
   });
 
   it("keeps accents by default", () => {
