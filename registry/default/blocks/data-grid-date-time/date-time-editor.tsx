@@ -18,7 +18,7 @@ function loadCalendar(): Promise<unknown> {
     (module) => (loadedCalendar = module.default),
     (error: unknown) => {
       calendarLoad = null;
-      reportCallbackError("the calendar of the dateTime editor failed to load:", error);
+      reportCallbackError("the calendar of the dateTime editor failed to load:", error, "[data-grid-date-time]");
     },
   ));
 }

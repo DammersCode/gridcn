@@ -9,7 +9,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## Unreleased
 
-- Changed the deprecation warnings to one shape: "`old` is deprecated: use `new`.", with an optional reason. The `data-grid-io` and `data-grid-pinned-rows` add-ons print their callback errors under their own prefix where the platform has no `reportError`; `callIsolated` and `reportCallbackError` of `data-grid-sdk` take that prefix.
+- Changed the deprecation warnings to one shape: "`old` is deprecated: use `new`.", with an optional reason. Every add-on prints its callback errors under its own prefix, such as `[data-grid-views]`, where the platform has no `reportError`; `callIsolated` and `reportCallbackError` of `data-grid-sdk` take that prefix.
 - Added a Measure the notes button to the variable heights demo: `getRowHeight` returns `"auto"` for a row with a note.
 - Fixed unbounded and silent inputs. The measure of an "auto" row is dropped when the row leaves data of the same length, such as a rolling feed or a server page, so the measures no longer grow without end. `reveal` at the 10,000 open-group cap announces and warns once, as `toggleGroup` does. A cancelled touch ends the scroll gesture of a tall grid. `maxFiles: NaN` on `Dropzone` rejects every file, as a negative value does. A history `capacity` of `NaN` keeps 100 entries and warns once. The comments fetch caps its record of rows whose answer was too large. A mapping edit in the import dialog no longer guesses the type of each new column again.
 - Fixed `importDefaults.defaultDelimiter` that changed while the import dialog stayed mounted: the next file parsed with the old delimiter. Fixed the JSDoc of `useDataGridFill`, whose dashes showed as broken characters.

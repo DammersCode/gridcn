@@ -241,7 +241,7 @@ function useHistorySteps<TData>({ history, forceUpdate, options, warnNotMounted,
         history.restore(change);
         forceUpdate((n) => n + 1);
         announceRef.current?.("historyIdTaken", taken.length);
-        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }));
+        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }), "[data-grid-history]");
         return;
       }
       if (missing.length === 0) {
@@ -253,7 +253,7 @@ function useHistorySteps<TData>({ history, forceUpdate, options, warnNotMounted,
       else history.discard(change);
       forceUpdate((n) => n + 1);
       announceRef.current?.("historyBlocked", missing.length, partial);
-      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }));
+      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "rows-not-loaded" : "rows-gone", rowIds: missing }), "[data-grid-history]");
     },
     [history, options, warnNotMounted, apiRef, announceRef, forceUpdate],
   );

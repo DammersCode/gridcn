@@ -37,7 +37,7 @@ function readFunctionSeed(seed: UseDataGridCommentsOptions["defaultComments"]): 
   try {
     return seed();
   } catch (error) {
-    reportCallbackError("defaultComments threw, so the comments start empty:", error);
+    reportCallbackError("defaultComments threw, so the comments start empty:", error, "[data-grid-comments]");
     return undefined;
   }
 }

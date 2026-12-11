@@ -168,7 +168,7 @@ function hintOf<TData>(options: TreeLayoutOptions<TData>, row: TData, warn: Tree
     if (process.env.NODE_ENV !== "production" && isThenable(answer)) warn("has-children-promise", "hasChildren returned a promise, so the row shows as a leaf. Return a boolean or a count synchronously, for example from a field that the server sends with the row");
     return answer === true ? -1 : childHint(answer);
   } catch (error) {
-    reportCallbackErrorOnce(warn, "hasChildren", "hasChildren threw, so the row shows as a leaf:", error);
+    reportCallbackErrorOnce(warn, "hasChildren", "hasChildren threw, so the row shows as a leaf:", error, "[data-grid-server]");
     return 0;
   }
 }

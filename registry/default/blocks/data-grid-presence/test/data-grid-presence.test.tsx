@@ -887,7 +887,7 @@ describe("multiplayer presence: rect budget (maxRects / onExcessRects)", () => {
       setPresenceHighlights!([{ id: "big", color: "#f00", rowIds: ["0", "2"], columnIds: ["name", "qty"] }]);
     });
     await act(async () => {});
-    expect(error).toHaveBeenCalledWith("[data-grid] useDataGridPresence onExcessRects threw:", expect.objectContaining({ message: "consumer bug" }));
+    expect(error).toHaveBeenCalledWith("[data-grid-presence] useDataGridPresence onExcessRects threw:", expect.objectContaining({ message: "consumer bug" }));
     warn.mockRestore();
     error.mockRestore();
   });

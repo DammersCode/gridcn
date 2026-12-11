@@ -69,7 +69,7 @@ async function runGate(ctx: EngineCtx, spec: WriteSpec, user: CommentAuthor | un
     if (controller.signal.aborted) return ctx.disposed ? false : "superseded";
     return result === true;
   } catch (error) {
-    if (!controller.signal.aborted) reportCallbackError("a comments gate failed, so the action is refused:", error);
+    if (!controller.signal.aborted) reportCallbackError("a comments gate failed, so the action is refused:", error, "[data-grid-comments]");
     return "error";
   } finally {
     if (ctx.gateControllers.get(key) === controller) ctx.gateControllers.delete(key);
@@ -92,7 +92,7 @@ function resolveId(ctx: EngineCtx, spec: WriteSpec, o: UseDataGridCommentsOption
     try {
       id = spec.reuse ? spec.reuse.id : (o.createId ?? defaultCreateId)();
     } catch (error) {
-      reportCallbackError("createId threw, so the comment is refused:", error);
+      reportCallbackError("createId threw, so the comment is refused:", error, "[data-grid-comments]");
       return rejectBeforeWrite(ctx, "create", "error");
     }
     if (!isSafeId(id) || ctx.core.confirmed.has(id) || ctx.core.tombstones.has(id) || ctx.core.pending.has(id)) return rejectBeforeWrite(ctx, "create", "invalid");
@@ -108,7 +108,7 @@ function writeText(ctx: EngineCtx, spec: WriteSpec, o: UseDataGridCommentsOption
     try {
       normalized = o.normalizeText(spec.text);
     } catch (error) {
-      reportCallbackError("normalizeText threw, so the comment is refused:", error);
+      reportCallbackError("normalizeText threw, so the comment is refused:", error, "[data-grid-comments]");
       return rejectBeforeWrite(ctx, spec.action, "error");
     }
   }

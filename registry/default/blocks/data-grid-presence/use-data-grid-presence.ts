@@ -116,7 +116,7 @@ function createPresenceOverlay(
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
-    callIsolated("useDataGridPresence onExcessRects threw:", () => options.getState().onExcessRects?.(ctx));
+    callIsolated("useDataGridPresence onExcessRects threw:", () => options.getState().onExcessRects?.(ctx), "[data-grid-presence]");
   };
   const warnExcessRects = (entry: RowIdRangePresenceHighlight, kept: number, total: number): void => {
     const key = `excess:${entry.id}`;

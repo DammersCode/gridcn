@@ -289,7 +289,7 @@ describe("scroll mode, sequential: errors and retry", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { result } = mount(keyset(25), { onLoaded: () => Promise.reject(new Error("consumer bug")) });
     await settled(result);
-    await waitFor(() => expect(error).toHaveBeenCalledWith("[data-grid] useDataGridServerRows onLoaded threw:", expect.objectContaining({ message: "consumer bug" })));
+    await waitFor(() => expect(error).toHaveBeenCalledWith("[data-grid-server] useDataGridServerRows onLoaded threw:", expect.objectContaining({ message: "consumer bug" })));
   });
 });
 

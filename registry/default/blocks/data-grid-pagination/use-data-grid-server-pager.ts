@@ -62,7 +62,7 @@ export function useDataGridServerPager(options: UseDataGridServerPagerOptions): 
     const fired = firedRef.current;
     if (fired && fired.page === page && fired.clamped === clamped) return;
     firedRef.current = { page, clamped };
-    callIsolated("onPageChange threw:", () => onPageChange(clamped));
+    callIsolated("onPageChange threw:", () => onPageChange(clamped), "[data-grid-pagination]");
   }, [page, totalRowCount, pageSize, onPageChange]);
 
   const pager: DataGridPaginationControls = {

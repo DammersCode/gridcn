@@ -66,7 +66,7 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
       try {
         return toSafeText(toText(value, options));
       } catch (error) {
-        reportCallbackErrorOnce(toText, "toText", "a cell type's toText threw, so the raw value is shown:", error);
+        reportCallbackErrorOnce(toText, "toText", "a cell type's toText threw, so the raw value is shown:", error, "[data-grid-find-replace]");
         return toSafeText(value);
       }
     },

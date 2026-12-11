@@ -487,7 +487,7 @@ describe("useDataGridViews", () => {
     await ready(probe);
     act(() => probe.current!.views.selectView("a"));
     await act(async () => {});
-    expect(error).toHaveBeenCalledWith("[data-grid] a useDataGridViews callback threw:", expect.objectContaining({ message: "consumer bug" }));
+    expect(error).toHaveBeenCalledWith("[data-grid-views] a useDataGridViews callback threw:", expect.objectContaining({ message: "consumer bug" }));
     error.mockRestore();
   });
 

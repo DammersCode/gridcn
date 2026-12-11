@@ -102,7 +102,7 @@ function useEditorActions(model: EditorModel, props: EditorProps, guards: { comm
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setCreating(false);
-        reportCallbackErrorOnce(api, `onCreateChoice ${column.id}`, "onCreateChoice threw, so no choice was created:", error);
+        reportCallbackErrorOnce(api, `onCreateChoice ${column.id}`, "onCreateChoice threw, so no choice was created:", error, "[data-grid-multi-select]");
       });
   };
 

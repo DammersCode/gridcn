@@ -106,7 +106,7 @@ export type UseDataGridViewsResult = {
 
 /** Calls a consumer callback; a throw must not break the hook. */
 function callSafely<T>(callback: ((arg: T) => void) | undefined, arg: T): void {
-  if (callback) callIsolated("a useDataGridViews callback threw:", () => callback(arg));
+  if (callback) callIsolated("a useDataGridViews callback threw:", () => callback(arg), "[data-grid-views]");
 }
 
 type ViewSource = Pick<DataGridReadState, "sortState" | "filterState" | "filterJoin" | "searchText" | "searchOptions" | "columnLayout" | "pivotColumnIds"> & { groupBy: readonly string[]; pivotWidths: Readonly<Record<string, number>> };

@@ -56,7 +56,7 @@ export function useFindResultWalk({ enabled, resetKey, goTo }: Options) {
       const error = attempt(() => (wait.hole >= 0 ? scrollToCell({ col: 0, row: wait.hole }) : pagerRef.current?.onPageChange(wait.page)));
       if (error === undefined) return true;
       waitRef.current = null;
-      reportCallbackError("onPageChange threw:", error.thrown);
+      reportCallbackError("onPageChange threw:", error.thrown, "[data-grid-find-replace]");
       return false;
     },
     [scrollToCell],

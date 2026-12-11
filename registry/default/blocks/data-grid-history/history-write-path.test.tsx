@@ -186,7 +186,7 @@ describe("undo over rows that are not loaded", () => {
 
     act(() => h.history().undo());
     await act(async () => {});
-    expect(error).toHaveBeenCalledWith("[data-grid] useDataGridHistory onSkip threw:", expect.objectContaining({ message: "boom" }));
+    expect(error).toHaveBeenCalledWith("[data-grid-history] useDataGridHistory onSkip threw:", expect.objectContaining({ message: "boom" }));
     error.mockRestore();
   });
 });

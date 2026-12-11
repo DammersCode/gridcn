@@ -53,7 +53,7 @@ function writeReplace<T>(updateCells: (patches: ReplacePlan["patches"], options:
   try {
     return updateCells(patches, { source: "replace", reorder: "defer" });
   } catch (error) {
-    reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+    reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error, "[data-grid-find-replace]");
     return undefined;
   }
 }
@@ -190,12 +190,12 @@ function runProcessReplace(ctx: ReplaceCtx, { job, plan, before, processReplace 
       (error: unknown) => {
         gates.settle(hookRun);
         if (!current()) return;
-        reportCallbackError("processReplace threw, so the replace is cancelled:", error);
+        reportCallbackError("processReplace threw, so the replace is cancelled:", error, "[data-grid-find-replace]");
         ctx.setStatus({ kind: "cancelled" });
       },
     )
     .catch((error: unknown) => {
-      reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error);
+      reportCallbackError("a callback threw during the replace, so the replace is cancelled:", error, "[data-grid-find-replace]");
       if (hookToken === applyTokenRef.current) ctx.setStatus({ kind: "cancelled" });
     });
 }

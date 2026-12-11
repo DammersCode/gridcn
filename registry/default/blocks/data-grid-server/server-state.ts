@@ -74,7 +74,7 @@ export function handOffResult<TResult extends EngineResult>(shown: TResult, requ
 
 /** Runs a consumer callback so that a throw cannot break the caller's bookkeeping. */
 export function isolate(label: string, call: () => unknown) {
-  callIsolated(`useDataGridServerRows ${label} threw:`, call);
+  callIsolated(`useDataGridServerRows ${label} threw:`, call, "[data-grid-server]");
 }
 
 /** The grid stores that the refresh guards of one hook are mounted in; both engines of a hook render into the same grid. */
