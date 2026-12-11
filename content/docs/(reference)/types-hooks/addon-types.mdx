@@ -26,7 +26,7 @@ The add-ons export these types next to their hooks and options. Import each type
 | `CommentSaveRejectReason` | `"stale" \| "forbidden" \| "invalid" \| "limit"` | The reasons that a transport can refuse a write with. |
 | `CommentSaveAck` | `{ comment? }` or `{ rejected: { reason, message?, current? } }` | What `onCommentSave` can answer: the saved comment, or a refusal. |
 | `CommentSaveResult` | `void`, a `CommentSaveAck`, or a promise of one | The return type of `onCommentSave`. `void` accepts the write as the transport sent it. |
-| `CommentRejectReason` | `CommentSaveRejectReason \| "read-only" \| "row-busy" \| "error"` | Every reason that refuses or reverts a write. |
+| `CommentRejectReason` | `CommentSaveRejectReason \| "readOnly" \| "row-busy" \| "error"` | Every reason that refuses or reverts a write. |
 | `CommentRejectedCtx` | `{ action, change?, reason, message?, current?, error? }` | The argument of `onCommentRejected`. |
 | `ApplyRemoteSkipReason` | `"stale" \| "duplicate" \| "invalid" \| "limit" \| "tombstoned" \| "unknown"` | Why `applyRemote` skipped a change. |
 | `OrphanedCommentsCtx` | `{ comments, rowIds, source }` | The argument of `onOrphanedComments`: the comments of deleted rows, which stay in the store. `source` is the source of the delete. |

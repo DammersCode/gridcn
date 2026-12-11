@@ -82,7 +82,7 @@ Without `onCommentRejected`, the `onError` option receives each reverted save as
 
 A `stale` rejection shows Save my version and Discard. Save my version writes the text again on top of the version that the popover shows. A `forbidden` rejection shows Discard. Every other rejection and a thrown error show Retry and Discard.
 
-`reason` is `"stale"`, `"forbidden"`, `"invalid"`, or `"limit"`. `onCommentRejected` also receives `"read-only"`, `"row-busy"`, and `"error"` for refusals before the save. A `stale` answer with `current` replaces the confirmed record and emits it with the source `"ack"`.
+`reason` is `"stale"`, `"forbidden"`, `"invalid"`, or `"limit"`. `onCommentRejected` also receives `"readOnly"`, `"row-busy"`, and `"error"` for refusals before the save. A `stale` answer with `current` replaces the confirmed record and emits it with the source `"ack"`.
 
 A write is never aborted. One write per comment is in flight, so the popover marks the actions of a saving comment `aria-disabled`. A stuck `onCommentSave` keeps the comment in "Saving". Your code owns the timeout.
 

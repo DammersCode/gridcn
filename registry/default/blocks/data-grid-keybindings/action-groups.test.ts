@@ -12,6 +12,10 @@ describe("categoryForAction", () => {
     }
   });
 
+  it("lists the cancel action under Selection", () => {
+    expect(categoryForAction("cancel")).toBe("selection");
+  });
+
   it("falls back to 'other' for an action absent from the map (consumer-added actions)", () => {
     expect(categoryForAction("someConsumerAction")).toBe("other");
   });

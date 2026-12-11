@@ -1,0 +1,49 @@
+---
+title: "2.2 breaking changes: text"
+icon: TriangleAlert
+description: The default texts, labels, and attributes that changed from 2.1 to 2.2, with the change to make in your code or tests.
+type: reference
+aliases: ["2.2 text breaking changes", "2.2 label changes"]
+---
+
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2), [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data), and [API](/docs/support-upgrades/breaking-changes-2-2-api) list the rest.
+
+A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2. Set the label to keep the 2.1 text, or update the test.
+
+## Core labels [#core-labels]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="clipboard-label-sentences" />`labels.contextMenu.pasteBlocked` and `clipboardFailed` | `requires clipboard permission — use Ctrl+V` | `Paste needs clipboard permission. Use Ctrl+V.` | Set the two labels, or update tests. |
+| <span id="label-number-format" />Numbers in default labels | `1/1000+` | `1/1,000+`, in the grid `locale` | Update tests. |
+| <span id="dead-row-labels" />`labels.contextMenu.deleteRow` and `duplicateRow` | Declared, and never read | Removed | Set `deleteRows` and `duplicateRows`, which take the row count. |
+| <span id="too-many-open-text" />`labels.grouping.tooManyOpen` | `Too many groups are open. Close one first.` | `Too many rows to open.` | Set the label, or update tests. |
+| <span id="calendar-locale-names" />The calendar of the `date` and `dateTime` editors in a grid with another `locale` | English month and weekday names, the week starts on Sunday | Names in the column or grid `locale`, the week starts on the first day of that locale | Set the column `locale`, or update tests. |
+
+## Add-on labels [#addon-labels]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="cancel-action-label" />`labels.keybindings.actions.cancel` | `Cancel edit`, under Editing | `Clear selection`, under Selection | Set the label, or update tests. |
+| <span id="group-row-action-labels" />`labels.keybindings.actions.toggleGroupRow`, `expandGroupRow`, and `collapseGroupRow` | `Open or close group`, `Open group`, `Close group` | `Open or close a group or parent row`, `Open a group or parent row`, `Close a group or parent row` | Set the three labels, or update tests. |
+| <span id="addon-load-failed-period" />The lookup and comments load failure texts | `Could not load options`, `Could not load comments` | The same texts with a period at the end | Set `loadFailed` in the `lookup` and `comments` labels, or update tests. |
+| <span id="dropzone-size-text" />`Dropzone` size text | `2.0 MB`, `1000 B`, `1024 KB` | `2 MB`, `1,000 B`, `1,024 KB` | Update tests, or pass `formatSize`. |
+| <span id="imported-view-name" />The `importView` name of a file without a name | `View` | `labels.views.importedName`: `Imported view` | Pass `options.name`, or set the label. |
+| <span id="move-item-labels" />Header menu move items | `Move toward start`, `Move toward end` | `Move start`, `Move end` | Set `labels.contextMenu.moveTowardStart` and `moveTowardEnd`. |
+| <span id="views-limit-label" />`labels.views.limit` | A string with 50 in it | `(max) => string` | Return the text from `max`, such as ``(max) => `Limite von ${max} Ansichten erreicht.` ``. |
+| <span id="hidden-checked-text" />`labels.statusBar.hiddenChecked(3)` | `(+3 hidden)` | `(plus 3 hidden checked rows)` | Set the label, or update tests. |
+| <span id="page-number-digits" />The numbered page buttons in a grid with another `locale` | Latin digits | The digits of the grid `locale`, such as Arabic-Indic digits in `ar-EG` | Set `labels.pagination.pageNumber`, or update tests. |
+| <span id="addon-number-locale" />The comments counter and the row numbers of the import check step | `1234` | The number in the grid `locale`, such as `1.234` in `de-DE` | Set `labels.comments.counter`, or update tests. |
+
+## Attributes [#attributes]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="status-bar-cap-title" />The cell cap note of the status bar | The `title` of the whole bar | A tooltip on the `≈` sign and a screen reader note | Query the `≈` tooltip, not the `title` of the bar. |
+| <span id="keybindings-native-action" />`data-keybindings-action` of the copy, cut, and paste shortcuts | The translated label | `nativeCopy`, `nativeCut`, `nativePaste` | Update tests and styles. |
+| <span id="import-button-enabled" />The import button of a grid without a default append | `disabled`, with a `title` | Enabled and dimmed, with a `title`; it opens a dialog that shows the reason | Assert the `title` or the reason in the dialog, not `disabled`. |
+
+## Related
+
+- [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
+- [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)

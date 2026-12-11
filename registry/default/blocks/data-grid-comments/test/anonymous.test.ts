@@ -70,11 +70,11 @@ describe("anonymous local writes", () => {
 
   it("readOnly refuses every write path", async () => {
     const { engine, rejected } = make({ readOnly: true, allowWhenReadOnly: true }, [record()]);
-    expect(await engine.create(target)).toEqual({ ok: false, reason: "read-only" });
-    expect(await engine.edit("c1", "x")).toEqual({ ok: false, reason: "read-only" });
-    expect(await engine.setResolved("c1", true)).toEqual({ ok: false, reason: "read-only" });
-    expect(await engine.remove("c1")).toEqual({ ok: false, reason: "read-only" });
-    expect(rejected.map((r) => r.reason)).toEqual(["read-only", "read-only", "read-only", "read-only"]);
+    expect(await engine.create(target)).toEqual({ ok: false, reason: "readOnly" });
+    expect(await engine.edit("c1", "x")).toEqual({ ok: false, reason: "readOnly" });
+    expect(await engine.setResolved("c1", true)).toEqual({ ok: false, reason: "readOnly" });
+    expect(await engine.remove("c1")).toEqual({ ok: false, reason: "readOnly" });
+    expect(rejected.map((r) => r.reason)).toEqual(["readOnly", "readOnly", "readOnly", "readOnly"]);
   });
 
   it("applies the default gate: anyone on an anonymous record, only the author on an authored one", async () => {

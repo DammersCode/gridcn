@@ -222,7 +222,7 @@ function noticeFor(result: WriteResult, labels: DataGridCommentsLabels): string 
       return labels.refused;
     case "row-busy":
       return labels.rowBusyHint;
-    case "read-only":
+    case "readOnly":
       return labels.readOnlyHint;
     case "pending":
       return "";

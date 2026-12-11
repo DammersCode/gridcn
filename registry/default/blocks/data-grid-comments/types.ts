@@ -69,7 +69,7 @@ export type CommentSaveAck =
 export type CommentSaveResult = void | CommentSaveAck | Promise<void | CommentSaveAck>;
 
 /** Every reason a write is refused or reverted. */
-export type CommentRejectReason = CommentSaveRejectReason | "read-only" | "row-busy" | "error";
+export type CommentRejectReason = CommentSaveRejectReason | "readOnly" | "row-busy" | "error";
 
 /** Context of `onCommentRejected`. */
 export type CommentRejectedCtx = {

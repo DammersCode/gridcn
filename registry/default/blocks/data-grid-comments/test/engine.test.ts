@@ -693,7 +693,7 @@ describe("row-busy gate", () => {
   it("refuses with read-only unless allowWhenReadOnly", async () => {
     const h = make({}, { initial: [record()] });
     h.engine.attachGrid({ readOnly: () => true, saveStatus: () => undefined, open: () => true, gridLabels: () => ({}) });
-    expect(await h.engine.edit("c1", "x")).toEqual({ ok: false, reason: "read-only" });
+    expect(await h.engine.edit("c1", "x")).toEqual({ ok: false, reason: "readOnly" });
     h.options.allowWhenReadOnly = true;
     expect((await h.engine.edit("c1", "x")).ok).toBe(true);
   });

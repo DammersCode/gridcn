@@ -25,8 +25,8 @@ type GateVerdict = boolean | "error" | "superseded";
 
 function writeIsBlocked(ctx: EngineCtx, rowId: string): CommentRejectReason | null {
   const o = ctx.optionsOf();
-  if (o.readOnly === true) return "read-only";
-  if (ctx.grid?.readOnly() && !o.allowWhenReadOnly) return "read-only";
+  if (o.readOnly === true) return "readOnly";
+  if (ctx.grid?.readOnly() && !o.allowWhenReadOnly) return "readOnly";
   if (userState(ctx).kind === "invalid") return "invalid";
   if (isBusy(ctx, rowId)) return "row-busy";
   return null;
