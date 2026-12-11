@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnyColumnDef } from "./types";
 
 const RealCollator = Intl.Collator;
@@ -22,6 +22,11 @@ async function loadUnderSwedishRuntime(): Promise<{ compute: Compute; cellTypes:
   const { cellTypes } = await import("../cell-types/cell-types");
   return { compute, cellTypes };
 }
+
+// the first import pays the cold transform, which can pass the 5 s timeout of a case
+beforeAll(async () => {
+  await Promise.all([import("./compute"), import("../cell-types/cell-types"), import("../../data-grid-lookup/lookup-cell-type")]);
+}, 30_000);
 
 beforeEach(() => vi.resetModules());
 afterEach(() => {
