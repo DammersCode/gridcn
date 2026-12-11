@@ -530,7 +530,7 @@ const PURPOSE = {
   "DataGridSyncProps.createRow": "Builds the new row for `insertRowsAt`. Without it, the action returns the reason `\"no-factory\"`.",
   "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
-  "DataGridSyncProps.isRowSelectable": "Says whether a row may be checked. An unselectable row stays visible with a disabled checkbox, and no user action checks it. Default: every row.",
+  "DataGridSyncProps.isRowSelectable": "Says whether a row can be checked. An unselectable row stays visible with a disabled checkbox, and no user action checks it. Default: every row.",
   "DataGridSyncProps.enableMultiRowSelection": "Lets the checks hold more than one row. `false` makes a check replace the checked row and removes the select-all checkbox. Default `true`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
   "DataGridSyncProps.checkedRowsLifetime": "How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`.",

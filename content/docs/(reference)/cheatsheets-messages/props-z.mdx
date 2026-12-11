@@ -79,7 +79,7 @@ Props of DataGrid, DataGridProvider.
 | `ignoreDiacritics` | Ignores the accents of Latin letters in the text operators of the client column filters and in the quick search, so `"jose"` finds `"José"`. | [Filtering](/docs/sort-filter-search/filtering) |
 | `inputDebounceMs` | Waits this many ms after the last keystroke before the grid's own text inputs commit. Default `200`. `0` commits each keystroke. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `isExpandedByDefault` | Whether a group row or tree parent opens by default under `expanded` mode `"rule"`. Only `true` opens it, and `ids` flip the answer. | [Tree data](/docs/rows-pages-menus/tree-data#open-rows) |
-| `isRowSelectable` | Says whether a row may be checked. An unselectable row stays visible with a disabled checkbox, and no user action checks it. Default: every row. | [Row markers](/docs/rows-pages-menus/row-markers#unselectable-rows) |
+| `isRowSelectable` | Says whether a row can be checked. An unselectable row stays visible with a disabled checkbox, and no user action checks it. Default: every row. | [Row markers](/docs/rows-pages-menus/row-markers#unselectable-rows) |
 | `keepDetailsMounted` | How many detail rows outside the window, or closed, stay mounted and hidden, so their content keeps its state. | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#before-you-start) |
 | `keymap` | Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding. | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
 | `labels` | Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`. | [Labels and i18n](/docs/theme-style-language/labels-i18n) |

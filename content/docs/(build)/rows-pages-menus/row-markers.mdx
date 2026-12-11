@@ -65,24 +65,37 @@ The built-in checkboxes take their aria-labels from `labels.markers.selectRow` a
 
 ## Limit which rows can be checked [#unselectable-rows]
 
-`isRowSelectable(row, rowId)` returns `false` for a row that the user may not check. The row stays visible, and its checkbox is disabled. No click, key, span, header checkbox, tree check, or select all matching checks it.
+`isRowSelectable(row, rowId)` returns `false` for a row that the user cannot check. The row stays visible and its checkbox turns off. No click, key, span, header checkbox, tree check, or select all matching checks it:
 
 ```tsx
-<DataGrid
-  data={orders}
-  columns={columns}
-  rowMarkers="checkbox"
-  isRowSelectable={(row) => row.status !== "shipped"}
-/>
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; status: string };
+
+const columns = defineColumns<Order>()([
+  { id: "status", header: "Status", accessorKey: "status" },
+]);
+
+function Orders({ orders }: { orders: Order[] }) {
+  return (
+    <DataGrid
+      aria-label="Orders"
+      data={orders}
+      columns={columns}
+      rowMarkers="checkbox"
+      isRowSelectable={(row) => row.status !== "shipped"}
+    />
+  );
+}
 ```
 
-The header checkbox reads checked when every selectable row is checked. In a tree, a checked parent checks its selectable descendants and skips the others.
+The header checkbox reads checked once every selectable row holds a check. In a tree, a checked parent checks its selectable descendants and skips the others.
 
-The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actions.setCheckedRowIds` keep an unselectable row that they name, and a later user action never adds another one. On a grid with `totalRowCount`, select all checks only the loaded rows, and `selectAllMatching()` returns the reason `"disabled"`, because the grid cannot read the rows it has not loaded.
+The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actions.setCheckedRowIds` keep an unselectable row that they name. A user action never adds another one. With `totalRowCount`, select all checks the loaded rows only. `selectAllMatching()` returns the reason `"disabled"`, since the grid cannot read rows it has not loaded.
 
 ## Check one row at a time [#single-row]
 
-`enableMultiRowSelection={false}` lets one row hold the check. Checking a row unchecks the previous one. The header checkbox is gone, and a span, a Ctrl or Cmd click, and select all do nothing. In a tree, a check covers the row alone and not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
+`enableMultiRowSelection={false}` lets one row hold the check. A new check replaces the old one. The header checkbox disappears. A span, a Ctrl or Cmd click, and select all do nothing. In a tree, a check covers the row alone, not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
 
 ## Custom markers
 

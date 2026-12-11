@@ -55,11 +55,15 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## What search matches [#search]
 
-The search splits the text into words at spaces. A row matches when every word matches some cell of the row, and the words may match different cells. Put a phrase in double quotes to keep it as one word: `"new york"`. The highlight marks the cells that match any word, and next and previous step through all of them. A word is a literal text match that ignores case by default. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
+The search splits the text into words at spaces. A row matches when every word matches some cell of the row. The words can match different cells.
+
+Put a phrase in double quotes to keep it as one word: `"new york"`. The highlight marks the cells that match any word, and next and previous step through all of them. A word is a literal text match that ignores case by default. It reads the visible columns of the rows in the current view. A filtered-out row is not searched. In a [tree](/docs/rows-pages-menus/tree-data#search), it also reads the rows under closed parents, and a jump opens their parents.
 
 The search reads each cell as its search text. That is the `toSearchText` of its cell type, or else its `toText`. A column without a registered `type` matches its raw value as text. The built-in `select` type declares `toSearchText`, so a `select` column matches the choice label. Its filters match the stored value.
 
-`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false`, and `byWord` to `true`. All three stay set across later searches. The [find and replace](/docs/sort-filter-search/find-replace) panel sets `byWord` to `false`, so it finds the exact text that it replaces. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
+`actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false`, and `byWord` to `true`. All three stay set across later searches.
+
+The [find and replace](/docs/sort-filter-search/find-replace) panel sets `byWord` to `false`, so it finds the exact text that it replaces. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 
