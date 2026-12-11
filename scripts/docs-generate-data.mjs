@@ -79,15 +79,19 @@ export const ADDONS = [
 ];
 
 /**
- * The first CHANGELOG.md release of each feature that came after 1.0.0, the first tagged release; every other feature is 1.0.0.
- * The generator fails when a row's title names a symbol that CHANGELOG.md first names in a later release than this one.
+ * The first CHANGELOG.md release of each feature; 1.0.0 is the first tagged release.
+ * The generator fails when a built feature is in no list, or when its title or every one of its options is first named in a later release.
  */
 export const FEATURE_SINCE = {
+  "1.0.0": ["sort", "filter", "search", "server-search", "row-check", "row-ids", "counts", "pinned-rows", "columns", "clipboard", "fill", "import", "export", "print", "undo-redo", "row-ops", "validation", "write-through", "streaming", "url-state", "announce", "presence", "loading", "lazy-fetch", "pagination", "mode-neutral", "context-menu", "status-bar", "sort-list", "keybindings-dialog", "row-reorder", "rtl"],
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
-  Unreleased: ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode"],
+  Unreleased: ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode", "ignore-diacritics", "scroll-scaling"],
 };
+
+/** Features older than every option their parity row lists: fill shipped in 1.0.0, `maxWriteCells` later. */
+export const SINCE_BEFORE_OPTIONS = new Set(["fill"]);
 
 const F = (guide, reference, item) => ({ item, guide, reference });
 export const FEATURES = {
