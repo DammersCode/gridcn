@@ -214,7 +214,7 @@ describe("printGrid", () => {
   it("prints the selected block for the ranges scope", () => {
     const { restore } = stubIframePrint();
     try {
-      const current = { cell: [0, 1] as const, range: { x: 0, y: 1, width: 2, height: 1 }, rangeStack: [] };
+      const current = { cell: { col: 0, row: 1 }, range: { x: 0, y: 1, width: 2, height: 1 }, rangeStack: [] };
       printGrid(makeState({ selection: { current, rows: CompactSelection.empty(), columns: CompactSelection.empty() } }), { scope: "ranges" });
       expect(tableOf(lastIframe()).rows).toEqual([["Bob", "b"]]);
     } finally {
