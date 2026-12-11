@@ -23,27 +23,16 @@ const highlightFor = (entries: readonly Entry[], text: string) => {
 const OPTION_CLASS =
   "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground data-active:bg-accent data-active:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]";
 
-/** Opens on edit start. Typing filters the choices; Enter toggles the highlighted one, creates one from the text, or, with none highlighted, commits; Backspace on an empty search removes the last value; Escape discards; a click outside or Tab commits. */
-export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectValue, MultiSelectOptions>) {
-  const { value, options, commit, commitValue, cancel, column, pending, rejectionCount, initialText } = props;
-  const gridLocale = useDataGridSelector((s) => s.locale);
-  const gridLabels = useDataGridLabels();
-  const labels = resolveMultiSelectLabels({ locale: gridLocale, labels: gridLabels }, options?.labels);
-  const listId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
-  const api = useDataGridApi();
-  const committed = useCommitGuard({ rejectionCount });
-  const cancelled = useCommitGuard();
+type EditorProps = CellEditorProps<unknown, MultiSelectValue, MultiSelectOptions>;
 
+/** The draft, the search, the created choices, and the filtered list with its highlight. */
+function useEditorModel({ value, options, initialText }: EditorProps, listId: string) {
   const [opening] = useState(() => readValues(value));
   const [draft, setDraft] = useState(opening);
   const [query, setQuery] = useState(initialText ?? "");
   const [created, setCreated] = useState<readonly Entry[]>([]);
   const [creating, setCreating] = useState(false);
   const [removed, setRemoved] = useState<string | null>(null);
-  const createAbort = useRef<AbortController | null>(null);
-  useEffect(() => () => createAbort.current?.abort(), []);
 
   // created choices stay local until the app's `choices` hold their values
   const editorOptions = useMemo(() => withChoices(options, created), [options, created]);
@@ -66,7 +55,21 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     if (highlighted >= 0) document.getElementById(`${listId}-${highlighted}`)?.scrollIntoView({ block: "nearest" });
   }, [highlighted, listId]);
 
-  useSeedFocus(inputRef, initialText);
+  return { opening, draft, setDraft, query, setQuery, setCreated, creating, setCreating, removed, setRemoved, editorOptions, entries, setActive, text, list, canCreate, optionCount, highlighted };
+}
+
+type EditorModel = ReturnType<typeof useEditorModel>;
+type CommitGuard = ReturnType<typeof useCommitGuard>;
+
+/** Toggle, create, commit, and discard of the editor; each reads the latest render. */
+function useEditorActions(model: EditorModel, props: EditorProps, guards: { committed: CommitGuard; cancelled: CommitGuard }) {
+  const { options, commit, commitValue, cancel, column, pending } = props;
+  const { opening, draft, setDraft, setQuery, setCreated, creating, setCreating, setRemoved, editorOptions, setActive, text } = model;
+  const api = useDataGridApi();
+  const createAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => createAbort.current?.abort(), []);
+  // once a list went to the grid, a bare commit would send that list again, so every later finish sends the shown draft
+  const sent = useRef(false);
 
   const toggle = (entry: string) => {
     if (pending || creating) return;
@@ -109,10 +112,8 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
     setCreating(false);
   };
 
-  // once a list went to the grid, a bare commit would send that list again, so every later finish sends the shown draft
-  const sent = useRef(false);
   const finish = (movement: { dx: number; dy: number }) => {
-    if (!committed.tryCommit()) return;
+    if (!guards.committed.tryCommit()) return;
     stopCreate();
     // the opening list again, also after a check and an uncheck, writes nothing, so a write of the app during the edit stays
     if (!sent.current && draft.length === opening.length && draft.every((entry) => opening.includes(entry))) commit(movement);
@@ -125,59 +126,127 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
   // after Enter the commit guard has fired, so Escape during a pending validation takes its own one-shot cancel
   const escape = () => {
     stopCreate();
-    if (pending ? cancelled.tryCommit() : committed.tryCommit()) cancel();
+    if (pending ? guards.cancelled.tryCommit() : guards.committed.tryCommit()) cancel();
   };
 
-  const optionId = (index: number) => `${listId}-${index}`;
+  return { api, toggle, create, finish, escape };
+}
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (isComposingKey(event)) return;
-    const lastIndex = optionCount - 1;
-    const moves: Record<string, () => number> = {
-      ArrowDown: () => (highlighted < lastIndex ? highlighted + 1 : 0),
-      ArrowUp: () => (highlighted > 0 ? highlighted - 1 : lastIndex),
-      Home: () => 0,
-      End: () => lastIndex,
-    };
-    const move = moves[event.key];
-    if (move) {
-      event.preventDefault();
-      if (optionCount > 0) setActive(move());
-      return;
-    }
-    if (event.key === "Backspace") {
-      const last = draft.at(-1);
-      // a held key that just cleared the search must not go on to remove values
-      if (event.repeat || query !== "" || pending || creating || last === undefined) return;
-      setDraft(draft.slice(0, -1));
-      setRemoved(labelOf(last, editorOptions));
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (pending || creating) return;
-      if (canCreate && highlighted === list.length) {
-        create();
-        return;
-      }
-      const entry = list[highlighted];
-      if (!entry) {
-        finish({ dx: 0, dy: 1 });
-        return;
-      }
-      toggle(entry.value);
-      setQuery("");
-      setActive(-1);
-      return;
-    }
-    // Base UI moves Shift+Tab focus to the trigger, which keeps the popup open; both directions commit and return to the cell.
-    if (event.key === "Tab") {
-      event.preventDefault();
-      finish({ dx: 0, dy: 0 });
-      return;
-    }
-    if (event.key === "Escape") escape();
+type EditorKeyInput = { model: EditorModel; actions: ReturnType<typeof useEditorActions>; pending: boolean | undefined };
+
+/** Enter toggles the highlighted choice, creates one from the text, or, with none highlighted, commits. */
+function pressEnter({ model, actions, pending }: EditorKeyInput) {
+  const { creating, canCreate, highlighted, list, setQuery, setActive } = model;
+  if (pending || creating) return;
+  if (canCreate && highlighted === list.length) {
+    actions.create();
+    return;
+  }
+  const entry = list[highlighted];
+  if (!entry) {
+    actions.finish({ dx: 0, dy: 1 });
+    return;
+  }
+  actions.toggle(entry.value);
+  setQuery("");
+  setActive(-1);
+}
+
+function onKeyDown(event: KeyboardEvent<HTMLInputElement>, input: EditorKeyInput) {
+  const { model, actions, pending } = input;
+  const { optionCount, highlighted, setActive, draft, query, creating, setDraft, setRemoved, editorOptions } = model;
+  if (isComposingKey(event)) return;
+  const lastIndex = optionCount - 1;
+  const moves: Record<string, () => number> = {
+    ArrowDown: () => (highlighted < lastIndex ? highlighted + 1 : 0),
+    ArrowUp: () => (highlighted > 0 ? highlighted - 1 : lastIndex),
+    Home: () => 0,
+    End: () => lastIndex,
   };
+  const move = moves[event.key];
+  if (move) {
+    event.preventDefault();
+    if (optionCount > 0) setActive(move());
+    return;
+  }
+  if (event.key === "Backspace") {
+    const last = draft.at(-1);
+    // a held key that just cleared the search must not go on to remove values
+    if (event.repeat || query !== "" || pending || creating || last === undefined) return;
+    setDraft(draft.slice(0, -1));
+    setRemoved(labelOf(last, editorOptions));
+    return;
+  }
+  if (event.key === "Enter") {
+    event.preventDefault();
+    pressEnter(input);
+    return;
+  }
+  // Base UI moves Shift+Tab focus to the trigger, which keeps the popup open; both directions commit and return to the cell.
+  if (event.key === "Tab") {
+    event.preventDefault();
+    actions.finish({ dx: 0, dy: 0 });
+    return;
+  }
+  if (event.key === "Escape") actions.escape();
+}
+
+type OptionListProps = { listId: string; label: string; model: EditorModel; toggle: (entry: string) => void; create: () => void; createLabel: (text: string) => string };
+
+function OptionList({ listId, label, model, toggle, create, createLabel }: OptionListProps) {
+  const { list, draft, highlighted, canCreate, optionCount, setActive, text } = model;
+  return (
+    <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={label} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", optionCount === 0 && "hidden")}>
+      {list.map((entry, index) => {
+        const checked = draft.includes(entry.value);
+        return (
+          <li
+            key={entry.value}
+            id={`${listId}-${index}`}
+            role="option"
+            aria-selected={checked}
+            data-active={index === highlighted ? "" : undefined}
+            className={OPTION_CLASS}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              toggle(entry.value);
+              setActive(-1);
+            }}
+          >
+            <CheckIcon aria-hidden className={cn("size-4 shrink-0", !checked && "invisible")} />
+            <ChoiceChip label={entry.label} color={entry.color} />
+          </li>
+        );
+      })}
+      {canCreate && (
+        <li id={`${listId}-${list.length}`} role="option" aria-selected={false} data-active={highlighted === list.length ? "" : undefined} className={OPTION_CLASS} onPointerDown={(event) => event.preventDefault()} onClick={create}>
+          <PlusIcon aria-hidden className="size-4 shrink-0" />
+          <span dir="auto" className="min-w-0 truncate">
+            {createLabel(text)}
+          </span>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** Opens on edit start. Typing filters the choices; Enter toggles the highlighted one, creates one from the text, or, with none highlighted, commits; Backspace on an empty search removes the last value; Escape discards; a click outside or Tab commits. */
+export function MultiSelectEditor(props: EditorProps) {
+  const { options, column, pending, rejectionCount, initialText } = props;
+  const gridLocale = useDataGridSelector((s) => s.locale);
+  const gridLabels = useDataGridLabels();
+  const labels = resolveMultiSelectLabels({ locale: gridLocale, labels: gridLabels }, options?.labels);
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const committed = useCommitGuard({ rejectionCount });
+  const cancelled = useCommitGuard();
+  const model = useEditorModel(props, listId);
+  const { draft, query, setQuery, creating, removed, setRemoved, editorOptions, entries, setActive, optionCount, highlighted } = model;
+  useSeedFocus(inputRef, initialText);
+  const actions = useEditorActions(model, props, { committed, cancelled });
+  const { api, finish, escape } = actions;
+  const columnLabel = columnLabelText(column);
 
   return (
     <Popover
@@ -189,13 +258,13 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
         else escape();
       }}
     >
-      <PopoverTrigger nativeButton={false} tabIndex={-1} aria-label={columnLabelText(column)} render={<span className="block w-full min-w-0" />}>
+      <PopoverTrigger nativeButton={false} tabIndex={-1} aria-label={columnLabel} render={<span className="block w-full min-w-0" />}>
         <MultiSelectChips value={draft} options={editorOptions} />
       </PopoverTrigger>
       <PopoverContent
         ref={popupRef}
         data-grid-cell-editor=""
-        aria-label={columnLabelText(column)}
+        aria-label={columnLabel}
         align="start"
         className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none"
         // The active cell moved on Enter, so the trigger in the old cell is the wrong target; a control the user moved to keeps the focus.
@@ -214,13 +283,13 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
               setRemoved(null);
               setActive(highlightFor(entries, event.target.value));
             }}
-            onKeyDown={onKeyDown}
+            onKeyDown={(event) => onKeyDown(event, { model, actions, pending })}
             role="combobox"
             aria-expanded={optionCount > 0}
             aria-autocomplete="list"
             aria-controls={listId}
-            aria-activedescendant={highlighted >= 0 ? optionId(highlighted) : undefined}
-            aria-label={columnLabelText(column)}
+            aria-activedescendant={highlighted >= 0 ? `${listId}-${highlighted}` : undefined}
+            aria-label={columnLabel}
             aria-busy={pending || creating || undefined}
             readOnly={pending || creating}
             dir="auto"
@@ -228,37 +297,7 @@ export function MultiSelectEditor(props: CellEditorProps<unknown, MultiSelectVal
             className="h-8 w-full border-none bg-transparent px-2 shadow-none outline-none focus-visible:ring-0"
           />
         </div>
-        <ul id={listId} role="listbox" aria-multiselectable="true" aria-label={columnLabelText(column)} className={cn("max-h-60 overflow-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6", optionCount === 0 && "hidden")}>
-          {list.map((entry, index) => {
-            const checked = draft.includes(entry.value);
-            return (
-              <li
-                key={entry.value}
-                id={optionId(index)}
-                role="option"
-                aria-selected={checked}
-                data-active={index === highlighted ? "" : undefined}
-                className={OPTION_CLASS}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  toggle(entry.value);
-                  setActive(-1);
-                }}
-              >
-                <CheckIcon aria-hidden className={cn("size-4 shrink-0", !checked && "invisible")} />
-                <ChoiceChip label={entry.label} color={entry.color} />
-              </li>
-            );
-          })}
-          {canCreate && (
-            <li id={optionId(list.length)} role="option" aria-selected={false} data-active={highlighted === list.length ? "" : undefined} className={OPTION_CLASS} onPointerDown={(event) => event.preventDefault()} onClick={create}>
-              <PlusIcon aria-hidden className="size-4 shrink-0" />
-              <span dir="auto" className="min-w-0 truncate">
-                {labels.create(text)}
-              </span>
-            </li>
-          )}
-        </ul>
+        <OptionList listId={listId} label={columnLabel} model={model} toggle={actions.toggle} create={actions.create} createLabel={labels.create} />
         <div role="status" aria-live="polite" className="flex flex-col gap-0.5 border-t px-3 py-2 text-xs text-muted-foreground">
           {optionCount === 0 && <div>{labels.noResults}</div>}
           {removed !== null && <div dir="auto">{labels.removed(removed)}</div>}
