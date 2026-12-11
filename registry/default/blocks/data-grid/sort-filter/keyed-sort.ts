@@ -12,7 +12,7 @@ const warnStaleOnce = createWarnOnce();
 export const KEYED_SORT_MIN_ROWS = 256;
 
 /** Below this many distinct texts the plain collator sort costs less than building the presort's rank table on a first sort. */
-const PRESORT_MIN_TEXTS = 1024;
+export const PRESORT_MIN_TEXTS = 1024;
 
 /** What a {@link SortKeyReader} returns for an empty cell. */
 export const EMPTY_SORT_VALUE: unique symbol = Symbol("empty-sort-value");

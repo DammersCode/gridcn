@@ -5,7 +5,7 @@ import type { AnyColumnDef } from "../store/types";
 import type { CellType, FilterSpec, SortSpec } from "../types";
 import { isEmptyCell, makeFilterNodeTest, type CellAccessor } from "./build-view-index";
 import { buildViewIndex } from "./build-view-index";
-import { KEYED_SORT_MIN_ROWS, sortByKeys } from "./keyed-sort";
+import { KEYED_SORT_MIN_ROWS, PRESORT_MIN_TEXTS, sortByKeys } from "./keyed-sort";
 import { withSortLocale } from "./sort-collator";
 
 function seededRandom(seed: number): () => number {
@@ -344,9 +344,11 @@ describe("keyed sort matches the comparator-chain sort", () => {
 
   it("matches the collator where the collator presort guesses wrong, under several sort locales", () => {
     const traps = ["straße", "strasse", "strasser", "ß", "ss", "æ", "ae", "Æb", "aeb", "œuvre", "oeuvre", "a­b", "ab", "é", "é", " a", "0", "00", "000a", "a0", "a00", "a000b", "a0b", "12345678901234567890", "12345678901234567891", "9".repeat(40), "a-b", "a b", "a_b", "a.b", "chata", "hrad", "cizí", "aa", "å", "z", "ı", "I", "i", "İ", "y", "ü", "ø", "þ", ""];
-    const outsideTable = [...traps, "Ω", "日本", "ж"];
-    for (const texts of [traps, outsideTable]) {
-      const rows: Row[] = Array.from({ length: 700 }, (_, i) => ({ id: `r${i}`, name: texts[(i * 7) % texts.length], free: texts[(i * 11) % texts.length] }));
+    // padding reaches the presort threshold, so the traps go through the presort and its collator check
+    const padded = [...traps, ...Array.from({ length: PRESORT_MIN_TEXTS }, (_, i) => `pad ${i}`)];
+    const outsideTable = [...padded, "Ω", "日本", "ж"];
+    for (const texts of [padded, outsideTable]) {
+      const rows: Row[] = texts.map((_, i) => ({ id: `r${i}`, name: texts[(i * 7919) % texts.length], free: texts[(i * 7883) % texts.length] }));
       const accessor = textAccessorFor(columns, rows, builtinCellTypes as unknown as Record<string, CellType>);
       for (const locale of ["en-US", "cs", "sv", "da", "tr", "de"]) {
         for (const sorts of [[spec("name", "asc")], [spec("free", "desc")], [spec("name", "desc"), spec("free", "asc")]]) {
