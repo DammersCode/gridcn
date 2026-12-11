@@ -491,7 +491,7 @@ function useBuildAndLand<TData>({ props, preview: previewResult, storeApi, allCo
       if (key === "errorTooManyCells" || key === "errorNoRows") return setBuildError(key);
       if (key === null && abortController.signal.aborted) return;
       setBuildError("importBuildFailed");
-      reportCallbackError("the import build failed, so the dialog shows importBuildFailed:", reason);
+      reportCallbackError("the import build failed, so the dialog shows importBuildFailed:", reason, "[data-grid-io]");
     };
     const built = build<TData>({
       columns: allColumns,
