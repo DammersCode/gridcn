@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DEFAULT_LABELS as GRID_LABELS, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { DEFAULT_LABELS as GRID_LABELS, useCellTextInsets, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, GRID_ROLE_SELECTOR, isComposingKey, mergeLabelLayers, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { boundsOf, DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, zoneOf, type DateTimeLabels, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad, wallPartsOf } from "./zoned-time";
@@ -96,6 +96,7 @@ function focusIsFree(anchor: Element | null): boolean {
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | Date | null, DateTimeOptions>) {
   const allLabels = useOptionalDataGridLabels() ?? GRID_LABELS;
+  const { align, dir } = useCellTextInsets();
   const labels = mergeLabelLayers<DateTimeLabels>(DEFAULT_LABELS, allLabels.dateTime, options?.labels);
   const gridLabels = allLabels.grid;
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -220,7 +221,8 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         data-grid-cell-editor=""
         // Base UI's open-focus would take the focus from a control the user moved to; the input ref owns it.
         initialFocus={false}
-        align="start"
+        align={align}
+        dir={dir}
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key === "Escape" && !isComposingKey(event)) escape();

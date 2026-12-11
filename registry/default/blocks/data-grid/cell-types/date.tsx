@@ -262,7 +262,7 @@ function DateEditor({
   const gridLocale = useStore(store, (state) => state.locale);
   const rejectDraft = useRejectDraft();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { triggerRef, measure } = useCellTextInsets();
+  const { triggerRef, measure, align, dir } = useCellTextInsets();
   const [text, setText] = useState(() => initialText ?? dateCellType.toText(value));
   const touched = useRef(initialText !== undefined);
   const [open, setOpen] = useState(true);
@@ -378,7 +378,8 @@ function DateEditor({
         aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         initialFocus={() => reopenFocus.current ?? true}
-        align="start"
+        align={align}
+        dir={dir}
         alignOffset={() => -measure().start}
         sideOffset={() => measure().textBottomToCellBottom}
         className="w-auto p-0 data-open:animate-none data-closed:animate-none"

@@ -38,7 +38,7 @@ function LongTextEditor({
   initialText,
 }: CellEditorProps<unknown, string, GridCellTypes["longText"]["options"]>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { triggerRef, measure } = useCellTextInsets();
+  const { triggerRef, measure, align, dir } = useCellTextInsets();
   const [text, setText] = useState(() => initialText ?? longTextCellType.toText(value));
   const touched = useRef(initialText !== undefined);
   const setDraft = (draft: string) => {
@@ -121,7 +121,8 @@ function LongTextEditor({
         data-grid-cell-editor=""
         // Base UI's open-focus wins the rAF race and resets the caret; the mount effect owns focus.
         initialFocus={false}
-        align="start"
+        align={align}
+        dir={dir}
         alignOffset={() => -measure().start}
         sideOffset={() => -measure().textBottomToCellTop}
         className="w-100 max-w-[calc(100vw-1rem)] p-0 data-open:animate-none data-closed:animate-none"

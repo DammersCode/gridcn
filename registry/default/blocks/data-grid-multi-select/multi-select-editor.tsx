@@ -5,7 +5,7 @@ import { CheckIcon, PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCellTextInsets, useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
 import { ChoiceChip, columnLabelText, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, withValue, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
@@ -235,6 +235,7 @@ export function MultiSelectEditor(props: EditorProps) {
   const { options, column, pending, rejectionCount, initialText } = props;
   const gridLocale = useDataGridSelector((s) => s.locale);
   const gridLabels = useDataGridLabels();
+  const { align, dir } = useCellTextInsets();
   const labels = resolveMultiSelectLabels({ locale: gridLocale, labels: gridLabels }, options?.labels);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -265,7 +266,8 @@ export function MultiSelectEditor(props: EditorProps) {
         ref={popupRef}
         data-grid-cell-editor=""
         aria-label={columnLabel}
-        align="start"
+        align={align}
+        dir={dir}
         className="w-64 gap-0 p-0 data-open:animate-none data-closed:animate-none"
         // The active cell moved on Enter, so the trigger in the old cell is the wrong target; a control the user moved to keeps the focus.
         finalFocus={() => {

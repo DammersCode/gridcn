@@ -195,9 +195,9 @@ export function Orders({ rows }: { rows: Order[] }) {
 
 `useCellEditor(props, codec)` builds a text-input editor. It owns the draft, the end-caret focus, and a one-shot commit guard. Enter commits and moves down, Escape cancels, and a blur commits in place. A close before any typing writes nothing. It skips keys during IME composition.
 
-The `codec`, a `CellEditorCodec`, holds `toDraft(value)` and an optional `toValue(draft)`. Without `toValue`, the hook parses the draft with the `fromText` of the column's cell type. If the parser throws, for example through `rejectText()`, the editor stays open with the draft and shows the error like a `validate` rejection. The hook returns the props of an input, so spread the result onto one.
+The `codec`, a `CellEditorCodec`, holds `toDraft(value)` and an optional `toValue(draft)`. Without `toValue`, the hook parses the draft with the `fromText` of the column's cell type. If the parser throws, such as through `rejectText()`, the editor stays open with the draft and shows the error like a `validate` rejection. Spread the returned input props onto an input.
 
-For a non-text editor, import `useCommitGuard` and `useSeedFocus` from the same entry point. Pass `rejectionCount` as `useCommitGuard({ rejectionCount })`. `tryCommit()` returns `true` once. `CELL_INPUT_CLASS` styles the input. `useRejectDraft()` shows a refused draft. `useCellTextInsets()` returns `CellTextInsets` to place a popover.
+For a non-text editor, import `useCommitGuard` and `useSeedFocus` from the same entry point. Pass `rejectionCount` as `useCommitGuard({ rejectionCount })`. `tryCommit()` returns `true` once. `CELL_INPUT_CLASS` styles the input. `useRejectDraft()` shows a refused draft. `useCellTextInsets()` returns `CellTextInsets`, `align`, and `dir` to place a popover.
 
 ## Register a type [#register-a-type]
 
