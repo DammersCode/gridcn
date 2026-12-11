@@ -99,7 +99,7 @@ describe("scroll-fade on scroll areas", () => {
   });
 
   const longItems = Array.from({ length: 80 }, (_, i) => `Item ${i}`);
-  const longMenus: { name: string; ui: () => ReactNode; open: () => Promise<void>; role: "menu" | "listbox" }[] = [
+  const longMenus: { name: string; ui: () => ReactNode; open: () => Promise<void>; role: "menu" | "listbox"; skip: string[] }[] = [
     {
       name: "dropdown menu",
       ui: () => (
@@ -114,6 +114,7 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByRole("button", { name: "Open" })),
       role: "menu",
+      skip: ["scrollable-region-focusable"],
     },
     {
       name: "context menu",
@@ -129,6 +130,7 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByText("Area"), { button: "right" }),
       role: "menu",
+      skip: ["scrollable-region-focusable"],
     },
     {
       name: "select",
@@ -148,16 +150,24 @@ describe("scroll-fade on scroll areas", () => {
       ),
       open: () => userEvent.click(page.getByRole("combobox", { name: "Pick" })),
       role: "listbox",
+      // axe exempts a combobox popup from the rule, so the select runs it.
+      skip: [],
     },
   ];
-  it.each(longMenus)("a long $name opened with the mouse passes axe beside the menu tab order, and its items take the arrow keys", async ({ ui, open, role }) => {
+  it.each(longMenus)("a long $name opened with the mouse passes axe outside its skip list, and End, Home and ArrowDown reach the last, first and next item", async ({ ui, open, role, skip }) => {
     await page.viewport(800, 400);
     await render(ui());
     await open();
     await expect.element(page.getByRole(role)).toBeVisible();
-    // Base UI leaves every item out of the tab order after a mouse open, as in the shadcn menus without a fade.
-    await expectAxeClean(["scrollable-region-focusable"]);
+    // Base UI focuses the menu popup on a mouse open and leaves every item out of the tab order, so axe flags the scroller; the keys below reach every item.
+    await expectAxeClean(skip);
     const scroller = scrollerIn(page.getByRole(role).element(), "y");
+    await userEvent.keyboard("{End}");
+    await expect.element(page.getByRole(role === "menu" ? "menuitem" : "option", { name: "Item 79" })).toHaveFocus();
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThanOrEqual(scroller.scrollHeight - scroller.clientHeight - 1);
+    await userEvent.keyboard("{Home}");
+    await expect.element(page.getByRole(role === "menu" ? "menuitem" : "option", { name: "Item 0" })).toHaveFocus();
+    await expect.poll(() => scroller.scrollTop).toBe(0);
     await userEvent.keyboard("{ArrowDown}");
     await expect.poll(() => document.activeElement?.textContent ?? "").toMatch(/^Item \d+$/);
     for (const key of ["{Shift>}{Tab}{/Shift}", "{Tab}"]) {
