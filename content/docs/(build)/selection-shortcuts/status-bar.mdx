@@ -64,9 +64,21 @@ The bar also shows the count of [hidden checked rows](/docs/selection-shortcuts/
 
 ## Server mode [#server-mode]
 
-The unloaded rows of a lazy source in scroll mode have no value and count as nothing. A grid with `totalRowCount`, or with `pageSize`, shows a select-all banner when every row of the page is checked and the result is larger. The banner needs `checkedRowsLifetime="across-filters"`, which is the default with `totalRowCount`. The banner offers "Select all 237 matching", or "Select all matching" when the size is `null`. After the click, it reads "All 237 selected." with a "Clear selection" button. `selectAllMatching()` announces the real count in the live region, or "All matching rows checked" when the size is `null`.
+The unloaded rows of a lazy source in scroll mode have no value and count as nothing. A grid with `totalRowCount`, or with `pageSize`, shows a select-all banner when every row of the page is checked and the result is larger. The banner needs `checkedRowsLifetime="across-filters"`, which is the default with `totalRowCount`. It does not show with `isRowSelectable` or `enableMultiRowSelection={false}`. The banner offers "Select all 237 matching", or "Select all matching" when the size is `null`. After the click, it reads "All 237 selected." with a "Clear selection" button. `selectAllMatching()` announces the real count in the live region, or "All matching rows checked" when the size is `null`.
 
 Set the banner text with `labels.statusBar.pageSelected`, `selectAllMatching`, `allSelected`, and `clearSelection`. `selectAllMatching` and `allSelected` take `null` for an unknown size.
+
+### Select all reasons [#select-all-reasons]
+
+`actions.selectAllMatching()` returns `{ ok: false, reason }` and changes nothing in these cases:
+
+| Reason | Cause |
+| --- | --- |
+| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, a pivot is on, or `isRowSelectable` is set on a result with `totalRowCount` or on a server tree. |
+| `"needs-across-filters"` | The result outruns the shown rows, and `checkedRowsLifetime` is not `"across-filters"`. |
+| `"needs-total-row-count"` | A server-sorted or server-filtered grid, or a view with unloaded rows, has no `totalRowCount`. |
+| `"server-held"` | The server hook holds the rows of the previous spec. |
+| `"too-many-checks"` | A tree check needs more than 100,000 check decisions. |
 
 ## When it computes [#when-it-computes]
 

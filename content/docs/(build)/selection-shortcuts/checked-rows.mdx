@@ -144,7 +144,7 @@ Hidden checked rows stay out of the controlled `selection` and select all. Row o
 
 `useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(plus 3 hidden checked rows)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
 
-The grid remembers at most 100,000 hidden checked rows, with no cap on a tree without `checkSubtree`. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig()` returns the lifetime that applies.
+The grid remembers at most 100,000 hidden checked rows, with no cap on a tree without `checkSubtree`. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig().checkedRowsLifetime` holds the lifetime that applies.
 
 ## Server mode
 

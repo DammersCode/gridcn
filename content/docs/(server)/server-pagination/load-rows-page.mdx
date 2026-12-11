@@ -80,9 +80,9 @@ When the last pending insert or delete settles, the hook loads the page again, u
 
 ## Fetch the pages yourself [#own-fetch]
 
-If you fetch with your own code, call `useDataGridServerPager` for the footer. It keeps no page state, so you control `page` and `pageSize`. Spread `gridProps` onto the grid: its `totalRowCount` sets `sortMode` and `filterMode` to `"server"`. Control `sortState`, `filterState`, and `searchText`, and send them with each request.
+If you fetch yourself, call `useDataGridServerPager` for the footer. It keeps no page state, so you control `page` and `pageSize`. Spread `gridProps` onto the grid: its `totalRowCount` sets `sortMode` and `filterMode` to `"server"`. Control `sortState`, `filterState`, `filterJoin`, and `searchText`, and send them with each request.
 
-If the page, the page size, the sort, the filters, or the search text change, this grid fetches again:
+This grid fetches again when the page, page size, or spec changes:
 
 ```tsx
 "use client";
@@ -91,8 +91,7 @@ import { useEffect, useState } from "react";
 import {
   DataGrid,
   defineColumns,
-  type FilterNode,
-  type SortSpec,
+  type ServerSpec,
 } from "@/components/data-grid/data-grid";
 import {
   DataGridPaginationBar,
@@ -100,7 +99,7 @@ import {
 } from "@/components/data-grid-pagination/data-grid-pagination";
 
 type Order = { id: string; customer: string };
-type Spec = { sorts: SortSpec[]; filters: FilterNode[]; searchText: string };
+type Spec = Omit<ServerSpec, "filterJoin"> & { filterJoin?: "and" | "or" };
 const NO_SPEC: Spec = { sorts: [], filters: [], searchText: "" };
 
 const PAGE_SIZE = 25;
@@ -153,6 +152,8 @@ export function OrdersGrid() {
         onSortStateChange={(sorts) => changeSpec({ sorts })}
         filterState={spec.filters}
         onFilterStateChange={(filters) => changeSpec({ filters })}
+        filterJoin={spec.filterJoin}
+        onFilterJoinChange={(filterJoin) => changeSpec({ filterJoin })}
         searchText={spec.searchText}
         onSearchTextChange={(searchText) => changeSpec({ searchText })}
         {...gridProps}

@@ -63,7 +63,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 By default, a plain header click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column.
 
-`sortingOrder` on a column sets the cycle of a header click. `["asc", "desc"]` leaves out the unsorted step. To set it for every column, pass it in `defaultColumn`. This date column sorts newest first:
+`sortingOrder` on a column sets the cycle of a header click. `["asc", "desc"]` leaves out the unsorted step. `actions.toggleSort` and the `addSort` key follow the same cycle. An empty list keeps the default cycle. To set it for every column, pass it in `defaultColumn`. This date column sorts newest first:
 
 ```tsx
 import { defineColumns } from "@/components/data-grid/data-grid";

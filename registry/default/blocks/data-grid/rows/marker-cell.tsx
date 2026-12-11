@@ -35,7 +35,7 @@ export type DataGridMarkerCellProps = {
   cellErrorScope?: object | undefined;
   /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
   rowNumber?: number | undefined;
-  /** The row may be checked; the built-in checkbox is disabled otherwise. */
+  /** The row accepts a check; the built-in checkbox is disabled otherwise. */
   selectable: boolean;
   /** The rows channel holds this row. */
   checked: boolean;

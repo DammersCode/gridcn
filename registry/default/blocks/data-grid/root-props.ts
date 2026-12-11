@@ -102,7 +102,7 @@ export type DataGridRootProps<TData = unknown> = {
    * inside the rendered node owns its own events. See {@link MarkerCellRenderer}. Pass a stable identity.
    */
   renderMarker?: MarkerCellRenderer | undefined;
-  /** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. See {@link MarkerHeaderRenderer}. Pass a stable identity. */
+  /** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. Not called when `enableMultiRowSelection` is false. See {@link MarkerHeaderRenderer}. Pass a stable identity. */
   renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Renders the content of a group row label; the default is "column: key (count)". Pass a stable identity. */
   renderGroupLabel?: GroupLabelRenderer | undefined;
@@ -116,7 +116,7 @@ export type DataGridRootProps<TData = unknown> = {
    * there goes to React. Default `true`.
    */
   enableCellErrorBoundary?: boolean | undefined;
-  /** Shows the full text as a native tooltip when a cell or header cuts its text off. Default `false`. */
+  /** Shows the full text as a native tooltip when a cell or header cuts its text off. Default `false`. It reads only text inside a `.truncate` element, and skips a cell with an error and a text that has its own `title`. */
   tooltipWhenTruncated?: boolean | undefined;
   /** Composition parts: header + body, or your own. The `DataGrid` wrapper defaults to header + body when omitted. */
   children?: ReactNode | undefined;
