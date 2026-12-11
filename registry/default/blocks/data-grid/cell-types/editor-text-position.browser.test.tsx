@@ -147,3 +147,38 @@ describe("long text editor in a tall row", () => {
     expect(Math.abs(textarea.getBoundingClientRect().top - cell.getBoundingClientRect().top)).toBeLessThanOrEqual(0.5);
   });
 });
+
+describe("popover editors open over the cell on a right-to-left page", () => {
+  beforeEach(async () => {
+    await page.viewport(1280, 800);
+    document.documentElement.dir = "rtl";
+  });
+  afterEach(() => {
+    document.documentElement.dir = "";
+  });
+
+  it("long text: the first line starts where the display text starts", async () => {
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[1100px]" />);
+    const cell = cellOf("notes") as HTMLElement;
+    await userEvent.click(cell);
+    const before = measureText(cell, true);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor] textarea")).not.toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const textarea = document.querySelector("textarea")!;
+    const style = getComputedStyle(textarea);
+    const textStart = textarea.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    expect(Math.abs(textStart - before.x)).toBeLessThanOrEqual(1);
+  });
+
+  it("date: the calendar popup starts at the cell's right edge", async () => {
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[1100px]" />);
+    const cell = cellOf("date") as HTMLElement;
+    await userEvent.click(cell);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor]")).not.toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const popup = document.querySelector("[data-grid-cell-editor]")!.getBoundingClientRect();
+    expect(Math.abs(popup.right - cell.getBoundingClientRect().right)).toBeLessThanOrEqual(0.5);
+  });
+});

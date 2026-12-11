@@ -160,6 +160,18 @@ function usePanelReads(panelStore: PanelStore) {
 
 type PanelReads = ReturnType<typeof usePanelReads>;
 
+type HitKey = { rowId: string; columnId: string };
+
+/** The index of `hit` nearest to `stored`, or -1; rows that share an id give equal hits, so the stored index wins over the first copy. */
+function followHit(matches: readonly { rowId?: string | undefined; columnId: string }[], hit: HitKey | null, stored: number): number {
+  if (hit === null) return -1;
+  let found = -1;
+  matches.forEach((match, i) => {
+    if (match.rowId === hit.rowId && match.columnId === hit.columnId && (found === -1 || Math.abs(i - stored) < Math.abs(found - stored))) found = i;
+  });
+  return found;
+}
+
 /** The panel's own state: the replacement, the search options, the cursor that follows its hit, the status, and the position. */
 function usePanelState({ api, matches, searchedText }: PanelReads) {
   const delayMs = useDataGridInputDebounce();
@@ -167,8 +179,8 @@ function usePanelState({ api, matches, searchedText }: PanelReads) {
   const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
   const [storedCursor, setCursor] = useState(0);
   // The cursor follows its cell when a write adds or drops an earlier hit.
-  const [cursorHit, setCursorHit] = useState<{ rowId: string; columnId: string } | null>(null);
-  const followed = cursorHit === null ? -1 : matches.findIndex((m) => m.rowId === cursorHit.rowId && m.columnId === cursorHit.columnId);
+  const [cursorHit, setCursorHit] = useState<HitKey | null>(null);
+  const followed = followHit(matches, cursorHit, storedCursor);
   if (followed !== -1 && followed !== storedCursor) setCursor(followed);
   const cursor = Math.max(0, Math.min(followed === -1 ? storedCursor : followed, matches.length - 1));
   // restart at the first hit during render when the query changes; a data change keeps the position

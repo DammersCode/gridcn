@@ -10,6 +10,7 @@ import { visualArrowKey } from "../virtualization/direction";
 import { isForeignEvent } from "./portaled-events";
 import { gridAttrSelector } from "../data-attributes";
 import { stepColumn } from "../store/group-positions";
+import { findLastIndex } from "../lib/typed";
 import { isComposingKey } from "./is-composing-key";
 import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
 import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
@@ -169,7 +170,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           ? cellControls(cell)
           : [];
       // The innermost entry that holds the target, so a focused child of a data-grid-control wrapper counts.
-      const index = target ? controls.findLastIndex((control) => control.contains(target)) : -1;
+      const index = target ? findLastIndex(controls, (control) => control.contains(target)) : -1;
       // APG grid: in a cell's control, Escape returns the focus to the cell and Tab moves among the cell's controls.
       const inControl = cell && target && index !== -1 && target.closest(gridAttrSelector("cellEditor")) === null;
       const bound = inControl ? matchKeymap(keymapEvent, keymap, isMacRef.current) : null;

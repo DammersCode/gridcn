@@ -704,6 +704,17 @@ describe("useFillHandle staleness guard — async fill held against a real store
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
+  it("a processFill that returns no rows cancels the fill with a dev warning instead of throwing", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onDataChange = vi.fn();
+    // a JavaScript caller that forgot the return
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), (() => undefined) as unknown as UseFillHandleOptions["processFill"]);
+    expect(() => act(() => result.current.fill.fillDown())).not.toThrow();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("processFill returned neither rows of text nor false"));
+    warn.mockRestore();
+  });
+
   it("processFill can rewrite the values that the fill parses and writes", () => {
     const onDataChange = vi.fn();
     const result = setUpFill(makeWrapper(columns, { onDataChange }), ({ cells }) => cells.map((row) => row.map(() => "99")));

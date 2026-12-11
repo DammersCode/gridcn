@@ -1,6 +1,6 @@
 import { nextAnnouncement } from "./announcements";
 import { isThenable } from "./async-gate";
-import { buildRollback } from "../interaction/rollback";
+import { buildRollback, type OrphanReverts } from "../interaction/rollback";
 import { createWarnOnce, warnDev } from "../is-dev";
 import type { DataWriteContext } from "./data-write-core";
 import { emitGridError } from "./grid-error";
@@ -44,6 +44,8 @@ type TrackerEnv = {
   // Row id -> refused "merge" changes in a row; a write of the user or an accepted save starts again.
   conflictRounds: Map<string, number>;
   conflictAborts: Map<string, AbortController>;
+  // Reverts of refused updates whose row a pending delete removed; the delete's own revert applies them.
+  orphanReverts: OrphanReverts;
   saveAborts: Set<AbortController>;
   writeSeq: number;
   pendingSaves: number;
@@ -353,7 +355,7 @@ function revertRefused(run: WriteRun, s: DataGridStoreState, plan: { view: Refus
     for (const op of mergeOps) outcome.merged.add(op.rowId);
     // A row with a usable `current` gets its content from it; only a move of it reverts in place.
     const plainOps = refusedOps(view.aliased, reverting).filter((op) => !(currentRows.has(op.rowId) && (op.type === "update" || op.type === "delete")));
-    const revert = buildRollback({ ops: retargetRefusedCells(run, plainOps), source: "rollback" }, s);
+    const revert = buildRollback({ ops: retargetRefusedCells(run, plainOps), source: "rollback" }, s, env.orphanReverts);
     const ops = [...revert.ops, ...currentRowOps(env, s, currentRows, view.deleteOps)];
     const serverRowIds = [...currentRows.keys()];
     outcome.reverted = ops.length > 0;
@@ -424,6 +426,7 @@ function finishRefusal(run: WriteRun, refusal: Refusal): void {
   const refusedInChange = [...view.refusedRows].filter((rowId) => liveIds.has(rowId)).length;
   env.set({ liveAnnouncement: nextAnnouncement(env.get().liveAnnouncement, "saveRejected", refusedInChange) });
   env.liveWrites.delete(run.write);
+  dropSettledOrphans(env, liveIds);
   publishSaveStatus(env);
   reportRefusal(run, { view, liveIds, merged, reverted, capped: refusal.ask.capped, error: refusal.error, failed: refusal.failed });
 }
@@ -441,6 +444,11 @@ function awaitConflictAnswers(run: WriteRun, start: RefusalView, originOf: Reado
   });
 }
 
+/** Forgets the kept reverts of rows that no pending save can put back any more. */
+function dropSettledOrphans(env: TrackerEnv, rowIds: Iterable<string>): void {
+  for (const rowId of rowIds) if (!env.pendingByRow.has(rowId) && !env.resolvingRows.has(rowId)) env.orphanReverts.delete(rowId);
+}
+
 function settleWrite(run: WriteRun, ack: SaveAck, error: unknown, failed: boolean): void {
   const { env, change, rowIds } = run;
   if (env.ctx.disposed) return;
@@ -453,6 +461,7 @@ function settleWrite(run: WriteRun, ack: SaveAck, error: unknown, failed: boolea
   if (rejectedAtSettle.length === 0) {
     settleCells(run, refusalView(run, []).aliased, new Set());
     env.liveWrites.delete(run.write);
+    dropSettledOrphans(env, ids);
     publishSaveStatus(env);
     return;
   }
@@ -509,7 +518,7 @@ function trackWrite(env: TrackerEnv, change: DataChange<unknown>, result: Promis
 }
 
 function renameRow(env: TrackerEnv, oldId: string, newId: string): void {
-  const rowMaps: readonly Map<string, unknown>[] = [env.pendingByRow, env.latestWriteOfRow, env.resolvingRows, env.conflictAborts, env.conflictRounds];
+  const rowMaps: readonly Map<string, unknown>[] = [env.pendingByRow, env.latestWriteOfRow, env.resolvingRows, env.conflictAborts, env.conflictRounds, env.orphanReverts];
   for (const map of rowMaps) {
     if (!map.has(oldId)) continue;
     map.set(newId, map.get(oldId));
@@ -538,6 +547,7 @@ export function createSaveTracker(set: SetState, get: GetState, ctx: DataWriteCo
     resolvingRows: new Map(),
     conflictRounds: new Map(),
     conflictAborts: new Map(),
+    orphanReverts: new Map(),
     saveAborts: new Set(),
     writeSeq: 0,
     pendingSaves: 0,

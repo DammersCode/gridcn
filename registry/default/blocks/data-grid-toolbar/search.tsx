@@ -50,6 +50,18 @@ export type DataGridSearchProps = {
 };
 
 /** True when `target` sits in this grid's DOM outside its detail rows and nested grids, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
+type HitKey = { rowId: string; columnId: string };
+
+/** The index of `hit` nearest to `stored`, or -1; rows that share an id give equal hits, so the stored index wins over the first copy. */
+function followHit(matches: readonly { rowId?: string | undefined; columnId: string }[], hit: HitKey | null, stored: number): number {
+  if (hit === null) return -1;
+  let found = -1;
+  matches.forEach((match, i) => {
+    if (match.rowId === hit.rowId && match.columnId === hit.columnId && (found === -1 || Math.abs(i - stored) < Math.abs(found - stored))) found = i;
+  });
+  return found;
+}
+
 function isInsideGridScope(target: EventTarget | null, instanceId: string, input: HTMLElement | null): boolean {
   if (!(target instanceof Element)) return false;
   const scope = target.closest(`[${GRID_ATTR.instance}="${instanceId}"]`);
@@ -81,8 +93,8 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text), { delayMs: debounceMs ?? providerDebounceMs });
   const [storedIndex, setMatchIndex] = useState(0);
   // The active hit follows its cell when a write adds or drops an earlier hit.
-  const [activeHit, setActiveHit] = useState<{ rowId: string; columnId: string } | null>(null);
-  const followed = activeHit === null ? -1 : matches.findIndex((m) => m.rowId === activeHit.rowId && m.columnId === activeHit.columnId);
+  const [activeHit, setActiveHit] = useState<HitKey | null>(null);
+  const followed = followHit(matches, activeHit, storedIndex);
   if (followed !== -1 && followed !== storedIndex) setMatchIndex(followed);
   const matchIndex = Math.max(0, Math.min(followed === -1 ? storedIndex : followed, matches.length - 1));
   const inputRef = useRef<HTMLInputElement | null>(null);

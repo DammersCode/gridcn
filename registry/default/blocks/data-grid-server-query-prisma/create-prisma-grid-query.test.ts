@@ -700,6 +700,12 @@ describe("hostile keys and creation", () => {
     expect(() => createPrismaGridQuery({ model: fake().model, provider: "postgresql", columns, paging: "cursor" })).toThrow(/"kind".*native enum.*sortable: false/);
   });
 
+  it("refuses at creation a maxGroupRows that is not a positive integer", () => {
+    for (const maxGroupRows of [Number.NaN, -1, 0, 2.5, Infinity]) {
+      expect(() => createPrismaGridQuery({ model: fake().model, provider: "sqlite", columns, maxGroupRows })).toThrow(/maxGroupRows/);
+    }
+  });
+
   it("declines custom operators at creation", () => {
     const custom = definePrismaColumnMap<{ id: number }>()({ id: "id" }, { id: { type: "number", numeric: "int4", primaryKey: true, operators: [{ id: "near", label: "Near", input: "single" }] } });
     expect(() => createPrismaGridQuery({ model: fake().model, provider: "postgresql", columns: custom })).toThrow(/custom operator/);

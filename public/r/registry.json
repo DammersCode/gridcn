@@ -2388,7 +2388,7 @@
       "name": "data-grid-io",
       "type": "registry:block",
       "title": "Data Grid IO",
-      "description": "Import/export add-on for the gridcn data grid: xlsx and csv, with delimiter detection and preview. New user-facing strings live under `labels.io` (see lib/labels.ts DataGridIOLabels) — export button/menu, import dialog (file picker, header-row toggle, delimiter select, column mapping, preview, errors).",
+      "description": "Import/export add-on for the gridcn data grid: xlsx and csv, with delimiter detection and preview. New user-facing strings live under `labels.io` (see components/data-grid/labels.ts DataGridIOLabels) — export button/menu, import dialog (file picker, header-row toggle, delimiter select, column mapping, preview, errors).",
       "author": "gridcn",
       "dependencies": [
         "hucre@1.1.0",
@@ -3910,6 +3910,14 @@
       "title": "Data Grid Performance Demo",
       "description": "100k generated rows with a top-left FPS meter overlay so the scroll-performance claim is checkable live.",
       "author": "gridcn",
+      "cssVars": {
+        "light": {
+          "warning": "oklch(66.6% 0.179 58.318)"
+        },
+        "dark": {
+          "warning": "oklch(76.9% 0.188 70.08)"
+        }
+      },
       "registryDependencies": [
         "@gridcn/data-grid"
       ],
@@ -6852,5 +6860,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

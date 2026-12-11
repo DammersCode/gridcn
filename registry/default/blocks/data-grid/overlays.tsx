@@ -169,7 +169,9 @@ function outlineOverLabels(rect: GridRect, span: number, labelPinned: boolean, i
   });
 }
 
-const RANGE_PAINT = { both: "border border-primary/40 bg-primary/10", fill: "bg-primary/10", outline: "border border-primary/40" } as const;
+// Forced colors drop the fill and map the border to the grid-line color, so the border gets thicker and takes Highlight.
+const RANGE_BORDER = "border border-primary/40 forced-colors:border-2 forced-colors:border-[Highlight]";
+const RANGE_PAINT = { both: `${RANGE_BORDER} bg-primary/10`, fill: "bg-primary/10", outline: RANGE_BORDER } as const;
 
 /** One selection-range overlay, grid-line placed, window-relative; pinned segments add their zone's counter-offset + elevated z-index (above pinned cells). */
 function RangeOverlay({ rect, windowStart, colOffset, pinStyle, paint = "both", trim, detail = 0 }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties | undefined; paint?: keyof typeof RANGE_PAINT | undefined; trim?: readonly OutlineTrim[] | undefined; detail?: number | undefined }) {

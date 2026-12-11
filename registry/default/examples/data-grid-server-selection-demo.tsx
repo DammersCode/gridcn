@@ -35,7 +35,7 @@ function sortSales(sortState: readonly SortSpec[]): readonly SaleRow[] {
     return key ? [{ key, sign: direction === "asc" ? 1 : -1 }] : [];
   });
   if (specs.length === 0) return SALES;
-  return SALES.toSorted((a, b) => {
+  return [...SALES].sort((a, b) => {
     for (const { key, sign } of specs) {
       const delta = collator.compare(String(a[key]), String(b[key]));
       if (delta !== 0) return sign * delta;

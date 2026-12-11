@@ -5,14 +5,12 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export const DEFAULT_SORT_LOCALE = "en-US";
 const MAX_CACHED_LOCALES = 20;
 
-type Collators = { base: Intl.Collator };
-
-const cache = new Map<string, Collators>();
+const cache = new Map<string, Intl.Collator>();
 const warned = new Set<string>();
 let activeLocale = DEFAULT_SORT_LOCALE;
 
-function buildCollators(locale: string): Collators {
-  return { base: new Intl.Collator([locale, DEFAULT_SORT_LOCALE], { numeric: true, sensitivity: "base" }) };
+function buildCollator(locale: string): Intl.Collator {
+  return new Intl.Collator([locale, DEFAULT_SORT_LOCALE], { numeric: true, sensitivity: "base" });
 }
 
 function warnOnce(locale: string, message: string) {
@@ -24,18 +22,18 @@ function warnOnce(locale: string, message: string) {
 
 type LocaleProp = "sortLocale" | "locale";
 
-function collatorsFor(locale: string, prop: LocaleProp = "sortLocale"): Collators {
+function collatorFor(locale: string, prop: LocaleProp = "sortLocale"): Intl.Collator {
   const cached = cache.get(locale);
   if (cached) return cached;
-  let built: Collators;
+  let built: Intl.Collator;
   try {
-    built = buildCollators(locale);
+    built = buildCollator(locale);
     if (Intl.Collator.supportedLocalesOf(locale).length === 0) {
       if (process.env.NODE_ENV !== "production") warnOnce(locale, `[data-grid] ${prop} "${locale}" is not supported by this runtime. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
     }
   } catch {
     if (process.env.NODE_ENV !== "production") warnOnce(locale, `[data-grid] ${prop} "${locale}" is not a valid language tag. The grid sorts with "${DEFAULT_SORT_LOCALE}".`);
-    built = collatorsFor(DEFAULT_SORT_LOCALE);
+    built = collatorFor(DEFAULT_SORT_LOCALE);
   }
   const oldest = cache.size >= MAX_CACHED_LOCALES ? cache.keys().next() : undefined;
   if (oldest && !oldest.done) cache.delete(oldest.value);
@@ -61,12 +59,12 @@ export function withSortLocale<T>(locale: string | undefined, run: () => T): T {
   }
 }
 
-/** Builds the collators for a grid's sort locale and warns in development, naming the prop the tag came from. */
+/** Builds the collator for a grid's sort locale and warns in development, naming the prop the tag came from. */
 export function checkSortLocale(locale: string, prop: LocaleProp): void {
-  collatorsFor(locale, prop);
+  collatorFor(locale, prop);
 }
 
 /** Numeric, case- and accent-insensitive collator for `locale`, or for the sort locale in scope when `locale` is omitted. */
 export function sortCollator(locale?: string): Intl.Collator {
-  return collatorsFor(locale ?? activeLocale).base;
+  return collatorFor(locale ?? activeLocale);
 }

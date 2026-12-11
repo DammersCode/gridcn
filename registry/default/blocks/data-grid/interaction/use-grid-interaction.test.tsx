@@ -1223,6 +1223,36 @@ describe("touch input", () => {
   });
 });
 
+describe("the multi-select modifier on a Mac", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function mousePress(handler: (event: React.PointerEvent<HTMLElement>) => void, keys: { metaKey?: boolean; ctrlKey?: boolean }) {
+    const element = Object.assign(document.createElement("div"), { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn(), hasPointerCapture: () => false });
+    const event = { button: 0, pointerType: "mouse", pointerId: 1, clientX: 10, clientY: 10, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target: element, currentTarget: element, preventDefault: vi.fn(), ...keys } as unknown as React.PointerEvent<HTMLElement>;
+    act(() => handler(event));
+    act(() => void document.dispatchEvent(new Event("pointerup")));
+  }
+
+  it.each([
+    ["Cmd", { metaKey: true }, 2],
+    ["Ctrl", { ctrlKey: true }, 1],
+  ] as const)("%s+click on a cell adds a range only with Cmd", (_key, keys, ranges) => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const { hook } = renderInteraction(20);
+    mousePress((event) => hook.result.current.interaction.onCellPointerDown({ col: 0, row: 1 }, event), {});
+    mousePress((event) => hook.result.current.interaction.onCellPointerDown({ col: 1, row: 4 }, event), keys);
+    expect(1 + (hook.result.current.selection.current?.rangeStack.length ?? 0)).toBe(ranges);
+  });
+
+  it("Cmd+click on a row marker adds the row", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const { hook } = renderInteraction(20);
+    mousePress((event) => hook.result.current.interaction.onMarkerPointerDown(1, event), {});
+    mousePress((event) => hook.result.current.interaction.onMarkerPointerDown(4, event), { metaKey: true });
+    expect(hook.result.current.selection.rows.toArray()).toEqual([1, 4]);
+  });
+});
+
 describe("Ctrl+Shift+Arrow extends from the far end of the selection", () => {
   const gapColumns: readonly ColumnDef<Row, unknown>[] = [
     { id: "name", header: "Name", accessorFn: (r: Row) => (["4", "5"].includes(r.id) ? "" : r.name), readOnly: true },

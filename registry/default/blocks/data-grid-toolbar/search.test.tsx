@@ -229,6 +229,42 @@ describe("DataGridSearch input rules", () => {
     vi.useRealTimers();
   });
 
+  it("Enter walks every match when two rows share one row id", () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    const twins: Row[] = [
+      { id: "a", name: "Alpha 1" },
+      { id: "a", name: "Alpha 2" },
+      { id: "b", name: "Alpha 3" },
+      { id: "c", name: "Alpha 4" },
+    ];
+    render(
+      <DataGridProvider data={twins} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
+        <DataGridSearch />
+        <DataGridRoot>
+          <DataGridHeader />
+          <DataGridBody />
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Search grid" });
+    fireEvent.change(input, { target: { value: "alpha" } });
+    const steps = [];
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(input, { key: "Enter" });
+      steps.push({ badge: screen.getByText(/^\d+\/4$/).textContent, row: store!.getState().activeCell?.row });
+    }
+    expect(steps).toEqual([{ badge: "1/4", row: 0 }, { badge: "2/4", row: 1 }, { badge: "3/4", row: 2 }, { badge: "4/4", row: 3 }]);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
   it("with controlled searchText, Enter after typing still jumps to the first match once the parent applies the text", () => {
     vi.useFakeTimers();
     let store: ReturnType<typeof useDataGridStoreApi> | null = null;

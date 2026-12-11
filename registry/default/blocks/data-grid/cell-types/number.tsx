@@ -106,10 +106,15 @@ function buildNumberFormatter(format: Intl.NumberFormatOptions, locale: string, 
 
 const DECIMAL_TEXT = /^-?\d+(?:\.\d+)?$/;
 
+type TextFormat = { format(value: number | bigint | string): string };
+
+// Every engine takes a string (ES2023 formats it exactly, older ones convert it); an ES2022 lib types only numbers.
+const formatText = (formatter: Intl.NumberFormat, text: string): string => (formatter as TextFormat).format(text);
+
 // Intl formats a decimal string exactly since ES2023; an older engine keeps the raw text.
 const formatsDecimalText = (() => {
   try {
-    return new Intl.NumberFormat("en-US").format("9007199254740993") === "9,007,199,254,740,993";
+    return formatText(new Intl.NumberFormat("en-US"), "9007199254740993") === "9,007,199,254,740,993";
   } catch {
     return false;
   }
@@ -117,20 +122,23 @@ const formatsDecimalText = (() => {
 
 const MAX_DECIMAL_TEXT = 1024;
 
-const isDecimalText = (value: unknown): value is Intl.StringNumericLiteral => formatsDecimalText && typeof value === "string" && value.length <= MAX_DECIMAL_TEXT && DECIMAL_TEXT.test(value);
+const isDecimalText = (value: unknown): value is string => formatsDecimalText && typeof value === "string" && value.length <= MAX_DECIMAL_TEXT && DECIMAL_TEXT.test(value);
 
 /** Rounds a decimal string like {@link roundToDecimals}: half up, no `-0`. A string within `decimals` stays as it is. */
-function roundDecimalText(text: Intl.StringNumericLiteral, decimals: number): string {
+function roundDecimalText(text: string, decimals: number): string {
   const dot = text.indexOf(".");
-  if (dot === -1 || text.length - dot - 1 <= decimals) return NEGATIVE_ZERO.test(text) ? "0" : text;
-  const formatter = exactFormatter(decimals);
-  return formatter ? formatter.format(text) : text;
+  const formatter = dot === -1 || text.length - dot - 1 <= decimals ? null : exactFormatter(decimals);
+  const rounded = formatter ? formatText(formatter, text) : text;
+  return NEGATIVE_ZERO.test(rounded) ? "0" : rounded;
 }
 
 const NEGATIVE_ZERO = /^-0(?:\.0+)?$/;
 
+// A spread, not a literal key: an ES2022 lib lacks `roundingMode` and rejects it as an excess property.
+const HALF_UP = { roundingMode: "halfCeil" } as const;
+
 const exactFormatter = (decimals: number): Intl.NumberFormat | null =>
-  cachedNumberFormatter(`exact|${decimals}`, () => new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: decimals, roundingMode: "halfCeil", signDisplay: "negative" }));
+  cachedNumberFormatter(`exact|${decimals}`, () => new Intl.NumberFormat("en-US", { ...HALF_UP, useGrouping: false, maximumFractionDigits: decimals }));
 
 const MAX_AFFIXED_TEXT = 64;
 
@@ -393,8 +401,8 @@ export const numberCellType: CellType<unknown, number | null, GridCellTypes["num
     const format = columnFormat(options);
     if (format && isDecimalText(value)) {
       const formatter = formatterOf(format, options);
-      const rounded = options?.decimals === undefined ? value : (roundDecimalText(value, options.decimals) as Intl.StringNumericLiteral); // roundDecimalText returns a numeric string, which Intl accepts as a literal
-      return formatter ? formatter.format(rounded) : numberCellType.toText(value, options);
+      const rounded = options?.decimals === undefined ? value : roundDecimalText(value, options.decimals);
+      return formatter ? formatText(formatter, rounded) : numberCellType.toText(value, options);
     }
     if (!format || typeof value !== "number") return numberCellType.toText(value, options);
     const formatter = formatterOf(format, options);

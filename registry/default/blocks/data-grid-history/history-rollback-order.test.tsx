@@ -30,7 +30,7 @@ function mount() {
   }
   render(<Harness />);
   for (const value of ["1", "2", "1"]) act(() => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, value));
-  return { history: () => history, changes, name: () => (store.getState().data as Row[])[0]!.name };
+  return { history: () => history, changes, name: () => (store.getState().data as Row[])[0]?.name, deleteRow: () => act(() => void store.getState().actions.deleteRows(["a"])) };
 }
 
 afterEach(cleanup);
@@ -98,5 +98,17 @@ describe("a save that refuses one cell of a change", () => {
     await act(async () => refuseName());
     act(() => history.undo());
     expect(store.getState().data[0]).toEqual({ id: "a", name: "n0", note: "t1" });
+  });
+});
+
+describe("rollback of an edit, then of a delete of the same row", () => {
+  it("brings the row back with its value before the edit", () => {
+    const grid = mount();
+    const lastEdit = grid.changes.at(-1)!;
+    grid.deleteRow();
+    const del = grid.changes.at(-1)!;
+    act(() => grid.history().rollback(lastEdit));
+    act(() => grid.history().rollback(del));
+    expect(grid.name()).toBe("2");
   });
 });

@@ -93,36 +93,32 @@ export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): U
   };
 }
 
+const MAX_WARNED_KEYS = 100;
+
 /** The plugin's overlay component, closed over the add-on's local store; its hooks subscribe only `DataGridOverlays` (the component rendering it). */
 function createPresenceOverlay(
   store: PresenceStoreApi,
   options: PluginOptionsStore<UseDataGridPresenceOptions>,
 ): ComponentType<OverlayPluginCtx> {
-  // per-instance (per plugin closure) once-warns: the overlay re-runs on every DataGridOverlays
-  // render, so a persistently hidden/unknown column must not re-warn on every render
-  const warnedColumns = new Set<string>();
-  const warnedRangeIssues = new Set<string>();
+  // Per-instance once-warns: the overlay re-runs on every render. Peers send any number of ids, so the set stays empty in production and stops at a cap.
+  const warned = new Set<string>();
+  const firstWarning = (key: string): boolean => {
+    if (process.env.NODE_ENV === "production" || warned.has(key) || warned.size >= MAX_WARNED_KEYS) return false;
+    warned.add(key);
+    return true;
+  };
   const warnDroppedColumn = (entry: RowIdPresenceHighlight): void => {
-    const key = `${entry.id}:${entry.columnId}`;
-    if (warnedColumns.has(key)) return;
-    warnedColumns.add(key);
-    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
+    if (firstWarning(`${entry.id}:${entry.columnId}`)) warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
   };
   const warnUnresolvedColumns = (entry: RowIdRangePresenceHighlight, unresolvedCount: number): void => {
-    const key = `unresolved:${entry.id}`;
-    if (warnedRangeIssues.has(key)) return;
-    warnedRangeIssues.add(key);
-    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
+    if (firstWarning(`unresolved:${entry.id}`)) warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
     callIsolated("useDataGridPresence onExcessRects threw:", () => options.getState().onExcessRects?.(ctx));
   };
   const warnExcessRects = (entry: RowIdRangePresenceHighlight, kept: number, total: number): void => {
-    const key = `excess:${entry.id}`;
-    if (warnedRangeIssues.has(key)) return;
-    warnedRangeIssues.add(key);
-    if (process.env.NODE_ENV !== "production") warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
+    if (firstWarning(`excess:${entry.id}`)) warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
   };
 
   function PresenceOverlay(ctx: OverlayPluginCtx): ReactNode {

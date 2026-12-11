@@ -73,7 +73,7 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for other routers.
+The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for other routers. A Vite app takes `nuqs/adapters/react`, also in the two URL demos.
 
 <Callout type="warn" title="Suspense for the hooks when prerendering">
   `useDataGridUrlState` and `useDataGridUrlPagination` read the URL in the component that calls them. On a page that prerenders, wrap that component in `<Suspense>`. `<DataGridUrlState>` has its own boundary.

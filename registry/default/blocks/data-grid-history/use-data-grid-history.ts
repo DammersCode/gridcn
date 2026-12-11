@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions, type OrphanReverts } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -392,6 +392,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
   const { clear, record } = useHistoryWrites(core);
 
   const rolledBack = useMemo(() => new WeakSet<DataChange<TData>>(), []);
+  const orphanReverts = useMemo<OrphanReverts>(() => new Map(), []);
 
   const rollback = useCallback(
     (change: DataChange<TData>) => {
@@ -404,10 +405,10 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       const undoSize = history.size;
       const found = history.discard(change);
       const alreadyUndone = found && history.size === undoSize;
-      if (!alreadyUndone) api.actions.commitChange({ ...buildRollback(part, api.store.getState()), reverts: change });
+      if (!alreadyUndone) api.actions.commitChange({ ...buildRollback(part, api.store.getState(), orphanReverts), reverts: change });
       forceUpdate((n) => n + 1);
     },
-    [history, rolledBack, warnNotMounted, forceUpdate],
+    [history, rolledBack, orphanReverts, warnNotMounted, forceUpdate],
   );
 
   // The Mount must keep ONE identity for the hook's lifetime (a fresh component type per render
