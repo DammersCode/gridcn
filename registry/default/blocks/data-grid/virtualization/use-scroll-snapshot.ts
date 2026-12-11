@@ -146,6 +146,279 @@ function clampedOffsets(geometry: ScrollGeometry): { top: number; left: number }
   };
 }
 
+/** The mutable state of one element store, shared by its writers, its commit, and its methods. */
+type StoreState = {
+  snapshot: ScrollSnapshot;
+  listeners: Set<() => void>;
+  debounceTimer: ReturnType<typeof setTimeout> | null;
+  viewportElement: HTMLElement | null;
+  canvasElement: HTMLElement | null;
+  canvasBaseOffset: number;
+  canvasScrollTop: number;
+  realScrollTop: number;
+  scaler: ScrollScaler | null;
+  // Uncapped content height; read only while scaled.
+  contentHeight: number;
+  // Content px an anchor moved the unscaled content during a scroll; the settle writes it.
+  anchorOffset: number;
+  // The content target of `scrollToVirtual` until its scroll event commits.
+  writtenTop: number | null;
+  writtenReal: number;
+  // An anchor target past the end, and the real top its clamped write left.
+  retryTop: number | null;
+  retryReal: number;
+  stickyTrackTop: number;
+  stickyTrackTopWritten: string;
+  scrollLeftWritten: string;
+  offsetsKnown: boolean;
+  // Row/column window listeners enqueue here instead of flushing individually, so a tick makes one
+  // commit — drained by a single flushSync/batch right after notify() finishes this tick.
+  pendingFlushes: Set<() => void> | null;
+  cleanup: (() => void) | null;
+};
+
+/** The style writes of one geometry read: the canvas offset, the sticky track, and the horizontal scroll var. */
+function createOffsetWrites(element: HTMLElement, st: StoreState) {
+  // Only the horizontal offset is a CSS var (pinned cells read it); a changed inherited var restyles
+  // the whole subtree, so a vertical tick must not rewrite it.
+  const writeScrollLeft = (left: number) => {
+    const value = `${left}px`;
+    if (!st.viewportElement || value === st.scrollLeftWritten) return;
+    st.scrollLeftWritten = value;
+    st.viewportElement.style.setProperty("--grid-scroll-left", value);
+  };
+
+  // `translate` on the canvas only: no inherited property changes, so no subtree restyle per tick.
+  const writeCanvasOffset = () => {
+    if (st.canvasElement) st.canvasElement.style.translate = `0 ${st.canvasBaseOffset - st.canvasScrollTop}px`;
+  };
+
+  // Firefox places a sticky box at most about 8.9M px below its containing block, so the track follows the scroll position.
+  const writeStickyTrackTop = () => {
+    const track = st.viewportElement?.parentElement;
+    if (!track) return;
+    const offset = st.realScrollTop - st.stickyTrackTop;
+    // Re-anchor a quarter range early on the way up: the viewport sticks only while the track top is above the scroll position.
+    const lowerBound = st.stickyTrackTop === 0 ? 0 : STICKY_TRACK_RANGE_PX / 4;
+    if (track.style.getPropertyValue("--grid-track-top") === st.stickyTrackTopWritten && offset >= lowerBound && offset <= (st.stickyTrackTop === 0 ? STICKY_TRACK_FREE_PX : STICKY_TRACK_RANGE_PX)) return;
+    st.stickyTrackTop = Math.max(0, st.realScrollTop - STICKY_TRACK_RANGE_PX / 2);
+    track.style.setProperty("--grid-track-top", `${st.stickyTrackTop}px`);
+    st.stickyTrackTopWritten = track.style.getPropertyValue("--grid-track-top");
+  };
+
+  const extentOf = (geometry: ScrollGeometry): ScrollExtent => ({
+    realMax: Math.max(0, geometry.scrollHeight - geometry.clientHeight),
+    virtualMax: Math.max(0, st.contentHeight - geometry.clientHeight),
+    viewport: geometry.clientHeight,
+  });
+
+  /** Writes the offsets of one geometry read and returns the geometry in content px: the scaled top and the uncapped height while scaled. */
+  const applyGeometry = (geometry: ScrollGeometry): ScrollGeometry => {
+    const { top, left } = clampedOffsets(geometry);
+    const extent = extentOf(geometry);
+    st.realScrollTop = top;
+    st.writtenTop = null;
+    st.canvasScrollTop = st.scaler ? st.scaler.read(top, extent) : Math.min(Math.max(0, top + st.anchorOffset), extent.realMax);
+    st.offsetsKnown = true;
+    writeStickyTrackTop();
+    writeCanvasOffset();
+    writeScrollLeft(left);
+    if (st.scaler) return { ...geometry, scrollTop: st.canvasScrollTop, scrollHeight: st.contentHeight };
+    return st.anchorOffset ? { ...geometry, scrollTop: st.canvasScrollTop } : geometry;
+  };
+
+  const applyCurrentGeometry = () => applyGeometry(readGeometry(element));
+  return { writeScrollLeft, writeCanvasOffset, extentOf, applyGeometry, applyCurrentGeometry };
+}
+
+type OffsetWrites = ReturnType<typeof createOffsetWrites>;
+
+/** The listener notify, and the drain of this tick's queued window-change updates into exactly one React commit. */
+function createNotify(st: StoreState) {
+  const notify = () => st.listeners.forEach((listener) => listener());
+
+  const drainPendingFlushes = (sync: boolean) => {
+    const pending = st.pendingFlushes;
+    st.pendingFlushes = null;
+    if (!pending || pending.size === 0) return;
+    // React batches every setState called inside one flushSync callback into a single commit —
+    // this is what collapses row- and column-window updates from two commits into one.
+    if (sync) flushSync(() => pending.forEach((fn) => fn()));
+    else pending.forEach((fn) => fn());
+  };
+  return { notify, drainPendingFlushes };
+}
+
+/** The content-top writes: a direct write, an anchor that keeps momentum scrolling, and the live content top. */
+function createScrollTopWrites(element: HTMLElement, st: StoreState, { extentOf, applyCurrentGeometry }: OffsetWrites) {
+  function writeScrollTop(top: number) {
+    st.anchorOffset = 0;
+    st.retryTop = null;
+    st.writtenReal = st.scaler ? st.scaler.toReal(top, extentOf(readGeometry(element))) : top;
+    if (element.scrollTop !== st.writtenReal) element.scrollTop = st.writtenReal;
+    st.snapshot = toSnapshot(applyCurrentGeometry(), st.snapshot.isScrolling, st.snapshot);
+    return st.snapshot;
+  }
+
+  const readVirtualTop = () => st.writtenTop ?? (st.scaler ? st.snapshot.scrollTop : element.scrollTop + st.anchorOffset);
+
+  const anchorScrollTop = (top: number, maxTop: number) => {
+    if (st.snapshot.isScrolling) {
+      const delta = top - readVirtualTop();
+      if (st.scaler) st.scaler.shift(delta);
+      else st.anchorOffset += delta;
+      st.snapshot = toSnapshot(applyCurrentGeometry(), true, st.snapshot);
+      return st.snapshot;
+    }
+    // While scaled, the content height the root sets lags this commit until its layout effect runs.
+    const max = st.scaler ? Math.min(maxTop, extentOf(readGeometry(element)).virtualMax) : maxTop;
+    const moved = writeScrollTop(Math.min(top, max));
+    if (top > max) {
+      st.retryTop = top;
+      st.retryReal = st.writtenReal;
+    }
+    return moved;
+  };
+  return { writeScrollTop, readVirtualTop, anchorScrollTop };
+}
+
+type StoreOps = OffsetWrites & ReturnType<typeof createNotify> & ReturnType<typeof createScrollTopWrites>;
+
+/** The commit of one scroll, settle, or resize tick, and the event handlers that drive it. */
+function createScrollCommit(element: HTMLElement, st: StoreState, { applyGeometry, extentOf, notify, drainPendingFlushes, writeScrollTop }: StoreOps) {
+  // `forceSync`: the final settle runs from an event or timer, never render, and flushes sync to close the blanking window.
+  // One geometry read per tick: a read after the style write would force a reflow. The write runs before `notify()`,
+  // so the transform and pinned insets move before any listener re-renders; after it, the rows tear.
+  const commit = (isScrolling: boolean, forceSync = false) => {
+    const geometry = readGeometry(element);
+    const view = applyGeometry(geometry);
+    const resync = !isScrolling && ((st.scaler?.settleTarget(st.realScrollTop, extentOf(geometry)) ?? null) !== null || st.anchorOffset !== 0);
+    const next = toSnapshot(view, isScrolling, st.snapshot);
+    if (!snapshotsEqual(next, st.snapshot)) {
+      st.snapshot = next;
+      notify();
+      drainPendingFlushes(isScrolling || forceSync);
+    }
+    // The settle writes the drift and an anchor's offset into scrollTop; the content stays where it is.
+    if (resync) writeScrollTop(view.scrollTop);
+  };
+
+  const onScroll = () => {
+    if (st.retryTop !== null && Math.abs(element.scrollTop - st.retryReal) > 1) st.retryTop = null;
+    // Always re-arm the debounce as a safety net (not gated on scrollend "support" — real
+    // scrollend cancels it first, so this only fires when scrollend never arrives).
+    if (st.debounceTimer !== null) clearTimeout(st.debounceTimer);
+    st.debounceTimer = setTimeout(() => {
+      st.debounceTimer = null;
+      // The scrollend-fallback commit fires from a real timer callback (never render), so a
+      // synchronous flush here is safe and closes the async-commit blanking window.
+      commit(false, true);
+    }, ISSCROLLING_DEBOUNCE_MS);
+    commit(true);
+  };
+
+  const onScrollEnd = () => {
+    if (st.debounceTimer !== null) {
+      clearTimeout(st.debounceTimer);
+      st.debounceTimer = null;
+    }
+    // Fires from the native `scrollend` event, never from render — safe to flush synchronously.
+    commit(false, true);
+  };
+
+  const onResize = () => commit(st.snapshot.isScrolling);
+  return { commit, onScroll, onScrollEnd, onResize };
+}
+
+type CommitOps = ReturnType<typeof createScrollCommit>;
+
+/** `subscribe`: the first listener attaches the scroll, scrollend, and resize handlers; the last one detaches them. */
+function createSubscribe(element: HTMLElement, st: StoreState, { commit, onScroll, onScrollEnd, onResize }: CommitOps): ElementStore["subscribe"] {
+  return (onChange) => {
+    st.listeners.add(onChange);
+    if (!st.cleanup) {
+      element.addEventListener("scroll", onScroll, { passive: true });
+      element.addEventListener("scrollend", onScrollEnd, { passive: true });
+      // ResizeObserver is absent in jsdom/SSR; scroll events still drive the window there.
+      const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
+      resizeObserver?.observe(element);
+      commit(st.snapshot.isScrolling);
+      st.cleanup = () => {
+        element.removeEventListener("scroll", onScroll);
+        element.removeEventListener("scrollend", onScrollEnd);
+        resizeObserver?.disconnect();
+        if (st.debounceTimer !== null) clearTimeout(st.debounceTimer);
+        // No listeners remain to notify; reset so a later re-subscribe doesn't inherit a stuck isScrolling=true.
+        st.snapshot = { ...st.snapshot, isScrolling: false };
+      };
+    }
+    return () => {
+      st.listeners.delete(onChange);
+      if (st.listeners.size === 0 && st.cleanup) {
+        st.cleanup();
+        st.cleanup = null;
+      }
+    };
+  };
+}
+
+/** The store methods that set the viewport, the canvas, the content top, and the scaling. */
+function createStoreSetters(element: HTMLElement, st: StoreState, ops: StoreOps & CommitOps): Omit<ElementStore, "subscribe" | "getSnapshot" | "requestFlush" | "writeScrollTop" | "anchorScrollTop" | "readVirtualTop"> {
+  const { writeScrollLeft, writeCanvasOffset, extentOf, applyCurrentGeometry, notify, drainPendingFlushes, writeScrollTop, readVirtualTop, anchorScrollTop, commit } = ops;
+  return {
+    setViewportElement(el) {
+      st.viewportElement = el;
+      st.scrollLeftWritten = "";
+      st.stickyTrackTopWritten = "";
+      if (el) applyCurrentGeometry();
+    },
+    setCanvasOffset(el, baseOffset) {
+      st.canvasElement = el;
+      st.canvasBaseOffset = baseOffset;
+      if (!el) return;
+      if (st.offsetsKnown) writeCanvasOffset();
+      else applyCurrentGeometry();
+    },
+    clampScrollTop(maxTop) {
+      return writeScrollTop(Math.min(readVirtualTop(), maxTop));
+    },
+    syncOffsets() {
+      // shortcut: a scaled grid moves only sideways here, because reading its scaled top has side effects; its rows follow on the scroll event. Upgrade: a side-effect-free read of the scaled top.
+      if (st.scaler) writeScrollLeft(clampedOffsets(readGeometry(element)).left);
+      else applyCurrentGeometry();
+    },
+    scrollToVirtual(top) {
+      st.anchorOffset = 0;
+      st.retryTop = null;
+      const before = element.scrollTop;
+      if (st.scaler) {
+        const extent = extentOf(readGeometry(element));
+        element.scrollTop = st.scaler.toReal(top, extent);
+        st.writtenTop = Math.min(Math.max(0, top), extent.virtualMax);
+      } else element.scrollTop = top;
+      // An unchanged scrollTop fires no scroll event, so the target commits here.
+      if (element.scrollTop === before) commit(st.snapshot.isScrolling);
+    },
+    setScaling(scaled, height) {
+      const toggled = scaled !== (st.scaler !== null);
+      // read only on a toggle: the scrollTop read forces a layout, on every mount too
+      const keep = toggled ? readVirtualTop() : 0;
+      const resized = height !== st.contentHeight;
+      st.contentHeight = height;
+      if (toggled) {
+        st.scaler?.detach();
+        st.scaler = scaled ? createScrollScaler(element) : null;
+      }
+      if (st.retryTop !== null && resized) anchorScrollTop(st.retryTop, Math.max(0, height - st.snapshot.clientHeight));
+      else if (toggled) writeScrollTop(keep);
+      else if (scaled && resized) st.snapshot = toSnapshot(applyCurrentGeometry(), st.snapshot.isScrolling, st.snapshot);
+      else return;
+      notify();
+      drainPendingFlushes(false);
+    },
+  };
+}
+
 /** Per-element cached subscribe/getSnapshot so repeated hook calls (row window, column window, …) share one store. */
 const elementStores = new WeakMap<HTMLElement, ElementStore>();
 
@@ -162,259 +435,47 @@ export function getElementStore(element: HTMLElement): ElementStore {
   // Seed "previous" from the element's own current position (not INITIAL_SNAPSHOT's 0,0): a
   // restored/SSR scroll position observed on first read is not scroll velocity, so delta must be 0.
   const seedGeometry = readGeometry(element);
-  let snapshot = toSnapshot(seedGeometry, false, { ...INITIAL_SNAPSHOT, scrollTop: seedGeometry.scrollTop, scrollLeft: seedGeometry.scrollLeft });
-  const listeners = new Set<() => void>();
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  let viewportElement: HTMLElement | null = null;
-  let canvasElement: HTMLElement | null = null;
-  let canvasBaseOffset = 0;
-  let canvasScrollTop = 0;
-  let realScrollTop = 0;
-  let scaler: ScrollScaler | null = null;
-  // Uncapped content height; read only while scaled.
-  let contentHeight = 0;
-  // Content px an anchor moved the unscaled content during a scroll; the settle writes it.
-  let anchorOffset = 0;
-  // The content target of `scrollToVirtual` until its scroll event commits.
-  let writtenTop: number | null = null;
-  let writtenReal = 0;
-  // An anchor target past the end, and the real top its clamped write left.
-  let retryTop: number | null = null;
-  let retryReal = 0;
-  let stickyTrackTop = 0;
-  let stickyTrackTopWritten = "";
-  let scrollLeftWritten = "";
-  let offsetsKnown = false;
-
-  // Row/column window listeners enqueue here instead of flushing individually, so a tick makes one
-  // commit — drained by a single flushSync/batch right after notify() finishes this tick.
-  let pendingFlushes: Set<() => void> | null = null;
-
-  const requestFlush = (fn: () => void) => {
-    pendingFlushes ??= new Set();
-    pendingFlushes.add(fn);
+  const st: StoreState = {
+    snapshot: toSnapshot(seedGeometry, false, { ...INITIAL_SNAPSHOT, scrollTop: seedGeometry.scrollTop, scrollLeft: seedGeometry.scrollLeft }),
+    listeners: new Set(),
+    debounceTimer: null,
+    viewportElement: null,
+    canvasElement: null,
+    canvasBaseOffset: 0,
+    canvasScrollTop: 0,
+    realScrollTop: 0,
+    scaler: null,
+    contentHeight: 0,
+    anchorOffset: 0,
+    writtenTop: null,
+    writtenReal: 0,
+    retryTop: null,
+    retryReal: 0,
+    stickyTrackTop: 0,
+    stickyTrackTopWritten: "",
+    scrollLeftWritten: "",
+    offsetsKnown: false,
+    pendingFlushes: null,
+    cleanup: null,
   };
-
-  const notify = () => listeners.forEach((listener) => listener());
-
-  // Only the horizontal offset is a CSS var (pinned cells read it); a changed inherited var restyles
-  // the whole subtree, so a vertical tick must not rewrite it.
-  const writeScrollLeft = (left: number) => {
-    const value = `${left}px`;
-    if (!viewportElement || value === scrollLeftWritten) return;
-    scrollLeftWritten = value;
-    viewportElement.style.setProperty("--grid-scroll-left", value);
-  };
-
-  // `translate` on the canvas only: no inherited property changes, so no subtree restyle per tick.
-  const writeCanvasOffset = () => {
-    if (canvasElement) canvasElement.style.translate = `0 ${canvasBaseOffset - canvasScrollTop}px`;
-  };
-
-  // Firefox places a sticky box at most about 8.9M px below its containing block, so the track follows the scroll position.
-  const writeStickyTrackTop = () => {
-    const track = viewportElement?.parentElement;
-    if (!track) return;
-    const offset = realScrollTop - stickyTrackTop;
-    // Re-anchor a quarter range early on the way up: the viewport sticks only while the track top is above the scroll position.
-    const lowerBound = stickyTrackTop === 0 ? 0 : STICKY_TRACK_RANGE_PX / 4;
-    if (track.style.getPropertyValue("--grid-track-top") === stickyTrackTopWritten && offset >= lowerBound && offset <= (stickyTrackTop === 0 ? STICKY_TRACK_FREE_PX : STICKY_TRACK_RANGE_PX)) return;
-    stickyTrackTop = Math.max(0, realScrollTop - STICKY_TRACK_RANGE_PX / 2);
-    track.style.setProperty("--grid-track-top", `${stickyTrackTop}px`);
-    stickyTrackTopWritten = track.style.getPropertyValue("--grid-track-top");
-  };
-
-  const extentOf = (geometry: ScrollGeometry): ScrollExtent => ({
-    realMax: Math.max(0, geometry.scrollHeight - geometry.clientHeight),
-    virtualMax: Math.max(0, contentHeight - geometry.clientHeight),
-    viewport: geometry.clientHeight,
-  });
-
-  /** Writes the offsets of one geometry read and returns the geometry in content px: the scaled top and the uncapped height while scaled. */
-  const applyGeometry = (geometry: ScrollGeometry): ScrollGeometry => {
-    const { top, left } = clampedOffsets(geometry);
-    const extent = extentOf(geometry);
-    realScrollTop = top;
-    writtenTop = null;
-    canvasScrollTop = scaler ? scaler.read(top, extent) : Math.min(Math.max(0, top + anchorOffset), extent.realMax);
-    offsetsKnown = true;
-    writeStickyTrackTop();
-    writeCanvasOffset();
-    writeScrollLeft(left);
-    if (scaler) return { ...geometry, scrollTop: canvasScrollTop, scrollHeight: contentHeight };
-    return anchorOffset ? { ...geometry, scrollTop: canvasScrollTop } : geometry;
-  };
-
-  const applyCurrentGeometry = () => applyGeometry(readGeometry(element));
-
-  /** Drains this tick's queued window-change updates into exactly one React commit. */
-  const drainPendingFlushes = (sync: boolean) => {
-    const pending = pendingFlushes;
-    pendingFlushes = null;
-    if (!pending || pending.size === 0) return;
-    // React batches every setState called inside one flushSync callback into a single commit —
-    // this is what collapses row- and column-window updates from two commits into one.
-    if (sync) flushSync(() => pending.forEach((fn) => fn()));
-    else pending.forEach((fn) => fn());
-  };
-
-  // `forceSync`: the final settle runs from an event or timer, never render, and flushes sync to close the blanking window.
-  // One geometry read per tick: a read after the style write would force a reflow. The write runs before `notify()`,
-  // so the transform and pinned insets move before any listener re-renders; after it, the rows tear.
-  const commit = (isScrolling: boolean, forceSync = false) => {
-    const geometry = readGeometry(element);
-    const view = applyGeometry(geometry);
-    const resync = !isScrolling && ((scaler?.settleTarget(realScrollTop, extentOf(geometry)) ?? null) !== null || anchorOffset !== 0);
-    const next = toSnapshot(view, isScrolling, snapshot);
-    if (!snapshotsEqual(next, snapshot)) {
-      snapshot = next;
-      notify();
-      drainPendingFlushes(isScrolling || forceSync);
-    }
-    // The settle writes the drift and an anchor's offset into scrollTop; the content stays where it is.
-    if (resync) writeScrollTop(view.scrollTop);
-  };
-
-  const onScroll = () => {
-    if (retryTop !== null && Math.abs(element.scrollTop - retryReal) > 1) retryTop = null;
-    // Always re-arm the debounce as a safety net (not gated on scrollend "support" — real
-    // scrollend cancels it first, so this only fires when scrollend never arrives).
-    if (debounceTimer !== null) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      debounceTimer = null;
-      // The scrollend-fallback commit fires from a real timer callback (never render), so a
-      // synchronous flush here is safe and closes the async-commit blanking window.
-      commit(false, true);
-    }, ISSCROLLING_DEBOUNCE_MS);
-    commit(true);
-  };
-
-  const onScrollEnd = () => {
-    if (debounceTimer !== null) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-    // Fires from the native `scrollend` event, never from render — safe to flush synchronously.
-    commit(false, true);
-  };
-
-  const onResize = () => commit(snapshot.isScrolling);
-
-  function writeScrollTop(top: number) {
-    anchorOffset = 0;
-    retryTop = null;
-    writtenReal = scaler ? scaler.toReal(top, extentOf(readGeometry(element))) : top;
-    if (element.scrollTop !== writtenReal) element.scrollTop = writtenReal;
-    snapshot = toSnapshot(applyCurrentGeometry(), snapshot.isScrolling, snapshot);
-    return snapshot;
-  }
-
-  const readVirtualTop = () => writtenTop ?? (scaler ? snapshot.scrollTop : element.scrollTop + anchorOffset);
-
-  const anchorScrollTop = (top: number, maxTop: number) => {
-    if (snapshot.isScrolling) {
-      const delta = top - readVirtualTop();
-      if (scaler) scaler.shift(delta);
-      else anchorOffset += delta;
-      snapshot = toSnapshot(applyCurrentGeometry(), true, snapshot);
-      return snapshot;
-    }
-    // While scaled, the content height the root sets lags this commit until its layout effect runs.
-    const max = scaler ? Math.min(maxTop, extentOf(readGeometry(element)).virtualMax) : maxTop;
-    const moved = writeScrollTop(Math.min(top, max));
-    if (top > max) {
-      retryTop = top;
-      retryReal = writtenReal;
-    }
-    return moved;
-  };
-
-  let cleanup: (() => void) | null = null;
+  const writes = createOffsetWrites(element, st);
+  const ops = { ...writes, ...createNotify(st), ...createScrollTopWrites(element, st, writes) };
+  const commitOps = createScrollCommit(element, st, ops);
+  const { writeScrollTop, anchorScrollTop, readVirtualTop } = ops;
 
   store = {
-    subscribe(onChange) {
-      listeners.add(onChange);
-      if (!cleanup) {
-        element.addEventListener("scroll", onScroll, { passive: true });
-        element.addEventListener("scrollend", onScrollEnd, { passive: true });
-        // ResizeObserver is absent in jsdom/SSR; scroll events still drive the window there.
-        const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onResize);
-        resizeObserver?.observe(element);
-        commit(snapshot.isScrolling);
-        cleanup = () => {
-          element.removeEventListener("scroll", onScroll);
-          element.removeEventListener("scrollend", onScrollEnd);
-          resizeObserver?.disconnect();
-          if (debounceTimer !== null) clearTimeout(debounceTimer);
-          // No listeners remain to notify; reset so a later re-subscribe doesn't inherit a stuck isScrolling=true.
-          snapshot = { ...snapshot, isScrolling: false };
-        };
-      }
-      return () => {
-        listeners.delete(onChange);
-        if (listeners.size === 0 && cleanup) {
-          cleanup();
-          cleanup = null;
-        }
-      };
-    },
+    subscribe: createSubscribe(element, st, commitOps),
     getSnapshot() {
-      return snapshot;
+      return st.snapshot;
     },
-    setViewportElement(el) {
-      viewportElement = el;
-      scrollLeftWritten = "";
-      stickyTrackTopWritten = "";
-      if (el) applyCurrentGeometry();
-    },
-    setCanvasOffset(el, baseOffset) {
-      canvasElement = el;
-      canvasBaseOffset = baseOffset;
-      if (!el) return;
-      if (offsetsKnown) writeCanvasOffset();
-      else applyCurrentGeometry();
-    },
-    requestFlush,
-    clampScrollTop(maxTop) {
-      return writeScrollTop(Math.min(readVirtualTop(), maxTop));
-    },
-    syncOffsets() {
-      // shortcut: a scaled grid moves only sideways here, because reading its scaled top has side effects; its rows follow on the scroll event. Upgrade: a side-effect-free read of the scaled top.
-      if (scaler) writeScrollLeft(clampedOffsets(readGeometry(element)).left);
-      else applyCurrentGeometry();
+    requestFlush(fn) {
+      st.pendingFlushes ??= new Set();
+      st.pendingFlushes.add(fn);
     },
     writeScrollTop,
     anchorScrollTop,
     readVirtualTop,
-    scrollToVirtual(top) {
-      anchorOffset = 0;
-      retryTop = null;
-      const before = element.scrollTop;
-      if (scaler) {
-        const extent = extentOf(readGeometry(element));
-        element.scrollTop = scaler.toReal(top, extent);
-        writtenTop = Math.min(Math.max(0, top), extent.virtualMax);
-      } else element.scrollTop = top;
-      // An unchanged scrollTop fires no scroll event, so the target commits here.
-      if (element.scrollTop === before) commit(snapshot.isScrolling);
-    },
-    setScaling(scaled, height) {
-      const toggled = scaled !== (scaler !== null);
-      // read only on a toggle: the scrollTop read forces a layout, on every mount too
-      const keep = toggled ? readVirtualTop() : 0;
-      const resized = height !== contentHeight;
-      contentHeight = height;
-      if (toggled) {
-        scaler?.detach();
-        scaler = scaled ? createScrollScaler(element) : null;
-      }
-      if (retryTop !== null && resized) anchorScrollTop(retryTop, Math.max(0, height - snapshot.clientHeight));
-      else if (toggled) writeScrollTop(keep);
-      else if (scaled && resized) snapshot = toSnapshot(applyCurrentGeometry(), snapshot.isScrolling, snapshot);
-      else return;
-      notify();
-      drainPendingFlushes(false);
-    },
+    ...createStoreSetters(element, st, { ...ops, ...commitOps }),
   };
   elementStores.set(element, store);
   return store;
