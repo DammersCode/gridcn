@@ -43,68 +43,38 @@ export type FetchScheduler = {
   dispose(): void;
 };
 
-/** Loads the comments of the rendered rows through `fetchComments`: debounced, batched, bounded, and retried. */
-export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
-  const { store, now, optionsOf, dispatch, refreshBounds, isBusy, isDisposed, warn, callSafely } = deps;
+/** The mutable fetch bookkeeping of one scheduler. */
+type FetchRuntime = {
+  failedRows: Set<string>;
+  failedAt: Map<string, number>;
+  recency: Map<string, number>;
+  controllers: Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>;
+  retryHalf: Map<string, number>;
+  requestSeq: number;
+  inFlight: number;
+  debounce: ReturnType<typeof setTimeout> | null;
+  retryTimer: ReturnType<typeof setTimeout> | null;
+};
+
+type Fetcher = NonNullable<UseDataGridCommentsOptions["fetchComments"]>;
+
+/** Records a failed fetch, and lands an answer in the store with the cache eviction it may need. */
+function createAnswerHandlers(deps: FetchDeps, st: FetchRuntime, schedule: () => void) {
+  const { store, now, optionsOf, dispatch, refreshBounds, warn, callSafely } = deps;
   const core = store.core;
-  const failedRows = new Set<string>();
-  const failedAt = new Map<string, number>();
-  const recency = new Map<string, number>();
-  const controllers = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>();
-  const retryHalf = new Map<string, number>();
-  let requestSeq = 0;
-  let inFlight = 0;
-  let debounce: ReturnType<typeof setTimeout> | null = null;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const unfetchedVisible = (): string[] => {
-    const ts = now();
-    const rows: string[] = [];
-    for (const row of store.visibleRowIds) {
-      if (core.fetchedRows.has(row) || core.rowRequest.has(row) || isBusy(row)) continue;
-      if (failedRows.has(row)) continue;
-      const failed = failedAt.get(row);
-      if (failed !== undefined && ts - failed < FETCH_RETRY_GAP_MS) continue;
-      rows.push(row);
-    }
-    return rows;
-  };
-
-  function schedule(): void {
-    if (isDisposed() || !optionsOf().fetchComments) return;
-    if (debounce !== null) clearTimeout(debounce);
-    debounce = setTimeout(() => {
-      debounce = null;
-      runFetches();
-    }, FETCH_DEBOUNCE_MS);
-  }
-
-  function runFetches(): void {
-    const fetcher = optionsOf().fetchComments;
-    if (isDisposed() || !fetcher) return;
-    const rows = unfetchedVisible();
-    let cursor = 0;
-    while (inFlight < FETCH_IN_FLIGHT && cursor < rows.length) {
-      let size = FETCH_BATCH;
-      for (const row of rows.slice(cursor, cursor + FETCH_BATCH)) size = Math.min(size, retryHalf.get(row) ?? FETCH_BATCH);
-      const batch = rows.slice(cursor, cursor + Math.max(1, size));
-      cursor += batch.length;
-      startFetch(fetcher, batch);
-    }
-  }
 
   function noteFailure(rowIds: readonly string[], reason: "error" | "limit"): void {
     const ts = now();
-    for (const row of rowIds) failedAt.set(row, ts);
-    while (failedAt.size > MAX_FAILED_ROWS) {
-      const oldest = failedAt.keys().next().value;
+    for (const row of rowIds) st.failedAt.set(row, ts);
+    while (st.failedAt.size > MAX_FAILED_ROWS) {
+      const oldest = st.failedAt.keys().next().value;
       if (oldest === undefined) break;
-      failedAt.delete(oldest);
+      st.failedAt.delete(oldest);
     }
     if (reason !== "limit") return;
     const [only] = rowIds;
-    if (rowIds.length === 1 && only !== undefined) failedRows.add(only);
-    else for (const row of rowIds) retryHalf.set(row, Math.max(1, Math.floor(rowIds.length / 2)));
+    if (rowIds.length === 1 && only !== undefined) st.failedRows.add(only);
+    else for (const row of rowIds) st.retryHalf.set(row, Math.max(1, Math.floor(rowIds.length / 2)));
   }
 
   function applyAnswer(requestId: number, rowIds: string[], answer: readonly unknown[]): void {
@@ -126,8 +96,8 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
     }
     if (process.env.NODE_ENV !== "production" && invalid > 0) warn("fetch-invalid", `${invalid} fetched record(s) were dropped (invalid)`);
     for (const row of rowIds) {
-      failedAt.delete(row);
-      retryHalf.delete(row);
+      st.failedAt.delete(row);
+      st.retryHalf.delete(row);
     }
     const result = dispatch({ type: "fetchAnswer", requestId, records, rawIds, now: now() });
     if (result.limited) {
@@ -139,21 +109,49 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
     schedule();
   }
 
-  function startFetch(fetcher: NonNullable<UseDataGridCommentsOptions["fetchComments"]>, rowIds: string[]): void {
-    requestSeq += 1;
-    const requestId = requestSeq;
+  function evictIfNeeded(): void {
+    if (deps.controlled) return;
+    const limit = refreshBounds().maxCachedRows;
+    if (core.index.size <= limit) return;
+    const visible = new Set(store.visibleRowIds);
+    const open = store.ui.getState().open;
+    if (open) visible.add(open.rowId);
+    const candidates: string[] = [];
+    let over = core.index.size - limit;
+    for (const row of st.recency.keys()) {
+      if (over <= 0) break;
+      if (visible.has(row) || !core.index.has(row)) continue;
+      candidates.push(row);
+      over -= 1;
+    }
+    if (candidates.length === 0) return;
+    dispatch({ type: "evict", rowIds: candidates, keepRows: visible });
+    for (const row of candidates) if (!core.index.has(row)) st.recency.delete(row);
+  }
+
+  return { noteFailure, applyAnswer };
+}
+
+/** Starts one fetch request with its timeout, and settles it once: answered, failed, or aborted. */
+function createStartFetch(deps: FetchDeps, st: FetchRuntime, schedule: () => void, answers: ReturnType<typeof createAnswerHandlers>) {
+  const { store, optionsOf, dispatch, isDisposed, callSafely } = deps;
+  const { noteFailure, applyAnswer } = answers;
+
+  return function startFetch(fetcher: Fetcher, rowIds: string[]): void {
+    st.requestSeq += 1;
+    const requestId = st.requestSeq;
     const controller = new AbortController();
-    inFlight += 1;
+    st.inFlight += 1;
     dispatch({ type: "fetchStart", requestId, rowIds });
     store.bumpContent();
     let finished = false;
     const finish = (): boolean => {
       if (finished) return false;
       finished = true;
-      const entry = controllers.get(requestId);
+      const entry = st.controllers.get(requestId);
       if (entry) clearTimeout(entry.timer);
-      controllers.delete(requestId);
-      inFlight -= 1;
+      st.controllers.delete(requestId);
+      st.inFlight -= 1;
       return true;
     };
     const fail = (error: unknown, reason: "error" | "limit"): void => {
@@ -165,8 +163,8 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       if (handler) callSafely(() => handler({ reason, rowIds, error }));
       else deps.reportFetchError(rowIds, error);
       if (!isDisposed()) {
-        if (retryTimer !== null) clearTimeout(retryTimer);
-        retryTimer = setTimeout(schedule, FETCH_RETRY_GAP_MS);
+        if (st.retryTimer !== null) clearTimeout(st.retryTimer);
+        st.retryTimer = setTimeout(schedule, FETCH_RETRY_GAP_MS);
       }
     };
     const settleAborted = (): void => {
@@ -181,7 +179,7 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       controller.abort();
       fail(new Error("comments fetch timed out"), "error");
     }, FETCH_TIMEOUT_MS);
-    controllers.set(requestId, { controller, timer });
+    st.controllers.set(requestId, { controller, timer });
     let promise: Promise<readonly CellComment[]>;
     try {
       promise = Promise.resolve(fetcher({ rowIds, signal: controller.signal }));
@@ -202,26 +200,112 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
         fail(error, "error");
       },
     );
+  };
+}
+
+/** The scheduler's row-level controls: visibility, refetch, failure state, id remaps, and disposal. */
+function createRowControls(deps: FetchDeps, st: FetchRuntime, schedule: () => void, abortUnrendered: () => void): Omit<FetchScheduler, "schedule"> {
+  const { store, now, optionsOf, dispatch, refreshBounds } = deps;
+  const core = store.core;
+  return {
+    onVisibleChange() {
+      for (const row of store.visibleRowIds) {
+        st.recency.delete(row);
+        st.recency.set(row, now());
+      }
+      const recencyCap = Math.max(refreshBounds().maxCachedRows * 4, 4000);
+      while (st.recency.size > recencyCap) {
+        const oldest = st.recency.keys().next().value;
+        if (oldest === undefined) break;
+        st.recency.delete(oldest);
+      }
+      abortUnrendered();
+      schedule();
+    },
+    refetch(rowIds) {
+      if (rowIds) for (const row of rowIds) st.failedRows.delete(row);
+      else st.failedRows.clear();
+      dispatch({ type: "invalidateRows", rowIds });
+      store.bumpContent();
+      schedule();
+    },
+    clearFailed(rowIds) {
+      for (const row of rowIds) st.failedRows.delete(row);
+    },
+    remapRows(map) {
+      for (const [oldId, newId] of map) {
+        if (st.failedRows.delete(oldId)) st.failedRows.add(newId);
+        if (st.recency.delete(oldId)) st.recency.set(newId, now());
+      }
+    },
+    fetchState(rowId) {
+      if (!optionsOf().fetchComments) return "ready";
+      if (core.fetchedRows.has(rowId)) return "ready";
+      if (st.failedRows.has(rowId) || (st.failedAt.has(rowId) && !core.rowRequest.has(rowId))) return "failed";
+      return core.rowRequest.has(rowId) ? "loading" : "idle";
+    },
+    retryFetch(rowId) {
+      st.failedRows.delete(rowId);
+      st.failedAt.delete(rowId);
+      st.retryHalf.delete(rowId);
+      store.bumpContent();
+      schedule();
+    },
+    dispose() {
+      if (st.debounce !== null) clearTimeout(st.debounce);
+      if (st.retryTimer !== null) clearTimeout(st.retryTimer);
+      st.debounce = null;
+      st.retryTimer = null;
+      for (const { controller, timer } of st.controllers.values()) {
+        clearTimeout(timer);
+        controller.abort();
+      }
+      st.controllers.clear();
+    },
+  };
+}
+
+/** Loads the comments of the rendered rows through `fetchComments`: debounced, batched, bounded, and retried. */
+export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
+  const { store, now, optionsOf, isBusy, isDisposed } = deps;
+  const core = store.core;
+  const st: FetchRuntime = { failedRows: new Set(), failedAt: new Map(), recency: new Map(), controllers: new Map(), retryHalf: new Map(), requestSeq: 0, inFlight: 0, debounce: null, retryTimer: null };
+  const startFetch = createStartFetch(deps, st, schedule, createAnswerHandlers(deps, st, schedule));
+
+  const unfetchedVisible = (): string[] => {
+    const ts = now();
+    const rows: string[] = [];
+    for (const row of store.visibleRowIds) {
+      if (core.fetchedRows.has(row) || core.rowRequest.has(row) || isBusy(row)) continue;
+      if (st.failedRows.has(row)) continue;
+      const failed = st.failedAt.get(row);
+      if (failed !== undefined && ts - failed < FETCH_RETRY_GAP_MS) continue;
+      rows.push(row);
+    }
+    return rows;
+  };
+
+  function schedule(): void {
+    if (isDisposed() || !optionsOf().fetchComments) return;
+    if (st.debounce !== null) clearTimeout(st.debounce);
+    st.debounce = setTimeout(() => {
+      st.debounce = null;
+      runFetches();
+    }, FETCH_DEBOUNCE_MS);
   }
 
-  function evictIfNeeded(): void {
-    if (deps.controlled) return;
-    const limit = refreshBounds().maxCachedRows;
-    if (core.index.size <= limit) return;
-    const visible = new Set(store.visibleRowIds);
-    const open = store.ui.getState().open;
-    if (open) visible.add(open.rowId);
-    const candidates: string[] = [];
-    let over = core.index.size - limit;
-    for (const row of recency.keys()) {
-      if (over <= 0) break;
-      if (visible.has(row) || !core.index.has(row)) continue;
-      candidates.push(row);
-      over -= 1;
+  function runFetches(): void {
+    const fetcher = optionsOf().fetchComments;
+    if (isDisposed() || !fetcher) return;
+    const rows = unfetchedVisible();
+    let cursor = 0;
+    while (st.inFlight < FETCH_IN_FLIGHT && cursor < rows.length) {
+      let size = FETCH_BATCH;
+      for (const row of rows.slice(cursor, cursor + FETCH_BATCH)) size = Math.min(size, st.retryHalf.get(row) ?? FETCH_BATCH);
+      const batch = rows.slice(cursor, cursor + Math.max(1, size));
+      cursor += batch.length;
+      startFetch(fetcher, batch);
     }
-    if (candidates.length === 0) return;
-    dispatch({ type: "evict", rowIds: candidates, keepRows: visible });
-    for (const row of candidates) if (!core.index.has(row)) recency.delete(row);
   }
 
   function abortUnrendered(): void {
@@ -230,65 +314,9 @@ export function createFetchScheduler(deps: FetchDeps): FetchScheduler {
       let any = false;
       for (const row of req.rowIds) if (visible.has(row)) any = true;
       if (any) continue;
-      controllers.get(requestId)?.controller.abort();
+      st.controllers.get(requestId)?.controller.abort();
     }
   }
 
-  return {
-    schedule,
-    onVisibleChange() {
-      for (const row of store.visibleRowIds) {
-        recency.delete(row);
-        recency.set(row, now());
-      }
-      const recencyCap = Math.max(refreshBounds().maxCachedRows * 4, 4000);
-      while (recency.size > recencyCap) {
-        const oldest = recency.keys().next().value;
-        if (oldest === undefined) break;
-        recency.delete(oldest);
-      }
-      abortUnrendered();
-      schedule();
-    },
-    refetch(rowIds) {
-      if (rowIds) for (const row of rowIds) failedRows.delete(row);
-      else failedRows.clear();
-      dispatch({ type: "invalidateRows", rowIds });
-      store.bumpContent();
-      schedule();
-    },
-    clearFailed(rowIds) {
-      for (const row of rowIds) failedRows.delete(row);
-    },
-    remapRows(map) {
-      for (const [oldId, newId] of map) {
-        if (failedRows.delete(oldId)) failedRows.add(newId);
-        if (recency.delete(oldId)) recency.set(newId, now());
-      }
-    },
-    fetchState(rowId) {
-      if (!optionsOf().fetchComments) return "ready";
-      if (core.fetchedRows.has(rowId)) return "ready";
-      if (failedRows.has(rowId) || (failedAt.has(rowId) && !core.rowRequest.has(rowId))) return "failed";
-      return core.rowRequest.has(rowId) ? "loading" : "idle";
-    },
-    retryFetch(rowId) {
-      failedRows.delete(rowId);
-      failedAt.delete(rowId);
-      retryHalf.delete(rowId);
-      store.bumpContent();
-      schedule();
-    },
-    dispose() {
-      if (debounce !== null) clearTimeout(debounce);
-      if (retryTimer !== null) clearTimeout(retryTimer);
-      debounce = null;
-      retryTimer = null;
-      for (const { controller, timer } of controllers.values()) {
-        clearTimeout(timer);
-        controller.abort();
-      }
-      controllers.clear();
-    },
-  };
+  return { schedule, ...createRowControls(deps, st, schedule, abortUnrendered) };
 }
