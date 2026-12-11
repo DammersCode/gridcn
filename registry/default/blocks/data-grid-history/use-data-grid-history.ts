@@ -308,17 +308,20 @@ function historyResult<TData>({ plugin, undo, redo, history, refused, clear, rol
 
 type PluginInput<TData> = Pick<HistoryCore<TData>, "history" | "forceUpdate" | "options" | "apiRef"> & {
   rolledBack: WeakSet<DataChange<TData>>;
+  orphanReverts: OrphanReverts;
   undo: () => void;
   redo: () => void;
   Mount: ComponentType | null;
 };
 
 /** The history plugin: records the grid's changes, follows id swaps and server merges, and runs the undo and redo commands. */
-function useHistoryPlugin<TData>({ history, forceUpdate, options, apiRef, rolledBack, undo, redo, Mount }: PluginInput<TData>) {
+function useHistoryPlugin<TData>({ history, forceUpdate, options, apiRef, rolledBack, orphanReverts, undo, redo, Mount }: PluginInput<TData>) {
   return useMemo<DataGridPlugin<TData>>(
     () => ({
       name: "history",
       onDataChange: (next, change, ctx) => {
+        // a kept revert holds only until another write touches its row
+        if (change.source !== "rollback") for (const op of change.ops) orphanReverts.delete(op.rowId);
         if (change.source === "rollback" || change.source === "merge") {
           const { reverts, serverRowIds } = change;
           const revertedEntry =
@@ -362,7 +365,7 @@ function useHistoryPlugin<TData>({ history, forceUpdate, options, apiRef, rolled
       keymap: HISTORY_KEYMAP,
       Mount: Mount ?? undefined,
     }),
-    [history, options, rolledBack, undo, redo, forceUpdate, apiRef, Mount],
+    [history, options, rolledBack, orphanReverts, undo, redo, forceUpdate, apiRef, Mount],
   );
 }
 
@@ -452,7 +455,7 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     };
   }
 
-  const plugin = useHistoryPlugin({ history, forceUpdate, options, apiRef, rolledBack, undo, redo, Mount: mountRef.current });
+  const plugin = useHistoryPlugin({ history, forceUpdate, options, apiRef, rolledBack, orphanReverts, undo, redo, Mount: mountRef.current });
 
   return historyResult({ plugin, undo, redo, history, refused: refusedRef.current, clear, rollback, record });
 }
