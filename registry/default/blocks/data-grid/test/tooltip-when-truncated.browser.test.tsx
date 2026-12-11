@@ -37,6 +37,17 @@ it("follows a text change under a resting pointer on the next move", async () =>
   await screen.unmount();
 });
 
+it("takes back its titles when tooltipWhenTruncated turns off", async () => {
+  const props = { data: rows, columns, getRowId: (r: Row) => r.id, className: "h-[200px] w-[400px]" } as const;
+  const screen = await render(<DataGrid {...props} tooltipWhenTruncated />);
+  const cell = '[role="gridcell"][data-column-id="name"]';
+  await userEvent.hover(textOf(cell));
+  expect(textOf(cell).hasAttribute("title")).toBe(true);
+  await screen.rerender(<DataGrid {...props} />);
+  expect(textOf(cell).hasAttribute("title")).toBe(false);
+  await screen.unmount();
+});
+
 it("adds no title without tooltipWhenTruncated", async () => {
   const screen = await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} className="h-[200px] w-[400px]" />);
   const cell = '[role="gridcell"][data-column-id="name"]';

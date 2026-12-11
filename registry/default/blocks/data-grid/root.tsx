@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
 import { cn } from "@/lib/utils";
@@ -590,6 +590,17 @@ function refreshTruncatedTitle(event: ReactPointerEvent<HTMLDivElement>): void {
   if (text && text.title !== text.textContent) titleTruncatedText(event);
 }
 
+/** Takes back the titles the grid set once `tooltipWhenTruncated` turns off; rows reuse their elements, so a title would show another row's text. */
+function useDropTruncatedTitles(scrollRef: RefObject<HTMLDivElement | null>, enabled: boolean): void {
+  useEffect(() => {
+    if (enabled) return;
+    for (const text of scrollRef.current?.querySelectorAll<HTMLElement>(`[${TRUNCATED_TITLE}]`) ?? []) {
+      text.removeAttribute("title");
+      text.removeAttribute(TRUNCATED_TITLE);
+    }
+  }, [scrollRef, enabled]);
+}
+
 /** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
 export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
@@ -600,6 +611,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
   const handlers = interaction.interaction;
   const extent = useRootExtent(props, shape, interaction);
   const { rootIsTabStop, cellContextValue, contextValue } = useRootContextValues({ props, shape, interaction, renderedColumns: extent.renderedColumns });
+  useDropTruncatedTitles(scrollRef, props.tooltipWhenTruncated === true);
 
   return (
     // Both are needed: `dir` drives the CSS `rtl:` variants and logical properties; DirectionProvider drives Base UI positioning and focus.
