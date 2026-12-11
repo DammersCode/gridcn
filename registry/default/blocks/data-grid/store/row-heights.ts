@@ -84,6 +84,11 @@ type HeightCache = {
 
 /** The reads of `getRowHeight` into the cache: one row, every row, the replaced rows, and a sample. */
 function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
+  // a plain call, so a getRowId that reads `this` does not see the cache
+  const idOf = (row: unknown, index: number) => {
+    const { rowIdOf } = c;
+    return rowIdOf(row, index);
+  };
   const read = (row: unknown, index: number): number => {
     const fn = c.fn;
     let raw: unknown;
@@ -94,7 +99,7 @@ function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
       return FALLBACK;
     }
     if (raw === "auto") {
-      const id = c.rowIdOf(row, index);
+      const id = idOf(row, index);
       c.autoIndex.set(id, index);
       const px = c.measured.get(id);
       return px === undefined ? FALLBACK : Math.max(c.rowHeight, px);
@@ -126,7 +131,7 @@ function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
       if (data[i] === readFrom[i]) continue;
       // a moved row can already sit at its new index, set earlier in this loop
       if (autoIndex.size > 0 && readFrom[i] !== undefined) {
-        const oldId = c.rowIdOf(readFrom[i], i);
+        const oldId = idOf(readFrom[i], i);
         if (autoIndex.get(oldId) === i) autoIndex.delete(oldId);
       }
       const height = data[i] === undefined ? FALLBACK : read(data[i], i);
@@ -148,7 +153,7 @@ function createHeightReads(c: HeightCache, warnOnce: WarnOnce) {
   };
   // A row that turns "auto" or back changes its styling, also when its px stays.
   const sampleChanged = (cache: Float64Array, i: number): boolean => {
-    const wasAuto = c.autoIndex.size > 0 && c.autoIndex.has(c.rowIdOf(c.readFrom[i], i));
+    const wasAuto = c.autoIndex.size > 0 && c.autoIndex.has(idOf(c.readFrom[i], i));
     return read(c.readFrom[i], i) !== cache[i] || wasAuto !== isAuto(c.readFrom[i], i);
   };
   const sampledHeightsDiffer = (cache: Float64Array, activeDataIndex: number): boolean => sampleDiffers(c.readFrom.length, (i) => c.readFrom[i] !== undefined, (i) => sampleChanged(cache, i), activeDataIndex);
