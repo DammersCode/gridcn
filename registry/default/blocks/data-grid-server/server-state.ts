@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DEFAULT_LABELS, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { DEFAULT_LABELS, serverSpecKey, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -136,6 +136,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   });
   const changeSpec = useCallback(
     (next: Partial<ServerSpec>) => {
+      const before = serverSpecKey(live.current.spec);
       const merged = { ...live.current.spec, ...next };
       if (merged.groupBy?.length === 0) delete merged.groupBy;
       if (merged.filterJoin !== "or") delete merged.filterJoin;
@@ -143,7 +144,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
       // Two changes in one effect (a URL restore) merge instead of overwriting each other.
       live.current.spec = merged;
       setSpec(merged);
-      live.current.afterChange();
+      // A filter row that waits for its value changes no row, so the page stays.
+      if (serverSpecKey(merged) !== before) live.current.afterChange();
     },
     [setSpec],
   );

@@ -58,6 +58,17 @@ export function hasFilterOnColumn(nodes: readonly FilterNode[], columnId: string
   return nodes.some((node) => (isFilterGroup(node) ? hasFilterOnColumn(groupChildren(node), columnId) : node.columnId === columnId && !hasBlankOperand(node)));
 }
 
+const activeLists = new WeakMap<readonly FilterNode[], readonly FilterNode[]>();
+
+/** The tree without the filters that have a {@link hasBlankOperand blank operand}, and without the groups they leave empty; the result keeps its identity per list. */
+export function activeFilters(nodes: FilterNode[]): FilterNode[];
+export function activeFilters(nodes: readonly FilterNode[]): readonly FilterNode[];
+export function activeFilters(nodes: readonly FilterNode[]): readonly FilterNode[] {
+  let active = activeLists.get(nodes);
+  if (!active) activeLists.set(nodes, (active = pruneFilterSpecs(nodes, (spec) => !hasBlankOperand(spec))));
+  return active;
+}
+
 /** Whether any filter of the tree narrows the rows: one without a {@link hasBlankOperand blank operand}. */
 export function hasActiveFilters(nodes: readonly FilterNode[]): boolean {
   return nodes.some((node) => (isFilterGroup(node) ? hasActiveFilters(groupChildren(node)) : !hasBlankOperand(node)));

@@ -483,7 +483,7 @@ function searchSlice(w: Applied): Partial<DataGridStoreState> {
 /** The view slice of the recompute: the view, the stale flag, the cursor carried into the view, and the search matches. */
 function viewSlice(env: SyncEnv, w: Applied): Partial<DataGridStoreState> {
   const { s, unchanged, nextStaleRowIds } = w;
-  const specChanged = w.nextSearchText !== s.searchText || filterSpecKey(w.nextFilterState) !== filterSpecKey(s.filterState) || w.nextFilterJoin !== s.filterJoin;
+  const specChanged = w.nextSearchText !== s.searchText || activeFilterSpecKey(w.nextFilterState) !== activeFilterSpecKey(s.filterState) || w.nextFilterJoin !== s.filterJoin;
   const followed = followedSelection(env, w, specChanged);
   const selectionApply = w.echo ? { ...w.selectionApply, selection: { ...w.echo, rows: (followed.selection ?? s.selection).rows } } : w.selectionApply;
   const staleChanged = nextStaleRowIds !== s.staleRowIds;

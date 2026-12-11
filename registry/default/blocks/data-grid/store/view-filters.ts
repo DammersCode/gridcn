@@ -1,6 +1,6 @@
 import type { FilterJoinOperator, FilterNode } from "../types";
 import { IGNORE_DIACRITICS, SEARCH_TEST, type SearchFilterSpec } from "../sort-filter/build-view-index";
-import { withRootJoin } from "../sort-filter/filter-tree";
+import { activeFilters, withRootJoin } from "../sort-filter/filter-tree";
 import { createWordMatchers } from "../sort-filter/find-search-matches";
 import type { DataGridStoreState } from "./types";
 
@@ -53,10 +53,10 @@ function withoutAccents(filters: FilterNode[]): FilterNode[] {
 /** How {@link viewFilters} joins the filters, adds the quick search, and folds accents. */
 export type ViewFilterOptions = { join?: FilterJoinOperator | undefined; search?: ViewSearch | null | undefined; ignoreDiacritics?: boolean | undefined };
 
-/** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered, plus the quick search under `searchMode="filter"`. */
+/** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered, none with a blank operand, plus the quick search under `searchMode="filter"`. */
 export function viewFilters(mode: "client" | "server", filters: FilterNode[], { join, search, ignoreDiacritics = false }: ViewFilterOptions = {}): FilterNode[] {
   if (mode === "server") return NO_FILTERS;
-  const joined = withRootJoin(filters, join);
+  const joined = withRootJoin(activeFilters(filters), join);
   const marked = ignoreDiacritics ? withoutAccents(joined) : joined;
   return search ? withSearch(marked, search) : marked;
 }

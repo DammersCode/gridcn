@@ -781,7 +781,7 @@ export function useDataGridHiddenCheckedCount(): number {
 }
 
 /**
- * Select-all header-marker checkbox tri-state: 'checked' (every view row is checked), 'indeterminate'
+ * Select-all header-marker checkbox tri-state: 'checked' (every view row that accepts a check is checked), 'indeterminate'
  * (some), 'unchecked' (none). It reads the rows channel only: a cell range (Ctrl+A) is not a checked row.
  * An empty grid reads 'unchecked'. `CompactSelection.hasAll` answers in O(its own run count).
  */

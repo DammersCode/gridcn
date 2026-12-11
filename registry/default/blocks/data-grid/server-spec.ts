@@ -1,4 +1,5 @@
 import type { FilterJoinOperator, FilterNode, SortSpec } from "./types";
+import { activeFilters } from "./sort-filter/filter-tree";
 
 /** A half-open row range: `start` is included, `end` is excluded. */
 export type RowRange = { start: number; end: number };
@@ -31,7 +32,8 @@ export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterStat
 
 const isEmptyGroupField = (key: string, value: unknown) => (key === "groupBy" || key === "aggregates") && Array.isArray(value) && value.length === 0;
 
-/** A spec compared by content: the generated `filterId`s change when the same filters are re-created, and an empty `groupBy` or `aggregates` equals none. */
+/** A spec compared by content: the generated `filterId`s change when the same filters are re-created, an empty `groupBy` or `aggregates` equals none, and a filter with a blank operand changes no row. */
 export function serverSpecKey(spec: ServerSpec): string {
-  return JSON.stringify(spec, (key, value: unknown) => (key === "filterId" || (key === "not" && value === false) || isEmptyGroupField(key, value) ? undefined : value));
+  const keyed = { ...spec, filters: activeFilters(spec.filters) };
+  return JSON.stringify(keyed, (key, value: unknown) => (key === "filterId" || (key === "not" && value === false) || isEmptyGroupField(key, value) ? undefined : value));
 }

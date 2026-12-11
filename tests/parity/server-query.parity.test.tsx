@@ -68,6 +68,21 @@ describe("the query layer in mode PS (server pagination)", () => {
   });
 });
 
+describe("the query layer in mode PS, a filter row without a value", () => {
+  it("keeps the page and fetches nothing", async () => {
+    const fetchRows = fetchFromLayer();
+    const grid = await mountLayer(fetchRows, "pages");
+    act(() => grid.server().pager.onPageChange(2));
+    await grid.ready();
+    const fetches = fetchRows.mock.calls.length;
+    act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "" }] as never));
+    await grid.ready();
+    expect(grid.server().pager.page).toBe(2);
+    expect(fetchRows.mock.calls.length).toBe(fetches);
+    expect(grid.state().filterState).toHaveLength(1);
+  });
+});
+
 describe("the query layer in mode SS (sortMode server)", () => {
   it("a sort reaches the database and the grid shows its order", async () => {
     const grid = await mountLayer(fetchFromLayer(), "pages");
