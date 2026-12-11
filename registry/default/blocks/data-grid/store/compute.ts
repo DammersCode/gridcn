@@ -605,11 +605,13 @@ export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSo
   return { searchMatches, searchMatchSet, searchMatchRows, searchMatchesCapped };
 }
 
-/** Cycles a column's sort direction: asc -> desc -> none (removed). */
-export function nextDirection(current: SortSpec["direction"] | undefined): SortSpec["direction"] | null {
-  if (current === undefined) return "asc";
-  if (current === "asc") return "desc";
-  return null;
+const DEFAULT_SORTING_ORDER: readonly (SortSpec["direction"] | null)[] = ["asc", "desc", null];
+
+/** The direction after `current` in `order` (default asc, desc, none); an unsorted column or a direction outside `order` takes its first entry. */
+export function nextDirection(current: SortSpec["direction"] | undefined, order: readonly (SortSpec["direction"] | null)[] = DEFAULT_SORTING_ORDER): SortSpec["direction"] | null {
+  const cycle = order.length > 0 ? order : DEFAULT_SORTING_ORDER;
+  const at = current === undefined ? -1 : cycle.indexOf(current);
+  return (at === -1 || at + 1 === cycle.length ? cycle[0] : cycle[at + 1]) ?? null;
 }
 
 /**
