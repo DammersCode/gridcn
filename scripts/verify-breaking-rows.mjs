@@ -37,7 +37,9 @@ function breakingEntries(changelog, section) {
 function releaseProblems(changelog, section, page, release) {
   const problems = [];
   const where = `a ${release} breaking changes page`;
-  const rows = new Set([...page.matchAll(/^\|\s*<span id="([^"]+)" \/>/gm)].map((m) => m[1]));
+  const rowIds = [...page.matchAll(/^\|\s*<span id="([^"]+)" \/>/gm)].map((m) => m[1]);
+  const rows = new Set(rowIds);
+  for (const id of new Set(rowIds.filter((id, i) => rowIds.indexOf(id) !== i))) problems.push(`${where}: row "${id}" appears more than once; keep one row per id`);
   const named = new Map();
   for (const { line, id, inline } of breakingEntries(changelog, section)) {
     if (inline) problems.push(`CHANGELOG.md line ${line}: a **Breaking** marker inside an entry; give it its own top-level entry`);

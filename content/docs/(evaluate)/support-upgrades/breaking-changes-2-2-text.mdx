@@ -18,6 +18,7 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | <span id="label-number-format" />Numbers in default labels | `1/1000+` | `1/1,000+`, in the grid `locale` | Update tests. |
 | <span id="dead-row-labels" />`labels.contextMenu.deleteRow` and `duplicateRow` | Declared, and never read | Removed | Set `deleteRows` and `duplicateRows`, which take the row count. |
 | <span id="too-many-open-text" />`labels.grouping.tooManyOpen` | `Too many groups are open. Close one first.` | `Too many rows to open.` | Set the label, or update tests. |
+| <span id="locale-digits" />Row numbers, count badges, sort priority and the lookup missing-character count | `1`, `2`, `3` in each locale | The digits of the grid `locale`, such as `١` in `ar-EG` | Set `labels.lookup.typeMore`, update tests, or pass `locale="en-US"`. |
 | <span id="calendar-locale-names" />The calendar of the `date` and `dateTime` editors in a grid with another `locale` | English month and weekday names, the week starts on Sunday | Names in the column or grid `locale`, the week starts on the first day of that locale | Set the column `locale`, or update tests. |
 
 ## Add-on labels [#addon-labels]
@@ -33,7 +34,7 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | <span id="views-limit-label" />`labels.views.limit` | A string with 50 in it | `(max) => string` | Return the text from `max`, such as ``(max) => `Limite von ${max} Ansichten erreicht.` ``. |
 | <span id="hidden-checked-text" />`labels.statusBar.hiddenChecked(3)` | `(+3 hidden)` | `(plus 3 hidden checked rows)` | Set the label, or update tests. |
 | <span id="page-number-digits" />The numbered page buttons in a grid with another `locale` | Latin digits | The digits of the grid `locale`, such as Arabic-Indic digits in `ar-EG` | Set `labels.pagination.pageNumber`, or update tests. |
-| <span id="addon-number-locale" />The comments counter and the row numbers of the import check step | `1234` | The number in the grid `locale`, such as `1.234` in `de-DE` | Set `labels.comments.counter`, or update tests. |
+| <span id="addon-number-locale" />The comments counter and the row numbers of the import check step | `1234` | The number in the grid `locale`, such as `1.234` in `de-DE` | Set `labels.comments.counter`. For the import row numbers, pass `locale` or update tests. |
 
 ## Attributes [#attributes]
 
@@ -42,12 +43,6 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | <span id="status-bar-cap-title" />The cell cap note of the status bar | The `title` of the whole bar | A tooltip on the `≈` sign and a screen reader note | Query the `≈` tooltip, not the `title` of the bar. |
 | <span id="keybindings-native-action" />`data-keybindings-action` of the copy, cut, and paste shortcuts | The translated label | `nativeCopy`, `nativeCut`, `nativePaste` | Update tests and styles. |
 | <span id="import-button-enabled" />The import button of a grid without a default append | `disabled`, with a `title` | Enabled and dimmed, with a `title`. It opens a dialog that shows the reason. | Assert the `title` or the reason in the dialog, not `disabled`. |
-| <span id="dropzone-size-text" />`Dropzone` size text | `2.0 MB`, `1000 B`, `1024 KB` | `2 MB`, `1,000 B`, `1,024 KB` | Update tests, or pass `formatSize`. |
-| <span id="imported-view-name" />The `importView` name of a file without a name | `View` | `labels.views.importedName`: `Imported view` | Pass `options.name`, or set the label. |
-| <span id="move-item-labels" />Header menu move items | `Move toward start`, `Move toward end` | `Move start`, `Move end` | Set `labels.contextMenu.moveTowardStart` and `moveTowardEnd`. |
-| <span id="label-number-format" />Numbers in default labels | `1/1000+` | `1/1,000+`, in the grid `locale` | Update tests. |
-| <span id="keybindings-native-action" />`data-keybindings-action` of the copy, cut, and paste shortcuts | The translated label | `nativeCopy`, `nativeCut`, `nativePaste` | Update tests and styles. |
-| <span id="locale-digits" />Row numbers, count badges, sort priority and page buttons | `1`, `2`, `3` in each locale | The digits of the grid `locale`, such as `١` in `ar-EG` | Update tests, or pass `locale="en-US"`. |
 
 ## Related
 
