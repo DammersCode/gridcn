@@ -236,42 +236,38 @@ function useImportAlertState() {
   const [mergeMessage, setMergeMessage] = useState<string | null>(null);
   /** Error key of a row hook or build that failed before `onImport`. */
   const [buildError, setBuildError] = useState<ImportErrorKey | "importBuildFailed" | "checkFailed" | null>(null);
-  return { unsupportedDrop, setUnsupportedDrop, mergeFailed, setMergeFailed, mergeMessage, setMergeMessage, buildError, setBuildError };
+  const resetAlerts = useCallback(() => {
+    setUnsupportedDrop(false);
+    setMergeFailed(false);
+    setMergeMessage(null);
+    setBuildError(null);
+  }, []);
+  return { unsupportedDrop, setUnsupportedDrop, mergeFailed, setMergeFailed, mergeMessage, setMergeMessage, buildError, setBuildError, resetAlerts };
 }
 
 type AlertState = ReturnType<typeof useImportAlertState>;
 
 type ConfirmRefs = { confirmTokenRef: { current: number }; abortControllerRef: { current: AbortController | null } };
 
-type FileInput<TData> = ConfirmRefs & {
+type FileInput<TData> = {
   open: boolean;
   file: File | undefined;
   allColumns: DialogColumns<TData>;
   loadFile: UseDataGridImportPreviewResult["loadFile"];
-  alerts: AlertState;
-  setIsValidating: (value: boolean) => void;
-  setCheckStep: (value: null) => void;
-  setDoneMessage: (value: null) => void;
+  setUnsupportedDrop: (value: boolean) => void;
+  /** Drops the run of the previous file: its confirm, its build, its check step and its alerts. */
+  resetRun: () => void;
 };
 
 /** Loads a chosen, dropped, or `file` prop file, and drops whatever the previous file left. */
-function useImportFileInput<TData>({ open, file, allColumns, loadFile, alerts, setIsValidating, setCheckStep, setDoneMessage, confirmTokenRef, abortControllerRef }: FileInput<TData>) {
-  const { setUnsupportedDrop, setMergeFailed, setMergeMessage, setBuildError } = alerts;
+function useImportFileInput<TData>({ open, file, allColumns, loadFile, setUnsupportedDrop, resetRun }: FileInput<TData>) {
   const onFile = useCallback(
     (file: File) => {
-      confirmTokenRef.current += 1;
-      abortControllerRef.current?.abort();
-      setIsValidating(false);
-      setCheckStep(null);
-      setUnsupportedDrop(false);
+      resetRun();
       const targets: ImportTargetColumn[] = allColumns.map((c) => ({ id: c.id, headerText: c.headerText, header: c.header }));
-      setDoneMessage(null);
-      setMergeFailed(false);
-      setMergeMessage(null);
-      setBuildError(null);
       void loadFile(file, targets);
     },
-    [allColumns, loadFile, confirmTokenRef, abortControllerRef, setIsValidating, setCheckStep, setUnsupportedDrop, setDoneMessage, setMergeFailed, setMergeMessage, setBuildError],
+    [allColumns, loadFile, resetRun],
   );
 
   const loadedPropFileRef = useRef<File | null>(null);
@@ -396,8 +392,7 @@ function useImportFinish<TData>({ props, storeApi, labels, alerts, setIsValidati
       setIsValidating(true);
       const token = ++confirmTokenRef.current;
       const signal = abortControllerRef.current?.signal ?? new AbortController().signal;
-      const { rejected } = built;
-      const { rows, flagged, source } = built;
+      const { rows, rejected, flagged, source } = built;
       void addNewColumns(built.newColumns, signal)
         .then(() => {
           if (confirmTokenRef.current !== token) return;
@@ -621,26 +616,25 @@ export function DataGridImportDialog<TData>(props: DataGridImportDialogProps<TDa
   }, [open, preview, build, checkStep, processImportRows, imported, storeApi, allColumns, hasCellParser, hasOnImport]);
   const reviewState = useImportReviewState({ preview: previewResult, reviewOptions, isValidating, allColumns, unreadableMessage: gridLabels.grid.editorTextRejected, labels });
 
-  useEffect(() => {
-    if (open) return;
+  const alerts = useImportAlertState();
+  const { setUnsupportedDrop, setBuildError, resetAlerts } = alerts;
+  const resetRun = useCallback(() => {
     confirmTokenRef.current += 1;
     abortControllerRef.current?.abort();
     setIsValidating(false);
-    setUnsupportedDrop(false);
-    setDoneMessage(null);
-    setMergeFailed(false);
-    setMergeMessage(null);
-    setBuildError(null);
     setCheckStep(null);
+    setDoneMessage(null);
+    resetAlerts();
+  }, [resetAlerts]);
+  useEffect(() => {
+    if (open) return;
+    resetRun();
     reset();
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the alert setters are state setters, declared below
-  }, [open, reset]);
+  }, [open, reset, resetRun]);
 
   const { confirmButtonRef, backFromCheck } = useCheckStepFocus(checkStep, setCheckStep);
-  const alerts = useImportAlertState();
-  const { setUnsupportedDrop, setMergeFailed, setMergeMessage, setBuildError } = alerts;
   const confirmRefs = { confirmTokenRef, abortControllerRef };
-  const onDropFiles = useImportFileInput({ open, file, allColumns, loadFile, alerts, setIsValidating, setCheckStep, setDoneMessage, ...confirmRefs });
+  const onDropFiles = useImportFileInput({ open, file, allColumns, loadFile, setUnsupportedDrop, resetRun });
   const finish = useImportFinish({ props, storeApi, labels, alerts, setIsValidating, setCheckStep, setDoneMessage, doneMessageOf: reviewState.doneMessageOf, ...confirmRefs });
   const { onConfirm, onCancel, importAnyway } = useImportConfirm({ props, checkStep, preview: previewResult, storeApi, allColumns, finish, setBuildError, setIsValidating, setCheckStep, ...confirmRefs });
   const importBlock = useImportBlock(onImport, open);

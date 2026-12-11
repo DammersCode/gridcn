@@ -65,7 +65,7 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <h3 className="text-sm font-semibold text-foreground">Event inspector</h3>
-      <div className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-muted/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/50">
+      <div className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-muted/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 forced-colors:has-focus-visible:outline-2 forced-colors:has-focus-visible:outline-[Highlight]">
         <div role="region" aria-label="Event inspector" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-2 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y">
           {entries.length === 0 ? (
             <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
@@ -77,7 +77,7 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
                     <span className="font-medium text-foreground">{entry.source}</span>
                     <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
                   </div>
-                  <pre className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x text-[11px] leading-snug text-muted-foreground">
+                  <pre className="text-[11px] leading-snug whitespace-pre-wrap break-all text-muted-foreground">
                     {JSON.stringify(entry.payload, null, 2)}
                   </pre>
                 </li>

@@ -186,8 +186,17 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     reveal(rowId) {
       const s = get();
       let next = s.expanded;
-      for (const id of treeAncestorIds(fullViewOf(s.viewIndex), rowId) ?? []) if (!isOpenNow(s, id)) next = toggleExpanded(next, id);
+      let refused = false;
+      for (const id of treeAncestorIds(fullViewOf(s.viewIndex), rowId) ?? []) {
+        if (isOpenNow(s, id)) continue;
+        const opened = toggleExpanded(next, id);
+        if (opened === next) refused = true;
+        next = opened;
+      }
       if (next !== s.expanded) commitExpanded(next);
+      if (!refused) return;
+      set(tooManyOpenAnnouncement);
+      if (process.env.NODE_ENV !== "production") warnGroupOnce(s.dataWrite, "reveal full", 'expanded holds 10,000 group ids, so reveal could not open every parent of the row. Close groups first, or use mode "expanded" and list the closed groups.');
     },
   };
 }

@@ -46,7 +46,7 @@ aliases: ["server query types", "grid query type", "orm adapter options", "drizz
 | --- | --- | --- |
 | `ValidatedChange` | `{ updates, inserts, deletes, moves, rejected }` | The writes of a `DataChange` that passed the column map. `values` use the stored `field` names. Each `where` matches the row id within `rowScope`. |
 | `WriteRefusal` | `{ rowId, columnId?, code, message }` | One refused row or cell of a `ValidatedChange`. Without `columnId`, it refuses the whole operation. It fits the `SaveRejection` of the grid. |
-| `WriteRefusalCode` | `ImportRefusalCode \| "not-writable" \| "not-found"` | Why the layer refuses a write. `"not-found"` means that the `where` matched no row, such as a deleted row or a row outside `rowScope`. |
+| `WriteRefusalCode` | `ImportRefusalCode \| "not-writable" \| "not-found"` | Why the layer refuses a write. `"not-found"` means that the `where` matched no row, such as a deleted row or a row outside `rowScope`. `WRITE_REFUSAL_MESSAGES` maps each code to its English `message`. |
 | `WriteCounts` | `{ updates, deletes, moves }` | What the `ApplyChange` of `save` returns: how many rows each write matched, in the order of the `ValidatedChange` lists. A 0 refuses that whole row id. |
 | `SaveAnswer` | `{ rejected }` | The answer of a save route. It fits the `SaveAck` of the grid. |
 | `ParseImportRowsOptions` | `{ columns, limits? }` | The options of `parseImportRows`. |

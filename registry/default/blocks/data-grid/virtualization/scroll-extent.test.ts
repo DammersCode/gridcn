@@ -10,7 +10,7 @@ function fakeElement() {
   const listeners = new Map<string, Listener>();
   const element = { scrollTop: 0, addEventListener: (type: string, fn: Listener) => listeners.set(type, fn), removeEventListener: (type: string) => listeners.delete(type) };
   const fire = (type: string, deltaY = 0, shiftKey = false) => listeners.get(type)?.({ deltaY, shiftKey });
-  return { element: element as unknown as HTMLElement, wheel: (deltaY = 100, shiftKey = false) => fire("wheel", deltaY, shiftKey), touch: (type: "touchmove" | "touchend") => fire(type) };
+  return { element: element as unknown as HTMLElement, wheel: (deltaY = 100, shiftKey = false) => fire("wheel", deltaY, shiftKey), touch: (type: "touchmove" | "touchend" | "touchcancel") => fire(type) };
 }
 
 /** Wheels from `start` to the edge in `step` px ticks without a settle; returns each tick's content move. */
@@ -124,6 +124,13 @@ describe("scroll-extent", () => {
       ({ touch }: ReturnType<typeof fakeElement>) => {
         touch("touchmove");
         touch("touchend");
+      },
+    ],
+    [
+      "a cancelled touch pan",
+      ({ touch }: ReturnType<typeof fakeElement>) => {
+        touch("touchmove");
+        touch("touchcancel");
       },
     ],
   ])("ends the gesture at the settle after %s, so a later thumb drag keeps the gain", (_, pan) => {

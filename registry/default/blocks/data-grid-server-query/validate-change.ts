@@ -7,7 +7,8 @@ import { type Operand, type Predicate, combine, leaf } from "./plan";
 import { toSafeText } from "./safe-text";
 import { isRecord } from "./typed";
 
-const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
+/** The English `message` of each `WriteRefusalCode`; a route maps the `code` to its own language. */
+export const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
 // The grid refuses every row of a save answer that lists more rejections than this.
 const MAX_WRITE_REJECTIONS = 10_000;
 

@@ -110,7 +110,7 @@ export function Accounts({ accounts }: { accounts: Account[] }) {
 }
 ```
 
-`unique()` compares the value with the other rows and with the other cells of the same paste or fill. Blank values pass. An import compares with the grid rows on the default append, and with `existingRows` in `buildImportedRows`. `unique()` takes `message` (default `"Must be unique"`) and `ignoreCase` (default `false`).
+`unique()` compares the value with the other rows and with the other cells of the same paste or fill. Blank values pass. An import compares with the grid rows on the default append, and with `existingRows` in `buildImportedRows`. `unique()` takes `message` (default `labels.grid.notUnique`, `"Must be unique"` in English) and `ignoreCase` (default `false`).
 
 ## Server mode
 

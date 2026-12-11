@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { Component, useState, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -143,6 +143,19 @@ describe("DataGridPaginationBar: first/last", () => {
     await page.getByRole("button", { name: "First page" }).click();
     await expect.element(page.getByText("1–25 of 101")).toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "First page" })).toBeDisabled();
+  });
+});
+
+describe("DataGridPaginationBar: keyboard focus at the edges", () => {
+  it("keeps the focus on Next when Enter reaches the last page, and marks it aria-disabled", async () => {
+    await render(<PaginatedGrid />);
+    const next = page.getByRole("button", { name: "Next page" });
+    next.element().focus();
+    for (let i = 0; i < 5; i++) await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("101–101 of 101")).toBeInTheDocument();
+    expect(document.activeElement).toBe(next.element());
+    await expect.element(next).toHaveAttribute("aria-disabled", "true");
+    expect(next.element().hasAttribute("disabled")).toBe(false);
   });
 });
 

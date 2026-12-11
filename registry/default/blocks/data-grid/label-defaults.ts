@@ -302,7 +302,7 @@ function markersLabels(fmt: Format): DataGridLabels["markers"] {
   };
 }
 
-function gridLabels(fmt: Format): DataGridLabels["grid"] {
+function gridLabels(fmt: Format, digits: Format): DataGridLabels["grid"] {
   return {
     gridName: "Data grid",
     emptyState: "No rows",
@@ -316,6 +316,8 @@ function gridLabels(fmt: Format): DataGridLabels["grid"] {
     longTextTooLong: (max) => `Too long: max ${fmt(max)} characters`,
     validationIssues: (issues) => issues.map(({ path, message }) => (path ? `${path}: ${message}` : message)).join("; "),
     rowIdTaken: "Another row already has this id.",
+    notUnique: "Must be unique",
+    number: digits,
     loading: "Loading…",
     datePlaceholder: "yyyy-mm-dd",
     dateCalendarAriaLabel: "Calendar",
@@ -539,6 +541,8 @@ function findReplaceLabels(fmt: Format): DataGridLabels["findReplace"] {
 /** The default labels in English; every number in a label is formatted with `locale`. */
 export function buildDefaultLabels(locale: string): DataGridLabels {
   const fmt = (value: number): string => value.toLocaleString(locale);
+  const digitFormat = new Intl.NumberFormat(locale, { useGrouping: false });
+  const digits = (value: number): string => digitFormat.format(value);
   return {
     toolbar: toolbarLabels(fmt),
     sort: sortLabels(fmt),
@@ -549,9 +553,9 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     detail: detailLabels(),
     pivot: pivotLabels(fmt),
     markers: markersLabels(fmt),
-    grid: gridLabels(fmt),
+    grid: gridLabels(fmt, digits),
     io: ioLabels(fmt, locale),
-    pagination: paginationLabels(fmt, (value) => value.toLocaleString(locale, { useGrouping: false })),
+    pagination: paginationLabels(fmt, digits),
     statusBar: statusBarLabels(fmt),
     views: viewsLabels(fmt),
     findReplace: findReplaceLabels(fmt),

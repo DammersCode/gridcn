@@ -7,6 +7,9 @@ import { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolba
 import { DataGridImportButton, DataGridImportDialog, DataGridExportButton } from "../data-grid-io/data-grid-io";
 import { DataGridSortList } from "../data-grid-sort-list/data-grid-sort-list";
 import { DataGridKeybindingsDialog } from "../data-grid-keybindings/keybindings-dialog";
+import { DataGridViews } from "../data-grid-views/views-menu";
+import { createMemoryViewsStorage } from "../data-grid-views/view-storage";
+import { emptyViewState } from "../data-grid-views/view-state";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -34,13 +37,30 @@ function expand(value: unknown): unknown {
 const longLabels = expand(buildDefaultLabels("en-US")) as DeepPartialLabels;
 
 /** The visible elements whose own text is cut: wider content than box, with overflow hidden; sr-only text is 1px wide by design. */
-function clipped(root: Element): string[] {
+function clipped(root: Element, counts: (el: HTMLElement) => boolean = () => true): string[] {
   return [...root.querySelectorAll<HTMLElement>("*")]
     .filter((el) => {
       const style = getComputedStyle(el);
-      return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && (style.overflowX === "hidden" || style.textOverflow === "ellipsis") && el.textContent?.trim();
+      return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1 && (style.overflowX === "hidden" || style.textOverflow === "ellipsis") && el.textContent?.trim() && counts(el);
     })
     .map((el) => `${el.tagName.toLowerCase()}[${el.getAttribute("data-slot") ?? el.getAttribute("aria-label") ?? ""}] "${el.textContent?.trim().slice(0, 40)}" ${el.scrollWidth}>${el.clientWidth}`);
+}
+
+/** The clipped elements that no own or ancestor `title` shows in full; such an ellipsis is by design. */
+const clippedUntitled = (root: Element): string[] => clipped(root, (el) => el.closest("[title]") === null);
+
+/** The placeholders cut by their input. */
+function cutPlaceholders(root: Element): string[] {
+  return [...root.querySelectorAll<HTMLInputElement>("input[placeholder]")]
+    .filter((input) => {
+      const probe = Object.assign(document.createElement("span"), { textContent: input.placeholder });
+      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:" + getComputedStyle(input).font;
+      document.body.append(probe);
+      const cut = probe.offsetWidth > input.clientWidth;
+      probe.remove();
+      return cut;
+    })
+    .map((input) => input.placeholder);
 }
 
 describe("150 percent text (guard)", () => {
@@ -65,15 +85,7 @@ describe("150 percent text (guard)", () => {
     );
     await expect.element(page.getByRole("dialog")).toBeVisible();
     expect(document.querySelector("[role=dialog]")?.textContent).toContain(grow("Keyboard shortcuts"));
-    const cutPlaceholders = [...document.querySelectorAll<HTMLInputElement>("input[placeholder]")].filter((input) => {
-      const probe = Object.assign(document.createElement("span"), { textContent: input.placeholder });
-      probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font:" + getComputedStyle(input).font;
-      document.body.append(probe);
-      const cut = probe.offsetWidth > input.clientWidth;
-      probe.remove();
-      return cut;
-    });
-    expect(cutPlaceholders.map((input) => input.placeholder)).toEqual([]);
+    expect(cutPlaceholders(document.body)).toEqual([]);
     expect(clipped(document.body)).toEqual([]);
   });
 
@@ -170,6 +182,45 @@ describe("150 percent text (guard)", () => {
       await page.viewport(414, 896);
     });
   }
+
+  for (const width of [414, 640]) {
+    it(`the filter group summary shows its full text at ${width} px`, async () => {
+      await page.viewport(width, 800);
+      const filters = [
+        { columnId: "name", operator: "contains", value: "a" },
+        { join: "and" as const, not: true, filters: [{ columnId: "age", operator: "gte", value: "" }] },
+      ];
+      await render(
+        <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={filters}>
+          <DataGridFilterMenu />
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: grow("Filters") }));
+      await expect.poll(() => document.querySelector("[data-grid-filter-group-summary]")).not.toBeNull();
+      const summary = document.querySelector("[data-grid-filter-group-summary]")!;
+      expect(summary.textContent).toBe(grow(buildDefaultLabels("en-US").toolbar.filterGroupNotAll));
+      expect(summary.scrollWidth).toBeLessThanOrEqual(summary.clientWidth);
+      expect(clippedUntitled(document.querySelector("[role=dialog]")!)).toEqual([]);
+      await page.viewport(414, 896);
+    });
+  }
+
+  it("the views popover does not clip a label or scroll sideways", async () => {
+    await page.viewport(1024, 800);
+    const storage = createMemoryViewsStorage({ version: 1, defaultViewId: "a", views: [{ id: "a", name: "Alpha", state: emptyViewState() }] });
+    await render(
+      <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels}>
+        <DataGridViews storage={storage} />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Alpha" }));
+    await expect.poll(() => document.querySelector("[data-grid-views]")).not.toBeNull();
+    const views = document.querySelector("[data-grid-views]")!;
+    expect(views.scrollWidth).toBeLessThanOrEqual(views.clientWidth);
+    expect(clipped(views)).toEqual([]);
+    expect(cutPlaceholders(views)).toEqual([]);
+    await page.viewport(414, 896);
+  });
 });
 
 const SEMICOLON_FILE = new File(["Name;Role\nAda;Admin"], "people.csv", { type: "text/csv" });

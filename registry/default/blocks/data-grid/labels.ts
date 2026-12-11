@@ -329,6 +329,10 @@ export type DataGridGridLabels = {
   validationIssues: (issues: readonly { path: string; message: string }[]) => string;
   /** Error of an edit, and the `onValidationError` message of a pasted, filled, deleted, or cut cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
   rowIdTaken: string;
+  /** The message of `unique()` without its own `message`. */
+  notUnique: string;
+  /** Text of a whole number that stands alone: a row number, the filter and sort count badges, and a sort priority. The default writes the digits of the grid locale without group separators. */
+  number: (value: number) => string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */

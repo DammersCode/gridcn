@@ -212,9 +212,9 @@ const mappingStateOf = (entry: ImportColumnMapping | undefined): MappingState =>
   entry?.undecided ? "undecided" : entry?.newColumn ? "new" : (entry?.gridColumnId ?? null) === null ? "skipped" : "mapped";
 
 const STATE_BADGES = {
-  skipped: { Icon: EyeOff, variant: "outline", className: "" },
-  new: { Icon: Plus, variant: "secondary", className: "" },
-  undecided: { Icon: CircleDashed, variant: "outline", className: "border-dashed border-foreground/40" },
+  skipped: { Icon: EyeOff, variant: "outline", className: "", label: (labels: DataGridLabels) => labels.io.skippedColumnBadge },
+  new: { Icon: Plus, variant: "secondary", className: "", label: (labels: DataGridLabels) => labels.io.newColumnBadge },
+  undecided: { Icon: CircleDashed, variant: "outline", className: "border-dashed border-foreground/40", label: (labels: DataGridLabels) => labels.io.notMappedBadge },
 } as const;
 
 /** The import columns that map to each grid column. */
@@ -298,7 +298,7 @@ function MappingHeadCell({ header, importColumnIndex, mapping, sourcesOf, mappin
           {stateBadge && (
             <Badge id={badgeId} data-mapping-label variant={stateBadge.variant} className={cn("max-w-full", stateBadge.className)}>
               <stateBadge.Icon aria-hidden="true" />
-              <span className="truncate">{state === "skipped" ? labels.io.skippedColumnBadge : state === "new" ? labels.io.newColumnBadge : labels.io.notMappedBadge}</span>
+              <span className="truncate">{stateBadge.label(labels)}</span>
             </Badge>
           )}
           {invalidCount > 0 && (
@@ -358,7 +358,7 @@ export function ImportMappingPreview({ preview, previewRows, importRowCount, map
                     <TableCell
                       key={columnIndex}
                       data-invalid={reason === undefined ? undefined : "true"}
-                      className={cn("truncate p-1.5 text-muted-foreground", mappingStateOf(preview.mapping[columnIndex]) === "skipped" && "line-through", reason !== undefined && "text-destructive underline decoration-wavy")}
+                      className={cn("p-1.5 break-words whitespace-normal text-muted-foreground", mappingStateOf(preview.mapping[columnIndex]) === "skipped" && "line-through", reason !== undefined && "text-destructive underline decoration-wavy")}
                       title={reason ? labels.io.invalidCellTitle(text, reason) : text}
                     >
                       {text}

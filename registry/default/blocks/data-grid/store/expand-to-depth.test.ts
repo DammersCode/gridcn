@@ -120,6 +120,17 @@ describe("the expanded id cap", () => {
     expect(state().expanded.ids).not.toContain("a");
     expect(warn.mock.calls).toEqual([["[data-grid] expanded holds 10,000 group ids, so toggleGroup opened nothing. Close groups first, or use mode \"expanded\" and list the closed groups."]]);
   });
+
+  it("announces and warns once when reveal cannot open a parent at the cap", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { state, actions } = make({ defaultExpanded: { mode: "collapsed", ids: manyIds(10_000) } });
+    const before = state().liveAnnouncement;
+    actions.reveal("a1x");
+    expect(state().liveAnnouncement).not.toBe(before);
+    actions.reveal("b1");
+    expect(state().expanded.ids).not.toContain("a");
+    expect(warn.mock.calls).toEqual([["[data-grid] expanded holds 10,000 group ids, so reveal could not open every parent of the row. Close groups first, or use mode \"expanded\" and list the closed groups."]]);
+  });
 });
 
 describe("expandToDepth on groups", () => {

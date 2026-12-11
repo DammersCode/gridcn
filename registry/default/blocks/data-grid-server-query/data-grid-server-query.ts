@@ -8,4 +8,4 @@ export type { QueryLimits } from "./limits";
 export type { RowCountMode } from "./parse-query";
 export type { GridQuery, ApplyChange, QueryCallOptions, GridQueryCallArgs, RowsAnswer, ValuesAnswer, AggregatesAnswer, GroupsAnswer, SelectionAnswer, AdapterCapabilities } from "./create-grid-query";
 export type { RowScope } from "./row-scope";
-export type { ValidatedChange, WriteRefusal, WriteRefusalCode, WriteCounts, SaveAnswer } from "./validate-change";
+export { type ValidatedChange, type WriteRefusal, type WriteRefusalCode, type WriteCounts, type SaveAnswer, WRITE_REFUSAL_MESSAGES } from "./validate-change";

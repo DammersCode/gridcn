@@ -151,13 +151,16 @@ export function DataGridPaginationPageSize(): ReactNode {
   );
 }
 
+// A focused edge button that turns disabled keeps the focus: a native disabled button drops it to the body.
+const EDGE_BUTTON = { focusableWhenDisabled: true, className: "data-disabled:pointer-events-none data-disabled:opacity-50" } as const;
+
 /** Jump to page 1; disabled on page 1. */
 export function DataGridPaginationFirst(): ReactNode {
   const { controls, labels } = usePaginationBarContext("DataGridPaginationFirst");
   const { page, onPageChange } = controls;
 
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.firstPage} disabled={page <= 1} onClick={() => onPageChange(1)}>
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.firstPage} {...EDGE_BUTTON} disabled={page <= 1} onClick={() => onPageChange(1)}>
       <ChevronsLeft className="rtl:rotate-180" />
     </Button>
   );
@@ -169,7 +172,7 @@ export function DataGridPaginationPrev(): ReactNode {
   const { page, onPageChange } = controls;
 
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.previousPage} disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.previousPage} {...EDGE_BUTTON} disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
       <ChevronLeft className="rtl:rotate-180" />
     </Button>
   );
@@ -213,7 +216,7 @@ export function DataGridPaginationNext(): ReactNode {
   const { page, hasMore, onPageChange } = controls;
 
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.nextPage} disabled={!hasMore} onClick={() => onPageChange(page + 1)}>
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.nextPage} {...EDGE_BUTTON} disabled={!hasMore} onClick={() => onPageChange(page + 1)}>
       <ChevronRight className="rtl:rotate-180" />
     </Button>
   );
@@ -225,7 +228,7 @@ export function DataGridPaginationLast(): ReactNode {
   const { page, pageCount, onPageChange } = controls;
 
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.lastPage} disabled={controls.totalRowCount === null || page >= pageCount} onClick={() => onPageChange(pageCount)}>
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={labels.lastPage} {...EDGE_BUTTON} disabled={controls.totalRowCount === null || page >= pageCount} onClick={() => onPageChange(pageCount)}>
       <ChevronsRight className="rtl:rotate-180" />
     </Button>
   );

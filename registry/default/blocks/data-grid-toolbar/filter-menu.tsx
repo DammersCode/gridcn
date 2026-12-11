@@ -345,7 +345,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
             {labels.toolbar.filter}
             {rowCount > 0 && (
               <Badge data-grid-filter-count="" variant="secondary" className="ms-1">
-                {rowCount}
+                {labels.grid.number(rowCount)}
               </Badge>
             )}
           </Button>
@@ -593,8 +593,8 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
       <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-md border p-2">
-        <div className="flex items-center gap-2">
-          <span data-grid-filter-group-summary="" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span data-grid-filter-group-summary="" className="flex-1 basis-40 text-xs text-muted-foreground">
             {group.not === true ? (group.join === "or" ? labels.toolbar.filterGroupNone : labels.toolbar.filterGroupNotAll) : group.join === "or" ? labels.toolbar.filterGroupAny : labels.toolbar.filterGroupAll}
           </span>
           <ButtonGroup data-grid-filter-group-header="" className="shrink-0">

@@ -95,4 +95,17 @@ describe('getRowHeight "auto"', () => {
     expect(grid.internal()._rowIsAuto(rows[0], 0)).toBe(true);
     expect(grid.internal()._rowIsAuto(rows[3], 3)).toBe(false);
   });
+  it("drops the measure of a row that leaves data of the same length, and keeps the measure of a row that moves", () => {
+    const getRowHeight = () => "auto" as const;
+    const props = (data: Row[]) => ({ columns, getRowId: (row: Row) => row.id, data, getRowHeight }) as unknown as InternalSyncProps;
+    const store = createDataGridStore(props(rows));
+    const internal = getInternalActions(store);
+    const heights = () => Array.from({ length: 4 }, (_, i) => store.getState().rowGeometry.heightOf(i));
+    internal._measureRows(new Map([["r0", 80], ["r1", 90]]));
+    const fresh = { id: "x", note: "x" };
+    internal._syncProps(props([rows[1]!, rows[2]!, rows[3]!, fresh]));
+    expect(heights()).toEqual([90, 36, 36, 36]);
+    internal._syncProps(props([rows[0]!, rows[1]!, rows[2]!, rows[3]!]));
+    expect(heights()).toEqual([36, 90, 36, 36]);
+  });
 });

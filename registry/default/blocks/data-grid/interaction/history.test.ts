@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { applyChange, createHistory, invertChange } from "./history";
 import { computeDuplicateBatch, startDuplicateCopies } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
@@ -378,6 +378,18 @@ describe("createHistory", () => {
 
     const restored = applyChange(deleted, invertChange(change), getRowId);
     expect(restored).toEqual(rows);
+  });
+
+  it("reads a NaN capacity as the default 100 and warns once per history", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const change = (rowId: string): DataChange<Row> => ({ source: "edit", ops: [{ type: "update", rowId, row: { id: rowId, name: "x", age: 0 }, prev: { id: rowId, name: "y", age: 1 } }] });
+    for (const history of [createHistory<Row>({ capacity: NaN }), createHistory<Row>()]) {
+      history.setCapacity(NaN);
+      for (let i = 0; i < 120; i++) history.push(change(String(i)));
+      expect(history.size).toBe(100);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
   });
 
   it("evicts the oldest entry once capacity is exceeded", () => {

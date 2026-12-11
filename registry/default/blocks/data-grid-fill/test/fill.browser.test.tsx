@@ -355,25 +355,32 @@ describe("data-grid-fill add-on", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     await selectValueColumn(2);
-    await dragHandleToRow(4); // fills the "value" column's rows 2-4 (6, 8, 10)
+    // the frozen sweep holds the pulse until the test releases it, however slow the run
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await dragHandleToRow(4); // fills the "value" column's rows 2-4 (6, 8, 10)
 
-    const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
-    await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
+      const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
+      await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
 
-    // exactly the written destination cells: "value" column (index 1), rows 2-4 — nothing else.
-    const stride = fillColumns.length;
-    const cells = fillCells();
-    const expected = [cells[1 + 2 * stride]!, cells[1 + 3 * stride]!, cells[1 + 4 * stride]!];
-    expect(flashed().every((c) => expected.includes(c))).toBe(true);
-    // the pulse plays the body-injected fade keyframe, not a static class, and its duration is
-    // consumer-configurable via --grid-flash-duration (styling-theming.mdx).
-    expect(flashed()[0]!.style.animation).toContain("grid-cell-flash");
-    expect(flashed()[0]!.style.animation).toContain("var(--grid-flash-duration");
-    const styleTags = [...document.querySelectorAll("style")].map((s) => s.textContent ?? "");
-    expect(styleTags.some((t) => t.includes("@keyframes grid-cell-flash"))).toBe(true);
-    expect(styleTags.some((t) => t.includes("--grid-flash-color") && t.includes("--grid-flash-intensity"))).toBe(true);
+      // exactly the written destination cells: "value" column (index 1), rows 2-4 — nothing else.
+      const stride = fillColumns.length;
+      const cells = fillCells();
+      const expected = [cells[1 + 2 * stride]!, cells[1 + 3 * stride]!, cells[1 + 4 * stride]!];
+      expect(flashed().every((c) => expected.includes(c))).toBe(true);
+      // the pulse plays the body-injected fade keyframe, not a static class, and its duration is
+      // consumer-configurable via --grid-flash-duration (styling-theming.mdx).
+      expect(flashed()[0]!.style.animation).toContain("grid-cell-flash");
+      expect(flashed()[0]!.style.animation).toContain("var(--grid-flash-duration");
+      const styleTags = [...document.querySelectorAll("style")].map((s) => s.textContent ?? "");
+      expect(styleTags.some((t) => t.includes("@keyframes grid-cell-flash"))).toBe(true);
+      expect(styleTags.some((t) => t.includes("--grid-flash-color") && t.includes("--grid-flash-intensity"))).toBe(true);
 
-    await expect.poll(() => flashed().length, { timeout: 5000 }).toBe(0);
+      await vi.advanceTimersByTimeAsync(1400);
+      await expect.poll(() => flashed().length, { timeout: 5000 }).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the pulse on the filled rows when a re-sort moves them", async () => {
@@ -383,16 +390,22 @@ describe("data-grid-fill add-on", () => {
     await renderFillGrid(data);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await selectValueColumn(2);
-    await dragHandleToRow(4);
-    const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
-    await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
+    // the frozen sweep keeps the pulse through the slow header clicks
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await dragHandleToRow(4);
+      const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
+      await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
 
-    const labelHeader = page.getByRole("columnheader", { name: "Label" });
-    await labelHeader.click();
-    await labelHeader.click();
+      const labelHeader = page.getByRole("columnheader", { name: "Label" });
+      await labelHeader.click();
+      await labelHeader.click();
 
-    const rowLabels = () => flashed().map((c) => c.closest('[role="row"]')!.querySelector('[data-column-id="label"]')!.textContent).sort();
-    expect(rowLabels()).toEqual(["L2", "L3", "L4"]);
+      const rowLabels = () => flashed().map((c) => c.closest('[role="row"]')!.querySelector('[data-column-id="label"]')!.textContent).sort();
+      expect(rowLabels()).toEqual(["L2", "L3", "L4"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a flashed cell that scrolls out of the viewport never replays its pulse on scroll-back", async () => {
@@ -403,21 +416,26 @@ describe("data-grid-fill add-on", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     await selectValueColumn(2);
-    await dragHandleToRow(4); // fills rows 2-4, inside the pulse window below
+    // the frozen sweep keeps the pulse window open, so only the viewport prune can clear the cells
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await dragHandleToRow(4);
 
-    const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
-    await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
+      const flashed = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-flash]')];
+      await expect.poll(() => flashed().length, { timeout: 2000 }).toBe(3);
 
-    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
-    const scroller = (grid.closest('[class*="overflow"]') ?? grid.parentElement) as HTMLElement;
-    // scroll the flashed rows out of the rendered window, then back in — still inside the 1400 ms
-    // pulse window, so without the viewport prune the remounted cells would replay the animation.
-    scroller.scrollTop = scroller.scrollHeight;
-    await expect.poll(() => document.querySelector('[data-grid-row-index="3"]'), { timeout: 2000 }).toBeNull();
-    scroller.scrollTop = 0;
-    await expect.poll(() => document.querySelector('[data-grid-row-index="3"]'), { timeout: 2000 }).not.toBeNull();
+      const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+      const scroller = (grid.closest('[class*="overflow"]') ?? grid.parentElement) as HTMLElement;
+      // without the viewport prune the remounted cells would replay the animation
+      scroller.scrollTop = scroller.scrollHeight;
+      await expect.poll(() => document.querySelector('[data-grid-row-index="3"]'), { timeout: 2000 }).toBeNull();
+      scroller.scrollTop = 0;
+      await expect.poll(() => document.querySelector('[data-grid-row-index="3"]'), { timeout: 2000 }).not.toBeNull();
 
-    expect(flashed().length).toBe(0);
+      expect(flashed().length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a runtime enableFill toggle hides the handle and makes mod+D a no-op, then restores both", async () => {

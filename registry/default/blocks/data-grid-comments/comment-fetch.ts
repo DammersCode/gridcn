@@ -58,7 +58,15 @@ type FetchRuntime = {
 
 type Fetcher = NonNullable<UseDataGridCommentsOptions["fetchComments"]>;
 
-/** Records a failed fetch, and lands an answer in the store with the cache eviction it may need. */
+/** Drops the oldest keys past `MAX_FAILED_ROWS`; both failure records keep insertion order. */
+function trimOldest(keys: { size: number; keys(): Iterable<string>; delete(key: string): boolean }): void {
+  for (const oldest of keys.keys()) {
+    if (keys.size <= MAX_FAILED_ROWS) return;
+    keys.delete(oldest);
+  }
+}
+
+/** Records a failed fetch, and lands an answer in the store with the cache eviction it needs. */
 function createAnswerHandlers(deps: FetchDeps, st: FetchRuntime, schedule: () => void) {
   const { store, now, optionsOf, dispatch, refreshBounds, warn, callSafely } = deps;
   const core = store.core;
@@ -66,15 +74,13 @@ function createAnswerHandlers(deps: FetchDeps, st: FetchRuntime, schedule: () =>
   function noteFailure(rowIds: readonly string[], reason: "error" | "limit"): void {
     const ts = now();
     for (const row of rowIds) st.failedAt.set(row, ts);
-    while (st.failedAt.size > MAX_FAILED_ROWS) {
-      const oldest = st.failedAt.keys().next().value;
-      if (oldest === undefined) break;
-      st.failedAt.delete(oldest);
-    }
+    trimOldest(st.failedAt);
     if (reason !== "limit") return;
     const [only] = rowIds;
-    if (rowIds.length === 1 && only !== undefined) st.failedRows.add(only);
-    else for (const row of rowIds) st.retryHalf.set(row, Math.max(1, Math.floor(rowIds.length / 2)));
+    if (rowIds.length === 1 && only !== undefined) {
+      st.failedRows.add(only);
+      trimOldest(st.failedRows);
+    } else for (const row of rowIds) st.retryHalf.set(row, Math.max(1, Math.floor(rowIds.length / 2)));
   }
 
   function applyAnswer(requestId: number, rowIds: string[], answer: readonly unknown[]): void {

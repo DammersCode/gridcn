@@ -157,7 +157,7 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
             swapOnHover && (isRowChannelSelected || isMixed) && "hidden",
           )}
         >
-          {rowNumber}
+          {labels.grid.number(rowNumber)}
         </span>
       )}
     </span>

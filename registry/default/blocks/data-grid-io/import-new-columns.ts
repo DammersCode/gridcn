@@ -76,6 +76,17 @@ export function guessImportColumnType(rows: readonly (readonly string[])[], impo
   return type ?? "text";
 }
 
+// A mapping edit keeps the rows array, so each column is guessed once per file; the WeakMap frees the guesses with the rows.
+const guessedTypes = new WeakMap<readonly (readonly string[])[], Map<number, ImportNewColumnType>>();
+
+function cachedGuess(rows: readonly (readonly string[])[], importColumnIndex: number): ImportNewColumnType {
+  let byColumn = guessedTypes.get(rows);
+  if (!byColumn) guessedTypes.set(rows, (byColumn = new Map<number, ImportNewColumnType>()));
+  let type = byColumn.get(importColumnIndex);
+  if (type === undefined) byColumn.set(importColumnIndex, (type = guessImportColumnType(rows, importColumnIndex)));
+  return type;
+}
+
 /** One {@link ImportNewColumn} per mapping entry with `newColumn`, its id clear of `taken` and of the ids before it. */
 export function importNewColumns(mapping: readonly ImportColumnMapping[], headers: readonly string[], rows: readonly (readonly string[])[], taken: ReadonlySet<string>): ImportNewColumn[] {
   const used = new Set(taken);
@@ -85,7 +96,7 @@ export function importNewColumns(mapping: readonly ImportColumnMapping[], header
     const header = headers[importColumnIndex] ?? "";
     const id = importColumnId(header, importColumnIndex, used);
     used.add(id);
-    columns.push({ id, header, type: guessImportColumnType(rows, importColumnIndex), importColumnIndex });
+    columns.push({ id, header, type: cachedGuess(rows, importColumnIndex), importColumnIndex });
   }
   return columns;
 }

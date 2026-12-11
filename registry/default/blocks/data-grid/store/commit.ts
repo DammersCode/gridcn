@@ -187,7 +187,7 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
       }
     }
   }
-  const contexts = validateContextsFor(nextData, s.columns, cells);
+  const contexts = validateContextsFor(nextData, s.columns, cells, s.labels);
   for (const { rowId, column, row, value } of cells) {
     const result = runValidateSync(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels), value, row, contexts.get(column.id));
     if ("error" in result && !result.thrown) flags.push({ rowId, columnId: column.id, message: result.error });
@@ -211,7 +211,7 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   const { column, dataRowIndex, row, cellType } = target;
   if (isColumnReadOnly(column, row, s)) return { noop: true };
   const validate = resolveColumnValidate(column, cellType, s.labels);
-  const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id) : undefined });
+  const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }], s.labels).get(column.id) : undefined });
   if (validated instanceof Promise) return { pending: validated };
   let nextValue: unknown;
   let warning: string | undefined;
@@ -404,7 +404,7 @@ export function computeCellPatchBatch(
     (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
         const row = s.data[rowIndex.get(p.rowId) ?? -1];
         return row === undefined ? [] : [{ columnId: p.columnId, row, value: p.value }];
-      }))).get(columnId);
+      }), s.labels)).get(columnId);
 
   for (let patchIndex = 0; patchIndex < patches.length; patchIndex++) {
     const patch = at(patches, patchIndex);
@@ -570,7 +570,7 @@ export function prevalidatePatches(
     };
   });
 
-  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (at(items, i).row === undefined ? [] : [{ columnId: patch.columnId, row: at(items, i).row, value: patch.value }])));
+  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (at(items, i).row === undefined ? [] : [{ columnId: patch.columnId, row: at(items, i).row, value: patch.value }])), s.labels);
   for (let i = 0; i < items.length; i++) at(items, i).ctx = contexts.get(at(patches, i).columnId);
   const results = runValidateBatch(items);
   if (results instanceof Promise) return results.then((resolved) => keepAccepted(patches, resolved, warnByPatch));

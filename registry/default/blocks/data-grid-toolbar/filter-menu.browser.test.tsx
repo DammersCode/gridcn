@@ -168,7 +168,7 @@ describe("DataGridFilterMenu row alignment", () => {
 });
 
 describe("DataGridFilterMenu group header summary", () => {
-  it("states the group join on the left and keeps the icon group inside the box", async () => {
+  it("states the group join before the icon group, which stays inside the box", async () => {
     await render(
       <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id}>
         <DataGridFilterMenu />
@@ -181,7 +181,10 @@ describe("DataGridFilterMenu group header summary", () => {
     expect(summary.textContent).toBe("Any of the following are true…");
     const header = document.querySelector<HTMLElement>("[data-grid-filter-group-header]")!;
     const box = header.closest("[data-grid-filter-group]")!.getBoundingClientRect();
-    expect(summary.getBoundingClientRect().right).toBeLessThanOrEqual(header.getBoundingClientRect().left);
+    // a narrow box wraps the icon group under the summary, so the full summary stays readable
+    const text = summary.getBoundingClientRect();
+    const icons = header.getBoundingClientRect();
+    expect(text.right <= icons.left || text.bottom <= icons.top).toBe(true);
     expect(header.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(violationsOutsideFocusGuards(results)).toEqual([]);

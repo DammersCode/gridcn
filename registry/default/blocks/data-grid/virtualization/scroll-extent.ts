@@ -48,6 +48,7 @@ export function createScrollScaler(element: HTMLElement): ScrollScaler {
   element.addEventListener("wheel", wheel, { passive: true });
   element.addEventListener("touchmove", stamp, { passive: true });
   element.addEventListener("touchend", lift, { passive: true });
+  element.addEventListener("touchcancel", lift, { passive: true });
 
   const read = (real: number, extent: ScrollExtent) => {
     const { realMax, virtualMax, viewport } = extent;
@@ -92,6 +93,7 @@ export function createScrollScaler(element: HTMLElement): ScrollScaler {
       element.removeEventListener("wheel", wheel);
       element.removeEventListener("touchmove", stamp);
       element.removeEventListener("touchend", lift);
+      element.removeEventListener("touchcancel", lift);
     },
   };
 }
