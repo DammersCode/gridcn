@@ -32,6 +32,6 @@ describe("an explicit undefined reads as an omitted option", () => {
     const store = makeStore();
     store.getState().actions.setSearchText("a", { matchCase: true, wholeCell: true });
     store.getState().actions.setSearchText("a", { matchCase: undefined, wholeCell: false });
-    expect(store.getState().searchOptions).toEqual({ matchCase: true, wholeCell: false });
+    expect(store.getState().searchOptions).toEqual({ matchCase: true, wholeCell: false, ignoreDiacritics: false });
   });
 });

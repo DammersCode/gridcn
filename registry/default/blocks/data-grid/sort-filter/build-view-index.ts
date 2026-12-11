@@ -76,6 +76,11 @@ export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: str
 
 const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
 
+/** Marks an internal filter spec that ignores the accents of Latin letters, under the grid's `ignoreDiacritics`. */
+export const IGNORE_DIACRITICS: unique symbol = Symbol("ignoreDiacritics");
+
+const ignoresDiacritics = (filter: FilterSpec): boolean => IGNORE_DIACRITICS in filter;
+
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
 
@@ -106,7 +111,7 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
     }
   }
   // custom matchers and accessors are stored row-erased at the row-generic boundary
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), ignoreDiacritics: ignoresDiacritics(filter), errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
   if (numberTest && getValue) {
     return (row: number) => {

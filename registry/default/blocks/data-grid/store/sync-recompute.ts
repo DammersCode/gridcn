@@ -20,6 +20,7 @@ import {
   resolveSortMode,
   resolveFilterMode,
   withFilterIds,
+  withIgnoreDiacritics,
 } from "./compute";
 import { badDepthMessage, expandedTest, laidRuleOf, sameGroupBy } from "./group-state";
 import { EXPANDED_CUT_MESSAGE, syncGroupState, syncPivotState } from "./group-sync";
@@ -84,7 +85,8 @@ function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilt
   const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
   const nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
   if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
-  return { nextSearchText, nextSearchMode, nextPageSize, nextPage };
+  const nextSearchOptions = withIgnoreDiacritics(s.searchOptions, props.ignoreDiacritics === true);
+  return { nextSearchText, nextSearchMode, nextSearchOptions, nextPageSize, nextPage };
 }
 
 /** Dev-warns once when an inline `getRowId` returns other ids for the same rows. */
@@ -186,8 +188,8 @@ function syncGrouping({ memory, deps }: SyncEnv, w: Shaped) {
   const nextGroupMode = groupModeOf(props);
   const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;
   const nextServerLayout = props.groupLayout ?? null;
-  const nextSearch = viewSearchOf({ searchMode: w.nextSearchMode, filterMode: w.nextFilterMode, searchText: w.nextSearchText, searchOptions: s.searchOptions, columns: nextColumns, hiddenColumns: nextHiddenColumns, groupBy: nextGroup.groupBy, pivotColumnIds: nextPivotColumnIds });
-  const nextViewFilters = viewFilters(w.nextFilterMode, w.nextFilterState, w.nextFilterJoin, nextSearch);
+  const nextSearch = viewSearchOf({ searchMode: w.nextSearchMode, filterMode: w.nextFilterMode, searchText: w.nextSearchText, searchOptions: w.nextSearchOptions, columns: nextColumns, hiddenColumns: nextHiddenColumns, groupBy: nextGroup.groupBy, pivotColumnIds: nextPivotColumnIds });
+  const nextViewFilters = viewFilters(w.nextFilterMode, w.nextFilterState, w.nextFilterJoin, nextSearch, w.nextSearchOptions.ignoreDiacritics);
   return { nextGroup, nextPivotColumnIds, nextPage, nextGroupMode, nextRequestedGroupBy, nextServerLayout, nextViewFilters };
 }
 
@@ -206,6 +208,7 @@ function syncInputsOf(memory: SyncMemory, w: Grouped): SyncInputs {
     columnGroupModel: memory.groupModel,
     pageKey: `${w.nextPage}|${w.nextPageSize}`,
     sortLocale: w.nextSortLocale,
+    ignoreDiacritics: w.nextSearchOptions.ignoreDiacritics,
     groupBy: w.nextGroup.groupBy,
     expanded: w.nextGroup.expanded,
     groupMode: w.nextGroupMode,
@@ -428,6 +431,7 @@ function specSlice({ props, ...w }: Applied): Partial<DataGridStoreState> {
     filterJoin: w.nextFilterJoin,
     searchText: w.nextSearchText,
     searchMode: w.nextSearchMode,
+    searchOptions: w.nextSearchOptions,
     sortControlled: props.sortState !== undefined,
     filterControlled: props.filterState !== undefined,
     filterJoinControlled: props.filterJoin !== undefined,

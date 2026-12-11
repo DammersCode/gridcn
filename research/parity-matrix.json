@@ -310,6 +310,57 @@
       "doc": "/docs/sort-filter-search/quick-search"
     },
     {
+      "id": "ignore-diacritics",
+      "feature": "Accent-insensitive filter and search",
+      "options": [
+        "ignoreDiacritics"
+      ],
+      "note": "A server request does not carry it.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "Z": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "API": {
+          "status": "n/a",
+          "reason": "Filter and search write no data."
+        }
+      },
+      "doc": "/docs/sort-filter-search/filtering"
+    },
+    {
       "id": "search-mode",
       "feature": "Search hides rows",
       "options": [

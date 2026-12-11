@@ -59,7 +59,7 @@ The search is a literal text match that ignores case by default. It ignores spac
 
 The search reads each cell as its search text. That is the `toSearchText` of its cell type, or else its `toText`. A column without a registered `type` matches its raw value as text. The built-in `select` type declares `toSearchText`, so a `select` column matches the choice label. Its filters match the stored value.
 
-`actions.setSearchText(text, { matchCase, wholeCell })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal the text. Both default to `false` and stay set across later searches. The [find and replace](/docs/sort-filter-search/find-replace) panel sets them.
+`actions.setSearchText(text, { matchCase, wholeCell })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal the text. Both default to `false` and stay set across later searches. The [find and replace](/docs/sort-filter-search/find-replace) panel sets them. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 

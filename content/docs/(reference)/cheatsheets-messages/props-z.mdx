@@ -75,6 +75,7 @@ Props of DataGrid, DataGridProvider.
 | `groupMode` | `"server"` shows the group rows of `groupLayout` and never buckets rows. | [Row grouping](/docs/rows-pages-menus/row-grouping) |
 | `hasDetail` | Whether a data row can open a detail row. | [Detail rows](/docs/rows-pages-menus/master-detail) |
 | `headerClickBehavior` | Sets what a plain header click does. Default `"sort"`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
+| `ignoreDiacritics` | Ignores the accents of Latin letters in the client filters, the quick search, and find and replace. Default `false`. | [Filtering](/docs/sort-filter-search/filtering) |
 | `inputDebounceMs` | Waits this many ms after the last keystroke before the grid's own text inputs commit. Default `200`. `0` commits each keystroke. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `isExpandedByDefault` | Whether a group row or tree parent opens by default under `expanded` mode `"rule"`. Only `true` opens it, and `ids` flip the answer. | [Tree data](/docs/rows-pages-menus/tree-data#open-rows) |
 | `keepDetailsMounted` | How many detail rows outside the window, or closed, stay mounted and hidden, so their content keeps its state. | [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows#before-you-start) |

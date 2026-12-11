@@ -1,5 +1,6 @@
 import type { BuiltInFilterOperator, FilterSpec } from "../types";
 import { defaultCompareText } from "./default-compare-text";
+import { stripDiacritics } from "./strip-diacritics";
 import { reportColumnOnce } from "../store/write-ack";
 
 function parseNumber(text: string): number | null {
@@ -16,6 +17,8 @@ export type FilterMatcherOptions = {
   custom?: ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Respects letter case in the text and set operators. Default `false`: `"bonn"` equals `"Bonn"`. */
   matchCase?: boolean | undefined;
+  /** Ignores the accents of Latin letters in the text and set operators: `"jose"` equals `"José"`. Default `false`. */
+  ignoreDiacritics?: boolean | undefined;
 };
 
 /** The grid a throw of `compare` or `custom` reports once for, per column; without it, once per function. */
@@ -23,6 +26,10 @@ export type ScopedFilterMatcherOptions = FilterMatcherOptions & { errorScope?: o
 
 const lowerCase = (text: string) => text.toLowerCase();
 const sameCase = (text: string) => text;
+const lowerCaseNoAccents = (text: string) => stripDiacritics(text.toLowerCase());
+
+const foldOf = ({ matchCase, ignoreDiacritics }: FilterMatcherOptions): ((text: string) => string) =>
+  ignoreDiacritics ? (matchCase ? stripDiacritics : lowerCaseNoAccents) : matchCase ? sameCase : lowerCase;
 
 const BUILT_IN_OPERATORS: ReadonlySet<string> = new Set<BuiltInFilterOperator>([
   "contains",
@@ -103,7 +110,7 @@ function stringChoices(filter: FilterSpec): string[] {
 export function matchesFilter(text: string, filter: FilterSpec, options: FilterMatcherOptions = {}): boolean {
   const op = filter.operator;
   if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options)(text);
-  const fold = options.matchCase ? sameCase : lowerCase;
+  const fold = foldOf(options);
   if (op === "empty") return text === "";
   if (op === "notEmpty") return text !== "";
 
@@ -190,7 +197,7 @@ function compareTextToParsedBound(text: string, bound: ParsedBound, columnId: st
 export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOptions = {}): (text: string) => boolean {
   const op = filter.operator;
   if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options);
-  const fold = options.matchCase ? sameCase : lowerCase;
+  const fold = foldOf(options);
   if (op === "empty") return (text) => text === "";
   if (op === "notEmpty") return (text) => text !== "";
 

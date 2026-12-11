@@ -24,6 +24,7 @@ export type SyncInputs = {
   /** `"<page>|<pageSize>"`: a page change rebuilds the paged view. */
   pageKey: string;
   sortLocale: string;
+  ignoreDiacritics: boolean;
   groupBy: readonly string[];
   expanded: ExpandedState;
   groupMode: "client" | "server";
@@ -47,6 +48,7 @@ export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
     a.columnGroupModel === b.columnGroupModel &&
     a.pageKey === b.pageKey &&
     a.sortLocale === b.sortLocale &&
+    a.ignoreDiacritics === b.ignoreDiacritics &&
     a.groupBy === b.groupBy &&
     a.expanded === b.expanded &&
     a.groupMode === b.groupMode &&

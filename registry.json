@@ -788,6 +788,11 @@
           "target": "components/data-grid/sort-filter/find-search-matches.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/sort-filter/strip-diacritics.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/sort-filter/strip-diacritics.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/sort-filter/filter-tree.ts",
           "type": "registry:component",
           "target": "components/data-grid/sort-filter/filter-tree.ts"

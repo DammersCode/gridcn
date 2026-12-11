@@ -4,6 +4,7 @@ import { warnDev } from "../is-dev";
 import { emptySelection } from "../selection";
 import {
   DEFAULT_SEARCH_OPTIONS,
+  withIgnoreDiacritics,
   computeViewIndex,
   defHiddenColumnIds,
   isColumnLayoutObject,
@@ -69,7 +70,7 @@ function initialFilters(init: InternalSyncProps, cellTypes: Record<string, CellT
   const filterJoin: "and" | "or" = (init.filterJoin ?? init.defaultFilterJoin) === "or" ? "or" : "and";
   const searchText = init.searchText ?? plainSeed(init.defaultSearchText) ?? "";
   const searchMode: "filter" | "highlight" = init.searchMode === "highlight" ? "highlight" : "filter";
-  return { filterState, filterJoin, searchText, searchMode, searchOptions: DEFAULT_SEARCH_OPTIONS };
+  return { filterState, filterJoin, searchText, searchMode, searchOptions: withIgnoreDiacritics(DEFAULT_SEARCH_OPTIONS, init.ignoreDiacritics === true) };
 }
 
 /** The sort, filter, search, page, and group state of the first render, controlled props first, then the seeds. */
@@ -99,7 +100,7 @@ export function resolveInitSpec(init: InternalSyncProps, layout: InitLayout, cel
     groupMode: groupModeOf(init),
     expanded,
     ...filters,
-    viewFilters: viewFilters(filterMode, filters.filterState, filters.filterJoin, search),
+    viewFilters: viewFilters(filterMode, filters.filterState, filters.filterJoin, search, filters.searchOptions.ignoreDiacritics),
   };
 }
 
@@ -121,6 +122,7 @@ export function seedSyncMemory(memory: SyncMemory, init: InternalSyncProps, seed
       columnGroupModel: memory.groupModel,
       pageKey: `${seed.page}|${seed.pageSize}`,
       sortLocale: seed.sortLocale,
+      ignoreDiacritics: seed.searchOptions.ignoreDiacritics,
       groupBy: seed.groupBy,
       expanded: seed.expanded,
       groupMode: seed.groupMode,

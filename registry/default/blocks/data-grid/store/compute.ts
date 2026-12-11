@@ -5,8 +5,6 @@ import type {
   FilterNode,
   GridRect,
   GridSelection,
-  Resolved,
-  SearchOptions,
   SortSpec,
   ViewCoord,
 } from "../types";
@@ -538,8 +536,14 @@ export function incrementalViewIndex(
   return result.viewIndex;
 }
 
+type StoreSearchOptions = DataGridStoreState["searchOptions"];
+
 /** The search options a store starts with: case-insensitive substring. */
-export const DEFAULT_SEARCH_OPTIONS: Resolved<SearchOptions> = { matchCase: false, wholeCell: false };
+export const DEFAULT_SEARCH_OPTIONS: StoreSearchOptions = { matchCase: false, wholeCell: false, ignoreDiacritics: false };
+
+/** `options` with `ignoreDiacritics`; the same object when the flag is unchanged. */
+export const withIgnoreDiacritics = (options: StoreSearchOptions, ignoreDiacritics: boolean): StoreSearchOptions =>
+  options.ignoreDiacritics === ignoreDiacritics ? options : { ...options, ignoreDiacritics };
 
 /** Max search hits collected before {@link findSearchMatches} early-exits; bounds worst-case work at 100k+ rows. */
 export const MAX_SEARCH_MATCHES = 1000;

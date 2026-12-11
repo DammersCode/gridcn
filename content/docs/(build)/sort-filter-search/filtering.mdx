@@ -6,7 +6,7 @@ type: feature
 aliases: ["filter", "filter rows", "filter groups", "and or filter", "filter operators"]
 ---
 
-A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover, and **Clear all** empties it. Code sets it with `actions.setFilterState()`, and `setFilterState([])` clears it.
+A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover. Code sets it with `actions.setFilterState()`. **Clear all** and `setFilterState([])` empty it.
 
 <ComponentPreview name="data-grid-sorting-filtering-demo" />
 
@@ -75,7 +75,7 @@ By default, every column offers the text operators: `contains`, `notContains`, `
 | `isNoneOf` | `string[]` | The cell text equals no entry. An empty list matches every row. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
 
-Case does not matter, unless the column sets `filter.matchCase`. Every value is text, such as `"5"`. A comparison reads both sides as numbers when both parse. Otherwise it compares them as text.
+Case does not matter unless the column sets `filter.matchCase`. Accents matter unless the grid sets `ignoreDiacritics`. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
 
 The `filter` object of a column changes this behavior for that column:
 
