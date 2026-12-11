@@ -11,10 +11,16 @@ import { pageUnitsOf } from "./view-paging";
 
 function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView }: StoreKit, s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void {
   const sorts = dropUnknownSorts(requested, s.columns);
-  if (!s.viewStale && sortSpecKey(sorts) === sortSpecKey(s.sortState)) return;
-  // Controlled: _syncProps writes the consumer's next `sortState` prop.
-  if (!s.sortControlled) set((s2) => ({ sortState: sorts, ...rebuildSpecView(s2, { sortState: sorts }) }));
-  emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)]);
+  const changed = sortSpecKey(sorts) !== sortSpecKey(s.sortState);
+  if (!s.viewStale && !changed) return;
+  // Controlled: _syncProps writes the consumer's next `sortState` prop and resets the page then.
+  if (s.sortControlled) return void emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)]);
+  const resetPage = changed && s.pageSize !== null && s.page !== 1;
+  set((s2) => {
+    const page = resetPage && !s2.pageControlled ? 1 : s2.page;
+    return { page, sortState: sorts, ...rebuildSpecView(s2, { page, sortState: sorts }) };
+  });
+  emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
 }
 
 function showAllRows({ set, get, dataWrite, rebuildPageView }: StoreKit): void {

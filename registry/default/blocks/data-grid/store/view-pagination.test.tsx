@@ -54,6 +54,31 @@ describe("paging the view", () => {
     expect(onPageChange).toHaveBeenLastCalledWith(1);
   });
 
+  it("a sort goes back to page 1 and reports it once", () => {
+    const onPageChange = vi.fn();
+    const m = mount({ onPageChange });
+    act(() => m.state().actions.setPage(3));
+    onPageChange.mockClear();
+    act(() => m.state().actions.toggleSort("n"));
+    act(() => m.state().actions.toggleSort("n"));
+    expect(m.state().page).toBe(1);
+    expect(m.shown()).toEqual(["r9", "r8", "r7"]);
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
+  it("a controlled sort goes back to page 1 when the parent applies it, and reports it once", async () => {
+    const onPageChange = vi.fn();
+    const onSortStateChange = vi.fn();
+    const m = mount({ onPageChange, sortState: [], onSortStateChange });
+    act(() => m.state().actions.setPage(3));
+    onPageChange.mockClear();
+    act(() => m.state().actions.toggleSort("n"));
+    await act(async () => m.rerender({ onPageChange, sortState: onSortStateChange.mock.lastCall?.[0], onSortStateChange }));
+    expect(m.state().page).toBe(1);
+    expect(m.shown()).toEqual(["r0", "r1", "r2"]);
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it("a streamed patch on another page lands in data", () => {
     const m = mount();
     act(() => m.state().actions.updateCells([{ rowId: "r9", columnId: "n", value: 99 }], { source: "stream" }));

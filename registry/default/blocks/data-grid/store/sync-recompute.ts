@@ -75,16 +75,16 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
 
 type Specs = Base & ReturnType<typeof syncSpecs>;
 
-/** The search and the page: a changed client filter or search goes back to page 1 and reports it. */
-function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilterJoin }: Specs) {
+/** The search and the page: a changed sort, filter or client search goes back to page 1 and reports it. */
+function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilterJoin, nextSortState }: Specs) {
   const nextSearchText = props.searchText ?? s.searchText;
   const nextSearchMode: DataGridStoreState["searchMode"] = props.searchMode === "highlight" ? "highlight" : "filter";
   const searchFilterKey = (mode: string, text: string) => (mode === "filter" && nextFilterMode === "client" ? text.trim() : "");
   const searchFilterChanged = searchFilterKey(nextSearchMode, nextSearchText) !== searchFilterKey(s.searchMode, s.searchText);
-  const filterSpecChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged;
+  const specChanged = filterSpecKey(nextFilterState) !== filterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged || nextSortState !== s.sortState;
   const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
-  const nextPage = props.page ?? (filterSpecChanged ? 1 : s.page);
-  if (filterSpecChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
+  const nextPage = props.page ?? (specChanged ? 1 : s.page);
+  if (specChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
   const nextSearchOptions = withIgnoreDiacritics(s.searchOptions, props.ignoreDiacritics === true);
   return { nextSearchText, nextSearchMode, nextSearchOptions, nextPageSize, nextPage };
 }
