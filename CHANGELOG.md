@@ -10,6 +10,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## Unreleased
 
 - Changed the deprecation warnings to one shape: "`old` is deprecated: use `new`.", with an optional reason. Every add-on prints its callback errors under its own prefix, such as `[data-grid-views]`, where the platform has no `reportError`; `callIsolated` and `reportCallbackError` of `data-grid-sdk` take that prefix.
+- The detail form demo sizes its detail row with `detailHeight="auto"`.
 - Added a Measure the notes button to the variable heights demo: `getRowHeight` returns `"auto"` for a row with a note.
 - Fixed unbounded and silent inputs. The measure of an "auto" row is dropped when the row leaves data of the same length, such as a rolling feed or a server page, so the measures no longer grow without end. `reveal` at the 10,000 open-group cap announces and warns once, as `toggleGroup` does. A cancelled touch ends the scroll gesture of a tall grid. `maxFiles: NaN` on `Dropzone` rejects every file, as a negative value does. A history `capacity` of `NaN` keeps 100 entries and warns once. The comments fetch caps its record of rows whose answer was too large. A mapping edit in the import dialog no longer guesses the type of each new column again.
 - Fixed `importDefaults.defaultDelimiter` that changed while the import dialog stayed mounted: the next file parsed with the old delimiter. Fixed the JSDoc of `useDataGridFill`, whose dashes showed as broken characters.
@@ -158,6 +159,9 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - The empty search of a `multiSelect` editor says "No results", as the lookup editor and the grid do. It said "No matches".
 - **Breaking:** the lookup and comments load failures end with a period: "Could not load options." and "Could not load comments.", as "Could not load rows." does. <!-- row: addon-load-failed-period -->
 - **Breaking:** the comments add-on refuses a write on a read-only grid or thread with the reason `"readOnly"`, not `"read-only"`, so `onCommentRejected` and the core skip reasons use one name. Compare against `"readOnly"`. <!-- row: comment-reason-read-only -->
+- Added the scopes `"checked-rows"` and `"ranges"` to `printGrid` and the print button, so a print takes the same `scope` as an export.
+- Renamed `useStashedPager` of `data-grid-pagination` to `useDataGridStashedPager`, which returns `{ pager }` like the other pager hooks. `useStashedPager` stays as a deprecated alias.
+- **Breaking:** the `onSkip` of `useDataGridHistory` reports rows that are not loaded with the reason `"unloaded-rows"`, not `"rows-not-loaded"`, as the row actions do. Compare against `"unloaded-rows"`. <!-- row: history-unloaded-rows -->
 - The `+N` indicator of a `multiSelect` cell writes its count in the grid `locale`, as the editor does. It used Western digits in every locale.
 - The `+N` indicator of a `multiSelect` cell lists the hidden labels in a tooltip while the cell has focus, and Escape closes it. Before, only a mouse hover showed them.
 - Fixed a plain-text paste over the character ceiling: it now announces `labels.grid.tooManyCells` instead of doing nothing.
@@ -325,7 +329,7 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - **Breaking:** the query layer and its four adapters throw at creation for a known `limits` entry that is not a number of 0 or more, such as `NaN` from an unset environment variable, and for `maxPageSize: 0`. In 2.1 the layer replaced such an entry with the default without a sign. `Infinity` still means no cap. <!-- row: query-limits-invalid -->
 - Fixed `createKyselyGridQuery` with a `dialect` other than `"pg"` or `"sqlite"`, such as `"postgres"`: it rendered PostgreSQL SQL with the SQLite branch. It throws at creation.
 - `handleGridRequest` warns once per code and path in a development build when it answers a 4xx or 501 and no `onRequestError` is set. Before, such a refusal left no trace on the server.
-- The query layer errors for a `rowScope` value that is missing or invalid, and for a custom operator on a Prisma or Supabase column, name the fix.
+- The query layer errors for a `rowScope` value that is missing or invalid, for a custom operator on a Prisma or Supabase column, and for a Prisma statement over the bind budget of its provider, name the fix.
 - **Breaking:** the options `onLocalChange` and `onFetchError` of `useDataGridComments` are `onCommentLocalChange` and `onCommentFetchError`, like the other comment callbacks. <!-- row: comment-callback-names -->
 - Added the type `KyselyFragment` to `data-grid-server-query-kysely`, the `where` and `order` type of the adapter, and a Kysely sample for `query.save(apply)` on the Kysely example page.
 - Fixed `createDrizzleGridQuery` with a MySQL or other non-PostgreSQL, non-SQLite table: it rendered PostgreSQL SQL, so each request answered a 500. It throws at creation and names the two dialects it supports.

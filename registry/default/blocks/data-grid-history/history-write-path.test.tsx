@@ -90,7 +90,7 @@ function sparseWithout(holeAt: number): Row[] {
 afterEach(cleanup);
 
 describe("undo over rows that are not loaded", () => {
-  it("keeps the entry, reports rows-not-loaded and announces a partial block", () => {
+  it("keeps the entry, reports unloaded-rows and announces a partial block", () => {
     const onSkip = vi.fn();
     const h = setup({ onSkip }, { getRowId: holeTolerantRowId });
     const prev = initialRows[1]!;
@@ -99,7 +99,7 @@ describe("undo over rows that are not loaded", () => {
 
     act(() => h.history().undo());
 
-    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-not-loaded", rowIds: ["b"] });
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "unloaded-rows", rowIds: ["b"] });
     expect(h.history().canUndo).toBe(true);
     expect(h.history().canRedo).toBe(false);
     expect(h.announcement()).toMatchObject({ kind: "historyBlocked", count: 1, partial: true });
@@ -130,7 +130,7 @@ describe("undo over rows that are not loaded", () => {
 
     act(() => h.history().redo());
 
-    expect(onSkip).toHaveBeenCalledWith({ direction: "redo", reason: "rows-not-loaded", rowIds: ["b"] });
+    expect(onSkip).toHaveBeenCalledWith({ direction: "redo", reason: "unloaded-rows", rowIds: ["b"] });
     expect(h.history().canRedo).toBe(true);
   });
 
@@ -162,7 +162,7 @@ describe("undo over rows that are not loaded", () => {
     act(() => h.history().undo());
 
     expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith({ direction: "undo", reason: "rows-not-loaded", rowIds: ["b"] });
+    expect(latest).toHaveBeenCalledWith({ direction: "undo", reason: "unloaded-rows", rowIds: ["b"] });
   });
 
   it("isolates a throwing onSkip", () => {
@@ -192,7 +192,7 @@ describe("undo over rows that are not loaded", () => {
 });
 
 describe("undo and redo over a server page", () => {
-  it("keeps the entry of a row on another page as rows-not-loaded, then undoes it on its page", () => {
+  it("keeps the entry of a row on another page as unloaded-rows, then undoes it on its page", () => {
     const onSkip = vi.fn();
     const h = setup({ onSkip }, { totalRowCount: 10 });
     const prev = initialRows[1]!;
@@ -201,7 +201,7 @@ describe("undo and redo over a server page", () => {
     h.swapData([{ id: "x", name: "Xena", age: 1 }]);
 
     act(() => h.history().undo());
-    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-not-loaded", rowIds: ["b"] });
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "unloaded-rows", rowIds: ["b"] });
     expect(h.history().canUndo).toBe(true);
 
     h.swapData(page1);
@@ -211,7 +211,7 @@ describe("undo and redo over a server page", () => {
 });
 
 describe("undo and redo over a cursor source", () => {
-  it("keeps the entry as rows-not-loaded when totalRowCount is null", () => {
+  it("keeps the entry as unloaded-rows when totalRowCount is null", () => {
     const onSkip = vi.fn();
     const h = setup({ onSkip }, { totalRowCount: null });
     const prev = initialRows[1]!;
@@ -220,7 +220,7 @@ describe("undo and redo over a cursor source", () => {
 
     act(() => h.history().undo());
 
-    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "rows-not-loaded", rowIds: ["b"] });
+    expect(onSkip).toHaveBeenCalledWith({ direction: "undo", reason: "unloaded-rows", rowIds: ["b"] });
     expect(h.history().canUndo).toBe(true);
   });
 });

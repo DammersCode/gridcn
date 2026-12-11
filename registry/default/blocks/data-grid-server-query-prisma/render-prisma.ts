@@ -89,7 +89,7 @@ export const maxBoundIds = (provider: PrismaProvider): number => BIND_BUDGET[pro
 
 /** Refuses a statement whose `where` binds more values than the provider takes: Prisma splits a plain `in` beyond it and merges wrong results. */
 export function assertBindBudget(where: unknown, provider: PrismaProvider, reserved = RESERVED_BINDS): void {
-  if (boundValues(where) + reserved > BIND_BUDGET[provider]) throw new QueryError("limit-exceeded", []);
+  if (boundValues(where) + reserved > BIND_BUDGET[provider]) throw new QueryError("limit-exceeded", [], `the Prisma statement binds more values than ${provider} takes; send fewer filter values or ids, or use the Drizzle or Kysely adapter`);
 }
 
 /** The operand as the Prisma field type takes it: `BigInt` for int8, text for decimals, `Date` for native dates. */

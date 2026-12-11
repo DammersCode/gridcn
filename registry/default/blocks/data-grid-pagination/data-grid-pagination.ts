@@ -16,4 +16,4 @@ export {
   DataGridPaginationLast,
 } from "./pagination-footer";
 
-export { useStashedPager } from "./pager-stash";
+export { useDataGridStashedPager, useStashedPager } from "./pager-stash";

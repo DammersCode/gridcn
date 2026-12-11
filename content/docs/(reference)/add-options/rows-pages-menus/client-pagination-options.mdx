@@ -108,7 +108,7 @@ export function CompactPager({ rows }: { rows: { id: string }[] }) {
 
 ## Server pager [#server-pager]
 
-`useDataGridServerPager` returns `{ pager, gridProps }` for rows that you fetch yourself. Its options are on [Server rows options](/docs/add-options/server/server-rows-options#pager-options). `useStashedPager()` returns the pager that a server hook stashed on the grid.
+`useDataGridServerPager` returns `{ pager, gridProps }` for rows that you fetch yourself. Its options are on [Server rows options](/docs/add-options/server/server-rows-options#pager-options). `useDataGridStashedPager()` returns `{ pager }`: the pager that a server hook stashed on the grid, or `null`. The deprecated `useStashedPager()` returns the pager alone.
 
 ## useDataGridPagination [#usedatagridpagination]
 

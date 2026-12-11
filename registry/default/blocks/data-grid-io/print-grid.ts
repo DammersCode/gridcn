@@ -1,6 +1,6 @@
 import type { DataGridReadState, GridDirection } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { buildExportHeaders, buildExportRows, exportRowPlan, exportRows } from "./export-grid";
+import { buildExportHeaders, buildExportRows, exportRowPlan, exportRows, type ExportScope } from "./export-grid";
 import { abortReason, cutText, sourceStateOf, type ExportSource } from "./export-source";
 
 /** Default number of rows printed when `maxRows` is not given. */
@@ -20,8 +20,8 @@ const PAPER_SIZE_CSS: Record<PrintPaperSize, string> = { A3: "A3", A4: "A4", Let
 
 /** Options for {@link printGrid}. */
 export type PrintGridOptions = {
-  /** Which rows to print: `"view"` (default) prints the current sort and filter order, every page of a paged grid; `"page"` the shown page only; `"all"` every row in `data` order; `"selection"` the selected rows in view order. */
-  scope?: "view" | "page" | "all" | "selection" | undefined;
+  /** Which rows to print: `"view"` (default) prints the current sort and filter order, every page of a paged grid; `"page"` the shown page only; `"all"` every row in `data` order; `"selection"` the selected rows in view order; `"checked-rows"` the checked rows; `"ranges"` the rows the cell ranges cover. */
+  scope?: ExportScope | undefined;
   /** Printed as an `<h1>` heading and the document title. */
   title?: string | undefined;
   /** Emit a `<thead>` header row; default `true`. */
