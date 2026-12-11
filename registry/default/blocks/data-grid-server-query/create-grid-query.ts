@@ -247,41 +247,23 @@ function valueText(value: unknown): string {
   return typeof value === "string" ? value : toSafeText(value);
 }
 
-/**
- * Builds the query methods of one table over an executor. Adapters call this; consumers call the adapter's factory.
- * The methods are own arrow properties, so `usersQuery.fetchRows` passes unbound.
- */
-export function createGridQuery<TRow = Record<string, unknown>, TContext = never, TWhere = unknown, TOrder = unknown, TCursor = never>(
-  options: CreateGridQueryOptions<TContext, TWhere, TOrder>,
-): GridQuery<TRow, TContext, TWhere, TOrder, TCursor> {
-  const { columns, executor, rowScope, rowCount, limits, timeZone } = options;
-  const map = mapOf(columns);
-  const { capabilities } = executor;
-  // A partial executor that only serves `validateChange` carries no capabilities.
-  const declared: AdapterCapabilities | undefined = capabilities;
-  const maxBoundIds = declared?.maxBoundIds;
-  if (maxBoundIds !== undefined && !(Number.isSafeInteger(maxBoundIds) && maxBoundIds > 0)) throw new Error("createGridQuery: `capabilities.maxBoundIds` must be a positive integer");
-  if (declared?.pivot && !executor.selectPivotKeys) throw new Error("createGridQuery: `capabilities.pivot` needs the executor's `selectPivotKeys`");
-  assertLimits(limits);
-  const cursorPaging = options.paging === "cursor";
-  if (cursorPaging) assertCursorColumns(columns, resolveLimits(limits));
-  const keyTextAlias = keyTextAliases(columns);
-  // `required` refuses blank writes and promises no NOT NULL, so only the primary key drops the NULL branch.
-  const nonNull = (column: PlanColumn): boolean => column.primaryKey;
-  if (typeof process !== "undefined" && process.env.NODE_ENV !== "production" && !map.visible.some((column) => column.searchable)) {
-    console.warn("gridcn query layer: no column sets `searchable`, so quick search matches every row.");
-  }
-  const internal = new WeakMap<object, RowsPlan>();
-  // The grid rejects a group key longer than 1,024 characters, so no limit above that lets one through.
-  const resolvedLimits = resolveLimits(limits);
-  const groupKeyCap = Math.min(resolvedLimits.maxGroupKeyLength, 1024);
+type CallScope<TContext> = { context?: TContext | undefined } | undefined;
+type CallOptions<TContext> = { signal?: AbortSignal | undefined; context?: TContext | undefined };
 
-  const scoped = (callOptions: { context?: TContext | undefined } | undefined): Predicate | undefined => {
+const alive = (signal: AbortSignal | undefined): void => signal?.throwIfAborted();
+
+/** The row scope of every call, and the plans this query made, so `where` and `orderBy` take only those. */
+function createQueryScope<TContext, TWhere, TOrder>(options: CreateGridQueryOptions<TContext, TWhere, TOrder>) {
+  const { columns, executor, rowScope, rowCount, limits, timeZone } = options;
+  const { capabilities } = executor;
+  const internal = new WeakMap<object, RowsPlan>();
+
+  const scoped = (callOptions: CallScope<TContext>): Predicate | undefined => {
     if (!rowScope) return undefined;
     if (callOptions?.context === undefined) throw new Error("rowScope: the call has no `context`; pass `{ context }` to every call of a query that sets rowScope");
     return rowScopePredicate(columns, rowScope(callOptions.context), resolveLimits(limits).maxNumberLength);
   };
-  const withScope = <P extends { where: Predicate }>(plan: P, callOptions: { context?: TContext | undefined } | undefined): P => {
+  const withScope = <P extends { where: Predicate }>(plan: P, callOptions: CallScope<TContext>): P => {
     const scope = scoped(callOptions);
     return scope ? { ...plan, where: combine("and", [plan.where, scope]) } : plan;
   };
@@ -291,7 +273,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
   };
   const parse = (input: unknown, callOptions?: { context?: TContext | undefined }): RowsPlan =>
     register(deepFreeze(withScope(parseQuery(input, { columns, request: "rows", rowCount, limits, timeZone, capabilities }), callOptions)));
-  const parseSelected = (input: unknown, callOptions: { context?: TContext | undefined } | undefined) => {
+  const parseSelected = (input: unknown, callOptions: CallScope<TContext>) => {
     const parsed = parseSelection(input, { columns, limits, timeZone, capabilities });
     return { include: parsed.include, plan: deepFreeze(withScope(parsed.plan, callOptions)) };
   };
@@ -300,7 +282,30 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     if (!known) throw new Error("gridcn query layer: this plan was not made by this query's `parse`; pass `where` and `orderBy` the plan that `parse` of the same query returned");
     return known;
   };
-  const alive = (signal: AbortSignal | undefined): void => signal?.throwIfAborted();
+  return { scoped, withScope, register, parse, parseSelected, trusted };
+}
+
+type QueryScope<TContext> = ReturnType<typeof createQueryScope<TContext, unknown, unknown>>;
+
+function pivotCellsOf(entry: RawGroupRow, plan: GroupsPlan, keyCount: number): (number | null)[] {
+  const cells = entry.pivotCells;
+  const expected = keyCount * plan.aggregates.length;
+  if (!Array.isArray(cells) || cells.length !== expected) throw new Error(`gridcn query layer: the executor answered ${Array.isArray(cells) ? cells.length : "no"} pivot cells for ${expected} generated columns`);
+  const out: (number | null)[] = [];
+  for (let start = 0; start < cells.length; start += plan.aggregates.length) {
+    for (const [offset, { column, reducer }] of plan.aggregates.entries()) {
+      const value = aggregateValue(cells[start + offset], column, reducer);
+      out.push(typeof value === "number" ? value : column.kind === "number" && typeof value === "string" ? Number(value) : null);
+    }
+  }
+  return out;
+}
+
+/** The groups request of `fetchRows`: one level of groups, with their pivot cells when the plan pivots. */
+function createGroupFetch<TWhere, TOrder>(executor: QueryExecutor<TWhere, TOrder>, limits: QueryLimits | undefined) {
+  // The grid rejects a group key longer than 1,024 characters, so no limit above that lets one through.
+  const resolvedLimits = resolveLimits(limits);
+  const groupKeyCap = Math.min(resolvedLimits.maxGroupKeyLength, 1024);
 
   /** Phase 1 of a pivot: the kept keys in one query over the page's scoped `where`, each with the test that keeps its rows. */
   const withPivotKeys = async (plan: GroupsPlan, pivot: NonNullable<GroupsPlan["pivot"]>, signal: AbortSignal | undefined): Promise<GroupsPlan> => {
@@ -318,20 +323,6 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const [first] = found;
     const total = first === undefined ? 0 : (countOf(first.total) ?? 0);
     return { ...plan, pivot: { ...pivot, keys, omitted: Math.max(0, total - keys.length) * plan.aggregates.length } };
-  };
-
-  const pivotCellsOf = (entry: RawGroupRow, plan: GroupsPlan, keyCount: number): (number | null)[] => {
-    const cells = entry.pivotCells;
-    const expected = keyCount * plan.aggregates.length;
-    if (!Array.isArray(cells) || cells.length !== expected) throw new Error(`gridcn query layer: the executor answered ${Array.isArray(cells) ? cells.length : "no"} pivot cells for ${expected} generated columns`);
-    const out: (number | null)[] = [];
-    for (let start = 0; start < cells.length; start += plan.aggregates.length) {
-      for (const [offset, { column, reducer }] of plan.aggregates.entries()) {
-        const value = aggregateValue(cells[start + offset], column, reducer);
-        out.push(typeof value === "number" ? value : column.kind === "number" && typeof value === "string" ? Number(value) : null);
-      }
-    }
-    return out;
   };
 
   const fetchGroups = async (plan: GroupsPlan, signal: AbortSignal | undefined): Promise<GroupsAnswer> => {
@@ -373,11 +364,21 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     }
     return answer;
   };
+  return fetchGroups;
+}
 
+/** `fetchRows` by offset, which also answers groups, and by keyset cursor. */
+function createRowFetch<TRow, TContext, TWhere, TOrder>(options: CreateGridQueryOptions<TContext, TWhere, TOrder>, withScope: QueryScope<TContext>["withScope"]) {
+  const { columns, executor, rowCount, limits, timeZone } = options;
+  const { capabilities } = executor;
+  const keyTextAlias = keyTextAliases(columns);
+  // `required` refuses blank writes and promises no NOT NULL, so only the primary key drops the NULL branch.
+  const nonNull = (column: PlanColumn): boolean => column.primaryKey;
+  const fetchGroups = createGroupFetch(executor, limits);
   // TRow is the row shape the caller declares for the projected columns
   const toRow = (row: Record<string, unknown>, projection: readonly PlanColumn[]): TRow => serializeRow(row, projection) as TRow;
 
-  const fetchRows = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<RowsAnswer<TRow> | GroupsAnswer> => {
+  const fetchRows = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<RowsAnswer<TRow> | GroupsAnswer> => {
     const planned = deepFreeze(withScope(parseQuery(input, { columns, request: "page", rowCount, limits, timeZone, capabilities }), callOptions));
     if (planned.kind === "groups") return fetchGroups(planned, callOptions?.signal);
     const plan = planned;
@@ -392,7 +393,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return { rows: page, hasMore: rows.length > size };
   };
 
-  const fetchCursorPage = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<RowsAnswer<TRow, string>> => {
+  const fetchCursorPage = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<RowsAnswer<TRow, string>> => {
     const parsed = parseQuery(input, { columns, request: "rows", limits, timeZone, paging: "cursor", capabilities });
     const resolved = resolveLimits(limits);
     const terms = parsed.orderBy;
@@ -419,8 +420,17 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     const nextCursor = last ? cursorAfter(last, keyTextAlias, ctx) : null;
     return { rows: rows.slice(0, size).map((row) => toRow(row, plan.projection)), hasMore, nextCursor };
   };
+  return { fetchRows, fetchCursorPage, toRow };
+}
 
-  const filterValues = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<ValuesAnswer> => {
+/** The set values, aggregates, and selection requests. */
+function createLookups<TRow, TContext, TWhere, TOrder>(options: CreateGridQueryOptions<TContext, TWhere, TOrder>, scope: QueryScope<TContext>, toRow: (row: Record<string, unknown>, projection: readonly PlanColumn[]) => TRow) {
+  const { columns, executor, limits, timeZone } = options;
+  const { capabilities } = executor;
+  const { withScope, parseSelected } = scope;
+  const map = mapOf(columns);
+
+  const filterValues = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<ValuesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "values", limits, timeZone, capabilities }), callOptions);
     alive(callOptions?.signal);
     if (plan.column.time && !executor.capabilities.localDayGrouping && (timeZone ?? "UTC") !== "UTC") throw new QueryError("unsupported", ["columnId"], 'the adapter lists set values of a time column by UTC day only; pass timeZone: "UTC"');
@@ -436,7 +446,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return { values: values.slice(0, MAX_VALUES) };
   };
 
-  const aggregates = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<AggregatesAnswer> => {
+  const aggregates = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<AggregatesAnswer> => {
     const plan = withScope(parseQuery(input, { columns, request: "aggregates", limits, timeZone, capabilities }), callOptions);
     if (!executor.capabilities.aggregates) throw new QueryError("unsupported", [], NO_CAPABILITY);
     if (plan.columns.length === 0) return {};
@@ -450,7 +460,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     return out;
   };
 
-  const selection = async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<SelectionAnswer<TRow>> => {
+  const selection = async (input: unknown, callOptions?: CallOptions<TContext>): Promise<SelectionAnswer<TRow>> => {
     const { plan, include } = parseSelected(input, callOptions);
     const signal = callOptions?.signal;
     alive(signal);
@@ -468,6 +478,38 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     else answer.rows = page.map((row) => toRow(row, projection));
     return answer;
   };
+  return { filterValues, aggregates, selection };
+}
+
+/** Throws at creation for an executor whose capabilities promise what it cannot do. */
+function assertCapabilities<TWhere, TOrder>(executor: QueryExecutor<TWhere, TOrder>): void {
+  // A partial executor that only serves `validateChange` carries no capabilities.
+  const declared: AdapterCapabilities | undefined = executor.capabilities;
+  const maxBoundIds = declared?.maxBoundIds;
+  if (maxBoundIds !== undefined && !(Number.isSafeInteger(maxBoundIds) && maxBoundIds > 0)) throw new Error("createGridQuery: `capabilities.maxBoundIds` must be a positive integer");
+  if (declared?.pivot && !executor.selectPivotKeys) throw new Error("createGridQuery: `capabilities.pivot` needs the executor's `selectPivotKeys`");
+}
+
+/**
+ * Builds the query methods of one table over an executor. Adapters call this; consumers call the adapter's factory.
+ * The methods are own arrow properties, so `usersQuery.fetchRows` passes unbound.
+ */
+export function createGridQuery<TRow = Record<string, unknown>, TContext = never, TWhere = unknown, TOrder = unknown, TCursor = never>(
+  options: CreateGridQueryOptions<TContext, TWhere, TOrder>,
+): GridQuery<TRow, TContext, TWhere, TOrder, TCursor> {
+  const { columns, executor, limits } = options;
+  const map = mapOf(columns);
+  assertCapabilities(executor);
+  assertLimits(limits);
+  const cursorPaging = options.paging === "cursor";
+  if (cursorPaging) assertCursorColumns(columns, resolveLimits(limits));
+  if (typeof process !== "undefined" && process.env.NODE_ENV !== "production" && !map.visible.some((column) => column.searchable)) {
+    console.warn("gridcn query layer: no column sets `searchable`, so quick search matches every row.");
+  }
+  const scope = createQueryScope(options);
+  const { scoped, register, parse, parseSelected, trusted } = scope;
+  const { fetchRows, fetchCursorPage, toRow } = createRowFetch<TRow, TContext, TWhere, TOrder>(options, scope.withScope);
+  const { filterValues, aggregates, selection } = createLookups(options, scope, toRow);
 
   const validate = (input: unknown, callOptions?: { context?: TContext | undefined }): ValidatedChange<TWhere> => {
     const change = validateChange(input, { columns, limits, scope: scoped(callOptions), nativeValue: executor.nativeValue?.bind(executor) });
@@ -495,7 +537,7 @@ export function createGridQuery<TRow = Record<string, unknown>, TContext = never
     validateChange: validate,
     save: (apply: ApplyChange<TWhere, TContext>) =>
       Object.assign(
-        async (input: unknown, callOptions?: { signal?: AbortSignal | undefined; context?: TContext | undefined }): Promise<SaveAnswer> => {
+        async (input: unknown, callOptions?: CallOptions<TContext>): Promise<SaveAnswer> => {
           const change = validate(input, callOptions);
           alive(callOptions?.signal);
           // the call arrived as GridQueryCallArgs<TContext>, whose deferred conditional TS cannot match to QueryCallOptions<TContext>
