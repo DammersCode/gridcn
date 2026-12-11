@@ -230,6 +230,7 @@ Measured in the 2.2 speed trial: Chromium, 740 visible cells, 100k and 1M rows. 
 - `pnpm docs:verify` type-checks every code sample, and a sample declares everything it uses. It limits code lines to 80 characters, sentences to 25 words and reference pages to 2,000 words.
 - A `**Breaking:**` changelog entry carries `<!-- row: id -->` and a matching `<span id="id" />` row on a 2.2 breaking-changes page (`scripts/verify-breaking-rows.mjs`).
 - A changed default text, attribute value or label is Breaking, even when only a consumer test sees it. Its row names the step that keeps the old text, or says to update the tests, and a test pins the new default.
+- A thrown error message or console text is not a label: the `code` (and `path`, where the error has one) is the contract. Changing the text needs a changelog entry, not a Breaking row. Text the grid shows to users stays a label.
 - A gzip budget miss raises `BUDGET_GZIP_BYTES` in `scripts/verify-feature-closure.mjs` to the measured value. Do not trim code for bytes.
 - Render docs and demos the same on the server and the client: pin locales, read the platform from a server snapshot, and check the server HTML. Hydration mismatches and sidebar flashes took six fixes.
 
