@@ -126,7 +126,7 @@ export function useUploadWorkbook() {
 
 ## Print
 
-`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Its `scope` is `view`, `page`, `all`, or `selection`, with visible columns in view order.
+`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Its `scope` takes the export scopes, with visible columns in view order.
 
 - Each cell shows the display text of its cell type (`toDisplayText`, else `toText`), so a formatted value prints as it reads on screen.
 - A cell aligns with the `align` of its cell type, in reading direction, so an end-aligned number stays at the end in a right-to-left page.

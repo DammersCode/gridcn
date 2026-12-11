@@ -492,6 +492,7 @@ export const HOOK_GROUPS = [
       ["useDataGridServerPager", "Builds the pager for rows you fetch yourself.", "/docs/server-pagination/load-rows-page"],
       ["useDataGridServerRows", "Fetches rows from your backend.", "/docs/add-options/server/server-rows-options"],
       ["useDataGridStashedPager", "Returns `{ pager }`: the pager that a server hook stashed on the grid.", "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager"],
+      ["useStashedPager", "Deprecated. Returns the pager that a server hook stashed on the grid.", "/docs/add-options/rows-pages-menus/client-pagination-options#server-pager"],
       ["useDataGridState", "Holds the data and the history together.", "/docs/clipboard-undo/undo-redo"],
       ["useDataGridUrlPagination", "Keeps `page` and `pageSize` in the URL.", "/docs/server-pagination/keep-pages-url"],
       ["useDataGridUrlState", "Keeps the sort, filter, and search in the URL.", "/docs/sort-filter-search/url-state"],
