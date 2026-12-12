@@ -97,8 +97,8 @@ export function createGroupActions({ set, get, dataWrite, followView, memory, pa
     const emitPivotOff = () => pivotOff && s.onPivotChange?.(pivotOff);
     if (heldForServer(s)) {
       set({ requestedGroupBy: groupBy });
-      // An uncontrolled page resets, and reports it, when the prop brings the new groupBy; a controlled one is asked now.
-      emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], ...(s.pageControlled ? [pages.emit] : []));
+      // The page resets, and reports it once, when the prop brings the new groupBy.
+      emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff]);
       return;
     }
     set((s2) => ({ ...regroup(s2, pages, groupBy, pivotOff ? NO_PIVOT : s2.pivotColumnIds), requestedGroupBy: null }));

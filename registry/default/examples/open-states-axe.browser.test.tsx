@@ -65,8 +65,9 @@ async function closePopups() {
   }
 }
 
-/** Opens each popup trigger inside `container` by keyboard, checks every rule, and closes it again; `max` bounds the count. */
-async function sweepTriggers(container: ParentNode, where: string, max: number, nested = 0) {
+/** Opens each popup trigger inside `container` by keyboard, checks every rule, and closes it again; `max` bounds the count. Returns how many opened. */
+async function sweepTriggers(container: ParentNode, where: string, max: number, nested = 0): Promise<number> {
+  let opened = 0;
   const baseline = openPopups().length;
   const seen = new Set<string>();
   const triggers = [...container.querySelectorAll<HTMLElement>('button[aria-haspopup], [role="combobox"], [data-grid-header-filter-trigger], [data-grid-header-menu-trigger]')]
@@ -80,19 +81,21 @@ async function sweepTriggers(container: ParentNode, where: string, max: number, 
   for (const trigger of triggers) {
     if (!trigger.isConnected || trigger.matches(":disabled, [aria-disabled='true']")) continue;
     const name = `${where} > ${trigger.getAttribute("aria-label") ?? trigger.textContent?.trim().slice(0, 30)}`;
-
     trigger.focus();
     await userEvent.keyboard("{Enter}");
     await wait(300);
     expect.soft(await violations(), name).toEqual([]);
     const popups = openPopups();
     expect.soft(popups.length, `${name} opens a popup`).toBeGreaterThan(baseline);
+    if (popups.length > baseline) opened++;
     if (nested > 0 && popups.length > baseline) await sweepTriggers(popups.at(-1)!, name, nested);
     for (let i = 0; i < 3 && openPopups().length > baseline; i++) {
       await userEvent.keyboard("{Escape}");
       await wait(200);
     }
+    expect.soft(openPopups().length, `${name} closes before the next trigger`).toBe(baseline);
   }
+  return opened;
 }
 
 type Person = { id: string; name: string; age: number };
@@ -125,14 +128,21 @@ const demos = import.meta.glob<{ default: ComponentType }>("./*-demo.tsx", { eag
 const demoEntries = Object.entries(demos).map(([path, mod]) => [path.slice(2, -4), mod.default] as const);
 
 describe("axe on every demo, closed and with each popup open", () => {
+  let demosWithPopups = 0;
   it.each(demoEntries)("%s", async (name, Demo) => {
     await page.viewport(1280, 800);
     await render(<main><Demo /></main>);
+    await expect.poll(() => document.querySelector('main [role="grid"], main [role="treegrid"]'), { timeout: 6000 }).not.toBeNull();
     await wait(400);
     expect.soft(await violations(), `${name} closed`).toEqual([]);
-    await sweepTriggers(document.querySelector("main")!, name, 8, 3);
+    if ((await sweepTriggers(document.querySelector("main")!, name, 8, 3)) > 0) demosWithPopups++;
     await closePopups();
   }, 120_000);
+
+  // a broken trigger selector would open nothing and pass every demo, so the count must stay at the 41 demos with popups
+  it("opened popups in the demos that have them", () => {
+    expect(demosWithPopups).toBeGreaterThanOrEqual(41);
+  });
 });
 
 afterEach(() => document.documentElement.classList.remove("dark"));
@@ -190,6 +200,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
 
   it("the cell editors of every cell type", async () => {
     setTheme();
+    let editors = 0;
     for (const Demo of [CellTypesDemo, DatePickerDemo, DateTimeDemo, LookupDemo, MultiSelectDemo]) {
       const { unmount } = await render(<main><Demo /></main>);
       await cellReady();
@@ -200,13 +211,17 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
         seen.add(columnId);
         await userEvent.keyboard("{Enter}");
         await wait(300);
+        if (document.activeElement?.matches("input, textarea") || popupOpen()) editors++;
         expect.soft(await violations(), `${Demo.name} ${columnId} editor`).toEqual([]);
         await closePopups();
         await userEvent.keyboard("{Escape}");
         await userEvent.keyboard("{ArrowRight}");
       }
+      expect.soft(seen.size, `${Demo.name} walks its columns`).toBeGreaterThan(1);
       await unmount();
     }
+    // 19 editable columns across the five demos open an editor
+    expect(editors).toBeGreaterThanOrEqual(19);
   }, 120_000);
 
   it("the filter menu with a filter row and its nested selects", async () => {
@@ -217,7 +232,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     await userEvent.click(page.getByRole("button", { name: "Add filter" }));
     await wait(300);
     expect.soft(await violations(), "filter row").toEqual([]);
-    await sweepTriggers(document.querySelector('[role="dialog"]')!, "filter row", 6);
+    expect(await sweepTriggers(document.querySelector('[role="dialog"]')!, "filter row", 6)).toBeGreaterThan(0);
   }, 60_000);
 
   it("the sort rows and their nested selects", async () => {
@@ -226,7 +241,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     await cellReady();
     await openWithKeyboard(page.getByRole("button", { name: "Sorts" }).element(), "dialog");
     await userEvent.click(page.getByRole("button", { name: "Add sort" }));
-    await sweepTriggers(document.querySelector('[role="dialog"]')!, "sort row", 4);
+    expect(await sweepTriggers(document.querySelector('[role="dialog"]')!, "sort row", 4)).toBeGreaterThan(0);
   }, 60_000);
 
   it("hover states of a menu item, a row, and a toolbar button", async () => {
@@ -273,7 +288,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     await userEvent.upload(page.elementLocator(document.querySelector('input[type="file"]')!), new File(["Name,Age,Extra\nAnn,x,1\nBo,3,2"], "p.csv", { type: "text/csv" }));
     await expect.element(page.getByText("1 invalid")).toBeInTheDocument();
     expect.soft(await violations(), "import map and preview step").toEqual([]);
-    await sweepTriggers(document.querySelector('[role="dialog"]')!, "import mapping", 4);
+    expect(await sweepTriggers(document.querySelector('[role="dialog"]')!, "import mapping", 4)).toBeGreaterThan(0);
     await userEvent.click(page.getByRole("button", { name: "Import", exact: true }));
     await expect.element(page.getByText("name is taken")).toBeInTheDocument();
     expect.soft(await violations(), "import check step").toEqual([]);

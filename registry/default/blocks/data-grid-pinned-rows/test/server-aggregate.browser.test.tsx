@@ -36,6 +36,8 @@ describe("server aggregate band", () => {
     await render(<Harness fetchAggregates={() => new Promise((r) => (resolve = r))} />);
     await vi.waitFor(() => expect(band()?.dataset["status"]).toBe("loading"));
     expect(band()?.getAttribute("aria-busy")).toBe("true");
+    // the loading cue pulses down to 80 percent only, where the text keeps 4.5:1
+    expect(getComputedStyle(band()!).animationName).toBe("grid-band-pulse");
     resolve({ qty: 4242 });
     await vi.waitFor(() => expect(band()?.dataset["status"]).toBe("ready"));
     expect(band()?.hasAttribute("aria-busy")).toBe(false);

@@ -181,18 +181,18 @@ type Shaped = Specs & ReturnType<typeof syncSearchAndPage> & ReturnType<typeof s
  * The one page reset of a prop sync: a changed sort, filter, client search, grouping or pivot goes back to page 1 and
  * reports it, on a controlled page too, unless the page prop already says 1.
  */
-function syncPageReset(s: DataGridStoreState, props: InternalSyncProps, changed: boolean): number {
-  if (changed && s.pageSize !== null && (props.page ?? s.page) !== 1) reportPageOne(s);
+function syncPageReset(s: DataGridStoreState, props: InternalSyncProps, nextPageSize: number | null, changed: boolean): number {
+  if (changed && nextPageSize !== null && (props.page ?? s.page) !== 1) reportPageOne(s);
   return props.page ?? (changed ? 1 : s.page);
 }
 
 /** The grouping, the pivot, the page and the view filters. */
 function syncGrouping({ memory, deps }: SyncEnv, w: Shaped) {
-  const { s, props, nextColumns, nextHiddenColumns } = w;
+  const { s, props, nextColumns, nextPageSize, nextHiddenColumns } = w;
   const { warnStoreOnce } = deps;
   const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
   const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group, warnStoreOnce);
-  const nextPage = syncPageReset(s, props, w.pageSpecChanged || !sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds);
+  const nextPage = syncPageReset(s, props, nextPageSize, w.pageSpecChanged || !sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds);
   const nextGroupMode = groupModeOf(props);
   const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;
   const nextServerLayout = props.groupLayout ?? null;
