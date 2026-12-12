@@ -732,7 +732,7 @@ function compileDate(column: PlanColumn, op: string, { text, pair, list }: Shape
 const MAX_SEARCH_WORDS = 32;
 
 // A copy of the grid's word rule, since this item does not depend on the grid; a parity test pins the two.
-const SEARCH_WORD = /["“„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
+const SEARCH_WORD = /["“”„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
 
 /** The words of a quick search, split as the grid splits them: at whitespace, a quoted phrase as one word, repeats once, at most {@link MAX_SEARCH_WORDS}. */
 export function searchWords(search: string): string[] {
