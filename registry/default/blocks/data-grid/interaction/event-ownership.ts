@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { GridAction, ViewCoord } from "../types";
+import type { Keymap, ViewCoord } from "../types";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
 import { treeColumnIndex, visibleColumnIndex } from "../columns/visible-column-index";
@@ -9,7 +9,7 @@ import type { DataGridStoreState } from "../store/types";
 import { groupIndexAt } from "../store/view-rows";
 import { viewShapeOf } from "../store/view-shape";
 
-export const GROUP_ROW_ACTIONS: ReadonlySet<GridAction> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
+export const GROUP_ROW_ACTIONS: ReadonlySet<keyof Keymap> = new Set(["toggleGroupRow", "expandGroupRow", "collapseGroupRow"]);
 
 /** Whether Enter has a cell action at `coord`: an edit, or the `activate` of the cell type. */
 export function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean {
@@ -21,7 +21,7 @@ export function cellTakesEnter(s: DataGridStoreState, coord: ViewCoord): boolean
  * tree column of a tree, ArrowRight and ArrowLeft always, and `toggleGroupRow` only on a parent whose cell has no Enter
  * action, so that Enter and Space still edit an editable data row.
  */
-export function offersHierarchyAction(s: DataGridStoreState, action: GridAction): boolean {
+export function offersHierarchyAction(s: DataGridStoreState, action: keyof Keymap): boolean {
   const active = s.activeCell;
   if (!active) return false;
   const groupIndex = groupIndexAt(s.viewIndex, active.row);

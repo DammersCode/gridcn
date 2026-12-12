@@ -1,4 +1,4 @@
-import type { GridAction, Keymap } from "../types";
+import type { Keymap } from "../types";
 import type { DataGridPlugin, GridCommand } from "../types";
 import type { PluginCellMenuCtx, PluginMenuItem } from "../plugin-menu-types";
 import { DEFAULT_KEYMAP } from "../keyboard";
@@ -258,7 +258,7 @@ export function mergePluginKeymaps(
           `plugin "${plugin.name}"'s binding for "${name}" repeats a key that another action, the default keymap, or the consumer's keymap already binds; the colliding binding is dropped`,
         );
       }
-      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept; // name comes from the keymap keys, which are GridActions
+      if (kept.length > 0 || given.length === 0) merged[name] = kept;
       if (takesSearchKey && merged.focusSearch) {
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));
