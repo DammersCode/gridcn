@@ -186,6 +186,11 @@ describe("planReplace", () => {
     expect(plan.patches[0]!.value).toBe(expected);
   });
 
+  it("plans nothing for a find text of only combining marks under ignoreDiacritics", () => {
+    const plan = planReplace(makeState([{ id: "a", name: "José", qty: 1, tag: null }]), "́", "X", { ignoreDiacritics: true });
+    expect(plan).toEqual({ patches: [], skipped: [], remaining: false });
+  });
+
   it("replaces a needle with a length-changing character in decomposed text", () => {
     const data = [{ id: "a", name: "i̇ and İ", qty: 1, tag: null }];
     const plan = planReplace(makeState(data), "İ", "x", {});

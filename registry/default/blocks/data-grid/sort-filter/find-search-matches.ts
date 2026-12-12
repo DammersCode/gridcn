@@ -28,6 +28,8 @@ export function createTextMatcher(search: string, options: SearchOptions & { ign
   if (trimmed === "") return null;
   const fold = foldOf(options);
   const needle = fold(trimmed);
+  // A text of only combining marks folds to "", which every text contains.
+  if (needle === "") return null;
   return options.wholeCell ? (text) => fold(text) === needle : (text) => fold(text).includes(needle);
 }
 
