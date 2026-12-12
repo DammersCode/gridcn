@@ -129,6 +129,22 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     const keys = ['  limit: (max) => "x",', '  refused: "x",', '  rowBusyHint: "x",', '  changedByOther: "x",', '  delimiter: "x",'].map((line) => failureLabelAt([line], 0)?.key);
     expect(keys).toEqual(["limit", "refused", "rowBusyHint", "changedByOther", undefined]);
   });
+
+  it("finds a label by its use as a state tooltip or title, whatever its key name", async () => {
+    const { stateLabelKeys } = await import("../scripts/docs-generate.mjs");
+    expect(stateLabelKeys("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["heldOpen"]);
+    expect(stateLabelKeys("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["pasteBlocked"]);
+    expect(stateLabelKeys("title={tree.held ? labels.grouping.heldOpen : undefined}")).toEqual(["heldOpen"]);
+    expect(stateLabelKeys("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
+    expect(stateLabelKeys("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
+  });
+
+  it("reads the key of a callback that prints as key threw", async () => {
+    const { callbackKeyAt } = await import("../scripts/docs-generate.mjs");
+    expect(callbackKeyAt('    reportColumnOnce(typeof grid === "object" ? grid : undefined, readOnly, column.id, "readOnly", error);')).toBe("readOnly");
+    expect(callbackKeyAt('  const link = callOnce(href, "href", () => href(value), () => null);')).toBe("href");
+    expect(callbackKeyAt("    reportOnce(storeApi, name, error);")).toBeNull();
+  });
 });
 
 describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {
