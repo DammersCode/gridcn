@@ -1,4 +1,4 @@
-import type { GridAction, Keymap } from "../types";
+import type { Keymap } from "../types";
 import { warnDevOnce } from "../is-dev";
 import { bindingSignature, isDefaultBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
@@ -93,7 +93,7 @@ export function bindingCanMatch(binding: string): boolean {
 /** `keymap` without the bindings the matcher can never hit. */
 export function withoutDeadBindings(keymap: Keymap): Keymap {
   const live: Keymap = {};
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
+  for (const [action, bindings] of Object.entries(keymap)) {
     // a default binding is valid by test, so a mount checks only the app and plugin bindings
     if (bindings) live[action] = bindings === DEFAULT_KEYMAP[action] ? bindings : bindings.filter(bindingCanMatch);
   }
@@ -153,7 +153,7 @@ export type SharedKeymapBinding = {
   /** The first-seen binding string of the combo (modifier order as written). */
   binding: string;
   /** The distinct actions bound to the combo, in keymap entry order. */
-  actions: readonly GridAction[];
+  actions: readonly (keyof Keymap)[];
   /** True when at least one binding of the combo is not a default binding of its action. */
   consumerInvolved: boolean;
 };
@@ -164,8 +164,8 @@ export type SharedKeymapBinding = {
  * Off macOS `ctrl` and `mod` both mean the Ctrl key, so they form one combo.
  */
 export function sharedKeymapBindings(keymap: Keymap, isMac: boolean = isMacPlatform()): SharedKeymapBinding[] {
-  const bySignature = new Map<string, { binding: string; actions: GridAction[]; consumerInvolved: boolean }>();
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) { // Object.entries loses the key union of the keymap record
+  const bySignature = new Map<string, { binding: string; actions: (keyof Keymap)[]; consumerInvolved: boolean }>();
+  for (const [action, bindings] of Object.entries(keymap)) {
     if (!bindings) continue;
     for (const binding of bindings) {
       const signature = bindingSignature(binding, !isMac);

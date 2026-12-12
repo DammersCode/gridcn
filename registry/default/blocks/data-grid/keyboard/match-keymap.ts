@@ -142,7 +142,7 @@ export function bindingSignature(binding: string, ctrlIsMod = false): string {
 }
 
 /** True when `binding` restates one of `action`'s `DEFAULT_KEYMAP` bindings (modifier order and key case aside). */
-export function isDefaultBinding(action: GridAction, binding: string): boolean {
+export function isDefaultBinding(action: keyof Keymap, binding: string): boolean {
   const defaults: readonly string[] | undefined = DEFAULT_KEYMAP[action];
   if (!defaults) return false;
   const signature = bindingSignature(binding);
