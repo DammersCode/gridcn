@@ -187,7 +187,7 @@ function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimite
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
   const chosen = DELIMITER_GUESSES.find((delimiter) => delimiter === csvDelimiter);
-  if (chosen === undefined && csvDelimiter !== undefined && process.env.NODE_ENV !== "production") warnDevOnce(`csvDelimiter ${JSON.stringify(csvDelimiter)} is not one of , ; tab |, so the delimiter is guessed`, "[data-grid-io]");
+  if (chosen === undefined && csvDelimiter !== undefined) warnDevOnce(`csvDelimiter ${JSON.stringify(csvDelimiter)} is not one of , ; tab |, so the delimiter is guessed`, "[data-grid-io]");
   const delimiter =
     chosen ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...DELIMITER_GUESSES] }).meta.delimiter);
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
