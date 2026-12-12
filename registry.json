@@ -868,6 +868,11 @@
           "target": "components/data-grid/store/follow-active-row.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/page-reset.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/page-reset.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/search-actions.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/search-actions.ts"

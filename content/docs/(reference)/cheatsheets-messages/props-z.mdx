@@ -58,6 +58,7 @@ Props of DataGrid, DataGridProvider.
 | `enableColumnSelection` | Turns on whole-column selection by Ctrl+Space, the header menu, and a header click in `"select"` mode. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableMultiRange` | Turns on several ranges by Ctrl or Cmd click. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableMultiRowSelection` | Lets the checks hold more than one row. `false` makes a check replace the checked row and removes the select-all checkbox. Default `true`. | [Row markers](/docs/rows-pages-menus/row-markers#single-row) |
+| `enableMultiSort` | Whether the sort holds more than one column. Default `true`. | [DataGrid props](/docs/components-props/data-grid-props#all-props) |
 | `enablePasteNewRows` | Whether a paste that runs past the last row adds rows through `createRow`. Default `true`. | [Change copy and paste](/docs/clipboard-undo/change-copy-paste) |
 | `enableRangeSelection` | Turns on range selection by shift-click, drag, and shift+arrow keys. Default `true`. | [Pointer selection](/docs/selection-shortcuts/pointer-selection) |
 | `enableRowDelete` | Whether the delete-rows key deletes. Default `true`. | [Row operations](/docs/rows-pages-menus/row-operations) |
@@ -174,6 +175,7 @@ Props of ColumnDef.
 | `renderCell` | Replaces how the cell looks. | [ColumnDef](/docs/components-props/column-def#prop-rendercell) |
 | `reorderable` | `false` stops the drag of this column. | [ColumnDef](/docs/components-props/column-def#prop-reorderable) |
 | `resizable` | `false` removes the resize handle and leaves the column out of autosize. | [ColumnDef](/docs/components-props/column-def#prop-resizable) |
+| `searchable` | Lets the client quick search, its highlight, and find and replace read this column. | [ColumnDef](/docs/components-props/column-def#fields) |
 | `setValue` | Returns a new row with the value written. | [ColumnDef](/docs/components-props/column-def#prop-setvalue) |
 | `sortable` | `false` removes the column from header-click sorting, the sort list, and the sort items of the header menu. | [ColumnDef](/docs/components-props/column-def#prop-sortable) |
 | `sortCompare` | Compares two rows for sorting. | [ColumnDef](/docs/components-props/column-def#prop-sortcompare) |
