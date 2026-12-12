@@ -357,3 +357,15 @@ describe("registry demos smoke: installed demos work immediately", () => {
     });
   }
 });
+
+describe("registry demos: color contrast of the light theme", () => {
+  const tinted = DEMOS.filter(([name]) => ["styling-patterns", "conditional-styling", "render-cell"].includes(name));
+  it.each(tinted)("%s passes axe color-contrast", async (_, el) => {
+    await render(el);
+    await vi.waitFor(() => expect(document.querySelector(DATA_CELL)).not.toBeNull(), { timeout: 5000 });
+    // A cell mid fade-in fails the rule; scroll-driven animations never finish, so only time-based ones are awaited.
+    await Promise.allSettled(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
+    const { violations } = await axe.run(document.body, { runOnly: ["color-contrast"] });
+    expect(violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")}: ${n.any[0]?.message ?? ""}`))).toEqual([]);
+  });
+});

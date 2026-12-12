@@ -37,7 +37,7 @@ const getRowClassName: GetRowClassName<Employee> = ({ row }) =>
 
 const getCellClassName: GetCellClassName<Employee> = ({ column, value }) => {
   if (column.id !== "performance" || typeof value !== "number") return undefined;
-  if (value < 50) return "text-destructive bg-destructive/10";
+  if (value < 50) return "bg-destructive/10 text-foreground";
   if (value >= 90) return "text-primary bg-primary/10";
   return undefined;
 };

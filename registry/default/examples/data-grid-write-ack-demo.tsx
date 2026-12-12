@@ -62,7 +62,7 @@ export default function DataGridWriteAckDemo(): ReactNode {
         <PendingCount />
       </DataGridProvider>
       {errors.length > 0 && (
-        <div role="status" className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+        <div role="status" className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-foreground">
           <ul className="m-0 list-none p-0">
             {errors.map(({ id, message }) => (
               <li key={id}>{message}</li>
