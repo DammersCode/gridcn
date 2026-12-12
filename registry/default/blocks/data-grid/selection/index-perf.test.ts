@@ -17,9 +17,9 @@ describe("computeDataRegion at scale", () => {
     };
     const referenceMs = bestMs(plainSweeps);
 
-    const start = performance.now();
-    const region = computeDataRegion({ col: 0, row: ROWS / 2 }, ROWS, 3, isEmptyAt);
-    const ms = performance.now() - start;
+    const grow = () => computeDataRegion({ col: 0, row: ROWS / 2 }, ROWS, 3, isEmptyAt);
+    const region = grow();
+    const ms = bestMs(grow);
 
     expect(region).toEqual({ x: 0, y: 0, width: 1, height: ROWS });
     expect(ms).toBeLessThan(budget({ floor: 10, cap: 40, k: 3, reference: referenceMs }));
