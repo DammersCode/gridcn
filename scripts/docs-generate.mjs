@@ -954,6 +954,23 @@ function scanMessageSites(rows) {
   }
 }
 
+/** The callback key that a `callOnce`, `reportOnce`, or `reportColumnOnce` call on `line` prints as "`key` threw:". */
+export function callbackKeyAt(line) {
+  return /\b(?:callOnce|reportOnce|reportColumnOnce)\(.*?"([\w.]+)",\s*(?:error\b|\(\))/.exec(line)?.[1] ?? null;
+}
+
+/** Fails for a "`key` threw:" site whose key the shared row does not name, so the row states each fallback. */
+function scanCallbackKeys(rows) {
+  const shared = rows.filter((m) => m.find === "${key} threw:");
+  for (const file of walkSources(join(root, BLOCKS))) {
+    const rel = relative(root, file).split(sep).join("/");
+    readLf(file).split("\n").forEach((line, i) => {
+      const key = callbackKeyAt(line);
+      if (key && !shared.some((m) => m.fix.includes(`\`${key}\``)) && !rows.some((m) => m.file === rel && line.includes(m.find))) problems.push(`messages: the row for "<function> threw" does not name \`${key}\` (${rel}:${i + 1})`);
+    });
+  }
+}
+
 const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy|readonly|rowaction)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
@@ -984,6 +1001,66 @@ function scanFailureLabels(rows) {
       const label = failureLabelAt(lines, i);
       if (label && !rows.some((m) => m.file === file && label.window.includes(m.find))) problems.push(`messages: the failure label ${label.key} (${file}:${i + 1}) has no row in Text the grid shows`);
     });
+  }
+}
+
+/** The tooltip and title expressions of `src`, each bounded by its brackets or by the end of its entry or statement. */
+function tooltipExpressions(src) {
+  const out = [];
+  for (const m of src.matchAll(/\b(?:tooltip|title|\w*Tooltip)\s*(?::|=(?!=))\s*/g)) {
+    const start = m.index + m[0].length;
+    const braced = src[start] === "{";
+    let i = start;
+    let depth = 0;
+    let quote = null;
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c) && --depth <= 0 && (depth < 0 || braced)) break;
+      else if (depth === 0 && (c === "," || c === ";")) break;
+      else if (depth === 0 && c === "\n" && !/^\s*[?:&|.]/.test(src.slice(i + 1, i + 40))) break;
+    }
+    out.push({ index: m.index, text: src.slice(start, i) });
+  }
+  return out;
+}
+
+// Shown in every state of its control, so it names the control and reports no limit.
+const ALWAYS_SHOWN_LABELS = new Set(["findReplace.replaceAll"]);
+
+/** The `group.key` labels that `src` shows as a tooltip or title in some states only, such as the reason on a turned-off control, with their line. */
+export function stateLabelUses(src) {
+  // shortcut: a computed key such as `labels.io[block]` is not read; resolve it when a use site needs a row.
+  return tooltipExpressions(src)
+    .filter(({ text }) => /(?<!\?)\?(?![?.])|&&|\|\|/.test(text))
+    .flatMap(({ index, text }) => [...text.matchAll(/labels\.(\w+)\.(\w+)/g)].map((match) => ({ line: src.slice(0, index).split("\n").length, label: `${match[1]}.${match[2]}` })))
+    .filter(({ label }) => !ALWAYS_SHOWN_LABELS.has(label));
+}
+
+/** The `group.key` of each label declaration line: core groups come from the `DataGridLabels["group"]` builder; an add-on file has no group. */
+function labelDeclarations(file) {
+  const lines = read(file).split("\n");
+  let group = "";
+  return lines.flatMap((line, i) => {
+    group = /DataGridLabels\["(\w+)"\]/.exec(line)?.[1] ?? group;
+    const key = /^\s*(\w+):/.exec(line)?.[1];
+    return key ? [{ file, group, key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? line : lines.slice(i, i + 2).join("\n") }] : [];
+  });
+}
+
+/** Fails for a label shown as a state tooltip or title with no row in Text the grid shows, whatever its key name. */
+function scanStateLabels(rows) {
+  const declarations = FAILURE_LABEL_FILES.flatMap(labelDeclarations);
+  // shortcut: an add-on label file declares no group, so its key matches by name; give it groups when two add-ons share a key.
+  const hasRow = (label) =>
+    declarations.some((d) => (d.group === "" ? label.endsWith(`.${d.key}`) : label === `${d.group}.${d.key}`) && rows.some((m) => m.file === d.file && d.window.includes(m.find)));
+  for (const file of walkSources(join(root, BLOCKS))) {
+    const rel = relative(root, file).split(sep).join("/");
+    for (const { line, label } of stateLabelUses(readLf(file))) if (!hasRow(label)) problems.push(`messages: the label ${label} (${rel}:${line}) shows as a state tooltip or title and has no row in Text the grid shows`);
   }
 }
 
@@ -1061,7 +1138,9 @@ function messagePages() {
     rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.column ?? "What to do", "Page"], rows)]);
   }
   scanMessageSites(all);
+  scanCallbackKeys(all);
   scanFailureLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
+  scanStateLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
   scanRefusalMessages(MESSAGES.find((s) => s.id === "query-refusals").rows);
   for (const o of OMITTED) if (!(sources.get(o.file) ?? read(o.file)).includes(o.line)) problems.push(`messages: OMITTED line "${o.line}" is gone from ${o.file}`);
   const used = new Set(MESSAGE_PAGES.flatMap((p) => p.sections));

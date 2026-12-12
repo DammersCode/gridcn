@@ -511,6 +511,28 @@ describe("DataGridUrlState back and forward", () => {
     expect(state.search).toBe("bo");
   });
 
+  it("warns once about a dropped param that back and forward apply again", async () => {
+    useThrottleClock();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <NuqsTestingAdapter searchParams="?sort=gone%3Aasc" hasMemory>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
+          <UrlStateProbe onResult={() => {}} />
+        </DataGridProvider>
+      </NuqsTestingAdapter>,
+    );
+    await flushThrottle();
+    for (const url of ["/?sort=age%3Adesc", "/?sort=gone%3Aasc&q=bo"]) {
+      window.history.replaceState({}, "", url);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    }
+    window.history.replaceState({}, "", "/");
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('column "gone"'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("sends one sort change to a server-sorted grid on popstate", async () => {
     useThrottleClock();
     const onSortStateChange = vi.fn();

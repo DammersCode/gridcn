@@ -74,7 +74,7 @@ Set the banner text with `labels.statusBar.pageSelected`, `selectAllMatching`, `
 
 | Reason | Cause |
 | --- | --- |
-| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, a pivot is on, or `isRowSelectable` is set on a result with `totalRowCount` or on a server tree. |
+| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, a pivot is on, or `isRowSelectable` is set and the result outruns the shown rows or is a server tree. |
 | `"needs-across-filters"` | The result outruns the shown rows, and `checkedRowsLifetime` is not `"across-filters"`. |
 | `"needs-total-row-count"` | A server-sorted or server-filtered grid, or a view with unloaded rows, has no `totalRowCount`. |
 | `"server-held"` | The server hook holds the rows of the previous spec. |

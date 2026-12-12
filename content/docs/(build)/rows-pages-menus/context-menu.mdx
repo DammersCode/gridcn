@@ -88,14 +88,14 @@ These rules gate the row items:
 - The insert items need `createRow`, and Duplicate needs `duplicateRow`. `enableRowDelete={false}` hides Delete.
 - A grouped server grid hides all of these items.
 - A `readOnly` grid turns off every item except Copy.
-- Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, because they insert next to the right-clicked row.
-- A turned-off row item shows the reason as its tooltip: `labels.contextMenu.rowActionReadOnly`, `rowActionHiddenChecked`, or `rowActionAllMatching`.
+- Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, as they insert at the clicked row.
+- A turned-off row item shows the reason as its tooltip: `labels.contextMenu.rowActionReadOnly`, `rowActionHiddenChecked`, or `rowActionAllMatching`. A tree parent that a filter holds open shows `labels.grouping.heldOpen`.
 
 An item that has a keymap action shows its key as a hint. The fill and header items show none. [Row operations](/docs/rows-pages-menus/row-operations) owns what each operation does.
 
 If a Cut or Copy write fails, the next menu opens with both items turned off and the `labels.contextMenu.clipboardFailed` tooltip.
 
-Row markers, the empty space below the last row, the scrollbar gutter, pinned rows, and unloaded rows have no menu. A right-click on them opens the browser menu.
+Row markers, the empty space below the last row, the scrollbar gutter, pinned rows, and unloaded rows open the browser menu.
 
 ## Custom menu items
 

@@ -5,7 +5,7 @@ icon: Droplet
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Drizzle. This route serves a `users` table with a serial `id` and the text columns `name`, `email`, and `role`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Drizzle. This route serves a `users` table with a serial `id` and the text columns `name`, `email`, and `role`.
 
 This demo answers from an in-memory table with the same route shape. Your ORM replaces the table.
 

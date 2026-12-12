@@ -194,6 +194,18 @@ describe("column layout URL sync", () => {
     expect(h.updates.length).toBe(updatesBefore);
   });
 
+  it("warns again when a re-apply drops another unknown id, and once for the same id", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = renderGrid({ searchParams: "?cols=ghost,city,name,age" });
+    await flush();
+    for (const params of ["?cols=phantom,city,name,age", "?cols=ghost,city,name,age"]) {
+      h.setSearchParams(params);
+      await act(async () => h.urlState().applyFromUrl());
+      await flush();
+    }
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("URL layout entries"))).toHaveLength(2);
+  });
+
   it("applyFromUrl resets a part whose param is gone", async () => {
     const h = renderGrid({ searchParams: "?cols=city,name,age&hide=age" });
     await flush();

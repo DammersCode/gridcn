@@ -82,7 +82,7 @@ The callback receives the whole filter tree as `FilterNode[]`. A node is a filte
 A `FilterSpec` holds `columnId`, `operator`, and `value`. The `value` is a string for most operators. Numbers and dates are text, such as `"30"` and `"2025-01-31"`. These operators differ:
 
 - `isBetween` takes an inclusive `[min, max]` pair. An empty string leaves that bound open.
-- `isAnyOf` and `isNoneOf` take a `string[]`. An empty `isAnyOf` list matches no row. An empty `isNoneOf` list matches every row.
+- `isAnyOf` and `isNoneOf` take a `string[]`. An empty list is a filter without a value, so it keeps every row.
 - `empty` and `notEmpty` take no value.
 
 The callback fires for the filter menu, header filters, and `setFilterState`, with or without a `filterState` prop. `setFilterState` with the current tree does nothing. With `filterMode="server"`, the grid tracks the filters and never filters `data`. Fetch the matching rows, for example with `useDataGridServerRows`.

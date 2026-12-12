@@ -129,6 +129,29 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     const keys = ['  limit: (max) => "x",', '  refused: "x",', '  rowBusyHint: "x",', '  changedByOther: "x",', '  delimiter: "x",'].map((line) => failureLabelAt([line], 0)?.key);
     expect(keys).toEqual(["limit", "refused", "rowBusyHint", "changedByOther", undefined]);
   });
+
+  it("finds a label by its use as a state tooltip or title, whatever its key name", async () => {
+    const { stateLabelUses } = await import("../scripts/docs-generate.mjs");
+    const labelsOf = (src: string) => stateLabelUses(src).map((use: { label: string }) => use.label);
+    expect(labelsOf("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["contextMenu.pasteBlocked"]);
+    expect(labelsOf("tooltip: ok ? undefined : labels.contextMenu.rowActionReadOnly,")).toEqual(["contextMenu.rowActionReadOnly"]);
+    expect(labelsOf("<Badge title={reasons && labels.io.invalidReasonsTitle(reasons)}>")).toEqual(["io.invalidReasonsTitle"]);
+    expect(labelsOf("<Item tooltip={held ? labels.grouping.heldOpen : undefined} />")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("  const tooltip = held\n    ? labels.grouping.heldOpen\n    : undefined;\n  run();")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;")).toEqual(["contextMenu.rowActionAllMatching", "contextMenu.rowActionHiddenChecked"]);
+    expect(labelsOf("<b title={labels.io.close} aria-label={open ? labels.io.open : labels.io.shut} />")).toEqual([]);
+    expect(labelsOf("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
+    expect(labelsOf("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
+    expect(stateLabelUses("a();\n  tooltip: held ? labels.grouping.heldOpen : undefined,")[0]?.line).toBe(2);
+  });
+
+  it("reads the key of a callback that prints as key threw", async () => {
+    const { callbackKeyAt } = await import("../scripts/docs-generate.mjs");
+    expect(callbackKeyAt('    reportColumnOnce(typeof grid === "object" ? grid : undefined, readOnly, column.id, "readOnly", error);')).toBe("readOnly");
+    expect(callbackKeyAt('  const link = callOnce(href, "href", () => href(value), () => null);')).toBe("href");
+    expect(callbackKeyAt("    reportOnce(storeApi, name, error);")).toBeNull();
+  });
 });
 
 describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {

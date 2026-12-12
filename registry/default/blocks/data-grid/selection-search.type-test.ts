@@ -31,6 +31,22 @@ export function byWordIsABoolean() {
   actions.setSearchText("ada london", { byWord: "no" });
 }
 
+export function sortingOrderTakesDirectionsOnly() {
+  const newestFirst = ["desc", "asc", null] as const;
+  const column: ColumnDef<Row> = { id: "name", header: "Name", accessorKey: "name", sortingOrder: newestFirst };
+  // @ts-expect-error "up" is no sort direction
+  const typo: ColumnDef<Row> = { id: "name", header: "Name", accessorKey: "name", sortingOrder: ["up"] };
+  return [column, typo];
+}
+
+export function textFlagsAreBooleans() {
+  DataGrid({ data: rows, columns, tooltipWhenTruncated: true, ignoreDiacritics: true });
+  // @ts-expect-error tooltipWhenTruncated is a boolean
+  DataGrid({ data: rows, columns, tooltipWhenTruncated: "yes" });
+  // @ts-expect-error ignoreDiacritics is a boolean
+  DataGrid({ data: rows, columns, ignoreDiacritics: "yes" });
+}
+
 export function selectAllMatchingNarrowsEveryReason(): string {
   const result: SelectAllMatchingResult = actions.selectAllMatching();
   if (result.ok) return "ok";

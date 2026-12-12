@@ -5,7 +5,7 @@ import { isLiteralWord } from "./sort-filter/find-search-matches";
 /** A half-open row range: `start` is included, `end` is excluded. */
 export type RowRange = { start: number; end: number };
 
-/** The sorts, filters, filter join, and quick-search text of a server request, plus the grouping while grouped, handed to `fetchRows` so a request carries its own spec. */
+/** The sorts, filters, filter join, quick-search text, and search mode of a server request, plus the grouping while grouped, handed to `fetchRows` so a request carries its own spec. */
 export type ServerSpec = {
   sorts: readonly SortSpec[];
   filters: readonly FilterNode[];

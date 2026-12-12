@@ -56,6 +56,7 @@ A group row has an id that starts with `__group:`. These helpers build and test 
 | Export | Shape | Meaning |
 | --- | --- | --- |
 | `useDataGridFocusSearchRegistration` | `(focus) => void` | Registers `focus` as what the `focusSearch` action runs while the caller is mounted. A custom search box calls it. |
+| `searchWords` | `(text) => string[]` | Splits a search text into words by the rule of the quick search. A quoted phrase stays one word. Server code imports it from `data-grid-sdk-shared`. |
 | `useDataGridHasSearch` | `() => boolean` | True while a search box is registered, so the `focusSearch` action does something. |
 | `mergeLabelLayers` | `(...layers) => labels` | Merges label sets left to right and skips `undefined` values. It gives a flat set, not a deep merge. |
 | `deepMergeLabels` | `(base, override) => labels` | Merges an override into a label set. Plain objects merge at every depth. A function, an array, or a text replaces the base value. An `undefined` value keeps the base. |

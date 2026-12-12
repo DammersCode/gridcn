@@ -55,7 +55,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## What search matches [#search]
 
-The search splits the text into words at spaces. A row matches when every word matches some cell of the row. The words can match different cells.
+The search splits the text into words at spaces, tabs, and line breaks. A row matches when every word matches some cell of the row. The words can match different cells.
 
 Put a phrase in quotes to keep it as one word: `"new york"`. The quotes `“ ”`, `„ “`, `« »`, and `「 」` work the same way. The search uses the first 32 different words and ignores the rest. `setSearchText` and the search fields cut the text at 500 characters.
 
@@ -119,7 +119,7 @@ Search has no server mode. It highlights and navigates the rows the grid holds, 
 
 `useDataGridServerRows` puts the search text in each request as `request.spec.searchText`. Your server can narrow the rows by it. The grid still only highlights the rows that come back.
 
-The [query layer](/docs/data-modes/query-layer) splits the text into words as the grid does. A row matches when every word matches some `searchable` column. While the grid searches one phrase, the request holds `searchByWord: false`, and the query layer matches the whole text. For your own server, `searchWords(text)` from `data-grid-sdk-shared` returns the words by the same rule.
+The [query layer](/docs/data-modes/query-layer) splits the text into words as the grid does. A row matches when every word matches some `searchable` column. While the grid searches a phrase of several words, the request holds `searchByWord: false`, and the query layer matches the whole text. For your own server, `searchWords(text)` from `data-grid-sdk-shared` returns the words by the same rule.
 
 ## Related
 

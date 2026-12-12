@@ -360,7 +360,7 @@ export function useDataGridColumnFeatureFlags(): {
   );
 }
 
-/** The active filter tree: top-level rows and groups. */
+/** The filter tree: top-level rows and groups, filters without a value included. */
 export function useDataGridFilterState(): readonly FilterNode[] {
   return useDataGridStore(useShallow((s) => s.filterState));
 }

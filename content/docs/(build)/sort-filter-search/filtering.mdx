@@ -6,7 +6,7 @@ type: feature
 aliases: ["filter", "filter rows", "filter groups", "and or filter", "filter operators"]
 ---
 
-A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover. Code sets it with `actions.setFilterState()`. **Clear all** and `setFilterState([])` empty it.
+A filter hides the rows that fail a condition on one column. `filterState` holds the filters as a list. The top level combines its entries with "and" or "or", as `filterJoin` says. A group inside the list combines its own entries with "and" or "or". Users build the list in the `DataGridFilterMenu` popover, and code with `actions.setFilterState()`. **Clear all** and `setFilterState([])` empty it.
 
 <ComponentPreview name="data-grid-sorting-filtering-demo" />
 
@@ -75,7 +75,7 @@ By default, every column offers the text operators: `contains`, `notContains`, `
 | `isNoneOf` | `string[]` | The cell text equals no entry. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
 
-A filter without a value (`""`, `[]`, or `["", ""]`) does nothing. Case does not matter unless the column sets `filter.matchCase`. Accents matter unless the grid sets `ignoreDiacritics`. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
+A built-in operator without a value (`""`, `[]`, or `["", ""]`) does nothing. Case does not matter unless the column sets `filter.matchCase`. In the text operators, accents matter unless the grid sets `ignoreDiacritics`. `isAnyOf` and `isNoneOf` always keep accents. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
 
 The `filter` object of a column changes this behavior for that column:
 
@@ -102,7 +102,7 @@ type Order = { id: string; city: string };
 const regionOf: Record<string, string> = { Berlin: "north", Munich: "south" };
 const inRegion: CustomFilterOperator = {
   id: "inRegion", label: "is in region", input: "single",
-  match: (text, filter) => regionOf[text] === filter.value,
+  match: (text, f) => f.value === "" || regionOf[text] === f.value,
 };
 
 const columns = defineColumns<Order>()([
@@ -122,9 +122,9 @@ export function Orders({ rows }: { rows: Order[] }) {
 | `id` | Stored in `filterState`, in the URL, and in the spec your server receives. It must not equal a built-in operator. |
 | `label` | The select text, unless `labels.filterOperators` has the `id`. |
 | `input` | The value shape: `"single"` (default), `"range"` for a from and to pair, `"list"` for a list of values, or `"none"` for no value. |
-| `match(text, filter, options)` | Decides on the client whether a row passes. `text` is the cell text, not the raw value that `filter.match` gets. `options` is the column's `options`. A thrown error fails the row. |
+| `match(text, filter, options)` | Decides on the client whether a row passes. `text` is the cell text, not the raw value that `filter.match` gets. `options` is the column's `options`. A thrown error fails the row. Before the user types, `filter.value` is `""`. |
 
-With `filterMode="server"`, the grid never calls `match`, so leave it out. In client mode, a custom operator without `match` does not narrow rows, and the grid warns once in development. `useDataGridUrlState` writes a custom `id` to the URL and reads it back.
+With `filterMode="server"`, the grid never calls `match`. In client mode, a custom operator without `match` does not narrow rows, and the grid warns once in development. `useDataGridUrlState` writes a custom `id` to the URL and reads it back.
 
 [Custom operators on the server](/docs/contracts/server-rows-contract#custom-operators) maps the `id` to a query.
 
@@ -165,7 +165,7 @@ While a pointer drags, a line shows where the row lands. A reorder announces the
 
 If your server filters the rows, set `filterMode="server"`. The grid tracks `filterState`, shows the filter indicators, and calls `onFilterStateChange`. It never filters `data`. A grid with `totalRowCount` defaults to `"server"`. Set `filterMode="client"` to filter its `data` in the browser.
 
-The request is the `FilterNode[]` that `onFilterStateChange` receives, and the answer is the rows that match. `useDataGridServerRows` sets `filterMode` for you and passes each fetch the list as `request.spec.filters`. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case. See [Query server rows](/docs/data-modes/query-server-rows).
+`useDataGridServerRows` sets `filterMode` for you and passes each fetch the list as `request.spec.filters`. A filter row of a column with `filter.matchCase` carries `matchCase: true`, so your server compares with letter case. See [Query server rows](/docs/data-modes/query-server-rows).
 
 On a column with `choices`, the `isAnyOf` input lists the choices. On other columns, the header filter and the `isAnyOf` input list the set values of the loaded rows. Pass `fetchFilterValues` to read them from your server. See [Header filter](/docs/sort-filter-search/header-filter#server-values).
 

@@ -172,7 +172,7 @@ export type DataGridSyncProps<TData = unknown> = {
    */
   maxWriteCells?: number | undefined;
   /**
-   * Shows `pageSize` rows of the sorted and filtered view at a time. The grid keeps the whole `data`, so sort, filter, aggregates, and streamed patches work across every page. Set it to turn paging on (`defaultPageSize` seeds it, `pageSize` controls it with `onPageSizeChange`). `null` or unset shows every row, and so does a value that is not a finite number >= 1 (NaN, 0, negative, Infinity); a fraction rounds down. `useDataGridPagination` and `useDataGridServerRows` read such a value as the first of `pageSizeOptions`. A filter change goes back to page 1.
+   * Shows `pageSize` rows of the sorted and filtered view at a time. The grid keeps the whole `data`, so sort, filter, aggregates, and streamed patches work across every page. Set it to turn paging on (`defaultPageSize` seeds it, `pageSize` controls it with `onPageSizeChange`). `null` or unset shows every row, and so does a value that is not a finite number >= 1 (NaN, 0, negative, Infinity); a fraction rounds down. `useDataGridPagination` and `useDataGridServerRows` read such a value as the first of `pageSizeOptions`. A change of the sort, the filters, or the client search goes back to page 1.
    * `pageSizeOptions` lists the sizes the footer offers (default 10, 25, 50, 100); the bar's own `pageSizeOptions` wins.
    */
   pageSize?: number | null | undefined;
