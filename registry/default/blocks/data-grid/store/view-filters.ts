@@ -45,7 +45,7 @@ const accentFree = new WeakMap<readonly FilterNode[], FilterNode[]>();
 const markSpecs = (nodes: readonly FilterNode[]): FilterNode[] =>
   nodes.map((node) => ("filters" in node ? { ...node, filters: markSpecs(node.filters) } : { ...node, [IGNORE_DIACRITICS]: true }));
 
-/** `filters` with every spec marked to ignore accents; the list keeps its identity while `filters` does. */
+/** `filters` with every spec marked to ignore the accent marks U+0300 to U+036F; the list keeps its identity while `filters` does. */
 function withoutAccents(filters: FilterNode[]): FilterNode[] {
   if (filters.length === 0) return filters;
   let marked = accentFree.get(filters);
@@ -53,7 +53,7 @@ function withoutAccents(filters: FilterNode[]): FilterNode[] {
   return marked;
 }
 
-/** How {@link viewFilters} joins the filters, adds the quick search, and folds accents. */
+/** How {@link viewFilters} joins the filters, adds the quick search, and strips the accent marks U+0300 to U+036F. */
 export type ViewFilterOptions = { join?: FilterJoinOperator | undefined; search?: ViewSearch | null | undefined; ignoreDiacritics?: boolean | undefined };
 
 /** The filters a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-filtered, none with a blank operand, plus the quick search under `searchMode="filter"`. */

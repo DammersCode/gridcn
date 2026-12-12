@@ -55,6 +55,17 @@ export const keyActionOpen: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
 export function matchCustom(event: KeyboardEvent) {
   return matchKeymap(event, { saveRow: ["mod+s"] }, false) === "saveRow";
 }
+declare const builtInOnly: (action: GridAction) => boolean;
+export function matchBuiltInOnly(event: KeyboardEvent) {
+  // @ts-expect-error include gets every keymap name, a custom command too
+  return matchKeymap(event, { saveRow: ["mod+s"] }, false, builtInOnly);
+}
+// runShortcut runs a custom command by its own name, like its bound key
+export function runCustom(api: DataGridApi<Row>) {
+  api.runShortcut("saveRow");
+  api.runShortcut("edit");
+  "edit" satisfies Parameters<DataGridApi<Row>["runShortcut"]>[0];
+}
 export const columnKeyHook = defineColumns<Row>()([
   {
     id: "name",

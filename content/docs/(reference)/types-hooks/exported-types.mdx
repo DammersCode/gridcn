@@ -92,7 +92,7 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 | `CellTypeValueInput` | `"text" \| "number" \| "date" \| "boolean" \| "choices"` | The built-in widget of a filter value. |
 | `FilterValueInputProps` | `{ column, operator, value, onValueChange }` | The props of a custom `valueInput` component. |
 
-`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once and returns a `(text: string) => boolean` matcher. In `options`, `compare` orders text against a bound, `custom` evaluates a custom operator, and `matchCase` and `ignoreDiacritics` set case and accents. A column with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
+`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once and returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound, `options.custom` runs a custom operator, `matchCase` sets case, and `ignoreDiacritics` drops the marks U+0300 to U+036F. A column with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
 
 `createFilterTreeMatcher(filters, { getText, optionsOf })` (`FilterTreeMatcherOptions`) tests a `FilterNode[]` tree. `getText(row, columnId)` gives the cell text, and `optionsOf(columnId)` gives `FilterMatcherOptions`. The roots combine with `and`. Wrap a `filterJoin` of `or` in one `{ join: "or", filters }` group.
 

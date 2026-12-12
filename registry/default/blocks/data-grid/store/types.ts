@@ -3,7 +3,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { AutosizeFonts } from "../columns/autosize-columns";
 import type { ColumnGroupModel } from "../columns/column-groups";
 import type { GroupStoreState } from "../group-types";
-import type { ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnLayout, DataGridApi, FilterJoinOperator, FilterNode, GridAction, GridCommand, CheckedRowsLifetime, GridSelection, HeaderClickBehavior, Keymap, Resolved, RowMarkersMode, ReadonlyRow, SearchMode, SearchOptions, SortSpec } from "../types";
+import type { ViewCoord, AutosizeOptions, CellType, ColumnDef, ColumnLayout, DataGridApi, FilterJoinOperator, FilterNode, GridCommand, CheckedRowsLifetime, GridSelection, HeaderClickBehavior, Keymap, Resolved, RowMarkersMode, ReadonlyRow, SearchMode, SearchOptions, SortSpec } from "../types";
 import type { DataGridLabels } from "../labels";
 import type { SearchMatch } from "../sort-filter";
 import type { RowRangeGesture } from "../selection/row-range-gesture";
@@ -337,7 +337,7 @@ export type DataGridStoreState = Omit<
   /** DOM focus for the active cell's element, or the grid when that element is not rendered; registered by the mounted `DataGridRoot`, like `scrollToCellImpl`. */
   focusImpl: (() => void) | null;
   /** Runs a keymap action like its bound key; registered by the mounted `DataGridRoot`. `preventDefault` and `triggerKey` carry a key event's effects. */
-  runShortcutImpl: ((action: GridAction, event?: { preventDefault: () => void; triggerKey?: string | undefined }) => void) | null;
+  runShortcutImpl: ((action: keyof Keymap, event?: { preventDefault: () => void; triggerKey?: string | undefined }) => void) | null;
   /** Focuses the quick-search input; registered by the mounted `DataGridSearch` (null without one), which makes `focusSearch` leave the key to the browser. */
   focusSearchImpl: (() => void) | null;
   /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX } from "./velocity-estimator";
 
-describe("velocity estimator (Phase 4)", () => {
+describe("velocity estimator", () => {
   it("starts at 0 and stays 0 for sub-trigger deltas", () => {
     const estimator = createVelocityEstimator();
     expect(updateVelocityEstimate(estimator, 10, true)).toBe(0);

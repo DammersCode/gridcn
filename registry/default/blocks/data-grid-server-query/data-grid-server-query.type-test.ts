@@ -2,7 +2,7 @@ import type { FetchFilterValues } from "@/registry/default/blocks/data-grid/data
 import type { FetchAggregatesRequest } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import type { ServerRowsPageRequest, ServerRowsRequest } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import type { ServerFetchAnswer } from "@/registry/default/blocks/data-grid-server/read-answer";
-import { type ColumnMap, type GridQuery, type GridRequestErrorContext, type QueryErrorCode, type RowsAnswer, type WriteRefusalCode, QueryError, type WRITE_REFUSAL_MESSAGES, defineColumnMap, describeFilterOperators, handleGridRequest } from "./data-grid-server-query";
+import { type ColumnMap, type GridQuery, type GridRequestErrorContext, type QueryErrorCode, type QueryLimits, type RowsAnswer, type WriteRefusalCode, QueryError, type WRITE_REFUSAL_MESSAGES, defineColumnMap, describeFilterOperators, handleGridRequest } from "./data-grid-server-query";
 
 type Row = { id: number; name: string | null };
 declare const plain: GridQuery<Row>;
@@ -60,3 +60,6 @@ export const handMadeMap: ColumnMap = { byId: columns.byId, visible: columns.vis
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 // every refusal code has exactly one message
 export const refusalMessagesCoverEveryCode: Equal<keyof typeof WRITE_REFUSAL_MESSAGES, WriteRefusalCode> = true;
+export const wordLimit: QueryLimits = { maxSearchWords: 8 };
+// @ts-expect-error maxSearchWords is a number
+export const wordLimitText: QueryLimits = { maxSearchWords: "8" };

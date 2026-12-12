@@ -46,9 +46,7 @@ export default function DataGridKeybindingsDemo(): ReactNode {
   const keys = useDataGridKeybindings();
   const [lastCommand, setLastCommand] = useState<string | null>(null);
 
-  // A real consumer augments GridActions via declaration merging (like GridCellTypes); that
-  // can't run inside this repo's tsc program (it would break the exhaustive GridAction test), so
-  // the demo binds it through Keymap's open string keys.
+  // A command name needs no GridActions merge. Merge only for autocompletion.
   const demoKeymap: Keymap = { saveRow: ["mod+s"] };
   const commands = useMemo<Record<string, GridCommand<DemoRow>>>(
     () => ({

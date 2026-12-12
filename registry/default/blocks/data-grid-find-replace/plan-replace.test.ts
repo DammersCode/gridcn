@@ -191,7 +191,7 @@ describe("planReplace", () => {
     expect(planReplace(state, "foo", "x").patches).toEqual([]);
   });
 
-  it("plans nothing for a find text of only combining marks under ignoreDiacritics", () => {
+  it("plans nothing for a find text of only marks U+0300 to U+036F under ignoreDiacritics", () => {
     const plan = planReplace(makeState([{ id: "a", name: "José", qty: 1, tag: null }]), "́", "X", { ignoreDiacritics: true });
     expect(plan).toEqual({ patches: [], skipped: [], remaining: false });
   });

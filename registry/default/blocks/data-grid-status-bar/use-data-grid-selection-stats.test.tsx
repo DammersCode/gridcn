@@ -95,7 +95,7 @@ describe("useDataGridSelectionStats", () => {
     expect(result.current.stats.sum).toBe(2);
   });
 
-  it("keeps the last stats while the selection identity does not change (W3-04 stationary bail-out)", () => {
+  it("keeps the last stats while the selection identity does not change (stationary bail-out)", () => {
     const { result } = renderHook(useProbe, { wrapper: makeWrapper(6) });
 
     act(() => {

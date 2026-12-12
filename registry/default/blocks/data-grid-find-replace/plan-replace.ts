@@ -19,7 +19,7 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 
 /** The options of one replace: the search options, the scope, and the cell limit. */
 export type ReplaceOptions = SearchOptions & {
-  /** Ignores accent marks, as the grid's `ignoreDiacritics` does. */
+  /** Ignores the accent marks U+0300 to U+036F, as the grid's `ignoreDiacritics` does. */
   ignoreDiacritics?: boolean | undefined;
   /** `"view"` (default) covers every visible column that is not `searchable: false`, in the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;
@@ -80,7 +80,7 @@ function planColumn(column: AnyColumnDef, cellTypes: ReplaceState["cellTypes"]):
   };
 }
 
-/** Folds `text` for matching: lowercase unless `matchCase`, and without accents with `ignoreDiacritics`. */
+/** Folds `text` for matching: lowercase unless `matchCase`, and without the accent marks U+0300 to U+036F with `ignoreDiacritics`. */
 const foldOf = (matchCase: boolean, ignoreDiacritics: boolean) => (text: string): string => {
   const lower = matchCase ? text : text.toLowerCase();
   return ignoreDiacritics ? stripDiacritics(lower) : lower;
@@ -89,7 +89,7 @@ const foldOf = (matchCase: boolean, ignoreDiacritics: boolean) => (text: string)
 /** Folds `text` for matching; `sourceAt` maps each folded index to its source index when folding changed the length. */
 function foldText(text: string, fold: (text: string) => string, ignoreDiacritics: boolean): { folded: string; sourceAt: number[] | null } {
   const whole = fold(text);
-  // An accent fold can shrink and grow one text at once, so only a plain case fold keeps equal lengths aligned.
+  // Stripping the marks U+0300 to U+036F can shrink and grow one text at once, so only a plain case fold keeps equal lengths aligned.
   if (whole.length === text.length && (!ignoreDiacritics || whole === text.toLowerCase())) return { folded: whole, sourceAt: null };
   const parts: string[] = [];
   const sourceAt: number[] = [];

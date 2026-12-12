@@ -53,7 +53,7 @@ describe("createFilterTreeMatcher", () => {
   });
 });
 
-describe("a text value of only accent marks under ignoreDiacritics", () => {
+describe("a text value of only marks U+0300 to U+036F under ignoreDiacritics", () => {
   const accentOnly: FilterNode = { columnId: "city", operator: "contains", value: "\u0301" };
   const tokyo: FilterNode = { columnId: "city", operator: "equals", value: "Tokyo" };
   const passFolded = (filters: FilterNode[]) => rows.filter(createFilterTreeMatcher(filters, { getText: read, optionsOf: () => ({ ignoreDiacritics: true }) })).map((r) => r.city);

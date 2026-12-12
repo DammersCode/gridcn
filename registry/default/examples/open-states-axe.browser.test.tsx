@@ -46,7 +46,7 @@ async function violations(): Promise<string[]> {
   return result.violations.flatMap((v) => v.nodes.filter((n) => !isUpstreamPortalRegion(v.id, n.target)).map((n) => `${v.id} ${n.target.join(" ")}`));
 }
 
-/** Resolves once `done` holds, or after 5 s; the soft check that follows reports a miss. */
+/** Resolves once `done` holds, or silently after 5 s. A caller that needs the outcome checks it. */
 const until = (done: () => boolean) => vi.waitFor(() => expect(done()).toBe(true), { timeout: 5000 }).catch(() => undefined);
 
 /** Waits for a popup's enter transition to start, its content to load, and its own finite animations to finish. */
