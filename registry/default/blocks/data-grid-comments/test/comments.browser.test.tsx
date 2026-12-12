@@ -204,6 +204,14 @@ describe("comments: remote", () => {
 });
 
 describe("comments: rtl", () => {
+  it("lays the popover out right to left in an rtl grid on an ltr page", async () => {
+    await render(<Harness dir="rtl" />);
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    expect(getComputedStyle(popup()!).direction).toBe("rtl");
+  });
+
   it("places the marker at the inline-end corner", async () => {
     await render(<Harness dir="rtl" options={{ defaultComments: [comment()] }} />);
     await expect.poll(() => markers().length).toBe(1);

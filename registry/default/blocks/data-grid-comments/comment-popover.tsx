@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirection } from "@base-ui/react/direction-provider";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -109,6 +110,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
   useStore(api.store, (s) => s.labels);
   useStore(api.store, (s) => s.locale);
   const labels = engine.labels();
+  const dir = useDirection();
 
   // a function anchor: Base UI builds the virtual element outside render, where it reads the scroll element
   const anchor = useCallback(() => createCellAnchor(locate, getScroll, lastRect), [locate, getScroll, lastRect]);
@@ -172,6 +174,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
         <PopoverPrimitive.Positioner anchor={anchor} side="bottom" align="start" sideOffset={4} className="isolate z-50">
           <PopoverPrimitive.Popup
             ref={popupEl}
+            dir={dir}
             tabIndex={-1}
             aria-label={labels.popover(columnTitle, cellText)}
             {...{ [GRID_ATTR.commentsPopup]: "", [GRID_ATTR.keepFocus]: "" }}

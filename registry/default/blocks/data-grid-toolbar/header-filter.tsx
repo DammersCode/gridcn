@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useDirection } from "@base-ui/react/direction-provider";
 import { Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -227,6 +228,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const columnLabel = columnLabelText(column);
+  const dir = useDirection();
 
   return (
     <Popover
@@ -256,6 +258,8 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
       />
       <PopoverContent
         data-grid-header-filter-popup=""
+        // the popup portals to body, so it takes the grid direction for its layout
+        dir={dir}
         align="start"
         initialFocus={searchRef}
         aria-label={labels.headerFilterAriaLabel(columnLabel, false)}
