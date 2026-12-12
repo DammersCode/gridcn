@@ -51,6 +51,6 @@ describe("server aggregate band", () => {
   it("marks the band as error and keeps it dimmed", async () => {
     await render(<Harness fetchAggregates={() => Promise.reject(new Error("down"))} />);
     await vi.waitFor(() => expect(band()?.dataset["status"]).toBe("error"));
-    expect(band()?.className).toContain("opacity-60");
+    expect(band()?.className).toContain("opacity-80");
   });
 });
