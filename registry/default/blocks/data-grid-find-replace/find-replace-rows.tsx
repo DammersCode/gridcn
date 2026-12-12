@@ -114,7 +114,7 @@ export function ReplaceRow({ labels, readOnly, replaceRowId, replacement, onRepl
   return (
     <div id={replaceRowId} className="flex items-center gap-1">
       {!readOnly && <span aria-hidden="true" className="size-8 shrink-0" />}
-      <InputGroup className="h-9 min-w-0 flex-1 forced-colors:focus-within:outline-solid forced-colors:focus-within:outline-2 forced-colors:focus-within:outline-[Highlight]">
+      <InputGroup className="h-9 min-w-0 flex-1 has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30 forced-colors:focus-within:outline-solid forced-colors:focus-within:outline-2 forced-colors:focus-within:outline-[Highlight]">
         <InputGroupInput value={replacement} maxLength={MAX_REPLACE_INPUT_LENGTH} onChange={onReplacementChange} onKeyDown={onReplaceKeyDown} aria-label={labels.findReplace.replaceLabel} placeholder={labels.findReplace.replaceLabel} disabled={readOnly} />
         <InputGroupAddon align="inline-end">
           <InputGroupButton size="icon-xs" className="size-8" aria-label={labels.findReplace.replace} title={labels.findReplace.replace} disabled={disabled} onClick={replaceOne}>

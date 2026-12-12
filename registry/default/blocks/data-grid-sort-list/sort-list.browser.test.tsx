@@ -100,10 +100,11 @@ describe("DataGridSortList", () => {
     await expect.poll(() => nameCellsInOrder()).toEqual(["Alice", "Bob", "Carol"]);
   });
 
-  it("disables Add sort once a sort exists when enableMultiSort is false", async () => {
+  it("hides Add sort once a sort exists when enableMultiSort is false, and moves focus to the new row", async () => {
     await renderGrid(makeRows(), false);
     await openSortMenu();
-    await expect.element(page.getByRole("button", { name: "Add sort" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Add sort" })).not.toBeInTheDocument();
+    await expect.poll(() => document.activeElement?.closest('[role="list"]')).not.toBeNull();
   });
 
   it("toggling direction to descending reverses the view order", async () => {
