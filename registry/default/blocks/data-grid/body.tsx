@@ -387,7 +387,7 @@ function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): Re
   );
 }
 
-/** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
+/** Renders the rows of the row window (every row with virtualization off), plus the active row so focus survives scrolling it out of view. */
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const root = useDataGridRootContext();
   const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef, virtualized = true } = root;

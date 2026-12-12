@@ -255,6 +255,14 @@ describe("DataGridUrlState mount-apply", () => {
     warn.mockRestore();
   });
 
+  it("remembers at most 100 warned texts per grid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ids = Array.from({ length: 64 }, (_, i) => i);
+    renderGrid({ searchParams: `?sort=${ids.map((i) => `ghost${i}%3Aasc`).join(",")}&filter=${ids.map((i) => `ghost${i + 64}%3Agt%3A1`).join(",")}` });
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("ghost")).length).toBe(100);
+    warn.mockRestore();
+  });
+
   it("namespaces URL keys with the prefix option, ignoring unprefixed/other-prefixed params", () => {
     const { getState } = renderGrid({
       prefix: "orders",

@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
@@ -433,8 +433,9 @@ describe("DataGridSortList grip on touch", () => {
   const sortColumns = () => [...document.querySelectorAll<HTMLElement>('[data-grid-sort-row]:not([data-dnd-placeholder]) [aria-label="Sort column"]')].map((c) => c.textContent);
 
   it("keeps the browser from panning on the grip and reorders the sorts with a held touch drag", async () => {
+    const onSortStateChange = vi.fn();
     await render(
-      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "desc" }]}>
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "desc" }]} onSortStateChange={onSortStateChange}>
         <DataGridSortList />
       </DataGridProvider>,
     );
@@ -453,13 +454,17 @@ describe("DataGridSortList grip on touch", () => {
       }, { timeout: 5000 })
       .toBe(true);
     const to = center(document.querySelectorAll("[data-grid-sort-row]")[0]!);
+    const dragged = grips()[1]!.closest("[data-grid-sort-row]");
     for (let i = 1; i <= 6; i++) {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
     // the rows make room before the drop, and the dragged row keeps its own element
     await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+    expect(grips()[0]!.closest("[data-grid-sort-row]")).toBe(dragged);
+    expect(onSortStateChange).not.toHaveBeenCalled();
     touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
-    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+    await expect.poll(() => onSortStateChange.mock.calls).toEqual([[[{ columnId: "age", direction: "desc" }, { columnId: "name", direction: "asc" }]]]);
+    expect(sortColumns()).toEqual(["Age", "Name"]);
   });
 });

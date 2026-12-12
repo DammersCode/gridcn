@@ -12,6 +12,9 @@ const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormul
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
 
+/** Every {@link CsvDelimiter} in guess order, for the parser, the dialog and a custom parse result; the record keeps the list complete. */
+export const CSV_DELIMITERS = Object.keys({ ",": 0, ";": 0, "\t": 0, "|": 0 } satisfies Record<CsvDelimiter, 0>) as CsvDelimiter[];
+
 /**
  * Default bounds for every import. Unbounded parsing is a memory/CPU DoS vector: a tiny xlsx with
  * two far-apart cells expands to millions of cells. File size is checked before the file is read;
@@ -170,26 +173,24 @@ function countChar(text: string, char: string): number {
   return count;
 }
 
+/** The delimiter Papa guessed, or a comma when it guessed none of ours. */
+function guessedDelimiter(guess: string): CsvDelimiter {
+  return CSV_DELIMITERS.find((delimiter) => delimiter === guess) ?? ",";
+}
+
 /**
  * Parses CSV text with papaparse; delimiter auto-detected unless `csvDelimiter` overrides it.
  * papaparse builds a whole row before `step` sees it, so a delimiter count above `maxCells` rejects
  * first: every field boundary is a delimiter, so one row cannot hold more fields than that. `step` then
  * stops the real parser at the first row, column, or cell breach.
  */
-const DELIMITER_GUESSES: readonly CsvDelimiter[] = [",", ";", "\t", "|"];
-
-/** The delimiter Papa guessed, or a comma when it guessed none of ours. */
-function guessedDelimiter(guess: string): CsvDelimiter {
-  return DELIMITER_GUESSES.find((delimiter) => delimiter === guess) ?? ",";
-}
-
 function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
-  const chosen = DELIMITER_GUESSES.find((delimiter) => delimiter === csvDelimiter);
+  const chosen = CSV_DELIMITERS.find((delimiter) => delimiter === csvDelimiter);
   if (chosen === undefined && csvDelimiter !== undefined) warnDevOnce(`csvDelimiter ${JSON.stringify(csvDelimiter)} is not one of , ; tab |, so the delimiter is guessed`, "[data-grid-io]");
   const delimiter =
-    chosen ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...DELIMITER_GUESSES] }).meta.delimiter);
+    chosen ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...CSV_DELIMITERS] }).meta.delimiter);
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   const rows: string[][] = [];
   let columns = 0;

@@ -121,13 +121,16 @@ type ApplyUrlInput = {
   syncSearch: boolean;
 };
 
+/** Distinct warned texts a grid remembers; past it a new text stays silent, as `warnDevOnce` does. */
+const MAX_WARNED_TEXTS = 100;
+
 /** The apply of the URL params to the store; `keepMountDefaults` keeps the grid's state for an absent param. */
 function useUrlApplier({ actions, storeApi, allColumns, operatorInput, layoutParts, syncSort, syncGroup, syncFilter, syncSearch }: ApplyUrlInput) {
   const warnedTexts = useRef(new Set<string>());
   return useCallback((keepMountDefaults: boolean, params: UrlParams) => {
     // A back or forward step can apply the same stale param again, so each text warns once.
     const warnOnce = (message: string, key = message) => {
-      if (warnedTexts.current.has(key)) return;
+      if (warnedTexts.current.has(key) || warnedTexts.current.size >= MAX_WARNED_TEXTS) return;
       warnedTexts.current.add(key);
       warnDev(message);
     };

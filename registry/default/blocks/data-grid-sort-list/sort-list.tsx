@@ -89,7 +89,7 @@ function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): r
 
 /**
  * Popover listing active sorts as one aligned grid row per sort (field select, direction select,
- * trash icon-button, drag handle; footer "Add sort"/"Reset sorting" buttons), built from this
+ * trash icon-button, drag handle; footer "Add sort" and "Clear all" (`labels.sort.clearSorts`) buttons), built from this
  * repo's own Base UI components. Reordering uses `@dnd-kit/react`'s
  * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
