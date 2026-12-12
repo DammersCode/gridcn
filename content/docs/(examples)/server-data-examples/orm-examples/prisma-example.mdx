@@ -5,7 +5,7 @@ icon: Boxes
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with the Prisma Client object API on PostgreSQL or SQLite. This route serves a `User` model with an integer `id`, a nullable `name`, and a `tenantId`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with the Prisma Client object API on PostgreSQL or SQLite. This route serves a `User` model with an integer `id`, a nullable `name`, and a `tenantId`.
 
 This demo answers from an in-memory table with the same route shape. Your ORM replaces the table.
 

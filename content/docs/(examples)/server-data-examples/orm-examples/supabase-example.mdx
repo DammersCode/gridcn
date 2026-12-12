@@ -5,7 +5,7 @@ icon: Cloud
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and sends it over PostgREST through your Supabase client. Each filter tree goes into one `or=(...)`, with every value quoted and escaped. This route serves an `items` table with an `id`, a `name`, and a `qty`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and sends it over PostgREST through your Supabase client. Each filter tree goes into one `or=(...)`, with every value quoted and escaped. This route serves an `items` table with an `id`, a `name`, and a `qty`.
 
 <ComponentPreview name="data-grid-server-query-demo" />
 

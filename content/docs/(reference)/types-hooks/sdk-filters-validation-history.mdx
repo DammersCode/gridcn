@@ -25,7 +25,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `setFilterListBound` | Returns the list bound of an `isAnyOf` or `isNoneOf` list that was restored from a link or a saved view. |
 | `setFilterValuesOf` | Returns the values that such a restored list can keep, per column. |
 | `SetFilterValuesInput` | What `setFilterValuesOf` reads: the columns, the data, the cell types, and the filter mode. |
-| `createTextMatcher` | Builds the cell text test behind the quick search. Blank text gives `null`. |
+| `createTextMatcher` | Builds the cell text test for one word of the quick search. Pass each word of `searchWords`. Blank text gives `null`. |
 | `stripDiacritics` | Removes the accents of Latin letters from a text, as `ignoreDiacritics` compares. |
 
 ## Filter trees and limits [#trees]
@@ -33,7 +33,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | Export | Meaning |
 | --- | --- |
 | `MAX_FILTER_GROUP_DEPTH` | The deepest group nesting of a filter tree: 2. |
-| `MAX_SPEC_SEARCH_LENGTH` | The longest search text that URL state and saved views restore: 500. |
+| `MAX_SPEC_SEARCH_LENGTH` | The longest search text: 500. `setSearchText`, the Find field, URL state, saved views, and `parseServerSpec` cut or refuse a longer one. |
 | `MAX_SPEC_SORTS` | The most sort entries that URL state restores: 64. |
 | `groupChildren` | Returns the children of a filter group. A bad value from a controlled `filterState` reads as empty. |
 | `forEachFilterSpec` | Calls your function for every single filter at every level. |

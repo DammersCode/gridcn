@@ -88,7 +88,7 @@ export type DataGridActions<TData = unknown> = {
   /**
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.
    * Returns `{ ok: false, reason }` and changes nothing in these cases:
-   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, a pivot is on, or `isRowSelectable` is set on a result with `totalRowCount` or on a server tree.
+   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, a pivot is on, or `isRowSelectable` is set and the result outruns the shown rows (another page, closed groups, or `totalRowCount`) or is a server tree.
    * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`.
    * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`.
    * - `"server-held"`: the server hook holds the rows of the previous spec.

@@ -97,7 +97,7 @@ A plugin that needs a value the context does not carry subscribes to the store w
 - `emitGridError(api.store, { code, error, message, retry })` sends a failed request to the grid's `onError`, as the add-ons do. Pick a `code` of your own, such as `"my-plugin-load-failed"`. `message` is the text a toast shows, so take it from your labels. The third argument runs when the grid has no `onError` or no store.
 - `callIsolated(label, () => callback(value))` runs a callback of the app and returns its value. A throw or a rejection goes to `reportError`, and your plugin goes on. After a throw, it returns `undefined`. For a promise, it returns a promise that resolves with the value, or with `undefined` after a rejection, and never rejects.
 - `reportCallbackError(label, error)` sends an error that your plugin caught from app code to `reportError`. `reportCallbackErrorOnce(scope, key, label, error)` sends only the first error per `scope` object and `key`. Use it for a callback that runs for each row or cell.
-- Both take an optional last argument `prefix`. Without `reportError` on the platform, both print the prefix (`[data-grid]` by default), the label, and the error as a console error.
+- These two and `callIsolated` take an optional last argument `prefix`. Without `reportError` on the platform, they print the prefix (`[data-grid]` by default), the label, and the error as a console error.
 - `isolatedExpandedRule(read, scope, warn)` wraps the `isExpandedByDefault` that `read` returns, for a plugin that lays out its own rows. Only `true` opens a row. A throw goes to `reportError` once per `scope`, and a promise calls `warn` once.
 
 ### Read the tree of the view [#tree-reads]

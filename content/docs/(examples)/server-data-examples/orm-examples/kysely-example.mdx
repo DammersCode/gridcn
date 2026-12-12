@@ -5,7 +5,7 @@ icon: Database
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Kysely. Kysely has no schema at run time, so you write the column map with `defineColumnMap`. This route serves a `users` table.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Kysely. Kysely has no schema at run time, so you write the column map with `defineColumnMap`. This route serves a `users` table.
 
 This demo answers from an in-memory table with the same route shape. Your ORM replaces the table.
 

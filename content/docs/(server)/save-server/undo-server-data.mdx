@@ -99,7 +99,7 @@ When `undo` needs a row that a hole hides, it warns once in development. An `und
 Pages mode holds one page in `data`. The same rules apply, with these differences:
 
 - A page change leaves entries whose rows are not in `data`. Such an entry applies nothing, stays on its stack, and calls `onSkip` with `"unloaded-rows"`. Go back to that page, then undo again.
-- Pass `datasetKey: serverSpecKey` here too. A new sort, filter, or search text clears the stacks.
+- Pass `datasetKey: serverSpecKey` here too. A new sort, filter with a value, or search text clears the stacks.
 
 ## Related
 

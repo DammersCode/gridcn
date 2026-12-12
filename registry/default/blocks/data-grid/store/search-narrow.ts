@@ -5,8 +5,6 @@ import { isSettledPlainView, needleOf, sameIds } from "./search-view-cache";
 import type { DataGridStoreState } from "./types";
 import { viewFiltersOf, viewSearchOf, type ViewSearch } from "./view-filters";
 
-/** A single word narrows by substring; several words or a quoted phrase do not, since a longer text can match fewer or other cells. */
-
 const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, search.options.matchCase === true);
 
 /**
@@ -14,6 +12,7 @@ const needleOfSearch = (search: ViewSearch): string => needleOf(search.text, sea
  * under `searchMode="filter"`: every row the new search keeps already passed the old one, so only the
  * shown rows are tested again, in their sorted order. Null when the view of `s` is not a plain, settled
  * client view of the same data, sorts, and filters; the caller then rebuilds the view.
+ * Only a single word narrows: several words or a quoted phrase can match fewer or other cells.
  */
 export function narrowedSearchView(s: DataGridStoreState, next: DataGridStoreState): number[] | null {
   const before = viewSearchOf(s);

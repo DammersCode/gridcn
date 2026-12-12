@@ -6,7 +6,7 @@ type: task
 aliases: ["server side sorting", "server sort", "server filter", "server search", "searchtext", "sortmode"]
 ---
 
-When your server owns the result, it must also sort, filter, and search it. The grid tracks what the user chose, which is the spec: `sorts`, `filters`, `filterJoin` (only `"or"`), and `searchText`. `useDataGridServerRows` sends the spec to your `fetchRows` function with every request. The rows you return are the rows the grid shows.
+When your server owns the result, it must also sort, filter, and search it. The grid tracks what the user chose, which is the spec: `sorts`, `filters`, `filterJoin` (only `"or"`), `searchText`, and `searchByWord` (only `false`). `useDataGridServerRows` sends the spec to your `fetchRows` function with every request. The rows you return are the rows the grid shows.
 
 <ComponentPreview name="data-grid-server-filter-demo" />
 
@@ -60,13 +60,11 @@ export function OrdersGrid() {
 
 The hook sets `sortMode="server"`, `filterMode="server"`, and `headerClickBehavior="sort"`. The grid tracks the spec and never sorts or filters `data` itself. Treat the spec as untrusted input. Pass it through `parseServerSpec` before you build a query. See [Check the spec](#parse-the-spec) and the ORM examples, such as the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example).
 
-A client sort or filter cannot see rows the grid never fetched. Use the hook, or set `sortMode="server"` and `filterMode="server"` yourself. The grid warns once in development when a client sort or filter changes while `data` holds unloaded rows or fewer rows than `totalRowCount`.
-
-Pages mode takes the same spec. A spec change there goes back to page 1 and fetches again. In scroll mode it starts the blocks over.
+A client sort or filter cannot see rows the grid never fetched. Use the hook, or set `sortMode="server"` and `filterMode="server"` yourself.
 
 ## Check the spec on your server [#parse-the-spec]
 
-`parseServerSpec(body, { columns, limits })` from `data-grid-server` turns an untrusted request body into a bounded, typed `ServerSpec`. It throws a `ServerSpecError` with the `path` of the bad part, for example `filters[2].value`. It checks the column ids and the operators of each column. It checks the value shapes, the depth of the filter tree, and the number of sorts, filters, and groups. It checks the length of every value.
+`parseServerSpec(body, { columns, limits })` from `data-grid-server` turns an untrusted request body into a bounded, typed `ServerSpec`. It throws a `ServerSpecError` with the `path` of the bad part, for example `filters[2].value`. It checks the column ids, the operators, the value shapes and lengths, the tree depth, and the number of sorts, filters, and groups.
 
 It drops every key it does not know and builds no query. It does not read `start` and `end`. Your server bounds them, as this sample does:
 
@@ -93,7 +91,7 @@ export async function POST(request: Request) {
   try {
     const body = JSON.parse(text);
     const spec = parseServerSpec(body.spec, { columns: ["customer", "total"] });
-    // map the sorts, filters, filterJoin, and searchText of spec
+    // map the sorts, filters, filterJoin, searchText, and searchByWord of spec
     const start = toIndex(body.start);
     const end = Math.max(start, Math.min(toIndex(body.end), start + MAX_ROWS));
     return Response.json(await queryOrders(spec, start, end));
@@ -124,17 +122,20 @@ The grid tracks the filter spec: the filter menu, the header filters, and `data-
 
 - **A filter change discards the loaded rows.** In scroll mode, fetched blocks hold rows of the old spec. The hook starts over at block 0 and takes the new row count from the answer.
 - **A newer spec wins.** The hook aborts the requests of the old spec and ignores their answers.
+- **A filter without a value reaches `fetchRows`.** `parseServerSpec` drops it. A hand mapping skips it with `hasBlankOperand(filter)`.
 - **The header filter lists values from your server.** Pass `fetchFilterValues` to list every value of a column, not only the loaded ones. See [Server values](/docs/sort-filter-search/header-filter#server-values).
 
 ## Search on the server
 
 The quick-search box highlights and navigates matches in the rows the grid holds. It never narrows the rows. The hook puts the text in `spec.searchText`. Your server can narrow the rows by it, and the box then highlights the rows that come back.
 
+A row matches when every word of the text matches some column. Split it with `searchWords` from `data-grid-sdk-shared`. `searchByWord: false` asks for one phrase. See [Quick search](/docs/sort-filter-search/quick-search).
+
 ## Control the spec [#control-the-spec-and-the-page]
 
 The hook owns the spec. Seed it with `defaultSpec`. Control it with `spec` and `onSpecChange`. A change of the spec content starts the requests over. In pages mode, the change also goes back to page 1, unless no answer has landed yet.
 
-`serverSpecKey(spec)` returns the spec as a string without the generated filter ids. Use it as a query key or an effect dependency. `ServerSpec` and `serverSpecKey` import from the `data-grid` barrel.
+`serverSpecKey(spec)` returns the spec as a string without the generated filter ids and the filters without a value. Use it as a query key or an effect dependency. `ServerSpec` and `serverSpecKey` import from the `data-grid` barrel.
 
 ## Related
 
