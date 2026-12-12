@@ -119,7 +119,7 @@ Search has no server mode. It highlights and navigates the rows the grid holds, 
 
 `useDataGridServerRows` puts the search text in each request as `request.spec.searchText`. Your server can narrow the rows by it. The grid still only highlights the rows that come back.
 
-The [query layer](/docs/data-modes/query-layer) splits the text into words as the grid does. A row matches when every word matches some `searchable` column. While the grid searches a phrase of several words, the request holds `searchByWord: false`, and the query layer matches the whole text. For your own server, `searchWords(text)` from `data-grid-sdk-shared` returns the words by the same rule.
+The [query layer](/docs/data-modes/query-layer) splits the text into words as the grid does. A row matches when every word matches some `searchable` column. While the grid searches a phrase, the request holds `searchByWord: false`, unless the phrase is one plain word. The query layer then matches the whole text. For your own server, `searchWords(text)` from `data-grid-sdk-shared` returns the words by the same rule.
 
 ## Related
 

@@ -15,7 +15,7 @@ A `ColumnDef` describes one column. It names the column, says how to read and wr
 | Cell type | `type`, `options` | [Fields](#fields) |
 | Validation | `validate`, `validationMode` | [Validation](#validation) |
 | Size | `width`, `minWidth`, `maxWidth`, `flex`, `resizable` | [Width and flex](#width) |
-| Sort and filter | `sortable`, `sortingOrder`, `sortCompare`, `filterable`, `filter` | [Sort and filter](#sort-and-filter) |
+| Sort and filter | `sortable`, `sortingOrder`, `sortCompare`, `filterable`, `filter`, `searchable` | [Sort and filter](#sort-and-filter) |
 | Layout | `pin`, `pinnable`, `reorderable`, `hidden`, `hideable` | [Fields](#fields) |
 
 `defineColumns<TData>()` returns the column array unchanged. The `type` key of each column sets its value type and `options` type. A column without `type` is a `text` column. This sample defines three columns:
@@ -84,6 +84,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `groupable` | `boolean` | `true` | `false` stops the grid from grouping by this column. See [Row grouping](/docs/rows-pages-menus/row-grouping). |
 | `aggregate` | `AggregateReducer<TData>` | none | Reduces the column over each row group, and the group row shows the result. |
 | `filterable` | `boolean` | `true` | `false` removes the column from the filter column picker and the header filter. |
+| `searchable` | `boolean` | `true` | `false` keeps the column out of the client quick search, its highlight, and find and replace. A server grid follows the server's column map. See [Quick search](/docs/sort-filter-search/quick-search#search). |
 | `filter` | `ColumnFilter` | from `type` | Sets the filter capabilities of this column. Each member beats the same member of the cell type. See [Sort and filter](#sort-and-filter). |
 | `sortCompare` | `(a, b) => number` | none | Compares two rows for sorting. |
 | `hidden` | `boolean` | none | `true` hides the column when its id first appears. `setColumnHidden` and the columns menu change it later. |

@@ -58,7 +58,7 @@ A built-in operator with a blank operand (`""`, `[]`, or `["", ""]`) adds no con
 
 An empty entry in a list stands for the empty rows. `isAnyOf ["a", ""]` matches `a` and the empty rows.
 
-A value that cannot parse fails the request only when it is an instant with a digit after the millisecond. Any other such value matches no row in a positive test. `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
+A filter value that is not text answers `invalid-value`. A text that cannot parse matches no row in a positive test, and `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
 
 An instant with a nonzero digit after the millisecond answers `unsupported-value`. On an `epoch-s` column, `gt` and `lte` round a fraction of a second down, and `gte` and `lt` round it up. An exact test with a fraction answers `unsupported-value`.
 
@@ -92,7 +92,7 @@ Set `limits` on the factory to change a bound. A request over a bound fails with
 | `maxTreeListValues` | 5000 |
 | `maxTreeStringBytes` | 262144 |
 | `maxSearchLength` | 500 |
-| `maxSearchWords` | 32, also the most |
+| `maxSearchWords` | 32, also the most. Later words are dropped, not refused. |
 | `maxValueQueryLength` | 128 |
 | `maxPageSize` | 1000 |
 | `maxOffset` | No bound (`Number.MAX_SAFE_INTEGER`) |
@@ -138,7 +138,7 @@ The query layer throws `QueryError` with a `code` and a `path`. The path holds f
 | `unknown-column` | 400 | The column is not in the map, or is `serverOnly`. A pivot column that is not sortable also answers this code. |
 | `unknown-operator` | 400 | The operator is not built in and the column does not declare it. |
 | `operator-not-allowed` | 400 | The operator does not fit the kind of the column, or the column is not filterable or sortable. |
-| `invalid-value` | 400 | A value is over its length, a range does not match the page, or the layer declines an excluded id of a selection. |
+| `invalid-value` | 400 | A value is over its length or is not text, or a range does not match the page. So does an excluded id of a selection that the layer declines. |
 | `unsupported-value` | 400 | The adapter cannot compare the value exactly, such as an instant with a digit after the millisecond. |
 | `limit-exceeded` | 400 | A tree, list, change, or pivot is over a bound, a key is over `maxGroupKeyLength`, or a cursor cannot carry a key. |
 | `offset-too-deep` | 400 | `start` is above `maxOffset`. |

@@ -55,7 +55,7 @@ The provider keeps the page and the page size in its own state:
 - A controlled `pageSize` of `null` shows every row, and `onPageSizeChange` receives `null` when paging turns off.
 - A `pageSize` that is not a number of 1 or more, such as `NaN`, `0`, or `Infinity`, counts as unset. The grid shows every row, and the hooks use the first of `pageSizeOptions`. A fraction rounds down.
 
-If the data shrinks, the grid shows the last page. A page-size change keeps the first visible row on screen. A sort or filter change goes back to page 1 and calls `onPageChange(1)`, also when the sort or the filter comes from props. A sort or filter that a URL or a saved view restores while the grid mounts keeps the page.
+If the data shrinks, the grid shows the last page. A page-size change keeps the first visible row on screen. A sort or filter change goes back to page 1 and calls `onPageChange(1)`, also when the sort or the filter comes from props. A sort, filter, search, grouping, or pivot that a URL or a saved view restores while the grid mounts keeps the page.
 
 `onPageChange` and `onPageSizeChange` run after the grid writes the page or the size. If one throws, the change stays, and a size change still fires `onPageChange`. The error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
@@ -170,7 +170,7 @@ The other parts are `DataGridPaginationPageSize` and `DataGridPaginationPages`. 
 
 ## Pages of groups [#group-pages]
 
-While `groupBy` is set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1. See [Row grouping](/docs/rows-pages-menus/row-grouping#pages).
+While `groupBy` is set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1, except a URL or saved-view restore while the grid mounts. See [Row grouping](/docs/rows-pages-menus/row-grouping#pages).
 
 In a tree, a page holds `pageSize` top-level rows with the rows opened under them. `pager.unit` is `"roots"`, and the footer reads `labels.pagination.rangeRoots`. See [Tree data](/docs/rows-pages-menus/tree-data#pages).
 

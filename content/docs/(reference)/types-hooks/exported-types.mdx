@@ -6,7 +6,7 @@ type: reference
 aliases: ["typescript types", "type definitions", "cell ref", "view coord", "grid rect"]
 ---
 
-The `data-grid` module exports these types. Import from `@/components/data-grid/data-grid`. Column, cell type, and cell callback types live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
+Import these types from `@/components/data-grid/data-grid`. Column, cell type, and cell callback types live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
 
 ## Addresses [#addresses]
 
@@ -102,7 +102,7 @@ The `data-grid` module exports these types. Import from `@/components/data-grid/
 | --- | --- | --- |
 | `GridActions` | An interface of the named keyboard actions | Extend it by declaration merging. |
 | `GridAction` | `keyof GridActions` | Every named action, built in or merged. |
-| `Keymap` | `Partial<Record<GridAction, KeyBinding[]>>` | Key bindings by action. |
+| `Keymap` | `Partial<Record<GridAction \| (string & {}), KeyBinding[]>>` | Key bindings by action or by `commands` name. |
 | `GridCommand<TData>` | `{ run, when?, scope?, label?, group? }` | A custom command. `scope` is `"grid"`, `"editing"`, or `"always"`. |
 | `GridCommandCtx<TData>` | `{ api, cell, viewRowIndex, viewColumnIndex, row, readOnly }` | The context of `run` and `when`. |
 | `CommandGroup` | `"navigation" \| "selection" \| "editing" \| "clipboardFill" \| "history" \| "other"` | The sections of the keybindings dialog. |

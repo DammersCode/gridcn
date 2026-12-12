@@ -48,7 +48,7 @@ The types of a binding name these parts:
 
 ## Keymap
 
-`keymap` has the type `Keymap`, a partial map from action to `KeyBinding[]`. The grid merges it over `DEFAULT_KEYMAP`.
+`keymap` has the type `Keymap`, a partial map from an action or a `commands` name to `KeyBinding[]`. The grid merges it over `DEFAULT_KEYMAP`.
 
 - An action you leave out keeps its default bindings.
 - An action with an array replaces the default bindings.

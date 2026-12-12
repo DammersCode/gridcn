@@ -51,7 +51,7 @@ The editor holds its draft. `onChange(value)` stashes the draft in the grid, and
 - Commit Enter with `{ dx: 0, dy: 1 }`. Commit blur, click-away, and a picked option with `{ dx: 0, dy: 0 }`. Escape calls `cancel()`, and it never calls `onChange`.
 - While `pending` is `true`, set the input `readOnly`. Never set it `disabled`, because a disabled input cannot receive Escape or blur. Pass `rejectionCount` to `useCommitGuard`, which re-arms when it changes.
 - Portaled editor content, such as a popover, keeps the edit and the cell range on a press, a double click, and a focus. The `data-grid-cell-editor` marker is optional. An editor that commits on blur also commits when the focus moves into its portaled content.
-- A picker popover, such as `select` or `date`, commits on an explicit pick. When it closes without a pick, the editor cancels the edit. The `longText` popover commits its draft on an outside press and cancels on Escape.
+- A picker popover, such as `select` or `date`, commits on an explicit pick. The `date` popover also commits a typed day. Otherwise closing it cancels the edit. The `longText` popover commits its draft on an outside press and cancels on Escape.
 - A type with `activate` commits in place. Enter, F2, Space, a click on the active cell, and a double-click call `activate(value, options)` and open no editor. The `checkbox` type uses it.
 - Leave Tab to the browser. A Tab blur commits with `{ dx: 0, dy: 0 }` while the browser moves the focus. A commit with `{ dx: 1, dy: 0 }` on Tab moves the active cell away from the focus move.
 - Build editor controls from the `components/ui` primitives of your project.

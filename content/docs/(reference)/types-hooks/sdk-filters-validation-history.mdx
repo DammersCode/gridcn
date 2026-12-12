@@ -25,7 +25,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `setFilterListBound` | Returns the list bound of an `isAnyOf` or `isNoneOf` list that was restored from a link or a saved view. |
 | `setFilterValuesOf` | Returns the values that such a restored list can keep, per column. |
 | `SetFilterValuesInput` | What `setFilterValuesOf` reads: the columns, the data, the cell types, and the filter mode. |
-| `createTextMatcher` | Builds the cell text test for one word of the quick search. Pass each word of `searchWords`. Blank text gives `null`. |
+| `createTextMatcher` | Builds the cell text test for one word of the quick search. Pass each word of `searchWords`. Blank text gives `null`, and so does a text of only combining marks under `ignoreDiacritics`. |
 | `stripDiacritics` | Removes the accents of Latin letters from a text, as `ignoreDiacritics` compares. |
 
 ## Filter trees and limits [#trees]
@@ -39,7 +39,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `forEachFilterSpec` | Calls your function for every single filter at every level. |
 | `countFilterSpecs` | Counts the single filters of a tree. Groups do not count. |
 | `pruneFilterSpecs` | Keeps the filters that your function accepts and drops groups left empty. |
-| `hasBlankOperand` | Tells whether a built-in filter that takes a value has none yet: `""`, `[]`, or `["", ""]`. The grid ignores such a filter. |
+| `hasBlankOperand` | Tells whether a built-in filter that takes a value has none yet: `""`, `[]`, or `["", ""]`. A single value that is not text, or a list or range that is not an array, counts as blank too. The grid ignores such a filter, and `parseQuery` answers `invalid-value` for a value that is not text. |
 | `hasActiveFilters` | Tells whether any filter of a tree has a value, so that it narrows the rows. |
 | `EMPTY_SERVER_SPEC` | A server spec with no sort, no filter, and no search. |
 | `serverSpecOf` | Returns the server spec of a grid state. |
