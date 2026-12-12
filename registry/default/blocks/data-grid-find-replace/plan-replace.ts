@@ -159,7 +159,7 @@ export function planReplace(
 
   const visit = (colIndex: number, rowId: string, row: unknown): boolean => {
     const entry = columns[colIndex];
-    if (!entry) return true;
+    if (!entry || entry.column.searchable === false) return true;
     const text = entry.readText(entry.readValue(row));
     if (!isMatch(text)) return true;
     const ref = { rowId, columnId: entry.column.id };
