@@ -138,6 +138,7 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     expect(labelsOf("tooltip: ok ? undefined : labels.contextMenu.rowActionReadOnly,")).toEqual(["contextMenu.rowActionReadOnly"]);
     expect(labelsOf("<Badge title={reasons && labels.io.invalidReasonsTitle(reasons)}>")).toEqual(["io.invalidReasonsTitle"]);
     expect(labelsOf("<Item tooltip={held ? labels.grouping.heldOpen : undefined} />")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("    confirmHint: undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null,")).toEqual(["io.columnsNotMapped"]);
     expect(labelsOf("  const tooltip = held\n    ? labels.grouping.heldOpen\n    : undefined;\n  run();")).toEqual(["grouping.heldOpen"]);
     expect(labelsOf("  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;")).toEqual(["contextMenu.rowActionAllMatching", "contextMenu.rowActionHiddenChecked"]);
     expect(labelsOf("<b title={labels.io.close} aria-label={open ? labels.io.open : labels.io.shut} />")).toEqual([]);

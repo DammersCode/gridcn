@@ -1004,10 +1004,10 @@ function scanFailureLabels(rows) {
   }
 }
 
-/** The tooltip and title expressions of `src`, each bounded by its brackets or by the end of its entry or statement. */
+/** The tooltip, title, and hint expressions of `src`, each bounded by its brackets or by the end of its entry or statement. */
 function tooltipExpressions(src) {
   const out = [];
-  for (const m of src.matchAll(/\b(?:tooltip|title|\w*Tooltip)\s*(?::|=(?!=))\s*/g)) {
+  for (const m of src.matchAll(/\b(?:tooltip|title|\w*Tooltip|\w*Hint)\s*(?::|=(?!=))\s*/g)) {
     const start = m.index + m[0].length;
     const braced = src[start] === "{";
     let i = start;
@@ -1032,7 +1032,7 @@ function tooltipExpressions(src) {
 // Shown in every state of its control, so it names the control and reports no limit.
 const ALWAYS_SHOWN_LABELS = new Set(["findReplace.replaceAll"]);
 
-/** The `group.key` labels that `src` shows as a tooltip or title in some states only, such as the reason on a turned-off control, with their line. */
+/** The `group.key` labels that `src` shows as a tooltip, title, or hint in some states only, such as the reason on a turned-off control, with their line. */
 export function stateLabelUses(src) {
   // shortcut: a computed key such as `labels.io[block]` is not read; resolve it when a use site needs a row.
   return tooltipExpressions(src)
@@ -1052,7 +1052,7 @@ function labelDeclarations(file) {
   });
 }
 
-/** Fails for a label shown as a state tooltip or title with no row in Text the grid shows, whatever its key name. */
+/** Fails for a label shown as a state tooltip, title, or hint with no row in Text the grid shows, whatever its key name. */
 function scanStateLabels(rows) {
   const declarations = FAILURE_LABEL_FILES.flatMap(labelDeclarations);
   // shortcut: an add-on label file declares no group, so its key matches by name; give it groups when two add-ons share a key.
@@ -1060,7 +1060,7 @@ function scanStateLabels(rows) {
     declarations.some((d) => (d.group === "" ? label.endsWith(`.${d.key}`) : label === `${d.group}.${d.key}`) && rows.some((m) => m.file === d.file && d.window.includes(m.find)));
   for (const file of walkSources(join(root, BLOCKS))) {
     const rel = relative(root, file).split(sep).join("/");
-    for (const { line, label } of stateLabelUses(readLf(file))) if (!hasRow(label)) problems.push(`messages: the label ${label} (${rel}:${line}) shows as a state tooltip or title and has no row in Text the grid shows`);
+    for (const { line, label } of stateLabelUses(readLf(file))) if (!hasRow(label)) problems.push(`messages: the label ${label} (${rel}:${line}) shows as a state tooltip, title, or hint and has no row in Text the grid shows`);
   }
 }
 
