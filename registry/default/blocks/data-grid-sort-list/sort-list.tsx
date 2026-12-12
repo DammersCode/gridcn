@@ -75,6 +75,18 @@ function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): re
   return next;
 }
 
+type KeyedRow = { columnId: string; key: number };
+
+/** A key per row that moves with its column and stays when the column of a row changes, so no row element is remounted or swaps values. */
+function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): readonly KeyedRow[] {
+  let next = previous.reduce((max, row) => Math.max(max, row.key + 1), 0);
+  return columnIds.map((columnId, index) => {
+    const replaced = previous[index];
+    const key = previous.find((row) => row.columnId === columnId)?.key ?? (replaced && !columnIds.includes(replaced.columnId) ? replaced.key : next++);
+    return { columnId, key };
+  });
+}
+
 /**
  * Popover listing active sorts as one aligned grid row per sort (field select, direction select,
  * trash icon-button, drag handle; footer "Add sort"/"Reset sorting" buttons), built from this
@@ -82,8 +94,7 @@ function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): re
  * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
  * sensor (see {@link SortRow}'s `onKeyDown`). Precedence is array order in `SortSpec[]`; a
- * reorder round-trips through `setSortState` in the new order. Rows are keyed by index (not a stable
- * id, unlike `FilterSpec`) since a column can appear at most once in the list.
+ * reorder round-trips through `setSortState` in the new order.
  */
 export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const { className, allColumns = false, labels: localLabels } = props;
@@ -102,6 +113,17 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const columns = (allColumns ? gridColumns : visibleColumns).filter((c) => c.id !== pivotColumnId);
   const sortableColumns = (pivotColumn ? [...columns, pivotColumn] : columns).filter((c) => c.sortable !== false);
   const sortedColumnIds = useMemo(() => new Set(sorts.map((s) => s.columnId)), [sorts]);
+
+  // The order under the pointer: the rows make room while a row is dragged, and the sort changes once, on drop.
+  const [dragOrder, setDragOrder] = useState<readonly string[] | null>(null);
+  const dragOrderRef = useRef<readonly string[] | null>(null);
+  const showDragOrder = useCallback((order: readonly string[] | null) => {
+    dragOrderRef.current = order;
+    setDragOrder(order);
+  }, []);
+  const rowIds = dragOrder ?? sorts.map((s) => s.columnId);
+  const [keyedRows, setKeyedRows] = useState(() => keyRows([], rowIds));
+  if (keyedRows.length !== rowIds.length || keyedRows.some((row, i) => row.columnId !== rowIds[i])) setKeyedRows(keyRows(keyedRows, rowIds));
 
   const [announcement, setAnnouncement] = useState("");
   const gripRefs = useRef(new Map<string, HTMLButtonElement | null>());
@@ -227,35 +249,45 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
           {sorts.length > 0 && (
             <dnd.SortableList<SortRowDragData>
               onDragStart={lockRootScroll}
+              onDragOver={(sourceData, targetData) => {
+                if (!sourceData || !targetData || sourceData.columnId === targetData.columnId) return;
+                const order = dragOrderRef.current ?? sorts.map((s) => s.columnId);
+                showDragOrder(moveItem(order, order.indexOf(sourceData.columnId), order.indexOf(targetData.columnId)));
+              }}
               onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
-                if (canceled) return;
-                const fromIndex = sourceData?.index;
-                const toIndex = targetData?.index;
+                const order = dragOrderRef.current;
+                showDragOrder(null);
                 const columnId = sourceData?.columnId;
-                if (fromIndex === undefined || toIndex === undefined || !columnId) return;
+                if (canceled || !columnId) return;
+                const fromIndex = sorts.findIndex((s) => s.columnId === columnId);
+                const toIndex = order ? order.indexOf(columnId) : targetData?.index;
+                if (fromIndex === -1 || toIndex === undefined || toIndex === -1) return;
                 reorderSorts(fromIndex, toIndex, columnId);
               }}
             >
               <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
-                {sorts.map((sort, index) => {
+                {keyedRows.map((row, index) => {
+                  const sort = sorts.find((s) => s.columnId === row.columnId);
+                  if (!sort) return null;
+                  const sortIndex = sorts.indexOf(sort);
                   // a column already used by another row is excluded from this row's own options, not from every row.
                   const offered = sortableColumns.filter((c) => c.id === sort.columnId || !sortedColumnIds.has(c.id));
                   const own = gridColumns.find((c) => c.id === sort.columnId);
                   const availableColumns = own && !offered.some((c) => c.id === own.id) ? [...offered, own] : offered;
                   return (
-                    <dnd.Sortable key={index} id={sort.columnId} index={index} data={{ index, columnId: sort.columnId }}>
+                    <dnd.Sortable key={row.key} id={sort.columnId} index={index} data={{ index, columnId: sort.columnId }}>
                       {(sortable) => (
                         <SortRow
                           sort={sort}
-                          index={index}
+                          index={sortIndex}
                           total={sorts.length}
                           availableColumns={availableColumns}
                           labels={labels}
                           sortable={sortable}
                           onUpdate={updateSort}
                           onRemove={removeSort}
-                          onArrowReorder={(toIndex) => reorderSorts(index, toIndex, sort.columnId)}
+                          onArrowReorder={(toIndex) => reorderSorts(sortIndex, toIndex, sort.columnId)}
                           gripRef={(el) => {
                             gripRefs.current.set(sort.columnId, el);
                           }}

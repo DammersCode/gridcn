@@ -180,6 +180,25 @@ describe("DataGridSortList", () => {
       .toContain("Age");
   });
 
+  it("a reorder moves the row elements and a column change keeps them, so no row blanks or swaps its values", async () => {
+    await renderGrid();
+    await openSortMenu();
+    await page.getByRole("button", { name: "Add sort" }).click();
+    const rows = () => [...document.querySelectorAll("[data-grid-sort-row]")];
+    const [first, second] = rows();
+    document.querySelectorAll<HTMLElement>("[aria-label=\"Sort column\"]")[1]!.click();
+    await page.getByRole("option", { name: "Age" }).click();
+    await expect.poll(() => rows()[1]?.textContent).toContain("Age");
+    expect(rows()[1]).toBe(second);
+
+    document.querySelectorAll<HTMLElement>("[aria-label=\"Reorder sort\"]")[1]!.focus();
+    await userEvent.keyboard("{ArrowUp}");
+
+    await expect.poll(() => rows()[0]?.textContent).toContain("Age");
+    expect(rows()[0]).toBe(second);
+    expect(rows()[1]).toBe(first);
+  });
+
   it("ArrowUp on the grip keeps focus on the moved row's grip and announces the new position", async () => {
     await renderGrid();
     await openSortMenu();
@@ -411,7 +430,7 @@ describe("DataGridSortList grip on touch", () => {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
   const grips = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Reorder sort"]')];
-  const sortColumns = () => [...document.querySelectorAll<HTMLElement>('[data-grid-sort-row] [aria-label="Sort column"]')].map((c) => c.textContent);
+  const sortColumns = () => [...document.querySelectorAll<HTMLElement>('[data-grid-sort-row]:not([data-dnd-placeholder]) [aria-label="Sort column"]')].map((c) => c.textContent);
 
   it("keeps the browser from panning on the grip and reorders the sorts with a held touch drag", async () => {
     await render(
@@ -438,6 +457,8 @@ describe("DataGridSortList grip on touch", () => {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    // the rows make room before the drop, and the dragged row keeps its own element
+    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
     touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
     await expect.poll(sortColumns).toEqual(["Age", "Name"]);
   });
