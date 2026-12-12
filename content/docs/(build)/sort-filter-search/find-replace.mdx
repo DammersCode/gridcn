@@ -90,7 +90,7 @@ The status line shows how many cells changed and how many Replace skipped. With 
 
 ### Where Replace works
 
-Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, columns with `searchable: false`, filtered-out rows, pinned rows, and unloaded rows never change. With `scope: "selection"`, it covers only the selected cells. Replace all skips rows under closed tree parents.
+Replace covers the visible columns of the rows in the view. Hidden columns, columns with `searchable: false`, filtered-out rows, pinned rows, and unloaded rows never change. With `scope: "selection"`, it covers only the selected cells. Replace all skips rows under closed tree parents.
 
 One Replace all changes at most `replaceAllLimit` cells. When more cells match, the status line says so, and the next click continues. That click skips the cells the earlier one changed, even when the replacement contains the find text. A change to the find text, the replacement, or an option starts over.
 
@@ -170,7 +170,7 @@ Replace writes through the same path as an edit. `onDataChange` and `onSave` rec
 
 ### planReplace
 
-`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readOnly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. Find and replacement text longer than 1,000 characters is cut.
+`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readOnly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. The panel adds `"hidden"` for a `processReplace` patch on a hidden column. Find and replacement text longer than 1,000 characters is cut.
 
 ### Labels
 
