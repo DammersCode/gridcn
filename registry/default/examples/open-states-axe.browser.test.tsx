@@ -29,7 +29,11 @@ vi.mock("nuqs/adapters/next/app", async () => {
 const UPSTREAM_INTERNALS = [["[data-base-ui-focus-guard]"]];
 
 // The shadcn menus, selects and tooltips portal to <body>, outside every landmark: an upstream trait, exempt from `region` only.
-const isUpstreamPortalRegion = (rule: string, target: readonly unknown[]) => rule === "region" && document.querySelector(String(target[0]))?.closest("[data-base-ui-portal]") != null;
+const UPSTREAM_POPUPS = '[role="menu"], [data-slot="select-content"], [data-slot="tooltip-content"]';
+const isUpstreamPortalRegion = (rule: string, target: readonly unknown[]) => {
+  const portal = rule === "region" ? document.querySelector(String(target[0]))?.closest("[data-base-ui-portal]") : null;
+  return portal?.querySelector(UPSTREAM_POPUPS) != null;
+};
 
 /** Every axe rule on the page, as `rule target` lines; a popup mid fade-in fails contrast, so time-based animations finish first. */
 async function violations(): Promise<string[]> {
@@ -49,7 +53,10 @@ async function openWithKeyboard(trigger: HTMLElement | SVGElement, popupRole: st
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const popupOpen = () => document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]:not(main [role="listbox"])');
+const POPUP = '[role="dialog"], [role="menu"], [role="listbox"]';
+// a closed popup can stay mounted while hidden, so only a shown one counts
+const openPopups = () => [...document.querySelectorAll(POPUP)].filter((popup) => !popup.closest("main") && popup.checkVisibility());
+const popupOpen = () => openPopups().length > 0;
 
 async function closePopups() {
   for (let i = 0; i < 3 && popupOpen(); i++) {
@@ -60,6 +67,7 @@ async function closePopups() {
 
 /** Opens each popup trigger inside `container` by keyboard, checks every rule, and closes it again; `max` bounds the count. */
 async function sweepTriggers(container: ParentNode, where: string, max: number, nested = 0) {
+  const baseline = openPopups().length;
   const seen = new Set<string>();
   const triggers = [...container.querySelectorAll<HTMLElement>('button[aria-haspopup], [role="combobox"], [data-grid-header-filter-trigger], [data-grid-header-menu-trigger]')]
     .filter((trigger) => {
@@ -72,15 +80,18 @@ async function sweepTriggers(container: ParentNode, where: string, max: number, 
   for (const trigger of triggers) {
     if (!trigger.isConnected || trigger.matches(":disabled, [aria-disabled='true']")) continue;
     const name = `${where} > ${trigger.getAttribute("aria-label") ?? trigger.textContent?.trim().slice(0, 30)}`;
-    const before = document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]').length;
+
     trigger.focus();
     await userEvent.keyboard("{Enter}");
     await wait(300);
     expect.soft(await violations(), name).toEqual([]);
-    const popups = [...document.querySelectorAll('[role="dialog"], [role="menu"], [role="listbox"]')];
-    if (nested > 0 && popups.length > before) await sweepTriggers(popups.at(-1)!, name, nested);
-    await userEvent.keyboard("{Escape}");
-    await wait(200);
+    const popups = openPopups();
+    expect.soft(popups.length, `${name} opens a popup`).toBeGreaterThan(baseline);
+    if (nested > 0 && popups.length > baseline) await sweepTriggers(popups.at(-1)!, name, nested);
+    for (let i = 0; i < 3 && openPopups().length > baseline; i++) {
+      await userEvent.keyboard("{Escape}");
+      await wait(200);
+    }
   }
 }
 

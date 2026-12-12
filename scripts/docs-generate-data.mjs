@@ -101,7 +101,7 @@ export const FEATURES = {
   search: F(["/docs/sort-filter-search/quick-search"], ["/docs/add-options/sort-filter-search/toolbar-options"], "data-grid-toolbar"),
   "ignore-diacritics": F(["/docs/sort-filter-search/filtering"], ["/docs/cheatsheets-messages/props-z"]),
   "search-mode": F(["/docs/sort-filter-search/quick-search#search-mode"], ["/docs/components-props/data-grid-props"]),
-  "server-query": F(["/docs/data-modes/query-layer"], ["/docs/contracts/query-layer-reference"], "data-grid-server-query"),
+  "server-query": F(["/docs/data-modes/query-layer"], ["/docs/contracts/query-layer-reference", "/docs/contracts/query-layer-errors"], "data-grid-server-query"),
   "server-search": F(["/docs/data-modes/query-server-rows"], ["/docs/add-options/server/server-rows-options"], "data-grid-server"),
   "row-check": F(["/docs/selection-shortcuts/checked-rows"], ["/docs/components-props/data-grid-props"]),
   "row-ids": F(["/docs/learning-path/define-columns"], ["/docs/components-props/data-grid-props#rows-and-ids"]),
