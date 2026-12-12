@@ -36,13 +36,23 @@ const isUpstreamPortalRegion = (rule: string, target: readonly unknown[]) => {
   return portal?.querySelector(UPSTREAM_POPUPS) != null;
 };
 
+// an endless spinner or pulse never finishes, so only finite time-based animations are awaited
+const finiteAnimations = (animations: Animation[]) => animations.filter((animation) => animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity);
+
 /** Every axe rule on the page, as `rule target` lines; a popup mid fade-in fails contrast, so time-based animations finish first. */
 async function violations(): Promise<string[]> {
-  // an endless spinner or pulse never finishes, so only finite animations are awaited
-  const finite = document.getAnimations().filter((animation) => animation.timeline === document.timeline && animation.effect?.getTiming().iterations !== Infinity);
-  await Promise.allSettled(finite.map((animation) => animation.finished));
+  await Promise.allSettled(finiteAnimations(document.getAnimations()).map((animation) => animation.finished));
   const result = await axe.run({ include: [["body"]], exclude: UPSTREAM_INTERNALS });
   return result.violations.flatMap((v) => v.nodes.filter((n) => !isUpstreamPortalRegion(v.id, n.target)).map((n) => `${v.id} ${n.target.join(" ")}`));
+}
+
+/** Resolves once `done` holds, or after 5 s; the soft check that follows reports a miss. */
+const until = (done: () => boolean) => vi.waitFor(() => expect(done()).toBe(true), { timeout: 5000 }).catch(() => undefined);
+
+/** Waits for a popup's enter transition to start and its own finite animations to finish. */
+async function settled(popup: Element) {
+  await until(() => !popup.hasAttribute("data-starting-style"));
+  await Promise.allSettled(finiteAnimations(popup.getAnimations({ subtree: true })).map((animation) => animation.finished));
 }
 
 const cellReady = () => expect.poll(() => document.querySelector('[role="gridcell"]'), { timeout: 6000 }).not.toBeNull();
@@ -53,16 +63,17 @@ async function openWithKeyboard(trigger: HTMLElement | SVGElement, popupRole: st
   await expect.poll(() => document.querySelector(`[role="${popupRole}"]`)).not.toBeNull();
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const POPUP = '[role="dialog"], [role="menu"], [role="listbox"]';
 // a closed popup can stay mounted while hidden, so only a shown one counts
 const openPopups = () => [...document.querySelectorAll(POPUP)].filter((popup) => !popup.closest("main") && popup.checkVisibility());
 const popupOpen = () => openPopups().length > 0;
 
-async function closePopups() {
-  for (let i = 0; i < 3 && popupOpen(); i++) {
+/** Presses Escape until no more than `baseline` popups show, at most 3 times; each press waits for one popup to close. */
+async function closePopups(baseline = 0) {
+  for (let i = 0; i < 3 && openPopups().length > baseline; i++) {
+    const before = openPopups().length;
     await userEvent.keyboard("{Escape}");
-    await wait(200);
+    await until(() => openPopups().length < before);
   }
 }
 
@@ -84,16 +95,15 @@ async function sweepTriggers(container: ParentNode, where: string, max: number, 
     const name = `${where} > ${trigger.getAttribute("aria-label") ?? trigger.textContent?.trim().slice(0, 30)}`;
     trigger.focus();
     await userEvent.keyboard("{Enter}");
-    await wait(300);
+    await until(() => openPopups().length > baseline);
+    const opening = openPopups().at(-1);
+    if (opening) await settled(opening);
     expect.soft(await violations(), name).toEqual([]);
     const popups = openPopups();
     expect.soft(popups.length, `${name} opens a popup`).toBeGreaterThan(baseline);
     if (popups.length > baseline) opened++;
     if (nested > 0 && popups.length > baseline) await sweepTriggers(popups.at(-1)!, name, nested);
-    for (let i = 0; i < 3 && openPopups().length > baseline; i++) {
-      await userEvent.keyboard("{Escape}");
-      await wait(200);
-    }
+    await closePopups(baseline);
     expect.soft(openPopups().length, `${name} closes before the next trigger`).toBe(baseline);
   }
   return opened;
@@ -123,27 +133,54 @@ function CommentsGrid() {
   );
 }
 
+const editorOpen = () => document.activeElement?.matches("input, textarea") === true || popupOpen();
+
+// the columns that open an editor on Enter; a read-only column and a check box column open none
+const EDITABLE_COLUMNS = new Map<ComponentType, readonly string[]>([
+  [CellTypesDemo, ["name", "age", "level", "role", "joined", "price", "link", "notes", "score"]],
+  [DatePickerDemo, ["name", "joined", "joinedTrigger"]],
+  [DateTimeDemo, ["title", "berlin", "newYork"]],
+  [LookupDemo, ["item", "customer"]],
+  [MultiSelectDemo, ["title", "labels"]],
+]);
+
+/** The calendar nav overlays the month caption, so axe leaves its contrast undecided; with the nav hidden axe measures it. */
+async function captionContrast(): Promise<string> {
+  const nav = document.querySelector<HTMLElement>(".rdp-nav");
+  if (nav) nav.style.visibility = "hidden";
+  const result = await axe.run({ include: [[".rdp-caption_label"]] }, { runOnly: ["color-contrast"] });
+  if (nav) nav.style.visibility = "";
+  return result.passes.length > 0 ? "passes" : `${result.violations.length} violations, ${result.incomplete.length} undecided`;
+}
+
 const activeColumnId = () => document.activeElement?.closest('[role="gridcell"]')?.getAttribute("data-column-id");
 
 const demos = import.meta.glob<{ default: ComponentType }>("./*-demo.tsx", { eager: true });
 const demoEntries = Object.entries(demos).map(([path, mod]) => [path.slice(2, -4), mod.default] as const);
 
+// a broken trigger selector would open nothing and pass every demo, so each demo states whether it opens a popup
+const DEMOS_WITH_POPUPS = new Set<string>([
+  "announcements", "checked-rows", "column-drag", "column-groups", "column-layout", "context-menu",
+  "context-menu-slots", "cursor-query", "events", "export-all", "filter-operators", "header-filter", "i18n",
+  "io", "learn-failures", "learn-server-rows", "learn-streaming", "learn-style", "learn-toolbar",
+  "pagination", "pagination-react-query", "pagination-swr", "pinned-rows", "pinning", "playground", "print",
+  "remember-view", "row-grouping", "row-markers", "save-query", "selection-query", "server-filter",
+  "server-query", "server-side", "server-totals", "sort-list", "sorting-filtering", "stream-rate",
+  "styling-patterns", "toolbar", "url-pages", "url-state", "views",
+].map((name) => `data-grid-${name}-demo`));
+
 describe("axe on every demo, closed and with each popup open", () => {
-  let demosWithPopups = 0;
   it.each(demoEntries)("%s", async (name, Demo) => {
     await page.viewport(1280, 800);
     await render(<main><Demo /></main>);
     await expect.poll(() => document.querySelector('main [role="grid"], main [role="treegrid"]'), { timeout: 6000 }).not.toBeNull();
-    await wait(400);
+    // a demo that loads its rows checks its loaded state; one that always loads checks the busy state after 5 s
+    await until(() => document.querySelector('main [aria-busy="true"]') === null);
     expect.soft(await violations(), `${name} closed`).toEqual([]);
-    if ((await sweepTriggers(document.querySelector("main")!, name, 8, 3)) > 0) demosWithPopups++;
+    const opened = await sweepTriggers(document.querySelector("main")!, name, 8, 3);
     await closePopups();
+    expect(opened > 0, `${name} opens a popup`).toBe(DEMOS_WITH_POPUPS.has(name));
   }, 120_000);
-
-  // a broken trigger selector would open nothing and pass every demo, so the count must stay at the 41 demos with popups
-  it("opened popups in the demos that have them", () => {
-    expect(demosWithPopups).toBeGreaterThanOrEqual(41);
-  });
 });
 
 afterEach(() => document.documentElement.classList.remove("dark"));
@@ -210,29 +247,62 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
 
   it("the cell editors of every cell type", async () => {
     setTheme();
-    let editors = 0;
-    for (const Demo of [CellTypesDemo, DatePickerDemo, DateTimeDemo, LookupDemo, MultiSelectDemo]) {
+    for (const [Demo, editable] of EDITABLE_COLUMNS) {
       const { unmount } = await render(<main><Demo /></main>);
       await cellReady();
       // ArrowRight walks every column, so the grid scrolls a column outside the view into it
       await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="0"] [role="gridcell"]')!);
       const seen = new Set<string>();
+      const opened: string[] = [];
       for (let columnId = activeColumnId(); columnId && !seen.has(columnId); columnId = activeColumnId()) {
         seen.add(columnId);
         await userEvent.keyboard("{Enter}");
-        await wait(300);
-        if (document.activeElement?.matches("input, textarea") || popupOpen()) editors++;
+        if (editable.includes(columnId)) await until(editorOpen);
+        if (editorOpen()) opened.push(columnId);
+        const popup = openPopups().at(-1);
+        if (popup) await settled(popup);
         expect.soft(await violations(), `${Demo.name} ${columnId} editor`).toEqual([]);
+        if (document.querySelector(".rdp-caption_label")) expect.soft(await captionContrast(), `${Demo.name} ${columnId} month caption`).toBe("passes");
         await closePopups();
         await userEvent.keyboard("{Escape}");
         await userEvent.keyboard("{ArrowRight}");
       }
-      expect.soft(seen.size, `${Demo.name} walks its columns`).toBeGreaterThan(1);
+      expect.soft(opened, `${Demo.name} opens an editor in each editable column`).toEqual(editable);
       await unmount();
     }
-    // 19 editable columns across the five demos open an editor
-    expect(editors).toBeGreaterThanOrEqual(19);
   }, 120_000);
+
+  it("the cell menu with Delete row highlighted", async () => {
+    setTheme();
+    await render(<main><ContextMenuDemo /></main>);
+    await cellReady();
+    await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="0"] [role="gridcell"]')!);
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await expect.poll(() => document.querySelector('[role="menu"]')).not.toBeNull();
+    const highlighted = () => document.querySelector('[role="menuitem"][data-highlighted]')?.textContent ?? "";
+    for (let i = 0; i < 30 && !highlighted().startsWith("Delete row"); i++) await userEvent.keyboard("{ArrowDown}");
+    expect(highlighted()).toMatch(/^Delete row/);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("the error bar over loaded rows", async () => {
+    setTheme();
+    await render(
+      <main>
+        <DataGridProvider data={[{ id: "a", name: "Ann", age: 3 }]} columns={people} getRowId={(row) => row.id}>
+          <DataGridRoot aria-label="People" className="h-[160px]" error={new Error("offline")} onRetry={() => {}}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </main>,
+    );
+    await cellReady();
+    await expect.poll(() => document.querySelector("[data-grid-error-state]")?.textContent).toContain("Could not load rows");
+    // the bar's role="alert" sits inside role="grid", which aria-required-children flags on its own, so this case checks contrast
+    const result = await axe.run({ include: [["[data-grid-error-state]"]] }, { runOnly: ["color-contrast"] });
+    expect(result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
+  });
 
   it("the filter menu with a filter row and its nested selects", async () => {
     setTheme();
@@ -240,7 +310,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     await cellReady();
     await openWithKeyboard(page.getByRole("button", { name: /^Filter/ }).first().element(), "dialog");
     await userEvent.click(page.getByRole("button", { name: "Add filter" }));
-    await wait(300);
+    await expect.element(page.getByRole("combobox", { name: "Filter column" })).toBeInTheDocument();
     expect.soft(await violations(), "filter row").toEqual([]);
     expect(await sweepTriggers(document.querySelector('[role="dialog"]')!, "filter row", 6)).toBeGreaterThan(0);
   }, 60_000);
@@ -293,7 +363,8 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
       </main>,
     );
     await userEvent.click(page.getByRole("button", { name: "Import" }));
-    await wait(300);
+    await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+    await settled(page.getByRole("dialog").element());
     expect.soft(await violations(), "import file step").toEqual([]);
     await userEvent.upload(page.elementLocator(document.querySelector('input[type="file"]')!), new File(["Name,Age,Extra\nAnn,x,1\nBo,3,2"], "p.csv", { type: "text/csv" }));
     await expect.element(page.getByText("1 invalid")).toBeInTheDocument();

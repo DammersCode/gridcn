@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GetCellClassName, GetRowClassName } from "./types";
 import type { DataGridRootProps, EmptyStateReason } from "./root-props";
@@ -181,12 +182,13 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
           focusGrid={props.focusGrid}
           className={cn(
             "absolute flex items-center justify-center gap-2 text-sm",
-            rowCount === 0 ? "inset-x-0 bottom-0 text-muted-foreground" : "inset-x-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive",
+            rowCount === 0 ? "inset-x-0 bottom-0 text-muted-foreground" : "inset-x-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-foreground",
           )}
           style={{ insetBlockStart, zIndex: GRID_LAYER.overlay }}
         >
           {errorState === undefined ? (
             <>
+              {rowCount > 0 && <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />}
               <span>{gridLabels.errorState}</span>
               {onRetry && (
                 <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>

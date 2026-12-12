@@ -33,6 +33,7 @@ import {
   Ungroup,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -431,7 +432,8 @@ function surfaceItem(
       disabled={tooltipDisabled ? undefined : spec.disabled || undefined}
       // spread only when set: an explicit undefined would drop the aria-disabled Base UI puts on a disabled item
       {...(tooltipDisabled && { "aria-disabled": true })}
-      className={tooltipDisabled ? "opacity-50" : undefined}
+      // red label text on the red highlight tint reads under 4.5:1, so the label turns foreground and the icon stays red
+      className={cn(tooltipDisabled && "opacity-50", spec.destructive && "data-[variant=destructive]:focus:text-foreground")}
       onClick={spec.disabled ? undefined : spec.onClick}
     >
       {spec.icon}
