@@ -180,7 +180,7 @@ const SetFilterRow = memo(function SetFilterRow({ id, optionKey, label, count, l
       onClick={() => onSelect(index, optionKey)}
     >
       {/* the Checkbox look without its control: an option holds no focusable content, and aria-selected carries the state */}
-      <span aria-hidden data-checked={selected || undefined} className="flex size-4 shrink-0 items-center justify-center border border-input text-primary-foreground dark:bg-input/30 data-checked:border-primary data-checked:bg-primary">
+      <span aria-hidden data-checked={selected || undefined} className="flex size-4 shrink-0 items-center justify-center border border-input text-primary-foreground dark:bg-input/30 data-checked:border-primary data-checked:bg-primary dark:data-checked:bg-primary">
         {selected && <CheckIcon className="size-3.5" />}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>

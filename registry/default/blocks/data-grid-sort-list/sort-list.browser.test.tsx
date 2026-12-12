@@ -465,6 +465,8 @@ describe("DataGridSortList grip on touch", () => {
     expect(onSortStateChange).not.toHaveBeenCalled();
     touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
     await expect.poll(() => onSortStateChange.mock.calls).toEqual([[[{ columnId: "age", direction: "desc" }, { columnId: "name", direction: "asc" }]]]);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
     expect(sortColumns()).toEqual(["Age", "Name"]);
   });
 });

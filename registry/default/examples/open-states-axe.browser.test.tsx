@@ -67,6 +67,13 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     await cellReady();
     await openWithKeyboard(document.querySelector<HTMLElement>("[data-grid-header-filter-trigger]")!, "listbox");
     expect(await violations()).toEqual([]);
+    // axe cannot see the drawn check box behind aria-hidden, so its checked fill is compared with the primary color
+    document.querySelector<HTMLElement>('[role="option"]')!.click();
+    const box = () => document.querySelector<HTMLElement>('[role="option"][aria-selected="true"] > [aria-hidden="true"]');
+    await expect.poll(box).not.toBeNull();
+    const primary = document.body.appendChild(Object.assign(document.createElement("span"), { className: "bg-primary" }));
+    expect(getComputedStyle(box()!).backgroundColor).toBe(getComputedStyle(primary).backgroundColor);
+    primary.remove();
   });
 
   it("the filter menu's value list for is any of", async () => {

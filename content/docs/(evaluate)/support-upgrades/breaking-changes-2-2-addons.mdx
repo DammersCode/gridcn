@@ -1,0 +1,36 @@
+---
+title: 2.2 add-on breaking changes
+icon: TriangleAlert
+description: The breaking changes from 2.1 to 2.2 in the add-ons, for callbacks, reasons, options, and types, with the change to make in your code.
+type: reference
+---
+
+Each row is one **Breaking:** entry of the 2.2 changelog for an add-on. The grid itself is in [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2).
+
+## Callbacks and reasons [#addon-callbacks]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="addon-on-error-event" />The `onError` of `useDataGridServerRows`, `useDataGridServerAggregate`, `serverAggregateRow`, `useDataGridViews`, and `DataGridExportButton` | Gets the raw error, and the export button also gets the format | Gets a `GridErrorEvent` with `code`, `message`, `error`, and `retry` on a microtask. The export event adds `format` | Read `event.error` for the raw error and `event.format` for the format. |
+| <span id="import-on-error" />The failure callback of `DataGridImportDialog` and `DataGridImportButton` | `onImportError(error)` | `onError(event)` gets an `import-failed` event for an `onImport` rejection, a throw in the default append, or a failed `checkImport`. A refused default append stays in the dialog. `onImportError` still runs and warns once in development | Rename the prop and read `event.error` for the raw error. |
+| <span id="import-emptied-values-message" />The import review and result | `processCellFromText` and `validate` run on confirm only. After cleared cells: `labels.io.importRejectedCells(count)`, and a disabled Import button | Without `processImportRows`, both also run on file load and on each mapping change, on rows that start as an empty object. After cleared cells: `labels.io.importedRows(count)` and one `labels.io.valuesLeftEmpty(column, count)` per column, and only Close | Keep `processCellFromText` and `validate` free of side effects, or pass `processImportRows`. Translate `importedRows` and `valuesLeftEmpty`. A translation of `importRejectedCells` has no effect. |
+| <span id="comment-reason-read-only" />The read-only reason of `CommentRejectReason` | `"read-only"` | `"readOnly"`, as in the row action and `updateCells` reasons | Compare against `"readOnly"`. |
+| <span id="history-unloaded-rows" />The not-loaded reason of `HistorySkip` | `"rows-not-loaded"` | `"unloaded-rows"`, as in the row action reasons | Compare against `"unloaded-rows"`. |
+
+## Options and types [#addon-options]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="enable-fill" />The `disabled` option of `useDataGridFill` | `disabled: true` turns fill off | `enableFill: false` turns fill off, and `disabled` does nothing | Rename the option and flip its value. |
+| <span id="addon-grid-css-variables" />Comment marker and presence chip variables | `--data-grid-comment-marker-inset`, `--presence-label-foreground` | `--grid-comment-marker-inset`, `--grid-presence-label-foreground` | Rename them in your CSS. |
+| <span id="lookup-options-row-type" />The row type of inline `lookup` column `options` | `request.row` is `any` | `request.row` is `never` | Type the options with your row, as `LookupOptions<Order>`. |
+| <span id="import-map-column-promise" />`applyImportOptions` when `mapColumn` answers with a promise | Returns the promise as the mapping | Throws and asks for a plain answer | Answer with a value, not a promise. The import dialog still awaits a promised `mapColumn`. |
+| <span id="pagination-type-names" />The option types of the pagination hooks | `UseDataGridPaginationClientOptions` and `UseDataGridPaginationServerOptions` | `UseDataGridPaginationOptions` and `UseDataGridServerPagerOptions`. The old names stay as deprecated aliases. | Rename the types. |
+| <span id="export-to-text-non-string" />A cell type `toText` that returns a value that is not a string, in `buildExportRows` or the CSV export | Writes the value into the file | Throws a `TypeError` that asks for a string | Return a string from `toText`. |
+| <span id="prisma-max-group-rows" />A `createPrismaGridQuery` `maxGroupRows` that is not a positive integer | `NaN` turns the limit off | A throw | Pass a positive integer. |
+
+## Related
+
+- [2.2 API breaking changes](/docs/support-upgrades/breaking-changes-2-2-api)
+- [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
+- [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)
