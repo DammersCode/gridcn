@@ -78,7 +78,15 @@ const columns = defineColumns<Task>()([
 ] as const);
 
 export function AllTasks({ tasks }: { tasks: Task[] }) {
-  return <DataGrid aria-label="Rows" data={tasks} columns={columns} enableVirtualization={false} className="h-150" />;
+  return (
+    <DataGrid
+      aria-label="Rows"
+      data={tasks}
+      columns={columns}
+      enableVirtualization={false}
+      className="h-150"
+    />
+  );
 }
 ```
 
