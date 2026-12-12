@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useDataGridActions,
@@ -241,7 +241,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
       />
       <PopoverContent align="start" className="flex w-full min-w-95 flex-col gap-3.5 p-4">
         <div data-grid-sort-list="" className="flex flex-col gap-3.5">
-          <h4 className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</h4>
+          <PopoverTitle className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</PopoverTitle>
           {sorts.length === 0 && <p className="text-sm text-muted-foreground">{labels.sort.noSortsApplied}</p>}
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}

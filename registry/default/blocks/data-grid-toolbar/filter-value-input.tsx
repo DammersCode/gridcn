@@ -200,7 +200,7 @@ function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: 
           </Button>
         }
       />
-      <PopoverContent align="start" className="w-64">
+      <PopoverContent align="start" className="w-64" aria-label={ariaLabel}>
         <SetValueBody {...body} />
       </PopoverContent>
     </Popover>
