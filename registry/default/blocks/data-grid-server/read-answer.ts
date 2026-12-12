@@ -1,7 +1,7 @@
 import type { RowRange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupPathSegment } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
-import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { hasBlankOperand, isRecord, pruneFilterSpecs } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
@@ -10,6 +10,12 @@ export const MAX_ROW_COUNT = 10_000_000;
 
 /** Why a request runs: `"load"` for a window, page, or spec; `"refresh"` for `refresh()`, a timed refresh, or a reshape; `"save"` after a save settled; `"retry"` for `retry()`. */
 export type FetchReason = "load" | "refresh" | "save" | "retry";
+
+/** `spec` as `fetchRows` gets it: without the filters a blank operand leaves waiting, which the grid ignores too. */
+export function activeRequestSpec(spec: ServerSpec): ServerSpec {
+  const filters = pruneFilterSpecs(spec.filters, (filter) => !hasBlankOperand(filter));
+  return filters === spec.filters ? spec : { ...spec, filters };
+}
 
 /** What `fetchRows` receives in every mode. */
 export type ServerRowsRequest<TCursor = never> = {

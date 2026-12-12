@@ -28,9 +28,9 @@ export type ServerAggregate = { columnId: string; reducer: "sum" | "avg" | "min"
 /** A server spec with no sort, no filter, and no search. */
 export const EMPTY_SERVER_SPEC: ServerSpec = { sorts: [], filters: [], searchText: "" };
 
-/** The spec of a grid state: `filterJoin` is set only for `"or"`, `searchByWord` only for `false`. */
+/** The spec of a grid state: blank filters left out, `filterJoin` set only for `"or"`, `searchByWord` only for `false`. */
 export function serverSpecOf(state: { sortState: readonly SortSpec[]; filterState: readonly FilterNode[]; filterJoin?: FilterJoinOperator | undefined; searchText: string; searchOptions?: { byWord?: boolean | undefined } | undefined }): ServerSpec {
-  return { sorts: state.sortState, filters: state.filterState, ...(state.filterJoin === "or" ? { filterJoin: "or" as const } : null), searchText: state.searchText, ...(state.searchOptions?.byWord === false && !isLiteralWord(state.searchText) && state.searchText.trim() !== "" ? { searchByWord: false as const } : null) };
+  return { sorts: state.sortState, filters: activeFilters(state.filterState), ...(state.filterJoin === "or" ? { filterJoin: "or" as const } : null), searchText: state.searchText, ...(state.searchOptions?.byWord === false && !isLiteralWord(state.searchText) && state.searchText.trim() !== "" ? { searchByWord: false as const } : null) };
 }
 
 const isEmptyGroupField = (key: string, value: unknown) => (key === "groupBy" || key === "aggregates") && Array.isArray(value) && value.length === 0;

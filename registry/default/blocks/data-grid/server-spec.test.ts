@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SERVER_SPEC, serverSpecKey, type ServerSpec } from "./server-spec";
+import { EMPTY_SERVER_SPEC, serverSpecKey, serverSpecOf, type ServerSpec } from "./server-spec";
 
 describe("serverSpecKey", () => {
   it("ignores the generated filterId", () => {
@@ -44,5 +44,13 @@ describe("serverSpecKey with pivot", () => {
 
   it("differs when the spec has a pivot", () => {
     expect(serverSpecKey({ ...grouped, pivot: { columnIds: ["year"] } })).not.toBe(serverSpecKey(grouped));
+  });
+});
+
+describe("serverSpecOf", () => {
+  it("leaves out a blank filter, as the grid ignores it", () => {
+    const kept = { columnId: "name", operator: "contains", value: "a" } as const;
+    const spec = serverSpecOf({ sortState: [], filterState: [kept, { columnId: "age", operator: "gt", value: "" }], searchText: "" });
+    expect(spec.filters).toEqual([kept]);
   });
 });
