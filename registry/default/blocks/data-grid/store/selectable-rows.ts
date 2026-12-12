@@ -21,8 +21,8 @@ export function isViewRowSelectable(s: Source, viewRow: number): boolean {
   return dataIndex === undefined || isDataRowSelectable(s, dataIndex);
 }
 
-type Held = { rows: CompactSelectionLike; held: boolean };
-type Entry = { data: readonly unknown[]; test: Source["isRowSelectable"]; getRowId: Source["getRowId"]; rows: CompactSelection; held: Held | null };
+type LastAnswer = { rows: CompactSelectionLike; holdsAll: boolean };
+type Entry = { data: readonly unknown[]; test: Source["isRowSelectable"]; getRowId: Source["getRowId"]; rows: CompactSelection; lastAnswer: LastAnswer | null };
 
 const cache = new WeakMap<readonly number[], Entry>();
 
@@ -32,7 +32,7 @@ function entryOf(s: Source): Entry {
   if (hit && hit.data === s.data && hit.test === s.isRowSelectable && hit.getRowId === s.getRowId) return hit;
   const blocked: number[] = [];
   for (let viewRow = 0; viewRow < s.viewIndex.length; viewRow++) if (!isViewRowSelectable(s, viewRow)) blocked.push(viewRow);
-  const entry: Entry = { data: s.data, test: s.isRowSelectable, getRowId: s.getRowId, rows: CompactSelection.fromArray(blocked), held: null };
+  const entry: Entry = { data: s.data, test: s.isRowSelectable, getRowId: s.getRowId, rows: CompactSelection.fromArray(blocked), lastAnswer: null };
   cache.set(s.viewIndex, entry);
   return entry;
 }
@@ -55,9 +55,9 @@ export function withoutNewUnselectable(s: Source, rows: CompactSelectionLike, pr
 /** Whether every selectable view row is in `rows`, with at least one selectable row; the view keeps the last answer while `rows` stays the same object. */
 export function holdsAllSelectable(s: Source, rows: CompactSelectionLike): boolean {
   const entry = entryOf(s);
-  if (entry.held?.rows === rows) return entry.held.held;
+  if (entry.lastAnswer?.rows === rows) return entry.lastAnswer.holdsAll;
   const gaps = subtractRuns([[0, s.viewIndex.length]], entry.rows.runs());
-  const held = gaps.length > 0 && subtractRuns(gaps, rows.runs()).length === 0;
-  entry.held = { rows, held };
-  return held;
+  const holdsAll = gaps.length > 0 && subtractRuns(gaps, rows.runs()).length === 0;
+  entry.lastAnswer = { rows, holdsAll };
+  return holdsAll;
 }

@@ -38,6 +38,7 @@ import { withLogicalPin } from "../columns/column-pin";
 import type { createWarnOnce } from "../is-dev";
 import { warnLegacyFilterKeys, withLogicalFilter } from "../columns/legacy-filter-keys";
 import { pivotCellAt, pivotTextReader } from "./pivot-view";
+import { searchedColumnIds } from "./view-filters";
 import type {
   AnyColumnDef,
   DataGridStoreState,
@@ -592,7 +593,7 @@ export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSo
     rows.length,
     viewAccessor,
     searchText,
-    visibleColumns.flatMap((c) => (c.searchable === false ? [] : [c.id])),
+    searchedColumnIds(visibleColumns),
     MAX_SEARCH_MATCHES + 1,
     searchOptions,
   );

@@ -204,7 +204,7 @@ export function createCheckActions({ set, get, dataWrite, rowIndexCache, warnOnc
         return { ok: true };
       }
       if (s.checkedRowsLifetime !== "across-filters") return { ok: false, reason: "needs-across-filters" };
-      // The all-matching check is one range over rows the grid may not hold, so it cannot skip the unselectable ones.
+      // The all-matching check is one range over rows the grid does not all hold, so it cannot skip the unselectable ones.
       if (s.isRowSelectable) return { ok: false, reason: "disabled" };
       const next = { ...s.selection, rows: CompactSelection.fromSingleSelection([0, s.viewIndex.length]) };
       set({
