@@ -19,7 +19,7 @@ sorting and filtering the answer a second time. The [Server rows example](/docs/
 | [Counts](#row-count-and-unknown-totals) | Pass the filtered `totalRowCount`, or `null`. |
 | [Saves](#saving-and-refusals) | `onSave` resolves with the refused rows. |
 | [Races](#races-and-row-identity) | Drop the answer of a replaced request. |
-| [Request check](#parse-server-spec) | Run `parseServerSpec` on every request body. |
+| [Request check](/docs/contracts/server-request-checks) | Run `parseServerSpec` on every request body. |
 
 ## One hook for server rows
 
@@ -133,31 +133,17 @@ The grid never removes rows from `data`. Your backend applies the tree.
 The tree is untrusted input. Pass the request through `parseServerSpec` before
 you build a query. It checks the depth, the size, the column ids, the operators, and the value shapes (the ORM examples, such as the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example), call it). See [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec).
 
-A built-in filter row without a value stays in the menu and never reaches a server callback.
+A built-in filter row without a value stays in the menu. `fetchRows` and `serverSpecOf` leave it out. `onFilterStateChange` and `useDataGridFilterState` still carry it, because the menu shows it. When you fetch from them, pass the state through `serverSpecOf` from `data-grid-sdk`, or through `pruneFilterSpecs` with `(f) => !hasBlankOperand(f)`.
+
+A [custom operator](#custom-operators) with an empty value counts as active. It reaches `fetchRows` and your request with `value: ""`, and the filter button counts it. Skip such a filter in your server code, as the sample below does with `node.value !== ""`.
 
 The header filter and the `isAnyOf` input list the values of the loaded rows.
 `fetchFilterValues` lists the whole column from your backend. See
 [Server values](/docs/sort-filter-search/header-filter#server-values).
 
-#### Check the request on your server [#parse-server-spec]
+#### Check the request [#check-the-request]
 
-`parseServerSpec(input, options)` checks a request body against `ParseServerSpecOptions`. Its `columns` option lists the ids a request can name, or maps each id to its `ServerSpecColumnRules`: `sortable`, `filterable`, `operators`, and custom operators. Its `limits` option is a `ServerSpecLimits`: `maxSorts` (64), `maxFilters` (64), `maxGroups` (16), `maxValueLength` (1000), `maxListLength` (1000), and `maxSearchLength` (500).
-
-URL state drops a filter value over 1,000 characters and cuts the search text to 500 characters. `maxValueLength` and `maxSearchLength` bound them on the server.
-
-The top-level entries combine with "and", or with "or" when the spec holds `filterJoin: "or"`. `parseServerSpec` reads `filterJoin` too: `"and"` or `"or"`. Any other value throws a `ServerSpecError` at the path `filterJoin`. The result holds the key only when it is `"or"`, so a spec without it means "and".
-
-A group in `filters` can hold `not: true`. Your server returns the rows that fail the group. `parseServerSpec` reads `not` as a boolean. Any other value throws a `ServerSpecError` at the path `filters[i].not`. The result holds `not` only when it is `true`. A cell that is NULL fails every condition except "empty", so the negated group keeps that row. An empty group matches every row, negated or not.
-
-#### Check a group request [#parse-group-path]
-
-A grouped request adds `groupBy` and `aggregates` to the spec, and `groupPath` and `childKind` to the request. `parseServerSpec` reads `groupBy` (at most `maxGroupLevels`, 4) and `aggregates` (at most `maxGroupAggregates`, 32, one reducer per column). `ServerSpecColumnRules` takes `groupable` and `aggregatable`.
-
-`parseGroupPath(body, spec)` returns `{ groupPath, childKind }`. The path follows `spec.groupBy` in order and is not longer. A key is a string of at most `maxGroupKeyLength` (1,024) characters, a finite number, a boolean, or `null`. `childKind` is `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Pass every key to your query as a parameter.
-
-#### Check a tree request [#parse-tree-parent]
-
-`parseTreeParent(body)` reads `tree.parentId` of a [server tree](/docs/rows-pages-menus/tree-data#server-mode) request: `null` for the top-level rows, else the parent id. It throws for an empty id, a non-string, or an id over 1,024 characters. Pass the id as a query parameter, with the tenant filter of the top-level query.
+Check every request body on your server with `parseServerSpec`, and a group or tree request with `parseGroupPath` or `parseTreeParent`. See [Check server requests](/docs/contracts/server-request-checks).
 
 #### Custom operators [#custom-operators]
 

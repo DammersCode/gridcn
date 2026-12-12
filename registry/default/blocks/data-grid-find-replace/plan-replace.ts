@@ -138,9 +138,9 @@ function replaceOccurrences(text: string, needle: string, replacement: string, f
 
 /**
  * Plans a replace over the grid: the cells whose search text matches `find`, each with the value
- * its type parses from the replaced text. Pure — the caller writes the patches. Hole rows, hidden
- * columns, and filtered-out rows never appear; read-only cells and results the type cannot parse
- * are reported in `skipped`.
+ * its type parses from the replaced text. Pure — the caller writes the patches. Hole rows, pinned
+ * rows, hidden columns, `searchable: false` columns, and filtered-out rows never appear; read-only
+ * cells and results the type cannot parse are reported in `skipped`.
  */
 export function planReplace(
   state: ReplaceState,

@@ -42,7 +42,6 @@ import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } 
 import { DataGridFilterValueInput } from "./filter-value-input";
 import { useToolbarLabels } from "./toolbar-labels";
 
-/** The id the store gives every filter node; a node without one is a store bug. */
 /** The filters that narrow the rows; a row still waiting for its value does not count. */
 function activeFilterCount(filters: readonly FilterNode[]): number {
   let count = 0;
@@ -50,6 +49,7 @@ function activeFilterCount(filters: readonly FilterNode[]): number {
   return count;
 }
 
+/** The id the store gives every filter node; a node without one is a store bug. */
 function assignedId(node: FilterNode): string {
   if (node.filterId === undefined) throw new RangeError("[data-grid-toolbar] a filter node has no filterId");
   return node.filterId;

@@ -136,7 +136,7 @@ The route must pass `context` when the factory sets `rowScope`. A missing value,
 
 ## How a request becomes a query [#behavior]
 
-- A filter row that the user has not filled in yet means what it means in the grid. `contains` with no text matches every row. `equals` with no text matches the empty rows.
+- A built-in filter without a value adds no condition, as in the grid. The value is `""`, text of only accent marks, `[]`, or `["", ""]`. So `contains` and `equals` with no text match every row. To match the empty rows, use `empty` or `notEmpty`.
 - `notEquals`, `notContains`, and `isNoneOf` match the rows with NULL. `empty` matches NULL and, for text columns, the empty string.
 - A number column parses the value with the HTML number grammar. An integer column rounds a bound the exact way: `gt 2.5` becomes `gt 2`. A bound outside the width of the column matches all rows or none.
 - A `date` column with `time: true` holds instants, such as a [`dateTime`](/docs/cell-types/date-time-cell) column. Its filter values are exact to the millisecond. A day filter covers the local day in the `timeZone` option, which defaults to `UTC`. Set it to the zone of the column.

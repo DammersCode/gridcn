@@ -1,0 +1,35 @@
+---
+title: "Check server requests"
+description: Check the spec, the group path, and the tree parent of a server request before you build a query.
+icon: ShieldCheck
+type: reference
+aliases: ["parseServerSpec", "server request check"]
+---
+
+A server request is untrusted input. Check it on your server before you build a query. The [server rows contract](/docs/contracts/server-rows-contract) says what the grid sends. The ORM examples, such as the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example), run these checks.
+
+## Check the spec [#parse-server-spec]
+
+`parseServerSpec(input, options)` checks a request body against `ParseServerSpecOptions`. Its `columns` option lists the ids a request can name, or maps each id to its `ServerSpecColumnRules`: `sortable`, `filterable`, `operators`, and custom operators. Its `limits` option is a `ServerSpecLimits`: `maxSorts` (64), `maxFilters` (64), `maxGroups` (16), `maxValueLength` (1000), `maxListLength` (1000), and `maxSearchLength` (500).
+
+URL state drops a filter value over 1,000 characters and cuts the search text to 500 characters. `maxValueLength` and `maxSearchLength` bound them on the server.
+
+The top-level entries combine with "and", or with "or" when the spec holds `filterJoin: "or"`. `parseServerSpec` reads `filterJoin` too: `"and"` or `"or"`. Any other value throws a `ServerSpecError` at the path `filterJoin`. The result holds the key only when it is `"or"`, so a spec without it means "and".
+
+A group in `filters` can hold `not: true`. Your server returns the rows that fail the group. `parseServerSpec` reads `not` as a boolean. Any other value throws a `ServerSpecError` at the path `filters[i].not`. The result holds `not` only when it is `true`. A cell that is NULL fails every condition except "empty", so the negated group keeps that row. An empty group matches every row, negated or not.
+
+## Check a group request [#parse-group-path]
+
+A grouped request adds `groupBy` and `aggregates` to the spec, and `groupPath` and `childKind` to the request. `parseServerSpec` reads `groupBy` (at most `maxGroupLevels`, 4) and `aggregates` (at most `maxGroupAggregates`, 32, one reducer per column). `ServerSpecColumnRules` takes `groupable` and `aggregatable`.
+
+`parseGroupPath(body, spec)` returns `{ groupPath, childKind }`. The path follows `spec.groupBy` in order and is not longer. A key is a string of at most `maxGroupKeyLength` (1,024) characters, a finite number, a boolean, or `null`. `childKind` is `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Pass every key to your query as a parameter.
+
+## Check a tree request [#parse-tree-parent]
+
+`parseTreeParent(body)` reads `tree.parentId` of a [server tree](/docs/rows-pages-menus/tree-data#server-mode) request: `null` for the top-level rows, else the parent id. It throws for an empty id, a non-string, or an id over 1,024 characters. Pass the id as a query parameter, with the tenant filter of the top-level query.
+
+## Related
+
+- [Server rows contract](/docs/contracts/server-rows-contract#custom-operators): custom operators in the spec.
+- [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec): the server route.
+- [Query layer reference](/docs/contracts/query-layer-reference): the checked query layer.

@@ -211,7 +211,7 @@ export const TERM_PAGES = {
   "row geometry": "/docs/performance/virtualization",
   "auto row": "/docs/theme-style-language/variable-row-heights#auto",
   "detail row": "/docs/rows-pages-menus/master-detail",
-  "group path": "/docs/contracts/server-rows-contract#parse-group-path",
+  "group path": "/docs/contracts/server-request-checks#parse-group-path",
   "checked row": "/docs/selection-shortcuts/checked-rows",
   "checked rows lifetime": "/docs/selection-shortcuts/checked-rows",
   "data mode": ["/docs/data-modes", "One way the grid gets its rows, such as a local array or server pages."],
