@@ -212,6 +212,8 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           // the axe sweep checks markup and styles, which the compiler does not change; one run in "browser" is enough
+           exclude: ["registry/default/examples/open-states-axe.browser.test.tsx"],
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,

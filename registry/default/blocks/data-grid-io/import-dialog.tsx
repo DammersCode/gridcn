@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { IMPORT_CANCELLED_MESSAGE, type ImportColumnMapping, type ImportRejectedCell, type ProcessCellFromText } from "./build-imported-rows";
 import { importErrorKey, useDataGridImportPreview, type UseDataGridImportPreviewResult, type ImportTargetColumn, type ImportDefaults, type ParseFile, type ProcessImportRows, type ImportErrorKey, type ImportMappingMode } from "./use-data-grid-import";
 import type { CheckImport, ImportCheckRefusal, ImportCheckSummary } from "./import-check";
-import { resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
+import { CSV_DELIMITERS, resolveImportLimits, type CsvDelimiter, type ImportCsvEncoding, type ImportLimits } from "./parse-import-file";
 import { acceptedTypeNames, type DropzoneAccept, type DropzoneRejection } from "@/registry/default/blocks/dropzone/dropzone";
 import { CheckStepTable, ImportAlerts, ImportFileZone, ImportFooter, ImportMappingPreview, ImportOptionsRow, NEW_COLUMN_VALUE, SKIP_VALUE, type ImportFooterProps } from "./import-dialog-steps";
 import { withNewColumnIds, type ImportNewColumn } from "./import-new-columns";
@@ -36,12 +36,12 @@ const IMPORT_ACCEPT: DropzoneAccept = {
 
 export type { ImportDefaults };
 
-const DELIMITER_OPTIONS: { value: CsvDelimiter; labelKey: "delimiterComma" | "delimiterSemicolon" | "delimiterTab" | "delimiterPipe" }[] = [
-  { value: ",", labelKey: "delimiterComma" },
-  { value: ";", labelKey: "delimiterSemicolon" },
-  { value: "\t", labelKey: "delimiterTab" },
-  { value: "|", labelKey: "delimiterPipe" },
-];
+const DELIMITER_LABEL_KEYS: Record<CsvDelimiter, "delimiterComma" | "delimiterSemicolon" | "delimiterTab" | "delimiterPipe"> = {
+  ",": "delimiterComma",
+  ";": "delimiterSemicolon",
+  "\t": "delimiterTab",
+  "|": "delimiterPipe",
+};
 
 
 /** What `onImport` receives beside the rows. */
@@ -554,7 +554,7 @@ function ImportSteps<TData>({ props, preview: previewResult, checkStep, importBl
   const maxFileBytes = resolveImportLimits(props.importLimits).maxFileBytes;
   const acceptedTypesLabel = labels.io.dropzoneDescription(acceptedTypeNames(accept), labels.io.maxFileSize(maxFileBytes));
   // Base UI's SelectValue shows the raw value until the popup mounts its items, unless the root gets `items`
-  const delimiterItems = DELIMITER_OPTIONS.map((option) => ({ value: option.value, label: labels.io[option.labelKey] }));
+  const delimiterItems = CSV_DELIMITERS.map((value) => ({ value, label: labels.io[DELIMITER_LABEL_KEYS[value]] }));
   const mappingItems = [{ value: SKIP_VALUE, label: labels.io.skipColumn }, ...(onAddColumns ? [{ value: NEW_COLUMN_VALUE, label: labels.io.addAsNewColumn }] : []), ...allColumns.map((column) => ({ value: column.id, label: columnLabelText(column) }))];
   return (
     <div className="flex min-w-0 flex-col gap-3">

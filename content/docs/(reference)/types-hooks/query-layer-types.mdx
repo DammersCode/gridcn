@@ -38,7 +38,7 @@ aliases: ["server query types", "grid query type", "orm adapter options", "drizz
 | `RowScope` | `(context) => Record<columnId, value>` | Returns equalities on mapped columns. Every query of the factory adds them with AND. |
 | `AdapterCapabilities` | `{ caseInsensitiveText, likeEscape, nullsLast, aggregates, groupBy, ... }` | What an ORM adapter can do. A request that needs a missing capability fails with `unsupported` before the executor runs. |
 | `HandleGridRequestOptions` | `{ maxBodyBytes?, onRequestError? }` | The options of `handleGridRequest`. |
-| `QueryErrorCode` | `"invalid-request" \| "unknown-column" \| ...` | The `code` of a `QueryError`. The [errors table](/docs/contracts/query-layer-reference#errors) lists each code. |
+| `QueryErrorCode` | `"invalid-request" \| "unknown-column" \| ...` | The `code` of a `QueryError`. The [errors table](/docs/contracts/query-layer-errors#errors) lists each code. |
 
 ## Writes and imports [#writes]
 

@@ -48,6 +48,8 @@ export type DataGridPinnedRowBandProps = {
  * underneath, which is what core's frozen-edge shadow (root.tsx) keys off of.
  * `useDataGridPinnedRows`'s `rowBands.render` calls this once per non-empty band.
  */
+const BAND_PULSE_KEYFRAMES = "@keyframes grid-band-pulse{50%{opacity:.8}}";
+
 export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactNode {
   const { position, rows, renderedColumns, layout, rowHeight, template, headerHeight, ariaRowIndexBase } = props;
   const [sourceStatuses, setSourceStatuses] = useState(NO_STATUSES);
@@ -86,9 +88,11 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
       data-grid-pinned-row-band={position}
       data-status={status}
       aria-busy={status === "loading" || status === "stale" ? true : undefined}
-      className={cn(status !== "ready" && "opacity-60", status === "loading" && "motion-safe:animate-pulse")}
+      // 80 percent is as far as the text keeps 4.5:1, so the loading pulse stops there too
+      className={cn((status === "stale" || status === "error") && "opacity-80", status === "loading" && "motion-safe:animate-[grid-band-pulse_2s_ease-in-out_infinite] motion-reduce:opacity-80")}
       style={layerStyle}
     >
+      {status === "loading" && <style>{BAND_PULSE_KEYFRAMES}</style>}
       {rows.map((row, i) => {
         const rowProps = {
           position,

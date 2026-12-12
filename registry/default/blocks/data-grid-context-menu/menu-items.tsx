@@ -429,7 +429,8 @@ function surfaceItem(
     <Item
       variant={spec.destructive ? "destructive" : "default"}
       disabled={tooltipDisabled ? undefined : spec.disabled || undefined}
-      aria-disabled={tooltipDisabled ? true : undefined}
+      // spread only when set: an explicit undefined would drop the aria-disabled Base UI puts on a disabled item
+      {...(tooltipDisabled && { "aria-disabled": true })}
       className={tooltipDisabled ? "opacity-50" : undefined}
       onClick={spec.disabled ? undefined : spec.onClick}
     >

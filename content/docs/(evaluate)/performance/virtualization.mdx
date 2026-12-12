@@ -13,7 +13,7 @@ Virtualization is on by default, at any row count. `enableVirtualization={false}
 ## What the grid draws [#whats-virtualized]
 
 - **Rows.** The grid mounts the data rows that intersect the viewport, plus overscan. The grid measures a rendered row only when `getRowHeight` or `detailHeight` returns `"auto"` for it, and no other row. With one row height (`rowHeight` or `density`), the grid finds the rows to mount by arithmetic. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the grid adds up the heights of the view once and finds the rows by a binary search, 17 steps at 100,000 rows. Row overscan is one row.
-- **Columns.** The grid mounts the unpinned columns that intersect the horizontal viewport, plus overscan. `columnOverscan` sets the extra columns on each side. The default is 1. A diagonal scroll recomputes rows and columns in the same tick.
+- **Columns.** The grid mounts the unpinned columns that intersect the horizontal viewport, plus overscan. `columnOverscan` sets the extra columns on each side. The default is 1, and `Infinity` mounts every column. A diagonal scroll recomputes rows and columns in the same tick.
 - **Pinned parts.** Pinned columns and both pinned-row bands render at every scroll position. The area for the other rows and columns shrinks by the space that the pinned parts take. See [Column order and pinning](/docs/columns/column-order-pinning) and [Pinned rows](/docs/rows-pages-menus/pinned-rows).
 - **The active row.** If the active row is not among the rendered rows, the grid mounts it too. DOM focus survives a scroll.
 
@@ -94,7 +94,7 @@ export function AllTasks({ tasks }: { tasks: Task[] }) {
 
 Virtualization decides what renders. It fetches nothing. If the page cannot load every row, use [scroll mode](/docs/scroll-mode/load-rows-while-scrolling). It fetches blocks of rows as they come into view and shows skeleton rows until they arrive.
 
-`onRenderedRowsChange` receives `{ start, end }`, the row range of the rendered rows with `end` excluded. The grid calls it after the row range changes, and once on mount. A scroll that stays inside the overscan does not call it again. The row range counts view indices, the positions in the sorted and filtered list. On a paged grid, a view index counts the rows of the shown page. While no client sort, filter, or paging is active, view indices equal data indices.
+`onRenderedRowsChange` receives `{ start, end }`, the row range of the rendered rows with `end` excluded. With virtualization off, it is the rows in view plus one row of overscan. The grid calls it after the row range changes, and once on mount. A scroll that stays inside the overscan does not call it again. The row range counts view indices, the positions in the sorted and filtered list. On a paged grid, a view index counts the rows of the shown page. While no client sort, filter, or paging is active, view indices equal data indices.
 
 The `overscan` option of scroll mode sets the extra rows that the hook fetches. It does not change the rows that the grid mounts.
 

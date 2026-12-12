@@ -403,12 +403,6 @@ export function sameElements(a: readonly number[], b: readonly number[]): boolea
   return true;
 }
 
-/**
- * Computes the row-index view (filter + sort). `prevViewIndex`, when given, is returned instead of
- * the freshly built array when the two are element-wise identical (e.g. re-applying an already-
- * applied sort) — Zustand subscribers keyed on `viewIndex` identity then skip re-rendering on a
- * no-op update. Every call site funnels through this one wrapper so the reuse applies everywhere.
- */
 const NO_SORTS: SortSpec[] = [];
 
 /** The sorts a view rebuild applies: none in `"server"` mode, where the consumer's rows arrive pre-ordered. */
@@ -416,6 +410,12 @@ export function viewSorts(mode: "client" | "server", sorts: SortSpec[]): SortSpe
   return mode === "server" ? NO_SORTS : sorts;
 }
 
+/**
+ * Computes the row-index view (filter + sort). `prevViewIndex`, when given, is returned instead of
+ * the freshly built array when the two are element-wise identical (e.g. re-applying an already-
+ * applied sort) — Zustand subscribers keyed on `viewIndex` identity then skip re-rendering on a
+ * no-op update. Every call site funnels through this one wrapper so the reuse applies everywhere.
+ */
 export function computeViewIndex(
   data: readonly unknown[],
   allColumns: readonly AnyColumnDef[],

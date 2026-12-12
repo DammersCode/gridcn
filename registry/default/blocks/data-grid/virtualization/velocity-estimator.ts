@@ -1,23 +1,4 @@
-/**
- * Decaying-max velocity estimator: the window rendered after tick N must already cover
- * tick N+1's jump, but tick N+1's magnitude is unknown when tick N commits, and scrollbar-drag deltas
- * don't trend smoothly tick-to-tick (a slow tick can be immediately followed by a hard jump) — so
- * predicting "the next delta" from recent magnitudes alone can't be made reliable; a run of merely
- * average ticks gives no warning before an unprecedented one. Instead: any tick whose delta exceeds
- * {@link VELOCITY_TRIGGER_PX} (a real drag, not sub-row jitter) ramps the estimate toward the cap over
- * ~{@link VELOCITY_RAMP_TICKS} ticks, on the theory that once a drag is confirmed fast, ANY subsequent
- * tick can be the hard one — holding near the cap for the gesture's duration is what "must hold near
- * the MAX of recent deltas, not the mean" means in practice once deltas are this bursty. A small delta
- * WHILE STILL SCROLLING decays the estimate by {@link VELOCITY_DECAY_FACTOR} (gradual, not an instant
- * snap) — a mid-fling pause must not erode the buffer before the next hard jump. The settle commit
- * (`isScrolling` flips to false: native `scrollend`, or the 150ms debounce fallback) is different in
- * kind from a mid-scroll pause: the user has stopped, not paused, so it hard-resets the estimate to 0
- * (see the `!isScrolling` branch below) instead of relying on decay-while-scrolling, which never runs
- * again once no further scroll tick arrives — the original design left the window stuck at its
- * fling-time size indefinitely at rest (measured 59 rows
- * mounted and unchanged after scroll stop). A new scroll right after settle starts this estimator
- * fresh via {@link createVelocityEstimator}'s same `{estimate: 0}` shape, so it ramps normally again.
- */
+/** Ticks to ramp the estimate to the cap after a fast tick; a slow tick while scrolling decays it, and a settle resets it. */
 const VELOCITY_RAMP_TICKS = 3;
 
 /** Multiplicative decay applied per still-scrolling tick whose delta doesn't trigger the ramp — ~2-3 such ticks erode a maxed-out estimate back near the floor. */
@@ -39,17 +20,7 @@ export function createVelocityEstimator(): VelocityEstimator {
   return { estimate: 0, lastTickAt: 0, retryTimer: null };
 }
 
-/**
- * A settle commit (`isScrolling` false) only resets the estimate once this much real wall-clock
- * time has actually passed since the last scrolling tick — must be >= {@link ISSCROLLING_DEBOUNCE_MS}
- * so a genuine idle settle (native `scrollend` firing right after a real gesture ends, or our own
- * debounce fallback) reliably clears it, but a synthetic/discrete `scrollTop` write settles almost
- * instantly in real Chromium's own `scrollend` heuristic (confirmed: browser-mode blank-detector
- * test fires native `scrollend` after nearly every individual write, ~1 per tick, even at
- * requestAnimationFrame cadence) — without this gate, that per-tick "fake settle" would zero the
- * estimate between every real jump, undersizing the window for the next one and blanking (exactly
- * the failure mode the ramp-not-decay design was built to avoid, just moved to a new trigger).
- */
+/** Idle time before a settle resets the estimate, at least the 150 ms `isScrolling` debounce: Chromium fires `scrollend` after nearly every scripted scroll write, which is no real settle. */
 const SETTLE_RESET_MIN_IDLE_MS = 150;
 
 /**

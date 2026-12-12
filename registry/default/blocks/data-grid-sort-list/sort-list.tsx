@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useDataGridActions,
@@ -89,7 +89,7 @@ function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): r
 
 /**
  * Popover listing active sorts as one aligned grid row per sort (field select, direction select,
- * trash icon-button, drag handle; footer "Add sort"/"Reset sorting" buttons), built from this
+ * trash icon-button, drag handle; footer "Add sort" and "Clear all" (`labels.sort.clearSorts`) buttons), built from this
  * repo's own Base UI components. Reordering uses `@dnd-kit/react`'s
  * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
@@ -115,13 +115,16 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const sortedColumnIds = useMemo(() => new Set(sorts.map((s) => s.columnId)), [sorts]);
 
   // The order under the pointer: the rows make room while a row is dragged, and the sort changes once, on drop.
-  const [dragOrder, setDragOrder] = useState<readonly string[] | null>(null);
-  const dragOrderRef = useRef<readonly string[] | null>(null);
-  const showDragOrder = useCallback((order: readonly string[] | null) => {
-    dragOrderRef.current = order;
-    setDragOrder(order);
+  // It holds only for the sorts it was built from, so a sort change from outside wins.
+  type DragOrder = { order: readonly string[]; base: typeof sorts };
+  const [dragOrder, setDragOrder] = useState<DragOrder | null>(null);
+  const dragOrderRef = useRef<DragOrder | null>(null);
+  const showDragOrder = useCallback((next: DragOrder | null) => {
+    dragOrderRef.current = next;
+    setDragOrder(next);
   }, []);
-  const rowIds = dragOrder ?? sorts.map((s) => s.columnId);
+  const orderOf = (drag: DragOrder | null) => (drag?.base === sorts ? drag.order : null);
+  const rowIds = orderOf(dragOrder) ?? sorts.map((s) => s.columnId);
   const [keyedRows, setKeyedRows] = useState(() => keyRows([], rowIds));
   if (keyedRows.length !== rowIds.length || keyedRows.some((row, i) => row.columnId !== rowIds[i])) setKeyedRows(keyRows(keyedRows, rowIds));
 
@@ -241,7 +244,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
       />
       <PopoverContent align="start" className="flex w-full min-w-95 flex-col gap-3.5 p-4">
         <div data-grid-sort-list="" className="flex flex-col gap-3.5">
-          <h4 className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</h4>
+          <PopoverTitle className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</PopoverTitle>
           {sorts.length === 0 && <p className="text-sm text-muted-foreground">{labels.sort.noSortsApplied}</p>}
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
@@ -251,12 +254,12 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
               onDragStart={lockRootScroll}
               onDragOver={(sourceData, targetData) => {
                 if (!sourceData || !targetData || sourceData.columnId === targetData.columnId) return;
-                const order = dragOrderRef.current ?? sorts.map((s) => s.columnId);
-                showDragOrder(moveItem(order, order.indexOf(sourceData.columnId), order.indexOf(targetData.columnId)));
+                const order = orderOf(dragOrderRef.current) ?? sorts.map((s) => s.columnId);
+                showDragOrder({ order: moveItem(order, order.indexOf(sourceData.columnId), order.indexOf(targetData.columnId)), base: sorts });
               }}
               onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
-                const order = dragOrderRef.current;
+                const order = orderOf(dragOrderRef.current);
                 showDragOrder(null);
                 const columnId = sourceData?.columnId;
                 if (canceled || !columnId) return;

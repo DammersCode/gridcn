@@ -5,6 +5,7 @@ import {
   FILE_TOO_LARGE_MESSAGE,
   IMPORT_TOO_MANY_CELLS_MESSAGE,
   PART_TOO_LARGE_MESSAGE,
+  CSV_DELIMITERS,
   UNSUPPORTED_EXCEL_FORMAT_MESSAGE,
   assertImportRows,
   parseImportFile,
@@ -162,8 +163,6 @@ function uniqueSheetNames(names: readonly unknown[]): string[] {
   }
   return [...unique];
 }
-
-const CSV_DELIMITERS: readonly CsvDelimiter[] = [",", ";", "\t", "|"];
 
 /** Keeps only the fields of a custom parse result that the dialog reads, and bounds the lists and strings in them. */
 function sanitizeParsedFile(parsed: ParsedImportFile): ParsedImportFile {

@@ -63,7 +63,7 @@ const getRowHeight = (task: Task, _i: number, ctx: { rowHeight: number }) =>
   task.note ? "auto" : ctx.rowHeight;
 ```
 
-A measured row that shares its line with an open [detail row](/docs/rows-pages-menus/master-detail) keeps the height it had before the detail row opened. The grid measures only the cells it renders, so a column outside the horizontal view counts when it scrolls in. While you scroll up, a row that grows at the top edge moves the rows above it, and the rows below it stay still. At rest, the row at the top edge stays still.
+A measured row that shares its line with an open [detail row](/docs/rows-pages-menus/master-detail) keeps the height it had before the detail row opened. The grid measures only the cells it renders, so a column outside the horizontal view counts when it scrolls in, and its row grows then. To measure every column from the start, pass `columnOverscan={Infinity}`: every column mounts, and the rows stay virtualized. While you scroll up, a row that grows at the top edge moves the rows above it, and the rows below it stay still. At rest, the row at the top edge stays still.
 
 {/* props: DataGridSyncProps */}
 

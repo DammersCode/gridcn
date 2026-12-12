@@ -44,13 +44,12 @@ describe("SetFilterList", () => {
     }
   });
 
-  it("draws each option check with the shared Checkbox and keeps it out of the accessibility tree", () => {
+  it("draws each option check as a hidden look-alike of the Checkbox, with no control inside the option", () => {
     render(<SetFilterList options={options} checked={new Set(["v1"])} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
-    const boxes = document.querySelectorAll('[role="option"] [data-slot="checkbox"]');
+    const boxes = document.querySelectorAll('[role="option"] > [aria-hidden="true"]');
     expect(boxes.length).toBeGreaterThan(1);
     expect(boxes[0]!.hasAttribute("data-checked")).toBe(false);
     expect(boxes[1]!.hasAttribute("data-checked")).toBe(true);
-    expect(boxes[0]!.getAttribute("aria-hidden")).toBe("true");
-    expect(boxes[0]!.getAttribute("tabindex")).toBe("-1");
+    expect(document.querySelectorAll('[role="option"] :is([role="checkbox"], input, [tabindex])')).toHaveLength(0);
   });
 });

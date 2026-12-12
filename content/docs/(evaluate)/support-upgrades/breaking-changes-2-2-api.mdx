@@ -1,12 +1,12 @@
 ---
 title: "2.2 breaking changes: API"
 icon: TriangleAlert
-description: The breaking changes from 2.1 to 2.2 for defaults, callbacks, and API methods, with the change to make in your code.
+description: The breaking changes from 2.1 to 2.2 for defaults, callbacks, and API methods of the grid, with the change to make in your code.
 type: reference
 aliases: ["2.2 API breaking changes", "2.2 default changes"]
 ---
 
-Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2), [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data), and [Text](/docs/support-upgrades/breaking-changes-2-2-text) list the rest.
+Each row is one **Breaking:** entry of the [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md) for 2.2. [2.2 breaking changes](/docs/support-upgrades/breaking-changes-2-2), [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data), [Text](/docs/support-upgrades/breaking-changes-2-2-text), and [Add-ons](/docs/support-upgrades/breaking-changes-2-2-addons) list the rest.
 
 Code that compiles on 2.1 and 2.2 can act in another way on 2.2.
 
@@ -21,6 +21,7 @@ Code that compiles on 2.1 and 2.2 can act in another way on 2.2.
 | <span id="quick-search-words" />Search text with spaces | One literal text. Find took 1,000 characters. | One word per space. Quotes keep a phrase. Fields take 500 characters. | Quote it or pass `byWord: false`. Hand-mapped servers use `searchWords`. |
 | <span id="blank-filter-ignored" />A filter whose value is `""`, `[]`, or `["", ""]` | Narrows the rows | Does nothing, and stays out of the `fetchRows` spec | Use `empty` or `notEmpty`. |
 | <span id="sort-resets-page" />A sort on a paged grid | Keeps the page | Goes to page 1 and calls `onPageChange(1)` | Control `page`. |
+| <span id="prop-change-resets-controlled-page" />A `groupBy` or pivot prop change on a controlled `page` | Calls nothing | Calls `onPageChange(1)`, as a sort or filter prop does, unless `page` reads 1 | Set `page` from `onPageChange`. |
 
 ## Callbacks [#callbacks]
 
@@ -76,23 +77,6 @@ export const onCellClick: CellMouseHandler<Row> = (ctx) => {
 | `actions.setSorts` | `actions.setSortState` |
 | `actions.setFilters` | `actions.setFilterState` |
 | `actions.setSearch` | `actions.setSearchText` |
-
-## Add-on options [#addon-options]
-
-| Change | 2.1 | 2.2 | What to change |
-|---|---|---|---|
-| <span id="addon-on-error-event" />The `onError` of `useDataGridServerRows`, `useDataGridServerAggregate`, `serverAggregateRow`, `useDataGridViews`, and `DataGridExportButton` | Gets the raw error, and the export button also gets the format | Gets a `GridErrorEvent` with `code`, `message`, `error`, and `retry` on a microtask. The export event adds `format` | Read `event.error` for the raw error and `event.format` for the format. |
-| <span id="import-on-error" />The failure callback of `DataGridImportDialog` and `DataGridImportButton` | `onImportError(error)` | `onError(event)` gets an `import-failed` event for an `onImport` rejection, a throw in the default append, or a failed `checkImport`. A refused default append stays in the dialog. `onImportError` still runs and warns once in development | Rename the prop and read `event.error` for the raw error. |
-| <span id="import-emptied-values-message" />The import review and result | `processCellFromText` and `validate` run on confirm only. After cleared cells: `labels.io.importRejectedCells(count)`, and a disabled Import button | Without `processImportRows`, both also run on file load and on each mapping change, on rows that start as an empty object. After cleared cells: `labels.io.importedRows(count)` and one `labels.io.valuesLeftEmpty(column, count)` per column, and only Close | Keep `processCellFromText` and `validate` free of side effects, or pass `processImportRows`. Translate `importedRows` and `valuesLeftEmpty`. A translation of `importRejectedCells` has no effect. |
-| <span id="comment-reason-read-only" />The read-only reason of `CommentRejectReason` | `"read-only"` | `"readOnly"`, as in the row action and `updateCells` reasons | Compare against `"readOnly"`. |
-| <span id="history-unloaded-rows" />The not-loaded reason of `HistorySkip` | `"rows-not-loaded"` | `"unloaded-rows"`, as in the row action reasons | Compare against `"unloaded-rows"`. |
-| <span id="enable-fill" />The `disabled` option of `useDataGridFill` | `disabled: true` turns fill off | `enableFill: false` turns fill off, and `disabled` does nothing | Rename the option and flip its value. |
-| <span id="addon-grid-css-variables" />Comment marker and presence chip variables | `--data-grid-comment-marker-inset`, `--presence-label-foreground` | `--grid-comment-marker-inset`, `--grid-presence-label-foreground` | Rename them in your CSS. |
-| <span id="lookup-options-row-type" />The row type of inline `lookup` column `options` | `request.row` is `any` | `request.row` is `never` | Type the options with your row, as `LookupOptions<Order>`. |
-| <span id="import-map-column-promise" />`applyImportOptions` when `mapColumn` answers with a promise | Returns the promise as the mapping | Throws and asks for a plain answer | Answer with a value, not a promise. The import dialog still awaits a promised `mapColumn`. |
-| <span id="pagination-type-names" />The option types of the pagination hooks | `UseDataGridPaginationClientOptions` and `UseDataGridPaginationServerOptions` | `UseDataGridPaginationOptions` and `UseDataGridServerPagerOptions`. The old names stay as deprecated aliases. | Rename the types. |
-| <span id="export-to-text-non-string" />A cell type `toText` that returns a value that is not a string, in `buildExportRows` or the CSV export | Writes the value into the file | Throws a `TypeError` that asks for a string | Return a string from `toText`. |
-| <span id="prisma-max-group-rows" />A `createPrismaGridQuery` `maxGroupRows` that is not a positive integer | `NaN` turns the limit off | A throw | Pass a positive integer. |
 
 ## Related
 

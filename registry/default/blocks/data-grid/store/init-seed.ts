@@ -23,7 +23,7 @@ import { plainSeed } from "./function-seed";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
 import { badDepthMessage } from "./group-state";
 import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
-import type { UnknownColumnDrops as Drops } from "./known-columns";
+import { firstSortPerColumn, type UnknownColumnDrops as Drops } from "./known-columns";
 import type { RowIndexCache } from "./row-index";
 import { EMPTY_SELECTION_STATE, resolveSelectionState, type ResolveWarnFlag } from "./selection-state";
 import { resolveSortLocale, type SyncMemory } from "./sync-props";
@@ -88,7 +88,7 @@ export function resolveInitSpec(init: InternalSyncProps, layout: InitLayout, cel
     // `data` wins over `defaultData`, and the decision latches for the store's lifetime, like `<input>` value/defaultValue.
     dataControlled: init.data !== undefined,
     data: init.data ?? init.defaultData ?? [],
-    sortState: init.sortState ?? drops.dropUnknownSorts(plainSeed(init.defaultSortState) ?? [], init.columns).slice(0, init.enableMultiSort === false ? 1 : undefined),
+    sortState: (init.sortState && firstSortPerColumn(init.sortState)) ?? drops.dropUnknownSorts(plainSeed(init.defaultSortState) ?? [], init.columns).slice(0, init.enableMultiSort === false ? 1 : undefined),
     sortMode,
     sortLocale: resolveSortLocale(init),
     filterMode,

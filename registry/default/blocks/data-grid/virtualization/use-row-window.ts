@@ -48,7 +48,7 @@ type WindowOpts = Resolved<Omit<UseRowWindowOptions, "rowGeometry">> & { rowGeom
 /** The geometry when rows differ in height; null keeps the uniform arithmetic. */
 const variableOf = (geometry: RowGeometry | undefined) => (geometry && geometry.uniform === null ? geometry : null);
 
-/** Hard cap on rendered rows. The root bounds an unbounded-height grid, so only a huge viewport reaches it. */
+/** Cap on the rendered rows of a virtualized window; `overscan: Infinity` renders every row. The root bounds an unbounded-height grid, so only a huge viewport reaches it. */
 export const MAX_RENDERED_ROWS = 200;
 
 /** Sub-pixel scroll offsets past the end, such as under fractional zoom, are not a shrink. */

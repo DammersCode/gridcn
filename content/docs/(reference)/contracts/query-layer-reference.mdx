@@ -12,7 +12,7 @@ This page lists the exact rules of the [query layer](/docs/data-modes/query-laye
 | Column options | [Column map](#column-map) |
 | Operators and values | [Operators](#operators) |
 | Bounds of a request | [Limits](#limits) |
-| Error codes | [Errors](#errors) |
+| Error codes | [Query layer errors](/docs/contracts/query-layer-errors) |
 | Differences from the client | [Client differences](#client-differences) |
 
 ## Column map [#column-map]
@@ -54,7 +54,7 @@ A table without a primary key passes `tieBreaker`, a list of unique columns that
 
 A native `enum` or `uuid` column refuses the ordering operators.
 
-A built-in operator with a blank operand (`""`, `[]`, or `["", ""]`) adds no condition. The layer leaves the filter out before it checks the kind of the column, as the grid does. A group that holds only such filters drops out too. To match the empty rows, use `empty` or `notEmpty`.
+A built-in operator with a blank operand (`""` or a text of only accent marks, `[]`, or `["", ""]`) adds no condition. The layer leaves the filter out before it checks the kind of the column, as the grid does. A group that holds only such filters drops out too. To match the empty rows, use `empty` or `notEmpty`.
 
 An empty entry in a list stands for the empty rows. `isAnyOf ["a", ""]` matches `a` and the empty rows.
 
@@ -127,40 +127,6 @@ Two capabilities set how an executor keys a `time` column:
 - `millisecondInstantKeys` (default `false`): `selectGroups` cuts a `native` time key to its millisecond, and a group path holds the whole millisecond. Drizzle and Kysely on PostgreSQL set it, and so does Supabase. Without it, a group path compares the instant exactly, and a stored key with a digit after the millisecond answers `unsupported`.
 
 A groups request with `spec.pivot` also resolves `pivotColumns`, `pivotOmitted`, and `pivotCells` on each group. A `capabilities.pivot` of `false`, the default of an executor, answers `unsupported`. Drizzle, Kysely, and Prisma set it, and Supabase sets it with `rpc`.
-
-## Errors [#errors]
-
-The query layer throws `QueryError` with a `code` and a `path`. The path holds field names, indices, and unknown import keys. `handleGridRequest` answers `{ error, path }`.
-
-| Code | Status | Meaning |
-|---|---|---|
-| `invalid-request` | 400 | The body has the wrong shape, or a pivot has no `groupBy`, no aggregates, or its column in `groupBy`. |
-| `unknown-column` | 400 | The column is not in the map, or is `serverOnly`. A pivot column that is not sortable also answers this code. |
-| `unknown-operator` | 400 | The operator is not built in and the column does not declare it. |
-| `operator-not-allowed` | 400 | The operator does not fit the kind of the column, or the column is not filterable or sortable. |
-| `invalid-value` | 400 | A value is over its length or not text, a range does not match the page, or the layer declines a selection's excluded id. |
-| `unsupported-value` | 400 | The adapter cannot compare the value exactly, such as an instant with a digit after the millisecond. |
-| `limit-exceeded` | 400 | A tree, list, change, or pivot is over a bound, a key is over `maxGroupKeyLength`, or a cursor cannot carry a key. |
-| `offset-too-deep` | 400 | `start` is above `maxOffset`. |
-| `bad-cursor` | 400 | The cursor does not parse, is over `maxCursorBytes`, or comes from another filter or sort. |
-| `unsupported` | 501 | The adapter cannot run it, a cursor request groups, or a selection or save has no `primaryKey`. The message names a fix. See [pivot refusals](/docs/data-modes/pivot-server-rows#query-layer). |
-| `payload-too-large` | 413 | The body is over `maxBodyBytes`. |
-
-Any other error answers 500 with `server-error`. To log or report each answer other than 200, pass `onRequestError` to `handleGridRequest`:
-
-```ts
-import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { usersQuery } from "./users-query";
-import { logger } from "./logger";
-
-export const POST = (req: Request) =>
-  handleGridRequest(req, usersQuery.fetchRows, {
-    onRequestError: ({ status, code, error }) =>
-      logger.warn({ status, code, error }),
-  });
-```
-
-`onRequestError` receives a `GridRequestErrorContext`: the `request`, the answer's `status` and `code`, and the thrown `error`, `undefined` for 413. It does not run for an aborted request. The answer waits for a returned promise and does not change. A throw of the hook is logged. With `onRequestError`, `handleGridRequest` logs no 500 and no development warning. A direct call of a query method skips `handleGridRequest`, so `onRequestError` misses it.
 
 ## Client differences [#client-differences]
 

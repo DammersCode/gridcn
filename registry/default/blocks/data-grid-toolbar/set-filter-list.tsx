@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridInputDebounce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
@@ -179,7 +179,10 @@ const SetFilterRow = memo(function SetFilterRow({ id, optionKey, label, count, l
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(index, optionKey)}
     >
-      <Checkbox checked={selected} tabIndex={-1} aria-hidden className="pointer-events-none" />
+      {/* the Checkbox look without its control: an option holds no focusable content, and aria-selected carries the state */}
+      <span aria-hidden data-checked={selected || undefined} className="flex size-4 shrink-0 items-center justify-center border border-input text-primary-foreground dark:bg-input/30 data-checked:border-primary data-checked:bg-primary dark:data-checked:bg-primary">
+        {selected && <CheckIcon className="size-3.5" />}
+      </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       <span className="min-w-14 shrink-0 text-end text-xs text-muted-foreground tabular-nums">{count === undefined ? null : formatCount(count, locale)}</span>
     </div>
