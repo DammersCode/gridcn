@@ -1,5 +1,5 @@
 import type { AnyColumnDef, CellType, ColumnFilter, CustomFilterOperator, DataGridReadState, FilterNode, FilterValue } from "@/registry/default/blocks/data-grid/data-grid";
-import { displayText, filterOperatorInput, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, reportCallbackErrorOnce, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { displayText, filterOperatorInput, hasBlankOperand, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, pruneFilterSpecs, reportCallbackErrorOnce, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 export const DISTINCT_VALUES_CAP = 100_000;
 
@@ -12,7 +12,7 @@ export type DistinctValuesInput = Pick<DataGridReadState, "data" | "columns" | "
 
 /** The filters that narrow a column's value list: every top-level entry but its own set filter. Under a root `"or"` no entry narrows, because an `or` list only widens. */
 export function narrowingFilters(state: { filterState: readonly FilterNode[]; filterJoin?: "and" | "or" | undefined }, columnId: string, custom?: ReadonlyMap<string, CustomFilterOperator>): FilterNode[] {
-  return state.filterJoin === "or" ? [] : state.filterState.filter((node) => !isOwnSetFilter(node, columnId, custom));
+  return state.filterJoin === "or" ? [] : pruneFilterSpecs(state.filterState, (filter) => !hasBlankOperand(filter)).filter((node) => !isOwnSetFilter(node, columnId, custom));
 }
 
 /** A top-level set row of the column: `isAnyOf`, `isNoneOf`, or a registered custom operator with `input: "list"`. */
