@@ -75,7 +75,7 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
 
 type Specs = Base & ReturnType<typeof syncSpecs>;
 
-/** The prop-sync twin of `specPageReset`'s emit, without its armed gate: a prop cannot tell a restore from a user change. */
+/** Reports the reset to page 1 after a spec prop change; the restore hold does not apply, since a prop cannot tell a restore from a user change. */
 const reportPageOne = (s: DataGridStoreState): void => queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
 
 /** The search and the page: a changed sort, filter or client search goes back to page 1 and reports it. */
