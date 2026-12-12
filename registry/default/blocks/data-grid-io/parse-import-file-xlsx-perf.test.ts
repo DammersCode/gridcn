@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { parseImportFile } from "./parse-import-file";
 import { workbookFile } from "./xlsx-fixtures.test-helper";
 
 let loopMs: number | undefined;
 const calibrated = (cap: number) => budget({ floor: cap / 3, cap, k: 100, reference: (loopMs ??= plainLoopMs()) });
+
+// The first parse loads the reader chunk and compiles it, a cost no timed parse below should carry.
+beforeAll(async () => void (await parseImportFile(await workbookFile({ Sheet1: [[{ value: 1 }]] }))));
 
 describe("parseImportFile — xlsx formatted text", () => {
   it("falls back to the raw value for a number format over 255 characters, without running it", async () => {

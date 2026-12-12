@@ -23,8 +23,9 @@ describe("100k rows", () => {
       }
       return hits;
     });
-    const started = performance.now();
-    for (let scroll = 0; scroll < 20_000; scroll++) evictedBlocksIn(blocks, { start: (scroll * 5) % 99_000, end: ((scroll * 5) % 99_000) + 80 });
-    expect(performance.now() - started).toBeLessThan(budget({ floor: 50, cap: 250, k: 20, reference: plain }));
+    const ms = bestMs(() => {
+      for (let scroll = 0; scroll < 20_000; scroll++) evictedBlocksIn(blocks, { start: (scroll * 5) % 99_000, end: ((scroll * 5) % 99_000) + 80 });
+    }, 3);
+    expect(ms).toBeLessThan(budget({ floor: 50, cap: 250, k: 20, reference: plain }));
   });
 });

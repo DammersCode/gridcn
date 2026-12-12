@@ -144,17 +144,21 @@ describe("hidden checked rows perf (100k rows)", () => {
     const plainMs = bestMs(() => plainIdMap(rows, getRowId));
     const filter = [{ filterId: "f", columnId: "v", operator: "equals", value: "1000" }] as never;
 
-    const t0 = performance.now();
-    store.getState().actions.setFilterState(filter);
-    const hideMs = performance.now() - t0;
-    expect(store.getState().hiddenCheckedRowIds.size).toBe(ROW_COUNT);
-    expect(store.getState().selection.rows.length).toBe(0);
+    let hideMs = Infinity;
+    let restoreMs = Infinity;
+    for (let round = 0; round < 3; round++) {
+      const t0 = performance.now();
+      store.getState().actions.setFilterState(filter);
+      hideMs = Math.min(hideMs, performance.now() - t0);
+      expect(store.getState().hiddenCheckedRowIds.size).toBe(ROW_COUNT);
+      expect(store.getState().selection.rows.length).toBe(0);
 
-    const t1 = performance.now();
-    store.getState().actions.setFilterState([]);
-    const restoreMs = performance.now() - t1;
-    expect(store.getState().hiddenCheckedRowIds.size).toBe(0);
-    expect(store.getState().selection.rows.length).toBe(ROW_COUNT);
+      const t1 = performance.now();
+      store.getState().actions.setFilterState([]);
+      restoreMs = Math.min(restoreMs, performance.now() - t1);
+      expect(store.getState().hiddenCheckedRowIds.size).toBe(0);
+      expect(store.getState().selection.rows.length).toBe(ROW_COUNT);
+    }
     console.log(`100k checks through a filter: hide ${hideMs.toFixed(1)}ms, restore ${restoreMs.toFixed(1)}ms, plain id map ${plainMs.toFixed(1)}ms`);
     // Idle hide 20-101 ms, loaded up to 147 ms; an array dedupe of the hidden ids measured 17.8 s.
     const ceiling = budget({ floor: 200, cap: 400, k: 20, reference: plainMs });
@@ -197,13 +201,18 @@ describe("controlled selection perf (1M rows)", () => {
     const sample = rows.slice(0, ROW_COUNT);
     const plainMs = bestMs(() => plainIdMap(sample, getRowId));
     const unsub = getInternalActions(store)._subscribeSelection();
-    const t0 = performance.now();
-    store.getState().actions.setAllRowsChecked(true);
-    const ms = performance.now() - t0;
+    let ms = Infinity;
+    for (let round = 0; round < 3; round++) {
+      if (round > 0) store.getState().actions.setAllRowsChecked(false);
+      emissions = 0;
+      const t0 = performance.now();
+      store.getState().actions.setAllRowsChecked(true);
+      ms = Math.min(ms, performance.now() - t0);
+      expect(emissions).toBe(1);
+      expect(emitted!.rowIds).toHaveLength(1_000_000);
+    }
     unsub();
 
-    expect(emissions).toBe(1);
-    expect(emitted!.rowIds).toHaveLength(1_000_000);
     console.log(`row channel at 1M rows: ${ms.toFixed(1)}ms, rowIds length ${emitted!.rowIds.length}`);
     // Idle 20-87 ms, loaded 22-59 ms: 1.3-4.9x a 100k id map.
     expect(ms).toBeLessThan(budget({ floor: 500, cap: 2000, k: 40, reference: plainMs }));

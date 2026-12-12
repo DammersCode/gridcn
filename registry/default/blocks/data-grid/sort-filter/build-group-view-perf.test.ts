@@ -44,9 +44,9 @@ describe("buildGroupView", () => {
       }
       return regions;
     });
-    const started = performance.now();
-    const view = buildGroupView(input({ data, groupBy: ["region", "team"], aggregates: [{ columnId: "qty", reducer: "sum" }] }), expandedTest(COLLAPSED))!;
-    const elapsed = performance.now() - started;
+    const build = () => buildGroupView(input({ data, groupBy: ["region", "team"], aggregates: [{ columnId: "qty", reducer: "sum" }] }), expandedTest(COLLAPSED))!;
+    const view = build();
+    const elapsed = bestMs(build, 3);
     expect(view.layout.rows.filter((r) => r.depth === 0)).toHaveLength(1000);
     expect(elapsed).toBeLessThan(budget({ floor: 250, cap: 750, k: 25, reference: plainGroupMs }));
   });

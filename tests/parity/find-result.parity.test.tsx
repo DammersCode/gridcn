@@ -58,7 +58,7 @@ async function mountGrid(mode: "pages" | "scroll", findScope: "loaded" | "result
   render(<Tree />);
   await waitFor(() => expect(server.status).toBe("ready"));
   api.setState({ scrollToCellImpl: ({ row }: { row: number }) => (server.providerProps as unknown as { onRenderedRowsChange?: (range: { start: number; end: number }) => void }).onRenderedRowsChange?.({ start: row, end: row + 1 }) } as never);
-  return { api: () => api, openFind: () => act(() => findReplace.open("find")) };
+  return { api: () => api, server: () => server, openFind: () => act(() => findReplace.open("find")) };
 }
 
 async function mountFind(mode: "pages" | "scroll", findScope: "loaded" | "result") {
@@ -103,13 +103,13 @@ describe("opening Find on a server grid", () => {
   it.each(["", "Name"])("sends no request after a toolbar search of %j", async (text) => {
     const grid = await mountGrid("pages", "result");
     act(() => grid.api().getState().actions.setSearchText(text));
-    await waitFor(() => expect(grid.api().getState().searchText).toBe(text));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() => expect(grid.server()).toMatchObject({ spec: { searchText: text }, status: "ready" }));
     const before = requests;
     grid.openFind();
     await screen.findByLabelText("Find");
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(grid.api().getState().searchOptions.byWord).toBe(false);
+    await waitFor(() => expect(grid.api().getState().searchOptions.byWord).toBe(false));
+    await act(async () => {});
+    expect(grid.server().status).toBe("ready");
     expect(requests).toBe(before);
   });
 });

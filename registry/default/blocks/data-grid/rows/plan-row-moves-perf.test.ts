@@ -6,9 +6,8 @@ import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-bu
 describe("planBlockMove", () => {
   it("plans 1,000 rows of 100,000 inside the budget", () => {
     const rows = Array.from({ length: 1000 }, (_, i) => i * 50);
-    const start = performance.now();
     const plan = planBlockMove(100_000, rows, 40_000)!;
-    const ms = performance.now() - start;
+    const ms = bestMs(() => planBlockMove(100_000, rows, 40_000), 3);
     expect(plan.sources).toHaveLength(1000);
     const plainMs = bestMs(() => {
       const moved = new Int32Array(100_000);

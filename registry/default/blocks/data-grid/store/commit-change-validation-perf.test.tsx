@@ -55,6 +55,8 @@ describe("commitChange runs validateRow for imports and app changes", () => {
     const validateRow = vi.fn(needsAt);
     const m = mount({ validateRow });
     const rows = Array.from({ length: 100_000 }, (_, i) => ({ id: `n${i}`, name: `N${i}`, email: i % 1000 === 0 ? "bad" : "ok@x" }));
+    // A warm-up commit on another grid: the timed commit is the first of this one.
+    mount({ validateRow: needsAt }).commit(replaceAll(rows));
     const start = performance.now();
     m.commit(replaceAll(rows));
     const elapsed = performance.now() - start;
@@ -67,6 +69,10 @@ describe("commitChange runs validateRow for imports and app changes", () => {
   it("settles an async verdict for each of 20k imported rows without a per-row write", async () => {
     const m = mount({ validateRow: (row: Row) => Promise.resolve(needsAt(row)) });
     const rows = Array.from({ length: 20_000 }, (_, i) => ({ id: `n${i}`, name: `N${i}`, email: i % 100 === 0 ? "bad" : "ok@x" }));
+    // A warm-up commit on another grid: the timed commit is the first of this one.
+    mount({ validateRow: (row: Row) => Promise.resolve(needsAt(row)) }).commit(replaceAll(rows));
+    await flush();
+    await flush();
     let writes = 0;
     const stop = m.subscribe(() => void writes++);
     const start = performance.now();

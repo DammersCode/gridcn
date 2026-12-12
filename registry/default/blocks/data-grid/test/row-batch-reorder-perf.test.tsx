@@ -33,25 +33,31 @@ function setup(n: number, overrides: Partial<DataGridSyncProps<Row>> = {}) {
   return { onDataChange, ...hook };
 }
 
+/** Fastest of `runs` moves after one untimed move; every move must emit one change of 1,000 `ops`, so a move that does nothing cannot win. */
+function bestMoveMs(onDataChange: ReturnType<typeof setup>["onDataChange"], move: (round: number) => void, runs = 3): number {
+  let best = Infinity;
+  for (let round = 0; round <= runs; round++) {
+    const start = performance.now();
+    act(() => move(round));
+    if (round > 0) best = Math.min(best, performance.now() - start);
+    expect(onDataChange).toHaveBeenCalledTimes(round + 1);
+    expect(onDataChange.mock.calls[round]![1].ops).toHaveLength(1000);
+  }
+  return best;
+}
+
 describe("batch reorder cost at 100,000 rows", () => {
   it("moves 1,000 rows in one change inside the budget", () => {
     const { onDataChange, result } = setup(100_000);
     const rows = Array.from({ length: 1000 }, (_, i) => i * 50);
-    const start = performance.now();
-    act(() => void result.current.actions.moveRowsAt(rows, 40_000));
-    const ms = performance.now() - start;
-    expect(onDataChange).toHaveBeenCalledTimes(1);
-    expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
+    const ms = bestMoveMs(onDataChange, (round) => void result.current.actions.moveRowsAt(rows, round % 2 ? 60_001 : 40_000));
     expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
   });
 
   it("moves 1,000 rows by id in one change inside the budget", () => {
     const { onDataChange, result } = setup(100_000);
     const rowIds = Array.from({ length: 1000 }, (_, i) => String(i * 50));
-    const start = performance.now();
-    act(() => void result.current.actions.moveRows(rowIds, { afterRowId: "40000" }));
-    const ms = performance.now() - start;
-    expect(onDataChange.mock.calls[0]![1].ops).toHaveLength(1000);
+    const ms = bestMoveMs(onDataChange, (round) => void result.current.actions.moveRows(rowIds, { afterRowId: round % 2 ? "60001" : "40001" }));
     expect(ms).toBeLessThan(budget({ floor: 25, cap: 100, k: 10, reference: plainLoopMs() }));
   });
 });

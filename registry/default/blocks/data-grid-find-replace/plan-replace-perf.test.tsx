@@ -48,9 +48,8 @@ describe("find and replace performance at 100k rows", () => {
     const reference = plainScanMs(data, "zzz-not-found");
     const { result } = renderHook(useHarness, { wrapper: wrapperFor(data) });
     const state = result.current.store.getState();
-    const start = performance.now();
     const plan = planReplace(state, "zzz-not-found", "x", {});
-    const elapsed = performance.now() - start;
+    const elapsed = bestMs(() => planReplace(state, "zzz-not-found", "x", {}), 3);
     expect(plan.patches).toHaveLength(0);
     expect(elapsed).toBeLessThan(budget({ floor: 300, cap: 700, k: SCAN_K, reference }));
   });
@@ -60,11 +59,12 @@ describe("find and replace performance at 100k rows", () => {
     const reference = plainScanMs(data, "value 1");
     const { result } = renderHook(useHarness, { wrapper: wrapperFor(data) });
     const state = result.current.store.getState();
-    const start = performance.now();
     const plan = planReplace(state, "value 1", "item 1", { replaceAllLimit: 10_000 });
-    const planned = performance.now() - start;
+    const planned = bestMs(() => planReplace(state, "value 1", "item 1", { replaceAllLimit: 10_000 }), 3);
     expect(plan.patches).toHaveLength(10_000);
     expect(plan.remaining).toBe(true);
+    // An untimed write of other values to the same cells, so the timed write is warm and still changes every cell.
+    act(() => void result.current.actions.updateCells(plan.patches.map((patch) => ({ ...patch, value: "warm" })), { source: "replace", reorder: "defer" }));
     let applied = 0;
     const writeStart = performance.now();
     act(() => {

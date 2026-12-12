@@ -1,6 +1,6 @@
 
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { parseImportFile } from "./parse-import-file";
 import { forgedBoundSheetOffsets, forgedXlsFile, inlineCell, withEntries, workbookFile, worksheetXml, xlsxWithWorksheet } from "./xlsx-fixtures.test-helper";
@@ -9,6 +9,9 @@ const MIB = 1024 * 1024;
 
 let loopMs: number | undefined;
 const calibrated = (cap: number) => budget({ floor: cap / 3, cap, k: 100, reference: (loopMs ??= plainLoopMs()) });
+
+// The first parse loads the reader chunk and compiles it, a cost no timed parse below should carry.
+beforeAll(async () => void (await parseImportFile(await workbookFile({ Sheet1: [[{ value: 1 }]] }))));
 
 async function expectFastRejection(parse: Promise<unknown>, message: string, budgetMs: number): Promise<void> {
   const started = performance.now();

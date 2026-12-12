@@ -9,16 +9,19 @@ type Row = { id: string; name: string };
 
 describe("validateRow on the sync path", () => {
   it("creates no AbortController and publishes no pending state for 100k touched rows", () => {
-    const data: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `r${i}`, name: "" }));
+    const makeStore = (validateRow: () => null) =>
+      createDataGridStore({
+        data: Array.from({ length: ROW_COUNT }, (_, i): Row => ({ id: `r${i}`, name: "" })),
+        columns: [{ id: "name", header: "Name", accessorKey: "name" }],
+        getRowId: (row: unknown) => (row as Row).id,
+        validateRow,
+      });
     const validateRow = vi.fn(() => null);
-    const store = createDataGridStore({
-      data,
-      columns: [{ id: "name", header: "Name", accessorKey: "name" }],
-      getRowId: (row: unknown) => (row as Row).id,
-      validateRow,
-    });
+    const store = makeStore(validateRow);
+    const updates = Array.from({ length: ROW_COUNT }, (_, i) => ({ rowId: `r${i}`, columnId: "name", value: "x" }));
+    // A warm-up write on another store: the timed write is the first real change of this one.
+    makeStore(() => null).getState().actions.updateCells(updates, { source: "stream" });
     const controllers = vi.spyOn(globalThis, "AbortController");
-    const updates = data.map((row) => ({ rowId: row.id, columnId: "name", value: "x" }));
     const start = performance.now();
     store.getState().actions.updateCells(updates, { source: "stream" });
     const elapsed = performance.now() - start;

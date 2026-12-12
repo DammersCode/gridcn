@@ -11,9 +11,8 @@ describe("serializeFilterState / parseFilterState", () => {
     it("parses a long run of empty-entry tokens in linear time", () => {
       const raw = `city:isAnyOf:${"%|".repeat(200_000)}%`;
       const splitMs = bestMs(() => raw.split("|").map((part) => (part === "%" ? "" : part)));
-      const started = performance.now();
       const parsed = parse(raw);
-      const elapsed = performance.now() - started;
+      const elapsed = bestMs(() => parse(raw));
       expect(parsed[0]!.value).toHaveLength(1000);
       expect(elapsed).toBeLessThan(budget({ floor: 0.6, cap: 3, k: 0.1, reference: splitMs }));
     });

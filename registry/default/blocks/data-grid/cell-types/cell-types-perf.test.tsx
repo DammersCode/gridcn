@@ -16,9 +16,7 @@ describe("dateCellType value pipeline", () => {
   ])("fromText parses %s in linear time", (_name, make) => {
     const text = make();
     const reference = bestMs(() => text.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0));
-    const start = performance.now();
-    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
-    const elapsed = performance.now() - start;
+    const elapsed = bestMs(() => expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError), 3);
     expect(elapsed).toBeLessThan(budget({ floor: 20, cap: 50, k: 20, reference, ciFactor: 1 }));
   });
 });

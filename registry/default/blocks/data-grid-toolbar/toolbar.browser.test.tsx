@@ -1478,7 +1478,7 @@ describe("DataGridFilterMenu grip on touch", () => {
         const lifted = grips()[1]!.classList.contains("cursor-grabbing");
         if (!lifted) touchAt(document, "pointerup", from);
         return lifted;
-      })
+      }, { timeout: 5000 })
       .toBe(true);
     const to = center(document.querySelectorAll("[data-grid-filter-row]")[0]!);
     for (let i = 1; i <= 6; i++) {

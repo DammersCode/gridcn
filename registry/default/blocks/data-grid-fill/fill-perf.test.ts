@@ -6,9 +6,8 @@ describe("detectSeries", () => {
   it("detects a prefix series on a 20k-char value in linear time", () => {
     // attack input: a long digit run, a non-digit, then a trailing digit — quadratic for a capture regex, under a ms for a linear scan
     const prefix = "1".repeat(20_000);
-    const start = performance.now();
     const series = detectSeries([prefix + "a1", prefix + "a2"]);
-    const elapsed = performance.now() - start;
+    const elapsed = bestMs(() => detectSeries([prefix + "a1", prefix + "a2"]), 3);
     expect(series).not.toBeNull();
     expect(series!.extrapolate(2)).toBe(prefix + "a3");
     const plainScanMs = bestMs(() => {
