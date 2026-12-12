@@ -9,6 +9,7 @@ import { activeFilterSpecKey } from "./sync-helpers";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import type { FilterNode } from "../types";
 import { pageUnitsOf } from "./view-paging";
+import { specPageReset } from "./page-reset";
 
 function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView, pageReset }: StoreKit, s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void {
   const sorts = dropUnknownSorts(requested, s.columns);
@@ -16,12 +17,12 @@ function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView, pageRe
   if (!s.viewStale && !changed) return;
   // Controlled: _syncProps writes the consumer's next `sortState` prop and resets the page then.
   if (s.sortControlled) return void emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)]);
-  const resetPage = changed && pageReset.armed && s.pageSize !== null && s.page !== 1;
+  const pages = specPageReset(pageReset, s, changed);
   set((s2) => {
-    const page = resetPage && !s2.pageControlled ? 1 : s2.page;
+    const page = pages.pageOf(s2);
     return { page, sortState: sorts, ...rebuildSpecView(s2, { page, sortState: sorts }) };
   });
-  emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
+  emitAfterWrites(dataWrite, ["onSortStateChange", () => s.onSortStateChange?.(sorts)], pages.emit);
 }
 
 function showAllRows({ set, get, dataWrite, rebuildPageView }: StoreKit): void {
@@ -54,10 +55,10 @@ function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters
   const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
   if (!s.viewStale && filterSpecKey(withIds) === filterSpecKey(s.filterState)) return;
   const narrows = activeFilterSpecKey(withIds) !== activeFilterSpecKey(s.filterState);
-  const resetPage = pageReset.armed && s.pageSize !== null && s.page !== 1 && narrows;
+  const pages = specPageReset(pageReset, s, narrows);
   if (!s.filterControlled) {
     set((s2) => {
-      const page = resetPage && !s2.pageControlled ? 1 : s2.page;
+      const page = pages.pageOf(s2);
       const changed = activeFilterSpecKey(withIds) !== activeFilterSpecKey(s2.filterState);
       return {
         page,
@@ -67,7 +68,7 @@ function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters
       };
     });
   }
-  emitAfterWrites(dataWrite, ["onFilterStateChange", () => s.onFilterStateChange?.(withIds)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
+  emitAfterWrites(dataWrite, ["onFilterStateChange", () => s.onFilterStateChange?.(withIds)], pages.emit);
 }
 
 type SpecActions = Pick<DataGridActions, "toggleSort" | "setSortState" | "setSorts" | "setPage" | "setPageSize" | "setFilterState" | "setFilters" | "setFilterJoin">;
@@ -105,14 +106,14 @@ export function createSpecActions(kit: StoreKit): SpecActions {
       const s = get();
       const next = join === "or" ? "or" : "and";
       if (next === s.filterJoin) return;
-      const resetPage = kit.pageReset.armed && s.pageSize !== null && s.page !== 1;
+      const pages = specPageReset(kit.pageReset, s);
       if (!s.filterJoinControlled) {
         set((s2) => {
-          const page = resetPage && !s2.pageControlled ? 1 : s2.page;
+          const page = pages.pageOf(s2);
           return { page, filterJoin: next, ...kit.rebuildSpecView(s2, { page, filterJoin: next }, freezeForSpec(s2)), ...(s2.allMatching ? endAllMatching(s2.selection) : {}) };
         });
       }
-      emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
+      emitAfterWrites(dataWrite, ["onFilterJoinChange", () => s.onFilterJoinChange?.(next)], pages.emit);
     },
   };
 }
