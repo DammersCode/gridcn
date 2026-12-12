@@ -13,7 +13,8 @@ import { specPageReset } from "./page-reset";
 
 function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView, pageReset }: StoreKit, s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void {
   const known = dropUnknownSorts(requested, s.columns);
-  const sorts = s.enableMultiSort === false ? known.slice(0, 1) : known;
+  // Sorts applied before the prop turned false stay editable; a commit only never grows past one.
+  const sorts = s.enableMultiSort === false ? known.slice(0, Math.max(1, s.sortState.length)) : known;
   const changed = sortSpecKey(sorts) !== sortSpecKey(s.sortState);
   if (!s.viewStale && !changed) return;
   // Controlled: _syncProps writes the consumer's next `sortState` prop and resets the page then.

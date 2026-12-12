@@ -10,7 +10,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
   { id: "b", header: "B", accessorKey: "b" },
 ];
 
-function harness(props: { enableMultiSort?: boolean; sortMode?: "server"; onSortStateChange?: (next: SortSpec[]) => void }) {
+function harness(props: { enableMultiSort?: boolean; sortMode?: "server"; onSortStateChange?: (next: SortSpec[]) => void; defaultSortState?: SortSpec[] }) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <DataGridProvider data={[{ id: "r", a: 1, b: 2 }]} columns={columns} getRowId={(r) => r.id} {...props}>
@@ -42,5 +42,26 @@ describe("enableMultiSort", () => {
     const result = harness({ enableMultiSort: false });
     act(() => result.current.actions.setSortState([{ columnId: "a", direction: "desc" }, { columnId: "b", direction: "asc" }]));
     expect(result.current.sortState).toEqual([{ columnId: "a", direction: "desc" }]);
+  });
+  it("false keeps the first sort of defaultSortState", () => {
+    const result = harness({ enableMultiSort: false, defaultSortState: [{ columnId: "a", direction: "asc" }, { columnId: "b", direction: "asc" }] });
+    expect(result.current.sortState).toEqual([{ columnId: "a", direction: "asc" }]);
+  });
+
+  it("turned false at runtime keeps the applied sorts, and a direction change on the second one keeps both", () => {
+    let multi = true;
+    function Wrapper({ children }: { children: ReactNode }) {
+      return (
+        <DataGridProvider data={[{ id: "r", a: 1, b: 2 }]} columns={columns} getRowId={(r) => r.id} enableMultiSort={multi}>
+          {children}
+        </DataGridProvider>
+      );
+    }
+    const { result, rerender } = renderHook(() => ({ actions: useDataGridActions(), sortState: useDataGridSortState() }), { wrapper: Wrapper });
+    act(() => result.current.actions.setSortState([{ columnId: "a", direction: "asc" }, { columnId: "b", direction: "asc" }]));
+    multi = false;
+    rerender();
+    act(() => result.current.actions.setSortState([{ columnId: "a", direction: "asc" }, { columnId: "b", direction: "desc" }]));
+    expect(result.current.sortState).toEqual([{ columnId: "a", direction: "asc" }, { columnId: "b", direction: "desc" }]);
   });
 });
