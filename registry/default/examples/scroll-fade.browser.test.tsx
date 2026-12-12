@@ -192,6 +192,21 @@ describe("scroll-fade on scroll areas", () => {
     expect(popup.contains(document.activeElement)).toBe(tabFromScroller === "stays");
   });
 
+  it.each(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened again with the mouse after Tab and Escape focuses its popup, not its scroller", async ({ ui, open }) => {
+    await page.viewport(800, 400);
+    await render(ui());
+    await open();
+    await expect.poll(() => document.activeElement).toBe(page.getByRole("menu").element());
+    await userEvent.keyboard("{Tab}");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
+    await open();
+    await expect.element(page.getByRole("menu")).toBeVisible();
+    const popup = page.getByRole("menu").element();
+    await expect.poll(() => document.activeElement).toBe(popup);
+    expect(scrollerIn(popup, "y").tabIndex).toBe(0);
+  });
+
   it("a short dropdown opened with the mouse keeps its scroller out of the Tab order, so Tab leaves the menu", async () => {
     await render(
       <DropdownMenu>
