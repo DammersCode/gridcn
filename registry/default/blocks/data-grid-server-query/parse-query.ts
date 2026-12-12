@@ -388,15 +388,20 @@ function parseNodes(value: unknown, path: Path, depth: number, ctx: Ctx): Predic
 type Shaped = { text: string; pair: [string, string]; list: string[]; matchCase?: boolean | undefined };
 const NO_SHAPE: Shaped = { text: "", pair: ["", ""], list: [] };
 
+/** A value the grid never sends: not a string and not blank. */
+const isWrongTyped = (value: unknown): boolean => value !== undefined && value !== null && typeof value !== "string";
+
 function takeList(value: unknown, path: Path, ctx: Ctx): string[] {
-  if (!Array.isArray(value)) return [];
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new QueryError("invalid-value", path);
   if (value.length > ctx.limits.maxListLength) throw new QueryError("limit-exceeded", path);
   ctx.budget.listValues += value.length;
   if (ctx.budget.listValues > ctx.limits.maxTreeListValues) throw new QueryError("limit-exceeded", path);
-  const out: string[] = [];
-  for (const entry of value) if (typeof entry === "string") out.push(entry);
-  out.forEach((entry, index) => charge(ctx, entry, [...path, index]));
-  return out;
+  return value.map((entry: unknown, index) => {
+    if (typeof entry !== "string") throw new QueryError("invalid-value", [...path, index]);
+    charge(ctx, entry, [...path, index]);
+    return entry;
+  });
 }
 
 function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
@@ -405,9 +410,11 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
   if (operator === "isAnyOf" || operator === "isNoneOf") return { ...NO_SHAPE, list: takeList(value, valuePath, ctx) };
   if (operator === "isBetween") {
     const pair: [string, string] = ["", ""];
+    if (value !== undefined && value !== null && !Array.isArray(value)) throw new QueryError("invalid-value", valuePath);
     if (Array.isArray(value)) {
       for (const index of [0, 1] as const) {
         const entry: unknown = value[index];
+        if (isWrongTyped(entry)) throw new QueryError("invalid-value", [...valuePath, index]);
         if (typeof entry === "string") {
           charge(ctx, entry, [...valuePath, index]);
           pair[index] = entry;
@@ -416,6 +423,7 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
     }
     return { ...NO_SHAPE, pair };
   }
+  if (isWrongTyped(value)) throw new QueryError("invalid-value", valuePath);
   if (typeof value !== "string") return NO_SHAPE;
   charge(ctx, value, valuePath);
   return { ...NO_SHAPE, text: value };
