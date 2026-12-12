@@ -131,13 +131,19 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
   });
 
   it("finds a label by its use as a state tooltip or title, whatever its key name", async () => {
-    const { stateLabelKeys } = await import("../scripts/docs-generate.mjs");
-    expect(stateLabelKeys("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["heldOpen"]);
-    expect(stateLabelKeys("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["pasteBlocked"]);
-    expect(stateLabelKeys("title={tree.held ? labels.grouping.heldOpen : undefined}")).toEqual(["heldOpen"]);
-    expect(stateLabelKeys('  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;')).toEqual(["rowActionAllMatching", "rowActionHiddenChecked"]);
-    expect(stateLabelKeys("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
-    expect(stateLabelKeys("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
+    const { stateLabelUses } = await import("../scripts/docs-generate.mjs");
+    const labelsOf = (src: string) => stateLabelUses(src).map((use: { label: string }) => use.label);
+    expect(labelsOf("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["contextMenu.pasteBlocked"]);
+    expect(labelsOf("tooltip: ok ? undefined : labels.contextMenu.rowActionReadOnly,")).toEqual(["contextMenu.rowActionReadOnly"]);
+    expect(labelsOf("<Badge title={reasons && labels.io.invalidReasonsTitle(reasons)}>")).toEqual(["io.invalidReasonsTitle"]);
+    expect(labelsOf("<Item tooltip={held ? labels.grouping.heldOpen : undefined} />")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("  const tooltip = held\n    ? labels.grouping.heldOpen\n    : undefined;\n  run();")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;")).toEqual(["contextMenu.rowActionAllMatching", "contextMenu.rowActionHiddenChecked"]);
+    expect(labelsOf("<b title={labels.io.close} aria-label={open ? labels.io.open : labels.io.shut} />")).toEqual([]);
+    expect(labelsOf("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
+    expect(labelsOf("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
+    expect(stateLabelUses("a();\n  tooltip: held ? labels.grouping.heldOpen : undefined,")[0]?.line).toBe(2);
   });
 
   it("reads the key of a callback that prints as key threw", async () => {

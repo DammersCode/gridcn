@@ -1004,25 +1004,63 @@ function scanFailureLabels(rows) {
   }
 }
 
-/** The label keys that `line` shows as a tooltip or title in one state only, such as the reason on a turned-off control. */
-export function stateLabelKeys(line) {
+/** The tooltip and title expressions of `src`, each bounded by its brackets or by the end of its entry or statement. */
+function tooltipExpressions(src) {
+  const out = [];
+  for (const m of src.matchAll(/\b(?:tooltip|title|\w*Tooltip)\s*(?::|=(?!=))\s*/g)) {
+    const start = m.index + m[0].length;
+    const braced = src[start] === "{";
+    let i = start;
+    let depth = 0;
+    let quote = null;
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c) && --depth <= 0 && (depth < 0 || braced)) break;
+      else if (depth === 0 && (c === "," || c === ";")) break;
+      else if (depth === 0 && c === "\n" && !/^\s*[?:&|.]/.test(src.slice(i + 1, i + 40))) break;
+    }
+    out.push({ index: m.index, text: src.slice(start, i) });
+  }
+  return out;
+}
+
+// Shown in every state of its control, so it names the control and reports no limit.
+const ALWAYS_SHOWN_LABELS = new Set(["findReplace.replaceAll"]);
+
+/** The `group.key` labels that `src` shows as a tooltip or title in some states only, such as the reason on a turned-off control, with their line. */
+export function stateLabelUses(src) {
   // shortcut: a computed key such as `labels.io[block]` is not read; resolve it when a use site needs a row.
-  const start = /tooltip:|title=\{|\w*Tooltip\s*=/.exec(line)?.index;
-  if (start === undefined) return [];
-  return [...line.slice(start).matchAll(/(?<!\?)\?(?![?.])\s*(?:hint\()?labels\.\w+\.(\w+)/g)].map((match) => match[1]);
+  return tooltipExpressions(src)
+    .filter(({ text }) => /(?<!\?)\?(?![?.])|&&|\|\|/.test(text))
+    .flatMap(({ index, text }) => [...text.matchAll(/labels\.(\w+)\.(\w+)/g)].map((match) => ({ line: src.slice(0, index).split("\n").length, label: `${match[1]}.${match[2]}` })))
+    .filter(({ label }) => !ALWAYS_SHOWN_LABELS.has(label));
+}
+
+/** The `group.key` of each label declaration line: core groups come from the `DataGridLabels["group"]` builder; an add-on file has no group. */
+function labelDeclarations(file) {
+  const lines = read(file).split("\n");
+  let group = "";
+  return lines.flatMap((line, i) => {
+    group = /DataGridLabels\["(\w+)"\]/.exec(line)?.[1] ?? group;
+    const key = /^\s*(\w+):/.exec(line)?.[1];
+    return key ? [{ file, group, key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? line : lines.slice(i, i + 2).join("\n") }] : [];
+  });
 }
 
 /** Fails for a label shown as a state tooltip or title with no row in Text the grid shows, whatever its key name. */
 function scanStateLabels(rows) {
-  const declarations = FAILURE_LABEL_FILES.map((file) => ({ file, lines: read(file).split("\n") }));
-  const windowAt = (lines, i) => (/^\s*\w+:/.test(lines[i + 1] ?? "") ? lines[i] : lines.slice(i, i + 2).join("\n"));
-  const hasRow = (key) =>
-    declarations.some(({ file, lines }) => lines.some((line, i) => line.trimStart().startsWith(`${key}:`) && rows.some((m) => m.file === file && windowAt(lines, i).includes(m.find))));
+  const declarations = FAILURE_LABEL_FILES.flatMap(labelDeclarations);
+  // shortcut: an add-on label file declares no group, so its key matches by name; give it groups when two add-ons share a key.
+  const hasRow = (label) =>
+    declarations.some((d) => (d.group === "" ? label.endsWith(`.${d.key}`) : label === `${d.group}.${d.key}`) && rows.some((m) => m.file === d.file && d.window.includes(m.find)));
   for (const file of walkSources(join(root, BLOCKS))) {
     const rel = relative(root, file).split(sep).join("/");
-    readLf(file).split("\n").forEach((line, i) => {
-      for (const key of stateLabelKeys(line)) if (!hasRow(key)) problems.push(`messages: the label ${key} (${rel}:${i + 1}) shows as a state tooltip or title and has no row in Text the grid shows`);
-    });
+    for (const { line, label } of stateLabelUses(readLf(file))) if (!hasRow(label)) problems.push(`messages: the label ${label} (${rel}:${line}) shows as a state tooltip or title and has no row in Text the grid shows`);
   }
 }
 
