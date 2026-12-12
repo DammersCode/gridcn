@@ -8,8 +8,8 @@ export const GRID_ORIGIN_MARGIN_ROWS = 96;
 export const MAX_ROW_TRACKS = 3 * GRID_ORIGIN_MARGIN_ROWS + MAX_RENDERED_ROWS;
 
 /** The canvas `gridTemplateRows` for variable heights: one whole-px track per view row from `gridOrigin`. */
-export function rowTrackTemplate(geometry: RowGeometry, gridOrigin: number): string | undefined {
-  const end = Math.min(geometry.count, gridOrigin + MAX_ROW_TRACKS);
+export function rowTrackTemplate(geometry: RowGeometry, gridOrigin: number, maxTracks = MAX_ROW_TRACKS): string | undefined {
+  const end = Math.min(geometry.count, gridOrigin + maxTracks);
   if (end <= gridOrigin) return undefined;
   const tracks = new Array<string>(end - gridOrigin);
   for (let i = gridOrigin; i < end; i++) tracks[i - gridOrigin] = `${geometry.heightOf(i)}px`;

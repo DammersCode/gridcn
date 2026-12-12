@@ -256,6 +256,8 @@ export type DataGridRootContextValue = {
   classNameRevision: number;
   /** The body writes the rows it renders here so the root can compare class hook results. */
   renderedRowsRef: RefObject<RenderedRows | null>;
+  /** `false` when the root renders every row and column (`enableVirtualization={false}`). */
+  virtualized?: boolean | undefined;
 };
 
 export const DataGridRootContext = createContext<DataGridRootContextValue | null>(null);

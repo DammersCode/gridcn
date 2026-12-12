@@ -40,7 +40,7 @@ import { GRID_LAYER } from "./layers";
 import { useLoadAnnouncement } from "./use-load-announcement";
 import { DataGridLoadingSkeleton, DataGridLoadingBar, DataGridLoadingProgress } from "./rows/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { useDensityWarning, useHeightLimitWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning } from "./root-dev-warnings";
+import { useDensityWarning, useHeightLimitWarning, useRowHeightWarning, useSecondRootWarning, useToggleColumnWarning, useUnnamedGridWarning, useUnvirtualizedWarning } from "./root-dev-warnings";
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR } from "./data-attributes";
@@ -414,10 +414,10 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
 type RootInteraction = ReturnType<typeof useRootInteraction>;
 
 /** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
-function useRootExtent<TData>({ columnOverscan, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
+function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
   const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction } = shape;
   const { widths, pins, totalWidth } = layout;
-  const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: columnOverscan }, visibleColumns.length);
+  const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? columnOverscan : Infinity }, visibleColumns.length);
 
   const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
     effectiveHeaderHeight,
@@ -431,11 +431,14 @@ function useRootExtent<TData>({ columnOverscan, loading = false, enableScrollSca
   });
 
   useHeightLimitWarning(enableScrollScaling, rowCount, rowHeight, rowGeometry);
+  useUnvirtualizedWarning(enableVirtualization, rowCount);
 
   // Unmeasured (server HTML, hydration): `100cqi` of the content box stands in for clientWidth; the intrinsic size and the track keep the width and the scroll range.
   const unmeasured = !mounted && !dimensions.clientWidth;
   const { rootStyle, contentStyle, stickyTrackStyle } = scrollBoxStyles({ unbounded, unmeasured, contentHeight, totalWidth, dimensions });
   const viewportStyle = viewportStyleOf({ dimensions, unmeasured, rowHeight, layout, direction, columnCount: visibleColumns.length });
+  // Every row is in the DOM, so find in page scrolls to one; `clip` hands that scroll to the grid instead of the viewport.
+  if (!enableVirtualization) viewportStyle.overflow = "clip";
 
   // Virtualized columns, in display order, with their real index preserved for grid placement.
   // columnIndices are indices into visibleColumns by useColumnWindow's contract.
@@ -450,7 +453,7 @@ type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootSha
 
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
 function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
-  const { renderHeaderMenu, renderHeaderFilter, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true } = props;
+  const { renderHeaderMenu, renderHeaderFilter, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
   const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, direction, labels, rowCount } = shape;
   const { template } = layout;
   const renderedRowsRef = useRef<RenderedRows | null>(null);
@@ -496,6 +499,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       getCellClassName: classNames.getCellClassName,
       classNameRevision: classNames.revision,
       renderedRowsRef,
+      virtualized: enableVirtualization,
     }),
     [
       scrollRef,
@@ -520,6 +524,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,
       cellErrorScope,
       classNames,
+      enableVirtualization,
     ],
   );
   return { rootIsTabStop, cellContextValue, contextValue };

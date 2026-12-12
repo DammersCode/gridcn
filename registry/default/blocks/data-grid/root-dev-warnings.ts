@@ -103,10 +103,23 @@ function useHeightLimitWarningInDev(enableScrollScaling: boolean, rowCount: numb
   }, [enableScrollScaling, rowCount, rowHeight, rowGeometry]);
 }
 
+/** Rows past which a grid without virtualization warns: each one mounts its cells. */
+export const UNVIRTUALIZED_ROW_WARNING = 1000;
+
+function useUnvirtualizedWarningInDev(enableVirtualization: boolean, rowCount: number): void {
+  const warned = useRef(false);
+  useEffect(() => {
+    if (warned.current || enableVirtualization || rowCount <= UNVIRTUALIZED_ROW_WARNING) return;
+    warned.current = true;
+    warnDev(`enableVirtualization={false} mounts all ${rowCount} rows. Keep virtualization on above ${UNVIRTUALIZED_ROW_WARNING} rows, or page them. A server source in scroll mode fetches every row.`);
+  }, [enableVirtualization, rowCount]);
+}
+
 const off = () => {};
 // a production bundle folds each to `off`, so it drops the hook calls along with the checks; a build with no `process` gets `off` too
 export const useToggleColumnWarning: typeof useToggleColumnWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useToggleColumnWarningInDev : off;
 export const useRowHeightWarning: typeof useRowHeightWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useRowHeightWarningInDev : off;
 export const useDensityWarning: typeof useDensityWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useDensityWarningInDev : off;
 export const useUnnamedGridWarning: typeof useUnnamedGridWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useUnnamedGridWarningInDev : off;
+export const useUnvirtualizedWarning: typeof useUnvirtualizedWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useUnvirtualizedWarningInDev : off;
 export const useHeightLimitWarning: typeof useHeightLimitWarningInDev = typeof process !== "undefined" && process.env.NODE_ENV !== "production" ? useHeightLimitWarningInDev : off;

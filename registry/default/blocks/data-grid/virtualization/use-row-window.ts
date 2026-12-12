@@ -33,7 +33,7 @@ export type UseRowWindowOptions = {
   dataRowTop: number;
   /** Pinned-bottom band height (px) — shrinks the effective viewport bottom so the row window never renders rows the band would cover. 0 when there's no pinned-bottom band. */
   bottomInset?: number | undefined;
-  /** Extra rows rendered beyond the visible viewport on each side. */
+  /** Extra rows rendered beyond the visible viewport on each side; `Infinity` renders every row. */
   overscan?: number | undefined;
   /** Row offsets when rows differ in height; without it, or when uniform, rows are `rowHeight` apart. */
   rowGeometry?: RowGeometry | undefined;
@@ -100,6 +100,7 @@ function computeWindow(
   previewRows = 0,
 ): RowWindow {
   const { rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry } = opts;
+  if (overscan === Infinity) return { start: 0, end: rowCount, windowTop: 0, measured: element !== null, element };
   if (!element) {
     return { start: 0, end: Math.min(rowCount, previewRows), windowTop: 0, measured: false, element: null };
   }
