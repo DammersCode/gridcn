@@ -19,22 +19,6 @@ Virtualization is on by default, at any row count. `enableVirtualization={false}
 
 A change of column width, order, or pinning recomputes the rendered columns. Keyboard navigation, `useDataGridScrollToCell` (by row id and column id), and `useDataGridScrollToCellAt` (by view index) scroll a cell that is not rendered into view. You need no extra overscan.
 
-### Turn virtualization off [#turn-virtualization-off]
-
-`enableVirtualization={false}` on the grid mounts every row and column, also in a grid with a bounded height. The browser's find in page then reaches every row, and a full-page capture holds them all. The grid still scrolls in its own box.
-
-Each row mounts its cells, so a large grid gets slow. Above 1,000 rows the grid warns in development. Firefox clamps CSS grid lines at 10,000, so keep the row count under that. A server source in scroll mode fetches every row, because the grid asks for the rows it renders. Keep virtualization on for large data, or page it. This grid renders all its rows:
-
-```tsx
-<DataGrid
-  aria-label="Invoices"
-  data={invoices}
-  columns={columns}
-  enableVirtualization={false}
-  className="h-150"
-/>
-```
-
 ## How scrolling stays smooth [#how-it-works]
 
 The scroll area holds a spacer sized to every row and column. The scrollbar length and thumb position match the full data. A sticky viewport shows the rows. The rows sit in a canvas inside it.
@@ -77,6 +61,22 @@ A grid taller than a browser allows has no full scroll range. [Row limits](/docs
 A grid can mount in a container with no size, such as a closed tab, a collapsed accordion, or a parent with `display: none`. While the container has no size, the grid renders its header and at most one data row. It needs no `key` and no remount. The grid watches the size of its scroll area. When the container shows, the grid reads the new size and renders the rows in view.
 
 A tab component that unmounts a closed panel unmounts the grid too. The grid then starts fresh when the panel opens: uncontrolled sorts, filters, and the scroll position reset. To keep them, keep the panel mounted. To keep only sorts and filters, control them with `sortState` and `filterState`.
+
+### Turn virtualization off [#turn-virtualization-off]
+
+`enableVirtualization={false}` on the grid mounts every row and column, also in a grid with a bounded height. The browser's find in page then reaches every row, and a full-page capture holds them all. The grid still scrolls in its own box.
+
+Each row mounts its cells, so a large grid gets slow. Above 1,000 rows the grid warns in development. Firefox clamps CSS grid lines at 10,000, so keep the row count under that. A server source in scroll mode fetches every row, because the grid asks for the rows it renders. Keep virtualization on for large data, or page it. This grid renders all its rows:
+
+```tsx
+<DataGrid
+  aria-label="Invoices"
+  data={invoices}
+  columns={columns}
+  enableVirtualization={false}
+  className="h-150"
+/>
+```
 
 ## Fetch rows on demand [#beyond-rendering-fetching-data-on-demand]
 

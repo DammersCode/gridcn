@@ -69,7 +69,7 @@ describe("parseImportFile — csv", () => {
       ["a", "b"],
       ["1", "2"],
     ]);
-  }, 2000);
+  });
 
   it("honors a user-supplied delimiter override even when another delimiter would auto-detect differently", async () => {
     // this text reads as one comma-delimited column per papaparse's auto-detect;
