@@ -106,6 +106,8 @@ function foldText(text: string, fold: (text: string) => string, ignoreDiacritics
 /** Replaces every occurrence of `needle` in `text`; `null` when the result would pass the cell cap, `found: false` when no whole-character occurrence exists. */
 function replaceOccurrences(text: string, needle: string, replacement: string, fold: (text: string) => string, ignoreDiacritics: boolean): { text: string; found: boolean } | null {
   const target = fold(needle);
+  // An empty target matches at every index, so the scan below would never end.
+  if (target === "") return { text, found: false };
   const { folded, sourceAt } = foldText(text, fold, ignoreDiacritics);
   const startsOnChar = (map: readonly number[], hit: number) => hit === 0 || hit === folded.length || map[hit - 1] !== map[hit];
   const spans: [number, number][] = [];

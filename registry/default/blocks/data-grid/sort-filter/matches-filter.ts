@@ -133,6 +133,8 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
   }
 
   const value = typeof filter.value === "string" ? filter.value : "";
+  // A value of only combining marks folds to "", so it is blank too.
+  if (fold(value) === "") return true;
   const textLower = fold(text);
   const valueLower = fold(value);
 
@@ -224,6 +226,7 @@ export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOp
   }
 
   const value = typeof filter.value === "string" ? filter.value : "";
+  if (fold(value) === "") return () => true;
 
   switch (op as BuiltInFilterOperator) { // same built-in operator narrowing
     case "contains": {
