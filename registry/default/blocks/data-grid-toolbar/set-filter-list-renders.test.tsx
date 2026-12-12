@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { SetFilterList, type SetFilterOption } from "./set-filter-list";
 
 afterEach(cleanup);
@@ -12,14 +12,27 @@ const numbered: SetFilterOption[] = options.map((option, i) => ({ ...option, cou
 
 describe("SetFilterList rendering", () => {
   it("re-renders only the rows whose checked state changes", async () => {
-    const view = await render(listOf(numbered, new Set(["v0"])));
-    // every row formats its own count on each render, checked or not, so the formatted counts name the rendered rows
+    // a row formats its own count when it renders, so the formatted counts name the rendered rows
     const rendered = new Set<number>();
-    const plainFormat = new Intl.NumberFormat("en-US").format;
-    const formats = vi.spyOn(Intl.NumberFormat.prototype, "format", "get").mockReturnValue((count: number | bigint) => (rendered.add(Number(count)), plainFormat(count)));
-    await view.rerender(listOf(numbered, new Set(["v0", "v1"])));
-    formats.mockRestore();
-    expect([...rendered]).toEqual([1]);
+    const format = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format")!;
+    Object.defineProperty(Intl.NumberFormat.prototype, "format", {
+      configurable: true,
+      get(this: Intl.NumberFormat) {
+        const bound: (count: number) => string = format.get!.call(this);
+        return (count: number) => (rendered.add(count), bound(count));
+      },
+    });
+    try {
+      const view = await render(listOf(numbered, new Set(["v0"])));
+      expect(rendered.size).toBeGreaterThan(1);
+      rendered.clear();
+      await view.rerender(listOf(numbered, new Set(["v0", "v1"])));
+      expect(view.container.querySelectorAll('[aria-selected="true"]')).toHaveLength(2);
+      // the compiler reuses the formatted text, so the changed row may format nothing
+      expect([...rendered].filter((count) => count !== 1)).toEqual([]);
+    } finally {
+      Object.defineProperty(Intl.NumberFormat.prototype, "format", format);
+    }
   });
 });
 

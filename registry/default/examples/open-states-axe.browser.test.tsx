@@ -189,7 +189,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     setTheme();
     await render(<main><ServerFilterDemo /></main>);
     await cellReady();
-    await openWithKeyboard(page.getByRole("button", { name: "Filter Customer" }).element() as HTMLElement, "listbox");
+    await openWithKeyboard(page.getByRole("button", { name: "Filter Customer" }).element(), "listbox");
     await expect.poll(() => document.querySelector('[role="option"][data-active] > span:last-child')?.textContent).toMatch(/\d/);
     expect(await violations()).toEqual([]);
   });
