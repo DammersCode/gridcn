@@ -212,6 +212,7 @@ function configCallbacks(props: InternalSyncProps) {
     processPaste: props.processPaste,
     sanitizeClipboardFormulas: props.sanitizeClipboardFormulas ?? true,
     copyHeaders: props.copyHeaders,
+    enableMultiSort: props.enableMultiSort,
     createRow: props.createRow,
     duplicateRow: props.duplicateRow,
     onSortStateChange: props.onSortStateChange,

@@ -279,6 +279,8 @@ export type DataGridSyncProps<TData = unknown> = {
    * displayed order moves only when the prop changes.
    */
   sortState?: readonly SortSpec[] | undefined;
+  /** Whether the sort holds more than one column; default true. `false` makes Shift+click and the `addSort` key replace the sort, keeps the first sort that `setSortState` or a restore passes, and disables "Add sort" in the sort list once a sort exists. A controlled `sortState` stays as given. */
+  enableMultiSort?: boolean | undefined;
   /**
    * Who orders the rows. `"client"`: the grid sorts `data` by `sortState`. `"server"`:
    * the grid only tracks the spec (header click cycle, `aria-sort`, sort indicator, `onSortStateChange`)

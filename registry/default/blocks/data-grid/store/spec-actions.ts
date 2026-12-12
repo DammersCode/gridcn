@@ -12,7 +12,8 @@ import { pageUnitsOf } from "./view-paging";
 import { specPageReset } from "./page-reset";
 
 function commitSorts({ set, dataWrite, dropUnknownSorts, rebuildSpecView, pageReset }: StoreKit, s: DataGridStoreState, requested: DataGridStoreState["sortState"]): void {
-  const sorts = dropUnknownSorts(requested, s.columns);
+  const known = dropUnknownSorts(requested, s.columns);
+  const sorts = s.enableMultiSort === false ? known.slice(0, 1) : known;
   const changed = sortSpecKey(sorts) !== sortSpecKey(s.sortState);
   if (!s.viewStale && !changed) return;
   // Controlled: _syncProps writes the consumer's next `sortState` prop and resets the page then.
@@ -81,7 +82,7 @@ export function createSpecActions(kit: StoreKit): SpecActions {
       const s = get();
       const direction = nextDirection(s.sortState.find((sort) => sort.columnId === columnId)?.direction, s.columns.find((column) => column.id === columnId)?.sortingOrder);
       const single = direction === null ? [] : [{ columnId, direction }];
-      commitSorts(kit, s, additive ? toggleSortAdditive(s.sortState, columnId, direction) : single);
+      commitSorts(kit, s, additive && s.enableMultiSort !== false ? toggleSortAdditive(s.sortState, columnId, direction) : single);
     },
     setSortState: (sorts) => commitSorts(kit, get(), [...sorts]),
     setSorts(sorts) {

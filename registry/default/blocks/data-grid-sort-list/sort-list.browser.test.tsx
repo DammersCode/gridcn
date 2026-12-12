@@ -24,9 +24,9 @@ const columns = defineColumns<Row>()([
   { id: "age", header: "Age", accessorKey: "age", type: "number", width: 100 },
 ] as const);
 
-function renderGrid(rows: Row[] = makeRows()) {
+function renderGrid(rows: Row[] = makeRows(), enableMultiSort?: boolean) {
   return render(
-    <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
+    <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} enableMultiSort={enableMultiSort}>
       <DataGridToolbar>
         <DataGridSortList />
       </DataGridToolbar>
@@ -98,6 +98,12 @@ describe("DataGridSortList", () => {
     await renderGrid();
     await openSortMenu();
     await expect.poll(() => nameCellsInOrder()).toEqual(["Alice", "Bob", "Carol"]);
+  });
+
+  it("disables Add sort once a sort exists when enableMultiSort is false", async () => {
+    await renderGrid(makeRows(), false);
+    await openSortMenu();
+    await expect.element(page.getByRole("button", { name: "Add sort" })).toBeDisabled();
   });
 
   it("toggling direction to descending reverses the view order", async () => {
