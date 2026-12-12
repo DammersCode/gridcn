@@ -33,7 +33,8 @@ The marker column holds `gridcell` cells and a `columnheader` with a screen-read
 | First | Header rows: one per group level, then the column header row. |
 | Second | Pinned-top rows. |
 | Third | Data rows. |
-| Last | Pinned-bottom rows. |
+| Fourth | Pinned-bottom rows. |
+| Last | The error bar row, only while an error shows. `aria-rowcount` includes it. |
 
 With column groups, each header row has `aria-rowindex`. A grid without groups has one header row and no `aria-rowindex` on it. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
 
