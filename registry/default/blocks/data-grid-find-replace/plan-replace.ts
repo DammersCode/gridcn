@@ -19,7 +19,7 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 
 /** The options of one replace: the search options, the scope, and the cell limit. */
 export type ReplaceOptions = SearchOptions & {
-  /** Ignores the accents of Latin letters, as the grid's `ignoreDiacritics` does. */
+  /** Ignores accent marks, as the grid's `ignoreDiacritics` does. */
   ignoreDiacritics?: boolean | undefined;
   /** `"view"` (default) covers every visible column that is not `searchable: false`, in the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;

@@ -65,7 +65,7 @@ The search reads each cell as its search text. That is the `toSearchText` of its
 
 `actions.setSearchText(text, { matchCase, wholeCell, byWord })` sets the search options. `matchCase` respects letter case. `wholeCell` matches only cells that equal a word. `byWord: false` matches the whole text as one word. `matchCase` and `wholeCell` default to `false` and stay set across later searches. `byWord` defaults to `true` and holds for that call only. `DataGridSearch` passes its own `byWord` prop.
 
-The [find and replace](/docs/sort-filter-search/find-replace) panel passes `byWord: false`, so it finds the exact text that it replaces. When the panel opens after a search by word, it searches the text again as one phrase. The grid prop `ignoreDiacritics` ignores the accents of Latin letters, so `"jose"` finds `"José"`.
+The [find and replace](/docs/sort-filter-search/find-replace) panel passes `byWord: false`, so it finds the exact text that it replaces. When the panel opens after a search by word, it searches the text again as one phrase. The grid prop `ignoreDiacritics` ignores accent marks, so `"jose"` finds `"José"`. It removes the accent marks from letters of any script, so `й` reads `и`. Letters such as `ł`, `ø` and `ß` stay as they are.
 
 Search keeps at most 1,000 matches. Past that cap the counter reads the current match and `1,000+` in the grid `locale`, for example `3/1,000+`. Set that text with `labels.toolbar.searchMatchesCapped`.
 

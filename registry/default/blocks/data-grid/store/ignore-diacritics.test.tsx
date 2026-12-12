@@ -15,6 +15,8 @@ const filterCases: [FilterSpec, string, boolean][] = [
   [{ columnId: "c", operator: "notContains", value: "josé" }, "Jose", false],
   [{ columnId: "c", operator: "contains", value: "jose" }, "Joseph", true],
   [{ columnId: "c", operator: "contains", value: "jose" }, "Jesus", false],
+  [{ columnId: "c", operator: "equals", value: "мои" }, "мой", true],
+  [{ columnId: "c", operator: "equals", value: "lodz" }, "Łódź", false],
 ];
 
 describe("ignoreDiacritics in the matchers", () => {

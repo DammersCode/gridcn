@@ -27,8 +27,10 @@ const TEXT_VALUE_OPERATORS: ReadonlySet<string> = new Set(["contains", "notConta
 
 /**
  * Whether a built-in filter that takes a value has none yet: `""` or only accent marks, an empty list, or a range with two empty bounds.
- * The grid, `parseServerSpec` and the query layer ignore such a filter until it gets a value; the query layer answers
- * `invalid-value` for a value that is not text. A custom operator decides for itself.
+ * The grid ignores such a filter until it gets a value. `parseServerSpec` and the query layer ignore `""`, accent-only
+ * text, `[]` and `["", ""]`. For a value that is not text, or a list or range that is not an array, `parseServerSpec`
+ * throws a `ServerSpecError`. The query layer answers `invalid-value` for a number, boolean or object value, and ignores
+ * a `null` or missing one. A custom operator decides for itself.
  */
 export function hasBlankOperand(spec: FilterSpec): boolean {
   const { operator, value } = spec;

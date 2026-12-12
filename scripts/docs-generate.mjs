@@ -971,7 +971,7 @@ function scanCallbackKeys(rows) {
   }
 }
 
-const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy|readonly|rowaction)\w*): *["'`(]/i;
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy|readonly|rowaction|truncated|approximate)\w*): *["'`(]/i;
 const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
 
 /** The key of the failure label on `lines[i]` and the text its row must hold; the next line joins only when it continues this label. */

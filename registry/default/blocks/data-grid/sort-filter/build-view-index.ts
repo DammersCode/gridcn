@@ -44,7 +44,7 @@ export type CellAccessor = {
   filterCompare?(columnId: string): ((text: string, bound: string) => number) | undefined;
   /** Whether the column's built-in text and set operators respect letter case. */
   filterMatchCase?(columnId: string): boolean;
-  /** Whether the text filters of a column ignore the accents of Latin letters; the grid marks its own filter specs instead. */
+  /** Whether the text filters of a column ignore accent marks; the grid marks its own filter specs instead. */
   filterIgnoreDiacritics?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
@@ -78,7 +78,7 @@ export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: str
 
 const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
 
-/** Marks an internal filter spec that ignores the accents of Latin letters, under the grid's `ignoreDiacritics`. */
+/** Marks an internal filter spec that ignores accent marks, under the grid's `ignoreDiacritics`. */
 export const IGNORE_DIACRITICS: unique symbol = Symbol("ignoreDiacritics");
 
 const ignoresDiacritics = (filter: FilterSpec): boolean => IGNORE_DIACRITICS in filter;
