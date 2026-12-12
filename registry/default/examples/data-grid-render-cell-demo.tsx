@@ -15,7 +15,7 @@ const players: Player[] = [
 
 const STATUS_CLASS: Record<string, string> = {
   Active: "bg-primary/15 text-primary",
-  Injured: "bg-destructive/15 text-destructive",
+  Injured: "bg-destructive/15 text-foreground",
 };
 
 const columns = defineColumns<Player>()([

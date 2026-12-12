@@ -19,7 +19,7 @@ export function viewSearchOf(s: ViewSearchSource): ViewSearch | null {
   if (!clientSearchNarrows(s)) return null;
   if (s.groupBy.length > 0 && s.pivotColumnIds.length > 0) return null;
   const hidden = new Set(s.hiddenColumns);
-  return { text: s.searchText, options: s.searchOptions, columnIds: s.columns.flatMap((column) => (hidden.has(column.id) ? [] : [column.id])) };
+  return { text: s.searchText, options: s.searchOptions, columnIds: s.columns.flatMap((column) => (hidden.has(column.id) || column.searchable === false ? [] : [column.id])) };
 }
 
 const searchFilters = new WeakMap<readonly FilterNode[], { key: string; filters: FilterNode[] }>();

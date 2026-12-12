@@ -38,7 +38,7 @@ const DEALS: Deal[] = [
 // Module-scope so the identity is stable across renders (row/cell memoization + dev guardrail).
 const getRowClassName: GetRowClassName<Deal> = ({ row }) =>
   row.stage === "at-risk"
-    ? "border-s-2 border-s-destructive bg-destructive/5 text-destructive"
+    ? "border-s-2 border-s-destructive bg-destructive/5"
     : undefined;
 
 const columns = defineColumns<Deal>()([

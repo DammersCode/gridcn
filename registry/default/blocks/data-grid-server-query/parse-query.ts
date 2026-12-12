@@ -388,15 +388,20 @@ function parseNodes(value: unknown, path: Path, depth: number, ctx: Ctx): Predic
 type Shaped = { text: string; pair: [string, string]; list: string[]; matchCase?: boolean | undefined };
 const NO_SHAPE: Shaped = { text: "", pair: ["", ""], list: [] };
 
+/** A value the grid never sends: not a string and not blank. */
+const isWrongTyped = (value: unknown): boolean => value !== undefined && value !== null && typeof value !== "string";
+
 function takeList(value: unknown, path: Path, ctx: Ctx): string[] {
-  if (!Array.isArray(value)) return [];
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new QueryError("invalid-value", path);
   if (value.length > ctx.limits.maxListLength) throw new QueryError("limit-exceeded", path);
   ctx.budget.listValues += value.length;
   if (ctx.budget.listValues > ctx.limits.maxTreeListValues) throw new QueryError("limit-exceeded", path);
-  const out: string[] = [];
-  for (const entry of value) if (typeof entry === "string") out.push(entry);
-  out.forEach((entry, index) => charge(ctx, entry, [...path, index]));
-  return out;
+  return value.map((entry: unknown, index) => {
+    if (typeof entry !== "string") throw new QueryError("invalid-value", [...path, index]);
+    charge(ctx, entry, [...path, index]);
+    return entry;
+  });
 }
 
 function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
@@ -405,9 +410,11 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
   if (operator === "isAnyOf" || operator === "isNoneOf") return { ...NO_SHAPE, list: takeList(value, valuePath, ctx) };
   if (operator === "isBetween") {
     const pair: [string, string] = ["", ""];
+    if (value !== undefined && value !== null && !Array.isArray(value)) throw new QueryError("invalid-value", valuePath);
     if (Array.isArray(value)) {
       for (const index of [0, 1] as const) {
         const entry: unknown = value[index];
+        if (isWrongTyped(entry)) throw new QueryError("invalid-value", [...valuePath, index]);
         if (typeof entry === "string") {
           charge(ctx, entry, [...valuePath, index]);
           pair[index] = entry;
@@ -416,6 +423,7 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
     }
     return { ...NO_SHAPE, pair };
   }
+  if (isWrongTyped(value)) throw new QueryError("invalid-value", valuePath);
   if (typeof value !== "string") return NO_SHAPE;
   charge(ctx, value, valuePath);
   return { ...NO_SHAPE, text: value };
@@ -732,7 +740,7 @@ function compileDate(column: PlanColumn, op: string, { text, pair, list }: Shape
 const MAX_SEARCH_WORDS = 32;
 
 // A copy of the grid's word rule, since this item does not depend on the grid; a parity test pins the two.
-const SEARCH_WORD = /["“„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
+const SEARCH_WORD = /["“”„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
 
 /** The words of a quick search, split as the grid splits them: at whitespace, a quoted phrase as one word, repeats once, at most {@link MAX_SEARCH_WORDS}. */
 export function searchWords(search: string): string[] {
@@ -746,7 +754,7 @@ function parseSearch(value: unknown, byWord: boolean, ctx: Ctx): Predicate {
   if (value.length > ctx.limits.maxSearchLength) throw new QueryError("invalid-value", ["spec", "searchText"]);
   const searched = ctx.map.visible.filter((column) => column.searchable);
   if (searched.length === 0) return TRUE;
-  const words = byWord ? searchWords(value) : [value];
+  const words = byWord ? searchWords(value).slice(0, ctx.limits.maxSearchWords) : [value];
   return combine("and", words.flatMap((word) => (word.trim() === "" ? [] : [searchWord(word.trim(), searched, ctx)])));
 }
 

@@ -18,6 +18,7 @@ describe("searchWords", () => {
     ['"open phrase', ['"open', "phrase"]],
     ["   ", []],
     ["“red apple” pie", ["red apple", "pie"]],
+    ["”röd äpple” paj", ["röd äpple", "paj"]],
     ["„rote Äpfel“ kuchen", ["rote Äpfel", "kuchen"]],
     ["«pomme rouge» tarte", ["pomme rouge", "tarte"]],
     ["「赤い林檎」 パイ", ["赤い林檎", "パイ"]],

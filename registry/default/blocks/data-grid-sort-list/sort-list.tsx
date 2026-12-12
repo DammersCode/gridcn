@@ -196,7 +196,8 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
     actions.setSortState([]);
   }, [actions]);
 
-  const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));
+  const multiSort = useDataGridSelector((s) => s.enableMultiSort !== false);
+  const canAddSort = (multiSort || sorts.length === 0) && sortableColumns.some((c) => !sortedColumnIds.has(c.id));
 
   return (
     <Popover onOpenChange={(open) => open && takeSortable()}>

@@ -122,6 +122,7 @@ const CONFIG_KEYS = [
   "rowMarkers",
   "enableRowSelection",
   "enableMultiRowSelection",
+  "enableMultiSort",
   "isRowSelectable",
   "enableRowDelete",
   "enablePasteNewRows",

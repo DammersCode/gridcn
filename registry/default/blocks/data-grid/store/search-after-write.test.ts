@@ -160,3 +160,25 @@ describe("search hits after a write equal a full scan", () => {
     });
   }
 });
+
+describe("a column with searchable: false", () => {
+  const rows = (): Row[] => [
+    { id: "a", name: "apple", city: "Oslo", qty: 1 },
+    { id: "b", name: "pear", city: "Oslo", qty: 2 },
+  ];
+  const unsearched = columns.map((column) => (column.id === "label" || column.id === "city" ? { ...column, searchable: false } : column));
+
+  it("is not highlighted, also after a write", () => {
+    const { s, matchedIds } = mount(rows(), { columns: unsearched } as Partial<InternalSyncProps>);
+    s().actions.setSearchText("apple");
+    expect(s().searchMatches.map((m) => `${m.rowId}:${m.columnId}`)).toEqual(["a:name"]);
+    s().actions.updateCells([{ rowId: "b", columnId: "name", value: "apple" }], { source: "stream", reorder: "never" });
+    expect(matchedIds()).toEqual(["a", "b"]);
+  });
+
+  it("does not keep rows in a filtering search", () => {
+    const { s } = mount(rows(), { columns: unsearched, searchMode: "filter" } as Partial<InternalSyncProps>);
+    s().actions.setSearchText("Oslo");
+    expect(s().viewIndex).toHaveLength(0);
+  });
+});

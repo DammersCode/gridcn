@@ -88,7 +88,7 @@ export function resolveInitSpec(init: InternalSyncProps, layout: InitLayout, cel
     // `data` wins over `defaultData`, and the decision latches for the store's lifetime, like `<input>` value/defaultValue.
     dataControlled: init.data !== undefined,
     data: init.data ?? init.defaultData ?? [],
-    sortState: init.sortState ?? drops.dropUnknownSorts(plainSeed(init.defaultSortState) ?? [], init.columns),
+    sortState: init.sortState ?? drops.dropUnknownSorts(plainSeed(init.defaultSortState) ?? [], init.columns).slice(0, init.enableMultiSort === false ? 1 : undefined),
     sortMode,
     sortLocale: resolveSortLocale(init),
     filterMode,

@@ -54,6 +54,7 @@
       "feature": "Sort",
       "options": [
         "sortState",
+        "enableMultiSort",
         "defaultSortState",
         "onSortStateChange",
         "onSortChange",

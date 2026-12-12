@@ -12,6 +12,7 @@ import { EXPANDED_CUT_MESSAGE, normalizePivot, rememberEmitted, requestedGroupBy
 import { warnerOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
+import { specPageReset } from "./page-reset";
 import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
@@ -30,6 +31,7 @@ type Deps = {
   dataWrite: DataWriteContext;
   followView: FollowView;
   memory: SyncMemory;
+  pageReset: { armed: boolean };
 };
 
 /** When the cursor sat on a row that a collapse hid, the cursor and the selection move to the nearest group row that still shows. */
@@ -55,15 +57,15 @@ function isOpenNow(s: DataGridStoreState, id: string): boolean {
   return isOpen(id, at?.level ?? 1, at ? s.data[at.dataIndex] : undefined);
 }
 
-export function createGroupActions({ set, get, dataWrite, followView, memory }: Deps): GroupActions {
+export function createGroupActions({ set, get, dataWrite, followView, memory, pageReset }: Deps): GroupActions {
   const patchFor = (s: DataGridStoreState, viewIndex: number[]): Partial<DataGridStoreState> => ({
     viewIndex,
     ...followView(s, viewIndex, s.visibleColumns),
     ...computeSearchMatches(s, { viewIndex }),
   });
 
-  const regroup = (s: DataGridStoreState, groupBy: readonly string[], pivotColumnIds = s.pivotColumnIds): Partial<DataGridStoreState> => {
-    const page = s.pageSize === null || s.pageControlled ? s.page : 1;
+  const regroup = (s: DataGridStoreState, pages: ReturnType<typeof specPageReset>, groupBy: readonly string[], pivotColumnIds = s.pivotColumnIds): Partial<DataGridStoreState> => {
+    const page = pages.pageOf(s);
     const viewIndex = viewIndexOf({ ...s, groupBy, pivotColumnIds, page });
     resetDeferredRows(dataWrite);
     return { groupBy, pivotColumnIds, page, ...clearStaleRows(dataWrite), ...patchFor(s, viewIndex) };
@@ -89,20 +91,20 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const s = get();
     const groupBy = normalizeGroupBy(requested, s.columns, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(groupBy, requestedGroupByOf(s))) return;
-    const resetPage = () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1);
+    const pages = specPageReset(pageReset, s);
     // A pivot needs groupBy, so the last ungroup turns it off too.
     const pivotOff = groupBy.length === 0 && s.pivotColumnIds.length > 0 ? { columnIds: NO_PIVOT } : null;
     const emitPivotOff = () => pivotOff && s.onPivotChange?.(pivotOff);
     if (heldForServer(s)) {
       set({ requestedGroupBy: groupBy });
-      emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], ["onPageChange", resetPage]);
+      emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], pages.emit);
       return;
     }
-    set((s2) => ({ ...regroup(s2, groupBy, pivotOff ? NO_PIVOT : s2.pivotColumnIds), requestedGroupBy: null }));
+    set((s2) => ({ ...regroup(s2, pages, groupBy, pivotOff ? NO_PIVOT : s2.pivotColumnIds), requestedGroupBy: null }));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, groupBy, ...(pivotOff ? { pivotColumnIds: NO_PIVOT } : null) };
     if (s.groupByControlled) rememberEmitted(memory.group.groupByEcho, groupBy);
     if (pivotOff && s.pivotControlled) rememberEmitted(memory.group.pivotEcho, pivotOff);
-    emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], ["onPageChange", resetPage]);
+    emitAfterWrites(dataWrite, ["onGroupByChange", () => s.onGroupByChange?.(groupBy)], ["onPivotChange", emitPivotOff], pages.emit);
   };
 
   const commitPivot = (requested: PivotSpec | undefined): void => {
@@ -111,10 +113,11 @@ export function createGroupActions({ set, get, dataWrite, followView, memory }: 
     const pivotColumnIds = normalizePivot(requested, (key, message) => warnGroupOnce(s.dataWrite, key, message));
     if (sameGroupBy(pivotColumnIds, s.pivotColumnIds)) return;
     const emitted = { columnIds: pivotColumnIds };
-    set((s2) => regroup(s2, s2.groupBy, pivotColumnIds));
+    const pages = specPageReset(pageReset, s);
+    set((s2) => regroup(s2, pages, s2.groupBy, pivotColumnIds));
     memory.lastSyncInputs = { ...memory.lastSyncInputs, pivotColumnIds };
     if (s.pivotControlled) rememberEmitted(memory.group.pivotEcho, emitted);
-    emitAfterWrites(dataWrite, ["onPivotChange", () => s.onPivotChange?.(emitted)], ["onPageChange", () => s.pageSize !== null && s.page !== 1 && s.onPageChange?.(1)]);
+    emitAfterWrites(dataWrite, ["onPivotChange", () => s.onPivotChange?.(emitted)], pages.emit);
   };
 
   const commitExpanded = (requested: ExpandedState): void => {

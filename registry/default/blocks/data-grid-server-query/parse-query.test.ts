@@ -73,6 +73,19 @@ describe("blank operands", () => {
     expect(test([leaf("name", "isAnyOf", [""])])).toMatchObject({ k: "blank", negate: false });
   });
 
+  it.each([
+    ["equals", 5],
+    ["contains", { a: 1 }],
+    ["gt", true],
+    ["isAnyOf", [101, 102]],
+    ["isAnyOf", "101"],
+    ["isNoneOf", ["a", 1]],
+    ["isBetween", [1, 2]],
+    ["isBetween", "1..2"],
+  ])("refuses %s with a wrong-typed value %j instead of leaving the filter out", (operator, value) => {
+    expect(code(() => only([leaf("id", operator, value)]))).toBe("invalid-value");
+  });
+
   it("keeps an open side of isBetween", () => {
     expect(test([leaf("qty", "isBetween", ["3", ""])])).toMatchObject({ k: "range", lo: { kind: "bigint", v: 3n }, hi: undefined });
   });
@@ -319,6 +332,11 @@ describe("tree, sorts, ranges, search", () => {
     const words = Array.from({ length: 40 }, (_, i) => `w${i}`);
     const where = rows([], {}, { searchText: ["w0", ...words].join(" ") }).where;
     expect(where.t === "and" && where.items.length).toBe(32);
+  });
+
+  it("keeps the first maxSearchWords search words", () => {
+    const plan = parseQuery({ spec: { sorts: [], filters: [], searchText: "a b c" }, start: 0, end: 10 }, { columns, request: "rows", limits: { maxSearchWords: 2 } });
+    expect(plan.where.t === "and" && plan.where.items.length).toBe(2);
   });
 
   it("answers a pivot with unsupported and ignores unknown top-level keys", () => {

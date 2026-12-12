@@ -592,7 +592,7 @@ export function computeSearchMatches(base: SearchSource, next?: Partial<SearchSo
     rows.length,
     viewAccessor,
     searchText,
-    visibleColumns.map((c) => c.id),
+    visibleColumns.flatMap((c) => (c.searchable === false ? [] : [c.id])),
     MAX_SEARCH_MATCHES + 1,
     searchOptions,
   );

@@ -45,6 +45,8 @@ function ContextMenuContent({
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
   const [scrollerTabStop, setScrollerTabStop] = React.useState(false)
+  // The content stays mounted while the menu is closed, so a reopen must not start on the scroller.
+  const resetTabStopOnClose = React.useCallback(() => () => setScrollerTabStop(false), [])
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Positioner
@@ -70,7 +72,7 @@ function ContextMenuContent({
           {...props}
         >
           {/* Masked here to keep the popup ring; a Tab stop only while it overflows and no item holds focus, so the keyboard can reach it. */}
-          <div role="group" tabIndex={scrollerTabStop ? 0 : -1} className="min-h-0 focus-visible:outline-none overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
+          <div ref={resetTabStopOnClose} role="group" tabIndex={scrollerTabStop ? 0 : -1} className="min-h-0 focus-visible:outline-none overflow-x-hidden overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">{children}</div>
         </ContextMenuPrimitive.Popup>
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPrimitive.Portal>

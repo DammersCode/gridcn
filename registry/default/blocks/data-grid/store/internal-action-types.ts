@@ -43,7 +43,7 @@ export type DataGridInternalActions = RowHeightsInternalActions & {
   _skipRowAction(action: RowActionName, reason: RowActionSkipReason): void;
   /** @internal Lets `announceResults` speak; view changes made before the provider's mount effects stay quiet. */
   _armResultsAnnouncement(): void;
-  /** @internal Whether a sort or filter change resets the page; the provider holds it off during its mount effects. */
+  /** @internal Whether a spec change resets the page; the provider holds it off during its mount effects. */
   _armPageReset(armed: boolean): void;
   /** @internal Escape: `clearSelection` that announces the dropped checked rows. */
   _cancelSelection(): void;

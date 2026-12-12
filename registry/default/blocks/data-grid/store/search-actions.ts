@@ -7,6 +7,7 @@ import { isSettledPlainView, recallSearchView, rememberSearchView } from "./sear
 import { emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { clearStaleRows, serverSpecChanged } from "./server-stale";
 import { endAllMatching } from "./sync-helpers";
+import { specPageReset } from "./page-reset";
 import type { SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { viewFiltersOf } from "./view-filters";
@@ -16,10 +17,11 @@ type Deps = {
   get: StoreApi<DataGridStoreState>["getState"];
   dataWrite: DataWriteContext;
   memory: SyncMemory;
+  pageReset: { armed: boolean };
   rebuildSpecView: (s2: DataGridStoreState, next: Partial<DataGridStoreState>, followFrom: DataGridStoreState, viewIndex?: number[]) => Partial<DataGridStoreState>;
 };
 
-export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecView }: Deps): Pick<DataGridActions, "setSearchText"> {
+export function createSearchActions({ set, get, dataWrite, memory, pageReset, rebuildSpecView }: Deps): Pick<DataGridActions, "setSearchText"> {
   return {
     setSearchText(fullText, options) {
       const text = fullText.slice(0, MAX_SPEC_SEARCH_LENGTH);
@@ -35,12 +37,12 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
       const nextFilters = viewFiltersOf({ ...s, searchText: nextText, searchOptions });
       // Under searchMode="filter" the view changes with the search, as with a filter change.
       const narrows = applies && nextFilters !== prevFilters;
-      const resetPage = narrows && s.pageSize !== null && s.page !== 1;
+      const pages = specPageReset(pageReset, s, narrows);
       if (applies) {
         // The sync baseline follows, so a data echo keeps the view through a write as under a column filter.
         memory.lastSyncInputs = { ...memory.lastSyncInputs, searchText: nextText, filterState: nextFilters };
         set((s2) => {
-          const page = resetPage && !s2.pageControlled ? 1 : s2.page;
+          const page = pages.pageOf(s2);
           const next = { ...s2, searchText: nextText, searchOptions, page };
           const specChanged = nextText !== s2.searchText || serverSpecChanged(s2, next);
           const frozen = specChanged ? freezeForSpec(s2) : s2;
@@ -59,8 +61,8 @@ export function createSearchActions({ set, get, dataWrite, memory, rebuildSpecVi
           };
         });
       }
-      if (text !== s.searchText || resetPage) {
-        emitAfterWrites(dataWrite, ["onSearchTextChange", () => text !== s.searchText && s.onSearchTextChange?.(text)], ["onPageChange", () => resetPage && s.onPageChange?.(1)]);
+      if (text !== s.searchText || pages.reset) {
+        emitAfterWrites(dataWrite, ["onSearchTextChange", () => text !== s.searchText && s.onSearchTextChange?.(text)], pages.emit);
       }
     },
   };

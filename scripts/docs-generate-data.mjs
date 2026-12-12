@@ -674,6 +674,7 @@ export const PROP_PAGES = {
   enableRowDelete: "/docs/rows-pages-menus/row-operations",
   enableRowSelection: "/docs/rows-pages-menus/row-markers",
   enableMultiRowSelection: "/docs/rows-pages-menus/row-markers#single-row",
+  enableMultiSort: "/docs/sort-filter-search/sorting",
   isRowSelectable: "/docs/rows-pages-menus/row-markers#unselectable-rows",
   fetchFilterValues: "/docs/sort-filter-search/header-filter",
   gateTimeoutMs: "/docs/editing-cells/cancel-async-gates#gate-timeout",

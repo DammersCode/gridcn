@@ -43,6 +43,7 @@ const searchInput = () => popup()!.querySelector<HTMLInputElement>('input[type="
 const button = (name: string) => [...popup()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name)!;
 
 type GridOptions = {
+  direction?: "ltr" | "rtl";
   rows?: Row[];
   headerClickBehavior?: "select" | "sort";
   defaultFilterState?: FilterNode[];
@@ -53,13 +54,13 @@ type GridOptions = {
   sortMode?: "client" | "server";
 };
 
-async function renderGrid({ rows = makeRows(), headerClickBehavior, defaultFilterState, cols = columns, width, onFilterStateChange, onContextMenu, sortMode }: GridOptions = {}) {
+async function renderGrid({ direction, rows = makeRows(), headerClickBehavior, defaultFilterState, cols = columns, width, onFilterStateChange, onContextMenu, sortMode }: GridOptions = {}) {
   let api!: StoreApi<DataGridStoreState>;
   await render(
     <DataGridProvider data={rows} columns={cols} getRowId={(r) => r.id} headerClickBehavior={headerClickBehavior} defaultFilterState={defaultFilterState} onFilterStateChange={onFilterStateChange} sortMode={sortMode}>
       <StoreProbe onReady={(a) => (api = a)} />
       <div style={width ? { width } : undefined} onContextMenu={onContextMenu}>
-        <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+        <DataGridRoot className="h-75" direction={direction} renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -269,6 +270,13 @@ describe("DataGridHeaderFilter", () => {
     } finally {
       document.documentElement.dir = "";
     }
+  });
+
+  it("mirrors the popup of an rtl grid on an ltr page", async () => {
+    await renderGrid({ direction: "rtl" });
+    await openFilter("city");
+    expect(getComputedStyle(popup()!).direction).toBe("rtl");
+    expect(selectAllBox().getBoundingClientRect().right).toBeGreaterThan(searchInput().getBoundingClientRect().right - 1);
   });
 
   it("reads the status line left to right and keeps it at the start edge in a right-to-left page", async () => {

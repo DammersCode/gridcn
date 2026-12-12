@@ -28,6 +28,8 @@ export function createTextMatcher(search: string, options: SearchOptions & { ign
   if (trimmed === "") return null;
   const fold = foldOf(options);
   const needle = fold(trimmed);
+  // A text of only combining marks folds to "", which every text contains.
+  if (needle === "") return null;
   return options.wholeCell ? (text) => fold(text) === needle : (text) => fold(text).includes(needle);
 }
 
@@ -35,11 +37,11 @@ export function createTextMatcher(search: string, options: SearchOptions & { ign
 const MAX_SEARCH_WORDS = 32;
 
 // The server query layer keeps a copy of this rule; a parity test pins the two.
-const SEARCH_WORD = /["“„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
+const SEARCH_WORD = /["“”„«「]([^"“”„«»「」]*)["“”»」]|(\S+)/g;
 
 /**
  * The words of a search: split on whitespace, with a quoted phrase kept as one word without its quotes.
- * The quotes are `"…"`, `“…”`, `„…“`, `«…»` and `「…」`. Repeated words count once, and words past
+ * The quotes are `"…"`, `“…”`, `”…”`, `„…“`, `«…»` and `「…」`. Repeated words count once, and words past
  * {@link MAX_SEARCH_WORDS} are dropped.
  */
 export function searchWords(search: string): string[] {

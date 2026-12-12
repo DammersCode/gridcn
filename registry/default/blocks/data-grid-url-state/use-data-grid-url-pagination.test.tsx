@@ -177,7 +177,11 @@ describe("useDataGridUrlPagination with DataGridUrlState", () => {
   const rows: Row[] = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}`, name: `n${String(i).padStart(2, "0")}` }));
   const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name" }] as const);
 
-  it("keeps the page of a link that also restores a sort, and goes back to page 1 on a later sort", async () => {
+  it.each([
+    ["a sort", "?sort=name%3Adesc&page=3"],
+    ["a search", "?q=n&page=3"],
+    ["a grouping", "?group=name&page=3"],
+  ])("keeps the page of a link that also restores %s, and goes back to page 1 on a later sort", async (_, searchParams) => {
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
     let probe: { actions: ReturnType<typeof useDataGridActions>; page: number } | undefined;
     function Probe() {
@@ -187,14 +191,14 @@ describe("useDataGridUrlPagination with DataGridUrlState", () => {
     function Grid() {
       const pagination = useDataGridUrlPagination();
       return (
-        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...pagination}>
-          <DataGridUrlState />
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultGroupBy={[]} {...pagination}>
+          <DataGridUrlState spec={["sort", "group", "search"]} />
           <Probe />
         </DataGridProvider>
       );
     }
     render(
-      <NuqsTestingAdapter searchParams="?sort=name%3Adesc&page=3" onUrlUpdate={onUrlUpdate}>
+      <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate}>
         <Grid />
       </NuqsTestingAdapter>,
     );

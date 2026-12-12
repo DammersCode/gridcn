@@ -80,6 +80,24 @@ describe("DataGridSearch byWord", () => {
     fireEvent.blur(screen.getByRole("textbox", { name: "Search grid" }));
     expect(store!.getState().searchMatches).toHaveLength(count);
   });
+
+  it("byWord=false also searches a seeded text and a text restored through setSearchText as one phrase", () => {
+    const pairs: Row[] = [{ id: "r0", name: "Alice Bob" }, { id: "r1", name: "Bob Alice" }];
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider data={pairs} columns={columns} getRowId={(r) => r.id} searchMode="highlight" defaultSearchText="alice bob">
+        <DataGridSearch byWord={false} />
+        <Probe />
+      </DataGridProvider>,
+    );
+    expect(store!.getState().searchMatches).toHaveLength(1);
+    act(() => store!.getState().actions.setSearchText("bob alice"));
+    expect(store!.getState().searchMatches.map((match) => match.rowId)).toEqual(["r1"]);
+  });
 });
 
 describe("DataGridSearch debounce", () => {

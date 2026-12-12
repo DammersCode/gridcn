@@ -60,7 +60,7 @@ function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], 
   const rescanned = viewRowsOf(view, touchedRows);
   if (rescanned.length === 0) return {};
   const read = searchTextReader(textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
-  const columnIds = s.visibleColumns.map((column) => column.id);
+  const columnIds = s.visibleColumns.flatMap((column) => (column.searchable === false ? [] : [column.id]));
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
     const dataIndex = at(view, row);

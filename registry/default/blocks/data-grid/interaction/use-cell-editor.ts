@@ -1,4 +1,4 @@
-import { use, useCallback, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { use, useCallback, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
 import { useDirection } from "@base-ui/react/direction-provider";
 import type { CellEditorProps } from "../types";
 import { useCommitGuard } from "./use-commit-guard";
@@ -9,6 +9,7 @@ import { EditingCellTypeContext } from "./editing-cell-type";
 import { DataGridStoreContext } from "../store/store-context";
 import { getInternalActions } from "../store/internal-actions";
 import { UnparseableTextError } from "../cell-types/safe-from-text";
+import type { GridDirection } from "../virtualization/direction";
 
 /** Class set that makes a text input look like the cell text it replaces: no box, no tint, inherited font size. Other classes merge on top. */
 export const CELL_INPUT_CLASS =
@@ -18,7 +19,7 @@ export const CELL_INPUT_CLASS =
 export type CellTextInsets = { start: number; top: number; textBottomToCellTop: number; textBottomToCellBottom: number };
 
 /** Measures the display text (the popover trigger) against its cell, so a popover editor can open over the cell with its text on the display text. Pass `align` and `dir` to the popover content: they keep it at the cell's inline start in a grid whose direction differs from the page's. */
-export function useCellTextInsets() {
+export function useCellTextInsets(): { triggerRef: RefObject<HTMLElement | null>; measure: () => CellTextInsets; align: "start" | "end"; dir: GridDirection } {
   const triggerRef = useRef<HTMLElement | null>(null);
   const dir = useDirection();
   // Floating UI aligns a body-portaled popup by the page's direction, not the grid's.
