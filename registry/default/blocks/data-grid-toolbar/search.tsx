@@ -30,6 +30,7 @@ import {
   useDataGridInputDebounce,
   useDataGridSearchCapped,
   useDataGridSearchMatches,
+  useDataGridSelector,
   effectivePage,
   fullViewOf,
   pageOfFullRow,
@@ -84,6 +85,11 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   const providerDebounceMs = useDataGridInputDebounce();
   // the input value is decoupled from the store's debounced searchText, so typing never stalls.
   const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text, { byWord }), { delayMs: debounceMs ?? providerDebounceMs });
+  const storeByWord = useDataGridSelector((s) => s.searchOptions.byWord !== false);
+  // A seeded, URL-restored, or saved-view text arrives without the box option, so a phrase box searches it again.
+  useEffect(() => {
+    if (byWord === false && storeByWord && searchText.trim() !== "") actions.setSearchText(searchText, { byWord: false });
+  }, [actions, byWord, storeByWord, searchText]);
   const [storedIndex, setMatchIndex] = useState(0);
   // The active hit follows its cell when a write adds or drops an earlier hit.
   const [activeHit, setActiveHit] = useState<SearchHit | null>(null);

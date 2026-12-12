@@ -279,6 +279,20 @@ describe("find and replace in a browser", () => {
     await expect.element(status).toHaveTextContent("10 replaced");
   });
 
+  it("closing the panel returns a toolbar search of two words to a search by word", async () => {
+    await render(<Harness withToolbar />);
+    await page.getByLabelText("Search grid").fill("item 1");
+    const matchTotal = () => document.querySelector("[data-grid-search-count]")?.textContent?.split("/")[1];
+    await expect.poll(matchTotal).toBeDefined();
+    const byWord = matchTotal();
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Control>}f{/Control}");
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 10 cells");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector("[role=dialog]")).toBeNull();
+    await expect.poll(matchTotal).toBe(byWord);
+  });
+
   it("clicking Replace all keeps the cell range, so scope selection replaces only inside it", async () => {
     await render(<Harness scope="selection" />);
     const cells = page.getByRole("gridcell");
