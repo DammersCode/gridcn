@@ -18,11 +18,8 @@ export const CELL_INPUT_CLASS =
 /** Distances from the cell box to its display text, in px; `start` follows the writing direction. */
 export type CellTextInsets = { start: number; top: number; textBottomToCellTop: number; textBottomToCellBottom: number };
 
-/** What `useCellTextInsets` returns: the ref for the display text, its measure, and the `align` and `dir` for the popover content. */
-export type CellTextInsetsHandle = { triggerRef: RefObject<HTMLElement | null>; measure: () => CellTextInsets; align: "start" | "end"; dir: GridDirection };
-
 /** Measures the display text (the popover trigger) against its cell, so a popover editor can open over the cell with its text on the display text. Pass `align` and `dir` to the popover content: they keep it at the cell's inline start in a grid whose direction differs from the page's. */
-export function useCellTextInsets(): CellTextInsetsHandle {
+export function useCellTextInsets(): { triggerRef: RefObject<HTMLElement | null>; measure: () => CellTextInsets; align: "start" | "end"; dir: GridDirection } {
   const triggerRef = useRef<HTMLElement | null>(null);
   const dir = useDirection();
   // Floating UI aligns a body-portaled popup by the page's direction, not the grid's.
