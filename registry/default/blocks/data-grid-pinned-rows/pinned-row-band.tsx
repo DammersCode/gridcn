@@ -86,7 +86,8 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
       data-grid-pinned-row-band={position}
       data-status={status}
       aria-busy={status === "loading" || status === "stale" ? true : undefined}
-      className={cn(status !== "ready" && "opacity-60", status === "loading" && "motion-safe:animate-pulse")}
+      // dims no further than the text keeps 4.5:1, so no pulse either
+      className={cn(status !== "ready" && "opacity-80")}
       style={layerStyle}
     >
       {rows.map((row, i) => {

@@ -29,7 +29,7 @@ The grid brings its roles, focus, and live regions. Your page adds these parts:
 | Pinned rows are outside navigation | A pinned row is never the active cell. It has no `tabindex` and no `aria-selected`. | Do not put a task that needs the keyboard in a pinned row. |
 | The grid has no page landmark | Region navigation cannot place the grid in a labeled region, and the axe-core `region` rule reports it. | Place the grid inside `<main>` or a labeled `<section>`. |
 | A cell error text depends on `aria-description` | The cell carries its error message in `aria-description`. Screen readers differ in how they read this attribute. | Show the error text in your own page as well, for example in a list next to the grid. |
-| Color contrast has few tests | The axe-core suite runs the `color-contrast` rule on a few demos only. Menus, dialogs, and other open states have no contrast test. | Check your theme colors with a contrast tool. |
+| Color contrast is tested in the default theme only | The axe-core suite runs every rule, `color-contrast` included, on every demo and its open popups, and on the cell editors and other open states. It does not know your theme colors. | Check your theme colors with a contrast tool. |
 | A long dropdown or context menu fails one axe rule | After a mouse open, no item is in the tab order, so axe reports `scrollable-region-focusable`. <kbd>Home</kbd>, <kbd>End</kbd> and the arrow keys still reach every item. | Turn the rule off for the open menu in your axe test. |
 | shadcn buttons and inputs lose their focus ring in forced colors | The shadcn `Button`, `Input`, `Checkbox`, and `Switch` draw the focus ring as a box shadow. Forced colors remove it, so a focused toolbar or pagination button looks like the others. | Add `forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight]` to these components in your `components/ui`. |
 | No screen reader test | The repository records no manual pass with a screen reader. | Test your grid with the screen readers that your users run. |
@@ -68,7 +68,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 
 ## Color contrast [#color-contrast]
 
-The suite runs the `color-contrast` rule on a few demos at their first render. It does not check open menus, dialogs, or panels. The rule matters. Your theme sets the colors, so check them in your own pages.
+The suite runs every axe rule, `color-contrast` included, on every demo. It checks each demo at its first render and with each toolbar, header menu, and header filter popup open. In both themes it also checks the cell editors, the filter and sort rows, hover states, the comment popover, and the import steps. Your theme sets the colors, so check them in your own pages.
 
 ## Related
 
