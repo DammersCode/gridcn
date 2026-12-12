@@ -15,6 +15,7 @@ import DatePickerDemo from "./data-grid-date-picker-demo";
 import DateTimeDemo from "./data-grid-date-time-demo";
 import FilterOperatorsDemo from "./data-grid-filter-operators-demo";
 import HeaderFilterDemo from "./data-grid-header-filter-demo";
+import ServerFilterDemo from "./data-grid-server-filter-demo";
 import LookupDemo from "./data-grid-lookup-demo";
 import MultiSelectDemo from "./data-grid-multi-select-demo";
 import SortListDemo from "./data-grid-sort-list-demo";
@@ -182,6 +183,15 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     const primary = document.body.appendChild(Object.assign(document.createElement("span"), { className: "bg-primary" }));
     expect(getComputedStyle(box()!).backgroundColor).toBe(getComputedStyle(primary).backgroundColor);
     primary.remove();
+  });
+
+  it("the counts of a header filter, the highlighted one included", async () => {
+    setTheme();
+    await render(<main><ServerFilterDemo /></main>);
+    await cellReady();
+    await openWithKeyboard(page.getByRole("button", { name: "Filter Customer" }).element() as HTMLElement, "listbox");
+    await expect.poll(() => document.querySelector('[role="option"][data-active] > span:last-child')?.textContent).toMatch(/\d/);
+    expect(await violations()).toEqual([]);
   });
 
   it("the filter menu's value list for is any of", async () => {

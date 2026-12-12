@@ -184,7 +184,7 @@ const SetFilterRow = memo(function SetFilterRow({ id, optionKey, label, count, l
         {selected && <CheckIcon className="size-3.5" />}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="min-w-14 shrink-0 text-end text-xs text-muted-foreground tabular-nums">{count === undefined ? null : formatCount(count, locale)}</span>
+      <span className="min-w-14 shrink-0 text-end text-xs text-muted-foreground tabular-nums in-data-active:text-accent-foreground">{count === undefined ? null : formatCount(count, locale)}</span>
     </div>
   );
 });
