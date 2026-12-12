@@ -334,6 +334,11 @@ describe("tree, sorts, ranges, search", () => {
     expect(where.t === "and" && where.items.length).toBe(32);
   });
 
+  it("keeps the first maxSearchWords search words", () => {
+    const plan = parseQuery({ spec: { sorts: [], filters: [], searchText: "a b c" }, start: 0, end: 10 }, { columns, request: "rows", limits: { maxSearchWords: 2 } });
+    expect(plan.where.t === "and" && plan.where.items.length).toBe(2);
+  });
+
   it("answers a pivot with unsupported and ignores unknown top-level keys", () => {
     expect(code(() => rows([], {}, { pivot: { columnId: "name" } }))).toBe("unsupported");
     expect(code(() => rows([], { signal: {}, extra: 1 }))).toBeUndefined();

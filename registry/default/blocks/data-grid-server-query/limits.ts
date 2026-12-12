@@ -18,6 +18,8 @@ export type QueryLimits = {
   maxTreeStringBytes?: number | undefined;
   /** Longest quick-search phrase. Default 500. */
   maxSearchLength?: number | undefined;
+  /** Most different words of one quick search; later words are dropped. Default 32, which is also the most: the grid searches 32 words. */
+  maxSearchWords?: number | undefined;
   /** Longest value-query text. Default 128. */
   maxValueQueryLength?: number | undefined;
   /** Most rows of one request. Default 1000. */
@@ -60,6 +62,7 @@ export const DEFAULT_LIMITS = {
   maxTreeListValues: 5000,
   maxTreeStringBytes: 262_144,
   maxSearchLength: 500,
+  maxSearchWords: 32,
   maxValueQueryLength: 128,
   maxPageSize: 1000,
   maxOffset: Number.MAX_SAFE_INTEGER,

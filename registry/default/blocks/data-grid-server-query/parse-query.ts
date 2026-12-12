@@ -754,7 +754,7 @@ function parseSearch(value: unknown, byWord: boolean, ctx: Ctx): Predicate {
   if (value.length > ctx.limits.maxSearchLength) throw new QueryError("invalid-value", ["spec", "searchText"]);
   const searched = ctx.map.visible.filter((column) => column.searchable);
   if (searched.length === 0) return TRUE;
-  const words = byWord ? searchWords(value) : [value];
+  const words = byWord ? searchWords(value).slice(0, ctx.limits.maxSearchWords) : [value];
   return combine("and", words.flatMap((word) => (word.trim() === "" ? [] : [searchWord(word.trim(), searched, ctx)])));
 }
 
