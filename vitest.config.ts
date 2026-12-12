@@ -91,6 +91,8 @@ const reactCompiler = () => babel({ presets: [reactCompilerPreset({ target: "19"
 
 /** Timing tests: a test that asserts a time, a same-run ratio, or a budget lives in a `*perf.test.ts(x)` file. */
 const PERF_TESTS = "**/*perf.test.{ts,tsx}";
+// It rewrites checked-in docs pages and runs no component code, so a second, compiled run only races the first.
+const DOCS_GENERATOR_TEST = "tests/docs-generate.test.ts";
 
 const unitTest = {
   // One jsdom env per worker instead of per file (49% of run time); the VM context keeps per-file isolation.
@@ -196,7 +198,7 @@ export default defineConfig({
       {
         extends: true,
         plugins: [reactCompiler()],
-        test: { name: "unit-compiled", ...unitTest, exclude: [...unitTest.exclude, PERF_TESTS] },
+        test: { name: "unit-compiled", ...unitTest, exclude: [...unitTest.exclude, PERF_TESTS, DOCS_GENERATOR_TEST] },
       },
       {
         extends: true,

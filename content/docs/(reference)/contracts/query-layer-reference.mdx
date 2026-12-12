@@ -58,7 +58,7 @@ A built-in operator with a blank operand (`""` or a text of only accent marks, `
 
 An empty entry in a list stands for the empty rows. `isAnyOf ["a", ""]` matches `a` and the empty rows.
 
-A built-in filter value that is not text answers `invalid-value`. A text that cannot parse matches no row in a positive test, and `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
+A number, boolean or object value of a built-in filter answers `invalid-value`. A `null` or missing value is blank. A text that cannot parse matches no row in a positive test, and `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
 
 An instant with a nonzero digit after the millisecond answers `unsupported-value`. On an `epoch-s` column, `gt` and `lte` round a fraction of a second down, and `gte` and `lt` round it up. An exact test with a fraction answers `unsupported-value`.
 

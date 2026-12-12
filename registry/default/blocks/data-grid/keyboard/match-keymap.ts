@@ -1,4 +1,4 @@
-import type { GridAction, Keymap } from "../types";
+import type { Keymap } from "../types";
 import { DEFAULT_KEYMAP } from "./default-keymap";
 
 /** Parsed form of a binding string (see `Keymap` in ../types for the string format). */
@@ -79,7 +79,7 @@ function matchesBinding(event: KeymapEvent, binding: ParsedBinding, isMac: boole
 }
 
 /**
- * Resolves a keyboard event to a `GridAction` using `keymap`, or null if unbound. `include`
+ * Resolves a keyboard event to an action of `keymap` (a `GridAction` or a custom command name), or null if unbound. `include`
  * limits the candidates to the actions it accepts. When several actions share a combo, the most
  * modifier-specific binding wins; on a tie a keymap binding that is not one of the action's
  * defaults beats a default, and a tie between two defaults keeps the earlier entry.
@@ -89,8 +89,8 @@ export function matchKeymap(
   event: KeymapEvent,
   keymap: Keymap,
   isMac: boolean,
-  include?: (action: GridAction) => boolean,
-): GridAction | null {
+  include?: (action: keyof Keymap) => boolean,
+): keyof Keymap | null {
   let best: CompiledBinding | null = null;
 
   for (const { action, bindings } of compileKeymap(keymap)) {
@@ -104,15 +104,15 @@ export function matchKeymap(
   return best?.action ?? null;
 }
 
-type CompiledBinding = { action: GridAction; parsed: ParsedBinding; specificity: number; consumer: boolean };
+type CompiledBinding = { action: keyof Keymap; parsed: ParsedBinding; specificity: number; consumer: boolean };
 
-const compiledKeymaps = new WeakMap<Keymap, readonly { action: GridAction; bindings: readonly CompiledBinding[] }[]>();
+const compiledKeymaps = new WeakMap<Keymap, readonly { action: keyof Keymap; bindings: readonly CompiledBinding[] }[]>();
 
 /** The bindings of `keymap`, parsed once per keymap object: the grid treats a keymap as read-only. */
-function compileKeymap(keymap: Keymap): readonly { action: GridAction; bindings: readonly CompiledBinding[] }[] {
+function compileKeymap(keymap: Keymap): readonly { action: keyof Keymap; bindings: readonly CompiledBinding[] }[] {
   const cached = compiledKeymaps.get(keymap);
   if (cached) return cached;
-  const compiled = (Object.entries(keymap) as [GridAction, string[] | undefined][]).flatMap(([action, bindings]) => { // same Object.entries key loss
+  const compiled = Object.entries(keymap).flatMap(([action, bindings]) => {
     if (!bindings) return [];
     return [{
       action,

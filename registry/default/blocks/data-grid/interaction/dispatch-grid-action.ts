@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { viewIndex, viewIndexes, type ViewCoord, type GridSelection, type CellType, type GridAction, type GridCommandCtx } from "../types";
+import { viewIndex, viewIndexes, type ViewCoord, type GridSelection, type CellType, type GridAction, type GridCommandCtx, type Keymap } from "../types";
 import type { RowActionName } from "../store/types";
 import { getCellValue } from "../columns/column-helpers";
 import { safeHref } from "../cell-types/safe-href";
@@ -60,7 +60,7 @@ export function commandCtxOf(storeApi: StoreApi<DataGridStoreState>): GridComman
 
 /** The arguments of one {@link dispatchGridAction} call. */
 export type GridActionDispatch = {
-  action: GridAction;
+  action: keyof Keymap;
   actions: DataGridActions;
   storeApi: StoreApi<DataGridStoreState>;
   scrollRef: RefObject<HTMLElement | null>;
@@ -451,6 +451,10 @@ const ROW_HANDLERS: { [A in GridAction]?: Handler<A> } = {
 
 const GRID_ACTION_HANDLERS: { [A in GridAction]?: Handler<A> } = { ...NAVIGATION_HANDLERS, ...SELECTION_HANDLERS, ...EDITING_HANDLERS, ...ROW_HANDLERS };
 
+function hasHandler(action: keyof Keymap): action is GridAction {
+  return Object.hasOwn(GRID_ACTION_HANDLERS, action);
+}
+
 function runHandler<A extends GridAction>(d: Dispatch, action: A): void {
   const handler: Handler<A> | undefined = GRID_ACTION_HANDLERS[action];
   handler?.(d, action);
@@ -473,7 +477,7 @@ export function dispatchGridAction(args: GridActionDispatch): void {
     colCount: state.visibleColumns.length,
     pageInset: args.layout ? args.layout.dataRowTop + args.layout.pinnedBottomHeight : 0,
   };
-  if (runCommand(d)) return;
+  if (runCommand(d) || !hasHandler(args.action)) return;
   // with no row to move to, the arrow and page keys keep their native scroll of the focused root
   if (d.rowCount === 0 && NAVIGATION_HANDLERS[args.action]) return;
   runHandler(d, args.action);

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { dispatchGridAction } from "./use-grid-interaction";
 import type { DataGridActions, DataGridStoreState } from "../store";
-import type { GridAction } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 
 const data: readonly unknown[] = [
@@ -40,7 +39,7 @@ function dispatch(args: { action: string; commands?: DataGridStoreState["command
   const actions = fakeActions();
   const preventDefault = vi.fn();
   dispatchGridAction({
-    action: args.action as GridAction,
+    action: args.action,
     actions,
     storeApi: fakeStore({
       actions,

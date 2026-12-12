@@ -4,10 +4,15 @@ import type {
   DataGridKeyDownCtx,
   DataGridProps,
   ExpandedState,
+  GridAction,
   MarkerCellRenderCtx,
 } from "./data-grid";
 import { defineColumns } from "./data-grid";
-import { scrollContentBy, type ExpandedRuleCtx } from "./data-grid-sdk";
+import {
+  matchKeymap,
+  scrollContentBy,
+  type ExpandedRuleCtx,
+} from "./data-grid-sdk";
 
 type Row = { id: string; name: string; n: number };
 const never = (x: never): never => x;
@@ -35,10 +40,21 @@ export const keyAsync: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
   // @ts-expect-error the veto must be sync
   onCellKeyDown: async () => false,
 };
+// a custom command with no GridActions merge reaches the hook by its own name
 export const keyAction: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
-  // @ts-expect-error an unknown action literal never matches
-  onCellKeyDown: (ctx) => ctx.action === "no-such-action",
+  onCellKeyDown: (ctx) => (ctx.action === "saveRow" ? false : undefined),
 };
+declare const isBuiltIn: (action: string) => action is GridAction;
+export const keyActionOpen: Pick<DataGridProps<Row>, "onCellKeyDown"> = {
+  onCellKeyDown: (ctx) => {
+    if (ctx.action === null || isBuiltIn(ctx.action)) return;
+    // @ts-expect-error a custom command name stays after every built-in
+    never(ctx.action);
+  },
+};
+export function matchCustom(event: KeyboardEvent) {
+  return matchKeymap(event, { saveRow: ["mod+s"] }, false) === "saveRow";
+}
 export const columnKeyHook = defineColumns<Row>()([
   {
     id: "name",

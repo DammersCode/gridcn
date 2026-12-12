@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import type { GridAction, Keymap, ViewCoord } from "../types";
+import type { Keymap, ViewCoord } from "../types";
 import type { StoreApi } from "zustand/vanilla";
 import type { DataGridStoreState, SelectionPointer } from "../store/types";
 import { isPrintableKey, matchKeymap, type KeymapEvent } from "../keyboard";
@@ -13,7 +13,7 @@ import { stepColumn } from "../store/group-positions";
 import { findLastIndex } from "../lib/typed";
 import { isComposingKey } from "./is-composing-key";
 import { commandCtxOf, dispatchGridAction } from "./dispatch-grid-action";
-import { BUILTIN_ACTIONS } from "../keyboard/default-keymap";
+import { isBuiltInAction } from "../keyboard/default-keymap";
 import type { InteractionLayout } from "./pointer-geometry";
 import type { DataGridKeyDownCtx, OnCellKeyDown } from "../store/key-props";
 import { callOnce, reportOnce } from "../store/write-ack";
@@ -24,10 +24,9 @@ import { getInternalActions } from "../store/internal-actions";
 import { cellControls, cellTakesEnter, GROUP_ROW_ACTIONS, isFromEditorInput, offersDetailOnActivate, offersHierarchyAction } from "./event-ownership";
 
 const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph"]);
-const BUILTIN: ReadonlySet<GridAction> = new Set(BUILTIN_ACTIONS);
 
 /** A Tab bound to a move at the first or last column leaves the grid, so a remapped Tab never traps the keyboard. */
-function leavesGridOnTab(action: GridAction, key: string, state: DataGridStoreState): boolean {
+function leavesGridOnTab(action: keyof Keymap, key: string, state: DataGridStoreState): boolean {
   if (key !== "Tab" || !state.activeCell) return false;
   const dx = action === "moveRight" || action === "moveRightKeepSelection" ? 1 : action === "moveLeft" || action === "moveLeftKeepSelection" ? -1 : 0;
   const { col, row } = state.activeCell;
@@ -50,7 +49,7 @@ function cellControlsToEnter(key: string, state: DataGridStoreState, cell: HTMLE
 }
 
 /** Runs the column's `onCellKeyDown`, then the grid's; true when one returns `false`. */
-function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEvent, action: GridAction | null, headerColumnId: string | undefined, warnOnce: (key: string, message: string) => void): boolean {
+function keyDownVetoed(storeApi: StoreApi<DataGridStoreState>, event: KeyboardEvent, action: keyof Keymap | null, headerColumnId: string | undefined, warnOnce: (key: string, message: string) => void): boolean {
   const state = storeApi.getState();
   const gridHook = state.onCellKeyDown;
   const active = state.activeCell;
@@ -123,7 +122,7 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
       };
 
       const headerColumnId = target?.closest<HTMLElement>("[role='columnheader'][data-column-id]")?.dataset["columnId"];
-      const dispatch = (action: GridAction) =>
+      const dispatch = (action: keyof Keymap) =>
         leavesGridOnTab(action, event.key, storeApi.getState()) ||
         dispatchGridAction({
           action,
@@ -136,26 +135,26 @@ export function useGridKeyDown(options: UseGridKeyDownOptions): (event: ReactKey
           headerColumnId,
           pendingFrameRef: pendingActionFrameRef,
           layout: layoutRef.current,
-          whenAsked: !BUILTIN.has(action),
+          whenAsked: !isBuiltInAction(action),
         });
 
       // A custom command whose `when` declines releases its key to the next binding; a shadowed built-in falls through in dispatch.
-      const declined = new Set<GridAction>();
-      const match = (include: (action: GridAction) => boolean): GridAction | null => {
-        let action: GridAction | null;
-        while ((action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => !declined.has(a) && include(a))) !== null && !BUILTIN.has(action) && state.commands?.[action]?.when?.(commandCtxOf(storeApi)) === false) declined.add(action);
+      const declined = new Set<keyof Keymap>();
+      const match = (include: (action: keyof Keymap) => boolean): keyof Keymap | null => {
+        let action: keyof Keymap | null;
+        while ((action = matchKeymap(keymapEvent, keymap, isMacRef.current, (a) => !declined.has(a) && include(a))) !== null && !isBuiltInAction(action) && state.commands?.[action]?.when?.(commandCtxOf(storeApi)) === false) declined.add(action);
         return action;
       };
 
       const commands = state.commands;
       // While a session is open the editor owns the built-in keys; only editor-scoped commands dispatch.
       const inEditor = editing !== null || fromEditorInput;
-      let action: GridAction | null;
+      let action: keyof Keymap | null;
       if (inEditor) {
         action = editing && commands ? match((a) => commands[a]?.scope === "editing" || commands[a]?.scope === "always") : null;
       } else {
         // An innermost pivot row never opens, so Enter falls to `edit`, which it refuses, and the arrows move.
-        const offered = (a: GridAction) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
+        const offered = (a: keyof Keymap) => (!GROUP_ROW_ACTIONS.has(a) || offersHierarchyAction(state, a)) && commands?.[a]?.scope !== "editing";
         // unbound printable key = implicit typeToReplace trigger (Excel behavior); a consumer keymap that DEFINES typeToReplace (even []) takes it over and disables the fallback
         const matched = match(offered) ?? (isPrintableKey(keymapEvent, isMacRef.current) && keymap.typeToReplace === undefined ? "typeToReplace" : null);
         const detailOnActivate =

@@ -46,6 +46,21 @@ it("scrolls the grid, not its clipped viewport, to a far row that the browser br
   expect(cell.bottom).toBeLessThanOrEqual(box.bottom);
 });
 
+it("scrolls a right-to-left grid toward its inline end to a far column, with the header above the cell", async () => {
+  await render(<DataGrid aria-label="Invoices" data={rowsOf(50)} columns={columns} getRowId={(r) => r.id} direction="rtl" enableVirtualization={false} className="h-[300px] w-[600px]" />);
+  await expect.poll(() => cellOf(5, "c28")).not.toBeNull();
+  const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+  cellOf(5, "c28")!.scrollIntoView({ block: "nearest", inline: "center" });
+  await frames(3);
+  expect(grid.scrollLeft).toBeLessThan(0);
+  const cell = cellOf(5, "c28")!.getBoundingClientRect();
+  const head = document.querySelector('[role="columnheader"][data-column-id="c28"]')!.getBoundingClientRect();
+  const box = grid.getBoundingClientRect();
+  expect(cell.left).toBeGreaterThanOrEqual(box.left);
+  expect(cell.right).toBeLessThanOrEqual(box.right);
+  expect(Math.abs(head.left - cell.left)).toBeLessThan(1);
+});
+
 it("gives each row past the 488th its own height under getRowHeight", async () => {
   const heightOf = (i: number) => 24 + (i % 3) * 8;
   await render(<DataGrid aria-label="Invoices" data={rowsOf(600)} columns={columns.slice(0, 2)} getRowId={(r) => r.id} getRowHeight={(_row, i) => heightOf(i)} enableVirtualization={false} className="h-[300px] w-[600px]" />);

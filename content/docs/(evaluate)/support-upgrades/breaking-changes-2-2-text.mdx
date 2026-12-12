@@ -46,6 +46,7 @@ A test or a snapshot that reads a default text or attribute of 2.1 fails on 2.2.
 | <span id="keybindings-native-action" />`data-keybindings-action` of the copy, cut, and paste shortcuts | The translated label | `nativeCopy`, `nativeCut`, `nativePaste` | Update tests and styles. |
 | <span id="import-button-enabled" />The import button of a grid without a default append | `disabled`, with a `title` | Enabled and dimmed, with a `title`. It opens a dialog that shows the reason. | Assert the `title` or the reason in the dialog, not `disabled`. |
 | <span id="pagination-edge-aria-disabled" />Pagination edge buttons | `disabled` | `aria-disabled` | Update tests and styles. |
+| <span id="error-bar-row" />`aria-rowcount` of a grid that shows the error bar | The header, data and band rows | One more: the bar is a `row` with one `gridcell` across every column | Update a test that reads `aria-rowcount` during an error. |
 
 ## Related
 

@@ -87,7 +87,7 @@ export type GlobalShortcutContext = {
   /** An edit session is open; its editor, including a portaled popup, owns the keys. */
   editing?: boolean | undefined;
   /** Limits the keymap match to the actions it accepts. */
-  include?: ((action: GridAction) => boolean) | undefined;
+  include?: ((action: keyof Keymap) => boolean) | undefined;
 };
 
 /**
@@ -114,9 +114,9 @@ export function resolveGlobalShortcut(
   if (ctx.targetInPopup) return null;
   if (!ctx.ownsFocus) return null;
   if (ctx.editing) return null;
-  const action = matchKeymap(event, ctx.keymap, ctx.isMac, ctx.include);
-  if (action === null) return null;
-  if (!ctx.actions.includes(action)) return null;
+  const matched = matchKeymap(event, ctx.keymap, ctx.isMac, ctx.include);
+  const action = ctx.actions.find((enabled) => enabled === matched);
+  if (action === undefined) return null;
   return event.ctrlKey || event.metaKey ? action : null;
 }
 

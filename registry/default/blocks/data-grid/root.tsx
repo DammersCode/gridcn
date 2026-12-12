@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { computeHeaderRows } from "./columns/column-groups";
+import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { GetCellClassName, GetRowClassName } from "./types";
 import type { DataGridRootProps, EmptyStateReason } from "./root-props";
@@ -152,6 +153,9 @@ type RootStatusProps = Pick<DataGridRootProps<unknown>, "emptyState" | "errorSta
   gridLabels: ReturnType<typeof useDataGridLabels>["grid"];
   insetBlockStart: number;
   focusGrid: () => void;
+  /** The `aria-rowindex` of the error row, the last of the grid. */
+  errorRowIndex: number;
+  columnCount: number;
   skeleton: { rowCount: number; columnCount: number; rowHeight: number } | null;
   showLoadingBar: boolean;
 };
@@ -179,14 +183,18 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
       {hasError && (
         <ErrorBar
           focusGrid={props.focusGrid}
+          ariaRowIndex={props.errorRowIndex}
+          columnCount={props.columnCount}
+          rowClassName={cn("absolute inset-x-0", rowCount === 0 && "bottom-0")}
           className={cn(
-            "absolute flex items-center justify-center gap-2 text-sm",
-            rowCount === 0 ? "inset-x-0 bottom-0 text-muted-foreground" : "inset-x-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-destructive",
+            "flex h-full items-center justify-center gap-2 text-sm",
+            rowCount === 0 ? "text-muted-foreground" : "border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-foreground",
           )}
           style={{ insetBlockStart, zIndex: GRID_LAYER.overlay }}
         >
           {errorState === undefined ? (
             <>
+              {rowCount > 0 && <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />}
               <span>{gridLabels.errorState}</span>
               {onRetry && (
                 <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>
@@ -206,6 +214,11 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
       {props.showLoadingBar && (loadingState !== undefined ? customLoading("rows-present") : <DataGridLoadingBar headerHeight={insetBlockStart} />)}
     </>
   );
+}
+
+/** The header, data, detail and band rows: every row of the grid but the error row. */
+function dataAndBandRowCount({ rowGeometry, rowCount, headerRowCount, topBandRowCount, bottomBandRowCount }: Pick<RootShape, "rowGeometry" | "rowCount" | "headerRowCount" | "topBandRowCount" | "bottomBandRowCount">): number {
+  return rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount;
 }
 
 type ScrollEdgeProps = {
@@ -562,6 +575,8 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         gridLabels={gridLabels}
         insetBlockStart={effectiveHeaderHeight}
         focusGrid={() => storeApi.getState().focusImpl?.()}
+        errorRowIndex={dataAndBandRowCount(shape) + 1}
+        columnCount={visibleColumns.length}
         skeleton={extent.showLoadingSkeleton ? { rowCount: extent.skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
         showLoadingBar={extent.showLoadingBar}
       />
@@ -614,7 +629,7 @@ function useDropTruncatedTitles(scrollRef: RefObject<HTMLDivElement | null>, ena
 export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
   const shape = useRootShape(props);
-  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowGeometry, rowCount, headerRowCount, topBandRowCount, bottomBandRowCount, visibleColumns, gatesPending } = shape;
+  const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, visibleColumns, gatesPending } = shape;
   const interaction = useRootInteraction(props, shape);
   const { storeApi, actions, ariaMultiselectable, readOnly } = interaction;
   const handlers = interaction.interaction;
@@ -638,7 +653,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         {...{ [GRID_ATTR.instance]: instanceId }}
         // Roving tabindex (APG grid): with no active cell every cell is -1, so the root is the one tab stop until a cell is active.
         tabIndex={rootIsTabStop ? 0 : -1}
-        aria-rowcount={rowGeometry.ariaIndexOf(rowCount) - 1 + headerRowCount + topBandRowCount + bottomBandRowCount}
+        aria-rowcount={dataAndBandRowCount(shape) + (shape.hasError ? 1 : 0)}
         aria-colcount={visibleColumns.length}
         aria-multiselectable={ariaMultiselectable || undefined}
         aria-readonly={readOnly || undefined}

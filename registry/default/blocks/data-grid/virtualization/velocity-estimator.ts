@@ -4,11 +4,7 @@ const VELOCITY_RAMP_TICKS = 3;
 /** Multiplicative decay applied per still-scrolling tick whose delta doesn't trigger the ramp — ~2-3 such ticks erode a maxed-out estimate back near the floor. */
 const VELOCITY_DECAY_FACTOR = 0.5;
 
-/** Px cap on the leading-edge velocity buffer — the minimum that keeps the blank detector's random
- * 200-1500px thumb-drag deltas reliably covered (measured: 200-trial simulation fails below ~1500px,
- * clean at 1600px+); every px above that is pure full-swap FPS cost with no blank-coverage benefit
- * (a sustained 800px/tick scroll never needs more than its own delta). Exported so
- * {@link useColumnWindow} shares the same cap. */
+/** Px cap on the leading-edge velocity buffer; {@link useColumnWindow} shares it. */
 export const VELOCITY_OVERSCAN_CAP_PX = 1600;
 
 /** Below this, a delta is sub-row jitter (e.g. a 1px scroll-position correction), not drag signal — must not itself trigger the ramp. */
@@ -23,17 +19,24 @@ export function createVelocityEstimator(): VelocityEstimator {
 /** Idle time before a settle resets the estimate, at least the 150 ms `isScrolling` debounce: Chromium fires `scrollend` after nearly every scripted scroll write, which is no real settle. */
 const SETTLE_RESET_MIN_IDLE_MS = 150;
 
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+/** Replaces the pending settle retry with one that resets the estimate after `waitMs`, unless a tick came in meanwhile. */
+function armSettleRetry(estimator: VelocityEstimator, waitMs: number, onIdleReset: (() => void) | undefined): void {
+  if (estimator.retryTimer !== null) clearTimeout(estimator.retryTimer);
+  estimator.retryTimer = setTimeout(() => {
+    estimator.retryTimer = null;
+    if (now() - estimator.lastTickAt >= SETTLE_RESET_MIN_IDLE_MS && estimator.estimate !== 0) {
+      estimator.estimate = 0;
+      onIdleReset?.();
+    }
+  }, waitMs);
+}
+
 /**
- * Feeds one tick's signed delta + scrolling state in, returns the current estimate (px). A settle
- * observation that arrives before the idle gate has elapsed (native `scrollend` can fire faster
- * than {@link SETTLE_RESET_MIN_IDLE_MS} after a genuinely-final real tick, not just after a
- * synthetic one) schedules exactly one retry for the remaining wait, via `setTimeout`, so a true
- * idle settle is never silently dropped just because it was observed slightly too early — this is
- * what keeps the DOM from getting stuck at fling size indefinitely (the original bug) without
- * reintroducing the "settle looks identical to a 1-tick pause" false positive that caused blanking.
- * `onIdleReset` fires when the retry actually zeroes the estimate with no caller re-observing it —
- * the hook uses it to trigger one more window recompute, since otherwise a reset with no further
- * scroll tick would update the estimate but never repaint the (now too-large) DOM window to match.
+ * Feeds one tick's signed delta and scroll state; returns the estimate in px. A settle resets it
+ * after {@link SETTLE_RESET_MIN_IDLE_MS} of idle, and `onIdleReset` fires when a timer does the
+ * reset, so the hook can repaint the window with no further scroll tick.
  *
  * @param viewportPx Viewport height in px; a single-tick jump beyond `viewportPx` plus the overscan cap is a teleport and resets the estimate to 0.
  */
@@ -44,9 +47,9 @@ export function updateVelocityEstimate(
   onIdleReset?: () => void,
   viewportPx = Infinity,
 ): number {
-  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const tickAt = now();
   if (!isScrolling) {
-    const idleMs = now - estimator.lastTickAt;
+    const idleMs = tickAt - estimator.lastTickAt;
     if (idleMs >= SETTLE_RESET_MIN_IDLE_MS) {
       estimator.estimate = 0;
       if (estimator.retryTimer !== null) {
@@ -54,33 +57,14 @@ export function updateVelocityEstimate(
         estimator.retryTimer = null;
       }
     } else if (estimator.retryTimer === null) {
-      estimator.retryTimer = setTimeout(() => {
-        estimator.retryTimer = null;
-        // Re-check, don't blindly zero: a real tick can arrive during the wait and move
-        // lastTickAt forward, in which case this is no longer a settle at all.
-        if (performance.now() - estimator.lastTickAt >= SETTLE_RESET_MIN_IDLE_MS && estimator.estimate !== 0) {
-          estimator.estimate = 0;
-          onIdleReset?.();
-        }
-      }, SETTLE_RESET_MIN_IDLE_MS - idleMs);
+      armSettleRetry(estimator, SETTLE_RESET_MIN_IDLE_MS - idleMs, onIdleReset);
     }
     return estimator.estimate;
   }
-  estimator.lastTickAt = now;
+  estimator.lastTickAt = tickAt;
   // Arm the settle retry from each tick, not only from scrollend: a busy runner can drop the retry of the
-  // last scrollend, which parks the window at fling size. The retry still waits for 150ms of idle, so a
-  // continued scroll clears it.
-  if (estimator.retryTimer !== null) {
-    clearTimeout(estimator.retryTimer);
-    estimator.retryTimer = null;
-  }
-  estimator.retryTimer = setTimeout(() => {
-    estimator.retryTimer = null;
-    if (performance.now() - estimator.lastTickAt >= SETTLE_RESET_MIN_IDLE_MS && estimator.estimate !== 0) {
-      estimator.estimate = 0;
-      onIdleReset?.();
-    }
-  }, SETTLE_RESET_MIN_IDLE_MS);
+  // last scrollend, which parks the window at fling size.
+  armSettleRetry(estimator, SETTLE_RESET_MIN_IDLE_MS, onIdleReset);
   const magnitude = Math.abs(delta);
   if (magnitude > viewportPx + VELOCITY_OVERSCAN_CAP_PX) {
     estimator.estimate = 0;

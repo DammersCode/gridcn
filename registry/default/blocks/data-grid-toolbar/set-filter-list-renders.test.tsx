@@ -28,7 +28,7 @@ describe("SetFilterList rendering", () => {
       rendered.clear();
       await view.rerender(listOf(numbered, new Set(["v0", "v1"])));
       expect(view.container.querySelectorAll('[aria-selected="true"]')).toHaveLength(2);
-      // the compiler reuses the formatted text, so the changed row may format nothing
+      // aria-selected proves the changed row updated; under the compiler it reuses its count, so only other rows are checked
       expect([...rendered].filter((count) => count !== 1)).toEqual([]);
     } finally {
       Object.defineProperty(Intl.NumberFormat.prototype, "format", format);
