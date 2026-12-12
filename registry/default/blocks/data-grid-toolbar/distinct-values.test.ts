@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cellTypes, type AnyColumnDef, type FilterNode, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { DISTINCT_VALUES_CAP, distinctColumnValues, isOwnSetFilter, type DistinctValuesInput } from "./distinct-values";
+import { DISTINCT_VALUES_CAP, distinctColumnValues, isOwnSetFilter, narrowingFilters, type DistinctValuesInput } from "./distinct-values";
 
 type Row = { city?: unknown; age?: unknown; status?: unknown; day?: unknown };
 
@@ -271,5 +271,12 @@ describe("distinctColumnValues under a root or join", () => {
     const keys = (join: "and" | "or") => distinctColumnValues({ ...input(data, [ageEntry]), filterJoin: join }, "city").values.map((v) => v.key);
     expect(keys("and")).toEqual(["bonn"]);
     expect(keys("or")).toEqual(["berlin", "bonn", "koeln"]);
+  });
+});
+
+describe("narrowingFilters", () => {
+  it("leaves out a blank filter row, so fetchFilterValues never gets one", () => {
+    const kept: FilterSpec = { columnId: "city", operator: "contains", value: "a" };
+    expect(narrowingFilters({ filterState: [kept, { columnId: "age", operator: "gt", value: "" }] }, "name")).toEqual([kept]);
   });
 });

@@ -408,6 +408,7 @@ function PopoverBody({ engine, getOptions, rowId, columnId, labels, composerEl, 
                             type="button"
                             size="xs"
                             variant="destructive"
+                            className="text-foreground"
                             data-comment-confirm=""
                             aria-disabled={disabled || undefined}
                             aria-label={labels.confirmRemove(name, time)}

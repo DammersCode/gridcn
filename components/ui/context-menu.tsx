@@ -45,7 +45,7 @@ function ContextMenuContent({
     "align" | "alignOffset" | "side" | "sideOffset"
   >) {
   const [scrollerTabStop, setScrollerTabStop] = React.useState(false)
-  // The content stays mounted while the menu is closed, so a reopen must not start on the scroller.
+  // The state outlives the closed popup, so reset it when the scroller unmounts.
   const resetTabStopOnClose = React.useCallback(() => () => setScrollerTabStop(false), [])
   return (
     <ContextMenuPrimitive.Portal>

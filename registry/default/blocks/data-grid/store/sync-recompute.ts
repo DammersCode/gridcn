@@ -75,6 +75,9 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
 
 type Specs = Base & ReturnType<typeof syncSpecs>;
 
+/** Reports the reset to page 1 after a spec prop change; the restore hold does not apply, since a prop cannot tell a restore from a user change. */
+const reportPageOne = (s: DataGridStoreState): void => queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
+
 /** The search and the page: a changed sort, filter or client search goes back to page 1 and reports it. */
 function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilterJoin, nextSortState }: Specs) {
   const nextSearchText = props.searchText ?? s.searchText;
@@ -84,7 +87,7 @@ function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilt
   const specChanged = activeFilterSpecKey(nextFilterState) !== activeFilterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged || nextSortState !== s.sortState;
   const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
   const nextPage = props.page ?? (specChanged ? 1 : s.page);
-  if (specChanged && s.pageSize !== null && s.page !== 1) queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
+  if (specChanged && s.pageSize !== null && s.page !== 1) reportPageOne(s);
   const nextSearchOptions = withIgnoreDiacritics(s.searchOptions, props.ignoreDiacritics === true);
   return { nextSearchText, nextSearchMode, nextSearchOptions, nextPageSize, nextPage };
 }
@@ -183,7 +186,7 @@ function syncGrouping({ memory, deps }: SyncEnv, w: Shaped) {
   let nextPage = w.nextPage;
   if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
     nextPage = 1;
-    queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
+    reportPageOne(s);
   }
   const nextGroupMode = groupModeOf(props);
   const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;

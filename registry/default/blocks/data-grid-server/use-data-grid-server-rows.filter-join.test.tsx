@@ -74,3 +74,13 @@ describe.each(["pages", "scroll"] as const)("the root filter join, %s mode", (mo
     await waitFor(() => expect("filterJoin" in onSpecChange.mock.lastCall![0]).toBe(false));
   });
 });
+
+describe.each(["pages", "scroll"] as const)("a blank filter row, %s mode", (mode) => {
+  it("stays in the grid's filters but never reaches fetchRows", async () => {
+    const blank = { columnId: "name", operator: "gt", value: "" };
+    const t = mount(mode, { defaultSpec: { filters: [filters[0]!, { join: "or", filters: [blank] }, blank] } });
+    await waitFor(() => expect(t.specs.length).toBeGreaterThan(0));
+    expect(t.specs.at(-1)!.filters).toEqual([filters[0]]);
+    expect(t.state().filterState).toHaveLength(3);
+  });
+});

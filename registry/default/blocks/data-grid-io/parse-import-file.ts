@@ -4,6 +4,7 @@ import { normalizeLimit } from "./normalize-limit";
 import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
 import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
 import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 /** Drops the quote that the formula guard of a CSV export put in front of formula-like text. */
 const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormulaCell(text.slice(1)) === text ? text.slice(1) : text);
@@ -163,6 +164,7 @@ function detectNewline(quotedSample: string): "\n" | "\r\n" | "\r" {
 
 /** Counts `char` in `text`: a quote-agnostic upper bound of the fields on one line, so no quoting rule is mirrored. */
 function countChar(text: string, char: string): number {
+  if (char === "") return 0;
   let count = 0;
   for (let at = text.indexOf(char); at !== -1; at = text.indexOf(char, at + 1)) count++;
   return count;
@@ -184,8 +186,10 @@ function guessedDelimiter(guess: string): CsvDelimiter {
 function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
+  const chosen = DELIMITER_GUESSES.find((delimiter) => delimiter === csvDelimiter);
+  if (chosen === undefined && csvDelimiter !== undefined) warnDevOnce(`csvDelimiter ${JSON.stringify(csvDelimiter)} is not one of , ; tab |, so the delimiter is guessed`, "[data-grid-io]");
   const delimiter =
-    csvDelimiter ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...DELIMITER_GUESSES] }).meta.delimiter);
+    chosen ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...DELIMITER_GUESSES] }).meta.delimiter);
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   const rows: string[][] = [];
   let columns = 0;

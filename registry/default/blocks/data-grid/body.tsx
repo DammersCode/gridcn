@@ -390,7 +390,7 @@ function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): Re
 /** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
 export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const root = useDataGridRootContext();
-  const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef } = root;
+  const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef, virtualized = true } = root;
   const readOnly = useDataGridReadOnly();
   const storeApi = useDataGridRawStore();
   const rowMarkers = useDataGridRowMarkers();
@@ -407,7 +407,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   // Data row 0 starts below the header AND any pinned-top band; the pinned-bottom band shrinks the window's bottom edge the same way.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
   // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
-  const { start, end, windowTop, measured, element: scrollElement } = useRowWindow(scrollRef, { rowCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry });
+  const { start, end, windowTop, measured, element: scrollElement, inView } = useRowWindow(scrollRef, { rowCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry, overscan: virtualized ? undefined : Infinity });
   const renderDetail = useDataGridSelector((s) => s.renderDetail);
   const { detail: detailFeature } = storeApi.getState();
   const DetailShadowMask = detailFeature?.ShadowMask;
@@ -418,7 +418,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     const viewRow = focusedDetailId === null ? undefined : selectRowIdToViewRow(s).get(focusedDetailId);
     return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
   });
-  useRenderedRowsChange(start, end, measured, storeApi);
+  useRenderedRowsChange(inView?.start ?? start, inView?.end ?? end, measured, storeApi);
   useAutosizeOnMount(measured, storeApi);
   // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
   const baseRowIndices = useMemo(() => windowRowIndices(storeApi, { start, end, rowCount, activeRow: activeCell?.row, focusedDetailRow }), [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
@@ -437,7 +437,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const gridOrigin = useGridOrigin(start, { activeRow: activeCell?.row, focusedDetailRow });
   const effectiveWindowTop = variableGeometry ? variableGeometry.offsetOf(gridOrigin) : windowTop - (start - gridOrigin) * rowHeight;
   // A parked active row borrows the off-screen track of its clamped line.
-  const rowTracks = useMemo(() => (variableGeometry ? rowTrackTemplate(variableGeometry, gridOrigin) : undefined), [variableGeometry, gridOrigin]);
+  const rowTracks = useMemo(() => (variableGeometry ? rowTrackTemplate(variableGeometry, gridOrigin, virtualized ? undefined : rowCount) : undefined), [variableGeometry, gridOrigin, virtualized, rowCount]);
   // Firefox clamps grid lines to 10,000, so a far off-window active row parks at an off-screen line at least a margin away from the window.
   const lastGridLine = end - gridOrigin + GRID_ORIGIN_MARGIN_ROWS;
   const gridLine = (viewRowIndex: number) => Math.min(Math.max(viewRowIndex - gridOrigin + 1, 1), lastGridLine);

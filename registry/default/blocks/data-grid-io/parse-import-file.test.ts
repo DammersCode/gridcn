@@ -62,6 +62,15 @@ describe("parseImportFile — csv", () => {
     expect(result.rows[0]).toEqual(["name~age"]);
   });
 
+  it("guesses the delimiter when the override is outside the four, instead of hanging on an empty one", async () => {
+    const result = await parseImportFile(makeCsvFile("a,b\n1,2"), { csvDelimiter: "" as never });
+    expect(result.delimiter).toBe(",");
+    expect(result.rows).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
+  });
+
   it("honors a user-supplied delimiter override even when another delimiter would auto-detect differently", async () => {
     // this text reads as one comma-delimited column per papaparse's auto-detect;
     // forcing ';' proves the override wins.

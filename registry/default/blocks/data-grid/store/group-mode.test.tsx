@@ -162,6 +162,24 @@ describe("a layout the core refuses", () => {
     expect(onGroupByChange.mock.calls.map(([groupBy]) => groupBy)).toEqual([["region", "qty"], ["qty"], ["region"]]);
   });
 
+  it("reports page 1 once when a held groupBy change on an uncontrolled page 3 comes back as a prop", async () => {
+    const onPageChange = vi.fn();
+    const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), pageSize: 1, onPageChange } as unknown as InternalSyncProps;
+    const { store, state } = make({ pageSize: 1, defaultPage: 3, onPageChange });
+    act(() => state().actions.setGroupBy(["qty"]));
+    act(() => getInternalActions(store)._syncProps({ ...props, groupBy: ["qty"], groupLayout: undefined }));
+    await Promise.resolve();
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    expect(state().page).toBe(1);
+  });
+
+  it("reports page 1 at once when a held groupBy change runs on a controlled page", () => {
+    const onPageChange = vi.fn();
+    const { state } = make({ pageSize: 1, page: 3, onPageChange });
+    act(() => state().actions.setGroupBy(["qty"]));
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it("reads the requested group columns until the prop brings them, and forgets them once groupBy is uncontrolled", () => {
     const onGroupByChange = vi.fn();
     const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), onGroupByChange } as unknown as InternalSyncProps;

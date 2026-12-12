@@ -3,7 +3,7 @@ import { isDefined } from "@/registry/default/blocks/data-grid/data-grid-sdk-sha
 import { serverSpecKey, type DataChange, type RowRange, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { applyChangeWith } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { readRevalidateInterval } from "./fetch-hygiene";
-import { readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type WithRowId } from "./read-answer";
+import { activeRequestSpec, readAnswer, type FetchReason, type ReadAnswer, type ServerFetchAnswer, type WithRowId } from "./read-answer";
 import { isGroupsAnswer } from "./group-pages";
 import { emittedWhenSame, keepProtectedRows, pruneIds, trackDeletes, unionIds, type ProtectedRows, type useRefreshGuard } from "./refresh-guard";
 import { isolate, scheduleFrame } from "./server-state";
@@ -149,7 +149,7 @@ function sendRequest<TData, TCursor>(ctx: RequestCtx<TData, TCursor>, reason: Fe
   const { key, view, live, chain, openMarks } = ctx;
   const controller = new AbortController();
   const { page: requestPage, pageSize: requestSize } = live.current;
-  const requestSpec = ctx.spec;
+  const requestSpec = activeRequestSpec(ctx.spec);
   resetChain(chain.current, ctx.chainKey);
   const protectedAtStart = ctx.savingRows();
   const markAtStart = ctx.saveMark();
@@ -196,7 +196,7 @@ export function prefetchNext<TData, TCursor>(ctx: PrefetchCtx<TData, TCursor>) {
   openMarks.current.prefetch = entry.mark;
   const start = current * size;
   const range: RowRange = { start, end: start + size };
-  new Promise<ServerFetchAnswer<TData, TCursor>>((resolve) => resolve(live.current.options.fetchRows({ spec: currentSpec, page: current + 1, pageSize: size, start, end: range.end, cursor: ctx.chain.current.cursors.get(current + 1), reason: "load", signal: controller.signal })))
+  new Promise<ServerFetchAnswer<TData, TCursor>>((resolve) => resolve(live.current.options.fetchRows({ spec: activeRequestSpec(currentSpec), page: current + 1, pageSize: size, start, end: range.end, cursor: ctx.chain.current.cursors.get(current + 1), reason: "load", signal: controller.signal })))
     .then((answer) => {
       if (controller.signal.aborted) return;
       const read = readAnswer<TData, TCursor>(answer, range, ctx.warn, live.current.options.getRowId);

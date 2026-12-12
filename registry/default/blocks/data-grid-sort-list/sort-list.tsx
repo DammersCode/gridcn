@@ -186,18 +186,21 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
     [actions, sorts, announceMove],
   );
 
+  const multiSort = useDataGridSelector((s) => s.enableMultiSort !== false);
   const addSort = useCallback(() => {
     const first = sortableColumns.find((c) => !sortedColumnIds.has(c.id));
     if (!first) return;
     actions.setSortState([...sorts, { columnId: first.id, direction: "asc" }]);
-  }, [actions, sortableColumns, sortedColumnIds, sorts]);
+    // Without multi-sort the button unmounts, so focus goes to the new row instead of the body.
+    if (!multiSort) pendingFocusColumnIdRef.current = first.id;
+  }, [actions, multiSort, sortableColumns, sortedColumnIds, sorts]);
 
   const resetSorting = useCallback(() => {
     actions.setSortState([]);
   }, [actions]);
 
-  const multiSort = useDataGridSelector((s) => s.enableMultiSort !== false);
-  const canAddSort = (multiSort || sorts.length === 0) && sortableColumns.some((c) => !sortedColumnIds.has(c.id));
+  const showAddSort = multiSort || sorts.length === 0;
+  const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));
 
   return (
     <Popover onOpenChange={(open) => open && takeSortable()}>
@@ -265,9 +268,11 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
             </dnd.SortableList>
           )}
           <div className="flex w-full items-center gap-2">
-            <Button type="button" ref={addButtonRef} onClick={addSort} disabled={!canAddSort}>
-              {labels.sort.addSort}
-            </Button>
+            {showAddSort && (
+              <Button type="button" ref={addButtonRef} onClick={addSort} disabled={!canAddSort}>
+                {labels.sort.addSort}
+              </Button>
+            )}
             {sorts.length > 0 && (
               <Button type="button" variant="outline" onClick={resetSorting}>
                 {labels.sort.clearSorts}

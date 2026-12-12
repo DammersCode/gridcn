@@ -1,4 +1,4 @@
-import { forEachFilterSpec } from "../sort-filter/filter-tree";
+import { activeFilters, forEachFilterSpec } from "../sort-filter/filter-tree";
 import { serverSpecKey, serverSpecOf } from "../server-spec";
 import type { DataOp, FilterJoinOperator, FilterNode, SortSpec } from "../types";
 import type { DataWriteContext } from "./data-write-core";
@@ -17,7 +17,7 @@ export function serverSpecColumns(s: SpecInputs): ReadonlySet<string> | "all" | 
   if (s.sortMode === "server") for (const sort of s.sortState) columns.add(sort.columnId);
   if (s.filterMode === "server") {
     if (s.searchText !== "") return "all";
-    forEachFilterSpec(s.filterState, (filter) => columns.add(filter.columnId));
+    forEachFilterSpec(activeFilters(s.filterState), (filter) => columns.add(filter.columnId));
   }
   return columns.size > 0 ? columns : null;
 }

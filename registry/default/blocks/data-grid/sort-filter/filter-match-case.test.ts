@@ -36,4 +36,10 @@ describe("matchCase", () => {
     expect([...checkedKeysFromFilters(filters, "city", ["Bonn", "bonn"], true)]).toEqual(["Bonn"]);
     expect([...checkedKeysFromFilters(filters, "city", ["bonn"])]).toEqual(["bonn"]);
   });
+
+  it.each(["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "gt"] as const)("treats a %s value that folds to nothing as blank in both matchers", (operator) => {
+    const filter: FilterSpec = { columnId: "c", operator, value: "\u0301" };
+    expect(matchesFilter("abc", filter, { ignoreDiacritics: true })).toBe(true);
+    expect(createFilterMatcher(filter, { ignoreDiacritics: true })("abc")).toBe(true);
+  });
 });

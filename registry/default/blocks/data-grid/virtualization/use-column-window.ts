@@ -187,7 +187,7 @@ export function useColumnWindow(
     () =>
       tick.snapshot
         ? computeIndices(tick.snapshot, { widths, pins, overscan, markerWidth, contentWidth }, tick.estimate)
-        : initialIndices(widths, pins),
+        : overscan === Infinity ? buildIndices(widths, pins, 0, widths.length) : initialIndices(widths, pins),
     [tick, widths, pins, overscan, markerWidth, contentWidth],
   );
   // A width change that keeps the same columns keeps the array, so the memoized rows skip a column resize step.

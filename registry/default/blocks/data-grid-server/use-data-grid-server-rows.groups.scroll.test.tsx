@@ -82,6 +82,14 @@ describe("grouped scroll source", () => {
     expect(result.current.status).toBe("ready");
   });
 
+  it("leaves a blank filter row out of the group request", async () => {
+    const server = fakeServer(rowsOf(REGIONS));
+    const kept = { columnId: "city", operator: "contains", value: "c" } as const;
+    const { result } = mount(server, { defaultSpec: { groupBy: ["region"], filters: [kept, { columnId: "qty", operator: "gt", value: "" }] } });
+    await waitFor(() => expect(result.current.gridProps.groupLayout?.rows).toHaveLength(3));
+    expect(server.calls[0]!.spec.filters).toEqual([kept]);
+  });
+
   it("fetches the rows of a group by its path when it opens, and nothing for a closed group", async () => {
     const server = fakeServer(rowsOf(REGIONS));
     const { result } = mount(server);

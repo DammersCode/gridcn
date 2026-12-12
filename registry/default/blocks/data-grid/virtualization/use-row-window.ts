@@ -7,6 +7,8 @@ import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
 
+const sameWindow = (a: RowWindow, b: RowWindow) => a.start === b.start && a.end === b.end && a.inView?.start === b.inView?.start && a.inView?.end === b.inView?.end;
+
 /** Inclusive-exclusive data-row window: rows `[start, end)` renders, plus its px top. */
 export type RowWindow = {
   start: number;
@@ -23,6 +25,8 @@ export type RowWindow = {
   measured: boolean;
   /** The scroll element this window is measured against; null until it attaches. */
   element: HTMLElement | null;
+  /** With `overscan: Infinity`, the rows a virtualized grid would render: `onRenderedRowsChange` reports these, so a server source fetches only them. */
+  inView?: { start: number; end: number } | undefined;
 };
 
 /** {@link useRowWindow} options. */
@@ -33,7 +37,7 @@ export type UseRowWindowOptions = {
   dataRowTop: number;
   /** Pinned-bottom band height (px) — shrinks the effective viewport bottom so the row window never renders rows the band would cover. 0 when there's no pinned-bottom band. */
   bottomInset?: number | undefined;
-  /** Extra rows rendered beyond the visible viewport on each side. */
+  /** Extra rows rendered beyond the visible viewport on each side; `Infinity` renders every row. */
   overscan?: number | undefined;
   /** Row offsets when rows differ in height; without it, or when uniform, rows are `rowHeight` apart. */
   rowGeometry?: RowGeometry | undefined;
@@ -100,6 +104,10 @@ function computeWindow(
   previewRows = 0,
 ): RowWindow {
   const { rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry } = opts;
+  if (overscan === Infinity) {
+    const inView = computeWindow(element, snapshot, { ...opts, overscan: 1 }, velocityPx, previewRows);
+    return { start: 0, end: rowCount, windowTop: 0, measured: inView.measured, element, inView: { start: inView.start, end: inView.end } };
+  }
   if (!element) {
     return { start: 0, end: Math.min(rowCount, previewRows), windowTop: 0, measured: false, element: null };
   }
@@ -238,7 +246,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
       const snap = store.getSnapshot();
       const next = computeWindow(element, snap, resolvedOpts, est);
       const prev = windowRef.current;
-      if (prev && prev.start === next.start && prev.end === next.end) return;
+      if (prev && sameWindow(prev, next)) return;
       setTick((prevTick) => ({ estimate: est, snapshot: snap, token: prevTick.token + 1 }));
     };
 
@@ -247,7 +255,7 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
       const est = updateVelocityEstimate(velocityRef.current, snap.deltaTop, snap.isScrolling, onIdleReset, Math.max(0, snap.clientHeight - resolvedOpts.bottomInset));
       const next = computeWindow(element, snap, resolvedOpts, est);
       const prev = windowRef.current;
-      if (prev && prev.start === next.start && prev.end === next.end) return;
+      if (prev && sameWindow(prev, next)) return;
       // Enqueue instead of flushing directly — the store drains every listener's queued update
       // (row window + column window) into one flushSync after this tick's notify() finishes.
       store.requestFlush(() => setTick((prevTick) => ({ estimate: est, snapshot: snap, token: prevTick.token + 1 })));

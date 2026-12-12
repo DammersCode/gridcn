@@ -35,6 +35,7 @@ function makeState(overrides: Partial<DataGridStoreState> = {}): DataGridStoreSt
     viewIndex: [0, 1, 2],
     cellTypes: { text: textCellType as never },
     labels: DEFAULT_LABELS,
+    filterState: [],
     selection: { current: null, rows: CompactSelection.empty(), columns: CompactSelection.empty() },
     ...overrides,
   } as unknown as DataGridStoreState;

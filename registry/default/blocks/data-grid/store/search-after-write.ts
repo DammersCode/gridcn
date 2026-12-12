@@ -6,6 +6,7 @@ import { createFrameTimer, type FrameTimer } from "./frame-timer";
 import { treeLeavesOf } from "./feature-slots";
 import type { DataGridStoreState } from "./types";
 import { groupLayoutOfView } from "./view-rows";
+import { searchedColumnIds } from "./view-filters";
 import { at } from "../lib/typed";
 
 /** Above this many written rows a write scans the whole view again. */
@@ -60,7 +61,7 @@ function incrementalSearch(s: DataGridStoreState, nextData: readonly unknown[], 
   const rescanned = viewRowsOf(view, touchedRows);
   if (rescanned.length === 0) return {};
   const read = searchTextReader(textAccessorFor(s.columns, nextData, s.cellTypes, s.dataWrite));
-  const columnIds = s.visibleColumns.flatMap((column) => (column.searchable === false ? [] : [column.id]));
+  const columnIds = searchedColumnIds(s.visibleColumns);
   const fresh: SearchMatch[] = [];
   for (const row of rescanned) {
     const dataIndex = at(view, row);

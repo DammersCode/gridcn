@@ -196,8 +196,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores };
 }
 
-/** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */
-/** The spec of a hook, plus the refresh of the other engine while this one does not answer the spec. */
+/** The result of {@link useServerSpec}, shared by the group and flat engines, plus the refresh of the other engine while this one does not answer the spec. */
 export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: (() => void) | undefined };
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({

@@ -21,7 +21,7 @@ export type ReplaceState = Pick<DataGridReadState, "data" | "viewIndex" | "visib
 export type ReplaceOptions = SearchOptions & {
   /** Ignores the accents of Latin letters, as the grid's `ignoreDiacritics` does. */
   ignoreDiacritics?: boolean | undefined;
-  /** `"view"` (default) covers every visible column of the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
+  /** `"view"` (default) covers every visible column that is not `searchable: false`, in the rows the sort and filter leave, every page of a paged grid; `"selection"` covers the selected cells. */
   scope?: "view" | "selection" | undefined;
   /** Most cells one plan targets; default 10,000, clamped to 1..100,000. */
   replaceAllLimit?: number | undefined;
@@ -106,6 +106,8 @@ function foldText(text: string, fold: (text: string) => string, ignoreDiacritics
 /** Replaces every occurrence of `needle` in `text`; `null` when the result would pass the cell cap, `found: false` when no whole-character occurrence exists. */
 function replaceOccurrences(text: string, needle: string, replacement: string, fold: (text: string) => string, ignoreDiacritics: boolean): { text: string; found: boolean } | null {
   const target = fold(needle);
+  // An empty target matches at every index, so the scan below would never end.
+  if (target === "") return { text, found: false };
   const { folded, sourceAt } = foldText(text, fold, ignoreDiacritics);
   const startsOnChar = (map: readonly number[], hit: number) => hit === 0 || hit === folded.length || map[hit - 1] !== map[hit];
   const spans: [number, number][] = [];

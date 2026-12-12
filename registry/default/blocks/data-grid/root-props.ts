@@ -40,6 +40,11 @@ export type DataGridRootProps<TData = unknown> = {
   /** Extra unpinned columns rendered beyond the visible viewport on each side. Default 1. */
   columnOverscan?: number | undefined;
   /**
+   * `false` mounts every row and column, so the browser's find in page and a full-page capture see them all.
+   * Default `true`. Each row costs DOM nodes, so keep it on for large data; above 1,000 rows it warns in development.
+   */
+  enableVirtualization?: boolean | undefined;
+  /**
    * Layout direction. Omitted, the grid reads the direction it inherits from the page (the `dir`
    * attribute on an ancestor, or the document default) at mount and again whenever a `dir`
    * attribute in the document changes — so a grid inside `<html dir="rtl">` is right-to-left with
@@ -132,6 +137,7 @@ export const DATA_GRID_ROOT_PROP_KEYS = [
   "density",
   "headerHeight",
   "columnOverscan",
+  "enableVirtualization",
   "direction",
   "emptyState",
   "loading",

@@ -14,12 +14,15 @@ type ViewSearchSource = Pick<DataGridStoreState, "searchMode" | "filterMode" | "
 /** Whether a client quick search narrows the view, as a column filter does. */
 export const clientSearchNarrows = (s: Pick<DataGridStoreState, "searchMode" | "filterMode" | "searchText">): boolean => s.searchMode === "filter" && s.filterMode !== "server" && s.searchText.trim() !== "";
 
+/** The ids of the columns the quick search reads; the full scan, the rescan after a write and the view filter must agree. */
+export const searchedColumnIds = (columns: readonly { id: string; searchable?: boolean | undefined }[]): string[] => columns.flatMap((column) => (column.searchable === false ? [] : [column.id]));
+
 /** The search that narrows the view: only under `searchMode="filter"` with search text, client filtering, and no pivot. */
 export function viewSearchOf(s: ViewSearchSource): ViewSearch | null {
   if (!clientSearchNarrows(s)) return null;
   if (s.groupBy.length > 0 && s.pivotColumnIds.length > 0) return null;
   const hidden = new Set(s.hiddenColumns);
-  return { text: s.searchText, options: s.searchOptions, columnIds: s.columns.flatMap((column) => (hidden.has(column.id) || column.searchable === false ? [] : [column.id])) };
+  return { text: s.searchText, options: s.searchOptions, columnIds: searchedColumnIds(s.columns.filter((column) => !hidden.has(column.id))) };
 }
 
 const searchFilters = new WeakMap<readonly FilterNode[], { key: string; filters: FilterNode[] }>();

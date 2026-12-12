@@ -7,7 +7,7 @@ import { isolatedRule, openTestOf, type OpenDefaults } from "./open-rule";
 import { layoutView, treeListId } from "./group-lists";
 import { DEFAULT_PAGE_SIZES } from "@/registry/default/blocks/data-grid-pagination/pagination-math";
 import { isGroupsAnswer, pageWindowOf, seedGroupStore, useGroupPager, type GroupPagesConfig } from "./group-pages";
-import type { FetchReason } from "./read-answer";
+import { activeRequestSpec, type FetchReason } from "./read-answer";
 import { useRefreshGuard } from "./refresh-guard";
 import { useSaveRefresh, type SaveRefreshReportOf } from "./save-refresh";
 import { clearOpenFailures, dropClosedEmptyLists, treeEnabled, type UseDataGridServerRowsTreeOptions } from "./tree-lists";
@@ -85,7 +85,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
   // Under pivot a page is one block, so the pager, the window, and the requests all count pages of the clamped size.
   const pivotSizes = useMemo(() => pivotPageSizes(pagesIn?.pageSizeOptions), [pagesIn?.pageSizeOptions]);
   const pages = pagesIn && pivot !== null ? pivotPagesOf(pagesIn, pivotSizes) : pagesIn;
-  const requestSpec = useMemo(() => requestSpecOf(spec, pivot), [spec, pivot]);
+  const requestSpec = useMemo(() => activeRequestSpec(requestSpecOf(spec, pivot)), [spec, pivot]);
   // Without pivot an aggregate change reloads the group rows in place; under pivot the aggregates are the values of the held set.
   const requestKey = serverSpecKey(pivot === null ? { ...requestSpec, aggregates: undefined } : requestSpec);
   const engineKey = pages ? `${requestKey}|${pages.pageSize}` : requestKey;

@@ -302,8 +302,8 @@ function MappingHeadCell({ header, importColumnIndex, mapping, sourcesOf, mappin
             </Badge>
           )}
           {invalidCount > 0 && (
-            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full" title={invalidReasons && labels.io.invalidReasonsTitle(invalidReasons)}>
-              <TriangleAlert aria-hidden="true" />
+            <Badge id={invalidId} data-mapping-label variant="destructive" className="max-w-full text-foreground" title={invalidReasons && labels.io.invalidReasonsTitle(invalidReasons)}>
+              <TriangleAlert aria-hidden="true" className="text-destructive" />
               <span className="truncate">{labels.io.invalidValuesBadge(invalidCount)}</span>
             </Badge>
           )}

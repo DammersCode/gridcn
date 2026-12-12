@@ -240,7 +240,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               {labels.updateActive(activeView.name)}
             </Button>
           ) : null}
-          <InputGroup>
+          <InputGroup className="has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30">
             <InputGroupInput ref={nameField} value={newName} maxLength={MAX_VIEW_NAME_LENGTH} placeholder={labels.newViewName} aria-label={labels.newViewName} onChange={(e) => setNewName(e.target.value)} onKeyDown={onSaveKeyDown} />
             <InputGroupAddon align="inline-end">
               <InputGroupButton variant="secondary" disabled={!canSave} onClick={save}>

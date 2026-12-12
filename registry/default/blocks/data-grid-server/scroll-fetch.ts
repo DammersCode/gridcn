@@ -1,5 +1,5 @@
 import type { RowRange } from "@/registry/default/blocks/data-grid/data-grid";
-import type { ServerRowsRequest } from "./read-answer";
+import { activeRequestSpec, type ServerRowsRequest } from "./read-answer";
 import { needsNextBlock } from "./scroll-sequence";
 import { chunkAligned, expandRange, rangeSize, subtractRanges } from "./range-math";
 import { MAX_SEQUENTIAL_REVALIDATE_BLOCKS, dueWanted, keepRange, nearestTo, rangesIntersect, trackWanted } from "./fetch-hygiene";
@@ -35,7 +35,7 @@ export function runFetch<TData, TCursor>(engine: ScrollEngine<TData, TCursor>, r
     env.setError(failure);
     reportLoadFailure(env.live.current.gridStores, env.live.current.options.onError, failure, () => env.live.current.retry());
   };
-  const request: ServerRowsRequest<TCursor> = { spec: env.live.current.spec, start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal }; // the core keeps the app's TCursor untyped
+  const request: ServerRowsRequest<TCursor> = { spec: activeRequestSpec(env.live.current.spec), start: range.start, end: range.end, cursor: cursor as TCursor | undefined, reason: core.reason, signal: controller.signal }; // the core keeps the app's TCursor untyped
   let landed = false;
   // A landed sequential block re-checks the rendered window once its request has settled, so the chain goes on while the window stays near the end.
   const afterSettle = () => {
