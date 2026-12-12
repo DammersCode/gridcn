@@ -1,7 +1,7 @@
 const NON_ASCII = /[\u0080-\uffff]/;
 const LATIN_MARKS = /[\u0300-\u036f]/g;
 
-/** `text` without the marks of the Combining Diacritical Marks block after decomposition, in any script: "José" reads "Jose" and "й" reads "и". "ł", "ø" and "ß" have no such mark and stay. ASCII text returns unchanged. */
+/** `text` without the marks U+0300 to U+036F after Unicode decomposition: "José" reads "Jose" and "й" reads "и". Other marks, such as Hebrew points and kana voicing marks, stay, and so do "ł", "ø" and "ß". ASCII text returns unchanged. */
 export const stripDiacritics = (text: string): string => (NON_ASCII.test(text) ? text.normalize("NFD").replace(LATIN_MARKS, "") : text);
 
 const lowerCase = (text: string): string => text.toLowerCase();

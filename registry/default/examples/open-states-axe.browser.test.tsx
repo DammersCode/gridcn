@@ -49,9 +49,9 @@ async function violations(): Promise<string[]> {
 /** Resolves once `done` holds, or after 5 s; the soft check that follows reports a miss. */
 const until = (done: () => boolean) => vi.waitFor(() => expect(done()).toBe(true), { timeout: 5000 }).catch(() => undefined);
 
-/** Waits for a popup's enter transition to start and its own finite animations to finish. */
+/** Waits for a popup's enter transition to start, its content to load, and its own finite animations to finish. */
 async function settled(popup: Element) {
-  await until(() => !popup.hasAttribute("data-starting-style"));
+  await until(() => !popup.hasAttribute("data-starting-style") && !popup.matches('[aria-busy="true"], :has([aria-busy="true"])'));
   await Promise.allSettled(finiteAnimations(popup.getAnimations({ subtree: true })).map((animation) => animation.finished));
 }
 
@@ -142,6 +142,13 @@ const EDITABLE_COLUMNS = new Map<ComponentType, readonly string[]>([
   [DateTimeDemo, ["title", "berlin", "newYork"]],
   [LookupDemo, ["item", "customer"]],
   [MultiSelectDemo, ["title", "labels"]],
+]);
+
+// the editor columns whose popup shows a calendar month caption
+const CAPTION_COLUMNS = new Map<ComponentType, readonly string[]>([
+  [CellTypesDemo, ["joined"]],
+  [DatePickerDemo, ["joined"]],
+  [DateTimeDemo, ["berlin", "newYork"]],
 ]);
 
 /** The calendar nav overlays the month caption, so axe leaves its contrast undecided; with the nav hidden axe measures it. */
@@ -254,6 +261,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
       await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="0"] [role="gridcell"]')!);
       const seen = new Set<string>();
       const opened: string[] = [];
+      const captioned: string[] = [];
       for (let columnId = activeColumnId(); columnId && !seen.has(columnId); columnId = activeColumnId()) {
         seen.add(columnId);
         await userEvent.keyboard("{Enter}");
@@ -262,12 +270,16 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
         const popup = openPopups().at(-1);
         if (popup) await settled(popup);
         expect.soft(await violations(), `${Demo.name} ${columnId} editor`).toEqual([]);
-        if (document.querySelector(".rdp-caption_label")) expect.soft(await captionContrast(), `${Demo.name} ${columnId} month caption`).toBe("passes");
+        if (document.querySelector(".rdp-caption_label")) {
+          captioned.push(columnId);
+          expect.soft(await captionContrast(), `${Demo.name} ${columnId} month caption`).toBe("passes");
+        }
         await closePopups();
         await userEvent.keyboard("{Escape}");
         await userEvent.keyboard("{ArrowRight}");
       }
       expect.soft(opened, `${Demo.name} opens an editor in each editable column`).toEqual(editable);
+      expect.soft(captioned, `${Demo.name} checks the month caption of each calendar`).toEqual(CAPTION_COLUMNS.get(Demo) ?? []);
       await unmount();
     }
   }, 120_000);
@@ -285,11 +297,14 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     expect(await violations()).toEqual([]);
   });
 
-  it("the error bar over loaded rows", async () => {
+  it.each([
+    ["over loaded rows", [{ id: "a", name: "Ann", age: 3 }]],
+    ["in place of rows", []],
+  ] as const)("the error bar %s", async (_case, rows) => {
     setTheme();
     await render(
       <main>
-        <DataGridProvider data={[{ id: "a", name: "Ann", age: 3 }]} columns={people} getRowId={(row) => row.id}>
+        <DataGridProvider data={rows} columns={people} getRowId={(row) => row.id}>
           <DataGridRoot aria-label="People" className="h-[160px]" error={new Error("offline")} onRetry={() => {}}>
             <DataGridHeader />
             <DataGridBody />
@@ -297,11 +312,13 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
         </DataGridProvider>
       </main>,
     );
-    await cellReady();
+    if (rows.length > 0) await cellReady();
     await expect.poll(() => document.querySelector("[data-grid-error-state]")?.textContent).toContain("Could not load rows");
-    // the bar's role="alert" sits inside role="grid", which aria-required-children flags on its own, so this case checks contrast
-    const result = await axe.run({ include: [["[data-grid-error-state]"]] }, { runOnly: ["color-contrast"] });
-    expect(result.violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
+    expect(await violations()).toEqual([]);
+    // an undecided contrast also passes violations(), so the bar's text must be measured
+    const contrast = await axe.run({ include: [["[data-grid-error-state]"]] }, { runOnly: ["color-contrast"] });
+    expect(contrast.incomplete).toEqual([]);
+    expect(contrast.passes.length).toBeGreaterThan(0);
   });
 
   it("the filter menu with a filter row and its nested selects", async () => {

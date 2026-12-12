@@ -293,7 +293,7 @@ export type DataGridSyncProps<TData = unknown> = {
    * To follow the browser, read `navigator.language` after mount. Under `sortMode="server"` the grid does not sort rows; the server owns their order. A malformed or unsupported tag falls back to `"en-US"` with one development warning.
    */
   sortLocale?: string | undefined;
-  /** Ignores accent marks, so `"jose"` finds `"José"`. It removes the accent marks from letters of any script, so `й` reads `и`. Letters such as `ł`, `ø` and `ß` stay as they are. It covers the text operators of the client column filters, the quick search, and find and replace. Default `false`. A server filter or search compares as your server does. */
+  /** Ignores accent marks, so `"jose"` finds `"José"`. It removes the marks U+0300 to U+036F after Unicode decomposition, so `é` reads `e` and `й` reads `и`. Other marks stay, such as Hebrew and Arabic points and kana voicing marks. Letters such as `ł`, `ø` and `ß` stay too. It covers the text operators of the client column filters, the quick search, and find and replace. Default `false`. A server filter or search compares as your server does. */
   ignoreDiacritics?: boolean | undefined;
   /** Seeds the sort ONCE at store creation (uncontrolled, like `defaultData`); later changes are ignored. `sortState` wins when both are given. A function runs once on the client after mount, never on the server, so it can read `localStorage` without a hydration mismatch. */
   defaultSortState?: readonly SortSpec[] | (() => readonly SortSpec[] | null | undefined) | undefined;

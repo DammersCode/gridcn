@@ -26,7 +26,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `setFilterValuesOf` | Returns the values that such a restored list can keep, per column. |
 | `SetFilterValuesInput` | What `setFilterValuesOf` reads: the columns, the data, the cell types, and the filter mode. |
 | `createTextMatcher` | Builds the cell text test for one word of the quick search. Pass each word of `searchWords`. Blank text gives `null`, and so does a text of only combining marks under `ignoreDiacritics`. |
-| `stripDiacritics` | Removes the accent marks from the letters of a text, in any script, as `ignoreDiacritics` compares. `й` reads `и`, and `ł`, `ø` and `ß` stay as they are. |
+| `stripDiacritics` | Removes the marks U+0300 to U+036F from a text after Unicode decomposition, as `ignoreDiacritics` compares. `й` reads `и`. Hebrew and Arabic points, kana voicing marks, and `ł`, `ø` and `ß` stay. |
 
 ## Filter trees and limits [#trees]
 
