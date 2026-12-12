@@ -135,6 +135,7 @@ describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     expect(stateLabelKeys("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["heldOpen"]);
     expect(stateLabelKeys("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["pasteBlocked"]);
     expect(stateLabelKeys("title={tree.held ? labels.grouping.heldOpen : undefined}")).toEqual(["heldOpen"]);
+    expect(stateLabelKeys('  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;')).toEqual(["rowActionAllMatching", "rowActionHiddenChecked"]);
     expect(stateLabelKeys("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
     expect(stateLabelKeys("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
   });

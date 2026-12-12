@@ -1006,7 +1006,10 @@ function scanFailureLabels(rows) {
 
 /** The label keys that `line` shows as a tooltip or title in one state only, such as the reason on a turned-off control. */
 export function stateLabelKeys(line) {
-  return [...line.matchAll(/(?:tooltip:|title=\{)[^,}]*(?<!\?)\?(?![?.])\s*(?:hint\()?labels\.\w+\.(\w+)/g)].map((match) => match[1]);
+  // shortcut: a computed key such as `labels.io[block]` is not read; resolve it when a use site needs a row.
+  const start = /tooltip:|title=\{|\w*Tooltip\s*=/.exec(line)?.index;
+  if (start === undefined) return [];
+  return [...line.slice(start).matchAll(/(?<!\?)\?(?![?.])\s*(?:hint\()?labels\.\w+\.(\w+)/g)].map((match) => match[1]);
 }
 
 /** Fails for a label shown as a state tooltip or title with no row in Text the grid shows, whatever its key name. */

@@ -36,7 +36,7 @@ mirror the change there.
 | block move | Moving several rows so they land next to each other in their current order: `moveRowsAt(rows, to)`, or `moveRows(rowIds, { beforeRowId })` by id. `moveRowsBy(rows, delta)` shifts each row and keeps the gaps. | bulk move |
 | commit | Check a value with `validate` and write it to the data. | |
 | controlled / uncontrolled | `data` puts the state in your code. `defaultData` seeds the grid once. | |
-| spec | What the user chose: sort, filter, and search text. `ServerSpec` (`{ sorts, filters, filterJoin, searchText }`) carries it to `fetchRows`; the page or the row range travels beside it. The mode decides who applies it. | |
+| spec | What the user chose: sort, filter, and search text. `ServerSpec` (`{ sorts, filters, filterJoin, searchText, searchByWord }`) carries it to `fetchRows`; the page or the row range travels beside it. The mode decides who applies it. | |
 | request, answer | What `fetchRows` receives (`spec`, `start`, `end`, `cursor`, `signal`, plus `page` and `pageSize` in pages mode) and what it resolves (`rows`, `totalRowCount`, `hasMore`, `nextCursor`). The hook validates every answer. | response, payload |
 | block | The fixed-size slice of rows that scroll mode requests: `[k * blockSize, (k + 1) * blockSize)`. Block 0 is always the first request. While grouped, a block is a slice of one child list. | page (pages mode only), chunk |
 | pages mode | `useDataGridServerRows` with `mode: "pages"`, the default: the server answers one page per request. The data modes matrix and the sidebar call it "Server pagination". | |

@@ -122,7 +122,7 @@ The grid tracks the filter spec: the filter menu, the header filters, and `data-
 
 - **A filter change discards the loaded rows.** In scroll mode, fetched blocks hold rows of the old spec. The hook starts over at block 0 and takes the new row count from the answer.
 - **A newer spec wins.** The hook aborts the requests of the old spec and ignores their answers.
-- **A filter without a value reaches `fetchRows`.** `parseServerSpec` drops it. A hand mapping skips it with `hasBlankOperand(filter)`.
+- **A built-in filter without a value reaches `fetchRows`.** `parseServerSpec` drops it. A hand mapping skips it with `hasBlankOperand(filter)`.
 - **The header filter lists values from your server.** Pass `fetchFilterValues` to list every value of a column, not only the loaded ones. See [Server values](/docs/sort-filter-search/header-filter#server-values).
 
 ## Search on the server
@@ -135,7 +135,7 @@ A row matches when every word of the text matches some column. Split it with `se
 
 The hook owns the spec. Seed it with `defaultSpec`. Control it with `spec` and `onSpecChange`. A change of the spec content starts the requests over. In pages mode, the change also goes back to page 1, unless no answer has landed yet.
 
-`serverSpecKey(spec)` returns the spec as a string without the generated filter ids and the filters without a value. Use it as a query key or an effect dependency. `ServerSpec` and `serverSpecKey` import from the `data-grid` barrel.
+`serverSpecKey(spec)` returns the spec as a string without the generated filter ids and the built-in filters without a value. Use it as a query key or an effect dependency. `ServerSpec` and `serverSpecKey` import from the `data-grid` barrel.
 
 ## Related
 
