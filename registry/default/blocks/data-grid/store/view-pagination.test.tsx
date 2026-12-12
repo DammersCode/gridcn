@@ -114,9 +114,10 @@ describe("paging the view", () => {
     ["sortState", { sortState: [{ columnId: "n", direction: "desc" as const }] }],
     ["groupBy", { groupBy: ["n"] }],
     ["filterState", { filterState: [{ columnId: "n", operator: "gt", value: "3" }] }],
+    ["pivot", { pivot: { columnIds: ["n"] } }],
   ])("an outside %s change on a controlled page 3 reports page 1 once, and none when the page prop says 1", async (_name, change) => {
     const onPageChange = vi.fn();
-    const base = { page: 3, onPageChange, sortState: [], groupBy: [], filterState: [] };
+    const base = { page: 3, onPageChange, sortState: [], groupBy: [], filterState: [], pivot: { columnIds: [] } };
     const m = mount(base);
     await act(async () => m.rerender({ ...base, ...change }));
     await act(async () => m.rerender({ ...base, ...change }));
