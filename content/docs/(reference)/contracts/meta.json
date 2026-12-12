@@ -5,6 +5,7 @@
     "cell-type-contract",
     "server-rows-contract",
     "query-layer-reference",
+    "query-layer-errors",
     "style-contract",
     "operation-engine-contract"
   ]

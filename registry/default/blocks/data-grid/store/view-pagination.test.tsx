@@ -110,6 +110,22 @@ describe("paging the view", () => {
     expect(m.shown()).toEqual(["r9"]);
   });
 
+  it.each([
+    ["sortState", { sortState: [{ columnId: "n", direction: "desc" as const }] }],
+    ["groupBy", { groupBy: ["n"] }],
+  ])("an outside %s change on a controlled page 3 reports page 1 once, and none when the page prop says 1", async (_name, change) => {
+    const onPageChange = vi.fn();
+    const base = { page: 3, onPageChange, sortState: [], groupBy: [] };
+    const m = mount(base);
+    await act(async () => m.rerender({ ...base, ...change }));
+    await act(async () => m.rerender({ ...base, ...change }));
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    onPageChange.mockClear();
+    await act(async () => m.rerender(base));
+    await act(async () => m.rerender({ ...base, ...change, page: 1 }));
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it("a controlled page waits for the parent and reports the request", () => {
     const onPageChange = vi.fn();
     const m = mount({ page: 1, onPageChange });

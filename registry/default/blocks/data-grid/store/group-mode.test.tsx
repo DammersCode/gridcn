@@ -173,10 +173,14 @@ describe("a layout the core refuses", () => {
     expect(state().page).toBe(1);
   });
 
-  it("reports page 1 at once when a held groupBy change runs on a controlled page", () => {
+  it("reports page 1 at once when a held groupBy change runs on a controlled page, and not again when the props bring it", async () => {
     const onPageChange = vi.fn();
-    const { state } = make({ pageSize: 1, page: 3, onPageChange });
+    const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), pageSize: 1, onPageChange } as unknown as InternalSyncProps;
+    const { store, state } = make({ pageSize: 1, page: 3, onPageChange });
     act(() => state().actions.setGroupBy(["qty"]));
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    act(() => getInternalActions(store)._syncProps({ ...props, groupBy: ["qty"], groupLayout: undefined, page: 1 }));
+    await Promise.resolve();
     expect(onPageChange.mock.calls).toEqual([[1]]);
   });
 

@@ -11,7 +11,7 @@ export function createUnknownColumnDrops(warnOnce: (key: string, message: string
     dropUnknownSorts(sorts: SortSpec[], columns: readonly AnyColumnDef[]): SortSpec[] {
       const kept = keepKnownSorts(sorts, columns);
       if (process.env.NODE_ENV !== "production" && kept !== sorts) warnOnce("unknown column", UNKNOWN_COLUMN_MESSAGE);
-      return kept;
+      return firstSortPerColumn(kept);
     },
     dropUnknownFilters(nodes: FilterNode[], columns: readonly AnyColumnDef[]): FilterNode[] {
       const kept = keepKnownFilters(nodes, columns);
@@ -22,6 +22,13 @@ export function createUnknownColumnDrops(warnOnce: (key: string, message: string
 }
 
 export type UnknownColumnDrops = ReturnType<typeof createUnknownColumnDrops>;
+
+/** `sorts` with the first sort of each column only, as the URL parser keeps; the array itself when no column repeats. */
+export function firstSortPerColumn(sorts: SortSpec[]): SortSpec[] {
+  const seen = new Set<string>();
+  const kept = sorts.filter((spec) => !seen.has(spec.columnId) && seen.add(spec.columnId));
+  return kept.length === sorts.length ? sorts : kept;
+}
 
 /** `sorts` without the specs of unknown columns; the array itself when none drops. */
 export function keepKnownSorts(sorts: SortSpec[], columns: readonly AnyColumnDef[]): SortSpec[] {

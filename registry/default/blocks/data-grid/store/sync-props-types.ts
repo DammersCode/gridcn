@@ -276,7 +276,7 @@ export type DataGridSyncProps<TData = unknown> = {
   /**
    * Controlled multi-sort spec. Omitted (undefined), the grid owns the sort. Provided (even `[]`), this prop is the
    * source of truth: `onSortStateChange` still fires on every user-driven change (header click, `setSortState`), but the
-   * displayed order moves only when the prop changes.
+   * displayed order moves only when the prop changes. A column named twice keeps its first sort.
    */
   sortState?: readonly SortSpec[] | undefined;
   /** Whether the sort holds more than one column; default true. `false` makes Shift+click and the `addSort` key replace the sort, keeps the first sort of `defaultSortState`, `setSortState`, or a restore, and hides "Add sort" in the sort list once a sort exists. A controlled `sortState`, and sorts applied before the prop turns `false`, stay until removed. */
@@ -471,7 +471,8 @@ export type DataGridSyncProps<TData = unknown> = {
     onCellClick?: CellMouseHandler<TData> | undefined;
     /**
      * Fired after a row-window commit with the rendered view-row range `[start, end)` (inclusive
-     * start, exclusive end — same convention as `useRowWindow`'s `RowWindow`). It is a data-row range
+     * start, exclusive end — same convention as `useRowWindow`'s `RowWindow`). With `enableVirtualization={false}`
+     * every row renders, and the range is the rows in view plus one row of overscan. It is a data-row range
      * only while the view is the identity: no client-side sort or filter is active (`sortMode="server"`
      * and `filterMode="server"` keep it so). Only fires when the
      * range actually changed since the last call, including once for the initial mount commit; a

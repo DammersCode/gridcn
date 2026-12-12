@@ -80,7 +80,7 @@ These props set the look and the states of the grid. When you compose the parts 
 | `markerWidth` | `number` | width of the `rowMarkers` mode | Marker track width in px. `rowMarkers="none"` ignores it. |
 | `density` | `"compact" \| "default" \| "comfortable"` | `"default"` | Row height preset: 28, 36, or 44 px. |
 | `headerHeight` | `number` | by `density` | Height of one header row in px. The default follows `density`: 32, 36, or 40. A value that is not a finite number of at least 1, such as `NaN`, takes the default. |
-| `columnOverscan` | `number` | `1` | Unpinned columns that render past each side of the view. |
+| `columnOverscan` | `number` | `1` | Unpinned columns that render past each side of the view. `Infinity` mounts every column, so `"auto"` row heights hold during a sideways scroll. A negative value or `NaN` takes the default. `enableVirtualization={false}` ignores it. |
 | `enableVirtualization` | `boolean` | `true` | With `false`, mounts every row and column, so find in page and a full-page capture see them all. Above 1,000 rows it warns in development. See [Turn virtualization off](/docs/performance/virtualization#turn-virtualization-off). |
 | `direction` | `GridDirection` (`"ltr" \| "rtl"`) | inherited | Layout direction. Without it, the grid follows the inherited `dir` and updates when a `dir` attribute on the page changes. `direction` overrides it. |
 | `emptyState` | `ReactNode \| EmptyStateRenderer` | `labels.grid.emptyState` | Content for a view with no rows. The default text is "No rows", or `labels.grid.noResults` ("No results") when a filter or a server search hides every row. |

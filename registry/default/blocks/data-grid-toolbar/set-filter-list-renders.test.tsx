@@ -2,16 +2,17 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SetFilterList, type SetFilterOption } from "./set-filter-list";
 
-const checkboxRenders = vi.hoisted(() => ({ count: 0 }));
+const checkRenders = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("@/components/ui/checkbox", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/ui/checkbox")>();
+// a checked row draws a CheckIcon, so its commits count the re-renders of the checked rows
+vi.mock("lucide-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("lucide-react")>();
   const { useOnCommit } = await import("@/registry/default/blocks/data-grid/test/commit-count.test-helper");
   return {
     ...actual,
-    Checkbox: (props: React.ComponentProps<typeof actual.Checkbox>) => {
-      useOnCommit(() => checkboxRenders.count++);
-      return actual.Checkbox(props);
+    CheckIcon: (props: React.ComponentProps<typeof actual.CheckIcon>) => {
+      useOnCommit(() => checkRenders.count++);
+      return <actual.CheckIcon {...props} />;
     },
   };
 });
@@ -26,9 +27,9 @@ const list = (checked: ReadonlySet<string>) => <SetFilterList options={options} 
 describe("SetFilterList rendering", () => {
   it("re-renders only the rows whose checked state changes", async () => {
     const view = await render(list(new Set(["v0"])));
-    checkboxRenders.count = 0;
+    checkRenders.count = 0;
     await view.rerender(list(new Set(["v0", "v1"])));
-    expect(checkboxRenders.count).toBe(1);
+    expect(checkRenders.count).toBe(1);
   });
 });
 

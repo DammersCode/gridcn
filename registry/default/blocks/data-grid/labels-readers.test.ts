@@ -35,7 +35,7 @@ const PASSED_ON = new Set(["pivot.columnName", "pivot.empty", "pivot.value", "gr
 // Read by a key held in a string union: each key must stay in the union that indexes its group.
 const STRING_KEYED: { group: string; file: string; union: RegExp; keys: string[] }[] = [
   { group: "keybindings.categories", file: "data-grid/types.ts", union: /type CommandGroup = .*/, keys: ["navigation", "selection", "editing", "clipboardFill", "history", "other"] },
-  { group: "io", file: "data-grid-io/import-dialog.tsx", union: /labelKey: "delimiterComma" \|.*/, keys: ["delimiterComma", "delimiterSemicolon", "delimiterTab", "delimiterPipe"] },
+  { group: "io", file: "data-grid-io/import-dialog.tsx", union: /DELIMITER_LABEL_KEYS: Record<CsvDelimiter, .*/, keys: ["delimiterComma", "delimiterSemicolon", "delimiterTab", "delimiterPipe"] },
   { group: "io", file: "data-grid-io/use-data-grid-import.ts", union: /type ImportErrorKey = .*/, keys: ["errorParseFailed", "errorNoRows", "errorUnsupportedExcelFormat", "errorFileTooLarge", "errorPartTooLarge", "errorTooManyCells"] },
   { group: "io", file: "data-grid-io/import-dialog.tsx", union: /type AppendBlock = .*/, keys: ["importNeedsOnImport", "importReadOnly"] },
   { group: "io", file: "data-grid-io/import-dialog.tsx", union: /useState<ImportErrorKey \| "importBuildFailed".*/, keys: ["importBuildFailed"] },

@@ -28,6 +28,7 @@ import { groupModeOf, groupingOf, heldSetOf, warnerOf } from "./group-view";
 import { parentIdOf, reflattenTreeView } from "./feature-slots";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
+import { firstSortPerColumn } from "./known-columns";
 import { withMatchCase } from "./filter-match-case";
 import { warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
@@ -55,7 +56,8 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
   const propsCellTypes: ProvidedCellTypes = props.cellTypes;
   const nextCellTypes = sameCellTypeEntries(propsCellTypes, memory.lastPropsCellTypes) ? s.cellTypes : withCheckboxLabels(resolveCellTypes(propsCellTypes), s.labels);
   memory.lastPropsCellTypes = propsCellTypes;
-  const nextSortState = props.sortState === undefined || sortSpecKey(props.sortState) === sortSpecKey(s.sortState) ? s.sortState : props.sortState;
+  const propsSortState = props.sortState && firstSortPerColumn(props.sortState);
+  const nextSortState = propsSortState === undefined || sortSpecKey(propsSortState) === sortSpecKey(s.sortState) ? s.sortState : propsSortState;
   // A controlled filterState can omit filterId; the same prop reference reuses s.filterState.
   const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
   memory.lastPropsFilterState = props.filterState;
@@ -78,7 +80,7 @@ type Specs = Base & ReturnType<typeof syncSpecs>;
 /** Reports the reset to page 1 after a spec prop change; the restore hold does not apply, since a prop cannot tell a restore from a user change. */
 const reportPageOne = (s: DataGridStoreState): void => queueMicrotask(() => callIsolated("onPageChange threw:", () => s.onPageChange?.(1)));
 
-/** The search and the page: a changed sort, filter or client search goes back to page 1 and reports it. */
+/** The search, and whether a sort, filter or client search changed, which resets the page in {@link syncPageReset}. */
 function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilterJoin, nextSortState }: Specs) {
   const nextSearchText = props.searchText ?? s.searchText;
   const nextSearchMode: DataGridStoreState["searchMode"] = props.searchMode === "highlight" ? "highlight" : "filter";
@@ -86,10 +88,8 @@ function syncSearchAndPage({ s, props, nextFilterMode, nextFilterState, nextFilt
   const searchFilterChanged = searchFilterKey(nextSearchMode, nextSearchText) !== searchFilterKey(s.searchMode, s.searchText);
   const specChanged = activeFilterSpecKey(nextFilterState) !== activeFilterSpecKey(s.filterState) || nextFilterJoin !== s.filterJoin || searchFilterChanged || nextSortState !== s.sortState;
   const nextPageSize = props.pageSize !== undefined ? usablePageSize(props.pageSize) : s.pageSize;
-  const nextPage = props.page ?? (specChanged ? 1 : s.page);
-  if (specChanged && s.pageSize !== null && s.page !== 1) reportPageOne(s);
   const nextSearchOptions = withIgnoreDiacritics(s.searchOptions, props.ignoreDiacritics === true);
-  return { nextSearchText, nextSearchMode, nextSearchOptions, nextPageSize, nextPage };
+  return { nextSearchText, nextSearchMode, nextSearchOptions, nextPageSize, pageSpecChanged: specChanged };
 }
 
 /** Dev-warns once when an inline `getRowId` returns other ids for the same rows. */
@@ -177,17 +177,22 @@ function syncColumns(env: SyncEnv, { s, props, nextCellTypes }: Specs) {
 
 type Shaped = Specs & ReturnType<typeof syncSearchAndPage> & ReturnType<typeof syncColumns>;
 
-/** The grouping, the pivot and the view filters; a changed grouping or pivot on an uncontrolled page goes back to page 1. */
+/**
+ * The one page reset of a prop sync: a changed sort, filter, client search, grouping or pivot goes back to page 1 and
+ * reports it, on a controlled page too, unless the page prop already says 1.
+ */
+function syncPageReset(s: DataGridStoreState, props: InternalSyncProps, changed: boolean): number {
+  if (changed && s.pageSize !== null && (props.page ?? s.page) !== 1) reportPageOne(s);
+  return props.page ?? (changed ? 1 : s.page);
+}
+
+/** The grouping, the pivot, the page and the view filters. */
 function syncGrouping({ memory, deps }: SyncEnv, w: Shaped) {
-  const { s, props, nextColumns, nextPageSize, nextHiddenColumns } = w;
+  const { s, props, nextColumns, nextHiddenColumns } = w;
   const { warnStoreOnce } = deps;
   const nextGroup = syncGroupState(s, props, nextColumns, memory.group, () => warnStoreOnce("expanded cut", EXPANDED_CUT_MESSAGE), warnStoreOnce, (depth) => process.env.NODE_ENV !== "production" && warnerOf(memory)("expanded depth", badDepthMessage(depth)));
   const nextPivotColumnIds = syncPivotState(s.pivotColumnIds, props.pivot, memory.group, warnStoreOnce);
-  let nextPage = w.nextPage;
-  if (props.page === undefined && nextPage !== 1 && nextPageSize !== null && (!sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds)) {
-    nextPage = 1;
-    reportPageOne(s);
-  }
+  const nextPage = syncPageReset(s, props, w.pageSpecChanged || !sameGroupBy(nextGroup.groupBy, s.groupBy) || nextPivotColumnIds !== s.pivotColumnIds);
   const nextGroupMode = groupModeOf(props);
   const nextRequestedGroupBy = nextGroupMode === "server" && nextGroup.groupByControlled ? nextGroup.requestedGroupBy : null;
   const nextServerLayout = props.groupLayout ?? null;

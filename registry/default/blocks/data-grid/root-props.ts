@@ -37,7 +37,7 @@ export type DataGridRootProps<TData = unknown> = {
   density?: DensityMode | undefined;
   /** Sticky header track height (px) of one header row. Default follows `density`: 32, 36, or 40; a value that is not a finite number >= 1 takes it too. */
   headerHeight?: number | undefined;
-  /** Extra unpinned columns rendered beyond the visible viewport on each side. Default 1. */
+  /** Extra unpinned columns rendered beyond the visible viewport on each side. Default 1; a negative value or `NaN` takes it. `Infinity` mounts every column, so `"auto"` row heights hold during a sideways scroll. */
   columnOverscan?: number | undefined;
   /**
    * `false` mounts every row and column, so the browser's find in page and a full-page capture see them all.

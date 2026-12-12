@@ -39,7 +39,7 @@ These `data-grid-sdk` exports serve add-ons that filter, validate, or write many
 | `forEachFilterSpec` | Calls your function for every single filter at every level. |
 | `countFilterSpecs` | Counts the single filters of a tree. Groups do not count. |
 | `pruneFilterSpecs` | Keeps the filters that your function accepts and drops groups left empty. |
-| `hasBlankOperand` | Tells whether a built-in filter that takes a value has none yet: `""` or only accent marks, `[]`, or `["", ""]`. A single value that is not text, or a list or range that is not an array, counts as blank too. The grid ignores such a filter, and `parseQuery` answers `invalid-value` for a value that is not text. |
+| `hasBlankOperand` | Tells whether a built-in filter that takes a value has none yet: `""` or only accent marks, `[]`, or `["", ""]`. A single value that is not text, or a list or range that is not an array, counts as blank too. The grid, `parseServerSpec` and `parseQuery` ignore such a filter, but `parseQuery` answers `invalid-value` for a value that is not text. |
 | `hasActiveFilters` | Tells whether any filter of a tree has a value, so that it narrows the rows. |
 | `EMPTY_SERVER_SPEC` | A server spec with no sort, no filter, and no search. |
 | `serverSpecOf` | Returns the server spec of a grid state. |

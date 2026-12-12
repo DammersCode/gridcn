@@ -33,7 +33,7 @@ The sort and filter props and seeds take readonly arrays, such as an `as const` 
 
 ## onSortStateChange [#onsortchange]
 
-The callback receives `SortSpec[]`, with the primary sort first. A `SortSpec` holds `columnId` and `direction`, which is `"asc"` or `"desc"`. It fires for a header click, `toggleSort`, and `setSortState`, with or without a `sortState` prop. This sample controls the sort:
+The callback receives `SortSpec[]`, with the primary sort first. A `SortSpec` holds `columnId` and `direction`, which is `"asc"` or `"desc"`. A column that a sort names twice keeps its first entry. It fires for a header click, `toggleSort`, and `setSortState`, with or without a `sortState` prop. This sample controls the sort:
 
 ```tsx
 import { useState } from "react";

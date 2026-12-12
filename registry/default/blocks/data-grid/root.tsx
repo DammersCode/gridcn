@@ -413,11 +413,14 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
 
 type RootInteraction = ReturnType<typeof useRootInteraction>;
 
+/** `columnOverscan` when it is a number >= 0, `Infinity` included; else `undefined`, which takes the default. */
+const usableOverscan = (overscan: number | undefined): number | undefined => (overscan !== undefined && overscan >= 0 ? overscan : undefined);
+
 /** The rendered columns, the content height, and the styles of the scroll box and the viewport. */
 function useRootExtent<TData>({ columnOverscan, enableVirtualization = true, loading = false, enableScrollScaling = true }: DataGridRootProps<TData>, shape: RootShape, { layout, dimensions, mounted }: RootInteraction) {
   const { scrollRef, visibleColumns, effectiveHeaderHeight, pinnedBottomHeight, rowCount, rowHeight, rowGeometry, hasError, direction } = shape;
   const { widths, pins, totalWidth } = layout;
-  const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? columnOverscan : Infinity }, visibleColumns.length);
+  const columnIndices = useRenderedColumnIndices(scrollRef, { widths, pins, markerWidth: layout.markerWidth, contentWidth: totalWidth, overscan: enableVirtualization ? usableOverscan(columnOverscan) : Infinity }, visibleColumns.length);
 
   const { contentHeight, showLoadingSkeleton, skeletonRowCount, showLoadingBar, unbounded } = useScaledContentHeight(scrollRef, enableScrollScaling, {
     effectiveHeaderHeight,

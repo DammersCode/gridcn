@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 import type { ReactNode } from "react";
 import axe from "axe-core";
 import "@/app/global.css";
-import { DataGridProvider, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, type AnyColumnDef, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridFilterValueInput } from "@/registry/default/blocks/data-grid-toolbar/filter-value-input";
 import ContextMenuDemo from "./data-grid-context-menu-demo";
 import HeaderFilterDemo from "./data-grid-header-filter-demo";
@@ -31,7 +31,7 @@ async function violations(): Promise<string[]> {
 
 const cellReady = () => expect.poll(() => document.querySelector('[role="gridcell"]'), { timeout: 6000 }).not.toBeNull();
 
-async function openWithKeyboard(trigger: HTMLElement, popupRole: string) {
+async function openWithKeyboard(trigger: HTMLElement | SVGElement, popupRole: string) {
   trigger.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => document.querySelector(`[role="${popupRole}"]`)).not.toBeNull();
@@ -56,7 +56,7 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     setTheme();
     await render(<main><SortListDemo /></main>);
     await cellReady();
-    await openWithKeyboard(page.getByRole("button", { name: "Sorts" }).element() as HTMLElement, "dialog");
+    await openWithKeyboard(page.getByRole("button", { name: "Sorts" }).element(), "dialog");
     await userEvent.click(page.getByRole("button", { name: "Add sort" }));
     expect(await violations()).toEqual([]);
   });
@@ -71,11 +71,11 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
 
   it("the filter menu's value list for is any of", async () => {
     setTheme();
-    const columns: readonly AnyColumnDef[] = [{ id: "city", header: "City", accessorKey: "city", type: "text" }];
+    const city: ColumnDef<{ id: string; city: string }, unknown> = { id: "city", header: "City", accessorKey: "city", type: "text" };
     await render(
       <main>
-        <DataGridProvider data={[{ id: "1", city: "Berlin" }, { id: "2", city: "Bonn" }]} columns={columns} getRowId={(r) => r.id}>
-          <DataGridFilterValueInput column={columns[0]!} operator="isAnyOf" value={["Berlin"]} onValueChange={() => {}} />
+        <DataGridProvider data={[{ id: "1", city: "Berlin" }, { id: "2", city: "Bonn" }]} columns={[city]} getRowId={(r) => r.id}>
+          <DataGridFilterValueInput column={city as AnyColumnDef} operator="isAnyOf" value={["Berlin"]} onValueChange={() => {}} />
         </DataGridProvider>
       </main>,
     );

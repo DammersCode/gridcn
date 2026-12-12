@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hasBlankOperand } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { defineColumnMap } from "./column-map";
 import { QueryError } from "./errors";
 import { parseQuery } from "./parse-query";
@@ -58,6 +59,12 @@ describe("blank operands", () => {
   ])("%s %j is left out, also before the kind check", (operator, value) => {
     expect(only([leaf("name", operator, value)])).toEqual({ t: "true" });
     expect(only([leaf("qty", operator, value)])).toEqual({ t: "true" });
+  });
+
+  it.each(["", "\u0301", "\u0301\u0300", "e\u0301", "\u00e9", "a", " "])("leaves a text value %j out exactly when the grid's hasBlankOperand does", (value) => {
+    for (const operator of ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "gt", "lte"]) {
+      expect(only([leaf("name", operator, value)]).t === "true", operator).toBe(hasBlankOperand({ columnId: "name", operator, value }));
+    }
   });
 
   it("leaves the filter out of an or group and a not group", () => {
