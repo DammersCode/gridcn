@@ -39,6 +39,8 @@ export type DataGridPinnedRowBandProps = {
   onServerResult?: ((source: PinnedRowSource, result: ServerAggregateResult | undefined) => void) | undefined;
 };
 
+const BAND_PULSE_KEYFRAMES = "@keyframes grid-band-pulse{50%{opacity:.8}}";
+
 /**
  * A pinned-row sticky band: same layering as core's header layer — absolutely positioned inside
  * the sticky Viewport, counter-translated horizontally by the live scroll var so its cells track
@@ -48,8 +50,6 @@ export type DataGridPinnedRowBandProps = {
  * underneath, which is what core's frozen-edge shadow (root.tsx) keys off of.
  * `useDataGridPinnedRows`'s `rowBands.render` calls this once per non-empty band.
  */
-const BAND_PULSE_KEYFRAMES = "@keyframes grid-band-pulse{50%{opacity:.8}}";
-
 export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactNode {
   const { position, rows, renderedColumns, layout, rowHeight, template, headerHeight, ariaRowIndexBase } = props;
   const [sourceStatuses, setSourceStatuses] = useState(NO_STATUSES);
