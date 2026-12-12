@@ -52,3 +52,17 @@ describe("createFilterTreeMatcher", () => {
     expect(rows.filter(createFilterTreeMatcher(null as never, { getText: read })).length).toBe(rows.length);
   });
 });
+
+describe("a text value of only accent marks under ignoreDiacritics", () => {
+  const accentOnly: FilterNode = { columnId: "city", operator: "contains", value: "\u0301" };
+  const tokyo: FilterNode = { columnId: "city", operator: "equals", value: "Tokyo" };
+  const passFolded = (filters: FilterNode[]) => rows.filter(createFilterTreeMatcher(filters, { getText: read, optionsOf: () => ({ ignoreDiacritics: true }) })).map((r) => r.city);
+
+  it("does not widen an or group", () => {
+    expect(passFolded([{ join: "or", filters: [accentOnly, tokyo] }])).toEqual(["Tokyo"]);
+  });
+
+  it("does not empty a not group", () => {
+    expect(passFolded([{ join: "and", not: true, filters: [accentOnly] }])).toEqual(["Berlin", "Tokyo", "Paris"]);
+  });
+});

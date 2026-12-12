@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridServerRows, type ServerRowsRequest } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { frames } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
 
@@ -51,4 +52,33 @@ it("gives each row past the 488th its own height under getRowHeight", async () =
   await expect.poll(() => cellOf(551, "c0")).not.toBeNull();
   expect(cellOf(550, "c0")!.getBoundingClientRect().height).toBe(heightOf(550));
   expect(cellOf(551, "c0")!.getBoundingClientRect().height).toBe(heightOf(551));
+});
+
+it("fetches only the rows in view from a server source in scroll mode", async () => {
+  const all = rowsOf(2000);
+  const requests: ServerRowsRequest<number>[] = [];
+  function Grid() {
+    const server = useDataGridServerRows<Row, number>({
+      mode: "scroll",
+      loadDelayMs: 0,
+      blockSize: 50,
+      getRowId: (r) => r.id,
+      fetchRows: async (request) => {
+        requests.push(request);
+        return { rows: all.slice(request.start, request.end), totalRowCount: all.length };
+      },
+    });
+    return (
+      <DataGridProvider {...server.gridProps} columns={columns.slice(0, 2)}>
+        <DataGridRoot aria-label="Invoices" enableVirtualization={false} className="h-[300px] w-[600px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>
+    );
+  }
+  await render(<Grid />);
+  await expect.poll(() => cellOf(0, "c0")?.textContent).toBe("INV-0-c0");
+  await frames(5);
+  expect(Math.max(...requests.map((request) => request.end))).toBeLessThanOrEqual(200);
 });

@@ -1,4 +1,5 @@
 import type { FilterGroup, FilterJoinOperator, FilterNode, FilterSpec } from "../types";
+import { stripDiacritics } from "./strip-diacritics";
 
 /** Deepest group nesting a filter tree can have: a group (1) holds at most one more group (2). */
 export const MAX_FILTER_GROUP_DEPTH = 2;
@@ -25,14 +26,15 @@ export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOpe
 const TEXT_VALUE_OPERATORS: ReadonlySet<string> = new Set(["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "gt", "gte", "lt", "lte"]);
 
 /**
- * Whether a built-in filter that takes a value has none yet: `""`, an empty list, or a range with two empty bounds.
+ * Whether a built-in filter that takes a value has none yet: `""` or only accent marks, an empty list, or a range with two empty bounds.
  * The grid and the query layer ignore such a filter until it gets a value. A custom operator decides for itself.
  */
 export function hasBlankOperand(spec: FilterSpec): boolean {
   const { operator, value } = spec;
   if (operator === "isAnyOf" || operator === "isNoneOf") return !Array.isArray(value) || value.length === 0;
   if (operator === "isBetween") return !Array.isArray(value) || ((value[0] ?? "") === "" && (value[1] ?? "") === "");
-  return TEXT_VALUE_OPERATORS.has(operator) && (typeof value !== "string" || value === "");
+  // A value of only accent marks folds to "" under ignoreDiacritics, so it is blank in every mode.
+  return TEXT_VALUE_OPERATORS.has(operator) && (typeof value !== "string" || stripDiacritics(value) === "");
 }
 
 /** Whether a filter node is a group of filters. */

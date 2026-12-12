@@ -111,7 +111,7 @@ function useUnvirtualizedWarningInDev(enableVirtualization: boolean, rowCount: n
   useEffect(() => {
     if (warned.current || enableVirtualization || rowCount <= UNVIRTUALIZED_ROW_WARNING) return;
     warned.current = true;
-    warnDev(`enableVirtualization={false} mounts all ${rowCount} rows. Keep virtualization on above ${UNVIRTUALIZED_ROW_WARNING} rows, or page them. A server source in scroll mode fetches every row.`);
+    warnDev(`enableVirtualization={false} mounts all ${rowCount} rows. Keep virtualization on above ${UNVIRTUALIZED_ROW_WARNING} rows, or page them.`);
   }, [enableVirtualization, rowCount]);
 }
 
