@@ -66,7 +66,7 @@ A tab component that unmounts a closed panel unmounts the grid too. The grid the
 
 `enableVirtualization={false}` on the grid mounts every row and column, also in a grid with a bounded height. The browser's find in page then reaches every row, and a full-page capture holds them all. The grid still scrolls in its own box.
 
-Each row mounts its cells, so a large grid gets slow. Above 1,000 rows the grid warns in development. Firefox clamps CSS grid lines at 10,000, so keep the row count under that. A server source in scroll mode still fetches only the rows in view. Keep virtualization on for large data, or page it. This grid renders all its rows:
+Each row mounts its cells, so a large grid gets slow. Above 1,000 rows the grid warns in development. Firefox clamps CSS grid lines at 10,000, so keep the row count under that. A server source in scroll mode still fetches only the rows in view, because [`onRenderedRowsChange`](/docs/events-state/column-viewport-events#onrenderedrowschange) reports only them. Keep virtualization on for large data, or page it. This grid renders all its rows:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";

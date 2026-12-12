@@ -135,7 +135,7 @@ On a server tree:
 - An insert, a duplicate, a delete, and a move report the reason `server-groups`.
 - "All matching" counts the rows in the view: the loaded rows and the placeholder rows of the open lists.
 - Quick search finds only the loaded rows in the view.
-- The query layer answers a `tree` request with `unsupported`. In your own handler, read the id with [`parseTreeParent(body)`](/docs/contracts/server-rows-contract#parse-tree-parent) and pass it to the children query as a parameter. Give that query the tenant filter of the top-level query.
+- The query layer answers a `tree` request with `unsupported`. In your own handler, read the id with [`parseTreeParent(body)`](/docs/contracts/server-request-checks#parse-tree-parent) and pass it to the children query as a parameter. Give that query the tenant filter of the top-level query.
 
 ## Limits [#limits]
 

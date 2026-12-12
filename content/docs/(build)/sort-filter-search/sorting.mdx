@@ -110,7 +110,7 @@ To follow the browser language, read `navigator.language` after mount and pass i
 
 ## Sort list
 
-`DataGridSortList` belongs in a `DataGridToolbar`. The button shows a count badge once a sort is active. Each row of the popover has a column select, a direction select, a remove button, and a drag handle. A column appears in one row only, and `sortable: false` columns do not appear. The popover also has "Add sort" and "Clear all" buttons.
+`DataGridSortList` belongs in a `DataGridToolbar`. The button shows a count badge once a sort is active. Each row of the popover has a column select, a direction select, a remove button, and a drag handle. A drag changes the sort once, on drop. A column appears in one row only, and `sortable: false` columns do not appear. The popover also has an "Add sort" button and, while a sort exists, a "Clear all" button.
 
 With `enableMultiSort={false}`, "Add sort" shows only while no sort exists, and focus moves to the new row. Under a pivot, the list offers the pivot column with the name from `labels.pivot.sortColumn`, and its sort orders the generated columns. Generated columns do not appear.
 
@@ -135,7 +135,7 @@ Each move announces the new place through a polite live region. Set the text wit
 
 ## Controlled and initial sort
 
-`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortStateChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes.
+`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortStateChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes. A column that `sortState`, `defaultSortState`, or `setSortState` names twice keeps its first sort.
 
 ## Server mode
 

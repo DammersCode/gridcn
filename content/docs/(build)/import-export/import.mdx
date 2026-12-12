@@ -114,7 +114,7 @@ Pass `importLimits={{ maxRows: 10_000 }}` to the button or the dialog to change 
 
 `importDefaults` sets where the dialog starts, and the user can change every choice:
 
-- `defaultDelimiter` sets the delimiter and skips detection.
+- `defaultDelimiter` sets a `CsvDelimiter` and skips detection.
 - `defaultHeaderRow` sets the header toggle. A number names the 0-based header row and drops the rows above it. See [Control the import](/docs/import-export/control-import).
 - `valueMode` is `"formatted"` (default) or `"raw"`. `"raw"` reads an Excel cell as its stored value, without the number format.
 - `defaultSkipColumns` skips source columns by header text (any case) or 0-based index.

@@ -174,7 +174,7 @@ A view stores the grid state only, so it works in every data mode:
 - **Server pagination and scroll mode** with `sortMode="server"` or `filterMode="server"`. Opening a view calls `onSortStateChange`, `onFilterStateChange`, `onSearchTextChange`, and `onPivotChange` for the parts that differ, and `useDataGridServerRows` sends the new spec. Every set filter value stays, and your server checks the values.
 - **Controlled state.** Your props receive the change callbacks.
 
-A view saves no page number. A view that changes the sort, the filters, or the search text sends server rows back to page 1. A layout-only view keeps the page.
+A view saves no page number. A view that changes the sort, the filters, the search text, the grouping, or the pivot sends server rows back to page 1. A layout-only view keeps the page.
 
 ## Related
 

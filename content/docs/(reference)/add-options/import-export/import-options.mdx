@@ -50,7 +50,7 @@ By default, `defaultHeaderRow` is `true`, CSV files get a detected delimiter, an
 
 The user can change each default in the dialog.
 
-- With `defaultDelimiter` set, the dialog reads CSV files with that delimiter and does not detect one.
+- A `defaultDelimiter` of type `CsvDelimiter` skips detection. Any other value detects one and warns in development.
 - `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or rejects, the dialog drops all its answers and uses the built-in match with `defaultSkipColumns`.
 - If two file columns get one grid column, from `mapColumn` or the built-in match, the later one maps to "skip".
 

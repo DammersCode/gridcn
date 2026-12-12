@@ -78,7 +78,7 @@ mirror the change there.
 | Use | Meaning | Do not use |
 |---|---|---|
 | virtualization | Draw only the rows and columns in view, plus overscan. | windowing, windowed, row window |
-| rendered rows | The rows currently in the DOM. `onRenderedRowsChange` reports their range. The identifiers `windowStart` and `clampRectToWindow` call this range the window. | visible window |
+| rendered rows | The rows in view plus the overscan. `onRenderedRowsChange` reports their range. With virtualization off, every row is in the DOM, and the range is the rows in view plus one row. The identifiers `windowStart` and `clampRectToWindow` call this range the window. | visible window |
 | overscan | Extra rows or columns drawn beyond the viewport edge. | |
 | grid origin | The row that anchors the rows canvas. It trails the first rendered row and moves only when the rendered rows drift far from it. | |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | |
@@ -181,7 +181,7 @@ mirror the change there.
 | ORM adapter | The add-on that runs a query plan with one ORM, such as `createDrizzleGridQuery`. Write "ORM adapter" for it and "driver adapter" for the Prisma database driver layer. | |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | |
 | row scope | `rowScope`: equalities on `serverOnly` columns that every query of a factory adds with AND, such as the tenant. | tenant filter |
-| blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The grid and the query layer ignore such a filter until it has a value. | empty value |
+| blank operand | The empty value (`""` or only accent marks, `["", ""]`, `[]`) of a built-in filter row that the user has not filled in. The grid, `parseServerSpec`, and the query layer ignore such a filter until it has a value. A custom operator decides for itself. | empty value |
 | native fragment | A piece of SQL in the type of one ORM, such as the `sql` fragment of Drizzle. `where(plan)`, `orderBy(plan)`, and `customOperators` use it. | |
 | keyset cursor | The opaque string of key texts and a plan hash that resumes a page after the last row. | offset cursor |
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | |

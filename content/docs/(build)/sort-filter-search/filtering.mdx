@@ -75,7 +75,7 @@ By default, every column offers the text operators: `contains`, `notContains`, `
 | `isNoneOf` | `string[]` | The cell text equals no entry. |
 | `empty`, `notEmpty` | none | The cell text is empty, or is not. |
 
-A built-in operator without a value (`""`, `[]`, or `["", ""]`) does nothing. Case does not matter unless the column sets `filter.matchCase`. In the text operators, accents matter unless the grid sets `ignoreDiacritics`. `isAnyOf` and `isNoneOf` always keep accents. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
+A built-in operator without a value (`""` or only accent marks, `[]`, or `["", ""]`) does nothing. Case does not matter unless the column sets `filter.matchCase`. In the text operators, accents matter unless the grid sets `ignoreDiacritics`. `isAnyOf` and `isNoneOf` always keep accents. Every value is text. A comparison reads both sides as numbers when both parse, else as text.
 
 The `filter` object of a column changes this behavior for that column:
 
