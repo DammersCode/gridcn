@@ -549,7 +549,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
 type RootViewportProps<TData> = { props: DataGridRootProps<TData>; shape: RootShape; interaction: RootInteraction; extent: ReturnType<typeof useRootExtent> };
 
 /** The sticky viewport's layers: the children, the plugin mounts, the row bands, the status layers, and the scroll edges. */
-function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, storeApi, layout }, extent }: RootViewportProps<TData>): ReactNode {
+function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, layout }, extent }: RootViewportProps<TData>): ReactNode {
   const { children, loading = false, emptyState, loadingState } = props;
   const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns } = shape;
   const bandShared = { renderedColumns: extent.renderedColumns, layout, rowHeight, template: layout.template, headerHeight };
