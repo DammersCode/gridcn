@@ -171,10 +171,10 @@ A filter whose value does not fit its operator, such as a list on `contains`, al
 A view stores the grid state only, so it works in every data mode:
 
 - **Local array and client pagination.** Opening a view sorts and filters the local rows again.
-- **Server pagination and scroll mode** with `sortMode="server"` or `filterMode="server"`. Opening a view calls `onSortStateChange`, `onFilterStateChange`, `onSearchTextChange`, and `onPivotChange` for the parts that differ, and `useDataGridServerRows` sends the new spec. Every set filter value stays, and your server checks the values.
+- **Server pagination and scroll mode** with `sortMode="server"` or `filterMode="server"`. Opening a view calls `onSortStateChange`, `onFilterStateChange`, `onSearchTextChange`, `onGroupByChange`, and `onPivotChange` for the parts that differ, and `useDataGridServerRows` sends the new spec. Every set filter value stays, and your server checks the values.
 - **Controlled state.** Your props receive the change callbacks.
 
-A view saves no page number. A view that changes the sort, the filters, the search text, the grouping, or the pivot sends server rows back to page 1. A layout-only view keeps the page.
+A view saves no page number. A view that changes the server spec sends server rows back to page 1. A layout-only view keeps the page.
 
 ## Related
 
