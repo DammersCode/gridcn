@@ -43,9 +43,9 @@ function readUrlParams(prefix: string | undefined): UrlParams {
   return { sort: read("sort"), group: read("group"), pivot: read("pivot"), filter: read("filter"), join: read("join"), q: read("q"), order: read(LAYOUT_KEYS.order), hidden: read(LAYOUT_KEYS.hidden), widths: read(LAYOUT_KEYS.widths), pins: read(LAYOUT_KEYS.pins) };
 }
 
-function countUnknownLayoutIds(part: Partial<ColumnLayout>, known: ReadonlySet<string>): number {
+function unknownLayoutIdsOf(part: Partial<ColumnLayout>, known: ReadonlySet<string>): string[] {
   const ids = part.order ?? part.hidden ?? Object.keys(part.widths ?? part.pins ?? {});
-  return ids.filter((id) => !known.has(id)).length;
+  return ids.filter((id) => !known.has(id));
 }
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
@@ -78,7 +78,7 @@ export type UseDataGridUrlStateOptions = {
 /** Result of {@link useDataGridUrlState}. */
 export type UseDataGridUrlStateResult = {
   /**
-   * Re-applies the current URL params to the store, including the dropped-column warning. Unlike
+   * Re-applies the current URL params to the store. A dropped param warns once per column and text. Unlike
    * the mount apply, a param missing from the URL clears its sort, filter, or search, and a
    * missing layout param resets that synced layout part to the layout the grid started with. Call
    * it when the URL changed outside the grid's own writes —
@@ -134,17 +134,17 @@ function useUrlApplier({ actions, storeApi, allColumns, operatorInput, layoutPar
     const initialLayout = storeApi.getInitialState().columnLayout;
     const knownIds = new Set(allColumns.map((c) => c.id));
     const layoutPatch: Partial<ColumnLayout> = {};
-    let unknownLayoutIds = 0;
+    const unknownLayoutIds: string[] = [];
     for (const part of layoutParts ? layoutParts.split(",").filter(isUrlLayoutPart) : []) {
       const parsed = parseLayoutPart(part, params[part]);
       if (parsed[part] !== undefined) {
-        unknownLayoutIds += countUnknownLayoutIds(parsed, knownIds);
+        unknownLayoutIds.push(...unknownLayoutIdsOf(parsed, knownIds));
         Object.assign(layoutPatch, parsed);
       } else if (!keepMountDefaults) {
         Object.assign(layoutPatch, { [part]: initialLayout[part] });
       }
     }
-    if (process.env.NODE_ENV !== "production" && unknownLayoutIds > 0) warnOnce(`dropped ${unknownLayoutIds} URL layout entries for removed columns`);
+    if (process.env.NODE_ENV !== "production" && unknownLayoutIds.length > 0) warnOnce(`dropped ${unknownLayoutIds.length} URL layout entries for removed columns`, `layout ${unknownLayoutIds.join(" ")}`);
     // Drop specs a shared link must not apply: a removed column, or one the integrator excluded from sorting, filtering, or grouping. Each drop dev-warns.
     const sortableIds = new Set(allColumns.filter((c) => c.sortable !== false).map((c) => c.id));
     const filterableIds = new Set(allColumns.filter((c) => c.filterable !== false).map((c) => c.id));
@@ -169,7 +169,7 @@ function useUrlApplier({ actions, storeApi, allColumns, operatorInput, layoutPar
       onUnknownChoices: (columnId, count) => unknownChoices.set(columnId, (unknownChoices.get(columnId) ?? 0) + count),
     });
     for (const [columnId, count] of unknownChoices) {
-      if (process.env.NODE_ENV !== "production") warnOnce(`dropped ${count} URL filter values outside the column choices and data values of "${columnId}"`, `choices ${columnId}`);
+      if (process.env.NODE_ENV !== "production") warnOnce(`dropped ${count} URL filter values outside the column choices and data values of "${columnId}"`, `choices ${columnId} ${count}`);
     }
     const rootJoin = parseLegacyJoin(params.join);
     const filters = pruneFilterSpecs(parsedFilters, (spec) => {
