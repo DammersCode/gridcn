@@ -275,6 +275,8 @@ describe("row markers", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const markers = markerCells();
     await markers[0]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: true, pointerId: 1 }));
+    // a press left open keeps its row drag running, and in WebKit the real click's move then joined that drag
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, ctrlKey: true, pointerId: 1 }));
     await userEvent.click(markers[2]!.querySelector<HTMLElement>('[role="checkbox"]')!);
 
     const after = markerCells();
