@@ -64,7 +64,7 @@ function loadingBarPaints(grid: HTMLElement | null | undefined): boolean {
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /**
- * Samples the grid on every DOM mutation and every animation frame while `action` runs, until `settled()` holds plus `tail` frames.
+ * Samples the grid on every DOM mutation, and on every animation frame from the first mutation on, until `settled()` holds plus `tail` frames.
  * `action` runs synchronously after the recorder starts, so no frame of the change escapes it. `released()` tags each sample.
  */
 export async function recordAcross(
@@ -73,15 +73,21 @@ export async function recordAcross(
   { root = document.body, tail = 3, timeout = 5000, released = () => true }: { root?: HTMLElement; tail?: number; timeout?: number; released?: () => boolean } = {},
 ): Promise<FrameSample[]> {
   const samples: FrameSample[] = [];
-  const observer = new MutationObserver(() => samples.push(sampleGrid(root, "mutation", released())));
-  observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
   let running = true;
   const tick = () => {
     if (!running) return;
     samples.push(sampleGrid(root, "frame", released()));
     requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  // WebKit can run a frame before the change renders, so frames are sampled from the change's first mutation on.
+  let ticking = false;
+  const observer = new MutationObserver(() => {
+    samples.push(sampleGrid(root, "mutation", released()));
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(tick);
+  });
+  observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
   try {
     action();
     const deadline = performance.now() + timeout;
