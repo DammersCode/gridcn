@@ -30,7 +30,7 @@ function renderGrid() {
 // The filter menu loads its drag code lazily; a cold load of it on a busy machine took longer than one test may run.
 beforeAll(() => import("./sortable"), 60_000);
 
-describe("DataGridFilterMenu drag landing indicator", () => {
+describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () => {
   const rowElements = () => document.querySelectorAll("[data-grid-filter-row]");
   const indicators = () => [...document.querySelectorAll<HTMLElement>("[data-grid-filter-drop-indicator]")];
   const columnLabels = () => [...document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]')].map((c) => c.textContent);
@@ -56,7 +56,8 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     await page.getByRole("option", { name: "Age" }).click();
     await expect.poll(columnLabels).toEqual(["Name", "Age"]);
     // dnd-kit marks the drag handle once its lazy chunk mounts the sensor
-    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 5000 }).toBe(true);
+    // in a full parallel run the first drag handle took more than 5 s to get its sensor
+    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 30_000 }).toBe(true);
   }
 
   /** Presses the drag handle of row `from` and moves the pointer to `offset` px past the center of row `to`. */
