@@ -1046,7 +1046,12 @@ describe("DataGridFilterMenu groups", () => {
     await click(buttons("Add filter")[0]);
     await click(buttons("Add filter")[0]);
     document.querySelector<HTMLElement>('[role="combobox"][aria-label="Connector of filter 2"]')!.focus();
-    await userEvent.keyboard("{Enter}{ArrowDown}{Enter}");
+    await userEvent.keyboard("{Enter}");
+    // Base UI focuses the selected option one animation frame after opening; keys sent before that hit the trigger
+    await expect.element(page.getByRole("option", { name: "And", exact: true })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: "Or", exact: true })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => [...document.querySelectorAll("[data-grid-filter-row] > div:first-child")].map((c) => c.textContent)).toEqual(["Where", "Or"]);
   });
 
