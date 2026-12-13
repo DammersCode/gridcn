@@ -201,17 +201,20 @@ function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActiv
     // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
     const outsideGrid = (target: EventTarget | null) => target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
     let pressed: Element | null = null;
-    // Safari does not focus a pressed button or link, so its press moves the focus to no element
+    // Safari does not focus a pressed button or link, so its press moves the focus to no element; a key clears it
     const onPress = (event: PointerEvent) => {
       pressed = event.target instanceof Element ? event.target.closest(UNFOCUSED_ON_PRESS) : null;
     };
+    const onKey = () => (pressed = null);
     const onFocusOut = (event: FocusEvent) => {
       focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed);
     };
     document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("focusout", onFocusOut, true);
     return () => {
       document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("focusout", onFocusOut, true);
     };
   }, [isEditing, cellRef]);

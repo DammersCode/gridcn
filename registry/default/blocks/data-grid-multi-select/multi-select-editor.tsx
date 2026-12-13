@@ -6,9 +6,28 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCellTextInsets, useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { ChoiceChip, columnLabelText, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { ChoiceChip, columnLabelText, GRID_ROLE_SELECTOR, isComposingKey, reportCallbackErrorOnce, resolveSelectChoices, useDataGridSelector, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, withValue, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
+
+/** The button or link of the last press outside the popup: Safari does not focus it, so the focus rests on the page; a key clears it. */
+function usePressedControl() {
+  const pressed = useRef<Element | null>(null);
+  useEffect(() => {
+    const onPress = (event: PointerEvent) => {
+      const control = event.target instanceof Element ? event.target.closest('button, a[href], [role="button"]') : null;
+      pressed.current = control?.closest(`${GRID_ROLE_SELECTOR}, [data-grid-cell-editor]`) ? null : control;
+    };
+    const onKey = () => (pressed.current = null);
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, []);
+  return pressed;
+}
 
 type Entry = { value: string; label: string; color?: string | undefined };
 
@@ -240,6 +259,7 @@ export function MultiSelectEditor(props: EditorProps) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const pressed = usePressedControl();
   const committed = useCommitGuard({ rejectionCount });
   const cancelled = useCommitGuard();
   const model = useEditorModel(props, listId);
@@ -272,7 +292,8 @@ export function MultiSelectEditor(props: EditorProps) {
         // The active cell moved on Enter, so the trigger in the old cell is the wrong target; a control the user moved to keeps the focus.
         finalFocus={() => {
           const holder = document.activeElement;
-          if (!holder || holder === document.body || popupRef.current?.contains(holder)) api.focus();
+          const free = !holder || holder === document.body || popupRef.current?.contains(holder) === true;
+          if (free && !pressed.current?.isConnected) api.focus();
           return false;
         }}
       >
