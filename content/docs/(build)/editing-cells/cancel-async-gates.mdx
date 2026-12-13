@@ -75,13 +75,10 @@ const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
 
-async function processPaste({
-  cells,
-  signal,
-}: {
-  cells: string[][];
-  signal: AbortSignal;
-}) {
+async function processPaste(
+  { cells }: { cells: string[][] },
+  { signal }: { signal: AbortSignal },
+) {
   const response = await fetch("/api/normalize", {
     method: "POST",
     body: JSON.stringify(cells),

@@ -89,8 +89,8 @@ export type DataGridActions<TData = unknown> = {
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.
    * Returns `{ ok: false, reason }` and changes nothing in these cases:
    * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid whose result outruns the shown rows (another page, closed groups, or `totalRowCount`) under `checkedRowsLifetime="across-filters"`.
-   * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`; on a flat grid it comes before `"disabled"`.
-   * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`. A result that spans another page or closed groups answers `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`.
+   * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`; on a flat grid with `isRowSelectable` it comes before `"disabled"`.
+   * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`. A result that spans another page or closed groups can answer `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`.
    * - `"server-held"`: the server hook holds the rows of the previous spec.
    * - `"too-many-checks"`: a tree check needs more than 100,000 check decisions.
    *
@@ -327,7 +327,7 @@ export type DataGridActions<TData = unknown> = {
    * source row, as one `{source: 'row-operation'}` DataChange with row-id-based `insert` operations. Returns
    * `"no-factory"` (dev-warned) when the `duplicateRow` prop is absent — required so
    * every duplicated row gets a distinct id, never colliding with its source's React key — and
-   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, `"server-groups"`, `"group-row"` (a target is a group row), or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
+   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, `"server-groups"`, `"group-row"` (every target is a group row), or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
    */
   duplicateRowsAt(viewRowIndexes: readonly number[]): RowActionResult;
   /**
