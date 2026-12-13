@@ -98,7 +98,7 @@ function autoScrollAtEdges(session: DragSession, scrollElement: HTMLElement, poi
 
 /** One frame of a drag: edge auto-scroll, then the selection extends to the cell under the pointer. */
 export function stepDragFrame(session: DragSession): void {
-  const { scrollRef, lastPointerRef, dragRef, rafRef, captureElementRef, storeApi, layoutRef, actions } = session;
+  const { scrollRef, lastPointerRef, dragRef, rafRef, captureElementRef } = session;
   const scrollElement = scrollRef.current;
   const pointer = lastPointerRef.current;
   const drag = dragRef.current;
@@ -113,6 +113,13 @@ export function stepDragFrame(session: DragSession): void {
     safeSetPointerCapture(scrollElement, drag.pointerId);
     captureElementRef.current = scrollElement;
   }
+  extendDragToPointer(session, scrollElement, pointer, drag);
+  scheduleDragFrame(session);
+}
+
+/** The selection extends to the cell under the pointer, once a marker or checkbox drag left its anchor row. */
+function extendDragToPointer(session: DragSession, scrollElement: HTMLElement, pointer: { clientX: number; clientY: number }, drag: DragState): void {
+  const { storeApi, layoutRef, actions } = session;
   const state = storeApi.getState();
   const rowCount = state.viewIndex.length;
   const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
@@ -121,19 +128,15 @@ export function stepDragFrame(session: DragSession): void {
     row: Math.max(0, Math.min(coord.row, Math.max(0, rowCount - 1))),
   };
   if (drag.pendingOffAnchor) {
-    if (clamped.row === drag.anchor) {
-      scheduleDragFrame(session);
-      return;
-    }
+    if (clamped.row === drag.anchor) return;
     drag.pendingOffAnchor = false;
     drag.leftAnchor = true;
   }
   if (drag.mode === "range") actions.extendToAt(clamped);
   else if (drag.mode === "row") {
-    if (state.enableRangeSelection) getInternalActions(session.storeApi)._checkRowRangeAt(clamped.row);
+    if (state.enableRangeSelection) getInternalActions(storeApi)._checkRowRangeAt(clamped.row);
   }
   else actions.selectColumnAt(clamped.col, { extendFromLast: true });
-  scheduleDragFrame(session);
 }
 
 function releaseCapture(element: Element | null, pointerId: number | undefined): void {
@@ -207,6 +210,9 @@ function onDragUp(session: DragSession, endDrag: () => void, event: PointerEvent
   const drag = session.dragRef.current;
   if (!drag || drag.pointerId !== event.pointerId) return;
   const scrollElement = session.scrollRef.current;
+  const pointer = session.lastPointerRef.current;
+  // A release in the same frame as the last move would end the drag before that move's frame runs.
+  if (event.type === "pointerup" && scrollElement && pointer) extendDragToPointer(session, scrollElement, pointer, drag);
   const capturedByScroll = scrollElement !== null && session.captureElementRef.current === scrollElement;
   if (event.type === "pointercancel" || capturedByScroll) session.linkPressRef.current = null;
   if (capturedByScroll) resolvePendingClickAtUp(session, event, scrollElement);

@@ -482,6 +482,7 @@ type DragStartInput = DragRefs & {
   storeApi: FillStoreApiOf;
   disabled: boolean;
   runFrame: () => void;
+  previewAtPointer: () => void;
   stopLoop: () => void;
   endDrag: () => void;
   cancelFillDrag: () => void;
@@ -489,7 +490,7 @@ type DragStartInput = DragRefs & {
 
 /** The start of a fill drag on the handle: pointer capture, the frame loop, and the document listeners that end it. */
 function useFillDragStart(input: DragStartInput) {
-  const { scrollRef, storeApi, disabled, runFrame, stopLoop, endDrag, cancelFillDrag, dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef } = input;
+  const { scrollRef, storeApi, disabled, runFrame, previewAtPointer, stopLoop, endDrag, cancelFillDrag, dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef } = input;
   const beginDrag = useCallback(
     (source: GridRect, pointerId: number, captureElement?: Element) => {
       dragRef.current = { pointerId, source };
@@ -503,7 +504,11 @@ function useFillDragStart(input: DragStartInput) {
         };
         const onUp = (event: PointerEvent) => {
           if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          if (lastPointerRef.current) lastPointerRef.current.altKey = event.altKey;
+          if (lastPointerRef.current) {
+            lastPointerRef.current.altKey = event.altKey;
+            // A release in the same frame as the last move would end the drag before that move's frame runs.
+            previewAtPointer();
+          }
           endDrag();
         };
         const onCancel = (event: PointerEvent) => {
@@ -528,7 +533,7 @@ function useFillDragStart(input: DragStartInput) {
         };
       }
     },
-    [runFrame, endDrag, cancelFillDrag, dragRef, captureElementRef, rafRef, documentListenersRef, lastPointerRef],
+    [runFrame, previewAtPointer, endDrag, cancelFillDrag, dragRef, captureElementRef, rafRef, documentListenersRef, lastPointerRef],
   );
 
   // An <Activity> hide mid-drag runs this cleanup and keeps the hook, so the next press must find no stale drag.
@@ -619,6 +624,18 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     }
   }, []);
 
+  const previewAtPointer = useCallback(() => {
+    const scrollElement = scrollRef.current;
+    const pointer = lastPointerRef.current;
+    const drag = dragRef.current;
+    if (!scrollElement || !pointer || !drag) return;
+    const s = storeApi.getState();
+    const rowCount = s.viewIndex.length;
+    const colCount = s.visibleColumns.length;
+    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
+    fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount, colCount }));
+  }, [fillStore, scrollRef, storeApi]);
+
   const runFrame = useCallback(() => {
     const scrollElement = scrollRef.current;
     const pointer = lastPointerRef.current;
@@ -635,21 +652,14 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
     if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
 
-    const s = storeApi.getState();
-    const rowCount = s.viewIndex.length;
-    const colCount = s.visibleColumns.length;
-    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
-
-    const strip = computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount, colCount });
-    fillStore.getState().setFillPreview(strip);
-
+    previewAtPointer();
     rafRef.current = requestAnimationFrame(runFrame);
-  }, [fillStore, scrollRef, storeApi]);
+  }, [previewAtPointer, scrollRef]);
 
   const runFill = useRunFill({ storeApi, callbacksRef });
   const dragRefs = { dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef };
   const { endDrag, cancelFillDrag } = useFillDragEnd({ fillStore, stopLoop, runFill, ...dragRefs });
-  const onPointerDown = useFillDragStart({ scrollRef, storeApi, disabled, runFrame, stopLoop, endDrag, cancelFillDrag, ...dragRefs });
+  const onPointerDown = useFillDragStart({ scrollRef, storeApi, disabled, runFrame, previewAtPointer, stopLoop, endDrag, cancelFillDrag, ...dragRefs });
   const { fillDown, fillRight } = useFillShortcuts(disabled, storeApi, runFill);
 
   // Stable object identity when none of the four callbacks changed — the add-on's own plugin

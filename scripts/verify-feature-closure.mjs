@@ -12,7 +12,7 @@ const BLOCKS = resolve(root, "registry/default/blocks");
 const GRID = "registry/default/blocks/data-grid";
 const PLAIN_GRID_ENTRY = `${GRID}/data-grid.tsx`;
 // Gzip bytes of the plain grid's first load, measured; raise it to the new measure when a feature lands.
-const BUDGET_GZIP_BYTES = 176681;
+const BUDGET_GZIP_BYTES = 176706;
 // loaded by dynamic imports, so each is a chunk of its own and not part of the first load the budget measures
 const LAZY_CHUNKS = [`${GRID}/cell-types/date-calendar.tsx`, `${GRID}/cell-types/select-editor.tsx`];
 

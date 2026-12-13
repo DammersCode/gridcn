@@ -82,7 +82,7 @@ async function selectValueColumn(height: number) {
   }
 }
 
-async function dragHandleToRow(targetViewRow: number, opts?: { altKey?: boolean }) {
+async function dragHandleToRow(targetViewRow: number, opts?: { altKey?: boolean; releaseInSameFrame?: boolean }) {
   const handle = document.querySelector<HTMLElement>(gridAttrSelector("fillHandle"))!;
   expect(handle).not.toBeNull();
   const stride = fillColumns.length;
@@ -99,8 +99,10 @@ async function dragHandleToRow(targetViewRow: number, opts?: { altKey?: boolean 
       altKey: opts?.altKey ?? false,
     }),
   );
-  await new Promise((r) => requestAnimationFrame(r));
-  await new Promise((r) => requestAnimationFrame(r));
+  if (!opts?.releaseInSameFrame) {
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(r));
+  }
   document.dispatchEvent(
     new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, altKey: opts?.altKey ?? false }),
   );
@@ -122,6 +124,19 @@ describe("data-grid-fill add-on", () => {
     expect(onDataChange).toHaveBeenCalledTimes(1);
     const [nextData] = onDataChange.mock.calls[0]!;
     expect(nextData.map((r) => r.value)).toEqual([2, 4, 6, 8, 10, 5]);
+  });
+
+  it("a release in the same frame as the last move fills to the release row", async () => {
+    const onDataChange = mockDataChangeFn();
+    const data = makeFillRows(6);
+    data[0]!.value = 2;
+    data[1]!.value = 4;
+    await renderFillGrid(data, onDataChange);
+    await selectValueColumn(2);
+
+    await dragHandleToRow(4, { releaseInSameFrame: true });
+
+    expect(onDataChange.mock.calls[0]![0].map((r) => r.value)).toEqual([2, 4, 6, 8, 10, 5]);
   });
 
   it("a refused pointer capture does not break the drag", async () => {
