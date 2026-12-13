@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "../data-grid";
 import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import "@/app/global.css";
+import { clipboardEvent } from "./engine.test-helper";
 
 type Row = { id: string; name: string };
 
@@ -136,7 +137,7 @@ describe("error state", () => {
     const fireClipboard = (type: "cut" | "paste") => async (target: HTMLElement | SVGElement) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData("text/plain", "Pasted");
-      return !target.dispatchEvent(new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData }));
+      return !target.dispatchEvent(clipboardEvent(type, clipboardData));
     };
     const inputs = [
       ["Delete", pressKeys("{Delete}")],

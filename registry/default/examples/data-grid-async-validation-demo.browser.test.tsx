@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import DataGridAsyncValidationDemo from "./data-grid-async-validation-demo";
 import "@/app/global.css";
+import { clipboardEvent } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 const skuCells = () => [...document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="sku"]')];
 
@@ -10,7 +11,7 @@ const skuCells = () => [...document.querySelectorAll<HTMLElement>('[role="gridce
 function dispatchPaste(text: string): void {
   const dataTransfer = new DataTransfer();
   dataTransfer.setData("text/plain", text);
-  document.querySelector<HTMLElement>('[role="grid"]')!.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
+  document.querySelector<HTMLElement>('[role="grid"]')!.dispatchEvent(clipboardEvent("paste", dataTransfer));
 }
 
 describe("async validation demo", () => {

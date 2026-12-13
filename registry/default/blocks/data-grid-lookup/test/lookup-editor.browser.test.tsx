@@ -6,6 +6,7 @@ import { frame } from "@/registry/default/blocks/data-grid/test/frame-wait.test-
 import { lookupCellType } from "../lookup-cell-type";
 import type { LookupFetchRequest, LookupOption, LookupOptions, LookupValue } from "../lookup-model";
 import "@/app/global.css";
+import { clipboardEvent } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; customer: LookupValue };
 const acme: LookupOption = { value: "c1", label: "Acme" };
@@ -39,11 +40,9 @@ async function openEditor() {
   await userEvent.dblClick(cell);
 }
 
-// Firefox ignores clipboardData on an untrusted event, so a synthetic paste carries no text there.
-const syntheticClipboard = server.browser !== "firefox";
 
 describe("lookup editor", () => {
-  it.skipIf(!syntheticClipboard)("keeps the labels the editor listed when an inline fetchOptions changes identity", async () => {
+  it("keeps the labels the editor listed when an inline fetchOptions changes identity", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onDataChange = vi.fn();
     const data: Row[] = [{ id: "r1", customer: acme }];
@@ -67,7 +66,7 @@ describe("lookup editor", () => {
     await view.rerender(tree());
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/plain", "Globex");
-    document.querySelector('[role="grid"]')!.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
+    document.querySelector('[role="grid"]')!.dispatchEvent(clipboardEvent("paste", dataTransfer));
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalled());
     const identityWarnings = warn.mock.calls.filter((call) => String(call[0]).includes("[data-grid-lookup]"));
     warn.mockRestore();
@@ -75,7 +74,7 @@ describe("lookup editor", () => {
     expect(identityWarnings).toHaveLength(0);
   });
 
-  it.skipIf(!syntheticClipboard)("keeps the labels the editor listed under a labelCacheKey", async () => {
+  it("keeps the labels the editor listed under a labelCacheKey", async () => {
     const { onDataChange } = await setup(makeOptions({ labelCacheKey: "t1" }));
     await openEditor();
     await expect.element(page.getByRole("option", { name: "Globex" })).toBeVisible();
@@ -83,7 +82,7 @@ describe("lookup editor", () => {
     await expect.element(page.getByRole("option", { name: "Globex" })).not.toBeInTheDocument();
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/plain", "Globex");
-    document.querySelector('[role="grid"]')!.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
+    document.querySelector('[role="grid"]')!.dispatchEvent(clipboardEvent("paste", dataTransfer));
     await vi.waitFor(() => expect(onDataChange).toHaveBeenCalled());
     expect(firstCustomer(onDataChange)).toEqual(globex);
   });

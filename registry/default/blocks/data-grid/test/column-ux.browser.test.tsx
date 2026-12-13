@@ -5,6 +5,7 @@ import { defineColumns, DataGrid, DataGridBody, DataGridHeader, DataGridProvider
 import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
+import { clipboardEvent } from "./engine.test-helper";
 
 type Row = { id: string; name: string; email: string; age: number };
 
@@ -54,7 +55,7 @@ async function pointerDrag(from: HTMLElement, toX: number, toY: number, opts?: {
 async function copyText(): Promise<string> {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
   const dataTransfer = new DataTransfer();
-  const event = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: dataTransfer });
+  const event = clipboardEvent("copy", dataTransfer);
   grid.dispatchEvent(event);
   await new Promise((r) => setTimeout(r, 0));
   return dataTransfer.getData("text/plain");

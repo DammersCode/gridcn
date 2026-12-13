@@ -15,6 +15,7 @@ import { StoreProbe } from "./store-probe.test-helper";
 import type { DataGridStoreState } from "../data-grid-sdk";
 // real stylesheet so Tailwind's grid/overflow utilities actually apply
 import "@/app/global.css";
+import { clipboardEvent } from "./engine.test-helper";
 
 type Row = { id: string; name: string; score: number };
 
@@ -77,7 +78,7 @@ function dispatchPaste(text: string): void {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
   const dataTransfer = new DataTransfer();
   dataTransfer.setData("text/plain", text);
-  grid.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
+  grid.dispatchEvent(clipboardEvent("paste", dataTransfer));
 }
 
 describe("async Standard Schema on paste", () => {

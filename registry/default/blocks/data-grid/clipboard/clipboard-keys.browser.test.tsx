@@ -5,15 +5,13 @@ import { DataGrid, defineColumns, type DataGridApi } from "../data-grid";
 import { GRID_ATTR } from "../data-grid-sdk";
 import type { DataChange } from "../types";
 import "@/app/global.css";
+import { clipboardEvent } from "../test/engine.test-helper";
 
 type Row = { id: string; name: string; note: string };
 const rows = (prefix: string): Row[] => [0, 1, 2].map((i) => ({ id: `${prefix}-${i}`, name: `${prefix} ${i}`, note: "" }));
 const spy = () => vi.fn<(next: readonly Row[], change: DataChange<Row>) => void>();
 
 let listening = new AbortController();
-// Firefox ignores clipboardData on an untrusted event, so a synthetic paste carries no text there.
-const transfer = new DataTransfer();
-const syntheticClipboard = new ClipboardEvent("paste", { clipboardData: transfer }).clipboardData === transfer;
 afterEach(() => listening.abort());
 
 // Real key presses: the browser fires the native clipboard events at the element its engine picks (Firefox: the selection holder or <body>).
@@ -117,13 +115,13 @@ describe("clipboard keys on a grid cell", () => {
     expect({ sibling: nameOf(spies.sibling.mock.calls[0], "sibling-0"), nested: nameOf(spies.nested.mock.calls[0], "inner-1"), host: spies.host.mock.calls.length }).toEqual({ sibling: "Pasted", nested: "Pasted", host: 0 });
   });
 
-  it.skipIf(!syntheticClipboard)("a paste that starts in an outer cell while the nested grid holds the focus reaches only the outer grid", async () => {
+  it("a paste that starts in an outer cell while the nested grid holds the focus reaches only the outer grid", async () => {
     const { spies, cellOf, nameOf } = await renderGrids();
     await userEvent.click(cellOf("host 2"));
     await userEvent.click(cellOf("inner 1"));
     const data = new DataTransfer();
     data.setData("text/plain", "Synthetic");
-    cellOf("host 2").dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: data }));
+    cellOf("host 2").dispatchEvent(clipboardEvent("paste", data, { composed: true }));
     await expect.poll(() => spies.host.mock.calls.length).toBe(1);
     expect({ host: nameOf(spies.host.mock.calls[0], "host-2"), nested: spies.nested.mock.calls.length }).toEqual({ host: "Synthetic", nested: 0 });
   });

@@ -20,6 +20,7 @@ import CustomCellDemo from "@/registry/default/examples/data-grid-custom-cell-de
 import LargeDataDemo from "@/registry/default/examples/data-grid-large-data-demo";
 import { watchDom } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
+import { clipboardEvent } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 const pendingShows = () => document.body.textContent?.includes("Asking the server for the lock...") ?? false;
 
@@ -174,7 +175,7 @@ describe("build docs demos", () => {
     await userEvent.click(cell);
     const clipboardData = new DataTransfer();
     clipboardData.setData("text/plain", " $8.75 ");
-    cell.element().dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData }));
+    cell.element().dispatchEvent(clipboardEvent("paste", clipboardData, { composed: true }));
     await expect.poll(() => cellTexts("price")[0]).toBe("8.75");
   });
 
