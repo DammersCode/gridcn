@@ -84,6 +84,19 @@ function scrollTopBeforeCommit(element: HTMLElement, maxTop: number): number {
   return live < snapshotTop && live >= maxTop - CLAMP_TOLERANCE_PX ? snapshotTop : live;
 }
 
+/**
+ * The scroll top that keeps the rows in place across a commit, or `null`. A height change above the first visible row
+ * shifts it by the offset delta; a scrolled grid also shifts by a change of the space above data row 0, such as the error bar.
+ */
+function anchorTarget(input: { element: HTMLElement; snapshot: ScrollSnapshot; previousGeometry: RowGeometry | undefined; rowGeometry: RowGeometry | undefined; maxTop: number; topShift: number; viewport: number }): number | null {
+  const { element, snapshot, previousGeometry, rowGeometry, maxTop, topShift } = input;
+  // Checked before the scrollTop read, which forces layout: a uniform geometry is new on every row-count change.
+  const mayMove = previousGeometry !== rowGeometry && (previousGeometry?.uniform === null || rowGeometry?.uniform === null);
+  if (mayMove) return anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop), snapshot.isScrolling && snapshot.directionTop < 0 ? input.viewport : 0);
+  const top = topShift === 0 ? 0 : scrollTopBeforeCommit(element, maxTop);
+  return top > 0 ? top + topShift : null;
+}
+
 /** Leading velocity rows and the window edges for rows of different heights: each px distance resolves through `indexAt`. */
 function variableWindow(geometry: RowGeometry, top: number, bottom: number, velocityPx: number, overscan: number, scrollingUp: boolean) {
   const { indexAt } = geometry;
@@ -207,18 +220,19 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
   // A height change above the first visible row shifts the scroll by its offset delta.
   const maxTopRef = useRef<number | null>(null);
   const anchorGeometryRef = useRef(rowGeometry);
+  const anchorDataRowTopRef = useRef(dataRowTop);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const snapshot = tick.snapshot;
     const previousGeometry = anchorGeometryRef.current;
     anchorGeometryRef.current = rowGeometry;
+    const topShift = dataRowTop - anchorDataRowTopRef.current;
+    anchorDataRowTopRef.current = dataRowTop;
     if (!element || !snapshot) return;
     const maxTop = maxScrollTop({ rowCount, rowHeight, dataRowTop, bottomInset, overscan, rowGeometry }, snapshot.clientHeight);
     const previous = maxTopRef.current;
     maxTopRef.current = maxTop;
-    // Checked before the scrollTop read, which forces layout: a uniform geometry is new on every row-count change.
-    const mayMove = previousGeometry !== rowGeometry && (previousGeometry?.uniform === null || rowGeometry?.uniform === null);
-    const anchored = mayMove ? anchoredScrollTop(previousGeometry, rowGeometry, scrollTopBeforeCommit(element, maxTop), snapshot.isScrolling && snapshot.directionTop < 0 ? snapshot.clientHeight - dataRowTop - bottomInset : 0) : null;
+    const anchored = anchorTarget({ element, snapshot, previousGeometry, rowGeometry, maxTop, topShift, viewport: snapshot.clientHeight - dataRowTop - bottomInset });
     if (anchored !== null) {
       const moved = getElementStore(element).anchorScrollTop(anchored, maxTop);
       setTick((prev) => ({ estimate: prev.estimate, snapshot: moved, token: prev.token + 1 }));

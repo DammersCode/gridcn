@@ -50,6 +50,15 @@ describe("isOwnEvent", () => {
     expect(isOwnEvent({ target: child(nested) }, nested)).toBe(true);
   });
 
+  it.each(["data-grid-error-state", "data-grid-empty-state", "data-grid-loading-state"])("does not own a control inside its own %s, but a nested grid there owns its own", (attr) => {
+    const root = host();
+    const state = child(root, { [attr]: "" });
+    expect(isOwnEvent({ target: child(state, { role: "button" }) }, root)).toBe(false);
+    const nested = gridRoot("nested");
+    state.append(nested);
+    expect(isOwnEvent({ target: child(nested) }, nested)).toBe(true);
+  });
+
   it("does not own a target inside its own detail element", () => {
     const root = host();
     const detail = child(root, { "data-grid-detail": "host" });

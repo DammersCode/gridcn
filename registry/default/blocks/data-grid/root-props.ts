@@ -79,8 +79,8 @@ export type DataGridRootProps<TData = unknown> = {
   loadingState?: ReactNode | LoadingStateRenderer | undefined;
   /**
    * A failed load. Any value but `undefined`, `null`, and `false` shows the error state: with zero rows a centered
-   * message with a Retry button, with rows an alert bar one row high under the header. The bar takes its own row,
-   * so the rows move down by one row and stay visible.
+   * message with a Retry button, with rows an alert bar under the header, at least one row high. The bar takes space
+   * of its own, so the rows move down by its height and stay visible.
    * The text is `labels.grid.errorState`; the error itself is never rendered. Presentational only: pair it
    * with `onRetry` (the server-rows hook passes both through `gridProps`).
    */
@@ -89,7 +89,7 @@ export type DataGridRootProps<TData = unknown> = {
   onRetry?: (() => void) | undefined;
   /**
    * Replaces the built-in error state. A node, or a function receiving `{ error, retry }`. The grid keeps only the
-   * place: centered without rows, a bar one row high with rows. It adds no tint, border, or padding. When a focused
+   * place: centered without rows, a bar that grows with the content over rows. It adds no tint, border, or padding. When a focused
    * control inside it unmounts with the bar, focus returns to the grid.
    */
   errorState?: ReactNode | ErrorStateRenderer | undefined;

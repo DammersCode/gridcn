@@ -128,35 +128,118 @@ describe("error state", () => {
       }
     });
 
-    const pressKeys = (keys: string) => (_retry: Element) => userEvent.keyboard(keys);
-    const fireClipboard = (type: "cut" | "paste") => async (retry: Element) => {
+    const pressKeys = (keys: string) => async (_target: HTMLElement | SVGElement) => {
+      await userEvent.keyboard(keys);
+      return false;
+    };
+    // the grid cancels a cut or paste it takes, before any async work
+    const fireClipboard = (type: "cut" | "paste") => async (target: HTMLElement | SVGElement) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData("text/plain", "Pasted");
-      // the grid cancels a cut or paste it takes, before any async work
-      expect(retry.dispatchEvent(new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData })), `${type} left to the browser`).toBe(true);
+      return !target.dispatchEvent(new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData }));
     };
-    it.each([
+    const inputs = [
       ["Delete", pressKeys("{Delete}")],
       ["Backspace", pressKeys("{Backspace}")],
       ["a letter", pressKeys("x")],
       ["F2", pressKeys("{F2}")],
       ["a cut", fireClipboard("cut")],
       ["a paste", fireClipboard("paste")],
-    ] as const)("%s on a focused Retry leaves the selected cells alone", async (_case, act) => {
-      const onDataChange = vi.fn();
+    ] as const;
+    it.each(inputs.flatMap(([name, act]) => [[name, act, "Retry", false], [name, act, "the active cell", true]] as const))(
+      "%s on %s: the grid takes it only from the cell",
+      async (_case, act, on, takes) => {
+        const onDataChange = vi.fn();
+        await render(
+          <div style={{ height: 300, width: 500 }}>
+            <DataGrid data={wideRows} columns={wideColumns} getRowId={(r: Wide) => r.id} className="h-72" error={new Error("down")} onRetry={() => {}} onDataChange={onDataChange} />
+          </div>,
+        );
+        const cell = page.getByRole("gridcell", { name: "City 1" }).element();
+        await userEvent.click(cell);
+        await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+        const target = on === "Retry" ? page.getByRole("button", { name: "Retry" }).element() : cell;
+        target.focus();
+        const cancelled = await act(target);
+        await expect.poll(() => cancelled || document.querySelector("[data-editing]") !== null || onDataChange.mock.calls.length > 0).toBe(takes);
+      },
+    );
+
+    it("Shift+Tab from Retry returns to the active cell, and Tab leaves the grid", async () => {
       await render(
         <div style={{ height: 300, width: 500 }}>
-          <DataGrid data={wideRows} columns={wideColumns} getRowId={(r: Wide) => r.id} className="h-72" error={new Error("down")} onRetry={() => {}} onDataChange={onDataChange} />
+          <DataGrid data={wideRows} columns={wideColumns} getRowId={(r: Wide) => r.id} className="h-72" error={new Error("down")} onRetry={() => {}} />
+          <input aria-label="after" />
         </div>,
       );
-      await userEvent.click(page.getByRole("gridcell", { name: "City 1" }).element());
-      await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+      const cell = page.getByRole("gridcell", { name: "City 1" }).element();
+      await userEvent.click(cell);
+      await userEvent.tab();
       const retry = page.getByRole("button", { name: "Retry" }).element();
-      retry.focus();
-      await act(retry);
-      expect(document.querySelector("[data-editing]")).toBeNull();
-      expect(onDataChange).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(retry);
+      await userEvent.tab({ shift: true });
+      expect(document.activeElement).toBe(cell);
+      retry.focus();
+      await userEvent.tab();
+      expect(document.activeElement).toBe(page.getByLabelText("after").element());
+    });
+
+    it("grows with a custom errorState taller than a compact row, so its button shows in full", async () => {
+      await render(
+        <div style={{ height: 300, width: 500 }}>
+          <DataGrid
+            data={wideRows}
+            columns={wideColumns}
+            getRowId={(r: Wide) => r.id}
+            className="h-72"
+            density="compact"
+            error={new Error("down")}
+            errorState={({ retry }) => (
+              <div className="flex flex-col items-center gap-1 py-2">
+                <span>The server is down.</span>
+                <button type="button" className="h-8 px-3" onClick={retry}>
+                  Reload
+                </button>
+              </div>
+            )}
+            onRetry={() => {}}
+          />
+        </div>,
+      );
+      const button = page.getByRole("button", { name: "Reload" }).element();
+      await expect.poll(() => {
+        const bar = document.querySelector('[role="row"]:has([data-grid-error-state])')!.getBoundingClientRect();
+        const box = button.getBoundingClientRect();
+        const row0 = page.getByRole("gridcell", { name: "City 0" }).element().getBoundingClientRect();
+        return box.top >= bar.top && box.bottom <= bar.bottom && row0.top >= bar.bottom - 0.5;
+      }).toBe(true);
+      const box = button.getBoundingClientRect();
+      expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(button);
+    });
+
+    it("keeps the rows of a scrolled grid in place when the error shows and clears", async () => {
+      const set = { error: (_error: unknown) => {} };
+      function Toggle() {
+        const [error, setError] = useState<unknown>(null);
+        set.error = setError;
+        return <DataGrid data={wideRows} columns={wideColumns} getRowId={(r: Wide) => r.id} className="h-72" error={error} onRetry={() => {}} />;
+      }
+      await render(
+        <div style={{ height: 300, width: 500 }}>
+          <Toggle />
+        </div>,
+      );
+      const grid = page.getByRole("grid").element();
+      grid.scrollTop = 200;
+      const topOf = () => page.getByRole("gridcell", { name: "City 10" }).element().getBoundingClientRect().top;
+      await expect.poll(topOf).toBeGreaterThan(0);
+      const before = topOf();
+      set.error(new Error("down"));
+      await expect.element(page.getByRole("alert")).toBeInTheDocument();
+      await expect.poll(topOf).toBeCloseTo(before, 0);
+      set.error(null);
+      await expect.poll(() => document.querySelector("[data-grid-error-state]")).toBeNull();
+      await expect.poll(topOf).toBeCloseTo(before, 0);
     });
   });
 

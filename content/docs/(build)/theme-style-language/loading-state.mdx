@@ -120,9 +120,9 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
 ## Error state [#error-state]
 
-A failed load needs its own message. Any `error` value except `undefined`, `null`, and `false` shows it. With zero rows, the grid centers a message with a Retry button. With rows present, an alert bar one row high appears under the header. The bar takes its own row, so the rows move down by one row and stay visible. The text comes from `labels.grid.errorState`, and the built-in display never shows the error value.
+A failed load needs its own message. Any `error` value except `undefined`, `null`, and `false` shows it. With zero rows, the grid centers a message with a Retry button. With rows present, an alert bar appears under the header. It is at least one row high and grows with its content. The rows move down by its height and stay visible. The text comes from `labels.grid.errorState`, and the built-in display never shows the error value.
 
-Pressing Retry runs `onRetry`. If you omit `onRetry`, the button stays hidden. `errorState` replaces the built-in error state with a node, or with a function that receives `{ error, retry }`. `retry` is `undefined` without `onRetry`. The grid keeps only the place of the bar, one row high over rows, and adds no tint, border, or padding. This grid shows its own message and a Retry button:
+Pressing Retry runs `onRetry`. If you omit `onRetry`, the button stays hidden. `errorState` replaces the built-in error state with a node, or with a function that receives `{ error, retry }`. `retry` is `undefined` without `onRetry`. The grid keeps only the place of the bar and adds no tint, border, or padding. This grid shows its own message and a Retry button:
 
 ```tsx
 "use client";

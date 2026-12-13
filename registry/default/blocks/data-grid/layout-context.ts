@@ -226,7 +226,7 @@ export type DataGridRootContextValue = {
   headerRows: readonly (readonly HeaderSegment[])[];
   /** The validated `columnGroups`; null without groups. */
   columnGroupModel: ColumnGroupModel | null;
-  /** The height (px) between the header and data row 0: the pinned-top row band, plus one row while the error bar shows over rows. */
+  /** The height (px) between the header and data row 0: the pinned-top row band, plus the error bar's height while it shows over rows. */
   pinnedTopHeight: number;
   /** Pinned-bottom row band height (px); 0 when `rowBands` is unset or its `bottomRows` is empty. */
   pinnedBottomHeight: number;
