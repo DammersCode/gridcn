@@ -23,7 +23,8 @@ export type DataGridApi<TData> = {
   /**
    * Runs what the key bound to `action` runs, whether or not a key is bound: a `commands` entry with its
    * `when` and `scope`, else the built-in with its guards (`readOnly`, checked-row targets, `createRow`).
-   * Does nothing before the grid mounts.
+   * During an edit it runs only a command with `scope: "editing"` or `"always"` whose `when` passes, and never
+   * a built-in. Outside an edit a `scope: "editing"` command runs nothing. Does nothing before the grid mounts.
    */
   runShortcut(action: keyof Keymap): void;
   /** A non-reactive snapshot of the current selection in stable {@link CellRef} terms. */

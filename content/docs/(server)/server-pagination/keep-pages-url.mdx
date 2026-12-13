@@ -136,7 +136,7 @@ export function OrdersGrid() {
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
       <DataGridUrlState spec={["sort", "filter", "search"]} />
-      <DataGridRoot {...server.rootProps} className="h-96">
+      <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

@@ -176,7 +176,7 @@ export function SalesGrid() {
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
       <DataGridViews />
-      <DataGridRoot {...server.rootProps} className="h-96">
+      <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

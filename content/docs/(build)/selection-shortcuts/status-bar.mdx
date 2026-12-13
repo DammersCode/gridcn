@@ -74,11 +74,13 @@ Set the banner text with `labels.statusBar.pageSelected`, `selectAllMatching`, `
 
 | Reason | Cause |
 | --- | --- |
-| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, a pivot is on, or `isRowSelectable` is set and the result outruns the shown rows or is a server tree. |
-| `"needs-across-filters"` | The result outruns the shown rows, and `checkedRowsLifetime` is not `"across-filters"`. |
-| `"needs-total-row-count"` | A server-sorted or server-filtered grid, or a view with unloaded rows, has no `totalRowCount`. |
+| `"disabled"` | `enableRowSelection` or `enableMultiRowSelection` is `false`, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid whose result outruns the shown rows under `checkedRowsLifetime="across-filters"`. |
+| `"needs-across-filters"` | The result outruns the shown rows, and `checkedRowsLifetime` is not `"across-filters"`. On a flat grid with `isRowSelectable`, this reason comes before `"disabled"`. |
+| `"needs-total-row-count"` | A server-sorted or server-filtered grid, or a view with unloaded rows, has no `totalRowCount`. A result that spans another page or closed groups answers `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`. |
 | `"server-held"` | The server hook holds the rows of the previous spec. |
 | `"too-many-checks"` | A tree check needs more than 100,000 check decisions. |
+
+A result outruns the shown rows when it spans another page, holds closed groups, or has `totalRowCount`. A client tree with `isRowSelectable` checks only its selectable rows. On a paged client tree, it checks them on every page under `"across-filters"`.
 
 ## When it computes [#when-it-computes]
 

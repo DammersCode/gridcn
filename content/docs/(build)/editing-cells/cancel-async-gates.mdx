@@ -99,7 +99,7 @@ export function TimedGrid({ rows }: { rows: Row[] }) {
       gateTimeoutMs={{ processPaste: 10_000, onBeforeEditStart: 3_000 }}
       onGateAborted={({ gate, reason }) => console.warn(gate, reason)}
     >
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

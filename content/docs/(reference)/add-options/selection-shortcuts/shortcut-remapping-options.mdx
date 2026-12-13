@@ -134,7 +134,7 @@ export function ShortcutsGrid() {
       keymap={{ selectAll: ["mod+a", "F8"] }}
       plugins={[keys.plugin]}
     >
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

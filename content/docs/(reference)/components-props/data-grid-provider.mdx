@@ -52,7 +52,7 @@ export function OrderGrid() {
   return (
     <DataGridProvider defaultData={orders} columns={columns}>
       <ClearButton />
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

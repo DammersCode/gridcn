@@ -184,7 +184,8 @@ export type DataGridSyncProps<TData = unknown> = {
   defaultPage?: number | (() => number | null | undefined) | undefined;
   onPageChange?: ((page: number) => void) | undefined;
   /**
-   * Aborts an async gate (`onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, an async `validate` holding a paste, fill, or clear) whose promise
+   * Aborts an async gate (`onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, an async `validate` holding a paste, fill, or clear, `processFill` of the fill add-on,
+   * `resolveTexts` of a lookup paste) whose promise
    * has not settled after this many ms (one number for every gate, or a number per gate name): its `signal` aborts, the action is cancelled, and the next action can start. Default: off
    * (a gate waits for its promise).
    */

@@ -41,7 +41,7 @@ const columns = defineColumns<Person>()([
 export function PagedGrid({ rows }: { rows: Person[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns} defaultPageSize={25}>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

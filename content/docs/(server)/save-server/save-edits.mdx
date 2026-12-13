@@ -106,8 +106,8 @@ const server = useDataGridServerRows<Order>({
   fetchRows,
   onSave: save,
 });
-
-return <DataGrid {...server.gridProps} columns={columns} className="h-96" />;
+const grid = { ...server.gridProps, columns, className: "h-96" };
+return <DataGrid aria-label="Rows" {...grid} />;
 ```
 
 `refreshAfterSave` takes one of these values:

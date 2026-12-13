@@ -63,9 +63,9 @@ An event belongs to the outer grid only when its nearest grid root is the outer 
 
 | Change | 2.1 | 2.2 | What to change |
 |---|---|---|---|
-| <span id="expanded-rule" />`ExpandedState` | `mode` is `"collapsed"` or `"expanded"` | `mode` can also be `"depth"`, with `depth`, or `"rule"` | Give a `switch` on `mode` a case for `"depth"` and `"rule"`. Read the open rows from the mode and `ids`, not from `ids` alone. |
-| <span id="tree-checks-follow-rows" />Checks on a client tree | Dropped on collapse. Header and paged `selectAllMatching()` check shown rows | Kept. Both check every row, new rows too without a filter or page | Uncheck them in `onExpandedChange`. |
-| <span id="duplicate-rows-closed-parent" />`duplicateRows(ids)` | It skips a row outside the view | It copies the row | Pass only the ids you want copied. |
+| <span id="expanded-rule" />`ExpandedState` | `mode` is `"collapsed"` or `"expanded"` | `mode` can also be `"depth"`, with `depth`, or `"rule"` | Give a `switch` on `mode` a case for `"depth"` and `"rule"`. Read the open rows from the mode and `ids`. |
+| <span id="tree-checks-follow-rows" />Checks on a client tree | Dropped on collapse. Header and paged `selectAllMatching()` check shown rows | Kept. Both check every row, new rows too without a filter or page. Paged needs `"across-filters"` | Uncheck them in `onExpandedChange`. |
+| <span id="duplicate-rows-closed-parent" />`duplicateRows(ids)` | It skips a row outside the view | It copies the row | Pass only the ids to copy. |
 | <span id="select-all-matching-check-cap" />The result of `selectAllMatching()` | `reason` has four values | `reason` can also be `"too-many-checks"` | Give a `switch` on `reason` a case for `"too-many-checks"`. |
 | <span id="selected-rows-tree-mode" />`DataGridSelectedRows` | `mode` is `"ids"` or `"allMatching"`, and both modes carry `ids` and `excludedIds` | `mode` can also be `"tree"`, which carries neither | Give a `switch` on `mode` a case for `"tree"`. Test for `"allMatching"` before you read `excludedIds`. Answer `"tree"` with `parseTreeSelection`, or throw. |
 
