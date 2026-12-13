@@ -54,8 +54,7 @@ describe("longText editor", () => {
     expect(document.activeElement).toBe(textareaOf());
   });
 
-  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
-  it.skipIf(!focusesButtonsAndLinks)("opens the popup again but leaves the focus on a button the user moved to", async () => {
+  it("opens the popup again but leaves the focus on a button the user moved to", async () => {
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
@@ -66,7 +65,8 @@ describe("longText editor", () => {
       resolvers[0]!();
       await expect.poll(textareaOf).not.toBeNull();
       await frames(5);
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }

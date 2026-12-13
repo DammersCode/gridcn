@@ -36,6 +36,7 @@ import { EditingCellTypeContext } from "./interaction/editing-cell-type";
 import { isCellEditorEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { closestGridRoot } from "./interaction/closest-grid-root";
 import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
+import { UNFOCUSED_ON_PRESS } from "./interaction/focus-is-free";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import type { DetailCellMeta } from "./rows/detail-cell-meta";
@@ -197,13 +198,22 @@ function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActiv
   const focusLeftGridRef = useRef(false);
   useEffect(() => {
     if (!isEditing) return;
-    const onFocusOut = (event: FocusEvent) => {
-      const target = event.relatedTarget;
-      // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
-      focusLeftGridRef.current = target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
+    // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
+    const outsideGrid = (target: EventTarget | null) => target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
+    let pressed: Element | null = null;
+    // Safari does not focus a pressed button or link, so its press moves the focus to no element
+    const onPress = (event: PointerEvent) => {
+      pressed = event.target instanceof Element ? event.target.closest(UNFOCUSED_ON_PRESS) : null;
     };
+    const onFocusOut = (event: FocusEvent) => {
+      focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed);
+    };
+    document.addEventListener("pointerdown", onPress, true);
     document.addEventListener("focusout", onFocusOut, true);
-    return () => document.removeEventListener("focusout", onFocusOut, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+    };
   }, [isEditing, cellRef]);
   // React delivers a guard's focus late; a stale event must not undo a Tab out
   const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {

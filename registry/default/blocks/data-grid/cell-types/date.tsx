@@ -13,7 +13,7 @@ import { CellSpan } from "./cell-span";
 import { COMPARISON_FILTER_OPERATORS, SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS } from "./capabilities";
 import { displayText } from "./display-text";
 import { useCommitGuard } from "../interaction/use-commit-guard";
-import { focusIsFree } from "../interaction/focus-is-free";
+import { focusIsFree, pressedOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
 import { useCellTextInsets, useRejectDraft } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { DataGridStoreContext } from "../store/store-context";
@@ -270,12 +270,13 @@ function DateEditor({
   const [calendarOpen, setCalendarOpen] = useState(!calendarTrigger);
   // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes, since Base UI can ask twice.
   const reopenFocus = useRef<boolean | null>(null);
+  const pressed = usePressedControl();
   const committed = useCommitGuard({
     rejectionCount,
     onRejected: () => {
       // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
       if (open) return;
-      reopenFocus.current = focusIsFree(triggerRef.current);
+      reopenFocus.current = focusIsFree(triggerRef.current, pressed.current);
       setOpen(true);
     },
   });
@@ -378,6 +379,8 @@ function DateEditor({
         aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         initialFocus={() => reopenFocus.current ?? true}
+        // a press on a button or link outside keeps the focus off the trigger, also where Safari did not focus it
+        finalFocus={() => !pressedOutsideGrid(pressed.current, triggerRef.current)}
         align={align}
         dir={dir}
         alignOffset={() => -measure().start}

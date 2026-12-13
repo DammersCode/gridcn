@@ -148,8 +148,7 @@ describe("date editor", () => {
     expect(changes).toHaveLength(0);
   });
 
-  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
-  it.skipIf(!focusesButtonsAndLinks)("opens the popup again but leaves the focus on a button outside the grid that the user moved to before a validation rejects", async () => {
+  it("opens the popup again but leaves the focus on a button outside the grid that the user moved to before a validation rejects", async () => {
     const resolvers: (() => void)[] = [];
     const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
     const outside = document.body.appendChild(document.createElement("button"));
@@ -172,7 +171,8 @@ describe("date editor", () => {
       await expect.poll(inputOf).not.toBeNull();
       // Base UI moves the open focus in a microtask and a frame, so the check waits past both
       for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }

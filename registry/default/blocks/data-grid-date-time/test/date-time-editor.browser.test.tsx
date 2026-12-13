@@ -255,8 +255,7 @@ describe("dateTime editor", () => {
     await expect.poll(editor).toBeNull();
   });
 
-  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
-  it.skipIf(!focusesButtonsAndLinks)("commits on a click outside the grid and leaves the focus on the clicked control", async () => {
+  it("commits on a click outside the grid and leaves the focus on the clicked control", async () => {
     const changes: (readonly Row[])[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
@@ -268,7 +267,8 @@ describe("dateTime editor", () => {
       await userEvent.click(outside);
       await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-01-01T09:00:00.000Z");
       await expect.poll(editor).toBeNull();
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }
@@ -386,8 +386,7 @@ describe("dateTime editor", () => {
     expect(document.activeElement).toBe(inputOf());
   });
 
-  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
-  it.skipIf(!focusesButtonsAndLinks)("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
+  it("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
@@ -399,7 +398,8 @@ describe("dateTime editor", () => {
       resolvers[0]!();
       await expect.poll(inputOf).not.toBeNull();
       await frames(5);
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }

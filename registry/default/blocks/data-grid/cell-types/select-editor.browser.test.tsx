@@ -86,8 +86,7 @@ describe("select editor", () => {
     expect(changes).toHaveLength(0);
   });
 
-  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
-  it.skipIf(!focusesButtonsAndLinks)("keeps the list closed and the focus on a button the user moved to before a pick is rejected", async () => {
+  it("keeps the list closed and the focus on a button the user moved to before a pick is rejected", async () => {
     const resolvers: (() => void)[] = [];
     const deferred = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
     const deferredColumns = defineColumns<Row>()([{ id: "status", header: "Status", accessorKey: "status", type: "select", width: 200, options: { choices: ["Open", "Done"] }, validate: deferred as never }] as const);
@@ -103,7 +102,8 @@ describe("select editor", () => {
       await expect.poll(() => cellOf().textContent).toContain("taken");
       await frames(5);
       expect(document.querySelector('[role="listbox"]')).toBeNull();
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }
