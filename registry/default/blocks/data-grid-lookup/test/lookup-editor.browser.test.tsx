@@ -38,6 +38,8 @@ function firstCustomer(spy: { mock: { calls: unknown[][] } }): LookupValue | und
 async function openEditor() {
   const cell = page.getByRole("gridcell").filter({ hasText: /Acme|c9/ }).first();
   await userEvent.dblClick(cell);
+  // typing starts only once the combobox holds the focus, which Firefox moves there a little later
+  await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
 }
 
 
@@ -251,7 +253,7 @@ describe("lookup editor", () => {
 
   it("opens no editor on a readOnly grid", async () => {
     await setup(makeOptions(), undefined, true);
-    await openEditor();
+    await userEvent.dblClick(page.getByRole("gridcell").filter({ hasText: /Acme|c9/ }).first());
     expect(document.querySelector("[role=combobox]")).toBeNull();
   });
 
