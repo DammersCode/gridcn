@@ -53,7 +53,7 @@ To handle a load in its own place, pass `onError` to `useDataGridServerRows`. It
 
 ## A failed load [#a-failed-load]
 
-A `fetchRows` that rejects, throws, or resolves without a `rows` array counts as a failure. The grid keeps the last good rows on screen. With rows, the error state is a slim bar under the header. Without rows, it is a message in the body.
+A `fetchRows` that rejects, throws, or resolves without a `rows` array counts as a failure. The grid keeps the last good rows on screen. With rows, the error state is a bar one row high under the header. Without rows, it is a message in the body.
 
 The user presses Retry, or your code calls `server.retry()`. It repeats the failed request and does nothing without an error. A new request clears the error. A request that the hook aborts, for example after a page change, is not a failure and calls no `onError`.
 

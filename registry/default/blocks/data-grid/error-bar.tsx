@@ -1,10 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { GRID_ATTR } from "./data-attributes";
 
 type ErrorBarProps = {
   focusGrid: () => void;
-  /** The last `aria-rowindex` of the grid: the bar's row follows every other row in the DOM. */
+  /** The `aria-rowindex` of the bar's row, after the header rows and the pinned-top rows. */
   ariaRowIndex: number;
   columnCount: number;
   /** Places the bar's row in the grid. */
@@ -34,7 +35,7 @@ export function ErrorBar({ focusGrid, ariaRowIndex, columnCount, rowClassName, c
   return (
     <div ref={ref} role="row" aria-rowindex={ariaRowIndex} className={rowClassName} style={style}>
       <div role="gridcell" aria-colindex={1} aria-colspan={Math.max(1, columnCount)} className="h-full">
-        <div data-grid-error-state="" role="alert" className={className}>
+        <div {...{ [GRID_ATTR.errorState]: "" }} role="alert" className={className}>
           {children}
         </div>
       </div>

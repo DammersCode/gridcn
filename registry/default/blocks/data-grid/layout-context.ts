@@ -226,11 +226,11 @@ export type DataGridRootContextValue = {
   headerRows: readonly (readonly HeaderSegment[])[];
   /** The validated `columnGroups`; null without groups. */
   columnGroupModel: ColumnGroupModel | null;
-  /** Pinned-top row band height (px); 0 when `rowBands` is unset or its `topRows` is empty. */
+  /** The height (px) between the header and data row 0: the pinned-top row band, plus one row while the error bar shows over rows. */
   pinnedTopHeight: number;
   /** Pinned-bottom row band height (px); 0 when `rowBands` is unset or its `bottomRows` is empty. */
   pinnedBottomHeight: number;
-  /** `rowBands.topRows.length` — body.tsx's `ariaRowIndexOffset` needs only the count, never the row contents (core doesn't own pinned-row semantics). */
+  /** The rows between the header and data row 0: `rowBands.topRows.length`, plus the error bar row while an error shows. body.tsx's `ariaRowIndexOffset` needs only the count. */
   pinnedTopCount: number;
   /** Full RLE grid-template-columns string — the alignment source of truth for both layers. */
   template: string;

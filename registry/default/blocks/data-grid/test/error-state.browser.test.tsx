@@ -1,8 +1,9 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGrid } from "../data-grid";
+import { DataGrid, defineColumns } from "../data-grid";
+import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -83,6 +84,80 @@ describe("error state", () => {
       </div>,
     );
     await expect.element(page.getByText("filtered")).toBeInTheDocument();
+  });
+
+  describe("over loaded rows", () => {
+    type Wide = Row & { city: string };
+    const wideColumns = defineColumns<Wide>()([
+      { id: "name", header: "Name", accessorKey: "name", type: "text", width: 160, pin: "start" },
+      { id: "city", header: "City", accessorKey: "city", type: "text", width: 260 },
+    ]);
+    const wideRows: Wide[] = makeRows(20).map((row, i) => ({ ...row, city: `City ${i}` }));
+    afterEach(() => document.documentElement.classList.remove("dark"));
+
+    function ErrorGrid({ pinnedRow, density }: { pinnedRow: boolean; density: "compact" | undefined }) {
+      const pinned = useDataGridPinnedRows({ topRows: pinnedRow ? [{ id: "top", name: "Top total", city: "All" }] : [] });
+      return <DataGrid data={wideRows} columns={wideColumns} plugins={[pinned.plugin]} getRowId={(r) => r.id} className="h-72" density={density} error={new Error("down")} onRetry={() => {}} />;
+    }
+
+    it.each([
+      ["default density", false, false, undefined],
+      ["compact density", false, false, "compact"],
+      ["a pinned-top row", true, false, undefined],
+      ["the dark theme", false, true, undefined],
+    ] as const)("with %s, the bar covers no row and a row-0 cell takes the pointer", async (_case, pinnedRow, dark, density) => {
+      if (dark) document.documentElement.classList.add("dark");
+      await render(
+        <div style={{ height: 300, width: 500 }}>
+          <ErrorGrid pinnedRow={pinnedRow} density={density} />
+        </div>,
+      );
+      await expect.element(page.getByText("City 0")).toBeInTheDocument();
+      const barRow = document.querySelector<HTMLElement>('[role="row"]:has([data-grid-error-state])')!;
+      // rows scroll under the bar, so it must not let them show through
+      expect.soft(getComputedStyle(barRow).backgroundColor, "the bar's background").not.toMatch(/rgba\(|transparent|\/ 0?\.\d/);
+      const bar = barRow.getBoundingClientRect();
+      for (const row of document.querySelectorAll<HTMLElement>('[role="row"]:not(:has([data-grid-error-state]))')) {
+        const box = row.getBoundingClientRect();
+        expect.soft(box.bottom <= bar.top + 0.5 || box.top >= bar.bottom - 0.5, `${row.textContent} overlaps the bar`).toBe(true);
+      }
+      for (const text of ["Person 0", "City 0"]) {
+        const cell = page.getByRole("gridcell", { name: text }).element();
+        const box = cell.getBoundingClientRect();
+        expect.soft(cell.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)), `${text} takes the pointer`).toBe(true);
+      }
+    });
+
+    const pressKeys = (keys: string) => (_retry: Element) => userEvent.keyboard(keys);
+    const fireClipboard = (type: "cut" | "paste") => async (retry: Element) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", "Pasted");
+      // the grid cancels a cut or paste it takes, before any async work
+      expect(retry.dispatchEvent(new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData })), `${type} left to the browser`).toBe(true);
+    };
+    it.each([
+      ["Delete", pressKeys("{Delete}")],
+      ["Backspace", pressKeys("{Backspace}")],
+      ["a letter", pressKeys("x")],
+      ["F2", pressKeys("{F2}")],
+      ["a cut", fireClipboard("cut")],
+      ["a paste", fireClipboard("paste")],
+    ] as const)("%s on a focused Retry leaves the selected cells alone", async (_case, act) => {
+      const onDataChange = vi.fn();
+      await render(
+        <div style={{ height: 300, width: 500 }}>
+          <DataGrid data={wideRows} columns={wideColumns} getRowId={(r: Wide) => r.id} className="h-72" error={new Error("down")} onRetry={() => {}} onDataChange={onDataChange} />
+        </div>,
+      );
+      await userEvent.click(page.getByRole("gridcell", { name: "City 1" }).element());
+      await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
+      const retry = page.getByRole("button", { name: "Retry" }).element();
+      retry.focus();
+      await act(retry);
+      expect(document.querySelector("[data-editing]")).toBeNull();
+      expect(onDataChange).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(retry);
+    });
   });
 
   describe("focus after Retry", () => {
