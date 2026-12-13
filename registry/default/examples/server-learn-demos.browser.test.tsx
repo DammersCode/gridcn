@@ -88,7 +88,7 @@ async function clickCell(cell: HTMLElement, testId: string): Promise<void> {
 
 // The loaded cell of the n-th data row (0-based, view order) in a column.
 const cellAt = (row: number, columnId: string) =>
-  document.querySelector<HTMLElement>(`[role="row"][aria-rowindex="${row + 2}"] [role="gridcell"][data-column-id="${columnId}"]:not([data-skeleton])`);
+  document.querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${row}"] [role="gridcell"][data-column-id="${columnId}"]:not([data-skeleton])`);
 
 /** Clicks a cell, types over its value, and presses Enter; a locked cell opens no editor, so its value stays. */
 async function typeInto(row: number, columnId: string, text: string): Promise<void> {

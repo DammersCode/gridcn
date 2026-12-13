@@ -38,13 +38,18 @@ export function offersDetailOnActivate(s: DataGridStoreState): boolean {
   return !!s.renderDetail && !!active && active.col === visibleColumnIndex(s.visibleColumns, s.detailToggleColumn) && !cellTakesEnter(s, active);
 }
 
+const STATUS_LAYER_SELECTOR = `${gridAttrSelector("errorState")}, ${gridAttrSelector("emptyState")}, ${gridAttrSelector("loadingState")}`;
+
 /**
- * Whether the grid at `root` owns an event: its target sits in this grid, outside a nested grid and outside this
- * grid's own `data-grid-detail` element. A target outside `root` (portaled content, a detached node) is never owned.
+ * Whether the grid at `root` owns an event: its target sits in this grid, outside a nested grid, outside this
+ * grid's own `data-grid-detail` element, and outside its error, empty and loading states. A target outside `root`
+ * (portaled content, a detached node) is never owned.
  */
 export function isOwnEvent(event: { target: EventTarget | null }, root: Element | null): boolean {
   const target = event.target instanceof Node ? event.target : null;
   if (root === null || target === null) return false;
+  const status = closestComposed(target, STATUS_LAYER_SELECTOR);
+  if (status !== null && closestGridRoot(status) === root) return false;
   const instanceId = root.getAttribute(GRID_ATTR.instance);
   if (instanceId !== null) {
     const selector = gridAttrSelector("detail", instanceId);

@@ -152,17 +152,55 @@ type RootStatusProps = Pick<DataGridRootProps<unknown>, "emptyState" | "errorSta
   emptyStateLabel: ReactNode;
   gridLabels: ReturnType<typeof useDataGridLabels>["grid"];
   insetBlockStart: number;
+  rowHeight: number;
+  /** Receives the height of the error bar while it shows over rows. */
+  onErrorBarHeight: (height: number) => void;
   focusGrid: () => void;
-  /** The `aria-rowindex` of the error row, the last of the grid. */
+  /** The `aria-rowindex` of the error row: it follows the header rows and the pinned-top rows. */
   errorRowIndex: number;
   columnCount: number;
   skeleton: { rowCount: number; columnCount: number; rowHeight: number } | null;
   showLoadingBar: boolean;
 };
 
-/** The empty state, the error bar, and the loading skeleton or bar, each placed under the header track. */
+type RootErrorProps = Pick<RootStatusProps, "rowCount" | "error" | "onRetry" | "errorState" | "gridLabels" | "insetBlockStart" | "rowHeight" | "onErrorBarHeight" | "focusGrid" | "errorRowIndex" | "columnCount">;
+
+/** The error bar: at least one row high over rows and as tall as its content, the whole body without rows. A custom `errorState` gets the place, not the look. */
+function RootErrorBar({ rowCount, error, onRetry, errorState, gridLabels, insetBlockStart, rowHeight, onErrorBarHeight, focusGrid, errorRowIndex, columnCount }: RootErrorProps): ReactNode {
+  const rowsPresent = rowCount > 0;
+  const builtInLook = rowsPresent ? "border-b border-destructive/30 bg-destructive/10 px-3 text-foreground" : "text-muted-foreground";
+  return (
+    <ErrorBar
+      focusGrid={focusGrid}
+      ariaRowIndex={errorRowIndex}
+      columnCount={columnCount}
+      onHeight={rowsPresent ? onErrorBarHeight : undefined}
+      rowClassName={cn("absolute inset-x-0 flex flex-col", rowsPresent ? "bg-background" : "bottom-0")}
+      className={cn("flex flex-1 flex-wrap items-center justify-center gap-2 text-sm", errorState === undefined && builtInLook)}
+      style={{ insetBlockStart, minHeight: rowsPresent ? rowHeight : undefined, zIndex: GRID_LAYER.overlay }}
+    >
+      {errorState === undefined ? (
+        <>
+          {rowsPresent && <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />}
+          <span>{gridLabels.errorState}</span>
+          {onRetry && (
+            <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>
+              {gridLabels.errorRetry}
+            </Button>
+          )}
+        </>
+      ) : typeof errorState === "function" ? (
+        errorState({ error, retry: onRetry })
+      ) : (
+        errorState
+      )}
+    </ErrorBar>
+  );
+}
+
+/** The empty state, the error bar, and the loading skeleton or bar, each placed under the header track and the pinned-top band. */
 function RootStatusLayers(props: RootStatusProps): ReactNode {
-  const { rowCount, loading, hasError, error, onRetry, emptyState, emptyReason, emptyStateLabel, errorState, loadingState, gridLabels, insetBlockStart, skeleton } = props;
+  const { rowCount, loading, hasError, emptyState, emptyReason, emptyStateLabel, loadingState, insetBlockStart, skeleton } = props;
   const customLoading = (reason: "no-data" | "rows-present") => (
     <div data-grid-loading-state="" className="absolute" style={{ insetInlineStart: 0, insetBlockStart, width: "100%" }}>
       {typeof loadingState === "function" ? loadingState({ reason }) : loadingState}
@@ -180,35 +218,7 @@ function RootStatusLayers(props: RootStatusProps): ReactNode {
           {(typeof emptyState === "function" ? emptyState({ reason: emptyReason }) : emptyState) ?? emptyStateLabel}
         </div>
       )}
-      {hasError && (
-        <ErrorBar
-          focusGrid={props.focusGrid}
-          ariaRowIndex={props.errorRowIndex}
-          columnCount={props.columnCount}
-          rowClassName={cn("absolute inset-x-0", rowCount === 0 && "bottom-0")}
-          className={cn(
-            "flex h-full items-center justify-center gap-2 text-sm",
-            rowCount === 0 ? "text-muted-foreground" : "border-b border-destructive/30 bg-destructive/10 px-3 py-1 text-foreground",
-          )}
-          style={{ insetBlockStart, zIndex: GRID_LAYER.overlay }}
-        >
-          {errorState === undefined ? (
-            <>
-              {rowCount > 0 && <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />}
-              <span>{gridLabels.errorState}</span>
-              {onRetry && (
-                <Button type="button" variant="secondary" size="xs" className="border border-border" onClick={onRetry}>
-                  {gridLabels.errorRetry}
-                </Button>
-              )}
-            </>
-          ) : typeof errorState === "function" ? (
-            errorState({ error, retry: onRetry })
-          ) : (
-            errorState
-          )}
-        </ErrorBar>
-      )}
+      {hasError && <RootErrorBar {...props} />}
       {skeleton &&
         (loadingState !== undefined ? customLoading("no-data") : <DataGridLoadingSkeleton rowCount={skeleton.rowCount} columnCount={skeleton.columnCount} rowHeight={skeleton.rowHeight} headerHeight={insetBlockStart} />)}
       {props.showLoadingBar && (loadingState !== undefined ? customLoading("rows-present") : <DataGridLoadingBar headerHeight={insetBlockStart} />)}
@@ -357,11 +367,17 @@ function useRootShape<TData>(props: DataGridRootProps<TData>) {
   useLoadAnnouncement(loading, error);
   const { topSegments, bottomSegments, topBandRowCount, bottomBandRowCount } = usePlacedRowBands();
   const mounts = useDataGridPluginMounts();
-  const pinnedTopHeight = topBandRowCount * rowHeight;
+  const errorRowCount = hasError ? 1 : 0;
+  // The error bar's top: under the header and the pinned-top band.
+  const statusTop = headerHeight + topBandRowCount * rowHeight;
+  const [errorBarHeight, setErrorBarHeight] = useState(0);
+  // Over rows, the error bar takes space of its own, so it covers no data row.
+  const errorSlot = rowCount > 0 ? errorRowCount * Math.max(rowHeight, errorBarHeight) : 0;
+  const pinnedTopHeight = topBandRowCount * rowHeight + errorSlot;
   const pinnedBottomHeight = bottomBandRowCount * rowHeight;
-  // Where data row 0 starts: the header track plus the pinned-top band.
+  // Where data row 0 starts: the header track plus the pinned-top band and the error bar.
   const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
-  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
+  return { rowHeight, headerRowHeight, instanceId, scrollRef, viewportRef, pointerInteractionRef, direction, visibleColumns, columnGroupModel, headerRows, headerRowCount, headerHeight, rowCount, rowGeometry, gatesPending, hierarchical, hasError, errorRowCount, statusTop, setErrorBarHeight, labels, gridLabels, pivotNoteId, emptyReason, emptyStateLabel, topSegments, bottomSegments, topBandRowCount, bottomBandRowCount, mounts, pinnedTopHeight, pinnedBottomHeight, effectiveHeaderHeight };
 }
 
 type RootShape = ReturnType<typeof useRootShape>;
@@ -470,7 +486,8 @@ type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootSha
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
 function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
   const { renderHeaderMenu, renderHeaderFilter, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
-  const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, direction, labels, rowCount } = shape;
+  const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount } = shape;
+  const pinnedTopCount = topBandRowCount + errorRowCount;
   const { template } = layout;
   const renderedRowsRef = useRef<RenderedRows | null>(null);
   const [stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel] = [useLatestRenderer(renderMarker), useLatestRenderer(renderMarkerHeader), useLatestRenderer(renderGroupLabel)];
@@ -498,7 +515,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       columnGroupModel,
       pinnedTopHeight,
       pinnedBottomHeight,
-      pinnedTopCount: topBandRowCount,
+      pinnedTopCount,
       template,
       interaction,
       direction,
@@ -531,7 +548,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       columnGroupModel,
       pinnedTopHeight,
       pinnedBottomHeight,
-      topBandRowCount,
+      pinnedTopCount,
       template,
       interaction,
       direction,
@@ -551,7 +568,7 @@ type RootViewportProps<TData> = { props: DataGridRootProps<TData>; shape: RootSh
 /** The sticky viewport's layers: the children, the plugin mounts, the row bands, the status layers, and the scroll edges. */
 function RootViewport<TData>({ props, shape, interaction: { interactionLayout, hasPinnedLeft, hasPinnedRight, storeApi, layout }, extent }: RootViewportProps<TData>): ReactNode {
   const { children, loading = false, error, onRetry, emptyState, errorState, loadingState } = props;
-  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns } = shape;
+  const { viewportRef, mounts, topSegments, bottomSegments, headerRowCount, topBandRowCount, bottomBandRowCount, errorRowCount, statusTop, setErrorBarHeight, rowGeometry, rowCount, rowHeight, headerHeight, hasError, emptyReason, emptyStateLabel, gridLabels, effectiveHeaderHeight, pinnedBottomHeight, visibleColumns } = shape;
   const bandShared = { renderedColumns: extent.renderedColumns, layout, rowHeight, template: layout.template, headerHeight };
   return (
     <div ref={viewportRef} style={extent.viewportStyle}>
@@ -560,7 +577,7 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         <Mount key={name} />
       ))}
       <RowBandSegments position="top" segments={topSegments} ariaRowIndexBase={1 + headerRowCount} shared={bandShared} />
-      <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
+      <RowBandSegments position="bottom" segments={bottomSegments} ariaRowIndexBase={headerRowCount + topBandRowCount + errorRowCount + rowGeometry.ariaIndexOf(rowCount)} shared={bandShared} />
       <RootStatusLayers
         rowCount={rowCount}
         loading={loading}
@@ -573,9 +590,11 @@ function RootViewport<TData>({ props, shape, interaction: { interactionLayout, h
         errorState={errorState}
         loadingState={loadingState}
         gridLabels={gridLabels}
-        insetBlockStart={effectiveHeaderHeight}
+        insetBlockStart={statusTop}
+        rowHeight={rowHeight}
+        onErrorBarHeight={setErrorBarHeight}
         focusGrid={() => storeApi.getState().focusImpl?.()}
-        errorRowIndex={dataAndBandRowCount(shape) + 1}
+        errorRowIndex={headerRowCount + topBandRowCount + 1}
         columnCount={visibleColumns.length}
         skeleton={extent.showLoadingSkeleton ? { rowCount: extent.skeletonRowCount, columnCount: visibleColumns.length, rowHeight } : null}
         showLoadingBar={extent.showLoadingBar}
@@ -653,7 +672,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         {...{ [GRID_ATTR.instance]: instanceId }}
         // Roving tabindex (APG grid): with no active cell every cell is -1, so the root is the one tab stop until a cell is active.
         tabIndex={rootIsTabStop ? 0 : -1}
-        aria-rowcount={dataAndBandRowCount(shape) + (shape.hasError ? 1 : 0)}
+        aria-rowcount={dataAndBandRowCount(shape) + shape.errorRowCount}
         aria-colcount={visibleColumns.length}
         aria-multiselectable={ariaMultiselectable || undefined}
         aria-readonly={readOnly || undefined}
