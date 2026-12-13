@@ -54,7 +54,7 @@ A table without a primary key passes `tieBreaker`, a list of unique columns that
 
 A native `enum` or `uuid` column refuses the ordering operators.
 
-A built-in operator with a blank operand (`""` or a text of only accent marks, `[]`, or `["", ""]`) adds no condition. The layer leaves the filter out before it checks the kind of the column, as the grid does. A group that holds only such filters drops out too. To match the empty rows, use `empty` or `notEmpty`.
+A built-in operator with a blank operand (`""` or a text of only accent marks U+0300 to U+036F, `[]`, or `["", ""]`) adds no condition. The layer leaves the filter out before it checks the kind of the column, as the grid does. A group that holds only such filters drops out too. To match the empty rows, use `empty` or `notEmpty`.
 
 An empty entry in a list stands for the empty rows. `isAnyOf ["a", ""]` matches `a` and the empty rows.
 

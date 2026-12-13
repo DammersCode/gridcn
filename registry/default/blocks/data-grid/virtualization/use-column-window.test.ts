@@ -289,7 +289,7 @@ describe("useColumnWindow", () => {
   });
 });
 
-describe("useColumnWindow velocity-aware overscan (Phase 4)", () => {
+describe("useColumnWindow velocity-aware overscan", () => {
   it("widens the leading (rightward) edge after a fast rightward tick, keeping the trailing edge at base overscan", () => {
     const el = makeScrollElement(5_000, 1000);
     const ref = { current: el };

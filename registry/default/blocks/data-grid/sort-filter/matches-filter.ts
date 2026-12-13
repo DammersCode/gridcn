@@ -18,7 +18,7 @@ export type FilterMatcherOptions = {
   custom?: ((text: string, filter: FilterSpec) => boolean) | undefined;
   /** Respects letter case in the text and set operators. Default `false`: `"bonn"` equals `"Bonn"`. */
   matchCase?: boolean | undefined;
-  /** Ignores accent marks in the text operators: `"jose"` equals `"José"`. The set operators keep accents, as the header filter lists each spelling. Default `false`. */
+  /** Ignores the accent marks U+0300 to U+036F in the text operators: `"jose"` equals `"José"`. The set operators keep them, as the header filter lists each spelling. Default `false`. */
   ignoreDiacritics?: boolean | undefined;
 };
 

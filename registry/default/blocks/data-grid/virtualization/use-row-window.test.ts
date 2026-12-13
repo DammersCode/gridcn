@@ -413,7 +413,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
   });
 });
 
-describe("useRowWindow velocity-aware overscan (Phase 4)", () => {
+describe("useRowWindow velocity-aware overscan", () => {
   it("widens the leading (downward) edge after a fast downward tick, without widening the trailing edge", () => {
     const el = makeScrollElement(HEADER_HEIGHT + 500 * ROW_HEIGHT, VIEWPORT_PX);
     const ref = { current: el };

@@ -40,7 +40,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   formatShortcut,
   type DataGridActions,
-  type GridAction,
   viewIndexes,
   useDataGridActions,
   useDataGridAllColumns,
@@ -187,8 +186,8 @@ export function useRowOperationTargets(row: number) {
   return { ...rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching, treeChecks, data, viewIndex, getRowId }, row), subtree: treeChecks !== null };
 }
 
-/** A command name is a `GridAction` once a plugin registers it, as data-grid-fill does for `fillDown`. */
-function isRegisteredAction(name: string, commands: Readonly<Record<string, unknown>> | null): name is GridAction {
+/** Whether a plugin registers the command `name`, as data-grid-fill does for `fillDown`. */
+function isRegisteredAction(name: string, commands: Readonly<Record<string, unknown>> | null): boolean {
   return commands?.[name] !== undefined;
 }
 
@@ -288,8 +287,8 @@ export function useDefaultCellMenuItems(args: {
     { id: "clear-contents", label: labels.contextMenu.clearContents, icon: <Eraser className="size-4 text-muted-foreground" />, shortcut: keymap.clearContents?.[0], disabled: readOnly, onClick: () => actions.deleteSelection() },
     { id: "sep-rows", separator: true },
   ];
-  const fillDown: string = "fillDown";
-  const fillRight: string = "fillRight";
+  const fillDown = "fillDown";
+  const fillRight = "fillRight";
   if (selectionPointer === "touch" && isRegisteredAction(fillDown, commands) && isRegisteredAction(fillRight, commands)) {
     specs.splice(
       specs.findIndex((spec) => spec.id === "clear-contents") + 1,

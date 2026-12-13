@@ -429,7 +429,7 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
   return { ...NO_SHAPE, text: value };
 }
 
-/** Whether a built-in operator that takes a value has none, a text of only accent marks included: the grid ignores such a filter, so the query does too. */
+/** Whether a built-in operator that takes a value has none, a text of only accent marks (U+0300 to U+036F) included: the grid ignores such a filter, so the query does too. */
 const hasBlankOperand = (op: string, { text, pair, list }: Shaped): boolean =>
   op === "isAnyOf" || op === "isNoneOf" ? list.length === 0 : op === "isBetween" ? pair[0] === "" && pair[1] === "" : op !== "empty" && op !== "notEmpty" && /^[\u0300-\u036f]*$/.test(text.normalize("NFD"));
 

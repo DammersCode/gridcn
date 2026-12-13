@@ -1456,6 +1456,19 @@ describe("DataGridFilterMenu grip on touch", () => {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   };
   const grips = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Reorder filter"]')];
+  type Point = { x: number; y: number };
+  // dnd-kit marks the drag handle once its lazy chunk mounts the sensor
+  const sensorReady = (grip: HTMLElement) =>
+    grip.hasAttribute("aria-roledescription");
+  // a touch drag starts after a 250 ms hold
+  // the lazy chunk swaps the Sortable component, so re-query the drag handle
+  const holdUntilLifted = async (grip: () => HTMLElement, at: Point) => {
+    const wait = { timeout: 5000 };
+    await expect.poll(() => sensorReady(grip()), wait).toBe(true);
+    touchAt(grip(), "pointerdown", at);
+    const lifted = () => grip().classList.contains("cursor-grabbing");
+    await expect.poll(lifted, wait).toBe(true);
+  };
   const columnLabels = () => [...document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]')].map((c) => c.textContent);
 
   it("keeps the browser from panning on the grip and reorders the filters with a held touch drag", async () => {
@@ -1470,16 +1483,7 @@ describe("DataGridFilterMenu grip on touch", () => {
     await expect.poll(columnLabels).toEqual(["Name", "Age"]);
     expect(grips().map((grip) => getComputedStyle(grip).touchAction)).toEqual(["none", "none"]);
     const from = center(grips()[1]!);
-    // dnd-kit starts a touch drag after a 250 ms hold; retry until its lazy chunk has mounted the sensor
-    await expect
-      .poll(async () => {
-        touchAt(grips()[1]!, "pointerdown", from);
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        const lifted = grips()[1]!.classList.contains("cursor-grabbing");
-        if (!lifted) touchAt(document, "pointerup", from);
-        return lifted;
-      }, { timeout: 5000 })
-      .toBe(true);
+    await holdUntilLifted(() => grips()[1]!, from);
     const to = center(document.querySelectorAll("[data-grid-filter-row]")[0]!);
     for (let i = 1; i <= 6; i++) {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });

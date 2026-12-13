@@ -20,15 +20,15 @@ export function followSearchHit(matches: readonly SearchMatch[], hit: SearchHit 
 
 /**
  * The cell-text predicate behind the quick search: the trimmed `search` as a literal substring (or,
- * with `wholeCell`, the whole text), case-insensitive unless `matchCase`, accent-insensitive with
- * `ignoreDiacritics`. `null` for a blank search.
+ * with `wholeCell`, the whole text), case-insensitive unless `matchCase`, without the accent marks
+ * U+0300 to U+036F with `ignoreDiacritics`. `null` for a blank search.
  */
 export function createTextMatcher(search: string, options: SearchOptions & { ignoreDiacritics?: boolean | undefined } = {}): ((text: string) => boolean) | null {
   const trimmed = search.trim();
   if (trimmed === "") return null;
   const fold = foldOf(options);
   const needle = fold(trimmed);
-  // A text of only combining marks folds to "", which every text contains.
+  // A text of only marks U+0300 to U+036F folds to "", which every text contains.
   if (needle === "") return null;
   return options.wholeCell ? (text) => fold(text) === needle : (text) => fold(text).includes(needle);
 }
@@ -84,8 +84,8 @@ export function matchedColumns(matchers: readonly ((text: string) => boolean)[],
  * Finds every cell of `columnIds` that matches a word of `search`, in the rows where each word matches
  * some cell (one word with `options.byWord: false`), in row-major order: the order next/prev navigation
  * and highlight rendering expect. A word matches as a substring, case-insensitive unless
- * `options.matchCase`, the whole text with `options.wholeCell`, and accent-insensitive with
- * `options.ignoreDiacritics`. `maxMatches`, when given, stops the scan once that many hits are
+ * `options.matchCase`, the whole text with `options.wholeCell`, and without the accent marks
+ * U+0300 to U+036F with `options.ignoreDiacritics`. `maxMatches`, when given, stops the scan once that many hits are
  * collected; omitted keeps the full scan.
  */
 export function findSearchMatches(

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import type { CellRef, ColumnLayout, DataChange, GridAction, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
+import type { CellRef, ColumnLayout, DataChange, GridCommand, Keymap, BivariantMethod, SelectionState, ReadonlyRow } from "./types";
 import type { DataGridActions, ReadableStoreState } from "./store/types";
 import type { DataGridSelectedRows } from "./store/selected-rows";
 import type { RowBandRenderCtx } from "./layout-context";
@@ -25,7 +25,7 @@ export type DataGridApi<TData> = {
    * `when` and `scope`, else the built-in with its guards (`readOnly`, checked-row targets, `createRow`).
    * Does nothing before the grid mounts.
    */
-  runShortcut(action: GridAction): void;
+  runShortcut(action: keyof Keymap): void;
   /** A non-reactive snapshot of the current selection in stable {@link CellRef} terms. */
   getSelection(): SelectionState;
   /** The checked rows for a bulk action, the same value `useDataGridSelectedRows()` returns: the remembered hidden checked rows included, or "all matching except these ids". */

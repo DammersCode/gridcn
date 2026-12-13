@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 import { DataGrid, type ColumnDef, type DataGridActions, type MarkerCellRenderCtx, type ReadonlyRow, type SelectAllMatchingResult } from "./data-grid";
+import {
+  type buildRollback,
+  followSearchHit,
+  type OrphanReverts,
+  type SearchHit,
+} from "./data-grid-sdk";
 
 type Row = { id: string; name: string; locked: boolean };
 declare const rows: Row[];
@@ -68,3 +74,48 @@ export function markerCtxCarriesIsSelectable(ctx: MarkerCellRenderCtx): ReactNod
   const partial: MarkerCellRenderCtx = { ...ctx, isSelectable: undefined };
   return partial.isChecked && ctx.isSelectable ? "checked" : null;
 }
+
+export function gridFlagsAreBooleans() {
+  DataGrid({
+    data: rows,
+    columns,
+    enableMultiSort: false,
+    enableVirtualization: false,
+  });
+  // @ts-expect-error enableMultiSort is a boolean
+  DataGrid({ data: rows, columns, enableMultiSort: "no" });
+  // @ts-expect-error enableVirtualization is a boolean
+  DataGrid({ data: rows, columns, enableVirtualization: "no" });
+}
+
+export function searchableIsABoolean() {
+  const name = { id: "name", header: "Name", accessorKey: "name" } as const;
+  const kept: ColumnDef<Row> = { ...name, searchable: false };
+  // @ts-expect-error searchable is a boolean
+  const typo: ColumnDef<Row> = { ...name, searchable: "no" };
+  return [kept, typo];
+}
+
+type Matches = Parameters<typeof followSearchHit>[0];
+export function searchHitIsARowAndColumn(matches: Matches) {
+  const hit: SearchHit = { rowId: "a", columnId: "name" };
+  followSearchHit(matches, hit, 0) satisfies number;
+  // @ts-expect-error a hit names its column
+  const partial: SearchHit = { rowId: "a" };
+  return partial;
+}
+
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+const assertEqual = <A, B>(_ok: Equal<A, B>) => {};
+type Revert = {
+  columnId: string | null;
+  value: unknown;
+  prev: unknown;
+  removed?: boolean | undefined;
+};
+type RollbackOrphans = Parameters<typeof buildRollback>[2];
+assertEqual<RollbackOrphans, OrphanReverts | undefined>(true);
+assertEqual<OrphanReverts, Map<string, Revert[]>>(true);

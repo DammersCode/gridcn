@@ -79,7 +79,7 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `SortKeyReader` | What `sortKeys` of a `CellAccessor` returns for a column: `kind` and `read(rowIndex)`, plus `compare` for the `"ranked"` kind. `kind` states how the column orders, so the keyed sort can build keys. |
 | `SortKeys` | The ascending sort keys of one column by row position. |
 | `SortKeyCache` | Keeps the `SortKeys` of each column between sorts. The owner drops them when the rows, the column, or the sort locale change. |
-| `matchKeymap` | Resolves a keyboard event to an action with a `keymap`, or `null` when no key matches. It parses each keymap object once, so pass a new object after a change. |
+| `matchKeymap` | `matchKeymap(event, keymap, isMac, include?)` resolves a keyboard event to a `GridAction` or a command name, or `null` when no key matches. It matches only the entries of `keymap`, so pass [`useDataGridKeymap()`](/docs/types-hooks/store-hooks#usedatagridkeymap) for the effective keymap, and `isMacPlatform()` for `isMac`. `include` limits the match to the names it accepts. It parses each keymap object once, so pass a new object after a change. |
 | `KeymapEvent` | The fields of a keyboard event that `matchKeymap` reads. A DOM event and a React event both fit. |
 
 ## Related
