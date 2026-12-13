@@ -19,6 +19,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { isSelectionEmpty } from "@/registry/default/blocks/data-grid/selection";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; city: string; age: number; note: string };
 
@@ -605,7 +606,8 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
   });
 });
 
-describe("DataGridHeaderFilter trigger under a coarse pointer", () => {
+// CDP emulation exists only in Chromium
+describe.skipIf(!hasCdp)("DataGridHeaderFilter trigger under a coarse pointer", () => {
   afterEach(async () => {
     await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   });

@@ -1,12 +1,13 @@
 import axe from "axe-core";
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -60,10 +61,6 @@ function Harness({ options = {}, withMenu = false, pinned = false, tag = "" }: {
 
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
-
-afterEach(async () => {
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-});
 
 describe("comments: accessibility and focus", () => {
   it("has no axe violations with the grid, a marker, the announcer, and an open popover", async () => {
@@ -127,7 +124,8 @@ describe("comments: accessibility and focus", () => {
     await expect.poll(() => composer.getBoundingClientRect().bottom <= shown.bottom && composer.getBoundingClientRect().top >= shown.top).toBe(true);
   });
 
-  it("opens the popover without its zoom animation under reduced motion", async () => {
+  // reduced-motion emulation goes through CDP, which only Chromium has
+  it.skipIf(!hasCdp)("opens the popover without its zoom animation under reduced motion", async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
       await render(<Harness options={{ defaultComments: [comment()] }} />);
@@ -451,15 +449,20 @@ describe("comments: imperative API", () => {
   });
 });
 
-describe("comments: touch", () => {
+// touch emulation goes through CDP, which only Chromium has
+describe.skipIf(!hasCdp)("comments: touch", () => {
   it("grows the marker hit area to 24 px under a coarse pointer without growing the drawn corner", async () => {
     await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-    await render(<Harness options={{ defaultComments: [comment()] }} />);
-    await expect.poll(() => markers().length).toBe(1);
-    const marker = markers()[0] as HTMLElement;
-    expect(matchMedia("(pointer: coarse)").matches).toBe(true);
-    expect(marker.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
-    const drawn = marker.firstElementChild as HTMLElement;
-    expect(drawn.getBoundingClientRect().width).toBeLessThanOrEqual(9);
+    try {
+      await render(<Harness options={{ defaultComments: [comment()] }} />);
+      await expect.poll(() => markers().length).toBe(1);
+      const marker = markers()[0] as HTMLElement;
+      expect(matchMedia("(pointer: coarse)").matches).toBe(true);
+      expect(marker.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+      const drawn = marker.firstElementChild as HTMLElement;
+      expect(drawn.getBoundingClientRect().width).toBeLessThanOrEqual(9);
+    } finally {
+      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    }
   });
 });

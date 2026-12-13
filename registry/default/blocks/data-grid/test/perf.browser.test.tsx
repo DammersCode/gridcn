@@ -6,10 +6,12 @@ import { budget, plainLoopMs } from "./perf-budget.test-helper";
 import { columns, JUMP_FRACTIONS, makeRows, measureJumpSequence, measureScrollFps, measureScrollLongTasks } from "./perf-probe.test-helper";
 // real stylesheet — layout/scroll must be real for a frame-timing probe to mean anything
 import "@/app/global.css";
+import { chromiumBudgets } from "./engine.test-helper";
 
 const IDLE_LOOP_MS = 3;
 
-describe("full-window-swap vs near-idle scroll FPS ratio", () => {
+// the budget is measured in Chromium
+describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS ratio", () => {
   // Velocity-aware overscan trades full-swap FPS for the no-blank guarantee (~22 extra leading-edge rows per commit).
   // Thresholds sit on the measured band (ratio 0.15-0.19, full-swap 19.5-32.3fps); the absolute fps floor is the real guard, since the ratio alone cannot tell "idle got faster" from "full-swap regressed".
   // 1700 forced-layout frames overflow the 60s default on the slow CI runner; the FPS assertions guard, not the timeout.

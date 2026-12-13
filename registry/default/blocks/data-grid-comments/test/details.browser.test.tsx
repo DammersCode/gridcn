@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string };
 
@@ -49,10 +50,6 @@ const frames = async (count: number) => {
   for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
 };
 const announcer = (): string => document.querySelector("[data-grid-comments-announcer]")?.textContent ?? "";
-
-afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
-});
 
 describe("comments: escape, announcer, hints", () => {
   it("Escape cancels the delete confirmation first and closes the popover second", async () => {
@@ -126,13 +123,18 @@ describe("comments: escape, announcer, hints", () => {
 });
 
 describe("comments: forced colors and read-only paths", () => {
-  it("keeps the marker visible under forced colors", async () => {
+  // CDP emulation exists only in Chromium
+  it.skipIf(!hasCdp)("keeps the marker visible under forced colors", async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
-    await render(<Harness options={{ defaultComments: [comment()] }} />);
-    await expect.poll(() => markers().length).toBe(1);
-    const drawn = markers()[0]?.firstElementChild as HTMLElement;
-    const style = getComputedStyle(drawn);
-    expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    try {
+      await render(<Harness options={{ defaultComments: [comment()] }} />);
+      await expect.poll(() => markers().length).toBe(1);
+      const drawn = markers()[0]?.firstElementChild as HTMLElement;
+      const style = getComputedStyle(drawn);
+      expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
+    }
   });
 
   it("a read-only grid refuses edit, delete, resolve, and create programmatically with reason read-only", async () => {
