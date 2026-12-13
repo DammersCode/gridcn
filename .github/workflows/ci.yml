@@ -189,7 +189,7 @@ jobs:
         run: npx vitest run --project browser-compiled
 
   browser-engines:
-    name: Browser tests (${{ matrix.engine }}, ${{ matrix.project }}, ${{ matrix.shard }}/2)
+    name: Browser tests (${{ matrix.engine }}, ${{ matrix.project }}, ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     if: >-
@@ -200,8 +200,8 @@ jobs:
       matrix:
         engine: [firefox, webkit]
         project: [browser, browser-compiled]
-        # Firefox runs one file at a time, so each leg runs half the files.
-        shard: [1, 2]
+        # Firefox runs one file at a time (about 31 minutes on a 16-core machine), so each leg runs a quarter of the files.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -240,7 +240,7 @@ jobs:
         run: npx playwright install ${{ matrix.engine }} --with-deps
 
       - name: Browser tests in ${{ matrix.engine }}
-        run: npx vitest run --project ${{ matrix.project }} --shard=${{ matrix.shard }}/2
+        run: npx vitest run --project ${{ matrix.project }} --shard=${{ matrix.shard }}/4
         env:
           BROWSER_ENGINE: ${{ matrix.engine }}
 
