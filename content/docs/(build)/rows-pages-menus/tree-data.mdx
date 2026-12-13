@@ -123,11 +123,11 @@ With `pageSize` set, a page holds `pageSize` top-level rows and their open child
 - `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the child count of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
 
-In this demo, the line above the grid shows the `tree` of the last fake server request:
+The demo shows the `tree` of the last fake server request:
 
 <ComponentPreview name="data-grid-server-tree-demo" />
 
-An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. The toggle of a failed parent shows an alert icon. A press, `retry()`, or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
+An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. A failed parent shows an alert icon. A press, `retry()`, or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
 
 On a server tree:
 
