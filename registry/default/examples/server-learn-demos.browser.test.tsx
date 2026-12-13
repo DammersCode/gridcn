@@ -19,6 +19,7 @@ import SaveQueryDemo from "@/registry/default/examples/data-grid-save-query-demo
 import SaveRevertDemo from "@/registry/default/examples/data-grid-save-revert-demo";
 import SelectionQueryDemo from "@/registry/default/examples/data-grid-selection-query-demo";
 import UrlPagesDemo from "@/registry/default/examples/data-grid-url-pages-demo";
+import { untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
 
 const url = vi.hoisted(() => ({ search: "", updates: [] as string[] }));
@@ -168,6 +169,8 @@ describe("data-grid-cursor-query-demo", () => {
   it("loads the next block after the cursor and runs no count", async () => {
     await render(<CursorQueryDemo />);
     await expect.element(page.getByText(/50 rows so far, more available/), { timeout: 20_000 }).toBeInTheDocument();
+    // one scroll must load the next block, so it waits until the first block stops growing the layout
+    await untilStable(() => [...document.querySelectorAll('[role="grid"]')].map((grid) => grid.scrollHeight).join());
     scrollGridsToEnd();
     await expect.poll(() => Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0), { timeout: 10_000 }).toBeGreaterThan(50);
     expect(document.body.textContent).not.toMatch(/count\(/i);

@@ -5,6 +5,7 @@ import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/dat
 import { lookupCellType } from "../../data-grid-lookup/data-grid-lookup";
 import { multiSelectCellType } from "../../data-grid-multi-select/data-grid-multi-select";
 import { dateTimeCellType } from "../data-grid-date-time";
+import { untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; at: string | null; owner: string; tags: string[] };
@@ -24,7 +25,8 @@ it.each(["at", "owner", "tags"])("the %s editor opens at the right edge of its c
   await userEvent.click(cell);
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => document.querySelector("[data-grid-cell-editor]")).not.toBeNull();
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // the popup opens with a zoom-in, and its box is scaled until the animation ends
+  await untilStable(() => document.querySelector("[data-grid-cell-editor]")!.getBoundingClientRect().right);
   const popup = document.querySelector("[data-grid-cell-editor]")!.getBoundingClientRect();
   const box = cell.getBoundingClientRect();
   expect(popup.right).toBeLessThanOrEqual(box.right + 0.5);

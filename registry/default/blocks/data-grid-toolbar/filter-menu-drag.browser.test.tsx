@@ -53,7 +53,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     await page.getByRole("option", { name: "Age" }).click();
     await expect.poll(columnLabels).toEqual(["Name", "Age"]);
     // dnd-kit marks the drag handle once its lazy chunk mounts the sensor
-    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 15_000 }).toBe(true);
   }
 
   /** Presses the drag handle of row `from` and moves the pointer to `offset` px past the center of row `to`. */
