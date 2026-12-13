@@ -11,6 +11,7 @@ import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registr
 import { multiSelectCellType } from "../multi-select-cell-type";
 import type { MultiSelectChoice, MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; tags: MultiSelectValue };
 
@@ -66,6 +67,8 @@ function tap(target: HTMLElement) {
 async function openEditor(rowIndex = 0) {
   await userEvent.dblClick(tagCells()[rowIndex]!);
   await expect.poll(combobox).not.toBeNull();
+  // typing starts only once the combobox holds the focus, which Firefox moves there a little later
+  await expect.poll(() => document.activeElement).toBe(combobox());
 }
 
 describe("multiSelect editor", () => {
@@ -311,6 +314,17 @@ describe("multiSelect editor", () => {
     } finally {
       document.documentElement.dir = "";
     }
+  });
+
+  it("a press on a button outside leaves the focus off the grid", async () => {
+    await setup();
+    await openEditor();
+    const outside = page.getByRole("button", { name: "outside" }).element();
+    await userEvent.click(outside);
+    await expect.poll(combobox).toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+    expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
   });
 
   it("a click outside commits the toggles", async () => {

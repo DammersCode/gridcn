@@ -16,6 +16,7 @@ import type { DataGridStoreState } from "../data-grid-sdk";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
 // real stylesheet — virtualization/layout must be real for these numbers to mean anything
 import "@/app/global.css";
+import { chromiumBudgets, hasCdp } from "./engine.test-helper";
 
 type Row = { id: string; name: string; email: string; age: number; score: number; price: number };
 
@@ -203,6 +204,8 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     console.log(`[streaming] 20 cells/tick @100k — sorted ${sorted.toFixed(3)} ms, unsorted ${unsorted.toFixed(3)} ms`);
 
     // Idle dev-build baselines: sorted 0.08 ms/tick, unsorted 0.009 ms/tick; the floors are 6x and 11x that, widened toward the cap when the same-run CPU probe is slow.
+    // the budgets are measured in Chromium
+    if (!chromiumBudgets) return;
     const cpu = plainLoopMs();
     expect(sorted).toBeLessThan(budget({ floor: 0.5, cap: 3, k: 0.2, reference: cpu, ciFactor: 1 }));
     expect(unsorted).toBeLessThan(budget({ floor: 0.1, cap: 2, k: 0.05, reference: cpu, ciFactor: 1 }));
@@ -225,7 +228,8 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     expect(cost200).toBeLessThan(budget({ floor: 3, cap: 6, k: 8, reference: cost20 }));
   });
 
-  it("shows no steady-state heap growth over 10k ticks", { timeout: 180_000 }, async () => {
+  // forced gc and heap reads go through CDP, which only Chromium has
+  it.skipIf(!hasCdp)("shows no steady-state heap growth over 10k ticks", { timeout: 180_000 }, async () => {
     const api = await mountGrid({ sorted: true });
     const usedAfterGc = async () => {
       for (let i = 0; i < 2; i++) await cdp().send("HeapProfiler.collectGarbage");

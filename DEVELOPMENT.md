@@ -33,6 +33,8 @@ npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --p
 npx vitest run --project browser --bail=1                      # real-Chromium tests, about 2 minutes
 ```
 
+`BROWSER_ENGINE=firefox` or `BROWSER_ENGINE=webkit` runs the `browser` and `browser-compiled` projects in that engine. Firefox runs one file at a time, so a full run takes much longer than Chromium. CI runs both engines.
+
 Before you push, also mirror the rest of `.github/workflows/ci.yml`: `pnpm test:compiler`,
 `pnpm build`, `pnpm registry:build`, `node scripts/normalize-payload-eol.mjs`, `git add public/r`,
 and `pnpm registry:verify`. If a registry payload changed, run `pnpm test:e2e-install` too.

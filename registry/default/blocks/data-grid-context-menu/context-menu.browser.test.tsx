@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import {
@@ -22,6 +22,15 @@ import {
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
+
+function touchConstructible(): boolean {
+  try {
+    new Touch({ identifier: 0, target: document.body });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type Row = { id: string; name: string; email: string };
 
@@ -373,7 +382,7 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     }
   });
 
-  it("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen", async () => {
+  it.each(["keyboard", "pointer"] as const)("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen (%s)", async (reach) => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await renderGrid();
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -390,9 +399,8 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     const paste = menuItem("Paste")!;
     expect(paste.getAttribute("aria-disabled")).toBe("true");
 
-    // the tooltip also opens on keyboard focus (base-ui focus interaction) — the only hover the
-    // synthetic-event test setup can drive reliably (floating-ui's hover needs a live pointer)
-    paste.focus();
+    if (reach === "pointer") await userEvent.hover(paste);
+    else for (let i = 0; i < 12 && document.activeElement !== paste; i++) await userEvent.keyboard("{ArrowDown}");
     await vi.waitFor(() => expect(document.body.textContent).toContain("Paste needs clipboard permission. Use Ctrl+V."));
   });
 });
@@ -661,7 +669,8 @@ describe("DataGridContextMenu — menu resolvers", () => {
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(1);
   });
 
-  describe.skipIf(server.browser === "firefox")("touch", () => {
+  // desktop Firefox and WebKit refuse `new Touch`
+  describe.skipIf(!touchConstructible())("touch", () => {
     function touchAt(type: "touchstart" | "touchmove" | "touchend", element: Element, dx = 0, dy = 0): void {
       const rect = element.getBoundingClientRect();
       const touch = new Touch({

@@ -6,6 +6,7 @@ import { gridAttrSelector } from "../data-grid-sdk";
 import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { treeData } from "../tree-data";
 import "@/app/global.css";
+import { clipboardEvent } from "../test/engine.test-helper";
 
 type Row = { id: string; parent: string | null; name: string };
 const rows: Row[] = [
@@ -16,9 +17,6 @@ const rows: Row[] = [
 ];
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 150 }] as const);
 
-// Firefox ignores clipboardData on an untrusted event, so a synthetic cut carries no text there.
-const probe = new DataTransfer();
-const syntheticClipboard = new ClipboardEvent("cut", { clipboardData: probe }).clipboardData === probe;
 
 async function renderTree() {
   let store!: StoreApi<DataGridStoreState>;
@@ -39,21 +37,21 @@ async function renderTree() {
   await expect.poll(() => document.querySelector(`[role="gridcell"]:not(${gridAttrSelector("markerCell")})`)).not.toBeNull();
   const cut = () => {
     const data = new DataTransfer();
-    document.querySelector<HTMLElement>(`[role="gridcell"]:not(${gridAttrSelector("markerCell")})`)!.dispatchEvent(new ClipboardEvent("cut", { bubbles: true, cancelable: true, composed: true, clipboardData: data }));
+    document.querySelector<HTMLElement>(`[role="gridcell"]:not(${gridAttrSelector("markerCell")})`)!.dispatchEvent(clipboardEvent("cut", data, { composed: true }));
     return data.getData("text/plain");
   };
   return { store: () => store, cut };
 }
 
 describe("a cut event under checkSubtree", () => {
-  it.skipIf(!syntheticClipboard)("on a read-only local tree, Ctrl+X copies the checked closed parent with its subtree and changes nothing", async () => {
+  it("on a read-only local tree, Ctrl+X copies the checked closed parent with its subtree and changes nothing", async () => {
     const grid = await renderTree();
     grid.store().getState().actions.setRowChecked("p", true);
     expect(grid.cut().split(/\r?\n/).filter(Boolean)).toEqual(["Parent", "One", "Two"]);
     expect(grid.store().getState().data.map((row) => (row as Row).name)).toEqual(["Parent", "One", "Two", "Other"]);
   });
 
-  it.skipIf(!syntheticClipboard)("with unloaded checked rows, Ctrl+X copies nothing and announces the left-out rows", async () => {
+  it("with unloaded checked rows, Ctrl+X copies nothing and announces the left-out rows", async () => {
     const grid = await renderTree();
     grid.store().getState().actions.setRowChecked("p", true);
     // a server tree reports count null while a checked row has unloaded descendants

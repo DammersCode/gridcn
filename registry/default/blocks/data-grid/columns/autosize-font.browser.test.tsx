@@ -26,5 +26,6 @@ it("autosizes a text column in the cell font when the first mounted cell is a nu
   await expect.poll(() => cell.getBoundingClientRect().width).toBeGreaterThan(200);
   for (let frame = 0; frame < 3; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
   const span = [...cell.querySelectorAll<HTMLElement>("*")].find((el) => el.textContent === long && el.children.length === 0)!;
-  expect(span.scrollWidth).toBeLessThanOrEqual(span.clientWidth);
+  // the text is an inline element, whose scrollWidth Chromium reads as 0, so its box is compared to the cell content edge
+  expect(span.getBoundingClientRect().right).toBeLessThanOrEqual(cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight));
 });

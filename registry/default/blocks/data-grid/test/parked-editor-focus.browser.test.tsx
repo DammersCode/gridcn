@@ -45,7 +45,8 @@ describe("editor start reveals the active cell", () => {
     expect(inside(input.getBoundingClientRect(), grid.getBoundingClientRect())).toBe(true);
   });
 
-  it("brings a parked active row into view when typing opens the editor", async () => {
+  // a full parallel WebKit run took more than the default 15 s for the deep scroll
+  it("brings a parked active row into view when typing opens the editor", { timeout: 60_000 }, async () => {
     await mount();
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await userEvent.click(cellAt(2, "c1"));

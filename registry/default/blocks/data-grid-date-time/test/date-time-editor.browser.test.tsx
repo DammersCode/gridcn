@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { dateTimeCellType } from "../data-grid-date-time";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; at: string | null };
 
@@ -266,7 +267,8 @@ describe("dateTime editor", () => {
       await userEvent.click(outside);
       await expect.poll(() => changes.at(-1)?.[0]?.at).toBe("2026-01-01T09:00:00.000Z");
       await expect.poll(editor).toBeNull();
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }
@@ -396,7 +398,8 @@ describe("dateTime editor", () => {
       resolvers[0]!();
       await expect.poll(inputOf).not.toBeNull();
       await frames(5);
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }

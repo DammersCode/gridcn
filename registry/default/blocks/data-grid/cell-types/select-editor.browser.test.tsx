@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "../test/engine.test-helper";
 
 type Row = { id: string; status: string };
 
@@ -101,7 +102,8 @@ describe("select editor", () => {
       await expect.poll(() => cellOf().textContent).toContain("taken");
       await frames(5);
       expect(document.querySelector('[role="listbox"]')).toBeNull();
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }

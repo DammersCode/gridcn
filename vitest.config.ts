@@ -12,6 +12,18 @@ const root = dirname(fileURLToPath(import.meta.url));
 // `GRID_SCALE_BENCH=1` lets the scale bench read the JS heap exactly and force a gc.
 const scaleBench = process.env["GRID_SCALE_BENCH"] === "1";
 
+function readBrowserEngine(): "chromium" | "firefox" | "webkit" {
+  const engine = process.env["BROWSER_ENGINE"] ?? "chromium";
+  if (engine === "chromium" || engine === "firefox" || engine === "webkit") return engine;
+  throw new Error(`BROWSER_ENGINE must be chromium, firefox or webkit, not ${engine}`);
+}
+// `BROWSER_ENGINE=firefox` or `webkit` runs the browser projects there.
+const browserEngine = readBrowserEngine();
+// One array per project: vitest renames an instance in place.
+const browserInstances = () => [{ browser: browserEngine }];
+// Parallel Firefox pages take the window focus from each other, and the blur closes open editors and ends drags.
+const browserFileParallelism = browserEngine !== "firefox";
+
 // per-file branch bars for the pure-lib modules; keys are repo-root-relative file paths.
 // Validated at load: a key outside the coverage include, inside an exclude, or naming no file enforces nothing.
 const perFileBranchThresholds: Record<string, { branches: number }> = {
@@ -180,6 +192,7 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           fileParallelism: browserFileParallelism,
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,
@@ -189,7 +202,7 @@ export default defineConfig({
             // vitest v5 auto-assigns a distinct port per browser project (strictPort off by
             // default bumps past any in-use/Windows-reserved port), so no explicit api port.
             provider: playwright(scaleBench ? { launchOptions: { args: ["--js-flags=--expose-gc", "--enable-precise-memory-info"] } } : undefined),
-            instances: [{ browser: "chromium" }],
+            instances: browserInstances(),
           },
         },
       },
@@ -214,6 +227,7 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           fileParallelism: browserFileParallelism,
            // the axe sweep checks markup and styles, which the compiler does not change; one run in "browser" is enough
            exclude: ["registry/default/examples/open-states-axe.browser.test.tsx"],
            setupFiles: ["./tests/browser-setup.ts"],
@@ -223,7 +237,7 @@ export default defineConfig({
             // Opt-in: on Windows the trace copy fails with ENOENT on long test names and fails passing tests.
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             provider: playwright(),
-            instances: [{ browser: "chromium" }],
+            instances: browserInstances(),
           },
         },
       },

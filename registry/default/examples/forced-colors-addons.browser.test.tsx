@@ -9,6 +9,7 @@ import { DataGridBody, DataGridHeader, DataGridRoot } from "@/registry/default/b
 import { useDataGridFindReplace } from "@/registry/default/blocks/data-grid-find-replace/use-data-grid-find-replace";
 import DataGridEventsDemo from "./data-grid-events-demo";
 import "@/app/global.css";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 const forcedColors = (value: "active" | "none") => cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value }] });
 const NO_ROWS: { id: string }[] = [];
@@ -28,9 +29,12 @@ function FindGrid() {
   );
 }
 
-afterEach(() => forcedColors("none"));
+afterEach(async () => {
+  if (hasCdp) await forcedColors("none");
+});
 
-describe("forced colors keep the add-on focus and active marks", () => {
+// CDP emulation exists only in Chromium
+describe.skipIf(!hasCdp)("forced colors keep the add-on focus and active marks", () => {
   it("outlines the focused keybindings list", async () => {
     await forcedColors("active");
     await render(

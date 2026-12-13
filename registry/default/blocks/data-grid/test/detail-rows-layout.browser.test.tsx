@@ -94,6 +94,8 @@ describe("detail rows: parked rows", () => {
     const rows = mounted().map((el) => Number(el.dataset["gridRowIndex"])).sort((a, b) => a - b);
     const parked = rows[Math.floor(rows.length / 2)]!;
     await toggle(api, `row-${parked}`);
+    // the tall detail moves the window, and a loaded machine mounts the row again a few frames later
+    await expect.poll(() => cellAt(parked, "c1")).not.toBeNull();
     await userEvent.click(cellAt(parked, "c1"));
     for (let top = 28_500; top >= 0; top -= 1500) await scrollTo("scrollTop", top);
     await scrollTo("scrollTop", 0);
@@ -224,7 +226,8 @@ describe("detail rows: frames", () => {
 });
 
 describe("detail rows: wheel chaining", () => {
-  it("lets a wheel over the panel scroll the grid when the panel has nothing to scroll", async () => {
+  // the Windows WebKit build lacks overscroll-behavior
+  it.skipIf(!CSS.supports("overscroll-behavior-y", "auto"))("lets a wheel over the panel scroll the grid when the panel has nothing to scroll", async () => {
     await mount({ openIds: ["row-0"] });
     expect(getComputedStyle(panelOf("row-0")).overscrollBehaviorY).toBe("auto");
   });

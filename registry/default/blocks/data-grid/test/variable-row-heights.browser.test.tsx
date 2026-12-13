@@ -7,6 +7,7 @@ import { MAX_ROW_TRACKS } from "../virtualization/row-tracks";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement, mountedRows, rowAt, settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
+import { hasCdp } from "./engine.test-helper";
 
 const HEIGHTS = [24, 61, 37, 90];
 const heightOf = (i: number) => HEIGHTS[i % HEIGHTS.length]!;
@@ -99,7 +100,8 @@ describe("variable row heights: row tracks", () => {
 });
 
 describe("variable row heights: windowing and navigation", () => {
-  it("keeps the rows at their offsets across a scroll through rebases", async () => {
+  // about 250 scroll steps of two frames each: WebKit needs more than the default 15 s
+  it("keeps the rows at their offsets across a scroll through rebases", { timeout: 60_000 }, async () => {
     const headerOffset = await mount(20_000);
     for (const target of [9001, 60_000, 250_000, 120_000]) {
       await scrollToPx(target);
@@ -192,7 +194,8 @@ describe("variable row heights: windowing and navigation", () => {
   });
 });
 
-describe("variable row heights: frames and seams", () => {
+// CDP emulation exists only in Chromium
+describe.skipIf(!hasCdp)("variable row heights: frames and seams", () => {
   const viewport = { width: window.innerWidth, height: window.innerHeight, scale: window.devicePixelRatio };
   const pageViewport = () => ({ width: window.parent.innerWidth, height: window.parent.innerHeight });
   const pageBefore = pageViewport();

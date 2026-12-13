@@ -136,7 +136,8 @@ describe("variable row heights across grid modes", () => {
     expectContiguous(rows);
   });
 
-  it("parks an active row below the window at the last grid line, in the borrowed track, inside the track bound", async () => {
+  // a full parallel WebKit run took more than the default 15 s for the deep scroll
+  it("parks an active row below the window at the last grid line, in the borrowed track, inside the track bound", { timeout: 60_000 }, async () => {
     await mount({}, 20_000);
     await scrollToPx(200_000);
     const middle = byViewIndex()[5]!;

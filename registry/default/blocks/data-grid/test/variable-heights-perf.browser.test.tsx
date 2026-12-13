@@ -5,6 +5,7 @@ import { DataGrid, type DataGridApi } from "../data-grid";
 import { budget } from "./perf-budget.test-helper";
 import { columns, makeRows, measureScrollFps, type Row } from "./perf-probe.test-helper";
 import "@/app/global.css";
+import { chromiumBudgets } from "./engine.test-helper";
 
 const MIXED = [36, 72, 108];
 const mixedHeight = (_row: Row, i: number) => MIXED[i % MIXED.length]!;
@@ -67,7 +68,8 @@ async function drainedSwapFps(getRowHeight?: (row: Row, i: number) => number | "
   return best;
 }
 
-describe("variable row heights scroll FPS", () => {
+// the budget is measured in Chromium
+describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
   it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000 }, async ({ annotate }) => {
     const uniform = await bestRatio();
     const variable = await bestRatio(mixedHeight);

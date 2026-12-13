@@ -7,6 +7,7 @@ import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
+import { hasCdp } from "./engine.test-helper";
 
 type Row = { id: string; name: string; email: string; age: number };
 
@@ -184,7 +185,8 @@ describe("column grip on touch", () => {
   });
 });
 
-describe("column resize handle under a coarse pointer", () => {
+// CDP emulation exists only in Chromium
+describe.skipIf(!hasCdp)("column resize handle under a coarse pointer", () => {
   const headerEl = (columnId: string) => document.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${columnId}"]`)!;
 
   afterEach(async () => {

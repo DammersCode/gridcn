@@ -8,6 +8,7 @@ import type { DataGridStoreState } from "../data-grid-sdk";
 import { columns, makeRows, type Row } from "./perf-probe.test-helper";
 import { StoreProbe } from "./store-probe.test-helper";
 import "@/app/global.css";
+import { hasCdp } from "./engine.test-helper";
 
 const ROUNDS = 10;
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -60,7 +61,8 @@ function Settle() {
   return <p>{String(settled)}</p>;
 }
 
-describe("retained memory after unmount", () => {
+// forced gc goes through CDP, which only Chromium has
+describe.skipIf(!hasCdp)("retained memory after unmount", () => {
   it("keeps no store, rows, or grid element of 10 unmounted 100k-row grids", { timeout: 120_000 }, async () => {
     const held: Held[] = [];
     for (let round = 0; round < ROUNDS; round++) held.push(await mountScrollEditUnmount());

@@ -272,7 +272,8 @@ describe("find and replace in a browser", () => {
     await userEvent.keyboard("{Control>}f{/Control}");
     const status = page.getByRole("dialog").getByRole("status");
     // By word, "item 21" also matches; as a phrase, 10 cells hold "item 1".
-    await expect.element(status).toHaveTextContent("1 of 10 cells");
+    // a full parallel WebKit run takes more than the default second to count the matches
+    await expect.element(status, { timeout: 5000 }).toHaveTextContent("1 of 10 cells");
     await page.getByRole("button", { name: "Toggle replace" }).click();
     await page.getByRole("textbox", { name: "Replace with" }).fill("x");
     await page.getByRole("button", { name: "Replace all" }).click();

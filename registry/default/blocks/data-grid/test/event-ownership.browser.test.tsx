@@ -9,6 +9,7 @@ import { GRID_ATTR, useDataGridInstanceId } from "../data-grid-sdk";
 import { closestGridRoot } from "../interaction/closest-grid-root";
 import type { DataChange } from "../types";
 import "@/app/global.css";
+import { clipboardEvent } from "./engine.test-helper";
 
 type Row = { id: string; name: string; note: string };
 
@@ -134,7 +135,7 @@ describe("event ownership of a detail element and a nested grid", () => {
     const editable = document.querySelector<HTMLElement>('[data-testid="detail-editable"]')!;
     editable.focus();
     await userEvent.keyboard("abc{ArrowDown}{Delete}{Backspace}{Enter}");
-    const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+    const cut = clipboardEvent("cut", new DataTransfer());
     editable.dispatchEvent(cut);
 
     expect(editable.textContent).toContain("ab");
@@ -146,12 +147,12 @@ describe("event ownership of a detail element and a nested grid", () => {
 
   it("native clipboard events from the detail never copy or paste the host selection", async () => {
     const { spies, widget, hostCell } = await renderHost();
-    const copy = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+    const copy = clipboardEvent("copy", new DataTransfer());
     widget.dispatchEvent(copy);
     const pasted = new DataTransfer();
     pasted.setData("text/plain", "Pasted");
-    widget.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: pasted }));
-    const cut = new ClipboardEvent("cut", { bubbles: true, cancelable: true, clipboardData: new DataTransfer() });
+    widget.dispatchEvent(clipboardEvent("paste", pasted));
+    const cut = clipboardEvent("cut", new DataTransfer());
     widget.dispatchEvent(cut);
 
     expect(copy.clipboardData!.getData("text/plain")).toBe("");

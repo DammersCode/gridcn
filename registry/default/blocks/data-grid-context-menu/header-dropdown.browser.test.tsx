@@ -12,6 +12,7 @@ import { DataGridContextMenu, DataGridHeaderDropdown } from "./data-grid-context
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`group-hover` utilities actually apply
 import "@/app/global.css";
+import { pointerMovesCarryMovement } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; email: string };
 
@@ -224,7 +225,8 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(emailCell()));
   });
 
-  it("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async () => {
+  // Playwright's WebKit mouse moves carry no movement, and the menu reads a move without one as a resting pointer
+  it.skipIf(!pointerMovesCarryMovement)("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async () => {
     const emailCell = () => document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!;
     const openMenu = () => userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
     // a first mount measures where the menu's first separator opens

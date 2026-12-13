@@ -1,5 +1,5 @@
 import axe, { type AxeResults } from "axe-core";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
@@ -37,7 +37,7 @@ describe("DataGridFilterMenu keyboard open", () => {
     document.querySelector<HTMLElement>('button[aria-label="Filters"]')!.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
-    expect(document.activeElement?.closest("[data-grid-filter-menu]")).not.toBeNull();
+    await expect.poll(() => document.activeElement?.closest("[data-grid-filter-menu]") ?? null).not.toBeNull();
   });
 });
 
@@ -88,7 +88,7 @@ describe("DataGridFilterMenu column change", () => {
     await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
     await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
     await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter column"]')!);
-    await userEvent.click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "Region")!);
+    await page.getByRole("option", { name: "Region", exact: true }).click();
     await expect.poll(() => filters).toMatchObject([{ columnId: "region", operator: "contains" }]);
   });
 });
@@ -97,6 +97,7 @@ describe("DataGridFilterMenu custom operator list", () => {
   async function operatorOptions(filterMode: "client" | "server") {
     await newRowOperatorText(filterMode);
     await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter operator"]')!);
+    await expect.poll(() => document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.textContent ?? "");
   }
 

@@ -15,7 +15,8 @@ const dataRows = () => document.querySelectorAll('[role="row"][data-grid-row-ind
 const headerCells = () => document.querySelectorAll('[role="columnheader"][data-column-id]');
 const cellOf = (rowIndex: number, columnId: string) => document.querySelector<HTMLElement>(`[role="row"][data-grid-row-index="${rowIndex}"] [role="gridcell"][data-column-id="${columnId}"]`);
 
-it("renders every row and column of a bounded grid with enableVirtualization={false}", async () => {
+// 12,000 unvirtualized cells: WebKit in a parallel run needs more than the default 15 s
+it("renders every row and column of a bounded grid with enableVirtualization={false}", { timeout: 60_000 }, async () => {
   await render(<DataGrid aria-label="Invoices" data={rowsOf(400)} columns={columns} getRowId={(r) => r.id} enableVirtualization={false} className="h-[300px] w-[600px]" />);
   await expect.poll(() => dataRows().length).toBe(400);
   expect(headerCells().length).toBe(30);
@@ -30,7 +31,7 @@ it("keeps the window by default", async () => {
   expect(headerCells().length).toBeLessThan(30);
 });
 
-it("scrolls the grid, not its clipped viewport, to a far row that the browser brings into view", async () => {
+it("scrolls the grid, not its clipped viewport, to a far row that the browser brings into view", { timeout: 60_000 }, async () => {
   await render(<DataGrid aria-label="Invoices" data={rowsOf(400)} columns={columns} getRowId={(r) => r.id} enableVirtualization={false} className="h-[300px] w-[600px]" />);
   await expect.poll(() => cellOf(390, "c0")).not.toBeNull();
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;

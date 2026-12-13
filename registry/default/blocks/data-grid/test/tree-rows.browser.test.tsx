@@ -8,6 +8,7 @@ import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "./paint-p
 import { flashesIn, recordAcross, sampleGrid } from "./frame-timeline.test-helper";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import "@/app/global.css";
+import { hasCdp } from "./engine.test-helper";
 
 type Row = { id: string; parent: string | null; name: string; qty: number };
 
@@ -168,7 +169,8 @@ describe("the tree column cell", () => {
     await expect.element(page.getByRole("button", { name: "Collapse Alpha" })).toHaveAccessibleDescription("A filter or search holds this row open. Clear it to close the row.");
   });
 
-  it("stops the chevron turn under reduced motion and draws an outline focus ring in forced colors", async () => {
+  // CDP emulation exists only in Chromium
+  it.skipIf(!hasCdp)("stops the chevron turn under reduced motion and draws an outline focus ring in forced colors", async () => {
     await render(<Fixture />);
     await shown();
     const toggle = toggleOf("Alpha")!;

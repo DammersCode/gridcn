@@ -82,7 +82,7 @@ it("renders the orders", () => {
 
 ## Test in a real browser
 
-Layout, scroll, column widths, and pointer gestures need a browser. The gridcn suite runs these tests in Vitest browser mode with the Playwright provider and Chromium. Each test renders the grid in a box with a fixed height and imports the app stylesheet:
+Layout, scroll, column widths, and pointer gestures need a browser. The gridcn suite runs these tests in Vitest browser mode with the Playwright provider in Chromium, Firefox, and WebKit. Each test renders the grid in a box with a fixed height and imports the app stylesheet:
 
 ```tsx
 import { expect, it } from "vitest";

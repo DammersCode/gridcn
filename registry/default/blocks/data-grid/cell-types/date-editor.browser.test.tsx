@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "../test/engine.test-helper";
 
 type Row = { id: string; joined: string | null };
 
@@ -170,7 +171,8 @@ describe("date editor", () => {
       await expect.poll(inputOf).not.toBeNull();
       // Base UI moves the open focus in a microtask and a frame, so the check waits past both
       for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(document.activeElement).toBe(outside);
+      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
+      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
     } finally {
       outside.remove();
     }
