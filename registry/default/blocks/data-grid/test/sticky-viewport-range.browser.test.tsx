@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, server } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid } from "../data-grid";
@@ -92,7 +92,8 @@ describe("sticky viewport range", () => {
     for (const fraction of [0.75, 1, 0.3, 0]) {
       grid.scrollTop = Math.round((initial - grid.clientHeight) * fraction);
       await settle();
-      expect(grid.scrollHeight).toBe(initial);
+      // Firefox places the sticky track at 15M px with float rounding: its end lands up to 0.5 px past the content, and the range rounds up
+      expect(Math.abs(grid.scrollHeight - initial)).toBeLessThanOrEqual(server.browser === "firefox" ? 2 : 0);
     }
   });
 
