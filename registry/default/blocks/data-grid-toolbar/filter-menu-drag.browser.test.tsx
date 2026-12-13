@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
@@ -27,6 +27,9 @@ function renderGrid() {
   );
 }
 
+// The filter menu loads its drag code lazily; a cold load of it on a busy machine took longer than one test may run.
+beforeAll(() => import("./sortable"), 60_000);
+
 describe("DataGridFilterMenu drag landing indicator", () => {
   const rowElements = () => document.querySelectorAll("[data-grid-filter-row]");
   const indicators = () => [...document.querySelectorAll<HTMLElement>("[data-grid-filter-drop-indicator]")];
@@ -53,7 +56,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     await page.getByRole("option", { name: "Age" }).click();
     await expect.poll(columnLabels).toEqual(["Name", "Age"]);
     // dnd-kit marks the drag handle once its lazy chunk mounts the sensor
-    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => gripOfRow(0).hasAttribute("aria-roledescription"), { timeout: 5000 }).toBe(true);
   }
 
   /** Presses the drag handle of row `from` and moves the pointer to `offset` px past the center of row `to`. */
