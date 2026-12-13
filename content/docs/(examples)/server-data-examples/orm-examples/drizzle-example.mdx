@@ -116,7 +116,7 @@ const server = useDataGridServerRows<User>({
 return (
   <DataGridProvider columns={columns} {...server.providerProps}>
     <DataGridUrlState spec={["sort", "filter", "search"]} />
-    <DataGridRoot {...server.rootProps} className="h-96">
+    <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
       <DataGridHeader />
       <DataGridBody />
       <DataGridPaginationBar {...server.pager} />

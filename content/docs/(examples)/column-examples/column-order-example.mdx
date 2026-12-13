@@ -64,7 +64,7 @@ export function PeopleGrid() {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
       <MoveEmailButton />
-      <DataGridRoot className="h-60">
+      <DataGridRoot aria-label="Rows" className="h-60">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

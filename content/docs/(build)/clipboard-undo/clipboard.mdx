@@ -142,7 +142,7 @@ function MyGrid() {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
       <CopyButton />
-      <DataGridRoot />
+      <DataGridRoot aria-label="Rows" />
     </DataGridProvider>
   );
 }

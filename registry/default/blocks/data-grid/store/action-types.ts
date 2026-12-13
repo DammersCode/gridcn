@@ -88,13 +88,13 @@ export type DataGridActions<TData = unknown> = {
   /**
    * Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. Rows that load later show as checked; unchecking a row excludes it.
    * Returns `{ ok: false, reason }` and changes nothing in these cases:
-   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, a pivot is on, or `isRowSelectable` is set and the result outruns the shown rows (another page, closed groups, or `totalRowCount`) or is a server tree.
-   * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`.
-   * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`.
+   * - `"disabled"`: `enableRowSelection` or `enableMultiRowSelection` is false, or a pivot is on. With `isRowSelectable`, also a server tree, and a flat grid whose result outruns the shown rows (another page, closed groups, or `totalRowCount`) under `checkedRowsLifetime="across-filters"`.
+   * - `"needs-across-filters"`: the result outruns the shown rows and `checkedRowsLifetime` is not `"across-filters"`; on a flat grid it comes before `"disabled"`.
+   * - `"needs-total-row-count"`: a server-sorted or server-filtered grid, or a view with unloaded rows, lacks `totalRowCount`. A result that spans another page or closed groups answers `"needs-across-filters"` instead: without `totalRowCount`, such a grid turns `"across-filters"` into `"until-cleared"`.
    * - `"server-held"`: the server hook holds the rows of the previous spec.
    * - `"too-many-checks"`: a tree check needs more than 100,000 check decisions.
    *
-   * A client grid without paging checks its rows. Read the outcome with `useDataGridSelectedRows`.
+   * A client grid that shows its whole result checks its rows. A client tree with `isRowSelectable` checks only its selectable rows, on every page under `"across-filters"`. Read the outcome with `useDataGridSelectedRows`.
    */
   selectAllMatching(): SelectAllMatchingResult;
   /** Shows page `page` (1-based) of the view. Calls `onPageChange`; a controlled `page` changes when the parent passes the next one. */
@@ -129,7 +129,7 @@ export type DataGridActions<TData = unknown> = {
    * cell to the anchor; `null` clears the whole selection. A single cell stays `selectCell(ref)`.
    */
   setSelection(next: SelectionState | null): void;
-  /** Checks exactly the rows `ids` names, hidden rows too while `checkedRowsLifetime="across-filters"` keeps them; other ids are dropped. */
+  /** Checks exactly the rows `ids` names, hidden rows too while `checkedRowsLifetime="across-filters"` keeps them; other ids are dropped. No-op when `enableRowSelection` is false. */
   setCheckedRowIds(ids: readonly string[]): void;
   /** Live width write during a resize drag, clamped to the column's legal range; fires `onColumnResizing`, not `onColumnLayoutChange`. Unknown id: no-op. */
   previewColumnWidth(id: string, width: number): void;
@@ -190,7 +190,7 @@ export type DataGridActions<TData = unknown> = {
   resetColumnLayout(): void;
   /** Steps the column to its next sort direction, or to no sort. `{ additive: true }` keeps the other sorts, as a Shift-click on the header does. */
   toggleSort(columnId: string, options?: { additive?: boolean | undefined }): void;
-  /** Sets the sort spec, primary sort first; unknown columns drop. Fires `onSortStateChange`; a controlled grid only emits. */
+  /** Sets the sort spec, primary sort first; unknown columns drop. Fires `onSortStateChange`; a controlled grid only emits. An unchanged spec does nothing unless the view is stale. */
   setSortState(sorts: readonly SortSpec[]): void;
   /** @deprecated Use `setSortState`; this name warns once in development. */
   setSorts(sorts: readonly SortSpec[]): void;
@@ -217,9 +217,9 @@ export type DataGridActions<TData = unknown> = {
    * `groupMode="server"` (`reason: "server-groups"`).
    */
   expandToDepth(depth: number): GroupActionResult | { ok: false; reason: "invalid" };
-  /** Opens every parent of the tree row `rowId`, so the row enters the view. Does nothing for a row id the tree does not keep, on a server tree, and in a grid without a tree. */
+  /** Opens every parent of the tree row `rowId`, so the row enters the view. A row that a filter hides stays out of the view, though its parents open. Does nothing for a row id not in `data`, on a server tree, and in a grid without a tree. */
   reveal(rowId: string): void;
-  /** Sets the filter tree; unknown columns drop. Fires `onFilterStateChange`; a controlled grid only emits. */
+  /** Sets the filter tree; unknown columns drop. Fires `onFilterStateChange`; a controlled grid only emits. An unchanged spec does nothing unless the view is stale. */
   setFilterState(filters: readonly FilterNode[]): void;
   /** @deprecated Use `setFilterState`; this name warns once in development. */
   setFilters(filters: readonly FilterNode[]): void;
@@ -304,7 +304,8 @@ export type DataGridActions<TData = unknown> = {
    * above/below (default below) `viewRowIndex` (view-index) as ONE `{source: 'row-operation'}` DataChange with one
    * row-id-based `insert` operation per row - a single undo entry. Does nothing and returns a skip reason:
    * `"readOnly"`, `"no-factory"` (no `createRow`, dev-warned), `"nothing-to-do"` (`count` is not a positive
-   * integer), `"unloaded-rows"` (the target row is not loaded yet in scroll mode), or `"server-held"` (the server hook holds the rows of the previous spec). A new insert aborts a
+   * integer), `"unloaded-rows"` (the target row is not loaded yet in scroll mode), `"server-held"` (the server hook holds the rows of the previous spec),
+   * `"server-groups"` (the server lays out the groups), or `"group-row"` (`viewRowIndex` is a group row). A new insert aborts a
    * pending `createRow` promise (`onGateAborted` reason `"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
    */
   insertRowsAt(viewRowIndex: number, count?: number, position?: "above" | "below"): RowActionResult;
@@ -326,7 +327,7 @@ export type DataGridActions<TData = unknown> = {
    * source row, as one `{source: 'row-operation'}` DataChange with row-id-based `insert` operations. Returns
    * `"no-factory"` (dev-warned) when the `duplicateRow` prop is absent — required so
    * every duplicated row gets a distinct id, never colliding with its source's React key — and
-   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
+   * `"readOnly"`, `"unloaded-rows"`, `"server-held"`, `"server-groups"`, `"group-row"` (a target is a group row), or `"nothing-to-do"` when it does nothing else. A new duplicate aborts a pending `duplicateRow` promise (`"superseded"`); a throw or a rejected promise reports `"gate-threw"`.
    */
   duplicateRowsAt(viewRowIndexes: readonly number[]): RowActionResult;
   /**
@@ -334,7 +335,8 @@ export type DataGridActions<TData = unknown> = {
    * relative order and land contiguous, the first at view index `to` (final position — arrayMove
    * semantics for one row). Duplicate indices count once. One `{source: 'row-operation'}` DataChange with one
    * row-id-based `move` operation per moved row, each `from` the index before the batch and each `to` the
-   * final index (one undo entry; apply the operations together, never one by one). No-ops (silent, dev-warned where the cause is a misconfiguration): readOnly, an active sort (client or server) or client filter (the view order is owned by the sort/filter, not the data),
+   * final index (one undo entry; apply the operations together, never one by one). No-ops (silent, dev-warned where the cause is a misconfiguration): readOnly, a hold of the server hook,
+   * server groups, a tree, a client `groupBy`, an active sort (client or server) or client filter (the view order is owned by them, not the data),
    * unloaded rows of a scroll-mode grid (a reorder would shift the index bookkeeping of the unloaded blocks), and a drop
    * that leaves the rows where they already are, an empty list, and an out-of-range index or `to`.
    * On a paged grid the indices are page rows, and an index or `to` outside the shown page is out of range;

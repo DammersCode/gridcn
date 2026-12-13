@@ -65,7 +65,7 @@ export function OrdersGrid() {
       columns={columns}
       rowMarkers="checkbox"
     >
-      <DataGridRoot {...server.rootProps} className="h-96">
+      <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

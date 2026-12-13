@@ -64,11 +64,11 @@ See [Open rows by default](#open-rows) for `ExpandedState`.
 
 These actions of `useDataGridActions` change the tree:
 
-- `toggleGroup(rowId)` opens a closed parent and closes an open one.
-- `setExpanded(next)` sets the whole expanded state.
+- `toggleGroup(rowId)` opens or closes a parent.
+- `setExpanded(next)` sets the expanded state.
 - `expandAll()` and `collapseAll()` open or close every parent.
 - `expandToDepth(depth)` opens the parents down to `aria-level` `depth` and closes the rest. See [Row grouping](/docs/rows-pages-menus/row-grouping#control).
-- `reveal(rowId)` opens every parent of the row, so the row enters the view. Call it before `api.scrollTo({ rowId, columnId })`.
+- `reveal(rowId)` opens every parent of the row, so the row enters the view unless a filter hides it. Call it before `api.scrollTo({ rowId, columnId })`.
 
 When a parent closes over the active cell, the active cell moves to that parent. A `readOnly` grid still toggles parents.
 

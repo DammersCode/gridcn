@@ -65,7 +65,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
       getRowId={(row) => row.id}
       plugins={[plugin]}
     >
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

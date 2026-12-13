@@ -72,7 +72,7 @@ function Playlist() {
       <Button disabled={!grid.history.canUndo} onClick={grid.history.undo}>
         Undo
       </Button>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

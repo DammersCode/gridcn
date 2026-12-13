@@ -46,7 +46,7 @@ export function SkuGrid({ api }: { api: SkuApi }) {
         (await api.isTaken(row.sku)) ? { sku: "SKU is already taken" } : null
       }
     >
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

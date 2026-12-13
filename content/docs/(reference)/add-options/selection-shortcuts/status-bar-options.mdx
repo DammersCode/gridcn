@@ -75,7 +75,7 @@ const columns = defineColumns<Row>()([
 export function PricesGrid() {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

@@ -201,7 +201,7 @@ export function LocaleGrid({ locale }: { locale: keyof typeof TRANSLATIONS }) {
       labels={labels}
       locale={tag}
     >
-      <DataGridRoot className="h-80" direction={dir}>
+      <DataGridRoot aria-label="Rows" className="h-80" direction={dir}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

@@ -114,7 +114,7 @@ export function OrdersGrid({ first }: { first: Order[] }) {
       onSortStateChange={setSorts}
       onFilterStateChange={setFilters}
     >
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -276,7 +276,7 @@ export function SavedOrders({ first, save, notify }: SavedProps) {
         notify(rejected[0]?.message ?? "Refused")
       }
     >
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

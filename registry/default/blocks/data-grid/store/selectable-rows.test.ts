@@ -92,6 +92,15 @@ describe("isRowSelectable on a flat grid", () => {
     expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "disabled" });
     expect(grid.state().allMatching).toBe(false);
   });
+
+  it.each([
+    ["the default lifetime", undefined, "needs-across-filters"],
+    ["across-filters", "across-filters", "disabled"],
+  ] as const)("selectAllMatching on a paged grid with %s answers its reason", (_name, checkedRowsLifetime, reason) => {
+    const grid = make({ defaultPageSize: 2, rowMarkers: "checkbox", checkedRowsLifetime });
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason });
+    expect(grid.channel()).toEqual([]);
+  });
 });
 
 describe("isRowSelectable on a tree", () => {
@@ -126,6 +135,21 @@ describe("isRowSelectable on a tree", () => {
     grid.actions.setAllRowsChecked(true);
     expect(grid.selected()).toEqual(["a", "a1x", "a2"]);
     expect(allRowsSelectedState(grid.state())).toBe("checked");
+  });
+
+  it("selectAllMatching on a paged tree checks the selectable rows of every page under across-filters", () => {
+    const grid = tree({ defaultPageSize: 1, checkedRowsLifetime: "across-filters" });
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: true });
+    expect(grid.selected()).toEqual(["a", "a1x", "a2"]);
+    const loose = tree({ defaultPageSize: 1, checkedRowsLifetime: "across-filters", checkSubtree: false, isRowSelectable: (row: Row) => row.id !== "b" } as Partial<InternalSyncProps>);
+    expect(loose.actions.selectAllMatching()).toEqual({ ok: true });
+    expect(loose.selected()).toEqual(["a", "a1", "a1x", "a2"]);
+  });
+
+  it("selectAllMatching on a paged tree without across-filters answers needs-across-filters", () => {
+    const grid = tree({ defaultPageSize: 1, rowMarkers: "checkbox" });
+    expect(grid.actions.selectAllMatching()).toEqual({ ok: false, reason: "needs-across-filters" });
+    expect(grid.selected()).toEqual([]);
   });
 });
 
