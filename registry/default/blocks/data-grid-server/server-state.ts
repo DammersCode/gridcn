@@ -155,14 +155,8 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   );
   const onSortStateChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
   const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
-  // A seeded or controlled spec lacks the marks the grid sets from the columns, so the request adopts them when they change what it asks.
-  const onGridFilters = useCallback(
-    (filters: readonly FilterNode[]) => {
-      const current = live.current.spec;
-      if (rowsKey(filters) === rowsKey(current.filters) && serverSpecKey({ ...current, filters }) !== serverSpecKey(current)) changeSpec({ filters });
-    },
-    [changeSpec],
-  );
+  // A seeded or controlled spec lacks the marks the grid sets from the columns; the request reads them without a spec change.
+  const [gridFilters, onGridFilters] = useState<readonly FilterNode[] | null>(null);
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
   // The flag reaches the spec only when it changes the answer, so opening Find on one word refetches nothing.
@@ -194,11 +188,12 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   }, [controlledKey]);
   // An ungrouped request with `pivot` is refused, so `pivot` waits in the raw spec until `groupBy` returns.
   const shown = useMemo(() => {
-    const own = controlled === undefined ? spec : controlled === null ? withoutPivot(spec) : { ...spec, pivot: controlled };
+    const unpivoted = controlled === undefined ? spec : controlled === null ? withoutPivot(spec) : { ...spec, pivot: controlled };
+    const own = gridFilters && gridFilters !== unpivoted.filters && rowsKey(gridFilters) === rowsKey(unpivoted.filters) ? withMarks(unpivoted, gridFilters) : unpivoted;
     if (own.pivot && !own.groupBy?.length) return withoutPivot(own);
     // The grid reads the first pivot column id only, so the request carries that one.
     return own.pivot && own.pivot.columnIds.length > 1 ? { ...own, pivot: { columnIds: own.pivot.columnIds.slice(0, 1) } } : own;
-  }, [spec, controlled]);
+  }, [spec, controlled, gridFilters]);
   const pivot = shown.pivot ?? PIVOT_OFF;
   const [gridStores] = useState<GridStores>(() => new Set());
   return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores, onGridFilters };
@@ -207,8 +202,14 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
 /** The result of {@link useServerSpec}, shared by the group and flat engines, plus the refresh of the other engine while this one does not answer the spec. */
 export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: (() => void) | undefined };
 
-/** The filter rows without the ids and the marks the grid sets. */
-const rowsKey = (filters: readonly FilterNode[]): string => JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "matchCase" || key === "requiresValue" ? undefined : value));
+/** `spec` with the grid's filters when their marks change the request; otherwise `spec` itself. */
+function withMarks(spec: ServerSpec, filters: readonly FilterNode[]): ServerSpec {
+  const marked = { ...spec, filters };
+  return serverSpecKey(marked) === serverSpecKey(spec) ? spec : marked;
+}
+
+/** The filter rows without the ids and the `requiresValue` mark that the grid sets. */
+const rowsKey = (filters: readonly FilterNode[]): string => JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "requiresValue" ? undefined : value));
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   sorts: [...(seed?.sorts ?? EMPTY_SERVER_SPEC.sorts)],

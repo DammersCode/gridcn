@@ -30,7 +30,7 @@ function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<Se
   }
   function Harness() {
     const [controlled, setControlled] = useState(hookOptions.controlled);
-    const own = controlled ? { spec: controlled, onSpecChange: setControlled } : hookOptions;
+    const own = controlled ? { spec: controlled, onSpecChange: (next: ServerSpec) => (hookOptions.onSpecChange?.(next), setControlled(next)) } : hookOptions;
     const answer = async ({ spec, start, end }: { spec: ServerSpec; start: number; end: number }): Promise<ServerRowsAnswer<Row>> => {
       specs.push(spec);
       return { rows: rows.slice(start, end), totalRowCount: rows.length };
@@ -108,9 +108,12 @@ describe.each(["pages", "scroll"] as const)("a seeded filter whose operator need
   it.each([
     ["defaultSpec", { defaultSpec: { filters: [near] } }],
     ["a controlled spec", { controlled: { sorts: [], filters: [near], searchText: "" } }],
-  ] as const)("reaches fetchRows from %s, as the grid counts it", async (_name, options) => {
-    const t = mount(mode, options, customColumns);
-    await waitFor(() => expect(t.specs.at(-1)?.filters).toEqual([expect.objectContaining({ operator: "near", value: "", requiresValue: false })]));
+  ] as const)("reaches every fetchRows request from %s, as the grid counts it, without a spec change", async (_name, options) => {
+    const onSpecChange = vi.fn();
+    const t = mount(mode, { ...options, onSpecChange }, customColumns);
+    await waitFor(() => expect(t.specs.length).toBeGreaterThan(0));
     expect(t.state().filterState).toEqual([expect.objectContaining({ operator: "near", requiresValue: false })]);
+    expect(t.specs.map((spec) => spec.filters)).toEqual(t.specs.map(() => [expect.objectContaining({ operator: "near", value: "", requiresValue: false })]));
+    expect(onSpecChange).not.toHaveBeenCalled();
   });
 });

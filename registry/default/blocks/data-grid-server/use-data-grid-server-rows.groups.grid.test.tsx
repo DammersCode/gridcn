@@ -87,3 +87,28 @@ describe("a grouped server grid", () => {
     await waitFor(() => expect(lone.mock.calls.some(([request]) => request.childKind === "rows" && request.groupPath?.[0]?.key === "\uD800")).toBe(true));
   });
 });
+
+describe("a grouped server grid with a seeded filter whose operator needs no value", () => {
+  it("sends the filter with every group and row request", async () => {
+    const near = { columnId: "region", operator: "near", value: "" };
+    const nearColumns: ColumnDef<Row, unknown>[] = [{ ...columns[0]!, filter: { operators: [{ id: "near", label: "Near", requiresValue: false }] } }, columns[1]!];
+    const specs: ServerRowsRequest<never>["spec"][] = [];
+    const calls = vi.fn((request: ServerRowsRequest<never>) => (specs.push(request.spec), fetchRows(request)));
+    function NearHarness() {
+      const server = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: calls, blockSize: 10, loadDelayMs: 0, defaultSpec: { groupBy: ["region"], filters: [near] } });
+      return (
+        <DataGridProvider {...server.providerProps} columns={nearColumns}>
+          <DataGridRoot aria-label="Sales" {...server.rootProps}>
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<NearHarness />);
+    await waitFor(() => expect(document.querySelectorAll("[data-grid-group-row]")).toHaveLength(2));
+    await act(async () => void fireEvent.click(within(document.querySelectorAll<HTMLElement>("[data-grid-group-row]")[0]!).getByRole("button")));
+    await waitFor(() => expect(screen.getAllByText("east").length).toBeGreaterThan(2));
+    expect(specs.length).toBeGreaterThan(1);
+    expect(specs.map((spec) => spec.filters)).toEqual(specs.map(() => [expect.objectContaining({ operator: "near", requiresValue: false })]));
+  });
+});
