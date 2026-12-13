@@ -17,9 +17,15 @@ describe("data-grid-open-ended-demo", () => {
   it("loads the first page, then a further page after scrolling to the end", async () => {
     await render(<DataGridOpenEndedDemo />);
     await expect.element(page.getByText(/50 rows so far, more available/)).toBeInTheDocument();
-    scrollGridToEnd();
+    // Scroll again on each poll: the rows can still grow after the first layout.
     await expect
-      .poll(() => Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0), { timeout: 5000 })
+      .poll(
+        () => {
+          scrollGridToEnd();
+          return Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0);
+        },
+        { timeout: 5000 },
+      )
       .toBeGreaterThan(50);
   });
 

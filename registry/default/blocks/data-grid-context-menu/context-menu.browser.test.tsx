@@ -399,9 +399,7 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     const paste = menuItem("Paste")!;
     expect(paste.getAttribute("aria-disabled")).toBe("true");
 
-    // the tooltip also opens on keyboard focus (base-ui focus interaction) — the only hover the
-    // synthetic-event test setup can drive reliably (floating-ui's hover needs a live pointer)
-    paste.focus();
+    await userEvent.hover(paste);
     await vi.waitFor(() => expect(document.body.textContent).toContain("Paste needs clipboard permission. Use Ctrl+V."));
   });
 });

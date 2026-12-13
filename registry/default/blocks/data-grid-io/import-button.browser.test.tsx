@@ -49,8 +49,8 @@ describe("DataGridImportButton (browser)", () => {
     await userEvent.click(page.getByRole("button", { name: "Import" }));
     await expect.element(page.getByText("Import file")).toBeInTheDocument();
     const close = page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).element();
+    await expect.poll(() => document.querySelector("[role=dialog]")?.contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(close);
-    expect(document.querySelector("[role=dialog]")?.contains(document.activeElement)).toBe(true);
   });
 
   it("end-to-end: file -> preview -> confirm -> onImport rows correct", async () => {

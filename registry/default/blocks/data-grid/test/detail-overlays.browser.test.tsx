@@ -108,7 +108,11 @@ describe("overlays over open detail rows: edges", () => {
     await toggleDetails(api, "row-2");
     expect(unpinned(ranges()).map((el) => boxFrom(1, el))).toEqual([{ top: 0, height: 3 * ROW }]);
     // With no open row the style is the one written before details existed.
-    expect(unpinned(ranges()).map((el) => el.style.cssText)).toEqual(["position: absolute; inset: 0px; grid-area: 2 / 3 / 5 / 4;"]);
+    const written = document.createElement("div");
+    written.style.cssText = "position: absolute; inset: 0px; grid-area: 2 / 3 / 5 / 4;";
+    // compared by longhand: WebKit keeps the order the longhands were set in and never writes grid-area back
+    const declarations = (el: HTMLElement) => [...el.style].sort().map((name) => `${name}: ${el.style.getPropertyValue(name)}`);
+    expect(unpinned(ranges()).map(declarations)).toEqual([declarations(written)]);
   });
 
   it("ends a range on the open last row at its data bottom", async () => {

@@ -762,8 +762,7 @@ describe("single drop indicator", () => {
         clientY: emailRect.top + emailRect.height / 2,
       }),
     );
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBeGreaterThan(0);
 
     const indicators = document.querySelectorAll(gridAttrSelector("dropIndicator"));
     expect(indicators).toHaveLength(1);

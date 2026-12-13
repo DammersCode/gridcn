@@ -37,7 +37,7 @@ describe("DataGridFilterMenu keyboard open", () => {
     document.querySelector<HTMLElement>('button[aria-label="Filters"]')!.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
-    expect(document.activeElement?.closest("[data-grid-filter-menu]")).not.toBeNull();
+    await expect.poll(() => document.activeElement?.closest("[data-grid-filter-menu]") ?? null).not.toBeNull();
   });
 });
 
@@ -97,6 +97,7 @@ describe("DataGridFilterMenu custom operator list", () => {
   async function operatorOptions(filterMode: "client" | "server") {
     await newRowOperatorText(filterMode);
     await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter operator"]')!);
+    await expect.poll(() => document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.textContent ?? "");
   }
 

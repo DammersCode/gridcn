@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "../test/engine.test-helper";
 
 type Row = { id: string; joined: string | null };
 
@@ -147,7 +148,8 @@ describe("date editor", () => {
     expect(changes).toHaveLength(0);
   });
 
-  it("opens the popup again but leaves the focus on a button outside the grid that the user moved to before a validation rejects", async () => {
+  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
+  it.skipIf(!focusesButtonsAndLinks)("opens the popup again but leaves the focus on a button outside the grid that the user moved to before a validation rejects", async () => {
     const resolvers: (() => void)[] = [];
     const schema = { "~standard": { version: 1, vendor: "test", validate: () => new Promise<{ issues: { message: string }[] }>((resolve) => resolvers.push(() => resolve({ issues: [{ message: "taken" }] }))) } };
     const outside = document.body.appendChild(document.createElement("button"));

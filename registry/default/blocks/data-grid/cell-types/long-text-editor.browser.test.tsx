@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "../test/engine.test-helper";
 
 type Row = { id: string; notes: string };
 
@@ -53,7 +54,8 @@ describe("longText editor", () => {
     expect(document.activeElement).toBe(textareaOf());
   });
 
-  it("opens the popup again but leaves the focus on a button the user moved to", async () => {
+  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
+  it.skipIf(!focusesButtonsAndLinks)("opens the popup again but leaves the focus on a button the user moved to", async () => {
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";

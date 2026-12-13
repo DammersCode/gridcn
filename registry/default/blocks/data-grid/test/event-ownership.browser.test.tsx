@@ -123,14 +123,7 @@ describe("event ownership of a detail element and a nested grid", () => {
   it("keys from a custom widget in the detail never move, edit, or clear the host", async () => {
     const { spies, hostState, widget } = await renderHost();
     widget.focus();
-    // WebKit navigates back on an unhandled Backspace and closes the test page; the window bubble runs after every grid handler.
-    const blockBack = (event: KeyboardEvent) => event.key === "Backspace" && event.preventDefault();
-    window.addEventListener("keydown", blockBack);
-    try {
-      await userEvent.keyboard("{ArrowDown}{Delete}{Backspace}{Enter}x{Control>}c{/Control}{Control>}v{/Control}{Tab}");
-    } finally {
-      window.removeEventListener("keydown", blockBack);
-    }
+    await userEvent.keyboard("{ArrowDown}{Delete}{Backspace}{Enter}x{Control>}c{/Control}{Control>}v{/Control}{Tab}");
 
     expect(hostState().activeCell).toEqual({ row: 1, col: 0 });
     expect(hostState().editing).toBeNull();

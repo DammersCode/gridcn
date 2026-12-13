@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { dateTimeCellType } from "../data-grid-date-time";
 import "@/app/global.css";
+import { focusesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; at: string | null };
 
@@ -254,7 +255,8 @@ describe("dateTime editor", () => {
     await expect.poll(editor).toBeNull();
   });
 
-  it("commits on a click outside the grid and leaves the focus on the clicked control", async () => {
+  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
+  it.skipIf(!focusesButtonsAndLinks)("commits on a click outside the grid and leaves the focus on the clicked control", async () => {
     const changes: (readonly Row[])[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
@@ -384,7 +386,8 @@ describe("dateTime editor", () => {
     expect(document.activeElement).toBe(inputOf());
   });
 
-  it("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
+  // WebKit does not focus a clicked button, so the editor takes the focus back from the page
+  it.skipIf(!focusesButtonsAndLinks)("shows the popup again on a rejection but leaves the focus on a control the user moved to", async () => {
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
