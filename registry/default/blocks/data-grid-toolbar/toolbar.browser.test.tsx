@@ -19,6 +19,7 @@ import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { invariant } from "@/registry/default/blocks/data-grid/lib/typed";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
+import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; email: string; age: number };
 
@@ -777,6 +778,12 @@ async function switchFilterColumn(name: string) {
   await page.getByRole("option", { name }).click();
 }
 
+function supportsDateInput(): boolean {
+  const probe = document.createElement("input");
+  probe.type = "date";
+  return probe.type === "date";
+}
+
 describe("DataGridFilterMenu typed value inputs", () => {
   it("a number column gets a numeric input", async () => {
     await renderRichGrid();
@@ -787,7 +794,8 @@ describe("DataGridFilterMenu typed value inputs", () => {
     expect(input!.type).toBe("number");
   });
 
-  it("a date column gets a date input", async () => {
+  // the Windows WebKit build has no date input and turns type="date" into a text input
+  it.skipIf(!supportsDateInput())("a date column gets a date input", async () => {
     await renderRichGrid();
     await openFilterMenu();
     await switchFilterColumn("Start Date");
@@ -1159,7 +1167,7 @@ describe("DataGridFilterMenu drag landing indicator", () => {
     for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   };
   const pointer = (type: string, x: number, y: number, target: EventTarget = document) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: mousePointerId, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -1387,6 +1395,7 @@ describe("DataGridColumnsMenu", () => {
       </div>,
     );
     await page.getByRole("button", { name: "Columns" }).click();
+    await expect.poll(() => document.querySelector(gridAttrSelector("columnsMenu"))).not.toBeNull();
     const menu = document.querySelector(gridAttrSelector("columnsMenu"))!;
     const group = menu.querySelector('[data-slot="dropdown-menu-group"]');
     invariant(group, "no column group in the columns menu");
@@ -1453,9 +1462,9 @@ describe("DataGridFilterMenu focus after add", () => {
 });
 
 describe("DataGridFilterMenu grip on touch", () => {
-  // pointer id 1 is the live mouse pointer, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
+  // the live mouse pointer id, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
   const touchAt = (target: EventTarget, type: string, point: { x: number; y: number }) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: mousePointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

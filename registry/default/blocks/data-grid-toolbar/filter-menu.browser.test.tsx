@@ -1,5 +1,5 @@
 import axe, { type AxeResults } from "axe-core";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
@@ -88,7 +88,7 @@ describe("DataGridFilterMenu column change", () => {
     await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
     await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
     await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter column"]')!);
-    await userEvent.click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "Region")!);
+    await page.getByRole("option", { name: "Region", exact: true }).click();
     await expect.poll(() => filters).toMatchObject([{ columnId: "region", operator: "contains" }]);
   });
 });

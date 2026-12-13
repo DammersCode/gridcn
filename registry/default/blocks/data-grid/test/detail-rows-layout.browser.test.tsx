@@ -224,7 +224,8 @@ describe("detail rows: frames", () => {
 });
 
 describe("detail rows: wheel chaining", () => {
-  it("lets a wheel over the panel scroll the grid when the panel has nothing to scroll", async () => {
+  // the Windows WebKit build lacks overscroll-behavior
+  it.skipIf(!CSS.supports("overscroll-behavior-y", "auto"))("lets a wheel over the panel scroll the grid when the panel has nothing to scroll", async () => {
     await mount({ openIds: ["row-0"] });
     expect(getComputedStyle(panelOf("row-0")).overscrollBehaviorY).toBe("auto");
   });

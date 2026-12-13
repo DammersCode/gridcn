@@ -33,17 +33,17 @@ async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean;
 // in order: the chunk stays unrequested until an editable select cell mounts, and pending until the last test releases it
 describe("select editor load", { shuffle: false }, () => {
   it("never requests the editor chunk for a read-only grid or a read-only select column", async () => {
-    // the cell render schedules the chunk through requestIdleCallback, so a rendered cell has made its choice
-    const scheduled = vi.spyOn(window, "requestIdleCallback");
+    // the cell render schedules the chunk through requestIdleCallback, so a rendered cell has made its choice; WebKit lacks it and uses a timer
+    const scheduled = typeof requestIdleCallback === "function" ? vi.spyOn(window, "requestIdleCallback") : undefined;
     try {
       await mount({ readOnly: true });
       await expect.poll(() => statusCells().length).toBe(2);
       await mount({ cols: readOnlyColumns });
       await expect.poll(() => statusCells().length).toBe(4);
-      expect(scheduled).not.toHaveBeenCalled();
+      if (scheduled) expect(scheduled).not.toHaveBeenCalled();
       expect(load.requested).toBe(false);
     } finally {
-      scheduled.mockRestore();
+      scheduled?.mockRestore();
     }
   });
 

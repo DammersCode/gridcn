@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import {
@@ -22,6 +22,15 @@ import {
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
+
+function touchConstructible(): boolean {
+  try {
+    new Touch({ identifier: 0, target: document.body });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type Row = { id: string; name: string; email: string };
 
@@ -661,7 +670,8 @@ describe("DataGridContextMenu — menu resolvers", () => {
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(1);
   });
 
-  describe.skipIf(server.browser === "firefox")("touch", () => {
+  // desktop Firefox and WebKit refuse `new Touch`
+  describe.skipIf(!touchConstructible())("touch", () => {
     function touchAt(type: "touchstart" | "touchmove" | "touchend", element: Element, dx = 0, dy = 0): void {
       const rect = element.getBoundingClientRect();
       const touch = new Touch({

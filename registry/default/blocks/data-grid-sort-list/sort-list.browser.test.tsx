@@ -8,6 +8,7 @@ import { DataGridSortList } from "./data-grid-sort-list";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
+import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -422,9 +423,9 @@ describe("DataGridSortList i18n labels", () => {
 });
 
 describe("DataGridSortList grip on touch", () => {
-  // pointer id 1 is the live mouse pointer, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
+  // the live mouse pointer id, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
   const touchAt = (target: EventTarget, type: string, point: { x: number; y: number }) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: mousePointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
