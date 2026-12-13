@@ -61,10 +61,13 @@ function loadingBarPaints(grid: HTMLElement | null | undefined): boolean {
   return bar != null && Number(getComputedStyle(bar).opacity) > 0;
 }
 
+// The user agent, not vitest/browser: the jsdom unit tests import this helper too.
+const isWebKit = () => /Safari\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /**
- * Samples the grid on every DOM mutation, and on every animation frame from the first mutation on, until `settled()` holds plus `tail` frames.
+ * Samples the grid on every DOM mutation and every animation frame while `action` runs, until `settled()` holds plus `tail` frames.
  * `action` runs synchronously after the recorder starts, so no frame of the change escapes it. `released()` tags each sample.
  */
 export async function recordAcross(
@@ -79,8 +82,8 @@ export async function recordAcross(
     samples.push(sampleGrid(root, "frame", released()));
     requestAnimationFrame(tick);
   };
-  // WebKit can run a frame before the change renders, so frames are sampled from the change's first mutation on.
-  let ticking = false;
+  // WebKit can run a frame before the change renders, so there frames are sampled from the change's first mutation on.
+  let ticking = !isWebKit();
   const observer = new MutationObserver(() => {
     samples.push(sampleGrid(root, "mutation", released()));
     if (ticking) return;
@@ -88,6 +91,7 @@ export async function recordAcross(
     requestAnimationFrame(tick);
   });
   observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+  if (ticking) requestAnimationFrame(tick);
   try {
     action();
     const deadline = performance.now() + timeout;

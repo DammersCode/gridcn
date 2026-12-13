@@ -66,6 +66,8 @@ function tap(target: HTMLElement) {
 async function openEditor(rowIndex = 0) {
   await userEvent.dblClick(tagCells()[rowIndex]!);
   await expect.poll(combobox).not.toBeNull();
+  // typing starts only once the combobox holds the focus, which Firefox moves there a little later
+  await expect.poll(() => document.activeElement).toBe(combobox());
 }
 
 describe("multiSelect editor", () => {

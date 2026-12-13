@@ -237,7 +237,8 @@ describe("detail rows: focus and paint", () => {
     const masks: string[] = [];
     for (let el: HTMLElement | null = panel; el && el !== document.body; el = el.parentElement) masks.push(getComputedStyle(el).maskImage);
     expect(masks.every((mask) => mask === "none")).toBe(true);
-    expect([...panel.querySelectorAll("*")].some((el) => getComputedStyle(el).maskImage !== "none")).toBe(true);
+    // Firefox has no scroll-driven animations, so the panel draws no fade there
+    if (CSS.supports("animation-timeline: scroll()")) expect([...panel.querySelectorAll("*")].some((el) => getComputedStyle(el).maskImage !== "none")).toBe(true);
   });
 
   it("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {
