@@ -94,6 +94,8 @@ describe("comments: keyboard", () => {
     await render(<Harness />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("half written");
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => popup()).toBeNull();

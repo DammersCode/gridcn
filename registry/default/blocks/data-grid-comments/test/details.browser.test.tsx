@@ -111,6 +111,8 @@ describe("comments: escape, announcer, hints", () => {
     await render(<Harness data={Array.from({ length: 400 }, (_, i) => ({ id: `r${i}`, name: `Item ${i}` }))} />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("still here");
     const grid = document.querySelector<HTMLElement>('[role="grid"]') as HTMLElement;
     grid.scrollTop = 8000;

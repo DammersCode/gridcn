@@ -107,7 +107,8 @@ describe("home page at a 375x667 viewport (iPhone 8)", () => {
   it("shows no column reorder grip in the hero grid header", async () => {
     await render(<HomeRoute />);
     const grid = page.getByRole("grid", { name: "Live example grid" });
-    await expect.element(grid).toBeInTheDocument();
+    // the hero grid loads lazily, which takes longer than the default second in a full parallel run
+    await expect.element(grid, { timeout: 10_000 }).toBeInTheDocument();
     expect((grid.element() as HTMLElement).querySelector("[data-column-reorder-handle], [aria-roledescription=\"sortable\"]")).toBeNull();
     const headers = [...(grid.element() as HTMLElement).querySelectorAll<HTMLElement>("[role=columnheader]")];
     expect(headers.map((h) => h.scrollWidth <= h.clientWidth + 1)).not.toContain(false);

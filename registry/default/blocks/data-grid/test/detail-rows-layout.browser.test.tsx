@@ -94,6 +94,8 @@ describe("detail rows: parked rows", () => {
     const rows = mounted().map((el) => Number(el.dataset["gridRowIndex"])).sort((a, b) => a - b);
     const parked = rows[Math.floor(rows.length / 2)]!;
     await toggle(api, `row-${parked}`);
+    // the tall detail moves the window, and a loaded machine mounts the row again a few frames later
+    await expect.poll(() => cellAt(parked, "c1")).not.toBeNull();
     await userEvent.click(cellAt(parked, "c1"));
     for (let top = 28_500; top >= 0; top -= 1500) await scrollTo("scrollTop", top);
     await scrollTo("scrollTop", 0);
