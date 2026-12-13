@@ -224,12 +224,14 @@ describe("detail rows: focus and paint", () => {
   it("shows the active ring on a detail cell that the keyboard focused, and none before", async () => {
     const { api } = await mount();
     await open(api, "row-1");
-    const cell = detailRow("row-1")!.querySelector<HTMLElement>('[role="gridcell"]')!;
-    const panel = cell.querySelector<HTMLElement>("[data-grid-detail-panel]")!;
-    expect(getComputedStyle(panel).outlineStyle).toBe("none");
-    await userEvent.click(cellAt(0, "c1"));
-    await userEvent.keyboard("{ArrowRight}");
-    cell.focus();
+    const panelOf = () => detailRow("row-1")?.querySelector<HTMLElement>('[role="gridcell"] [data-grid-detail-panel]') ?? null;
+    expect(getComputedStyle(panelOf()!).outlineStyle).toBe("none");
+    // Mod+Enter closes the open detail row, then opens it again and moves the focus into it, as a keyboard user does
+    await userEvent.click(cellAt(1, "c1"));
+    await userEvent.keyboard("{Control>}{Enter}{/Control}{Control>}{Enter}{/Control}");
+    await expect.poll(() => document.activeElement === panelOf()?.closest('[role="gridcell"]')).toBe(true);
+    const panel = panelOf()!;
+    const cell = panel.closest<HTMLElement>('[role="gridcell"]')!;
     expect(cell.matches(":focus-visible")).toBe(true);
     expect(getComputedStyle(panel).outlineStyle).toBe("solid");
     expect(getComputedStyle(panel).outlineWidth).toBe("2px");

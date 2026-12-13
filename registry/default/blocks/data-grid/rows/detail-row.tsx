@@ -92,7 +92,8 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     if (!takeDetailFocusRequest(storeApi, rowId)) return;
     const s = storeApi.getState();
     s.scrollToCellImpl?.({ row: viewRowIndex, col: s.activeCell?.col ?? 0 }, { withDetail: true });
-    cellRef.current?.focus({ preventScroll: true });
+    // the keyboard opened it; Firefox does not always count a focus moved after its key as a keyboard focus, and drew no ring
+    cellRef.current?.focus({ preventScroll: true, focusVisible: true });
   }, [storeApi, rowId, viewRowIndex]);
 
   // Escape and toggleDetail leave the detail for the active cell of its row; content that handled the key keeps it.
