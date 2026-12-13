@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
@@ -32,6 +32,9 @@ async function mount({ readOnly = false, cols = columns }: { readOnly?: boolean;
 
 // in order: the chunk stays unrequested until an editable select cell mounts, and pending until the last test releases it
 describe("select editor load", { shuffle: false }, () => {
+  // a chunk still pending when the file ends asks the closed runner to resolve the mock and fails the whole run
+  afterAll(() => load.release());
+
   it("never requests the editor chunk for a read-only grid or a read-only select column", async () => {
     // the cell render schedules the chunk through requestIdleCallback, so a rendered cell has made its choice; WebKit lacks it and uses a timer
     const scheduled = typeof requestIdleCallback === "function" ? vi.spyOn(window, "requestIdleCallback") : undefined;

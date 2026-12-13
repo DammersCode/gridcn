@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { watchDom } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
+import { untilStable, watchDom } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 import DataGridOpenEndedDemo from "./data-grid-open-ended-demo";
 import "@/app/global.css";
 
@@ -17,16 +17,10 @@ describe("data-grid-open-ended-demo", () => {
   it("loads the first page, then a further page after scrolling to the end", async () => {
     await render(<DataGridOpenEndedDemo />);
     await expect.element(page.getByText(/50 rows so far, more available/)).toBeInTheDocument();
-    // Scroll again on each poll: the rows can still grow after the first layout.
-    await expect
-      .poll(
-        () => {
-          scrollGridToEnd();
-          return Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0);
-        },
-        { timeout: 5000 },
-      )
-      .toBeGreaterThan(50);
+    // One scroll must load the next page, so it waits until the first page stops growing the layout.
+    await untilStable(() => document.querySelector('[role="grid"]')?.scrollHeight ?? 0);
+    scrollGridToEnd();
+    await expect.poll(() => Number(/(\d+) rows so far/.exec(document.body.textContent ?? "")?.[1] ?? 0), { timeout: 5000 }).toBeGreaterThan(50);
   });
 
   it("Refresh keeps the loaded rows on screen and loads them again", async () => {

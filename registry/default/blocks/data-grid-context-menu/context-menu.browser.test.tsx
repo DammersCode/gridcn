@@ -382,7 +382,7 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     }
   });
 
-  it("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen", async () => {
+  it.each(["keyboard", "pointer"] as const)("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen (%s)", async (reach) => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await renderGrid();
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -399,7 +399,8 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     const paste = menuItem("Paste")!;
     expect(paste.getAttribute("aria-disabled")).toBe("true");
 
-    await userEvent.hover(paste);
+    if (reach === "pointer") await userEvent.hover(paste);
+    else for (let i = 0; i < 12 && document.activeElement !== paste; i++) await userEvent.keyboard("{ArrowDown}");
     await vi.waitFor(() => expect(document.body.textContent).toContain("Paste needs clipboard permission. Use Ctrl+V."));
   });
 });

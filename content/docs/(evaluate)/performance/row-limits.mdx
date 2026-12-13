@@ -47,7 +47,7 @@ If `enableScrollScaling` is `false` and the row count times the row height passe
 
 ### Variable row heights [#variable-heights]
 
-With [`getRowHeight`](/docs/theme-style-language/variable-row-heights) or open [detail rows](/docs/rows-pages-menus/master-detail), the scroll height is the sum of the row heights and the open detail heights. The warning then has a lower limit. If the sum passes 15 million px and `enableScrollScaling` is `false`, a development build warns once per grid. This warning names the height, not a row count. The 17.8 million px warning does not fire with `getRowHeight`. The test suite covers variable row heights in Chromium only.
+With [`getRowHeight`](/docs/theme-style-language/variable-row-heights) or open [detail rows](/docs/rows-pages-menus/master-detail), the scroll height is the sum of the row heights and the open detail heights. The warning then has a lower limit. If the sum passes 15 million px and `enableScrollScaling` is `false`, a development build warns once per grid. This warning names the height, not a row count. The 17.8 million px warning does not fire with `getRowHeight`. The test suite covers variable row heights in Chromium, Firefox, and WebKit.
 
 ## Rendered rows [#rendered-rows]
 
