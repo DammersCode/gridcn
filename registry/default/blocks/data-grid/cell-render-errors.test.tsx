@@ -465,7 +465,7 @@ describe("a sort, filter, or write function that throws", () => {
 
   it("fails the row when a custom operator's match throws, and reports once", async () => {
     const filter = { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwsOnN1()(text) || true }] };
-    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] } });
+    const grid = mount([{ id: "name", header: "Name", accessorKey: "name", filter } as unknown as ColumnDef<Row, unknown>], { provider: { defaultFilterState: [{ columnId: "name", operator: "custom", value: "x" }] } });
     expect(names(grid)).toEqual(["N0"]);
     await flush();
     expect(reportError.mock.calls).toEqual([[boom]]);
@@ -491,7 +491,7 @@ describe("a sort, filter, or write function that throws", () => {
     ["accessorFn under a filter", calcThrowsOnR1, { defaultFilterState: [{ columnId: "calc", operator: "notEquals", value: "9" }] }, 1],
     ["accessorFn under a group", calcThrowsOnR1, { defaultGroupBy: ["calc"] }, 1],
     ["filter.match", () => nameWith({ filter: { match: (value: unknown) => throwOnN1(value) } })(), { defaultFilterState: [{ columnId: "name", operator: "equals", value: "N0" }] }, 1],
-    ["custom operator match", () => nameWith({ filter: { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwOnN1(text) }] } })(), { defaultFilterState: [{ columnId: "name", operator: "custom", value: "" }] }, 1],
+    ["custom operator match", () => nameWith({ filter: { operators: [{ id: "custom", label: "Custom", match: (text: string) => throwOnN1(text) }] } })(), { defaultFilterState: [{ columnId: "name", operator: "custom", value: "x" }] }, 1],
     ["filter.compare", () => nameWith({ filter: { compare: () => throwOnN1("N1") } })(), { defaultFilterState: [{ columnId: "name", operator: "gt", value: "A" }] }, 1],
     ["sortCompare", () => nameWith({ sortCompare: () => throwOnN1("N1") })(), { defaultSortState: [{ columnId: "name", direction: "desc" }] }, 1],
   ])("reports a throwing %s of inline columns once per grid across renders", async (_name, columnsOf, provider, reports) => {

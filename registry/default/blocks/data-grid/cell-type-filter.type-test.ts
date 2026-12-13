@@ -3,7 +3,7 @@
  * without losing inference in `defineCellType` and `defineColumns`. The tsc gate typechecks this file.
  */
 import type { FC } from "react";
-import { defineCellType, defineColumns, type AnyCellType, type CellType, type CellTypeFilter, type ColumnDef } from "./data-grid";
+import { defineCellType, defineColumns, type AnyCellType, type CellType, type CellTypeFilter, type ColumnDef, type CustomFilterOperator, type FilterSpec } from "./data-grid";
 
 type Unit = { unit: string; step?: number | undefined };
 const Noop: FC = () => null;
@@ -69,3 +69,8 @@ export const columns = defineColumns<Row, { measured: typeof measured }>()([
   },
 ]);
 export const gridColumns: readonly ColumnDef<Row, unknown>[] = columns;
+
+export const optionalOperator: CustomFilterOperator = { id: "inRegion", label: "in region", requiresValue: false };
+export const stampedSpec: FilterSpec = { columnId: "city", operator: "inRegion", value: "", requiresValue: false };
+// @ts-expect-error the grid stamps only false; true is the default
+export const wrongStamp: FilterSpec = { columnId: "city", operator: "inRegion", requiresValue: true };

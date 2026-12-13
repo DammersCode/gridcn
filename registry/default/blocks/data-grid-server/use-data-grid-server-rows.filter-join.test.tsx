@@ -8,6 +8,9 @@ import { useDataGridServerRows, type ServerRowsAnswer, type UseDataGridServerRow
 
 type Row = { id: string; name: string };
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text" }] as const);
+const customColumns = defineColumns<Row>()([
+  { id: "name", header: "Name", accessorKey: "name", filter: { operators: [{ id: "inRegion", label: "In region" }, { id: "isStaff", label: "Is staff", input: "none" }] } },
+] as const);
 const rows = Array.from({ length: 20 }, (_, i): Row => ({ id: `r${i}`, name: `Person ${i}` }));
 const filters = [
   { columnId: "name", operator: "contains", value: "1" },
@@ -16,7 +19,7 @@ const filters = [
 
 afterEach(() => vi.restoreAllMocks());
 
-function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<ServerSpec>; onSpecChange?: (spec: ServerSpec) => void } = {}) {
+function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<ServerSpec>; onSpecChange?: (spec: ServerSpec) => void } = {}, cols: typeof columns | typeof customColumns = columns) {
   const specs: ServerSpec[] = [];
   let server!: UseDataGridServerRowsResult<Row> | UseDataGridServerRowsScrollResult<Row>;
   let store!: StoreApi<DataGridStoreState>;
@@ -34,7 +37,7 @@ function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<Se
         ? useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: answer, defaultPageSize: 10, pageSizeOptions: [10], ...hookOptions })
         : useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, blockSize: 10, overscan: 0, getRowId: (r) => r.id, fetchRows: answer, ...hookOptions });
     return (
-      <DataGridProvider {...server.gridProps} columns={columns}>
+      <DataGridProvider {...server.gridProps} columns={cols}>
         <DataGridRoot aria-label="People">
           <Probe />
         </DataGridRoot>
@@ -82,5 +85,17 @@ describe.each(["pages", "scroll"] as const)("a blank filter row, %s mode", (mode
     await waitFor(() => expect(t.specs.length).toBeGreaterThan(0));
     expect(t.specs.at(-1)!.filters).toEqual([filters[0]]);
     expect(t.state().filterState).toHaveLength(3);
+  });
+});
+
+describe.each(["pages", "scroll"] as const)("a custom filter row without a value, %s mode", (mode) => {
+  it("fetches nothing until it has a value, unless its operator takes none", async () => {
+    const t = mount(mode, {}, customColumns);
+    await waitFor(() => expect(t.specs.length).toBeGreaterThan(0));
+    const before = t.specs.length;
+    act(() => t.state().actions.setFilterState([{ columnId: "name", operator: "inRegion", value: "" }]));
+    act(() => t.state().actions.setFilterState([{ columnId: "name", operator: "isStaff", value: "" }]));
+    await waitFor(() => expect(t.specs.length).toBeGreaterThan(before));
+    expect(t.specs.slice(before).map((spec) => spec.filters)).toEqual([[expect.objectContaining({ operator: "isStaff", requiresValue: false })]]);
   });
 });

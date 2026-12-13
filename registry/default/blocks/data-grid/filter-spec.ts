@@ -35,6 +35,11 @@ export type CustomFilterOperator = {
   /** Value shape of the filter row; default `"single"`. */
   input?: FilterOperatorInput | undefined;
   /**
+   * `false` keeps a filter with a blank value (`""`, `[]`, `["", ""]`) active, so `match` and the server get it.
+   * Default `true`: the grid ignores such a filter until it has a value, as it does for a built-in operator. `input: "none"` implies `false`.
+   */
+  requiresValue?: boolean | undefined;
+  /**
    * Local evaluator over the cell text (not the raw value that `filter.match` gets), with the column's `options`.
    * A throw fails the row. Without it a client-side filter does not narrow rows and warns once in development.
    */
@@ -63,6 +68,8 @@ export type FilterSpec = {
   value?: string | [string, string] | string[] | undefined;
   /** `true` when the column's filters respect letter case (`filter.matchCase`), so a server compares with letter case too. The grid sets it from the column; the client filter reads the column. */
   matchCase?: true | undefined;
+  /** `false` when the custom operator of the filter needs no value (`requiresValue: false` or `input: "none"`), so a blank value still filters. The grid sets it from the column. */
+  requiresValue?: false | undefined;
 };
 
 /**

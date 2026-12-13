@@ -42,9 +42,9 @@ export function withCheckboxLabels(cellTypes: Record<string, CellType>, labels: 
   return { ...cellTypes, checkbox };
 }
 
-/** A filter tree compared by content: the generated `filterId`s change with every controlled re-creation of the same filters, and the grid sets `matchCase` from the column. */
+/** A filter tree compared by content: the generated `filterId`s change with every controlled re-creation of the same filters, and the grid sets `matchCase` and `requiresValue` from the column. */
 export function filterSpecKey(filters: readonly unknown[]): string {
-  return JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "matchCase" || (key === "not" && value === false) ? undefined : value));
+  return JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "matchCase" || key === "requiresValue" || (key === "not" && value === false) ? undefined : value));
 }
 
 /** {@link filterSpecKey} of the filters that narrow the rows: a filter with a blank operand changes no row. */

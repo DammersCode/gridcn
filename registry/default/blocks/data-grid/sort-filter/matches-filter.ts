@@ -92,7 +92,7 @@ function stringChoices(filter: FilterSpec): string[] {
 
 /**
  * Evaluates a single {@link FilterSpec} against a cell's text value.
- * A built-in operator with a blank operand (`""`, `[]`, `["", ""]`) matches every row: the filter waits for its value.
+ * A filter with a {@link hasBlankOperand blank operand} (`""`, `[]`, `["", ""]`) matches every row: the filter waits for its value.
  * `gt`/`gte`/`lt`/`lte` compare numerically when both sides parse as
  * numbers, else fall back to `defaultCompareText`; blank cell text never
  * satisfies these comparisons. `empty`/`notEmpty` ignore `filter.value`.
@@ -106,8 +106,8 @@ function stringChoices(filter: FilterSpec): string[] {
  */
 export function matchesFilter(text: string, filter: FilterSpec, options: FilterMatcherOptions = {}): boolean {
   const op = filter.operator;
-  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options)(text);
   if (hasBlankOperand(filter)) return true;
+  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options)(text);
   const fold = foldOf(options);
   const setFold = setFoldOf(options);
   if (op === "empty") return text === "";
@@ -194,8 +194,8 @@ function compareTextToParsedBound(text: string, bound: ParsedBound, columnId: st
  */
 export function createFilterMatcher(filter: FilterSpec, options: FilterMatcherOptions = {}): (text: string) => boolean {
   const op = filter.operator;
-  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options);
   if (hasBlankOperand(filter)) return () => true;
+  if (!BUILT_IN_OPERATORS.has(op)) return customOperatorTest(filter, options);
   const fold = foldOf(options);
   const setFold = setFoldOf(options);
   if (op === "empty") return (text) => text === "";

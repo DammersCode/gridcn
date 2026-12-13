@@ -1,7 +1,7 @@
 import { effectivePage, fullViewOf, nextDirection, toggleSortAdditive, withFilterIds } from "./compute";
 import { emitAfterWrites } from "./data-write";
 import { freezeForSpec } from "./checked-rows";
-import { withMatchCase } from "./filter-match-case";
+import { withFilterFlags } from "./filter-match-case";
 import { warnRenamed } from "./renamed-names";
 import type { StoreKit } from "./store-kit";
 import { endAllMatching, filterSpecKey, sortSpecKey } from "./sync-props";
@@ -54,7 +54,7 @@ function setPageSizeImpl(kit: StoreKit, pageSize: number | null): void {
 function setFiltersImpl({ set, get, dataWrite, warnStoreOnce, dropUnknownFilters, rebuildSpecView, pageReset }: StoreKit, filters: FilterNode[]): void {
   const s = get();
   // backfills a filterId for any row the caller added without one (e.g. hand-built controlled updates).
-  const withIds = withMatchCase(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
+  const withIds = withFilterFlags(withFilterIds(dropUnknownFilters(filters, s.columns), warnStoreOnce), s.columns, s.cellTypes);
   if (!s.viewStale && filterSpecKey(withIds) === filterSpecKey(s.filterState)) return;
   const narrows = activeFilterSpecKey(withIds) !== activeFilterSpecKey(s.filterState);
   const pages = specPageReset(pageReset, s, narrows);

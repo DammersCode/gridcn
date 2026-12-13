@@ -135,7 +135,7 @@ you build a query. It checks the depth, the size, the column ids, the operators,
 
 A built-in filter row without a value stays in the menu. `fetchRows` and `serverSpecOf` leave it out. `onFilterStateChange` and `useDataGridFilterState` still carry it, because the menu shows it. When you fetch from them, pass the state through `serverSpecOf` from `data-grid-sdk`, or through `pruneFilterSpecs` with `(f) => !hasBlankOperand(f)`.
 
-A [custom operator](#custom-operators) with an empty value counts as active. It reaches `fetchRows` and your request with `value: ""`, and the filter button counts it. Skip such a filter in your server code, as the sample below does with `node.value !== ""`.
+A filter row of a [custom operator](#custom-operators) without a value is left out in the same way. An operator with `requiresValue: false` or `input: "none"` is the exception. Its filter reaches `fetchRows` with `requiresValue: false`, and `parseServerSpec` and the query layer keep it.
 
 The header filter and the `isAnyOf` input list the values of the loaded rows.
 `fetchFilterValues` lists the whole column from your backend. See
@@ -160,7 +160,7 @@ export function regionFilters(body: { spec: unknown }) {
   });
   // A group holds its own filters; walk it the same way.
   return spec.filters.flatMap((node) =>
-    "operator" in node && node.operator === "inRegion" && node.value !== ""
+    "operator" in node && node.operator === "inRegion"
       ? [node.value]
       : [],
   );

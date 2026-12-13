@@ -51,6 +51,27 @@ describe("DataGridFilterMenu custom operators", () => {
   });
 });
 
+describe("DataGridFilterMenu custom operator without a value", () => {
+  it("keeps the page and the badge until the row gets a value", async () => {
+    const rows = Array.from({ length: 10 }, (_, i): Row => ({ id: `r${i}`, name: i % 2 ? "Tokyo" : "Berlin" }));
+    const inRegion = { id: "inRegion", label: "In region", match: (text: string) => text === "Tokyo" };
+    const pages: number[] = [];
+    await render(
+      <DataGridProvider data={rows} columns={[{ id: "name", header: "Name", accessorKey: "name", filter: { operators: [inRegion] } }]} getRowId={(r) => r.id} pageSize={2} defaultPage={4} onPageChange={(page) => pages.push(page)}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
+    expect(pages).toEqual([]);
+    expect(document.querySelector("[data-grid-filter-count]")).toBeNull();
+    await userEvent.type(document.querySelector<HTMLElement>('[data-grid-filter-row] input[aria-label="Filter value"]')!, "asia");
+    await expect.poll(() => document.querySelector("[data-grid-filter-count]")?.textContent).toBe("1");
+    expect(pages).toEqual([1]);
+  });
+});
+
 describe("DataGridFilterMenu column change", () => {
   it("keeps the operator when the new column offers no operator", async () => {
     type RegionRow = { id: string; name: string; region: string };

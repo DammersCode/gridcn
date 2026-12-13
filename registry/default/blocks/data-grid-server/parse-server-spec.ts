@@ -64,7 +64,7 @@ type ResolvedSpecLimits = { [K in keyof ServerSpecLimits]-?: Exclude<ServerSpecL
 
 type Budget = { filters: number; groups: number };
 
-type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; searchByWord?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
+type Raw = { sorts?: unknown; filters?: unknown; filterJoin?: unknown; not?: unknown; searchText?: unknown; searchByWord?: unknown; groupBy?: unknown; aggregates?: unknown; pivot?: unknown; columnId?: unknown; direction?: unknown; join?: unknown; operator?: unknown; value?: unknown; matchCase?: unknown; requiresValue?: unknown; groupPath?: unknown; childKind?: unknown; key?: unknown; tree?: unknown; parentId?: unknown; reducer?: unknown; columnIds?: unknown };
 
 const isRawSpec = (value: unknown): value is Raw => isRecord(value);
 
@@ -291,7 +291,7 @@ function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpec
   const input = custom ?? filterOperatorInput(operator);
   const value = parseValue(node.value, input, `${path}.value`, limits);
   const row: FilterSpec = value === undefined ? { columnId, operator } : { columnId, operator, value };
-  return node.matchCase === true ? { ...row, matchCase: true } : row;
+  return { ...row, ...(node.matchCase === true ? { matchCase: true } : null), ...(custom !== undefined && node.requiresValue === false ? { requiresValue: false } : null) };
 }
 
 function text(value: unknown, path: string, limits: ResolvedSpecLimits): string {
