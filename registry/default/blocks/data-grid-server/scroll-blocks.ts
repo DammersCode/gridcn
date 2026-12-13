@@ -198,7 +198,7 @@ function useScrollState<TData, TCursor>(options: WithRowId<UseDataGridServerRows
   const [count, setCount] = useState<number | null>(() => seed?.count ?? null);
   const [loadedCount, setLoadedCount] = useState(() => seed?.loadedCount ?? 0);
   const [skeletons, setSkeletons] = useState<number | null>(() => seed?.skeletons ?? null);
-  const guard = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange });
+  const guard = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange, onGridFilters: specState.onGridFilters });
   const [loading, setLoading] = useState(seed === null);
   const [error, setError] = useState<unknown>(null);
   const [held, setHeld] = useState<{ rows: readonly (TData | undefined)[]; count: number | null } | null>(null);

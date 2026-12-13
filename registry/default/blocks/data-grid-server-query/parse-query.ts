@@ -429,37 +429,43 @@ function shape(operator: string, value: unknown, path: Path, ctx: Ctx): Shaped {
   return { ...NO_SHAPE, text: value };
 }
 
+const isBlankText = (text: string): boolean => /^[\u0300-\u036f]*$/.test(text.normalize("NFD"));
+
 /** Whether a built-in operator that takes a value has none, a text of only accent marks (U+0300 to U+036F) included: the grid ignores such a filter, so the query does too. */
 const hasBlankOperand = (op: string, { text, pair, list }: Shaped): boolean =>
-  op === "isAnyOf" || op === "isNoneOf" ? list.length === 0 : op === "isBetween" ? pair[0] === "" && pair[1] === "" : op !== "empty" && op !== "notEmpty" && /^[\u0300-\u036f]*$/.test(text.normalize("NFD"));
+  op === "isAnyOf" || op === "isNoneOf" ? list.length === 0 : op === "isBetween" ? pair[0] === "" && pair[1] === "" : op !== "empty" && op !== "notEmpty" && isBlankText(text);
 
 /** The test of one filter, or `null` for a filter with a blank operand, which the group leaves out. */
 function parseLeaf(node: Raw, path: Path, ctx: Ctx): Predicate | null {
   const column = lookupColumn(node["columnId"], ctx, [...path, "columnId"], "filter");
   const operator = node["operator"];
   if (typeof operator !== "string") throw new QueryError("invalid-request", [...path, "operator"]);
-  if (!isBuiltInOperatorId(operator)) return parseCustom(column, operator, node["value"], path, ctx);
+  if (!isBuiltInOperatorId(operator)) return parseCustom(column, operator, node, path, ctx);
   const shaped = shape(operator, node["value"], path, ctx);
   return hasBlankOperand(operator, shaped) ? null : compile(column, operator, { ...shaped, matchCase: node["matchCase"] === true }, path, ctx);
 }
 
-function parseCustom(column: PlanColumn, id: string, value: unknown, path: Path, ctx: Ctx): Predicate {
+/** The test of a custom operator filter, or `null` when its value is blank and the grid stamped no `requiresValue: false`. */
+function parseCustom(column: PlanColumn, id: string, node: Raw, path: Path, ctx: Ctx): Predicate | null {
   const operator = column.operators.get(id);
   if (!operator) throw new QueryError("unknown-operator", [...path, "operator"]);
+  const { value } = node;
   const valuePath = [...path, "value"];
+  const waits = node["requiresValue"] !== false;
   if (operator.input === "none") return leaf(column, { k: "custom", id, value: undefined });
   if (operator.input === "single") {
     if (typeof value !== "string") throw new QueryError("invalid-value", valuePath);
     charge(ctx, value, valuePath);
-    return leaf(column, { k: "custom", id, value });
+    return waits && isBlankText(value) ? null : leaf(column, { k: "custom", id, value });
   }
   if (operator.input === "range") {
     if (!Array.isArray(value) || value.length !== 2 || value.some((entry) => typeof entry !== "string")) throw new QueryError("invalid-value", valuePath);
     value.forEach((entry: string, index) => charge(ctx, entry, [...valuePath, index]));
-    return leaf(column, { k: "custom", id, value: [value[0], value[1]] });
+    return waits && value[0] === "" && value[1] === "" ? null : leaf(column, { k: "custom", id, value: [value[0], value[1]] });
   }
   if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) throw new QueryError("invalid-value", valuePath);
-  return leaf(column, { k: "custom", id, value: takeList(value, valuePath, ctx) });
+  const list = takeList(value, valuePath, ctx);
+  return waits && list.length === 0 ? null : leaf(column, { k: "custom", id, value: list });
 }
 
 const blank = (column: PlanColumn, negate: boolean): Predicate => leaf(column, { k: "blank", negate });

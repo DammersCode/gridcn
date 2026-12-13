@@ -33,6 +33,14 @@ describe("parseServerSpec", () => {
     expect(spec.filters).toEqual([name, { join: "and", filters: [] }]);
   });
 
+  it("leaves out a custom filter without a value and keeps one stamped requiresValue: false", () => {
+    const columns = { name: { customOperators: { inRegion: "single" as const, inAny: "list" as const, isStaff: "none" as const } } };
+    const stamped = { columnId: "name", operator: "inRegion", value: "", requiresValue: false };
+    const staff = { columnId: "name", operator: "isStaff" };
+    const filters = [{ columnId: "name", operator: "inRegion", value: "" }, { columnId: "name", operator: "inAny", value: [] }, stamped, staff];
+    expect(parse({ filters }, { columns }).filters).toEqual([stamped, staff]);
+  });
+
   it("reads a missing part as empty", () => {
     expect(parse({})).toEqual({ sorts: [], filters: [], searchText: "" });
   });

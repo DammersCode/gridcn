@@ -67,6 +67,15 @@ describe("blank operands", () => {
     }
   });
 
+  it.each([
+    ["inRegion", "́"],
+    ["inAny", []],
+  ])("leaves a custom %s %j out unless the grid stamped requiresValue: false", (operator, value) => {
+    expect(only([leaf("region", operator, value)])).toEqual({ t: "true" });
+    expect(test([{ ...leaf("region", operator, value), requiresValue: false }])).toEqual({ k: "custom", id: operator, value });
+    expect(hasBlankOperand({ columnId: "region", operator, value })).toBe(true);
+  });
+
   it("leaves the filter out of an or group and a not group", () => {
     const or = only([{ join: "or", filters: [leaf("name", "equals", "a"), leaf("name", "gt", "")] }]);
     expect(or).toEqual(only([leaf("name", "equals", "a")]));

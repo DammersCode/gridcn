@@ -18,7 +18,7 @@ import {
 } from "./compute";
 import type { ColumnBindings } from "./column-bindings";
 import type { DataWriteContext } from "./data-write-core";
-import { withMatchCase } from "./filter-match-case";
+import { withFilterFlags } from "./filter-match-case";
 import { plainSeed } from "./function-seed";
 import { EXPANDED_CUT_MESSAGE, createExpandedRule, initGroupMemory, initialExpanded, initialGroupBy, normalizePivot } from "./group-sync";
 import { badDepthMessage } from "./group-state";
@@ -66,7 +66,7 @@ function warnUnhandledSpecAtMount(init: InternalSyncProps): boolean {
 }
 
 function initialFilters(init: InternalSyncProps, cellTypes: Record<string, CellType>, { warnStoreOnce, drops }: SpecEnv) {
-  const filterState = withMatchCase(withFilterIds(init.filterState ?? drops.dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, cellTypes);
+  const filterState = withFilterFlags(withFilterIds(init.filterState ?? drops.dropUnknownFilters(plainSeed(init.defaultFilterState) ?? [], init.columns), warnStoreOnce), init.columns, cellTypes);
   const filterJoin: "and" | "or" = (init.filterJoin ?? init.defaultFilterJoin) === "or" ? "or" : "and";
   const searchText = init.searchText ?? plainSeed(init.defaultSearchText) ?? "";
   const searchMode: "filter" | "highlight" = init.searchMode === "highlight" ? "highlight" : "filter";

@@ -29,7 +29,7 @@ import { parentIdOf, reflattenTreeView } from "./feature-slots";
 import { dataIndexAt, groupLayoutOfView } from "./view-rows";
 import { appendedPivotLayout } from "./group-patch";
 import { firstSortPerColumn } from "./known-columns";
-import { withMatchCase } from "./filter-match-case";
+import { withFilterFlags } from "./filter-match-case";
 import { warnDev } from "../is-dev";
 import { NO_REMEMBERED_ROWS, hiddenCheckedRowsActive } from "./hidden-checked-rows";
 import { freezeForSpec, treeChecksOf } from "./checked-rows";
@@ -62,7 +62,7 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
   const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
   memory.lastPropsFilterState = props.filterState;
   const nextFilterState =
-    props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withMatchCase(withFilterIds(props.filterState, deps.warnStoreOnce), props.columns, nextCellTypes);
+    props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? withFilterFlags(s.filterState, props.columns, nextCellTypes) : withFilterFlags(withFilterIds(props.filterState, deps.warnStoreOnce), props.columns, nextCellTypes);
   const nextFilterJoin = props.filterJoin === undefined ? s.filterJoin : props.filterJoin === "or" ? "or" : "and";
   const nextSortMode = resolveSortMode(props);
   const nextSortLocale = resolveSortLocale(props);

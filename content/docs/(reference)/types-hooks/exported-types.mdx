@@ -79,7 +79,7 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 | --- | --- | --- |
 | `FetchFilterValues` | `(ctx) => Promise<{ values }>` | Loads the values of a column for the header filter and the `isAnyOf` input. |
 | `SortSpec` | `{ columnId, direction }` | One sort. `direction` is `"asc"` or `"desc"`. |
-| `FilterSpec` | `{ filterId?, columnId, operator, value?, matchCase? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
+| `FilterSpec` | `{ filterId?, columnId, operator, value?, matchCase?, requiresValue? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
 | `FilterOperator` | `BuiltInFilterOperator \| string` | A built-in operator, or the `id` of a custom operator. |
 | `BuiltInFilterOperator` | A union of 15 operator names | The built-in operators, for example `contains`, `gt`, `isBetween`, and `isAnyOf`. |
 | `FilterNode` | `FilterSpec \| FilterGroup` | One entry of `filterState`. |

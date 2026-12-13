@@ -26,18 +26,21 @@ export function withRootJoin(filters: readonly FilterNode[], join: FilterJoinOpe
 const TEXT_VALUE_OPERATORS: ReadonlySet<string> = new Set(["contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "gt", "gte", "lt", "lte"]);
 
 /**
- * Whether a built-in filter that takes a value has none yet: `""` or only accent marks (U+0300 to U+036F), an empty list, or a range with two empty bounds.
+ * Whether a filter that takes a value has none yet: `""` or only accent marks (U+0300 to U+036F), an empty list, or a range with two empty bounds.
  * The grid ignores such a filter until it gets a value. `parseServerSpec` and the query layer ignore `""`, text of only
  * those marks, `[]` and `["", ""]`. For a value that is not text, or a list or range that is not an array, `parseServerSpec`
  * throws a `ServerSpecError`. The query layer answers `invalid-value` for a number, boolean or object value, and ignores
- * a `null` or missing one. A custom operator decides for itself.
+ * a `null` or missing one. A custom operator filter with `requiresValue: false`, or without a `value`, is never blank.
  */
 export function hasBlankOperand(spec: FilterSpec): boolean {
   const { operator, value } = spec;
   if (operator === "isAnyOf" || operator === "isNoneOf") return !Array.isArray(value) || value.length === 0;
   if (operator === "isBetween") return !Array.isArray(value) || ((value[0] ?? "") === "" && (value[1] ?? "") === "");
   // A value of only marks U+0300 to U+036F folds to "" under ignoreDiacritics, so it is blank in every mode.
-  return TEXT_VALUE_OPERATORS.has(operator) && (typeof value !== "string" || stripDiacritics(value) === "");
+  if (TEXT_VALUE_OPERATORS.has(operator)) return typeof value !== "string" || stripDiacritics(value) === "";
+  if (operator === "empty" || operator === "notEmpty" || spec.requiresValue === false) return false;
+  if (typeof value === "string") return stripDiacritics(value) === "";
+  return Array.isArray(value) && (value.length === 0 || (value.length === 2 && value[0] === "" && value[1] === ""));
 }
 
 /** Whether a filter node is a group of filters. */

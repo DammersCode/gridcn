@@ -128,7 +128,7 @@ mirror the change there.
 | filter node | One entry of `filterState`: a filter row or a filter group. | filter item, filter entry |
 | filter join | How the top-level entries of `filterState` combine: `and` (default) or `or`. `filterJoin` sets it. A filter group has its own join. | top-level connector |
 | filter group | A box of filter nodes that match together. Its join is `and` (every child must match) or `or` (any child). A group holds one more group at most. `not: true` negates it: it matches the rows its children do not match. The top level of `filterState` combines with the filter join. | filter bracket, nested filter, join operator |
-| custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, and an optional `match`. A server vocabulary uses it to name its own filters. | custom filter type, plugin operator |
+| custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, an optional `requiresValue`, and an optional `match`. A server vocabulary uses it to name its own filters. | custom filter type, plugin operator |
 | set values | The list of values that a header filter or an `isAnyOf` input offers. They come from the loaded rows, or from `fetchFilterValues` when the grid has it. Each has a `value` (what the filter stores) and a `label` (what the list shows). | value list, facet list, distinct list |
 | header filter | The filter button in a column header. It opens a popover with the set filter of that column. `renderHeaderFilter` places it, and `DataGridHeaderFilter` is the built-in one. | column filter popup |
 | tap | A touch press that lifts within 10 px and under 500 ms. A tap selects; two taps on one cell edit. | click (for touch) |
@@ -181,7 +181,7 @@ mirror the change there.
 | ORM adapter | The add-on that runs a query plan with one ORM, such as `createDrizzleGridQuery`. Write "ORM adapter" for it and "driver adapter" for the Prisma database driver layer. | |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | |
 | row scope | `rowScope`: equalities on `serverOnly` columns that every query of a factory adds with AND, such as the tenant. | tenant filter |
-| blank operand | The empty value of a built-in filter row that the user has not filled in. That is `""`, only accent marks U+0300 to U+036F, `["", ""]`, or `[]`. The grid, `parseServerSpec`, and the query layer ignore such a filter until it has a value. A custom operator decides for itself. | empty value |
+| blank operand | The empty value of a filter row that the user has not filled in. That is `""`, only accent marks U+0300 to U+036F, `["", ""]`, or `[]`. The grid, `parseServerSpec`, and the query layer ignore such a filter until it has a value. A filter marked `requiresValue: false` stays active. | empty value |
 | native fragment | A piece of SQL in the type of one ORM, such as the `sql` fragment of Drizzle. `where(plan)`, `orderBy(plan)`, and `customOperators` use it. | |
 | keyset cursor | The opaque string of key texts and a plan hash that resumes a page after the last row. | offset cursor |
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | |
