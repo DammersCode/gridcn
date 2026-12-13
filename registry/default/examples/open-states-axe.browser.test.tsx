@@ -4,11 +4,14 @@ import { render } from "vitest-browser-react";
 import type { ComponentType, ReactNode } from "react";
 import axe from "axe-core";
 import "@/app/global.css";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type AnyColumnDef, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type AnyColumnDef, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridFilterValueInput } from "@/registry/default/blocks/data-grid-toolbar/filter-value-input";
 import { DataGridImportButton, type ImportContext } from "@/registry/default/blocks/data-grid-io/data-grid-io";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridComments } from "@/registry/default/blocks/data-grid-comments/data-grid-comments";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
+import { fakeTreeServer, treeRowsOf, type TreeRow } from "@/registry/default/blocks/data-grid-server/tree-fake-server.test-helper";
 import CellTypesDemo from "./data-grid-cell-types-demo";
 import ContextMenuDemo from "./data-grid-context-menu-demo";
 import DatePickerDemo from "./data-grid-date-picker-demo";
@@ -115,6 +118,16 @@ const people = defineColumns<Person>()([
   { id: "age", header: "Age", accessorKey: "age", type: "number", width: 80 },
 ] as const);
 const alice = { id: "alice", name: "Alice" };
+
+const treeColumns = defineColumns<TreeRow>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 200 }] as const);
+
+function FailedTree({ server }: { server: ReturnType<typeof fakeTreeServer> }) {
+  const { gridProps } = useDataGridServerRows<TreeRow>({
+    mode: "scroll", fetchRows: server.fetchRows, getParentId: (row) => row.parent, hasChildren: server.hasChildren,
+    defaultExpanded: { mode: "collapsed", ids: ["r0"] },
+  });
+  return <DataGrid {...gridProps} tree={treeData} columns={treeColumns} density="compact" className="h-[160px]" aria-label="Tree" />;
+}
 
 function CommentsGrid() {
   const comments = useDataGridComments({
@@ -319,6 +332,18 @@ describe.each(["light", "dark"] as const)("axe on open grid popups, %s theme", (
     const contrast = await axe.run({ include: [["[data-grid-error-state]"]] }, { runOnly: ["color-contrast"] });
     expect(contrast.incomplete).toEqual([]);
     expect(contrast.passes.length).toBeGreaterThan(0);
+  });
+
+  it("a server tree parent whose children failed to load", async () => {
+    setTheme();
+    const server = fakeTreeServer(treeRowsOf(3), { hold: (request) => request.tree?.parentId === "r0" });
+    await render(<main><FailedTree server={server} /></main>);
+    await expect.poll(() => server.parked.length).toBe(1);
+    server.release(new Error("down"));
+    const retry = page.getByRole("button", { name: "Retry loading root 0" });
+    await expect.element(retry).toHaveAttribute("title", "Retry loading root 0");
+    expect(retry.element().querySelector("[data-grid-load-failed]")).not.toBeNull();
+    expect(await violations()).toEqual([]);
   });
 
   it("the filter menu with a filter row and its nested selects", async () => {

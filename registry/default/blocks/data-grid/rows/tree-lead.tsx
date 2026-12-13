@@ -16,6 +16,7 @@ export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataG
   const actions = useDataGridActions();
   const labels = useDataGridLabels();
   const { expanded } = tree;
+  const failed = tree.status === "failed";
   const label = expanded === null ? "" : treeRowText(value, column, cellType, labels.grouping.empty);
   return (
     <span
@@ -31,8 +32,9 @@ export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataG
           data-grid-tree-toggle=""
           expanded={expanded}
           disabled={tree.held}
-          title={tree.held ? labels.grouping.heldOpen : undefined}
-          label={tree.status === "failed" ? labels.grouping.retryLoad(label) : expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
+          failed={failed}
+          title={tree.held ? labels.grouping.heldOpen : failed ? labels.grouping.retryLoad(label) : undefined}
+          label={failed ? labels.grouping.retryLoad(label) : expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
           onToggle={() => actions.toggleGroup(rowId)}
         />
       )}

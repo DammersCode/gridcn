@@ -231,7 +231,7 @@ export type DataGridGroupingLabels = {
   loadFailed: (label: string) => string;
   /** The `label` of `loadFailed` when more than three parents failed at once: `names` lists the first three in the grid `locale`, `count` is the rest. */
   loadFailedMore: (names: string, count: number) => string;
-  /** Accessible name of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
+  /** Accessible name and title of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
   retryLoad: (label: string) => string;
   /** Description of the disabled toggle of a tree parent that a filter or search holds open. */
   heldOpen: string;

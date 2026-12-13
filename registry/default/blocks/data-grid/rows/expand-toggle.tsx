@@ -1,11 +1,11 @@
 "use client";
 
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean | undefined; title?: string | undefined; onToggle: () => void; "aria-controls"?: string | undefined } & { [attr: `data-${string}`]: string };
+type ExpandToggleProps = { expanded: boolean; label: string; disabled?: boolean | undefined; failed?: boolean | undefined; title?: string | undefined; onToggle: () => void; "aria-controls"?: string | undefined } & { [attr: `data-${string}`]: string };
 
 const keepFromCell = (event: ReactPointerEvent | ReactMouseEvent) => event.stopPropagation();
 // A touch press reaches the cell, so a long press opens its context menu there.
@@ -14,7 +14,7 @@ const keepMouseFromCell = (event: ReactPointerEvent) => {
 };
 
 /** The open/close button of a group row, a tree parent, or a detail row. Out of the Tab order: the keys on the active cell are its keyboard path. */
-export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: ExpandToggleProps): ReactNode {
+export function ExpandToggle({ expanded, label, disabled, failed, onToggle, ...data }: ExpandToggleProps): ReactNode {
   return (
     <Button
       type="button"
@@ -36,7 +36,11 @@ export function ExpandToggle({ expanded, label, disabled, onToggle, ...data }: E
         if (!disabled) onToggle();
       }}
     >
-      <ChevronRight className={cn("transition-transform motion-reduce:transition-none", expanded ? "rotate-90" : "rtl:rotate-180")} />
+      {failed ? (
+        <CircleAlert data-grid-load-failed="" className="text-destructive" />
+      ) : (
+        <ChevronRight className={cn("transition-transform motion-reduce:transition-none", expanded ? "rotate-90" : "rtl:rotate-180")} />
+      )}
     </Button>
   );
 }

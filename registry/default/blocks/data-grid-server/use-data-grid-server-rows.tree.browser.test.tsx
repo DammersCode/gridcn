@@ -83,11 +83,16 @@ describe("a server tree parent whose later child block failed", () => {
     server.release(new Error("down"));
     const retry = page.getByRole("button", { name: "Retry loading root 2" });
     await expect.element(retry).toBeInTheDocument();
+    await expect.element(retry).toHaveAttribute("title", "Retry loading root 2");
+    expect(retry.element().querySelector("[data-grid-load-failed]")).not.toBeNull();
     failing = false;
     await userEvent.click(retry);
     await expect.poll(() => api.current!.store.getState().data.some((row) => (row as TreeRow | undefined)?.id === "r2.c24")).toBe(true);
     expect(api.current!.store.getState().expanded.ids).toEqual(["r2"]);
-    await expect.element(page.getByRole("button", { name: "Collapse root 2" })).toBeInTheDocument();
+    const collapse = page.getByRole("button", { name: "Collapse root 2" });
+    await expect.element(collapse).toBeInTheDocument();
+    await expect.element(collapse).not.toHaveAttribute("title");
+    expect(collapse.element().querySelector("[data-grid-load-failed]")).toBeNull();
     await screen.unmount();
   });
 });
