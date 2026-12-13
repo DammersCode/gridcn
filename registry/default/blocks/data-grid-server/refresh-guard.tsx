@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { BivariantMethod, DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
-import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { BivariantMethod, DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper, FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
+import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /**
@@ -146,9 +146,11 @@ function pruneSavesOn(holder: Holder, oldestGeneration: number | null) {
   }
 }
 
-function createGuardPlugin(holder: Holder, gridStores: Set<DataGridStoreWrapper> | undefined, onSearchByWordChange: ((byWord: boolean) => void) | undefined): DataGridPlugin<unknown> {
+function createGuardPlugin(holder: Holder, { gridStores, onSearchByWordChange, onGridFilters }: RefreshGuardOptions): DataGridPlugin<unknown> {
   function RefreshGuardMount() {
     const store = useDataGridStoreApi();
+    const filterState = useDataGridSelector((s) => s.filterState);
+    useEffect(() => onGridFilters?.(filterState), [filterState]);
     useEffect(() => {
       holder.store = store;
       gridStores?.add(store);
@@ -184,12 +186,14 @@ export type RefreshGuardOptions = {
   gridStores?: Set<DataGridStoreWrapper> | undefined;
   /** Called when the grid switches between a search by word and a search of one phrase. */
   onSearchByWordChange?: ((byWord: boolean) => void) | undefined;
+  /** Called with the grid's filters after each change, marks such as `requiresValue` included. */
+  onGridFilters?: ((filters: readonly FilterNode[]) => void) | undefined;
 };
 
 /** A plugin that gives the hook, which sits outside the provider, read access to the grid's save status and edit session. */
-export function useRefreshGuard({ trackUnacknowledged = false, gridStores, onSearchByWordChange }: RefreshGuardOptions = {}) {
+export function useRefreshGuard({ trackUnacknowledged = false, gridStores, onSearchByWordChange, onGridFilters }: RefreshGuardOptions = {}) {
   const [holder] = useState<Holder>(() => ({ store: null, generation: 0, recording: false, savedAt: new Map(), structural: new Set(), onStructuralSettled: null, onSaveStarted: null, onSavesSettled: null, onReshape: null, pushed: new Map(), trackUnacknowledged, unacknowledged: new Set() }));
-  const [plugins] = useState(() => [createGuardPlugin(holder, gridStores, onSearchByWordChange)]);
+  const [plugins] = useState(() => [createGuardPlugin(holder, { gridStores, onSearchByWordChange, onGridFilters })]);
   const savingRows = useCallback((): ProtectedRows => {
     const state = holder.store?.getState();
     if (!state) return null;

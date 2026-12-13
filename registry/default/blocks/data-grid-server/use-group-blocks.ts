@@ -101,7 +101,7 @@ export function useGroupBlocks<TData, TCursor = never>(options: GroupBlocksOptio
     return store ? { ...layoutView(store, openTestOf(defaults, rule, expanded), () => undefined, pageWindowOf(pages)), loading: false, groupCount: store.lists.get("")?.count ?? null, ...pivotOf(store) } : emptyView();
   });
   const [error, setError] = useState<unknown>(null);
-  const guard = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange });
+  const guard = useRefreshGuard({ trackUnacknowledged: true, gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange, onGridFilters: specState.onGridFilters });
   const { plugins: guardPlugins, setSettleListener, setReshapeListener } = guard;
   const { pager, plugins: pagerPlugins } = useGroupPager(pages, view.groupCount, treeStore ? "roots" : "groups");
   const seedRef = useRef(seed);

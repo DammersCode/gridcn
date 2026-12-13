@@ -15,6 +15,7 @@ const holds = (on: boolean, flag: unknown, onValue: unknown): boolean => (on ? f
  * whose custom operator needs no value; drops both on every other row. Returns `nodes` when nothing changes.
  */
 export function withFilterFlags(nodes: FilterNode[], columns: readonly AnyColumnDef[], cellTypes: Record<string, CellType>): FilterNode[] {
+  if (nodes.length === 0) return nodes;
   const byId = new Map(columns.map((column) => [column.id, column] as const));
   const mark = (spec: FilterSpec): FilterSpec => {
     const column = byId.get(spec.columnId);

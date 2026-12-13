@@ -155,6 +155,14 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   );
   const onSortStateChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
   const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
+  // A seeded or controlled spec lacks the marks the grid sets from the columns, so the request adopts them when they change what it asks.
+  const onGridFilters = useCallback(
+    (filters: readonly FilterNode[]) => {
+      const current = live.current.spec;
+      if (rowsKey(filters) === rowsKey(current.filters) && serverSpecKey({ ...current, filters }) !== serverSpecKey(current)) changeSpec({ filters });
+    },
+    [changeSpec],
+  );
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
   // The flag reaches the spec only when it changes the answer, so opening Find on one word refetches nothing.
@@ -193,11 +201,14 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   }, [spec, controlled]);
   const pivot = shown.pivot ?? PIVOT_OFF;
   const [gridStores] = useState<GridStores>(() => new Set());
-  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores };
+  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores, onGridFilters };
 }
 
 /** The result of {@link useServerSpec}, shared by the group and flat engines, plus the refresh of the other engine while this one does not answer the spec. */
 export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: (() => void) | undefined };
+
+/** The filter rows without the ids and the marks the grid sets. */
+const rowsKey = (filters: readonly FilterNode[]): string => JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "matchCase" || key === "requiresValue" ? undefined : value));
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   sorts: [...(seed?.sorts ?? EMPTY_SERVER_SPEC.sorts)],

@@ -255,7 +255,7 @@ type PageState<TData, TCursor> = ReturnType<typeof usePageState<TData, TCursor>>
 
 /** The request key of the flat rows, the save guard, and the refs a request, a landing, and a prefetch share. */
 function useFlatRequestState<TData, TCursor>({ specState, spec, page, pageSize, tick, specReady }: PageState<TData, TCursor>) {
-  const guard = useRefreshGuard({ gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange });
+  const guard = useRefreshGuard({ gridStores: specState.gridStores, onSearchByWordChange: specState.onSearchByWordChange, onGridFilters: specState.onGridFilters });
   const retryRef = useRef(() => {});
   const [landed, setLanded] = useState<Landed<TData, TCursor> | null>(null);
 

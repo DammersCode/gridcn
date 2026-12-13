@@ -62,7 +62,7 @@ function syncSpecs({ memory, deps }: SyncEnv, { s, props }: Base) {
   const propsFilterStateChanged = props.filterState !== memory.lastPropsFilterState;
   memory.lastPropsFilterState = props.filterState;
   const nextFilterState =
-    props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? s.filterState : withFilterFlags(withFilterIds(props.filterState, deps.warnStoreOnce), props.columns, nextCellTypes);
+    props.filterState === undefined || !propsFilterStateChanged || filterSpecKey(props.filterState) === filterSpecKey(s.filterState) ? withFilterFlags(s.filterState, props.columns, nextCellTypes) : withFilterFlags(withFilterIds(props.filterState, deps.warnStoreOnce), props.columns, nextCellTypes);
   const nextFilterJoin = props.filterJoin === undefined ? s.filterJoin : props.filterJoin === "or" ? "or" : "and";
   const nextSortMode = resolveSortMode(props);
   const nextSortLocale = resolveSortLocale(props);
