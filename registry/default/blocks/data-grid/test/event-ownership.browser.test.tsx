@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,7 +9,7 @@ import { GRID_ATTR, useDataGridInstanceId } from "../data-grid-sdk";
 import { closestGridRoot } from "../interaction/closest-grid-root";
 import type { DataChange } from "../types";
 import "@/app/global.css";
-import { clipboardEvent } from "./engine.test-helper";
+import { clipboardEvent, pinClipboard } from "./engine.test-helper";
 
 type Row = { id: string; name: string; note: string };
 
@@ -122,6 +122,9 @@ async function hostChangesBeforeDelete(hostCell: (row: number) => HTMLElement, o
 describe("event ownership of a detail element and a nested grid", () => {
   it("keys from a custom widget in the detail never move, edit, or clear the host", async () => {
     const { spies, hostState, widget } = await renderHost();
+    const pinned = new AbortController();
+    onTestFinished(() => pinned.abort());
+    pinClipboard("Pasted", pinned.signal);
     widget.focus();
     await userEvent.keyboard("{ArrowDown}{Delete}{Backspace}{Enter}x{Control>}c{/Control}{Control>}v{/Control}{Tab}");
 

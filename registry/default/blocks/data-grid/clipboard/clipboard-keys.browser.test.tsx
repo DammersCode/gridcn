@@ -5,15 +5,10 @@ import { DataGrid, defineColumns, type DataGridApi } from "../data-grid";
 import { GRID_ATTR } from "../data-grid-sdk";
 import type { DataChange } from "../types";
 import "@/app/global.css";
-import { clipboardEvent } from "../test/engine.test-helper";
+import { clipboardEvent, pinClipboard } from "../test/engine.test-helper";
 
 type Row = { id: string; name: string; note: string };
 const rows = (prefix: string): Row[] => [0, 1, 2].map((i) => ({ id: `${prefix}-${i}`, name: `${prefix} ${i}`, note: "" }));
-const dataTransfer = (text: string) => {
-  const data = new DataTransfer();
-  if (text) data.setData("text/plain", text);
-  return data;
-};
 const spy = () => vi.fn<(next: readonly Row[], change: DataChange<Row>) => void>();
 
 let listening = new AbortController();
@@ -64,15 +59,7 @@ async function renderGrids() {
   const pastes: { target: EventTarget | null; native: boolean }[] = [];
   listening = new AbortController();
   const { signal } = listening;
-  for (const type of ["copy", "cut", "paste"]) {
-    // The OS clipboard is shared with the desktop and the parallel files, so each trusted event carries test-owned data.
-    window.addEventListener(type, (event) => {
-      if (event.isTrusted) Object.defineProperty(event, "clipboardData", { value: dataTransfer(type === "paste" ? "Pasted" : "") });
-    }, { capture: true, signal });
-    window.addEventListener(type, (event) => {
-      if (event.isTrusted) event.preventDefault();
-    }, { signal });
-  }
+  pinClipboard("Pasted", signal);
   for (const type of ["copy", "cut"]) {
     document.addEventListener(type, (event) => copied.push((event as ClipboardEvent).defaultPrevented ? ((event as ClipboardEvent).clipboardData?.getData("text/plain") ?? "") : "native"), { signal });
   }
@@ -129,7 +116,9 @@ describe("clipboard keys on a grid cell", () => {
     const { spies, cellOf, nameOf } = await renderGrids();
     await userEvent.click(cellOf("host 2"));
     await userEvent.click(cellOf("inner 1"));
-    cellOf("host 2").dispatchEvent(clipboardEvent("paste", dataTransfer("Synthetic"), { composed: true }));
+    const data = new DataTransfer();
+    data.setData("text/plain", "Synthetic");
+    cellOf("host 2").dispatchEvent(clipboardEvent("paste", data, { composed: true }));
     await expect.poll(() => spies.host.mock.calls.length).toBe(1);
     expect({ host: nameOf(spies.host.mock.calls[0], "host-2"), nested: spies.nested.mock.calls.length }).toEqual({ host: "Synthetic", nested: 0 });
   });

@@ -83,6 +83,7 @@ function probeMouseMoves(): Promise<PointerEvent[]> {
     try {
       await userEvent.hover(box, { position: { x: 10, y: 10 } });
       await userEvent.hover(box, { position: { x: 60, y: 30 } });
+      if (moves.length === 0) throw new Error("probeMouseMoves: the probe saw no pointer move");
       return moves;
     } finally {
       box.remove();
@@ -99,8 +100,7 @@ export async function pointerMovesCarryMovement(): Promise<boolean> {
 /** The id of the live mouse pointer, the only id `setPointerCapture` accepts for a synthetic event (Firefox numbers it 0, the others 1). Call it before the render. */
 export async function mousePointerId(): Promise<number> {
   const [first] = await probeMouseMoves();
-  if (!first) throw new Error("mousePointerId: the probe saw no pointer move");
-  return first.pointerId;
+  return first?.pointerId ?? 1;
 }
 
 /** The `scrollHeight` of a scroller around a block of `height` px: Firefox gives a 36 million px block a height of 0. */
@@ -112,6 +112,29 @@ export function scrollHeightAround(height: number): number {
     return scroller.scrollHeight;
   } finally {
     scroller.remove();
+  }
+}
+
+/** Gives each trusted clipboard event a test-owned `clipboardData` (`pasteText` on a paste) and cancels its native action, so a real Ctrl+C, X or V never touches the OS clipboard that the desktop and parallel files share. */
+export function pinClipboard(pasteText: string, signal: AbortSignal): void {
+  for (const type of ["copy", "cut", "paste"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (!event.isTrusted) return;
+        const data = new DataTransfer();
+        if (type === "paste") data.setData("text/plain", pasteText);
+        Object.defineProperty(event, "clipboardData", { value: data });
+      },
+      { capture: true, signal },
+    );
+    window.addEventListener(
+      type,
+      (event) => {
+        if (event.isTrusted) event.preventDefault();
+      },
+      { signal },
+    );
   }
 }
 
