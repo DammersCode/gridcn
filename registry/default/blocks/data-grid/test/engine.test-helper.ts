@@ -28,6 +28,17 @@ export function tabReachesButtonsAndLinks(): Promise<boolean> {
   return tabReach;
 }
 
+/** A mouse press on `target` as Safari makes it on a button or link: the focus leaves for the page instead of moving to `target`. */
+export function pressWithoutFocus(target: Element): void {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: "mouse", isPrimary: true };
+  target.dispatchEvent(new PointerEvent("pointerdown", init));
+  target.dispatchEvent(new MouseEvent("mousedown", init));
+  (document.activeElement as HTMLElement | null)?.blur();
+  target.dispatchEvent(new PointerEvent("pointerup", init));
+  target.dispatchEvent(new MouseEvent("mouseup", init));
+  target.dispatchEvent(new MouseEvent("click", init));
+}
+
 let clickFocus: Promise<boolean> | undefined;
 /** Whether a click focuses a button: WebKit on Windows and macOS, like Safari, does not; Linux WebKit and the other engines do. Call it before the render. */
 export function clickFocusesButton(): Promise<boolean> {

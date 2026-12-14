@@ -1,19 +1,23 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { GRID_ROLE_SELECTOR, gridAttrSelector } from "../data-attributes";
+import { closestGridRoot } from "./closest-grid-root";
+import { isOwnEvent } from "./event-ownership";
 
 /** The controls Safari does not focus on a press. */
 export const UNFOCUSED_ON_PRESS = 'button, a[href], [role="button"]';
 
 /**
- * The button or link that the last press outside a cell editor landed on, while the editor is mounted. Safari does not focus a pressed
+ * The button or link that the last press outside the popup matched by `ownPopup` landed on, while `enabled`. Safari does not focus a pressed
  * button or link, so after such a press the focus rests on the page and only this ref tells that the user moved on.
  */
-export function usePressedControl(): RefObject<Element | null> {
+export function usePressedControl(ownPopup: string = gridAttrSelector("cellEditor"), enabled = true): RefObject<Element | null> {
   const pressed = useRef<Element | null>(null);
   useEffect(() => {
+    pressed.current = null;
+    if (!enabled) return;
     const onPress = (event: PointerEvent) => {
       const control = event.target instanceof Element ? event.target.closest(UNFOCUSED_ON_PRESS) : null;
-      pressed.current = control?.closest(gridAttrSelector("cellEditor")) ? null : control;
+      pressed.current = control?.closest(ownPopup) ? null : control;
     };
     // a key afterwards is a new move of the user, so an earlier press no longer counts
     const onKey = () => (pressed.current = null);
@@ -23,13 +27,13 @@ export function usePressedControl(): RefObject<Element | null> {
       document.removeEventListener("pointerdown", onPress, true);
       document.removeEventListener("keydown", onKey, true);
     };
-  }, []);
+  }, [ownPopup, enabled]);
   return pressed;
 }
 
-/** Whether `pressed` is a button or link outside the grid of `anchor`: a press that moved the user on, also where Safari left the focus behind. */
+/** Whether `pressed` is a button or link outside the grid of `anchor`, its detail rows and nested grids included: a press that moved the user on, also where Safari left the focus behind. */
 export function pressedOutsideGrid(pressed: Element | null, anchor: Element | null | undefined): boolean {
-  return pressed?.isConnected === true && anchor?.closest(GRID_ROLE_SELECTOR)?.contains(pressed) !== true;
+  return pressed?.isConnected === true && !isOwnEvent({ target: pressed }, closestGridRoot(anchor ?? null));
 }
 
 /**

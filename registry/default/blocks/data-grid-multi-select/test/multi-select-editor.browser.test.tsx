@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { clickFocusesButton } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { clickFocusesButton, pressWithoutFocus } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -325,6 +325,20 @@ describe("multiSelect editor", () => {
     await expect.poll(combobox).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
+  });
+
+  it("a press that leaves the focus on the page (Safari) on a button in another grid keeps the focus off this grid", async () => {
+    await setup();
+    const other = document.body.appendChild(Object.assign(document.createElement("div"), { role: "grid", innerHTML: '<button type="button">other grid</button>' }));
+    try {
+      await openEditor();
+      pressWithoutFocus(other.querySelector("button")!);
+      await expect.poll(combobox).toBeNull();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      other.remove();
+    }
   });
 
   it("a click outside commits the toggles", async () => {

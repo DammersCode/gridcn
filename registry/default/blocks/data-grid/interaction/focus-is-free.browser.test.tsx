@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
-import { focusIsFree, usePressedControl } from "./focus-is-free";
+import { focusIsFree, pressedOutsideGrid, usePressedControl } from "./focus-is-free";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -33,10 +33,21 @@ it.each([
   ["a button of the grid leaves it free", "inside", true],
   ["a removed button leaves it free", "removed", true],
 ] as const)("with the focus on the page after a press (Safari), %s", (_case, pressedId, free) => {
-  document.body.innerHTML = `<div role="grid" tabindex="0"><div role="gridcell"><span id="anchor"></span><button id="inside"></button></div></div><button id="outside"></button>`;
+  document.body.innerHTML = `<div role="grid" tabindex="0" data-grid-instance="a"><div role="gridcell"><span id="anchor"></span><button id="inside"></button></div></div><button id="outside"></button>`;
   const removed = document.createElement("button");
   const pressed = pressedId === "removed" ? removed : document.getElementById(pressedId);
   expect(focusIsFree(document.getElementById("anchor"), pressed)).toBe(free);
+});
+
+it.each([
+  ["a button in the grid's own detail is outside", "in-detail", true],
+  ["a button in a nested grid is outside", "in-nested", true],
+  ["a button in a cell of the grid is inside", "in-cell", false],
+] as const)("%s", (_case, pressedId, outside) => {
+  document.body.innerHTML =
+    `<div role="grid" data-grid-instance="a"><div role="gridcell"><span id="anchor"></span><button id="in-cell"></button></div>` +
+    `<div data-grid-detail="a"><button id="in-detail"></button><div role="grid" data-grid-instance="b"><button id="in-nested"></button></div></div></div>`;
+  expect(pressedOutsideGrid(document.getElementById(pressedId), document.getElementById("anchor"))).toBe(outside);
 });
 
 it("records the pressed button outside an editor, forgets it on a key, and removes its listeners on unmount", async () => {

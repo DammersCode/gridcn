@@ -7,7 +7,7 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { clickFocusesButton, focusScrollRevealsTextarea, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { clickFocusesButton, focusScrollRevealsTextarea, hasCdp, pressWithoutFocus } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -227,6 +227,22 @@ describe("comments: accessibility and focus", () => {
     await expect.poll(() => popup()).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
+  });
+
+  it("a press that leaves the focus on the page (Safari) on a button in another grid keeps the focus off this grid", async () => {
+    await render(<Harness />);
+    const other = document.body.appendChild(Object.assign(document.createElement("div"), { role: "grid", innerHTML: '<button type="button">other grid</button>' }));
+    try {
+      await page.getByRole("gridcell").first().click();
+      await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+      await expect.poll(() => popup()).not.toBeNull();
+      pressWithoutFocus(other.querySelector("button")!);
+      await expect.poll(() => popup()).toBeNull();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      other.remove();
+    }
   });
 
   it("an outside press closes the popover and the typed draft survives", async () => {
