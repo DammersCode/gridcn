@@ -10,7 +10,7 @@ import type { ColumnDef } from "../types";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
-import { focusesButtonsAndLinks } from "./engine.test-helper";
+import { tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 const onButton = vi.fn();
 const onPick = vi.fn();
@@ -202,7 +202,7 @@ describe("interactive content in a cell", () => {
   });
 
   // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!focusesButtonsAndLinks)("leaves Space on a focused link to the browser, which scrolls the grid one page and keeps the focus", async () => {
+  it.skipIf(!tabReachesButtonsAndLinks)("leaves Space on a focused link to the browser, which scrolls the grid one page and keeps the focus", async () => {
     const { api } = await mount({}, 200);
     const reached = vi.fn((event: Event) => event.preventDefault());
     button("link-row-2").addEventListener("click", reached);
@@ -217,7 +217,7 @@ describe("interactive content in a cell", () => {
   });
 
   // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!focusesButtonsAndLinks)("makes the cell of a link in another row active on Shift+Tab, with no scroll, and keeps the link focused through Space", async () => {
+  it.skipIf(!tabReachesButtonsAndLinks)("makes the cell of a link in another row active on Shift+Tab, with no scroll, and keeps the link focused through Space", async () => {
     const { api } = await mount({ columns: [columns[0]!, columns[5]!] }, 200);
     await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="6"] [data-column-id="name"]')!);
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;

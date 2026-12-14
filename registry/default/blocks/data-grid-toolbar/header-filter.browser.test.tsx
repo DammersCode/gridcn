@@ -19,7 +19,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { isSelectionEmpty } from "@/registry/default/blocks/data-grid/selection";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
-import { focusesButtonsAndLinks, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { tabReachesButtonsAndLinks, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; city: string; age: number; note: string };
 
@@ -230,7 +230,7 @@ describe("DataGridHeaderFilter", () => {
   });
 
   // WebKit leaves buttons, and so the Select all checkbox, out of the Tab order
-  it.skipIf(!focusesButtonsAndLinks)("puts the Select all checkbox before the search input in the DOM, the Tab order and the layout, opens on the input, and Space toggles the box", async () => {
+  it.skipIf(!tabReachesButtonsAndLinks)("puts the Select all checkbox before the search input in the DOM, the Tab order and the layout, opens on the input, and Space toggles the box", async () => {
     await renderGrid();
     await openFilter("city");
     expect(document.activeElement).toBe(searchInput());

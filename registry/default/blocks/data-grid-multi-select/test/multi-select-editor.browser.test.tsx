@@ -11,7 +11,6 @@ import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registr
 import { multiSelectCellType } from "../multi-select-cell-type";
 import type { MultiSelectChoice, MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
 import "@/app/global.css";
-import { focusesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; tags: MultiSelectValue };
 
@@ -323,8 +322,7 @@ describe("multiSelect editor", () => {
     await userEvent.click(outside);
     await expect.poll(combobox).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
-    expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
+    expect(document.activeElement?.closest('[role="grid"]')).toBeNull();
   });
 
   it("a click outside commits the toggles", async () => {

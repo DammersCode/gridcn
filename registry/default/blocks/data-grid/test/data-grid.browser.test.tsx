@@ -18,7 +18,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 import { frame, frames, stableJson as stable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
-import { clipboardEvent, focusesButtonsAndLinks } from "./engine.test-helper";
+import { clipboardEvent, tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 /** Typed `onDataChange` spy so `.mock.calls[0]` destructures as `TData[]`, not `any[]`. */
 function mockDataChangeFn<TData>() {
@@ -2192,14 +2192,14 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
   });
 
   // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!focusesButtonsAndLinks)("Shift+Tab from the first cell moves focus to the previous focusable element", async () => {
+  it.skipIf(!tabReachesButtonsAndLinks)("Shift+Tab from the first cell moves focus to the previous focusable element", async () => {
     await renderBetweenButtons();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
   });
 
   // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!focusesButtonsAndLinks).each([["checkbox"], ["reorder-checkbox"]] as const)(
+  it.skipIf(!tabReachesButtonsAndLinks).each([["checkbox"], ["reorder-checkbox"]] as const)(
     "marker checkboxes, select-all and the header menu trigger are not tab stops in '%s' mode",
     async (mode) => {
       await render(

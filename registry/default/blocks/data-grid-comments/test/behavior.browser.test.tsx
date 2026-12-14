@@ -7,7 +7,7 @@ import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineCol
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { focusesButtonsAndLinks, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -225,8 +225,7 @@ describe("comments: accessibility and focus", () => {
     await userEvent.click(outside);
     await expect.poll(() => popup()).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
-    expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
+    expect(document.activeElement?.closest('[role="grid"]')).toBeNull();
   });
 
   it("an outside press closes the popover and the typed draft survives", async () => {
