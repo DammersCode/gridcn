@@ -43,6 +43,8 @@ export type SyncMemory = {
   lastCommandsProp: Record<string, GridCommand<unknown>> | null | undefined;
   lastPluginsProp: readonly DataGridPlugin[] | undefined;
   lastPropsFilterState: FilterNode[] | undefined;
+  /** Whether `defaultData` seeded the store at mount; such a store never adopts a later `data` prop. */
+  dataSeeded: boolean;
   warnedCommandShadow: boolean;
   warnedMovedCommands: boolean;
   claimedPlugins: readonly DataGridPlugin[] | undefined;

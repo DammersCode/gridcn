@@ -131,15 +131,35 @@ describe("server tree view", () => {
     expect(state().liveAnnouncement).toBe(before);
   });
 
-  it("asks again for the failed list of an open parent through toggleGroup, without closing it", () => {
-    const onExpandedChange = vi.fn();
-    const retry = vi.fn();
-    const { state } = make({ onExpandedChange, groupLayout: layout(tree({ status: ["failed", undefined, undefined, undefined, undefined], retry })) });
-    state().actions.toggleGroup("a");
-    expect(retry).toHaveBeenCalledWith("a");
-    expect(onExpandedChange).not.toHaveBeenCalled();
-    state().actions.toggleGroup("c");
-    expect(onExpandedChange).toHaveBeenCalledTimes(1);
+  describe("an open parent whose later child block failed", () => {
+    const failedOpen = () => {
+      const onExpandedChange = vi.fn();
+      const retry = vi.fn();
+      // A read-only tree cell leaves Enter and Space to the toggle.
+      const grid = make({ onExpandedChange, columns: [{ ...columns[0]!, readOnly: true }] as InternalSyncProps["columns"], groupLayout: layout(tree({ status: ["failed", undefined, undefined, undefined, undefined], retry })) });
+      grid.store.setState({ activeCell: { row: 0, col: 0 } });
+      const press = (action: "collapseGroupRow" | "toggleGroupRow") =>
+        dispatchGridAction({ action, actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, rowHeight: 32, preventDefault: () => {} } as never);
+      return { ...grid, onExpandedChange, retry, press };
+    };
+
+    it.each([
+      ["toggleGroup, which the menu's Collapse item calls", (t: ReturnType<typeof failedOpen>) => t.state().actions.toggleGroup("a")],
+      ["the collapse key", (t: ReturnType<typeof failedOpen>) => t.press("collapseGroupRow")],
+    ])("closes through %s and asks nothing", (_name, close) => {
+      const t = failedOpen();
+      close(t);
+      expect(t.retry).not.toHaveBeenCalled();
+      expect(t.onExpandedChange).toHaveBeenCalledTimes(1);
+      expect(t.onExpandedChange.mock.calls[0]![0].ids).not.toContain("a");
+    });
+
+    it("asks again through the toggle key, whose cell names the toggle Retry loading, and stays open", () => {
+      const t = failedOpen();
+      t.press("toggleGroupRow");
+      expect(t.retry).toHaveBeenCalledWith("a");
+      expect(t.onExpandedChange).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps a failed parent toggleable under a server search, so its toggle retries", () => {

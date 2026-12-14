@@ -12,6 +12,9 @@ const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey:
 const customColumns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name", filter: { operators: [{ id: "inRegion", label: "In region" }, { id: "isStaff", label: "Is staff", input: "none" }, { id: "near", label: "Near", requiresValue: false }] } },
 ] as const);
+const matchCaseColumns = defineColumns<Row>()([
+  { id: "name", header: "Name", accessorKey: "name", filter: { matchCase: true, operators: [{ id: "near", label: "Near", requiresValue: false }] } },
+] as const);
 const rows = Array.from({ length: 20 }, (_, i): Row => ({ id: `r${i}`, name: `Person ${i}` }));
 const filters = [
   { columnId: "name", operator: "contains", value: "1" },
@@ -20,7 +23,7 @@ const filters = [
 
 afterEach(() => vi.restoreAllMocks());
 
-function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<ServerSpec>; onSpecChange?: (spec: ServerSpec) => void; controlled?: ServerSpec } = {}, cols: typeof columns | typeof customColumns = columns) {
+function mount(mode: "pages" | "scroll", hookOptions: { defaultSpec?: Partial<ServerSpec>; onSpecChange?: (spec: ServerSpec) => void; controlled?: ServerSpec } = {}, cols: typeof columns | typeof customColumns | typeof matchCaseColumns = columns) {
   const specs: ServerSpec[] = [];
   let server!: UseDataGridServerRowsResult<Row> | UseDataGridServerRowsScrollResult<Row>;
   let store!: StoreApi<DataGridStoreState>;
@@ -103,14 +106,19 @@ describe.each(["pages", "scroll"] as const)("a custom filter row without a value
   });
 });
 
-describe.each(["pages", "scroll"] as const)("a seeded filter whose operator needs no value, %s mode", (mode) => {
+describe.each([
+  ["pages", "", customColumns],
+  ["scroll", "", customColumns],
+  ["pages", " with matchCase", matchCaseColumns],
+  ["scroll", " with matchCase", matchCaseColumns],
+] as const)("a seeded filter whose operator needs no value, %s mode%s", (mode, _case, cols) => {
   const near = { columnId: "name", operator: "near", value: "" };
   it.each([
     ["defaultSpec", { defaultSpec: { filters: [near] } }],
     ["a controlled spec", { controlled: { sorts: [], filters: [near], searchText: "" } }],
   ] as const)("reaches every fetchRows request from %s, as the grid counts it, without a spec change", async (_name, options) => {
     const onSpecChange = vi.fn();
-    const t = mount(mode, { ...options, onSpecChange }, customColumns);
+    const t = mount(mode, { ...options, onSpecChange }, cols);
     await waitFor(() => expect(t.specs.length).toBeGreaterThan(0));
     expect(t.state().filterState).toEqual([expect.objectContaining({ operator: "near", requiresValue: false })]);
     expect(t.specs.map((spec) => spec.filters)).toEqual(t.specs.map(() => [expect.objectContaining({ operator: "near", value: "", requiresValue: false })]));

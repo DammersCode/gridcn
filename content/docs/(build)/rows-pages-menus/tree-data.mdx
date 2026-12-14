@@ -6,7 +6,7 @@ type: feature
 aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeToggleColumn", "hasChildren", "reveal"]
 ---
 
-In a tree, such as a file system, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
+In a tree, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
 
 <ComponentPreview name="data-grid-tree-data-demo" />
 
@@ -99,14 +99,14 @@ In the tree column, on a tree row:
 | Key | Result |
 |---|---|
 | ArrowRight | Opens a closed parent. Otherwise moves right. |
-| ArrowLeft | Closes an open parent. On a child row, moves to its parent row in the same column. Otherwise moves left. |
-| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent. |
+| ArrowLeft | Closes an open parent. On a child row, moves to its parent in the same column. Otherwise moves left. |
+| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent. On a failed parent, asks again. |
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
-The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row, and `expand-all` and `collapse-all`.
+The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent, and `expand-all` and `collapse-all`.
 
-The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
+The root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order, named by `labels.grouping.expand`, `collapse`, or on a failed parent `retryLoad`. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 
 The indent of one level is the CSS variable `--grid-group-indent`, with the fallback `1rem`.
 
@@ -123,7 +123,7 @@ With `pageSize` set, a page holds `pageSize` top-level rows and their open child
 - `hasChildren(row)` returns `false` or `undefined` for a leaf, `true` for a parent, or the child count of the parent. A number sizes the placeholder rows until the children load.
 - The `sort`, `filter`, and `search` of the spec apply to every level. Under a filter, the server returns at every level the rows that match or hold a match. The grid holds their parents open.
 
-The demo shows the `tree` of the last fake server request:
+The demo shows each request's `tree`:
 
 <ComponentPreview name="data-grid-server-tree-demo" />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ArrowUpDown, GripVertical, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -260,13 +261,16 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
               onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
                 const order = orderOf(dragOrderRef.current);
-                showDragOrder(null);
-                const columnId = sourceData?.columnId;
-                if (canceled || !columnId) return;
-                const fromIndex = sorts.findIndex((s) => s.columnId === columnId);
-                const toIndex = order ? order.indexOf(columnId) : targetData?.index;
-                if (fromIndex === -1 || toIndex === undefined || toIndex === -1) return;
-                reorderSorts(fromIndex, toIndex, columnId);
+                // dnd-kit calls this in a transition; a sync commit lets a controlled sortState land before the browser paints the old order.
+                flushSync(() => {
+                  showDragOrder(null);
+                  const columnId = sourceData?.columnId;
+                  if (canceled || !columnId) return;
+                  const fromIndex = sorts.findIndex((s) => s.columnId === columnId);
+                  const toIndex = order ? order.indexOf(columnId) : targetData?.index;
+                  if (fromIndex === -1 || toIndex === undefined || toIndex === -1) return;
+                  reorderSorts(fromIndex, toIndex, columnId);
+                });
               }}
             >
               <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">

@@ -622,7 +622,7 @@ export function nextDirection(current: SortSpec["direction"] | undefined, order:
 /**
  * Additive (shift-click) toggle: cycles the column's direction in place when it's
  * already part of the multi-sort, preserving its priority; only newly-sorted
- * columns are appended. Matches Excel/AG Grid multi-sort semantics.
+ * columns are appended. Matches spreadsheet multi-sort semantics.
  */
 export function toggleSortAdditive(sortState: SortSpec[], columnId: string, direction: SortSpec["direction"] | null): SortSpec[] {
   const index = sortState.findIndex((sort) => sort.columnId === columnId);

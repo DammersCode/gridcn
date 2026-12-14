@@ -291,7 +291,7 @@ function parseRow(node: Raw, path: string, rules: ReadonlyMap<string, ServerSpec
   const input = custom ?? filterOperatorInput(operator);
   const value = parseValue(node.value, input, `${path}.value`, limits);
   const row: FilterSpec = value === undefined ? { columnId, operator } : { columnId, operator, value };
-  return { ...row, ...(node.matchCase === true ? { matchCase: true } : null), ...(custom !== undefined && node.requiresValue === false ? { requiresValue: false } : null) };
+  return { ...row, ...(node.matchCase === true ? { matchCase: true } : null), ...(custom === "none" || (custom !== undefined && node.requiresValue === false) ? { requiresValue: false } : null) };
 }
 
 function text(value: unknown, path: string, limits: ResolvedSpecLimits): string {

@@ -25,6 +25,7 @@ import {
   useDataGridVisibleColumns,
 } from "./store";
 import { viewShapeOf } from "./store/view-shape";
+import { useDataPropPending } from "./store/provider";
 import { getElementStore, useElementDimensions, useViewportElement } from "./virtualization/use-scroll-snapshot";
 import { BROWSER_HEIGHT_CAP_PX, exceedsBrowserCap } from "./virtualization/row-geometry";
 import { directionSign, readResolvedDirection, type GridDirection } from "./virtualization/direction";
@@ -646,7 +647,9 @@ function useDropTruncatedTitles(scrollRef: RefObject<HTMLDivElement | null>, ena
 }
 
 /** The scroll container of a grid under a `DataGridProvider`: it renders its children, such as `DataGridHeader` and `DataGridBody`, in the viewport. `DataGrid` renders a provider, a root, a header, and a body in one. */
-export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): ReactNode {
+export function DataGridRoot<TData = unknown>(rootProps: DataGridRootProps<TData>): ReactNode {
+  // Loading holds until the store adopts the rows of the same render, so no commit shows the empty state in between.
+  const props = useDataPropPending() && !rootProps.loading ? { ...rootProps, loading: true } : rootProps;
   const { className, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, loading = false, loadingState } = props;
   const shape = useRootShape(props);
   const { scrollRef, pointerInteractionRef, direction, instanceId, hierarchical, gridLabels, pivotNoteId, rowCount, visibleColumns, gatesPending } = shape;

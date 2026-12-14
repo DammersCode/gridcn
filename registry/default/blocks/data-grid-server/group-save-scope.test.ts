@@ -15,7 +15,7 @@ describe("groupSaveScope", () => {
 
   it("reloads everything while a filter or a search narrows the result", () => {
     expect(groupSaveScope([edit("qty")], { ...spec, searchText: "x" })).toBe("all");
-    expect(groupSaveScope([edit("qty")], { ...spec, filters: [{ type: "condition" } as never] })).toBe("all");
+    expect(groupSaveScope([edit("qty")], { ...spec, filters: [{ columnId: "note", operator: "contains", value: "x" }] })).toBe("all");
   });
 
   it("names the rows of an aggregate column and skips other columns", () => {

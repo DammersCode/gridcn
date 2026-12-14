@@ -30,7 +30,7 @@ const TEXT_VALUE_OPERATORS: ReadonlySet<string> = new Set(["contains", "notConta
  * The grid ignores such a filter until it gets a value. `parseServerSpec` and the query layer ignore `""`, text of only
  * those marks, `[]` and `["", ""]`. For a value that is not text, or a list or range that is not an array, `parseServerSpec`
  * throws a `ServerSpecError`. The query layer answers `invalid-value` for a number, boolean or object value, and ignores
- * a `null` or missing one. A custom operator filter with `requiresValue: false`, or without a `value`, is never blank.
+ * a `null` or missing one. A custom operator filter with `""`, an empty list or range, or no `value` at all is blank, unless it has `requiresValue: false`.
  */
 export function hasBlankOperand(spec: FilterSpec): boolean {
   const { operator, value } = spec;
@@ -39,6 +39,7 @@ export function hasBlankOperand(spec: FilterSpec): boolean {
   // A value of only marks U+0300 to U+036F folds to "" under ignoreDiacritics, so it is blank in every mode.
   if (TEXT_VALUE_OPERATORS.has(operator)) return typeof value !== "string" || stripDiacritics(value) === "";
   if (operator === "empty" || operator === "notEmpty" || spec.requiresValue === false) return false;
+  if (value == null) return true;
   if (typeof value === "string") return stripDiacritics(value) === "";
   return Array.isArray(value) && (value.length === 0 || (value.length === 2 && value[0] === "" && value[1] === ""));
 }

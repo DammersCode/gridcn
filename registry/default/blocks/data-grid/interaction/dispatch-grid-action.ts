@@ -23,7 +23,7 @@ import { dataIndexAt, groupIndexAt } from "../store/view-rows";
 import { isPivotColumn, pivotCellAt } from "../store/pivot-view";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { nextAnnouncement } from "../store/announcements";
-import { treeRowHeldOpen } from "../store/feature-slots";
+import { retryServerTreeParent, treeRowHeldOpen } from "../store/feature-slots";
 import { viewShapeOf } from "../store/view-shape";
 import { offersHierarchyAction } from "./event-ownership";
 import type { RowGeometry } from "../virtualization/row-geometry";
@@ -395,6 +395,8 @@ function hierarchyStep(d: Dispatch, action: "toggleGroupRow" | "expandGroupRow" 
   // A held-open tree parent shows no toggle, so the keys move instead.
   const opens = onGroupRow || (shape.expandable(state, active.row) && !treeRowHeldOpen(state, fullViewOf(state.viewIndex), active.row));
   const parent = onGroupRow ? -1 : shape.parentViewRow(state.viewIndex, active.row);
+  // The toggle of a failed open parent reads "Retry loading", so its key asks again; ArrowLeft still closes.
+  if (action === "toggleGroupRow" && retryServerTreeParent(fullViewOf(state.viewIndex), key)) return;
   if (opens && (action === "toggleGroupRow" || (action === "expandGroupRow") !== shape.expanded(state, active.row))) d.actions.toggleGroup(key);
   else if (action === "collapseGroupRow" && parent !== -1) moveAndScroll(d, { dx: 0, dy: parent - active.row });
   else if (action !== "toggleGroupRow") dispatchGridAction({ ...d, action: action === "expandGroupRow" ? "moveRight" : "moveLeft" });

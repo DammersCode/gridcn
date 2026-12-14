@@ -57,11 +57,12 @@ export function checkUnresolvableColumnTypes(
 /** Per-grid set of the guardrail warnings already shown; a guardrail whose cause does not change across re-renders warns once per grid, not once per render. */
 export type GuardrailWarnings = Set<string>;
 
-/** `data` + `defaultData` are mutually exclusive (React value/defaultValue semantics); `data` wins. */
+/** `data` + `defaultData` are mutually exclusive (React value/defaultValue semantics): `data` wins at mount, and a `defaultData` seed keeps the rows after it. */
 export function warnBothDataPropsOnce(warned: GuardrailWarnings): void {
   if (warned.has("both data props") || process.env.NODE_ENV === "production") return;
   warned.add("both data props");
-  if (process.env.NODE_ENV !== "production") warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
+  if (warned.has("mount:seeded")) warnDev("`data` arrived after a `defaultData` seed; the grid keeps its own rows. Pass `data` from the first render to control the rows");
+  else warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
 }
 
 /** `store` next to a sync prop is a type error for typed callers; this catches a cast/untyped one. */
@@ -131,6 +132,12 @@ export function checkDevGuardrails(
 ): void {
   if (process.env.NODE_ENV === "production") return;
 
+  // The first call is the mount: it records whether `defaultData` seeded the grid.
+  if (!warned.has("mount")) {
+    warned.add("mount");
+    if (props.data === undefined && props.defaultData !== undefined) warned.add("mount:seeded");
+  }
+
   if (props.data !== undefined && props.defaultData !== undefined) {
     warnBothDataPropsOnce(warned);
   }
@@ -150,8 +157,7 @@ export function checkDevGuardrails(
       "columns array identity changed since the last render; pass a stable reference (e.g. useMemo) or every row re-renders",
     );
   }
-  // Controlled mode only: in uncontrolled mode props.data is undefined (data lives in the store),
-  // and the store's own array legitimately gets a new reference on every mutation — not a bug.
+  // Only for a `data` prop: an uncontrolled store owns its array, which gets a new reference on every mutation — not a bug.
   if (!warned.has("data identity") && props.data !== undefined && prevData !== undefined && prevData !== props.data && prevData.length === props.data.length) {
     // Only identity churn with zero row changes is the anti-pattern (array rebuilt per render);
     // a legitimate immutable edit swaps ≥1 row reference — the early exit keeps this cheap for it.

@@ -85,6 +85,15 @@ describe("a custom filter without a value", () => {
     expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([]);
   });
 
+  it("waits for a filter with no value at all", () => {
+    const match = vi.fn(() => false);
+    const operator: CustomFilterOperator = { id: "inRegion", label: "in region", match };
+    const filters: FilterNode[] = [{ columnId: "city", operator: "inRegion" }];
+    expect(stateOf(filters, operator).viewIndex).toEqual([0, 1, 2]);
+    expect(match).not.toHaveBeenCalled();
+    expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([]);
+  });
+
   it.each([
     ["requiresValue: false", { requiresValue: false }],
     ['input: "none"', { input: "none" }],

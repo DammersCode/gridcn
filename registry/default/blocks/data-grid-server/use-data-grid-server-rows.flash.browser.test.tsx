@@ -308,3 +308,33 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     await screen.unmount();
   });
 });
+function FirstLoad({ fetchRows }: { fetchRows: (request: ServerRowsRequest<never>) => Promise<unknown> }) {
+  const server = useDataGridServerRows<Row>({ fetchRows: fetchRows as never, defaultPageSize: 4 } as never) as Server;
+  return (
+    <div style={{ height: 400, width: 700 }}>
+      <DataGrid {...server.gridProps} columns={columns} className="h-100 w-175" aria-label="First load" />
+    </div>
+  );
+}
+
+describe("the first answer of a pages source", () => {
+  it.each([
+    ["rows", ROWS, false],
+    ["no rows", [], true],
+  ] as const)("with %s commits the empty state only after an answer with zero rows", async (_name, rows, empty) => {
+    let answer: (() => void) | undefined;
+    const fetchRows = (request: ServerRowsRequest<never>) => new Promise((resolve) => (answer = () => resolve({ rows: rows.slice(request.start, request.end), totalRowCount: rows.length })));
+    let emptyInserted = false;
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element && node.matches("[data-grid-empty-state], :has([data-grid-empty-state])")) emptyInserted = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const screen = await render(<FirstLoad fetchRows={fetchRows} />);
+    await expect.poll(() => answer !== undefined).toBe(true);
+    answer!();
+    await expect.poll(() => document.querySelector(empty ? "[data-grid-empty-state]" : "[role=gridcell]") !== null).toBe(true);
+    observer.disconnect();
+    expect(emptyInserted).toBe(empty);
+    await screen.unmount();
+  });
+});

@@ -5,7 +5,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { apiHandleOf } from "./api";
-import { DataGridStoreContext } from "./store-context";
+import { DataGridStoreContext, DataPropHasRowsContext } from "./store-context";
 import { checkDevGuardrails, checkDuplicateColumnIds, checkUnresolvableColumnTypes, warnExternalStoreSyncPropsOnce, type GuardrailWarnings } from "./commit";
 import { holeRowId, rowIdAtViewRow } from "./compute";
 import { emitFromListener } from "./data-write-core";
@@ -335,9 +335,19 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
   const instanceId = useId();
   return (
     <DataGridStoreContext.Provider value={store}>
-      <GridInstanceIdContext.Provider value={instanceId}>{children}</GridInstanceIdContext.Provider>
+      <DataPropHasRowsContext.Provider value={(syncProps.data?.length ?? 0) > 0}>
+        <GridInstanceIdContext.Provider value={instanceId}>{children}</GridInstanceIdContext.Provider>
+      </DataPropHasRowsContext.Provider>
     </DataGridStoreContext.Provider>
   );
+}
+
+/** Whether the `data` prop holds rows that the store has not adopted yet: the provider syncs it in a passive effect. */
+export function useDataPropPending(): boolean {
+  const propHasRows = use(DataPropHasRowsContext);
+  // Only a controlled store adopts the prop; an array the grid emitted itself (a delete of the last rows, a late echo) is not waiting for it.
+  const storeEmpty = useDataGridStore((s) => s.dataControlled && s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData && !s.dataWrite.echoes.seqOf.has(s.data));
+  return propHasRows && storeEmpty;
 }
 
 /** Resolves the current grid's store, throwing with a clear message outside the provider. */
