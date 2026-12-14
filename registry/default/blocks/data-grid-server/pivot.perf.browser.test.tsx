@@ -153,7 +153,8 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     let flingPeak = 0;
     let sampling = true;
     const sample = () => {
-      if (!sampling) return;
+      // a timed-out attempt never reaches the finally below, and its grid is unmounted
+      if (!sampling || !grid.isConnected) return;
       flingPeak = Math.max(flingPeak, mountedCells());
       requestAnimationFrame(sample);
     };
