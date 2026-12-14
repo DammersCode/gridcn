@@ -72,11 +72,48 @@ export function focusScrollRevealsTextarea(): boolean {
   }
 }
 
-/** Playwright's WebKit mouse moves carry no `movementX`/`movementY`, so a Base UI menu reads them as a resting pointer. */
-export const pointerMovesCarryMovement = server.browser !== "webkit";
+let mouseMoves: Promise<PointerEvent[]> | undefined;
+/** Two real mouse moves over a probe box; the pointer rests at the top left of the page afterwards. */
+function probeMouseMoves(): Promise<PointerEvent[]> {
+  mouseMoves ??= (async () => {
+    const box = document.body.appendChild(document.createElement("div"));
+    box.style.cssText = "position:fixed;left:0;top:0;width:100px;height:40px";
+    const moves: PointerEvent[] = [];
+    box.addEventListener("pointermove", (event) => moves.push(event));
+    try {
+      await userEvent.hover(box, { position: { x: 10, y: 10 } });
+      await userEvent.hover(box, { position: { x: 60, y: 30 } });
+      return moves;
+    } finally {
+      box.remove();
+    }
+  })();
+  return mouseMoves;
+}
 
-/** The id of the live mouse pointer, the only id `setPointerCapture` accepts for a synthetic event: Firefox numbers it 0, the others 1. */
-export const mousePointerId = server.browser === "firefox" ? 0 : 1;
+/** Whether a real mouse move carries `movementX`/`movementY`: Playwright's WebKit sends none, so a Base UI menu reads it as a resting pointer. Call it before the render. */
+export async function pointerMovesCarryMovement(): Promise<boolean> {
+  return (await probeMouseMoves()).some((move) => move.movementX !== 0 || move.movementY !== 0);
+}
+
+/** The id of the live mouse pointer, the only id `setPointerCapture` accepts for a synthetic event (Firefox numbers it 0, the others 1). Call it before the render. */
+export async function mousePointerId(): Promise<number> {
+  const [first] = await probeMouseMoves();
+  if (!first) throw new Error("mousePointerId: the probe saw no pointer move");
+  return first.pointerId;
+}
+
+/** The `scrollHeight` of a scroller around a block of `height` px: Firefox gives a 36 million px block a height of 0. */
+export function scrollHeightAround(height: number): number {
+  const scroller = document.body.appendChild(document.createElement("div"));
+  scroller.style.cssText = "height:100px;overflow-y:auto";
+  scroller.innerHTML = `<div style="height:${height}px"></div>`;
+  try {
+    return scroller.scrollHeight;
+  } finally {
+    scroller.remove();
+  }
+}
 
 /** A bubbling, cancelable `ClipboardEvent` that carries `clipboardData` in every engine: Firefox drops that init field on a synthetic event. */
 export function clipboardEvent(type: "copy" | "cut" | "paste", clipboardData: DataTransfer, init: EventInit = {}): ClipboardEvent {

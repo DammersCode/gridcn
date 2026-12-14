@@ -28,7 +28,11 @@ function renderGrid() {
 }
 
 // The filter menu loads its drag code lazily; a cold load of it on a busy machine took longer than one test may run.
-beforeAll(() => import("./sortable"), 60_000);
+let pointerId = 1;
+beforeAll(async () => {
+  pointerId = await mousePointerId();
+  await import("./sortable");
+}, 60_000);
 
 describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () => {
   const rowElements = () => document.querySelectorAll("[data-grid-filter-row]");
@@ -38,7 +42,7 @@ describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () =>
     for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   };
   const pointer = (type: string, x: number, y: number, target: EventTarget = document) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: mousePointerId, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -152,7 +156,7 @@ describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () =>
 describe("DataGridFilterMenu grip on touch", () => {
   // the live mouse pointer id, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
   const touchAt = (target: EventTarget, type: string, point: { x: number; y: number }) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: mousePointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

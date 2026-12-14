@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
@@ -7,6 +7,7 @@ import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-serve
 import { detailRows } from "../detail-rows";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { cellAt, gridElement, mountedRows, rowAt, settle } from "./scroll-origin.test-helper";
+import { scrollHeightAround } from "./engine.test-helper";
 import "@/app/global.css";
 
 const CAP_PX = 15_000_000;
@@ -209,8 +210,8 @@ describe("scroll scaling above 15,000,000 px", () => {
     expect(fullyVisible(700_000)).toBe(true);
   });
 
-  // Firefox gives the 36M px spacer a height of 0, so it has no uncapped range (see row-limits).
-  it.skipIf(server.browser === "firefox")("keeps the uncapped scroll range with enableScrollScaling={false}", async () => {
+  it("keeps the uncapped scroll range with enableScrollScaling={false}", async ({ skip }) => {
+    skip(scrollHeightAround(36_000_000) <= CAP_PX, "a 36 million px block gets no height here, so no uncapped range exists (see row-limits)");
     await mount(1_000_000, { enableScrollScaling: false });
     expect(gridElement().scrollHeight).toBeGreaterThan(CAP_PX);
   });

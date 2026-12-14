@@ -176,10 +176,10 @@ describe("scroll-fade on scroll areas", () => {
     }
   });
 
-  // Playwright's WebKit mouse moves carry no movement, and the menu reads a move without one as a resting pointer
-  it.skipIf(!pointerMovesCarryMovement).for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened with the mouse passes axe after the pointer leaves its items, and Tab reaches its scroller with a ring on the popup", async ({ ui, open, tabFromScroller }, { skip }) => {
+  it.for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened with the mouse passes axe after the pointer leaves its items, and Tab reaches its scroller with a ring on the popup", async ({ ui, open, tabFromScroller }, { skip }) => {
     // known gap, cause not traced: in Firefox a second Tab from the scroller leaves the modal context menu
     if (server.browser === "firefox" && tabFromScroller === "stays") skip();
+    skip(!(await pointerMovesCarryMovement()), "mouse moves carry no movement here, and the menu reads a move without one as a resting pointer");
     await page.viewport(800, 400);
     await render(ui());
     await open();
