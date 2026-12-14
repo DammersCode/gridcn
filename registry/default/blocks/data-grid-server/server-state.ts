@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_LABELS, serverSpecKey, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, filterSpecKey, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { searchWords } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -189,7 +189,7 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   // An ungrouped request with `pivot` is refused, so `pivot` waits in the raw spec until `groupBy` returns.
   const shown = useMemo(() => {
     const unpivoted = controlled === undefined ? spec : controlled === null ? withoutPivot(spec) : { ...spec, pivot: controlled };
-    const own = gridFilters && gridFilters !== unpivoted.filters && rowsKey(gridFilters) === rowsKey(unpivoted.filters) ? withMarks(unpivoted, gridFilters) : unpivoted;
+    const own = gridFilters && gridFilters !== unpivoted.filters && filterSpecKey(gridFilters) === filterSpecKey(unpivoted.filters) ? withMarks(unpivoted, gridFilters) : unpivoted;
     if (own.pivot && !own.groupBy?.length) return withoutPivot(own);
     // The grid reads the first pivot column id only, so the request carries that one.
     return own.pivot && own.pivot.columnIds.length > 1 ? { ...own, pivot: { columnIds: own.pivot.columnIds.slice(0, 1) } } : own;
@@ -208,8 +208,6 @@ function withMarks(spec: ServerSpec, filters: readonly FilterNode[]): ServerSpec
   return serverSpecKey(marked) === serverSpecKey(spec) ? spec : marked;
 }
 
-/** The filter rows without the ids and the `requiresValue` mark that the grid sets. */
-const rowsKey = (filters: readonly FilterNode[]): string => JSON.stringify(filters, (key, value: unknown) => (key === "filterId" || key === "requiresValue" ? undefined : value));
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   sorts: [...(seed?.sorts ?? EMPTY_SERVER_SPEC.sorts)],
