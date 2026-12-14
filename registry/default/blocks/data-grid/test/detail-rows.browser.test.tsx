@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
-import { expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
+import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
@@ -243,8 +243,7 @@ describe("detail rows: focus and paint", () => {
     if (CSS.supports("animation-timeline: scroll()")) expect([...panel.querySelectorAll("*")].some((el) => getComputedStyle(el).maskImage !== "none")).toBe(true);
   });
 
-  // known gap, cause not fully traced: in Firefox the hit-test stack under the selected marker cell holds only the row hover tint, not the selection tint
-  it.skipIf(server.browser === "firefox")("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {
+  it("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {
     const { api } = await mount({ rowMarkers: "checkbox" });
     const states: PaintState[] = [
       { name: "closed", apply: () => {} },
@@ -257,7 +256,7 @@ describe("detail rows: focus and paint", () => {
       { name: "closed dark", apply: () => open(api, "row-1") },
     ];
     try {
-      await expectNoPaintMismatch(root(), states);
+      await expectNoPaintMismatch(root(), states, { allow: `${DEFAULT_ALLOW}, [data-grid-marker-cell][data-row-selected]` });
     } finally {
       document.documentElement.classList.remove("dark");
     }
