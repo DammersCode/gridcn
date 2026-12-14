@@ -17,7 +17,7 @@ export const REGIONS = ["North", "South", "East", "West"];
 export const DEALERSHIPS = ["Northgate Motors", "Pine Ridge Cars", "Bayview Autos", "Southfield Motors", "Eastbrook Cars", "Harbor Point Motors", "Westlake Autos", "Canyon Road Motors"];
 export const MAKES = ["Kestrel", "Marlow", "Nordvik", "Solenne", "Vantor"];
 const SALESPEOPLE = ["Dana Brooks", "Eli Moreno", "Fern Walsh", "Gus Ortega", "Hana Ito", "Ivan Petrov", "Jade Lin", "Kofi Mensah", "Lena Fischer", "Milo Grant", "Nia Duarte", "Omar Aziz", "Pia Lund", "Raul Vega", "Sana Mir", "Theo Clark"];
-const MODELS = [["Brook", "Glide", "Summit"], ["Coast", "Harbor", "Tide"], ["Birch", "Fjord", "Frost"], ["Dawn", "Lumen", "Opal"], ["Ember", "Flint", "Quarry"]];
+const MODELS = [["Brook", "Gale", "Summit"], ["Coast", "Harbor", "Tide"], ["Birch", "Fjord", "Frost"], ["Dawn", "Lumen", "Opal"], ["Ember", "Flint", "Quarry"]];
 // Unequal shares per region and a different make mix in each region, so group totals differ.
 const REGION_SLOTS = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3];
 const MAKE_MIX = [
