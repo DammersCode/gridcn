@@ -152,6 +152,7 @@ exports[`lists the runtime names of the \`data-grid-sdk\` module, a public add-o
   "expandedTest",
   "exportText",
   "filterOperatorInput",
+  "filterSpecKey",
   "followSearchHit",
   "forEachDataIndex",
   "forEachFilterSpec",
