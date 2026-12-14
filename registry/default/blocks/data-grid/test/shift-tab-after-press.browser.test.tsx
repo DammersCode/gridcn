@@ -33,3 +33,13 @@ it.for([
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   expect(document.activeElement).toBe(before);
 });
+
+it("a press on a focusable element of a cell's own content focuses that element, not the cell", async () => {
+  const withWidget = defineColumns<Row>()([
+    { id: "widget", header: "Widget", accessorKey: "name", width: 160, renderCell: () => <div tabIndex={0} data-testid="widget">widget</div> },
+  ]);
+  await render(<DataGrid data={rows} columns={withWidget} getRowId={(r) => r.id} className="h-[300px]" />);
+  const widget = document.querySelector<HTMLElement>('[data-testid="widget"]')!;
+  await userEvent.click(widget);
+  expect(document.activeElement).toBe(widget);
+});

@@ -78,8 +78,9 @@ export function fromInteractiveContent(event: { target: EventTarget | null; curr
  */
 export function focusPressedCell(event: ReactMouseEvent<HTMLElement>): void {
   if (event.button !== 0 || !isOwnEvent(event, event.currentTarget)) return;
-  const cell = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="gridcell"][tabindex]') : null;
-  if (!cell || cell.hasAttribute("data-editing") || fromInteractiveContent({ target: event.target, currentTarget: cell })) return;
+  const target = event.target instanceof Element ? event.target : null;
+  const cell = target?.closest<HTMLElement>('[role="gridcell"][tabindex]');
+  if (!target || !cell || cell.hasAttribute("data-editing") || target.closest("[tabindex]") !== cell || fromInteractiveContent({ target, currentTarget: cell })) return;
   event.preventDefault();
   cell.focus({ preventScroll: true });
 }

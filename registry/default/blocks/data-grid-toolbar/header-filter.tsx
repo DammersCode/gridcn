@@ -11,7 +11,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type DataGridToolbarLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
-  GRID_ROLE_SELECTOR,
   columnLabelText,
   forEachFilterSpec,
   gridAttrSelector,
@@ -231,7 +230,6 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pressed = usePressedControl(gridAttrSelector("headerFilterPopup"), open);
   const columnLabel = columnLabelText(column);
@@ -265,7 +263,6 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         }
       />
       <PopoverContent
-        ref={popupRef}
         data-grid-header-filter-popup=""
         // the popup portals to body, so it takes the grid direction for its layout
         dir={dir}
@@ -277,8 +274,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const ownTrigger = active?.closest(gridAttrSelector("headerFilterTrigger")) != null && active.closest(GRID_ROLE_SELECTOR) === triggerRef.current?.closest(GRID_ROLE_SELECTOR);
-          const focusIsFree = !active || active === document.body || popupRef.current?.contains(active) === true || ownTrigger;
+          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
           // Safari leaves the focus on the page after a press on a button outside the grid
           if (focusIsFree && !pressedOutsideGrid(pressed.current, triggerRef.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();

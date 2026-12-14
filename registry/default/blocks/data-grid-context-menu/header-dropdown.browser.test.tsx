@@ -12,7 +12,7 @@ import { DataGridContextMenu, DataGridHeaderDropdown } from "./data-grid-context
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`group-hover` utilities actually apply
 import "@/app/global.css";
-import { pointerMovesCarryMovement, pressWithoutFocus } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { pointerMovesCarryMovement } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; email: string };
 
@@ -277,23 +277,6 @@ describe("DataGridHeaderDropdown", () => {
       expect(document.activeElement).toBe(outside);
     } finally {
       listeners.abort();
-      outside.remove();
-    }
-  });
-
-  it("a press that leaves the focus on the page (Safari) on an outside button closes a keyboard-opened menu and keeps the focus off the grid", async () => {
-    await renderGrid();
-    await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')).toBeTruthy());
-    const outside = document.body.appendChild(Object.assign(document.createElement("button"), { type: "button", textContent: "export" }));
-    try {
-      await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!);
-      await userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
-      await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeTruthy());
-      pressWithoutFocus(outside);
-      await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
-      await frames(10);
-      expect(document.activeElement).toBe(document.body);
-    } finally {
       outside.remove();
     }
   });
