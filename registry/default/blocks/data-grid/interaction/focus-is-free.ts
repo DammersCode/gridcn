@@ -13,8 +13,9 @@ export const UNFOCUSED_ON_PRESS = 'button, a[href], [role="button"]';
 export function usePressedControl(ownPopup: string = gridAttrSelector("cellEditor"), enabled = true): RefObject<Element | null> {
   const pressed = useRef<Element | null>(null);
   useEffect(() => {
-    pressed.current = null;
+    // the press that closed the popup stays readable after the close disables tracking
     if (!enabled) return;
+    pressed.current = null;
     const onPress = (event: PointerEvent) => {
       const control = event.target instanceof Element ? event.target.closest(UNFOCUSED_ON_PRESS) : null;
       pressed.current = control?.closest(ownPopup) ? null : control;

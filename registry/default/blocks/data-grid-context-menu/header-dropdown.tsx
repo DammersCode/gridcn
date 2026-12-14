@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, GRID_ATTR, gridAttrSelector, isOwnEvent, pressedOutsideGrid, useDataGridContainer, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridActions, useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   DataGridHeaderMenuItemsContext,
@@ -70,6 +70,9 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   const labels = useContextMenuLabels();
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const pressed = usePressedControl(gridAttrSelector("headerMenuPopup"), open);
   // a keyboard-opened menu ignores hover until the pointer really moves: a resting pointer under the popup took the first item's focus
   const [hoverHighlights, setHoverHighlights] = useState(true);
   const dir = useDirection();
@@ -77,8 +80,9 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   return (
     <DropdownMenu
       highlightItemOnHover={hoverHighlights}
-      onOpenChange={(open, details) => {
-        if (!open) return;
+      onOpenChange={(next, details) => {
+        setOpen(next);
+        if (!next) return;
         const target = details.event?.target;
         keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
         setHoverHighlights(!keyboardOpenedRef.current);
@@ -91,6 +95,7 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
           header-cell.tsx's own pointerdown/click handlers can ignore events that originate here
           (its label press otherwise reassigns e.g. a "Hide column" click into a column-select). */}
       <DropdownMenuContent
+        ref={popupRef}
         data-grid-header-dropdown=""
         data-grid-header-menu-popup=""
         // the popup portals to body, so it takes the grid's direction for its `rtl:` styles
@@ -105,8 +110,10 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
-          if (focusIsFree) {
+          const ownTrigger = active?.closest(gridAttrSelector("headerMenuTrigger")) != null && isOwnEvent({ target: active }, scrollRoot.current);
+          const focusIsFree = !active || active === document.body || popupRef.current?.contains(active) === true || ownTrigger;
+          // Safari leaves the focus on the page after a press on a button outside the grid
+          if (focusIsFree && !pressedOutsideGrid(pressed.current, scrollRoot.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }

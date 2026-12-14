@@ -19,7 +19,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { isSelectionEmpty } from "@/registry/default/blocks/data-grid/selection";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
-import { tabReachesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { pressWithoutFocus, tabReachesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; city: string; age: number; note: string };
 
@@ -367,6 +367,28 @@ describe("DataGridHeaderFilter", () => {
     await vi.waitFor(() => expect(popup()).toBeNull());
     expect(getApi().getState().filterState).toEqual([expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Bonn"] })]);
     await vi.waitFor(() => expect(document.activeElement?.closest('[role="grid"]')).toBeTruthy());
+  });
+
+  it.each([
+    ["a button outside the grid keeps the focus off the grid", "outside"],
+    ["its own Apply button returns the focus to the grid", "apply"],
+  ] as const)("opened by keyboard, a press that leaves the focus on the page (Safari) on %s", async (_case, target) => {
+    await renderGrid();
+    const outside = document.body.appendChild(Object.assign(document.createElement("button"), { type: "button", textContent: "export" }));
+    try {
+      await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!);
+      await userEvent.keyboard("{Shift>}{Alt>}{ArrowUp}{/Alt}{/Shift}");
+      await vi.waitFor(() => expect(options().length).toBe(5));
+      if (target === "apply") await userEvent.click(options()[0]!);
+      const apply = [...popup()!.querySelectorAll("button")].find((button) => button.textContent === "Apply")!;
+      pressWithoutFocus(target === "apply" ? apply : outside);
+      await vi.waitFor(() => expect(popup()).toBeNull());
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (target === "apply") expect(document.activeElement?.closest('[role="grid"]')).toBeTruthy();
+      else expect(document.activeElement).toBe(document.body);
+    } finally {
+      outside.remove();
+    }
   });
 
   it("moves from the search box into the list with ArrowDown", async () => {

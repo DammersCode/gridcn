@@ -13,13 +13,18 @@ import {
   GRID_ATTR,
   columnLabelText,
   forEachFilterSpec,
+  gridAttrSelector,
   isComposingKey,
   isFilterGroup,
+  isOwnEvent,
+  pressedOutsideGrid,
   pruneFilterSpecs,
   resolveFilterOperators,
+  useDataGridContainer,
   useDataGridIsColumnFiltered,
   useDataGridSelector,
   useDataGridStoreApi,
+  usePressedControl,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, planSetValuesToggles, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
@@ -227,6 +232,9 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const scrollRoot = useDataGridContainer();
+  const pressed = usePressedControl(gridAttrSelector("headerFilterPopup"), open);
   const columnLabel = columnLabelText(column);
   const dir = useDirection();
 
@@ -257,6 +265,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         }
       />
       <PopoverContent
+        ref={popupRef}
         data-grid-header-filter-popup=""
         // the popup portals to body, so it takes the grid direction for its layout
         dir={dir}
@@ -268,8 +277,10 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
-          if (focusIsFree) {
+          const ownTrigger = active?.closest(gridAttrSelector("headerFilterTrigger")) != null && isOwnEvent({ target: active }, scrollRoot.current);
+          const focusIsFree = !active || active === document.body || popupRef.current?.contains(active) === true || ownTrigger;
+          // Safari leaves the focus on the page after a press on a button outside the grid
+          if (focusIsFree && !pressedOutsideGrid(pressed.current, scrollRoot.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }
