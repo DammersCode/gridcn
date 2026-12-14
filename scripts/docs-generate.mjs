@@ -1190,6 +1190,11 @@ function checkTypeCoverage() {
   }
 }
 
+/** Whether `existing` holds `text`; a CRLF checkout counts as current. */
+export function isCurrent(existing, text) {
+  return existing.replace(/\r\n/g, "\n") === text;
+}
+
 // Terms renders last: it reads the aliases of every other generated page.
 const OUTPUTS = [
   ["content/docs/(learn)/terms-help/task-finder.mdx", taskFinder],
@@ -1228,7 +1233,7 @@ function main() {
   let written = 0;
   for (const [file, text] of rendered) {
     const path = join(root, file);
-    if (existsSync(path) && readFileSync(path, "utf8").replace(/\r\n/g, "\n") === text) continue;
+    if (existsSync(path) && isCurrent(readFileSync(path, "utf8"), text)) continue;
     if (check) stale.push(`${file} is stale; run node scripts/docs-generate.mjs`);
     else {
       writeFileSync(path, text);

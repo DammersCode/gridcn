@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = (path: string) => readFileSync(`content/docs/${path}.mdx`, "utf8").replace(/\r\n/g, "\n");
@@ -324,17 +324,10 @@ describe("options page", () => {
 });
 
 describe("docs-generate write mode", { timeout: GENERATOR_TIMEOUT_MS }, () => {
-  it("leaves current pages untouched, including CRLF checkouts", () => {
-    const file = "content/docs/(reference)/cheatsheets-messages/messages/index.mdx";
-    const original = readFileSync(file);
-    const crlf = Buffer.from(original.toString("utf8").replace(/\r\n/g, "\n").replace(/\n/g, "\r\n"));
-    writeFileSync(file, crlf);
-    try {
-      execFileSync("node", ["scripts/docs-generate.mjs"], { stdio: "pipe" });
-      expect(readFileSync(file).equals(crlf)).toBe(true);
-    } finally {
-      writeFileSync(file, original);
-    }
+  it("counts a page as current in an LF or a CRLF checkout, and a changed page as stale", async () => {
+    const { isCurrent } = await import("../scripts/docs-generate.mjs");
+    const text = "# Title\n\nBody\n";
+    expect([isCurrent(text, text), isCurrent("# Title\r\n\r\nBody\r\n", text), isCurrent("# Title\n\nOther\n", text)]).toEqual([true, true, false]);
   });
 });
 
