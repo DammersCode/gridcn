@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { clickFocusesButton } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -316,13 +317,14 @@ describe("multiSelect editor", () => {
   });
 
   it("a press on a button outside leaves the focus off the grid", async () => {
+    const clickFocuses = await clickFocusesButton();
     await setup();
     await openEditor();
     const outside = page.getByRole("button", { name: "outside" }).element();
     await userEvent.click(outside);
     await expect.poll(combobox).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    expect(document.activeElement?.closest('[role="grid"]')).toBeNull();
+    expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
   });
 
   it("a click outside commits the toggles", async () => {

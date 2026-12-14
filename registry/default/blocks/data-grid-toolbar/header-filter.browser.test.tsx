@@ -229,8 +229,8 @@ describe("DataGridHeaderFilter", () => {
     expect(document.activeElement).not.toBe(searchInput());
   });
 
-  // WebKit leaves buttons, and so the Select all checkbox, out of the Tab order
-  it.skipIf(!tabReachesButtonsAndLinks)("puts the Select all checkbox before the search input in the DOM, the Tab order and the layout, opens on the input, and Space toggles the box", async () => {
+  it("puts the Select all checkbox before the search input in the DOM, the Tab order and the layout, opens on the input, and Space toggles the box", async ({ skip }) => {
+    skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
     await renderGrid();
     await openFilter("city");
     expect(document.activeElement).toBe(searchInput());

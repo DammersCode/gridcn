@@ -18,7 +18,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 import { frame, frames, stableJson as stable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
-import { clipboardEvent, tabReachesButtonsAndLinks } from "./engine.test-helper";
+import { clipboardEvent, shiftTabLeavesPressedElement, tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 /** Typed `onDataChange` spy so `.mock.calls[0]` destructures as `TData[]`, not `any[]`. */
 function mockDataChangeFn<TData>() {
@@ -2191,17 +2191,18 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
     expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
   });
 
-  // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!tabReachesButtonsAndLinks)("Shift+Tab from the first cell moves focus to the previous focusable element", async () => {
+  it("Shift+Tab from the first cell moves focus to the previous focusable element", async ({ skip }) => {
+    skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
+    skip(!(await shiftTabLeavesPressedElement()), "Shift+Tab stays on a pressed cell here, as in WebKit");
     await renderBetweenButtons();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
   });
 
-  // WebKit leaves buttons and links out of the Tab order
-  it.skipIf(!tabReachesButtonsAndLinks).each([["checkbox"], ["reorder-checkbox"]] as const)(
+  it.for(["checkbox", "reorder-checkbox"] as const)(
     "marker checkboxes, select-all and the header menu trigger are not tab stops in '%s' mode",
-    async (mode) => {
+    async (mode, { skip }) => {
+      skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
       await render(
         <div>
           <button type="button">before</button>
@@ -2221,7 +2222,8 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
       await userEvent.click(dataCell());
       await userEvent.keyboard("{Tab}");
       expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
-      await userEvent.click(dataCell());
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(dataCell());
       await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
       expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
     },
