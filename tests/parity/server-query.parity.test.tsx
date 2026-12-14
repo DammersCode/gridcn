@@ -50,9 +50,15 @@ async function mountLayer(fetchRows: Fetch, mode: "pages" | "scroll") {
       </DataGridProvider>
     );
   }
+  // the hook reports "ready" on render, the store takes the page in a passive effect after it
+  const ready = () =>
+    waitFor(() => {
+      expect(server.status).toBe("ready");
+      expect(api?.getState().data).toBe(server.providerProps.data);
+    });
   render(<Tree />);
-  await waitFor(() => expect(server.status).toBe("ready"));
-  return { server: () => server, state: () => api!.getState(), ready: () => waitFor(() => expect(server.status).toBe("ready")) };
+  await ready();
+  return { server: () => server, state: () => api!.getState(), ready };
 }
 
 const ids = (grid: Awaited<ReturnType<typeof mountLayer>>) => (grid.state().data as Row[]).map((row) => row.id);
