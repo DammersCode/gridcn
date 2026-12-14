@@ -104,7 +104,7 @@ In the tree column, on a tree row:
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
-The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent, and `expand-all` and `collapse-all`. `labels.grouping.expandAllRows` and `collapseAllRows` name these two.
+The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent, and `expand-all` and `collapse-all`.
 
 The root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order, named by `labels.grouping.expand`, `collapse`, or on a failed parent `retryLoad`. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 
