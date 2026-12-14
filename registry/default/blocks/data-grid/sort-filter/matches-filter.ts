@@ -124,7 +124,7 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
   }
 
   if (op === "isBetween") {
-    // Excel/AG Grid semantics: blank cells never satisfy a comparison filter.
+    // Spreadsheet semantics: blank cells never satisfy a comparison filter.
     if (text === "") return false;
     const [min = "", max = ""] = Array.isArray(filter.value) ? filter.value : ["", ""];
     if (min !== "" && compareTextTo(text, min, filter.columnId, options) < 0) return false;
@@ -153,7 +153,7 @@ export function matchesFilter(text: string, filter: FilterSpec, options: FilterM
     case "gte":
     case "lt":
     case "lte": {
-      // Excel/AG Grid semantics: blank cells never satisfy a comparison filter.
+      // Spreadsheet semantics: blank cells never satisfy a comparison filter.
       if (text === "") return false;
       const cmp = compareTextTo(text, value, filter.columnId, options);
       if (op === "gt") return cmp > 0;
