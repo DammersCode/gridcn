@@ -45,7 +45,7 @@ import { useDensityWarning, useHeightLimitWarning, useRowHeightWarning, useSecon
 import { useClassNameRevision, type RenderedRows } from "./rows/use-class-name-revision";
 import { useLatestRenderer } from "./rows/use-latest-renderer";
 import { GRID_ATTR } from "./data-attributes";
-import { focusPressedCell } from "./interaction/event-ownership";
+import { refocusPressedCell } from "./interaction/event-ownership";
 import { isForeignEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { ErrorBar } from "./error-bar";
 import { DataGridPivotNote, useHeaderGroupModel, usePivotNoteId } from "./pivot-note";
@@ -684,7 +684,7 @@ export function DataGridRoot<TData = unknown>(props: DataGridRootProps<TData>): 
         style={extent.rootStyle}
         onKeyDown={handlers.onKeyDown}
         onPointerDown={handlers.onRootPointerDown}
-        onMouseDown={focusPressedCell}
+        onMouseDown={refocusPressedCell}
         onPointerOver={props.tooltipWhenTruncated ? titleTruncatedText : undefined}
         onPointerMove={props.tooltipWhenTruncated ? refreshTruncatedTitle : undefined}
         onContextMenuCapture={suppressNativeTouchContextMenu}

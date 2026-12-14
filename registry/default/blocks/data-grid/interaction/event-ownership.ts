@@ -72,17 +72,40 @@ export function fromInteractiveContent(event: { target: EventTarget | null; curr
   return target !== null && target !== event.currentTarget && event.currentTarget instanceof Node && event.currentTarget.contains(target);
 }
 
+const CELL_LINK = "[data-grid-cell-link]";
+const FOCUS_EVENTS = ["focus", "blur", "focusin", "focusout"] as const;
+
+/** Moves the focus onto `cell` again, hiding the focus events of the move from every listener: the focus stays in the cell throughout. */
+function refocusQuietly(cell: HTMLElement): void {
+  const view = cell.ownerDocument.defaultView;
+  if (!view) return;
+  const hide = (event: Event) => {
+    if (event.target instanceof Node && cell.contains(event.target)) event.stopImmediatePropagation();
+  };
+  for (const type of FOCUS_EVENTS) view.addEventListener(type, hide, true);
+  try {
+    const active = cell.ownerDocument.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+    cell.focus({ preventScroll: true });
+  } finally {
+    for (const type of FOCUS_EVENTS) view.removeEventListener(type, hide, true);
+  }
+}
+
 /**
- * The grid root's mousedown: a primary press on a cell's own content focuses the cell without the browser default.
- * WebKit otherwise starts Shift+Tab from the pressed text inside the cell, which lands on the cell again.
+ * The grid root's mousedown: after a primary press on a cell's own text or link, the browser's focus step done, focuses the cell anew.
+ * WebKit starts Shift+Tab from the pressed element inside the cell, which lands on the cell again; a fresh focus resets that start.
  */
-export function focusPressedCell(event: ReactMouseEvent<HTMLElement>): void {
+export function refocusPressedCell(event: ReactMouseEvent<HTMLElement>): void {
   if (event.button !== 0 || !isOwnEvent(event, event.currentTarget)) return;
   const target = event.target instanceof Element ? event.target : null;
   const cell = target?.closest<HTMLElement>('[role="gridcell"][tabindex]');
-  if (!target || !cell || cell.hasAttribute("data-editing") || target.closest("[tabindex]") !== cell || fromInteractiveContent({ target, currentTarget: cell })) return;
-  event.preventDefault();
-  cell.focus({ preventScroll: true });
+  if (!target || !cell || target === cell || cell.hasAttribute(GRID_ATTR.editing)) return;
+  if (target.closest(`[tabindex]:not(${CELL_LINK})`) !== cell || fromInteractiveContent({ target, currentTarget: cell })) return;
+  setTimeout(() => {
+    const active = cell.ownerDocument.activeElement;
+    if (active === cell || (active !== null && cell.contains(active) && active.matches(CELL_LINK))) refocusQuietly(cell);
+  });
 }
 
 export const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";
