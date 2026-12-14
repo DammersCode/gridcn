@@ -20,7 +20,7 @@ describe("a data prop that is undefined at mount and holds rows later", () => {
     function Grid() {
       const [data, setData] = useState<readonly Row[] | undefined>(undefined);
       load = () => setData(rows);
-      return <DataGrid data={data as readonly Row[]} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
+      return <DataGrid data={data} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
     }
     const { container } = render(<Grid />);
     await act(async () => load!());
