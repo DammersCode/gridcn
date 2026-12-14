@@ -71,7 +71,7 @@ describe("home page at a 375x667 viewport (iPhone 8)", () => {
     const h1 = h1Locator.element() as HTMLElement;
 
     // all eight content sections rendered: without them the scrollWidth check below is vacuous
-    expect(document.querySelectorAll("h2").length).toBe(8);
+    expect(document.querySelectorAll("h2").length).toBe(7);
 
     const heroCard = h1.closest("section") as HTMLElement;
     expect(heroCard, "hero card holds the h1").not.toBeNull();
@@ -136,12 +136,5 @@ describe("home page at a 375x667 viewport (iPhone 8)", () => {
       .map((a) => ({ text: (a.textContent ?? "").trim().slice(0, 40), height: a.getBoundingClientRect().height }))
       .filter((a) => a.height > 0 && a.height < 40);
     expect(small).toEqual([]);
-  });
-
-  it("keeps every comparison cell a link with a vendor or docs target", async () => {
-    await render(<HomeRoute />);
-    const links = page.getByRole("link", { name: /^AG Grid, Fill handle: Enterprise$/ });
-    await expect.element(links.first()).toBeInTheDocument();
-    expect((links.first().element() as HTMLAnchorElement).href).toBe("https://www.ag-grid.com/react-data-grid/cell-selection-fill-handle/");
   });
 });

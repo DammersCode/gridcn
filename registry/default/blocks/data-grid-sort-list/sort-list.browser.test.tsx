@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
@@ -425,9 +425,13 @@ describe("DataGridSortList i18n labels", () => {
 });
 
 describe("DataGridSortList grip on touch", () => {
+  let pointerId = 1;
+  beforeAll(async () => {
+    pointerId = await mousePointerId();
+  });
   // the live mouse pointer id, so the pointer capture that starts a dnd-kit drag accepts the synthetic event
   const touchAt = (target: EventTarget, type: string, point: { x: number; y: number }) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: mousePointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId, isPrimary: true, button: 0, clientX: point.x, clientY: point.y }));
   const center = (el: Element) => {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

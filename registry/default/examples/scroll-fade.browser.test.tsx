@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
@@ -176,10 +176,8 @@ describe("scroll-fade on scroll areas", () => {
     }
   });
 
-  // Playwright's WebKit mouse moves carry no movement, and the menu reads a move without one as a resting pointer
-  it.skipIf(!pointerMovesCarryMovement).for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened with the mouse passes axe after the pointer leaves its items, and Tab reaches its scroller with a ring on the popup", async ({ ui, open, tabFromScroller }, { skip }) => {
-    // known gap, cause not traced: in Firefox a second Tab from the scroller leaves the modal context menu
-    if (server.browser === "firefox" && tabFromScroller === "stays") skip();
+  it.for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened with the mouse passes axe after the pointer leaves its items, and Tab reaches its scroller with a ring on the popup", async ({ ui, open, tabFromScroller }, { skip }) => {
+    skip(!(await pointerMovesCarryMovement()), "mouse moves carry no movement here, and the menu reads a move without one as a resting pointer");
     await page.viewport(800, 400);
     await render(ui());
     await open();
@@ -196,15 +194,16 @@ describe("scroll-fade on scroll areas", () => {
     expect(getComputedStyle(popup).outlineStyle).toBe("solid");
     // The modal context menu traps Tab; the dropdown lets it leave.
     await userEvent.keyboard("{Tab}");
-    expect(popup.contains(document.activeElement)).toBe(tabFromScroller === "stays");
+    // Firefox first lands on the trap's focus guard outside the popup, which sends the focus back a moment later.
+    await expect.poll(() => popup.contains(document.activeElement)).toBe(tabFromScroller === "stays");
   });
 
-  it.for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened again with the mouse after Tab and Escape focuses its popup, not its scroller", async ({ name, ui, open }, { skip }) => {
-    // known gap, cause not traced: in Firefox the dropdown closed by Escape from its scroller does not open again on the next click
-    if (server.browser === "firefox" && name === "dropdown menu") skip();
+  it.for(longMenus.filter((menu) => menu.role === "menu"))("a long $name opened again with the mouse after Tab and Escape focuses its popup, not its scroller", async ({ ui, open }) => {
     await page.viewport(800, 400);
     await render(ui());
     await open();
+    // Firefox renders the popup a frame after the click.
+    await expect.element(page.getByRole("menu")).toBeVisible();
     await expect.poll(() => document.activeElement).toBe(page.getByRole("menu").element());
     await userEvent.keyboard("{Tab}");
     await userEvent.keyboard("{Escape}");

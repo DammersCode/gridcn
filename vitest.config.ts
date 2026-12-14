@@ -108,7 +108,7 @@ const COARSE_POINTER_TESTS = "registry/default/blocks/data-grid/test/coarse-poin
 // CI splits the browser files across jobs; a project with its own exclude ignores the CLI --exclude, so it comes in here.
 const ciBrowserExclude = (process.env["BROWSER_EXCLUDE"] ?? "").split(" ").filter(Boolean);
 const PERF_TESTS = "**/*perf.test.{ts,tsx}";
-// It rewrites checked-in docs pages and runs no component code, so a second, compiled run only races the first.
+// It runs no component code, so a second, compiled run only repeats the first.
 const DOCS_GENERATOR_TEST = "tests/docs-generate.test.ts";
 
 const unitTest = {

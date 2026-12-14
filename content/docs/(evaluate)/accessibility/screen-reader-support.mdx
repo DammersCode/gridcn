@@ -36,7 +36,7 @@ The marker column holds `gridcell` cells and a `columnheader` with a screen-read
 | Fourth | Data rows. |
 | Last | Pinned-bottom rows. |
 
-With column groups, each header row has `aria-rowindex`. A grid without groups has one header row and no `aria-rowindex` on it. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
+Each header row has `aria-rowindex`, starting at 1. A grid without column groups has one header row. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
 
 The marker column sits outside this index space. It has no `aria-colindex`. `aria-colcount` counts the visible data columns only. Virtualization mounts a subset of columns, and each mounted cell keeps its true `aria-colindex`.
 

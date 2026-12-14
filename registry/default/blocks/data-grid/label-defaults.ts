@@ -254,6 +254,8 @@ function groupingLabels(fmt: Format): DataGridLabels["grouping"] {
     collapse: (label) => `Collapse ${label}`,
     expandAll: "Expand all groups",
     collapseAll: "Collapse all groups",
+    expandAllRows: "Expand all rows",
+    collapseAllRows: "Collapse all rows",
     empty: "(empty)",
     groupName: (column, label) => `${column}: ${label}`,
     rowLabel: (column, label, count) => `${column}: ${label} (${fmt(count)})`,

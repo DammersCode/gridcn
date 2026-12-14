@@ -225,8 +225,8 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(emailCell()));
   });
 
-  // Playwright's WebKit mouse moves carry no movement, and the menu reads a move without one as a resting pointer
-  it.skipIf(!pointerMovesCarryMovement)("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async () => {
+  it("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async ({ skip }) => {
+    skip(!(await pointerMovesCarryMovement()), "mouse moves carry no movement here, and the menu reads a move without one as a resting pointer");
     const emailCell = () => document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!;
     const openMenu = () => userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
     // a first mount measures where the menu's first separator opens

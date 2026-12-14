@@ -98,10 +98,21 @@ describe("landing add-on tiles", () => {
 });
 
 describe("no vendor comparison", () => {
+  // TanStack Query fetches data and is no grid, so it may be named.
+  const vendor = /ag[- ]?grid|\bmui\b|mui[ -]?x|mui\.com|react-data-grid|handsontable|tanstack(?![ -]query|\/react-query)|\bglide\b|devextreme|syncfusion|kendo/i;
+  const sourceFiles = (dir: string, ext: RegExp) => readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((p) => ext.test(p)).map((p) => join(dir, p));
+
   it("names no other data grid on the landing page or in the docs", () => {
-    const vendor = /ag[- ]?grid|mui[ -]?x|mui\.com|react-data-grid|handsontable|devextreme|syncfusion|kendo/i;
-    const files = ["components/landing/landing-page.tsx", "components/landing/items.tsx", ...readdirSync("content/docs", { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith(".mdx")).map((p) => join("content/docs", p))];
+    const files = ["components/landing/landing-page.tsx", "components/landing/items.tsx", ...sourceFiles("content/docs", /\.mdx$/)];
     expect(files.filter((file) => vendor.test(readFileSync(file, "utf8")))).toEqual([]);
+  });
+
+  it("names no other data grid in the unreleased changelog, the glossary, or the registry sources", () => {
+    const changelog = readFileSync("CHANGELOG.md", "utf8");
+    const unreleased = changelog.slice(0, changelog.indexOf("\n## 2.1.0"));
+    const registry = sourceFiles("registry", /\.tsx?$/).filter((p) => !/[.-]test[.-]|[\\/]test[\\/]/.test(p));
+    const texts: [string, string][] = [["CHANGELOG.md", unreleased], ["GLOSSARY.md", readFileSync("GLOSSARY.md", "utf8")], ...registry.map((file): [string, string] => [file, readFileSync(file, "utf8")])];
+    expect(texts.filter(([, text]) => vendor.test(text)).map(([file]) => file)).toEqual([]);
   });
 });
 
