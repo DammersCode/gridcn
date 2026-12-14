@@ -6,7 +6,7 @@ type: feature
 aliases: ["tree", "tree grid", "treegrid", "hierarchy", "parent row", "child rows", "getParentId", "treeToggleColumn", "hasChildren", "reveal"]
 ---
 
-In a tree, such as a file system, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
+In a tree, each row has one parent or none. `getParentId` returns the id of the parent row. The tree column shows an indent and a toggle on each parent.
 
 <ComponentPreview name="data-grid-tree-data-demo" />
 
@@ -100,7 +100,7 @@ In the tree column, on a tree row:
 |---|---|
 | ArrowRight | Opens a closed parent. Otherwise moves right. |
 | ArrowLeft | Closes an open parent. On a child row, moves to its parent in the same column. Otherwise moves left. |
-| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent. |
+| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent. On a failed parent, asks again. |
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
@@ -127,7 +127,7 @@ The demo shows each request's `tree`:
 
 <ComponentPreview name="data-grid-server-tree-demo" />
 
-An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. A failed parent shows an alert icon. A press, Enter, `retry()`, or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
+An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. A failed parent shows an alert icon. A press, `retry()`, or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
 
 On a server tree:
 
