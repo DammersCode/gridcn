@@ -13,7 +13,7 @@ import { warnerOf, warnGroupOnce } from "./group-view";
 import { viewRowOfDataIndex } from "./row-index";
 import { clearStaleRows } from "./server-stale";
 import { specPageReset } from "./page-reset";
-import { reflattenTreeView, retryServerTreeParent, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
+import { reflattenTreeView, treeAncestorIds, treeFeatureOf, treeParentsHeldOpen, treeRowHasChildren, treeRowOf } from "./feature-slots";
 import type { FollowView, SyncMemory } from "./sync-props";
 import type { DataGridActions, DataGridStoreState } from "./types";
 import { dataIndexAt, registerGroupLayout, viewRowOfGroupId } from "./view-rows";
@@ -145,7 +145,7 @@ export function createGroupActions({ set, get, dataWrite, followView, memory, pa
       const s = get();
       const node = s.groupLayout?.rows.find((row) => row.id === groupId);
       if (s.pivot && !(node && groupRowExpandable(s, node))) return;
-      if (!node && (treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false || retryServerTreeParent(fullViewOf(s.viewIndex), groupId))) return;
+      if (!node && treeRowHasChildren(fullViewOf(s.viewIndex), groupId) === false) return;
       const opens = !isOpenNow(s, groupId);
       const next = toggleExpanded(s.expanded, groupId);
       if (next === s.expanded) {

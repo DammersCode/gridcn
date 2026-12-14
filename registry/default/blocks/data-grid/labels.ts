@@ -221,9 +221,9 @@ export type DataGridGroupingLabels = {
   groupBy: (column: string) => string;
   /** Menu item that removes `column` from the group columns. */
   ungroup: (column: string) => string;
-  /** Accessible name of the toggle on a closed group row or tree parent; `label` is the group's label or the parent's tree column text. */
+  /** Accessible name of the toggle on a closed group row or tree parent; `label` is the group's label or the parent's tree column text. A failed server tree parent takes `retryLoad`. */
   expand: (label: string) => string;
-  /** Accessible name of the toggle on an open group row or tree parent. */
+  /** Accessible name of the toggle on an open group row or tree parent. A failed server tree parent takes `retryLoad`. */
   collapse: (label: string) => string;
   expandAll: string;
   collapseAll: string;

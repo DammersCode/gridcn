@@ -95,4 +95,20 @@ describe("a server tree parent whose later child block failed", () => {
     expect(collapse.element().querySelector("[data-grid-load-failed]")).toBeNull();
     await screen.unmount();
   });
+
+  it("closes on ArrowLeft without a request", async () => {
+    const server = fakeTreeServer(treeRowsOf(4, 25), { hold: (request) => request.tree?.parentId === "r2" && request.start === 10 });
+    const api = createRef<DataGridApi<TreeRow>>();
+    const screen = await render(<Harness mode="scroll" server={server} api={api} extra={{ blockSize: 10, overscan: 40, defaultExpanded: { mode: "collapsed", ids: ["r2"] } }} />);
+    await expect.poll(() => server.parked.length).toBe(1);
+    server.release(new Error("down"));
+    await expect.element(page.getByRole("button", { name: "Retry loading root 2" })).toBeInTheDocument();
+    await userEvent.click(page.getByText("root 2", { exact: true }));
+    const asked = server.calls.length;
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.poll(() => api.current!.store.getState().expanded.ids).toEqual([]);
+    expect(server.calls.length).toBe(asked);
+    await expect.element(page.getByRole("button", { name: "Retry loading root 2" })).toBeInTheDocument();
+    await screen.unmount();
+  });
 });

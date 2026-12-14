@@ -100,13 +100,13 @@ In the tree column, on a tree row:
 |---|---|
 | ArrowRight | Opens a closed parent. Otherwise moves right. |
 | ArrowLeft | Closes an open parent. On a child row, moves to its parent row in the same column. Otherwise moves left. |
-| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent. |
+| Enter or Space | Edits an editable tree cell. Otherwise opens or closes the parent, or asks again for the children of a failed parent. |
 
 Right-to-left layouts mirror the arrow keys. The keymap actions are `expandGroupRow`, `collapseGroupRow`, and `toggleGroupRow`.
 
 The [context menu](/docs/rows-pages-menus/context-menu) adds an open or close item, `toggle-tree-row`, to the cell menu of a parent row, and `expand-all` and `collapse-all`.
 
-The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
+The grid root takes the role `treegrid`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`. The tree cell of a parent has `aria-expanded`. The toggle is a button outside the tab order. `labels.grouping.expand` and `collapse` name it. On a server tree parent whose children failed to load, `labels.grouping.retryLoad` names it. The live region reads `labels.grouping.expanded` with the child count on open, and `labels.grouping.collapsed` on close.
 
 The indent of one level is the CSS variable `--grid-group-indent`, with the fallback `1rem`.
 
@@ -127,7 +127,7 @@ The demo shows the `tree` of the last fake server request:
 
 <ComponentPreview name="data-grid-server-tree-demo" />
 
-An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. A failed parent shows an alert icon. A press, `retry()`, or a new open asks again. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
+An open parent loads its children while their rows are in view. With server pagination, open children do not count toward the page size. A failed first load closes its parent. A failed parent shows an alert icon. A press on it, Enter or Space, `retry()`, or a new open asks again. ArrowLeft and the menu's close item close an open failed parent. When a parent opens before its child count is known, the live region reads `labels.grouping.expandedUncounted`.
 
 On a server tree:
 

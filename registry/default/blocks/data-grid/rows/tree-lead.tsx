@@ -1,9 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useDataGridActions, useDataGridLabels, type AnyColumnDef } from "../store";
+import { useDataGridActions, useDataGridLabels, useDataGridRawStore, type AnyColumnDef } from "../store";
+import { fullViewOf } from "../store/compute";
 import { treeRowText } from "../store/tree-label";
-import { treeIndentSteps } from "../store/feature-slots";
+import { retryServerTreeParent, treeIndentSteps } from "../store/feature-slots";
 import type { CellType } from "../types";
 import { ExpandToggle } from "./expand-toggle";
 import type { TreeCellMeta } from "./tree-cell-meta";
@@ -14,6 +15,7 @@ export type DataGridTreeLeadProps = { rowId: string; tree: TreeCellMeta; value: 
 /** The indent and the open/close button in front of a tree column cell; a leaf gets a spacer so its text aligns with a parent's. */
 export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataGridTreeLeadProps): ReactNode {
   const actions = useDataGridActions();
+  const storeApi = useDataGridRawStore();
   const labels = useDataGridLabels();
   const { expanded } = tree;
   const failed = tree.status === "failed";
@@ -35,7 +37,9 @@ export function DataGridTreeLead({ rowId, tree, value, column, cellType }: DataG
           failed={failed}
           title={tree.held ? labels.grouping.heldOpen : failed ? labels.grouping.retryLoad(label) : undefined}
           label={failed ? labels.grouping.retryLoad(label) : expanded ? labels.grouping.collapse(label) : labels.grouping.expand(label)}
-          onToggle={() => actions.toggleGroup(rowId)}
+          onToggle={() => {
+            if (!retryServerTreeParent(fullViewOf(storeApi.getState().viewIndex), rowId)) actions.toggleGroup(rowId);
+          }}
         />
       )}
     </span>
