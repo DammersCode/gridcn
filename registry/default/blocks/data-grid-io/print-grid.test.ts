@@ -321,9 +321,7 @@ describe("printGrid", () => {
     }
   });
 
-  // 500,000 DOM cells in jsdom take several seconds even on a quiet machine; under the parallel
-  // unit-suite load the default 5 s timeout flakes, so give the test the generous wall budget
-  // commit-perf.test.ts uses for its heavy cases.
+  // jsdom nodes are slow: empty cells skip 500,000 text nodes, and only the rows are counted, not read
   it("cuts the printed rows to fit the 500,000-cell ceiling", () => {
     const { restore } = stubIframePrint();
     try {
@@ -332,7 +330,7 @@ describe("printGrid", () => {
       const rowCount = 10_000;
       const data = Array.from({ length: rowCount }, (_, i) => {
         const row: Record<string, unknown> = { id: String(i) };
-        for (let c = 0; c < columnCount; c++) row[`c${c}`] = "v";
+        for (let c = 0; c < columnCount; c++) row[`c${c}`] = "";
         return row;
       });
       // 10,000 rows x 60 columns = 600,000 cells: the ceiling (floor(500,000 / 60) = 8,333) must cut them
@@ -344,8 +342,9 @@ describe("printGrid", () => {
           cellTypes: { text: textCellType as never },
         }),
       );
-      const { rows, note } = tableOf(lastIframe());
-      expect(rows).toHaveLength(Math.floor(500_000 / columnCount));
+      const doc = lastIframe().contentDocument!;
+      expect(doc.querySelectorAll("tbody > tr")).toHaveLength(Math.floor(500_000 / columnCount));
+      const note = doc.querySelector("p")?.textContent;
       expect(note).toBe(`Printed ${Math.floor(500_000 / columnCount).toLocaleString("en-US")} of ${rowCount.toLocaleString("en-US")} rows`);
     } finally {
       restore();
