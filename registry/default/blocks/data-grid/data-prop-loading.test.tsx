@@ -1,0 +1,41 @@
+import { act, cleanup, render } from "@testing-library/react";
+import { createRef, useState } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { DataGrid, type ColumnDef, type DataGridApi } from "./data-grid";
+
+type Row = { id: string; name: string };
+
+const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
+const rows: Row[] = [
+  { id: "a", name: "A" },
+  { id: "b", name: "B" },
+];
+
+afterEach(cleanup);
+
+describe("a controlled grid that deletes its last rows itself", () => {
+  it.each([
+    ["adopts the change later", true],
+    ["keeps its rows", false],
+  ])("shows the empty state, not the loading state, while the consumer %s", async (_name, adopts) => {
+    const api = createRef<DataGridApi<Row>>();
+    let adopt: (() => void) | undefined;
+    function Grid() {
+      const [data, setData] = useState<readonly Row[]>(rows);
+      const onDataChange = (next: readonly Row[]) => {
+        if (adopts) adopt = () => setData(next);
+      };
+      return <DataGrid ref={api} data={data} onDataChange={onDataChange} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
+    }
+    const { container } = render(<Grid />);
+    const shown = () => ({
+      empty: container.querySelector("[data-grid-empty-state]") !== null,
+      skeleton: container.querySelector("[data-grid-loading-skeleton]") !== null,
+      busy: container.querySelector("[aria-busy]") !== null,
+    });
+    act(() => void api.current!.actions.deleteRows(["a", "b"]));
+    expect(shown()).toEqual({ empty: true, skeleton: false, busy: false });
+    await act(async () => adopt?.());
+    expect(shown()).toEqual({ empty: true, skeleton: false, busy: false });
+  });
+});

@@ -345,7 +345,8 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
 /** Whether the `data` prop holds rows that the store has not adopted yet: the provider syncs it in a passive effect. */
 export function useDataPropPending(): boolean {
   const propHasRows = use(DataPropHasRowsContext);
-  const storeEmpty = useDataGridStore((s) => s.data.length === 0);
+  // A store the grid emptied itself, such as a delete of the last rows, is not waiting for the prop.
+  const storeEmpty = useDataGridStore((s) => s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData);
   return propHasRows && storeEmpty;
 }
 
