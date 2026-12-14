@@ -65,7 +65,12 @@ function setup(source: Source, { getRowId = (row: Row) => row.id, total = TOTAL,
     window: (end: number, start = 0) => act(() => server.gridProps.onRenderedRowsChange?.({ start, end })),
     ids: () => server.gridProps.data.filter((row) => row !== undefined).map((row) => row.id),
     nameOf: (id: string) => server.gridProps.data.find((row) => row?.id === id)?.name,
-    ready: () => waitFor(() => expect(server.loading).toBe(false)),
+    // the store adopts the hook's rows in a passive effect after the render that holds them
+    ready: () =>
+      waitFor(() => {
+        expect(server.loading).toBe(false);
+        expect(store.getState().data).toBe(server.providerProps.data);
+      }),
     land: async (start: number) => {
       const index = held.findIndex((entry) => entry.request.start === start);
       expect(index).toBeGreaterThanOrEqual(0);
