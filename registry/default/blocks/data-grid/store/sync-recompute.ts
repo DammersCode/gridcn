@@ -107,7 +107,7 @@ function warnRowIdSwap(memory: SyncMemory, dataControlled: boolean): void {
 function syncRows({ memory, deps }: SyncEnv, { s, props }: Base) {
   const { dataWrite, rowHeights } = deps;
   // A `data` prop that was undefined at mount, with no `defaultData` and no own write since, makes the grid controlled once.
-  const adopts = !s.dataControlled && props.data !== undefined && props.defaultData === undefined && dataWrite.lastEmittedData === null;
+  const adopts = !s.dataControlled && props.data !== undefined && !memory.dataSeeded && dataWrite.lastEmittedData === null;
   const controlled = s.dataControlled || adopts;
   const nextData = controlled && props.data !== undefined && !isLateEcho(dataWrite.echoes, props.data, s.data) ? props.data : s.data;
   // Our own onDataChange array fed back is an echo; skipping its view rebuild saves ~56 ms at 100k sorted rows.

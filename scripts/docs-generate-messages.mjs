@@ -17,6 +17,7 @@ export const MESSAGES = [
     title: "Setup warnings",
     intro: "These warnings come from the props that you pass to the grid.",
     rows: [
+      dev("`data` arrived after a `defaultData` seed; the grid keeps its own rows. Pass `data` from the first render to control the rows", "store/commit.ts", "`data` arrived after a `defaultData` seed", "Pass `data` from the first render, or remount the grid with a new `key`.", "/docs/components-props/data-grid-props#rows-and-ids"),
       dev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored", "store/commit.ts", "both `data` and `defaultData` were provided", "Pass one of the two props. `data` keeps the rows in your state, and `defaultData` seeds the grid once.", "/docs/components-props/data-grid-props#rows-and-ids"),
       dev("both `selection` and `defaultSelection` were provided; `selection` wins (controlled) and `defaultSelection` is ignored", "store/init-seed.ts", "both `selection` and `defaultSelection` were provided", "Pass one of the two props.", "/docs/events-state/selection-cell-events#controlling-the-selection"),
       dev("<seed> threw, so the grid keeps its first state: <error>", "store/function-seed.ts", "threw, so the grid keeps its first state", "Catch the error inside the function seed, for example around `JSON.parse` of stored text. The grid hands the error to `reportError`. Where the platform has none, it prints the text and the error as a console error.", "/docs/recipes-custom-code/remember-filters-layout"),

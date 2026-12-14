@@ -50,7 +50,7 @@ export function PeopleGrid() {
 
 `onDataChange(next, change)` fires once per user gesture. One edit, one paste, one fill, and one delete of a range each fire it once. `next` is the whole array. `change` holds the operations (`ops`) of the gesture and its `source`, such as `"edit"` or `"paste"`.
 
-If you pass both `data` and `defaultData`, `data` wins.
+If you pass both `data` and `defaultData` at mount, `data` wins. A `data` that arrives after a `defaultData` seed has no effect.
 
 ## Add undo and redo [#undo--redo]
 

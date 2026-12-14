@@ -50,7 +50,7 @@ function Grid({ initial }: { initial: Row[] }) {
 
 With `data`, you own the array and pass `next` back. Store `next` as it is. The grid takes a copy as new data. It rebuilds its row id map and its view on every change, and a write before the copy renders can lose the change before it. To refuse a change, set a new array, such as a copy of your current rows. If you skip the setter, the grid can keep the change and pass it on with the next one.
 
-With `defaultData`, the grid has already applied the change and the callback only reports. Pass one of the two. If you pass both, `data` wins and development mode warns once. The grid ignores later changes to `defaultData`.
+With `defaultData`, the grid has already applied the change and the callback only reports. Pass one of the two. If you pass both at mount, `data` wins. A `data` after a `defaultData` seed has no effect. Development mode warns once. The grid ignores later changes to `defaultData`.
 
 ### Read-only rows [#read-only-rows]
 

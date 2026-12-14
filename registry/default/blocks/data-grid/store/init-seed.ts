@@ -85,7 +85,7 @@ export function resolveInitSpec(init: InternalSyncProps, layout: InitLayout, cel
   const filters = initialFilters(init, cellTypes, env);
   const search = viewSearchOf({ ...filters, filterMode, columns: layout.columns, hiddenColumns: layout.hiddenColumns, groupBy, pivotColumnIds });
   return {
-    // `data` wins over `defaultData`, and the decision latches for the store's lifetime, like `<input>` value/defaultValue.
+    // `data` wins over `defaultData` at mount; a later `data` controls the store only when no seed or own write came first.
     dataControlled: init.data !== undefined,
     data: init.data ?? init.defaultData ?? [],
     sortState: (init.sortState && firstSortPerColumn(init.sortState)) ?? drops.dropUnknownSorts(plainSeed(init.defaultSortState) ?? [], init.columns).slice(0, init.enableMultiSort === false ? 1 : undefined),
@@ -109,6 +109,7 @@ type SpecSeed = ReturnType<typeof resolveInitSpec>;
 /** Seeds the sync memory, so the first real sync has a previous value to compare against. */
 export function seedSyncMemory(memory: SyncMemory, init: InternalSyncProps, seed: SpecSeed & { layout: InitLayout; locale: string; cellTypes: Record<string, CellType> }): void {
   Object.assign(memory, {
+    dataSeeded: init.data === undefined && init.defaultData !== undefined,
     lastPropsCellTypes: init.cellTypes,
     lastSyncInputs: {
       data: seed.data,

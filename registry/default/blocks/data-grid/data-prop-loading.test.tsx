@@ -16,7 +16,7 @@ afterEach(cleanup);
 const rows2: Row[] = [{ id: "c", name: "C" }];
 
 /** A grid whose `data` prop the test sets; `step(next)` renders it with `next`. */
-function mountData(initial: readonly Row[] | undefined, extra: { defaultData?: readonly Row[] } = {}) {
+function mountData(initial: readonly Row[] | undefined, extra: { defaultData?: readonly Row[]; createRow?: () => Row } = {}) {
   const api = createRef<DataGridApi<Row>>();
   let step: (next: readonly Row[] | undefined) => void = () => {};
   function Grid() {
@@ -25,7 +25,7 @@ function mountData(initial: readonly Row[] | undefined, extra: { defaultData?: r
     return <DataGrid ref={api} data={data} {...extra} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
   }
   const { container } = render(<Grid />);
-  return { container, step: (next: readonly Row[] | undefined) => act(async () => step(next)), ids: () => api.current!.store.getState().data.map((row) => (row as Row).id) };
+  return { api, container, step: (next: readonly Row[] | undefined) => act(async () => step(next)), ids: () => api.current!.store.getState().data.map((row) => (row as Row).id) };
 }
 
 describe("a data prop that turns defined after the mount", () => {
@@ -53,12 +53,38 @@ describe("a data prop that turns defined after the mount", () => {
     warn.mockRestore();
   });
 
-  it("next to defaultData keeps the seeded rows, as defaultData owns the grid", async () => {
+  it("after a defaultData seed keeps the seeded rows and says so once in development", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const t = mountData(undefined, { defaultData: rows });
     await t.step(rows2);
     expect(t.ids()).toEqual(["a", "b"]);
+    const texts = warn.mock.calls.map((call) => String(call[0]));
+    expect(texts.filter((text) => text.includes("`data` arrived after a `defaultData` seed"))).toHaveLength(1);
+    expect(texts.some((text) => text.includes("`data` wins"))).toBe(false);
     warn.mockRestore();
+  });
+
+  it("after a defaultData seed keeps the seeded rows when the later render drops defaultData", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const api = createRef<DataGridApi<Row>>();
+    let swap = () => {};
+    function Grid() {
+      const [props, setProps] = useState<{ data?: readonly Row[]; defaultData?: readonly Row[] }>({ defaultData: rows });
+      swap = () => setProps({ data: rows2 });
+      return <DataGrid ref={api} {...props} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
+    }
+    render(<Grid />);
+    await act(async () => swap());
+    expect(api.current!.store.getState().data.map((row) => (row as Row).id)).toEqual(["a", "b"]);
+    warn.mockRestore();
+  });
+
+  it("after the grid wrote its own rows keeps them", async () => {
+    const t = mountData(undefined, { createRow: () => ({ id: "own", name: "Own" }) });
+    act(() => void t.api.current!.actions.insertRows(0, 1));
+    expect(t.ids()).toEqual(["own"]);
+    await t.step(rows2);
+    expect(t.ids()).toEqual(["own"]);
   });
 });
 

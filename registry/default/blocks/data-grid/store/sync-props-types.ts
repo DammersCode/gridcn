@@ -17,8 +17,9 @@ export type DataGridSyncProps<TData = unknown> = {
    * unstored change lasts until the next sync of `data` (a new `data` array, or a change of another
    * view input such as `columns` or `sortState`) replaces it. An unstored change that follows an
    * earlier change before the app rendered it lasts until a new `data` array. Mutually exclusive with
-   * `defaultData`; when both are given, `data` wins (dev-mode warns once). Omit `data` and pass
-   * `defaultData` instead for the uncontrolled mode.
+   * `defaultData`: both at mount, `data` wins; `data` after a `defaultData` seed is ignored (dev-mode
+   * warns once). A `data` that is undefined at mount and defined later makes the grid controlled,
+   * unless the grid wrote its own rows first. Omit `data` and pass `defaultData` for the uncontrolled mode.
    */
   data?: readonly TData[] | undefined;
   /**
