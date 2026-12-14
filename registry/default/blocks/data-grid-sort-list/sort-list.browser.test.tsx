@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { DataGridSortList } from "./data-grid-sort-list";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -473,6 +474,42 @@ describe("DataGridSortList grip on touch", () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expect(onSortStateChange).toHaveBeenCalledTimes(1);
     expect(sortColumns()).toEqual(["Age", "Name"]);
+  });
+
+  it.each([
+    ["takes", ["Age", "Name"]],
+    ["refuses", ["Name", "Age"]],
+  ] as const)("shows no other order after a drop when a controlled sortState %s it", async (answer, settled) => {
+    const two = [{ columnId: "name", direction: "asc" as const }, { columnId: "age", direction: "desc" as const }];
+    function Controlled() {
+      const [sorts, setSorts] = useState<SortSpec[]>(two);
+      return (
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} sortState={sorts} onSortStateChange={answer === "takes" ? setSorts : () => {}}>
+          <DataGridSortList />
+        </DataGridProvider>
+      );
+    }
+    await render(<Controlled />);
+    await page.getByRole("button", { name: "Sorts" }).click();
+    await expect.poll(sortColumns).toEqual(["Name", "Age"]);
+    const from = center(grips()[1]!);
+    await holdUntilLifted(() => grips()[1]!, from);
+    const to = center(document.querySelectorAll("[data-grid-sort-row]")[0]!);
+    for (let i = 1; i <= 6; i++) {
+      touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+    // One sample per DOM commit, so a commit the browser may paint between two others is seen.
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => seen.push(sortColumns().join()));
+    observer.observe(document.body, { childList: true, subtree: true });
+    touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
+    await expect.poll(sortColumns).toEqual(settled);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    observer.disconnect();
+    expect(sortColumns()).toEqual(settled);
+    expect(seen.filter((order) => order !== "" && order !== settled.join())).toEqual([]);
   });
 
   it("shows a sort that changes from outside during a drag", async () => {
