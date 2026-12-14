@@ -111,7 +111,7 @@ describe("no vendor comparison", () => {
     const changelog = readFileSync("CHANGELOG.md", "utf8");
     const unreleased = changelog.slice(0, changelog.indexOf("\n## 2.1.0"));
     const registry = sourceFiles("registry", /\.tsx?$/).filter((p) => !/[.-]test[.-]|[\\/]test[\\/]/.test(p));
-    const texts: [string, string][] = [["CHANGELOG.md", unreleased], ["GLOSSARY.md", readFileSync("GLOSSARY.md", "utf8")], ...registry.map((file) => [file, readFileSync(file, "utf8")])];
+    const texts: [string, string][] = [["CHANGELOG.md", unreleased], ["GLOSSARY.md", readFileSync("GLOSSARY.md", "utf8")], ...registry.map((file): [string, string] => [file, readFileSync(file, "utf8")])];
     expect(texts.filter(([, text]) => vendor.test(text)).map(([file]) => file)).toEqual([]);
   });
 });
