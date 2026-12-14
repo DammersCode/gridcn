@@ -64,8 +64,8 @@ async function renderCounted() {
 }
 
 describe("scroll direction and commits", { timeout: 60_000 }, () => {
-  // known gap: the count is off by one in some runs (Firefox often, Chromium 1 in 20 repeats); one step lands its two commits as one
-  it.skipIf(server.browser !== "chromium")("commits as often per PageUp as per PageDown", async () => {
+  // known gap: Firefox counts 19 PageUp against 20 PageDown commits in about 1 of 25 runs; cause untraced
+  it.skipIf(server.browser === "firefox")("commits as often per PageUp as per PageDown", async () => {
     const counter = await renderCounted();
     await userEvent.click(page.getByRole("gridcell", { name: "0:1", exact: true }));
     await settle();
@@ -77,10 +77,10 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
       }
       return counter.commits - before;
     };
-    // Away from the top, where the clamped overscan differs; the first PageUp only moves the active cell to the top of the viewport.
+    // Away from the top; each warm-up ends on a page step that follows a page step, so both directions start alike.
     await commitsPerKey("PageDown", 3);
     const down = await commitsPerKey("PageDown", 5);
-    await commitsPerKey("PageUp", 1);
+    await commitsPerKey("PageUp", 2);
     const up = await commitsPerKey("PageUp", 5);
     expect(scroller().scrollTop).toBeGreaterThan(0);
     expect(up).toBe(down);
@@ -89,9 +89,7 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
   it.for([
     ["vertical", "scrollTop", 600],
     ["horizontal", "scrollLeft", 300],
-  ] as const)("commits as often per %s scroll step back as forward", async ([axis, property, step], { skip }) => {
-    // known gap: in Firefox one vertical step sometimes lands its two commits as one (seen as 1@4800 against 2@4800 in Chromium)
-    if (server.browser === "firefox" && axis === "vertical") skip();
+  ] as const)("commits as often per %s scroll step back as forward", async ([axis, property, step]) => {
     const counter = await renderCounted();
     // Starts and ends away from the edge, where the clamped overscan would differ.
     scroller()[property] = 4 * step;
@@ -121,7 +119,10 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
     const towardEnd = dir === "rtl" ? -1 : 1;
     const seen: string[][] = [];
     for (let i = 0; i < 3; i++) {
+      // WebKit can run a frame before the scroll event of this write, so the sample waits for it.
+      const scrolled = new Promise((resolve) => scroller().addEventListener("scroll", resolve, { once: true }));
       scroller().scrollLeft += towardEnd * 600;
+      await scrolled;
       await frame();
       seen.push([...document.querySelectorAll('[role="row"][data-grid-row-index="0"] [role="gridcell"]')].map((cell) => cell.getAttribute("data-column-id")!));
     }
@@ -129,8 +130,7 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
     return seen;
   };
 
-  // known gap: in a full parallel WebKit run the RTL sample misses the overscan columns (c26 to c38); alone it passed 20 of 20
-  it.skipIf(server.browser === "webkit")("puts the velocity overscan ahead of a scroll toward the inline end in RTL, as in LTR", async () => {
+  it("puts the velocity overscan ahead of a scroll toward the inline end in RTL, as in LTR", async () => {
     const ltr = await renderedColumnsWhileScrolling("ltr");
     const rtl = await renderedColumnsWhileScrolling("rtl");
     expect(rtl).toEqual(ltr);

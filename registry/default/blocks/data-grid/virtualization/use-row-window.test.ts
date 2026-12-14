@@ -636,6 +636,30 @@ describe("useRowWindow velocity-aware overscan", () => {
   });
 });
 
+describe("useRowWindow settle retry across an effect re-run", () => {
+  it("shrinks the window when rowCount changes between the scrollend and the settle retry", () => {
+    vi.useFakeTimers();
+    try {
+      const el = makeScrollElement(HEADER_HEIGHT + 500 * ROW_HEIGHT, VIEWPORT_PX);
+      const ref = { current: el };
+      const { result, rerender } = renderHook(({ rows }) => useRowWindow(ref, { rowCount: rows, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT }), { initialProps: { rows: 10000 } });
+      act(() => {
+        Object.defineProperty(el, "scrollTop", { value: HEADER_HEIGHT + 522 * ROW_HEIGHT, writable: true, configurable: true });
+        el.dispatchEvent(new Event("scroll"));
+        el.dispatchEvent(new Event("scrollend"));
+      });
+      const widenedEnd = result.current.end;
+      act(() => vi.advanceTimersByTime(100));
+      rerender({ rows: 10001 });
+      expect(result.current.end).toBe(widenedEnd);
+      act(() => vi.advanceTimersByTime(50));
+      expect(result.current.end).toBeLessThan(widenedEnd);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("useRowWindow render cap warning", () => {
   async function flingWindow(clientHeight: number) {
     vi.resetModules();

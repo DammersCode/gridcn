@@ -5,7 +5,7 @@ import type { Resolved } from "../types";
 import type { RowGeometry } from "./row-geometry";
 import { anchoredScrollTop } from "./scroll-anchor";
 import { getElementStore, INITIAL_SNAPSHOT, type ScrollSnapshot } from "./use-scroll-snapshot";
-import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
+import { createVelocityEstimator, resumeSettleRetry, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
 
 const sameWindow = (a: RowWindow, b: RowWindow) => a.start === b.start && a.end === b.end && a.inView?.start === b.inView?.start && a.inView?.end === b.inView?.end;
 
@@ -277,6 +277,8 @@ export function useRowWindow(scrollRef: RefObject<HTMLElement | null>, opts: Use
 
     const unsubscribe = store.subscribe(recompute);
     const velocity = velocityRef.current;
+    // The previous run cleared a pending retry; without a new one the window parks at fling size.
+    resumeSettleRetry(velocity, onIdleReset);
     return () => {
       unsubscribe();
       // Unmounting mid-wait must not fire setTick on a gone component after teardown.

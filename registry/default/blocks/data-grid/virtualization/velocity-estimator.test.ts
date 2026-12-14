@@ -83,6 +83,22 @@ describe("velocity estimator", () => {
     vi.useRealTimers();
   });
 
+  it("resets on the scheduled retry when a coarsened clock reads the wait 0.1 ms short", () => {
+    vi.useFakeTimers();
+    try {
+      const estimator = createVelocityEstimator();
+      const onIdleReset = vi.fn();
+      updateVelocityEstimate(estimator, 1500, true, onIdleReset);
+      vi.spyOn(performance, "now").mockReturnValue(estimator.lastTickAt + 149.9);
+      vi.advanceTimersByTime(150);
+      expect(estimator.estimate).toBe(0);
+      expect(onIdleReset).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
   it("resets on the scheduled retry in a runtime without performance", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.stubGlobal("performance", undefined);
