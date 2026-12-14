@@ -106,7 +106,10 @@ function warnRowIdSwap(memory: SyncMemory, dataControlled: boolean): void {
 /** The rows and their ids: controlled data mirrors the prop, uncontrolled keeps the store's array, and `defaultData` is init-only. */
 function syncRows({ memory, deps }: SyncEnv, { s, props }: Base) {
   const { dataWrite, rowHeights } = deps;
-  const nextData = s.dataControlled && props.data !== undefined && !isLateEcho(dataWrite.echoes, props.data, s.data) ? props.data : s.data;
+  // A `data` prop that was undefined at mount, with no `defaultData` and no own write since, makes the grid controlled once.
+  const adopts = !s.dataControlled && props.data !== undefined && props.defaultData === undefined && dataWrite.lastEmittedData === null;
+  const controlled = s.dataControlled || adopts;
+  const nextData = controlled && props.data !== undefined && !isLateEcho(dataWrite.echoes, props.data, s.data) ? props.data : s.data;
   // Our own onDataChange array fed back is an echo; skipping its view rebuild saves ~56 ms at 100k sorted rows.
   // A foreign sync in between replaced s.data, so a late-adopted emitted array is foreign too.
   const isEcho = nextData === dataWrite.lastEmittedData && nextData === s.data;
@@ -131,7 +134,7 @@ function syncRows({ memory, deps }: SyncEnv, { s, props }: Base) {
     forgetDeferredRows(dataWrite);
     deps.rowValidation.prune(nextData, props.getRowId);
   }
-  return { nextData, isEcho, foreignData, nextGetRowId, nextGetParentId, heightsStale, nextDetailExpanded, nextCellErrors };
+  return { nextData, adopts, isEcho, foreignData, nextGetRowId, nextGetParentId, heightsStale, nextDetailExpanded, nextCellErrors };
 }
 
 /** Dev-warns once when a new `columns` array changes the seed `pin` or `hidden` of a column id the grid already knows. */
@@ -534,6 +537,7 @@ export function recomputeSync(env: SyncEnv, s: DataGridStoreState, props: Intern
   const applied: Applied = { ...viewed, ...selection, layoutApply, finalColumns: layoutApply?.columns ?? viewed.nextColumns, finalVisibleColumns, nextStaleRowIds: syncStaleRows(env, viewed) };
   if (echoOnlySync(s, applied)) return s;
   return {
+    ...(rows.adopts ? { dataControlled: true } : null),
     data: rows.nextData,
     getRowId: rows.nextGetRowId,
     getParentId: rows.nextGetParentId,

@@ -135,11 +135,6 @@ export function checkDevGuardrails(
     warnBothDataPropsOnce(warned);
   }
 
-  if (props.data !== undefined && (warned.has("seed:empty") || warned.has("seed:filled")) && !warned.has("data:late")) {
-    warned.add("data:late");
-    warnDev("`data` was undefined at mount, so the grid keeps its own rows and ignores this prop; pass `data` from the first render, such as `data={query.data ?? []}`, or remount the grid with a new `key`");
-  }
-
   if (props.data === undefined) {
     const seeded = (props.defaultData?.length ?? 0) > 0;
     if (!warned.has("seed:empty") && !warned.has("seed:filled")) warned.add(seeded ? "seed:filled" : "seed:empty");

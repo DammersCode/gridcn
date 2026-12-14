@@ -13,20 +13,51 @@ const rows: Row[] = [
 
 afterEach(cleanup);
 
-describe("a data prop that is undefined at mount and holds rows later", () => {
-  it("never reads as loading, as the store keeps its own rows, and warns once in development", async () => {
+const rows2: Row[] = [{ id: "c", name: "C" }];
+
+/** A grid whose `data` prop the test sets; `step(next)` renders it with `next`. */
+function mountData(initial: readonly Row[] | undefined, extra: { defaultData?: readonly Row[] } = {}) {
+  const api = createRef<DataGridApi<Row>>();
+  let step: (next: readonly Row[] | undefined) => void = () => {};
+  function Grid() {
+    const [data, setData] = useState(initial);
+    step = setData;
+    return <DataGrid ref={api} data={data} {...extra} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
+  }
+  const { container } = render(<Grid />);
+  return { container, step: (next: readonly Row[] | undefined) => act(async () => step(next)), ids: () => api.current!.store.getState().data.map((row) => (row as Row).id) };
+}
+
+describe("a data prop that turns defined after the mount", () => {
+  it("from undefined makes the grid controlled: it adopts the rows, reads as loading only until then, and warns nothing", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    let load: (() => void) | undefined;
-    function Grid() {
-      const [data, setData] = useState<readonly Row[] | undefined>(undefined);
-      load = () => setData(rows);
-      return <DataGrid data={data} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
-    }
-    const { container } = render(<Grid />);
-    await act(async () => load!());
-    expect(container.querySelector("[data-grid-loading-skeleton]")).toBeNull();
-    expect(container.querySelector("[aria-busy]")).toBeNull();
-    expect(warn.mock.calls.filter((call) => String(call[0]).includes("`data` was undefined at mount"))).toHaveLength(1);
+    const t = mountData(undefined);
+    await t.step(rows);
+    expect(t.ids()).toEqual(["a", "b"]);
+    expect(t.container.querySelector("[data-grid-loading-skeleton]")).toBeNull();
+    expect(t.container.querySelector("[aria-busy]")).toBeNull();
+    await t.step(rows2);
+    expect(t.ids()).toEqual(["c"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("from rows through undefined to new rows, as a query key change does, adopts the new rows and warns nothing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = mountData(rows);
+    await t.step(undefined);
+    expect(t.ids()).toEqual(["a", "b"]);
+    await t.step(rows2);
+    expect(t.ids()).toEqual(["c"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("next to defaultData keeps the seeded rows, as defaultData owns the grid", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = mountData(undefined, { defaultData: rows });
+    await t.step(rows2);
+    expect(t.ids()).toEqual(["a", "b"]);
     warn.mockRestore();
   });
 });

@@ -142,7 +142,7 @@ export type DataGridStoreState = Omit<
 > & GroupStoreState & RowHeightsState & TreeCheckState & {
   /** Always defined: controlled mode mirrors the `data` prop every sync; uncontrolled mode seeds from `defaultData` once and the store owns it thereafter. Each commit writes a new array and never writes a row in place. */
   data: readonly unknown[];
-  /** Whether `data` is controlled (the `data` prop was defined on the last `_syncProps`/init) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */
+  /** Whether `data` is controlled (the `data` prop was defined at init, or turned defined later with no `defaultData` and no own write before) — see `data`'s doc comment and `defaultData`. Mirrors the `sortControlled`-style pattern below. */
   dataControlled: boolean;
   /** Row-agnostic view of the cell-type registry; the typed sync prop is widened once at the store boundary. */
   cellTypes: Record<string, CellType>;
