@@ -11,16 +11,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type DataGridToolbarLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
+  GRID_ROLE_SELECTOR,
   columnLabelText,
   forEachFilterSpec,
   gridAttrSelector,
   isComposingKey,
   isFilterGroup,
-  isOwnEvent,
   pressedOutsideGrid,
   pruneFilterSpecs,
   resolveFilterOperators,
-  useDataGridContainer,
   useDataGridIsColumnFiltered,
   useDataGridSelector,
   useDataGridStoreApi,
@@ -233,7 +232,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
-  const scrollRoot = useDataGridContainer();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const pressed = usePressedControl(gridAttrSelector("headerFilterPopup"), open);
   const columnLabel = columnLabelText(column);
   const dir = useDirection();
@@ -254,6 +253,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
       <PopoverTrigger
         render={
           <button
+            ref={triggerRef}
             type="button"
             data-grid-header-filter-trigger=""
             tabIndex={viewIsEmpty ? 0 : -1}
@@ -277,10 +277,10 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const ownTrigger = active?.closest(gridAttrSelector("headerFilterTrigger")) != null && isOwnEvent({ target: active }, scrollRoot.current);
+          const ownTrigger = active?.closest(gridAttrSelector("headerFilterTrigger")) != null && active.closest(GRID_ROLE_SELECTOR) === triggerRef.current?.closest(GRID_ROLE_SELECTOR);
           const focusIsFree = !active || active === document.body || popupRef.current?.contains(active) === true || ownTrigger;
           // Safari leaves the focus on the page after a press on a button outside the grid
-          if (focusIsFree && !pressedOutsideGrid(pressed.current, scrollRoot.current)) {
+          if (focusIsFree && !pressedOutsideGrid(pressed.current, triggerRef.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }
