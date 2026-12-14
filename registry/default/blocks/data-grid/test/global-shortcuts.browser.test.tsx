@@ -163,6 +163,51 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
     expect(gridCells()[1]!.textContent).toBe(originalA);
   });
 
+  it("a focused grid nested in a cell owns the shortcut, not the grid around it", async () => {
+    function InnerGrid() {
+      const inner = useDataGridState(makeRows(2).map((row) => ({ ...row, name: `Inner ${row.id}` })), { getRowId: (r) => r.id });
+      return (
+        <DataGrid {...inner} columns={columns.slice(0, 2)} className="h-[140px]">
+          <DataGridGlobalShortcuts />
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGrid>
+      );
+    }
+    const outerColumns: readonly ColumnDef<Row, unknown>[] = [
+      columns[1]!,
+      { id: "nested", header: "Nested", accessorKey: "id", width: 300, renderCell: ({ rowId }) => (rowId === "row-0" ? <InnerGrid /> : null) },
+    ];
+    function Outer() {
+      const outer = useDataGridState(makeRows(3), { getRowId: (r) => r.id });
+      return (
+        <div>
+          <button id="toolbar">toolbar</button>
+          <DataGrid {...outer} columns={outerColumns} rowHeight={160} className="h-[500px]">
+            <DataGridGlobalShortcuts />
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGrid>
+        </div>
+      );
+    }
+    await render(<Outer />);
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="grid"]').length).toBe(2));
+    const cellWithText = (text: string) => gridCells().find((cell) => cell.textContent === text)!;
+
+    await userEvent.click(cellWithText("Person 1"));
+    await userEvent.keyboard("OuterEdit{Enter}");
+    await expect.element(page.getByText("OuterEdit")).toBeInTheDocument();
+    await userEvent.click(cellWithText("Inner row-0"));
+    await userEvent.keyboard("InnerEdit{Enter}");
+    await expect.element(page.getByText("InnerEdit")).toBeInTheDocument();
+
+    await userEvent.click(document.getElementById("toolbar")!);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await expect.element(page.getByText("Inner row-0")).toBeInTheDocument();
+    expect(cellWithText("OuterEdit")).toBeDefined();
+  });
+
   it("a keymap override applies to the global gate too (remap undo to mod+u)", async () => {
     function RemappedHistoryGrid(): ReactNode {
       const grid = useDataGridState(makeRows(5), { getRowId: (r) => r.id });
