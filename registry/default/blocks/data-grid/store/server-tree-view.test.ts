@@ -136,7 +136,7 @@ describe("server tree view", () => {
       const onExpandedChange = vi.fn();
       const retry = vi.fn();
       // A read-only tree cell leaves Enter and Space to the toggle.
-      const grid = make({ onExpandedChange, columns: [{ ...columns[0]!, readOnly: true }], groupLayout: layout(tree({ status: ["failed", undefined, undefined, undefined, undefined], retry })) });
+      const grid = make({ onExpandedChange, columns: [{ ...columns[0]!, readOnly: true }] as InternalSyncProps["columns"], groupLayout: layout(tree({ status: ["failed", undefined, undefined, undefined, undefined], retry })) });
       grid.store.setState({ activeCell: { row: 0, col: 0 } });
       const press = (action: "collapseGroupRow" | "toggleGroupRow") =>
         dispatchGridAction({ action, actions: grid.state().actions, storeApi: grid.store, scrollRef: { current: null }, scrollCellIntoView: () => {}, rowHeight: 32, preventDefault: () => {} } as never);
