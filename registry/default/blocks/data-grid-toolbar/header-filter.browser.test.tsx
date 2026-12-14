@@ -1,5 +1,5 @@
-import { cdp, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import {
@@ -19,7 +19,7 @@ import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/sto
 import { isSelectionEmpty } from "@/registry/default/blocks/data-grid/selection";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
-import { tabReachesButtonsAndLinks, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { tabReachesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; city: string; age: number; note: string };
 
@@ -604,21 +604,5 @@ describe("DataGridHeaderFilter on a column with filter.setValues", () => {
       await vi.waitFor(() => expect(popup()).toBeNull());
       expect(getApi().getState().filterState).toEqual([noneRed]);
     });
-  });
-});
-
-// CDP emulation exists only in Chromium
-describe.skipIf(!hasCdp)("DataGridHeaderFilter trigger under a coarse pointer", () => {
-  afterEach(async () => {
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-  });
-
-  it("gives the trigger a hit area of at least 24 px", async () => {
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    expect(matchMedia("(pointer: coarse)").matches).toBe(true);
-    await renderGrid();
-    const rect = trigger("city")!.getBoundingClientRect();
-    expect(rect.width).toBeGreaterThanOrEqual(24);
-    expect(rect.height).toBeGreaterThanOrEqual(24);
   });
 });

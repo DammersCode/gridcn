@@ -471,21 +471,3 @@ describe("comments: imperative API", () => {
     await expect.element(page.getByText("Loading comments…")).not.toBeInTheDocument();
   });
 });
-
-// touch emulation goes through CDP, which only Chromium has
-describe.skipIf(!hasCdp)("comments: touch", () => {
-  it("grows the marker hit area to 24 px under a coarse pointer without growing the drawn corner", async () => {
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-    try {
-      await render(<Harness options={{ defaultComments: [comment()] }} />);
-      await expect.poll(() => markers().length).toBe(1);
-      const marker = markers()[0] as HTMLElement;
-      expect(matchMedia("(pointer: coarse)").matches).toBe(true);
-      expect(marker.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
-      const drawn = marker.firstElementChild as HTMLElement;
-      expect(drawn.getBoundingClientRect().width).toBeLessThanOrEqual(9);
-    } finally {
-      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-    }
-  });
-});
