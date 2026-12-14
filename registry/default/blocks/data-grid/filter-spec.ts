@@ -35,7 +35,7 @@ export type CustomFilterOperator = {
   /** Value shape of the filter row; default `"single"`. */
   input?: FilterOperatorInput | undefined;
   /**
-   * `false` keeps a filter with a blank value (`""`, `[]`, `["", ""]`) active, so `match` and the server get it.
+   * `false` keeps a filter with a blank value (`""`, `[]`, `["", ""]`, or no `value`) active, so `match` and the server get it.
    * Default `true`: the grid ignores such a filter until it has a value, as it does for a built-in operator. `input: "none"` implies `false`.
    */
   requiresValue?: boolean | undefined;

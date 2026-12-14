@@ -96,6 +96,8 @@ Import these types from `@/components/data-grid/data-grid`. Column, cell type, a
 
 `createFilterTreeMatcher(filters, { getText, optionsOf })` (`FilterTreeMatcherOptions`) tests a `FilterNode[]` tree. `getText(row, columnId)` gives the cell text, and `optionsOf(columnId)` gives `FilterMatcherOptions`. The roots combine with `and`. Wrap a `filterJoin` of `or` in one `{ join: "or", filters }` group.
 
+Both matchers pass every row for a filter with a blank operand. A custom filter with the value `""`, `[]`, `["", ""]`, or no `value` is blank, so it matches every row. Give it `requiresValue: false` to run its `match`.
+
 ## Commands and keys [#commands-and-keys]
 
 | Type | Shape | Meaning |

@@ -34,7 +34,7 @@ describe("createFilterTreeMatcher", () => {
   });
 
   it("reads a custom operator and a compare from optionsOf", () => {
-    const filters: FilterNode[] = [{ columnId: "city", operator: "short" }];
+    const filters: FilterNode[] = [{ columnId: "city", operator: "short", requiresValue: false }];
     const matcher = createFilterTreeMatcher(filters, { getText: read, optionsOf: () => ({ custom: (text) => text.length <= 5 }) });
     expect(rows.filter(matcher).map((r) => r.city)).toEqual(["Tokyo", "Paris"]);
   });

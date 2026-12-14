@@ -38,7 +38,7 @@ describe("parseServerSpec", () => {
     const stamped = { columnId: "name", operator: "inRegion", value: "", requiresValue: false };
     const staff = { columnId: "name", operator: "isStaff" };
     const filters = [{ columnId: "name", operator: "inRegion", value: "" }, { columnId: "name", operator: "inAny", value: [] }, stamped, staff];
-    expect(parse({ filters }, { columns }).filters).toEqual([stamped, staff]);
+    expect(parse({ filters }, { columns }).filters).toEqual([stamped, { ...staff, requiresValue: false }]);
   });
 
   it("reads a missing part as empty", () => {
