@@ -1,13 +1,13 @@
 import axe from "axe-core";
 import { useState } from "react";
-import { cdp, page, server, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { focusesButtonsAndLinks, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { clickFocusesButton, focusScrollRevealsTextarea, hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -100,8 +100,8 @@ describe("comments: accessibility and focus", () => {
     await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
   });
 
-  // WebKit's focus scroll ignores scroll-padding and leaves the focused composer partly under the popover edge
-  it.skipIf(server.browser === "webkit")("a writable thread whose comments have no buttons takes Tab, so the keyboard scrolls it", async () => {
+  it("a writable thread whose comments have no buttons takes Tab, so the keyboard scrolls it", async ({ skip }) => {
+    skip(!focusScrollRevealsTextarea(), "the focus scroll leaves the end of a textarea under the edge here, as in WebKit");
     const text = "A long note that wraps over several lines of the popover. ".repeat(4);
     const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob, text }));
     await render(
@@ -212,6 +212,7 @@ describe("comments: accessibility and focus", () => {
   });
 
   it("a press on a button outside closes the popover and leaves the focus off the grid", async () => {
+    const clickFocuses = await clickFocusesButton();
     await render(
       <div>
         <Harness />
@@ -225,8 +226,7 @@ describe("comments: accessibility and focus", () => {
     await userEvent.click(outside);
     await expect.poll(() => popup()).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
-    expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
+    expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
   });
 
   it("an outside press closes the popover and the typed draft survives", async () => {

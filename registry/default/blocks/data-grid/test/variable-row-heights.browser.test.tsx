@@ -99,9 +99,11 @@ describe("variable row heights: row tracks", () => {
   });
 });
 
+// scroll tests of up to 250 two-frame steps: a Linux WebKit frame takes about 33 ms
+const SCROLL_TIMEOUT = { timeout: 60_000 };
+
 describe("variable row heights: windowing and navigation", () => {
-  // about 250 scroll steps of two frames each: WebKit needs more than the default 15 s
-  it("keeps the rows at their offsets across a scroll through rebases", { timeout: 60_000 }, async () => {
+  it("keeps the rows at their offsets across a scroll through rebases", SCROLL_TIMEOUT, async () => {
     const headerOffset = await mount(20_000);
     for (const target of [9001, 60_000, 250_000, 120_000]) {
       await scrollToPx(target);
@@ -121,7 +123,7 @@ describe("variable row heights: windowing and navigation", () => {
     expectRowsAtGeometry(100_000, headerOffset);
   });
 
-  it("keeps focus and the clamped line on a parked active row, in the borrowed track", async () => {
+  it("keeps focus and the clamped line on a parked active row, in the borrowed track", SCROLL_TIMEOUT, async () => {
     const headerOffset = await mount(20_000);
     await userEvent.click(cellAt(2, "c1"));
     await scrollToPx(200_000);
@@ -136,7 +138,7 @@ describe("variable row heights: windowing and navigation", () => {
     expectRowsAtGeometry(20_000, headerOffset, new Set([2]));
   });
 
-  it("brings a parked active row into view when typing opens the editor", async () => {
+  it("brings a parked active row into view when typing opens the editor", SCROLL_TIMEOUT, async () => {
     await mount(20_000);
     await userEvent.click(cellAt(3, "c1"));
     await scrollToPx(200_000);

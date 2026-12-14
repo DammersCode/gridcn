@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type FilterNode, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { clickFocusesButton } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -11,7 +12,6 @@ import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "@/registr
 import { multiSelectCellType } from "../multi-select-cell-type";
 import type { MultiSelectChoice, MultiSelectOptions, MultiSelectValue } from "../multi-select-model";
 import "@/app/global.css";
-import { focusesButtonsAndLinks } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; tags: MultiSelectValue };
 
@@ -317,14 +317,14 @@ describe("multiSelect editor", () => {
   });
 
   it("a press on a button outside leaves the focus off the grid", async () => {
+    const clickFocuses = await clickFocusesButton();
     await setup();
     await openEditor();
     const outside = page.getByRole("button", { name: "outside" }).element();
     await userEvent.click(outside);
     await expect.poll(combobox).toBeNull();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
-    expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
+    expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
   });
 
   it("a click outside commits the toggles", async () => {

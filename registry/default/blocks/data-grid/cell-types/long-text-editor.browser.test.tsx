@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import "@/app/global.css";
-import { focusesButtonsAndLinks } from "../test/engine.test-helper";
+import { clickFocusesButton } from "../test/engine.test-helper";
 
 type Row = { id: string; notes: string };
 
@@ -55,6 +55,7 @@ describe("longText editor", () => {
   });
 
   it("opens the popup again but leaves the focus on a button the user moved to", async () => {
+    const clickFocuses = await clickFocusesButton();
     const resolvers: (() => void)[] = [];
     const outside = document.body.appendChild(document.createElement("button"));
     outside.textContent = "outside";
@@ -65,8 +66,7 @@ describe("longText editor", () => {
       resolvers[0]!();
       await expect.poll(textareaOf).not.toBeNull();
       await frames(5);
-      // WebKit, like Safari, does not focus a pressed button, so the focus stays on the page; the grid must not take it
-      expect(document.activeElement).toBe(focusesButtonsAndLinks ? outside : document.body);
+      expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
     } finally {
       outside.remove();
     }

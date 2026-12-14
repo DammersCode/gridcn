@@ -88,7 +88,7 @@ function ViewRow({
       <ButtonGroup className="w-full">
       <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 justify-start" aria-current={active ? "true" : undefined} onClick={onSelect}>
         {active ? <Check /> : null}
-        <span className="truncate">{view.name}</span>
+        <span className="truncate" title={view.name}>{view.name}</span>
       </Button>
       <Button type="button" variant="outline" size="icon-sm" aria-pressed={isDefault} aria-label={isDefault ? labels.unsetDefault(view.name) : labels.setDefault(view.name)} onClick={onSetDefault}>
         <Star className={cn(isDefault && "fill-current")} />
@@ -181,7 +181,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
         render={
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} data-modified={views.modified ? "" : undefined}>
             <Bookmark />
-            <span className="max-w-40 truncate">{activeView?.name ?? labels.views}</span>
+            <span className="max-w-40 truncate" title={activeView?.name}>{activeView?.name ?? labels.views}</span>
             {views.modified ? <Badge variant="secondary">{labels.modified}</Badge> : null}
           </Button>
         }
