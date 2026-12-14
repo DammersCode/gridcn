@@ -18,7 +18,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 import { frame, frames, stableJson as stable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
-import { clipboardEvent, shiftTabLeavesPressedElement, tabReachesButtonsAndLinks } from "./engine.test-helper";
+import { clipboardEvent, tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 /** Typed `onDataChange` spy so `.mock.calls[0]` destructures as `TData[]`, not `any[]`. */
 function mockDataChangeFn<TData>() {
@@ -2191,9 +2191,31 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
     expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
   });
 
+  it.for([
+    ["a cell the user clicked", false],
+    ["the active cell clicked again from a field outside", true],
+  ] as const)("Shift+Tab leaves %s for the text field before the grid", async ([, again]) => {
+    await render(
+      <div>
+        <input aria-label="before" />
+        <DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" />
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const before = page.getByRole("textbox", { name: "before" }).element();
+    const cell = () => document.querySelectorAll<HTMLElement>('[role="gridcell"]')[1]!;
+    await userEvent.click(cell());
+    if (again) {
+      before.focus();
+      await userEvent.click(cell());
+    }
+    expect(document.activeElement).toBe(cell());
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(before);
+  });
+
   it("Shift+Tab from the first cell moves focus to the previous focusable element", async ({ skip }) => {
     skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
-    skip(!(await shiftTabLeavesPressedElement()), "Shift+Tab stays on a pressed cell here, as in WebKit");
     await renderBetweenButtons();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());

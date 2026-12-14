@@ -1,4 +1,4 @@
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import type { Keymap, ViewCoord } from "../types";
 import { GRID_ATTR, gridAttrSelector } from "../data-attributes";
 import { closestComposed, closestGridRoot } from "./closest-grid-root";
@@ -70,6 +70,18 @@ const INTERACTIVE_CONTENT =
 export function fromInteractiveContent(event: { target: EventTarget | null; currentTarget: EventTarget }): boolean {
   const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
   return target !== null && target !== event.currentTarget && event.currentTarget instanceof Node && event.currentTarget.contains(target);
+}
+
+/**
+ * The grid root's mousedown: a primary press on a cell's own content focuses the cell without the browser default.
+ * WebKit otherwise starts Shift+Tab from the pressed text inside the cell, which lands on the cell again.
+ */
+export function focusPressedCell(event: ReactMouseEvent<HTMLElement>): void {
+  if (event.button !== 0 || !isOwnEvent(event, event.currentTarget)) return;
+  const cell = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="gridcell"][tabindex]') : null;
+  if (!cell || cell.hasAttribute("data-editing") || fromInteractiveContent({ target: event.target, currentTarget: cell })) return;
+  event.preventDefault();
+  cell.focus({ preventScroll: true });
 }
 
 export const EXPAND_TOGGLE_SELECTOR = "[data-grid-group-toggle], [data-grid-tree-toggle], [data-grid-detail-toggle]";

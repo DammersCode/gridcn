@@ -55,23 +55,6 @@ export function clickFocusesButton(): Promise<boolean> {
   return clickFocus;
 }
 
-let shiftTabAfterPress: Promise<boolean> | undefined;
-/** Whether Shift+Tab leaves a focusable element after a press on its child: WebKit keeps the focus on it, so a pressed grid cell traps Shift+Tab there (open bug). */
-export function shiftTabLeavesPressedElement(): Promise<boolean> {
-  shiftTabAfterPress ??= (async () => {
-    const root = document.body.appendChild(document.createElement("div"));
-    root.innerHTML = '<input><div tabindex="0"><span>shift tab probe</span></div>';
-    try {
-      await userEvent.click(root.querySelector("span")!);
-      await userEvent.tab({ shift: true });
-      return document.activeElement === root.querySelector("input");
-    } finally {
-      root.remove();
-    }
-  })();
-  return shiftTabAfterPress;
-}
-
 let revealsTextarea: boolean | undefined;
 /** Whether a focus scroll brings all of a tall textarea into its scroller: WebKit stops short and leaves its end under the edge. */
 export function focusScrollRevealsTextarea(): boolean {
