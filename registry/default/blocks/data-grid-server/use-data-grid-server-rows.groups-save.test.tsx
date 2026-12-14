@@ -64,7 +64,11 @@ function setup(options: { refreshAfterSave?: false; mode?: "scroll" | "pages"; a
   const openGroup = async (region: string) => {
     act(() => store.getState().actions.setExpanded({ mode: "collapsed", ids: [idOf(region)] }));
     act(() => hook.gridProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
-    await waitFor(() => expect(hook.gridProps.data[1]?.id).toBe(`${region}0`));
+    // the store adopts the hook's rows in a passive effect after the render that holds them
+    await waitFor(() => {
+      expect(hook.gridProps.data[1]?.id).toBe(`${region}0`);
+      expect(store.getState().data).toBe(hook.gridProps.data);
+    });
   };
   const slots = () => hook.gridProps.groupLayout?.rows ?? [];
   const requests = (kind: "groups" | "rows") => server.calls.filter((call) => call.childKind === kind);

@@ -138,7 +138,11 @@ async function mountServerTree(kind: ServerKind) {
   render(<Harness />);
   await waitFor(() => expect(hook.providerProps.data.length).toBeGreaterThan(0));
   act(() => hook.providerProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
-  await waitFor(() => expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(5));
+  // the hook holds the page on render; the store adopts it in a passive effect after it
+  await waitFor(() => {
+    expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(5);
+    expect(store.getState().data).toBe(hook.providerProps.data);
+  });
   const state = () => store.getState();
   return { server, state, ids: () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row)) };
 }

@@ -60,9 +60,18 @@ function setup(mode: "scroll" | "pages" = "scroll", rows = rowsOf({ A: 6, B: 4 }
   const open = async (...regions: string[]) => {
     act(() => actions().setExpanded({ mode: "collapsed", ids: regions.map(idOf) }));
     act(() => hook.providerProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
-    await waitFor(() => expect(hook.providerProps.data.some((row) => row?.id === `${regions[0]}0`)).toBe(true));
+    await waitFor(() => {
+      expect(hook.providerProps.data.some((row) => row?.id === `${regions[0]}0`)).toBe(true);
+      expect(store.getState().data).toBe(hook.providerProps.data);
+    });
   };
-  return { server, hook: () => hook, state: () => store.getState(), actions, selected: () => selected, open, onSelectionChange, onEditEnd, ready: () => waitFor(() => expect(hook.providerProps.data.length).toBeGreaterThan(0)) };
+  // the store adopts the hook's rows in a passive effect after the render that holds them
+  const ready = () =>
+    waitFor(() => {
+      expect(hook.providerProps.data.length).toBeGreaterThan(0);
+      expect(store.getState().data).toBe(hook.providerProps.data);
+    });
+  return { server, hook: () => hook, state: () => store.getState(), actions, selected: () => selected, open, onSelectionChange, onEditEnd, ready };
 }
 
 describe("selecting rows of a grouped server source", () => {

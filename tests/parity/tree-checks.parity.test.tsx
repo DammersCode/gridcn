@@ -85,7 +85,11 @@ async function mountServerTree(kind: ServerKind) {
     );
   }
   render(<Harness />);
-  await waitFor(() => expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(2));
+  // the hook holds the page on render; the store adopts it in a passive effect after it
+  await waitFor(() => {
+    expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(2);
+    expect(store.getState().data).toBe(hook.providerProps.data);
+  });
   return { state: () => store.getState() };
 }
 
