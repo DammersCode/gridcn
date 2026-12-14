@@ -85,7 +85,7 @@ describe("a custom filter without a value", () => {
     expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([]);
   });
 
-  it("waits for a filter with no value at all, as MUI and TanStack ignore it", () => {
+  it("waits for a filter with no value at all", () => {
     const match = vi.fn(() => false);
     const operator: CustomFilterOperator = { id: "inRegion", label: "in region", match };
     const filters: FilterNode[] = [{ columnId: "city", operator: "inRegion" }];
