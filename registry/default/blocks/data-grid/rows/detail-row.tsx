@@ -94,7 +94,7 @@ export const DataGridDetailRow = memo(function DataGridDetailRow({ viewRowIndex,
     s.scrollToCellImpl?.({ row: viewRowIndex, col: s.activeCell?.col ?? 0 }, { withDetail: true });
     // the keyboard opened it; Firefox does not always count a focus moved after its key as a keyboard focus, and drew no ring
     // TypeScript 5 lib has no focusVisible in FocusOptions.
-    const options: FocusOptions & { focusVisible?: boolean } = { preventScroll: true, focusVisible: true };
+    const options: FocusOptions & { focusVisible?: boolean | undefined } = { preventScroll: true, focusVisible: true };
     cellRef.current?.focus(options);
   }, [storeApi, rowId, viewRowIndex]);
 
