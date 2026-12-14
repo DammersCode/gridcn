@@ -5,7 +5,7 @@ import { pageIndex } from "../scripts/docs-verify-lib.mjs";
 import { CLIENT_CODE, faq, HEADLINE, perfDemos, perfStats, serverHighlights, SUBLINE } from "../components/landing/data";
 import { CODE_THEMES } from "../lib/code-themes";
 import { showReleaseBadge } from "../components/landing/hero";
-import { addOnTiles, COMPARISON_DATE, comparison, kitTiles, FEATURE_MATRIX_HREF } from "../components/landing/items";
+import { addOnTiles, kitTiles } from "../components/landing/items";
 
 const root = join(__dirname, "..");
 const pages = pageIndex(join(root, "content/docs")) as Map<string, { anchors: Set<string> }>;
@@ -97,30 +97,11 @@ describe("landing add-on tiles", () => {
   });
 });
 
-describe("landing comparison", () => {
-  it("dates the check and links every vendor cell to a vendor page", () => {
-    expect(COMPARISON_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    for (const row of comparison.rows) {
-      for (const cell of row.cells.slice(1)) expect(cell.href, `${row.feature}: ${cell.value}`).toMatch(/^https:\/\/(www\.ag-grid\.com|mui\.com)\//);
-    }
-  });
-
-  it("builds every compared feature and links it to a docs page that resolves", () => {
-    for (const row of comparison.rows) {
-      expect(row.cells[0].value, row.feature).not.toBe("Not built");
-      expect(resolves(row.cells[0].href), row.feature).toBe(true);
-    }
-    expect(resolves(FEATURE_MATRIX_HREF)).toBe(true);
-  });
-
-  it("links vendor cells to the page section that states them", () => {
-    const cell = (feature: string, column: number) => comparison.rows.find((r) => r.feature === feature)!.cells[column]!;
-    expect(cell("Row grouping", 1).href).toBe("https://www.ag-grid.com/react-data-grid/grouping/");
-    expect(cell("Fill handle", 2).href).toBe("https://mui.com/x/react-data-grid/clipboard/#drag-to-fill");
-  });
-
-  it("has no install-command row", () => {
-    expect(comparison.rows.map((r) => r.feature.toLowerCase()).filter((f) => f.includes("shadcn"))).toEqual([]);
+describe("no vendor comparison", () => {
+  it("names no other data grid on the landing page or in the docs", () => {
+    const vendor = /ag[- ]?grid|mui[ -]?x|mui\.com|react-data-grid|handsontable|devextreme|syncfusion|kendo/i;
+    const files = ["components/landing/landing-page.tsx", "components/landing/items.tsx", ...readdirSync("content/docs", { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith(".mdx")).map((p) => join("content/docs", p))];
+    expect(files.filter((file) => vendor.test(readFileSync(file, "utf8")))).toEqual([]);
   });
 });
 

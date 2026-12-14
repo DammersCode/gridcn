@@ -50,7 +50,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-A number sets the height of the row. Return `"auto"` to let the grid measure the row instead, as in MUI X and AG Grid `autoHeight`. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal`, as in the sample. No column option wraps text.
+A number sets the height of the row. Return `"auto"` to let the grid measure the row instead. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal`, as in the sample. No column option wraps text.
 
 ## Measured rows [#auto]
 
