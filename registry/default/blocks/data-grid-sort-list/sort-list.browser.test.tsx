@@ -498,12 +498,12 @@ describe("DataGridSortList grip on touch", () => {
   }
 
   it.each([
-    ["a controlled sortState that takes it", <Controlled takes />, ["Age", "Name"]],
-    ["a controlled sortState that refuses it", <Controlled takes={false} />, ["Name", "Age"]],
-    ["a server grid that owns its spec", <Server controlled={false} />, ["Age", "Name"]],
-    ["a server grid with a controlled spec", <Server controlled />, ["Age", "Name"]],
+    ["a controlled sortState that takes it", () => <Controlled takes />, ["Age", "Name"]],
+    ["a controlled sortState that refuses it", () => <Controlled takes={false} />, ["Name", "Age"]],
+    ["a server grid that owns its spec", () => <Server controlled={false} />, ["Age", "Name"]],
+    ["a server grid with a controlled spec", () => <Server controlled />, ["Age", "Name"]],
   ] as const)("shows no other order after a drop under %s", async (_name, grid, settled) => {
-    await render(grid);
+    await render(grid());
     await page.getByRole("button", { name: "Sorts" }).click();
     await expect.poll(sortColumns).toEqual(["Name", "Age"]);
     const from = center(grips()[1]!);
