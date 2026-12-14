@@ -220,7 +220,9 @@ describe("150 percent text (guard)", () => {
         <DataGridViews storage={storage} />
       </DataGridProvider>,
     );
-    await userEvent.click(page.getByRole("button", { name }));
+    const trigger = page.getByRole("button", { name }).element();
+    expect([...trigger.querySelectorAll("[title]")].map((el) => el.getAttribute("title"))).toEqual([name]);
+    await userEvent.click(trigger);
     await expect.poll(() => document.querySelector("[data-grid-views]")).not.toBeNull();
     actions?.setSearchText("modified");
     const views = document.querySelector("[data-grid-views]")!;
