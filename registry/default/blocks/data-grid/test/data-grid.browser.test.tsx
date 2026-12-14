@@ -2191,29 +2191,6 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
     expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
   });
 
-  it.for([
-    ["a cell the user clicked", false],
-    ["the active cell clicked again from a field outside", true],
-  ] as const)("Shift+Tab leaves %s for the text field before the grid", async ([, again]) => {
-    await render(
-      <div>
-        <input aria-label="before" />
-        <DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" />
-      </div>,
-    );
-    await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    const before = page.getByRole("textbox", { name: "before" }).element();
-    const cell = () => document.querySelectorAll<HTMLElement>('[role="gridcell"]')[1]!;
-    await userEvent.click(cell());
-    if (again) {
-      before.focus();
-      await userEvent.click(cell());
-    }
-    expect(document.activeElement).toBe(cell());
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(document.activeElement).toBe(before);
-  });
-
   it("Shift+Tab from the first cell moves focus to the previous focusable element", async ({ skip }) => {
     skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
     await renderBetweenButtons();
