@@ -45,12 +45,18 @@ async function mountServer(fetchRows: Fetch, onSave?: (change: DataChange<Row>) 
       </DataGridProvider>
     );
   }
+  // the hook reports "ready" on render, the store takes the page in a passive effect after it
+  const ready = () =>
+    waitFor(() => {
+      expect(server.status).toBe("ready");
+      expect(api?.getState().data).toBe(server.providerProps.data);
+    });
   render(<Tree />);
-  await waitFor(() => expect(server.status).toBe("ready"));
+  await ready();
   return {
     server: () => server,
     state: () => api!.getState(),
-    ready: () => waitFor(() => expect(server.status).toBe("ready")),
+    ready,
   };
 }
 
