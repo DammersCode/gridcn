@@ -1,7 +1,7 @@
 name: Browsers full
 
 # The React Compiler build in Firefox and WebKit, and the WebKit perf files; the PR workflow skips them to stay short.
-# schedule and workflow_dispatch only run from the default branch workflow file.
+# schedule runs the default branch only; "Run workflow" needs this file on the default branch, then runs the branch you pick.
 on:
   schedule:
     - cron: "17 3 * * *"
