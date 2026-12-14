@@ -10,7 +10,7 @@ import type { ColumnDef } from "../types";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
-import { shiftTabLeavesPressedElement, tabReachesButtonsAndLinks } from "./engine.test-helper";
+import { tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 const onButton = vi.fn();
 const onPick = vi.fn();
@@ -218,7 +218,6 @@ describe("interactive content in a cell", () => {
 
   it("makes the cell of a link in another row active on Shift+Tab, with no scroll, and keeps the link focused through Space", async ({ skip }) => {
     skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
-    skip(!(await shiftTabLeavesPressedElement()), "Shift+Tab stays on a pressed cell here, as in WebKit");
     const { api } = await mount({ columns: [columns[0]!, columns[5]!] }, 200);
     await userEvent.click(document.querySelector<HTMLElement>('[role="row"][data-grid-row-index="6"] [data-column-id="name"]')!);
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;

@@ -2,7 +2,7 @@
 
 import { useDirection } from "@base-ui/react/direction-provider";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
@@ -10,32 +10,13 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useDataGridApi, useDataGridReadOnly } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, GRID_ROLE_SELECTOR, isComposingKey, rowIdAtViewRow, toSafeText, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, gridAttrSelector, isComposingKey, isPressOutsideGrid, rowIdAtViewRow, toSafeText, useDataGridContainer, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments, editDraftKey, newDraftKey } from "./comment-state";
 import { authorLabelName, defaultCanModify } from "./default-gate";
 import type { CommentEngine, WriteResult } from "./comment-engine";
 import type { DataGridCommentsLabels } from "./labels";
 import type { CellComment, UseDataGridCommentsOptions } from "./types";
-
-/** The button or link of the last press outside the popup: Safari does not focus it, so the focus rests on the page; a key clears it. */
-function usePressedControl() {
-  const pressed = useRef<Element | null>(null);
-  useEffect(() => {
-    const onPress = (event: PointerEvent) => {
-      const control = event.target instanceof Element ? event.target.closest('button, a[href], [role="button"]') : null;
-      pressed.current = control?.closest(`${GRID_ROLE_SELECTOR}, [${GRID_ATTR.commentsPopup}]`) ? null : control;
-    };
-    const onKey = () => (pressed.current = null);
-    document.addEventListener("pointerdown", onPress, true);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPress, true);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, []);
-  return pressed;
-}
 
 const FALLBACK_COLOR = "var(--color-primary)";
 
@@ -122,7 +103,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
   const locate = useLocateCell(rowId, columnId);
   const getScroll = useCallback(() => scrollRef.current, [scrollRef]);
   const popupEl = useHolder<HTMLDivElement | null>(null);
-  const pressed = usePressedControl();
+  const pressed = usePressedControl(gridAttrSelector("commentsPopup"));
   const composerEl = useHolder<HTMLTextAreaElement | null>(null);
   const escapeFn = useHolder<(() => boolean) | null>(null);
   const lastRect = useHolder<DOMRect | null>(null);
@@ -202,7 +183,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
             finalFocus={() => {
               const active = document.activeElement;
               const free = !active || active === document.body || popupEl.current?.contains(active) === true;
-              if (free && !pressed.current?.isConnected) api.focus();
+              if (free && !isPressOutsideGrid(pressed.current, getScroll())) api.focus();
               return false;
             }}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {

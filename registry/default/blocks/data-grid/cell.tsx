@@ -36,7 +36,7 @@ import { EditingCellTypeContext } from "./interaction/editing-cell-type";
 import { isCellEditorEvent, isPortaledEvent } from "./interaction/portaled-events";
 import { closestGridRoot } from "./interaction/closest-grid-root";
 import { EXPAND_TOGGLE_SELECTOR, fromInteractiveContent, isOwnEvent } from "./interaction/event-ownership";
-import { UNFOCUSED_ON_PRESS } from "./interaction/focus-is-free";
+import { usePressedControl } from "./interaction/focus-is-free";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TreeCellMeta } from "./rows/tree-cell-meta";
 import type { DetailCellMeta } from "./rows/detail-cell-meta";
@@ -196,28 +196,20 @@ function cellStyleOf(cell: { pinned: CellColumn["pin"]; viewColumnIndex: number;
 function useCellFocus(cellRef: RefObject<HTMLDivElement | null>, cell: { isActive: boolean; isEditing: boolean; errorMessage: string | null }) {
   const { isActive, isEditing, errorMessage } = cell;
   const focusLeftGridRef = useRef(false);
+  // Safari does not focus a pressed button or link, so its press moves the focus to no element
+  const pressed = usePressedControl(undefined, isEditing);
   useEffect(() => {
     if (!isEditing) return;
     // focus moving into this grid's detail or a nested grid leaves the grid, like a move outside it
     const outsideGrid = (target: EventTarget | null) => target instanceof Element && !isOwnEvent({ target }, closestGridRoot(cellRef.current)) && !target.closest(gridAttrSelector("cellEditor"));
-    let pressed: Element | null = null;
-    // Safari does not focus a pressed button or link, so its press moves the focus to no element; a key clears it
-    const onPress = (event: PointerEvent) => {
-      pressed = event.target instanceof Element ? event.target.closest(UNFOCUSED_ON_PRESS) : null;
-    };
-    const onKey = () => (pressed = null);
     const onFocusOut = (event: FocusEvent) => {
-      focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed);
+      focusLeftGridRef.current = outsideGrid(event.relatedTarget ?? pressed.current);
     };
-    document.addEventListener("pointerdown", onPress, true);
-    document.addEventListener("keydown", onKey, true);
     document.addEventListener("focusout", onFocusOut, true);
     return () => {
-      document.removeEventListener("pointerdown", onPress, true);
-      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("focusout", onFocusOut, true);
     };
-  }, [isEditing, cellRef]);
+  }, [isEditing, cellRef, pressed]);
   // React delivers a guard's focus late; a stale event must not undo a Tab out
   const onEditorFocus = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
     if (isPortaledEvent(event) && event.target === event.target.ownerDocument.activeElement) focusLeftGridRef.current = false;

@@ -6,6 +6,7 @@ import { bareGlobalBindings, enabledGlobalActions, globalShortcutsConfigKey, isM
 import { GRID_ROLE_SELECTOR } from "../data-attributes";
 import { isPrintableKey } from "./is-printable-key";
 import { useDataGridContainer } from "../interaction/use-data-grid-container";
+import { closestGridRoot } from "../interaction/closest-grid-root";
 import {
   useDataGridKeymap,
   useDataGridRawStore,
@@ -61,8 +62,9 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
     if (!container) return;
     const gridId = gridIdRef.current;
 
-    function onFocusIn() {
-      lastFocusedGrid = gridId;
+    // a nested grid owns its own focus; content in a detail row still counts for this grid
+    function onFocusIn(event: FocusEvent) {
+      if (closestGridRoot(event.target) === container) lastFocusedGrid = gridId;
     }
 
     function onKeyDown(event: KeyboardEvent) {

@@ -13,13 +13,16 @@ import {
   GRID_ATTR,
   columnLabelText,
   forEachFilterSpec,
+  gridAttrSelector,
   isComposingKey,
   isFilterGroup,
+  isPressOutsideGrid,
   pruneFilterSpecs,
   resolveFilterOperators,
   useDataGridIsColumnFiltered,
   useDataGridSelector,
   useDataGridStoreApi,
+  usePressedControl,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, planSetValuesToggles, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
 import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
@@ -227,6 +230,8 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pressed = usePressedControl(gridAttrSelector("headerFilterPopup"), open);
   const columnLabel = columnLabelText(column);
   const dir = useDirection();
 
@@ -246,6 +251,7 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
       <PopoverTrigger
         render={
           <button
+            ref={triggerRef}
             type="button"
             data-grid-header-filter-trigger=""
             tabIndex={viewIsEmpty ? 0 : -1}
@@ -268,8 +274,9 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
-          if (focusIsFree) {
+          const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
+          // Safari leaves the focus on the page after a press on a button outside the grid
+          if (focusOnPage && !isPressOutsideGrid(pressed.current, triggerRef.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }

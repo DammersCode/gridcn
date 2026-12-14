@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DEFAULT_LABELS as GRID_LABELS, useCellTextInsets, useCommitGuard, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, GRID_ROLE_SELECTOR, isComposingKey, mergeLabelLayers, reportCallbackError, useOptionalDataGridLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, isFocusFree, isComposingKey, mergeLabelLayers, isPressOutsideGrid, reportCallbackError, useOptionalDataGridLabels, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { boundsOf, DEFAULT_LABELS, displayDateTime, instantMsOf, parseDateTime, readDateTimeText, wallText, zoneOf, type DateTimeLabels, type DateTimeOptions } from "./date-time-model";
 import { dayParts, pad, wallPartsOf } from "./zoned-time";
 
@@ -86,37 +86,6 @@ function wrapTab(event: KeyboardEvent<HTMLDivElement>) {
   target.focus({ preventScroll: true });
 }
 
-/** True when the focus sits on the page, the grid element, or inside the cell that holds `anchor`, so a popup that opens again can take it; a pressed button or link outside the grid keeps it. */
-function focusIsFree(anchor: Element | null, pressed: Element | null): boolean {
-  const holder = anchor?.ownerDocument.activeElement ?? document.activeElement;
-  // WebKit lands the focus of such a press on the page or on the editor's own trigger
-  if (pressedOutsideGrid(pressed, anchor)) return false;
-  if (!holder || holder === holder.ownerDocument.body) return true;
-  return holder === anchor?.closest(GRID_ROLE_SELECTOR) || anchor?.closest('[role="gridcell"]')?.contains(holder) === true;
-}
-
-/** The button or link that the last press outside the popup landed on: Safari does not focus it, so the focus rests on the page. */
-function usePressedControl() {
-  const pressed = useRef<Element | null>(null);
-  useEffect(() => {
-    const onPress = (event: PointerEvent) => {
-      const control = event.target instanceof Element ? event.target.closest('button, a[href], [role="button"]') : null;
-      pressed.current = control?.closest("[data-grid-cell-editor]") ? null : control;
-    };
-    // a key afterwards is a new move of the user, so an earlier press no longer counts
-    const onKey = () => (pressed.current = null);
-    document.addEventListener("pointerdown", onPress, true);
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPress, true);
-      document.removeEventListener("keydown", onKey, true);
-    };
-  }, []);
-  return pressed;
-}
-
-const pressedOutsideGrid = (pressed: Element | null, anchor: Element | null) => pressed?.isConnected === true && anchor?.closest(GRID_ROLE_SELECTOR)?.contains(pressed) !== true;
-
 /** Opens on edit start: a typed input of wall time in the column zone above a calendar. Enter commits and moves down, Escape discards, any other close commits a changed draft that parses and keeps the value otherwise, and a picked day changes the draft only. */
 export function DateTimeEditor({ value, options, onChange, commit, cancel, column, pending, rejectionCount, initialText }: CellEditorProps<unknown, string | Date | null, DateTimeOptions>) {
   const allLabels = useOptionalDataGridLabels() ?? GRID_LABELS;
@@ -144,14 +113,14 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
     onRejected: () => {
       // a close during the validation hid the popup; the rejected edit stays, so its popup shows again
       if (open) return;
-      reopenFocus.current = focusIsFree(triggerRef.current, pressed.current);
+      reopenFocus.current = isFocusFree(triggerRef.current, pressed.current);
       setOpen(true);
       // a sync rejection lands before the popup unmounts, so its ref does not run again
       if (!reopenFocus.current) return;
       inputRef.current?.focus({ preventScroll: true });
       // WebKit finishes the focus move of the outside press after this call and lands on the grid.
       refocusFrame.current = requestAnimationFrame(() => {
-        if (reopenFocus.current && focusIsFree(triggerRef.current, pressed.current)) inputRef.current?.focus({ preventScroll: true });
+        if (reopenFocus.current && isFocusFree(triggerRef.current, pressed.current)) inputRef.current?.focus({ preventScroll: true });
       });
     },
   });
@@ -247,7 +216,7 @@ export function DateTimeEditor({ value, options, onChange, commit, cancel, colum
         // Base UI's open-focus would take the focus from a control the user moved to; the input ref owns it.
         initialFocus={false}
         // a press on a button or link outside keeps the focus off the trigger, also where Safari did not focus it
-        finalFocus={() => !pressedOutsideGrid(pressed.current, triggerRef.current)}
+        finalFocus={() => !isPressOutsideGrid(pressed.current, triggerRef.current)}
         align={align}
         dir={dir}
         className="w-auto gap-0 p-0 data-open:animate-none data-closed:animate-none"

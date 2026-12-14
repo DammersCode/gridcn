@@ -28,6 +28,17 @@ export function tabReachesButtonsAndLinks(): Promise<boolean> {
   return tabReach;
 }
 
+/** A mouse press on `target` as Safari makes it on a button or link: the focus leaves for the page instead of moving to `target`. */
+export function pressWithoutFocus(target: Element): void {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0, pointerType: "mouse", isPrimary: true };
+  target.dispatchEvent(new PointerEvent("pointerdown", init));
+  target.dispatchEvent(new MouseEvent("mousedown", init));
+  (document.activeElement as HTMLElement | null)?.blur();
+  target.dispatchEvent(new PointerEvent("pointerup", init));
+  target.dispatchEvent(new MouseEvent("mouseup", init));
+  target.dispatchEvent(new MouseEvent("click", init));
+}
+
 let clickFocus: Promise<boolean> | undefined;
 /** Whether a click focuses a button: WebKit on Windows and macOS, like Safari, does not; Linux WebKit and the other engines do. Call it before the render. */
 export function clickFocusesButton(): Promise<boolean> {
@@ -42,23 +53,6 @@ export function clickFocusesButton(): Promise<boolean> {
     }
   })();
   return clickFocus;
-}
-
-let shiftTabAfterPress: Promise<boolean> | undefined;
-/** Whether Shift+Tab leaves a focusable element after a press on its child: WebKit keeps the focus on it, so a pressed grid cell traps Shift+Tab there (open bug). */
-export function shiftTabLeavesPressedElement(): Promise<boolean> {
-  shiftTabAfterPress ??= (async () => {
-    const root = document.body.appendChild(document.createElement("div"));
-    root.innerHTML = '<input><div tabindex="0"><span>shift tab probe</span></div>';
-    try {
-      await userEvent.click(root.querySelector("span")!);
-      await userEvent.tab({ shift: true });
-      return document.activeElement === root.querySelector("input");
-    } finally {
-      root.remove();
-    }
-  })();
-  return shiftTabAfterPress;
 }
 
 let revealsTextarea: boolean | undefined;
