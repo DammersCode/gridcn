@@ -26,11 +26,18 @@ function armSettleRetry(estimator: VelocityEstimator, waitMs: number, onIdleRese
   if (estimator.retryTimer !== null) clearTimeout(estimator.retryTimer);
   estimator.retryTimer = setTimeout(() => {
     estimator.retryTimer = null;
-    if (now() - estimator.lastTickAt >= SETTLE_RESET_MIN_IDLE_MS && estimator.estimate !== 0) {
+    // Every tick re-arms the timer, so firing proves the idle wait; a coarsened now() can read it 0.1 ms short.
+    if (estimator.estimate !== 0) {
       estimator.estimate = 0;
       onIdleReset?.();
     }
   }, waitMs);
+}
+
+/** Re-arms the settle retry for the idle time left, after an effect re-run cleared it with a non-zero estimate. */
+export function resumeSettleRetry(estimator: VelocityEstimator, onIdleReset: () => void): void {
+  if (estimator.estimate === 0) return;
+  armSettleRetry(estimator, Math.max(0, SETTLE_RESET_MIN_IDLE_MS - (now() - estimator.lastTickAt)), onIdleReset);
 }
 
 /**

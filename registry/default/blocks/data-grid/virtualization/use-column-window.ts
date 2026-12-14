@@ -3,7 +3,7 @@
 import type { ColumnPin, Resolved } from "../types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { getElementStore, type ScrollSnapshot } from "./use-scroll-snapshot";
-import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
+import { createVelocityEstimator, resumeSettleRetry, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
 import { at } from "../lib/typed";
 
 /** {@link useColumnWindow} options. */
@@ -234,6 +234,8 @@ export function useColumnWindow(
 
     const unsubscribe = store.subscribe(recompute);
     const velocity = velocityRef.current;
+    // The previous run cleared a pending retry; without a new one the window parks at fling size.
+    resumeSettleRetry(velocity, onIdleReset);
     return () => {
       unsubscribe();
       // Unmounting mid-wait must not fire setTick on a gone component after teardown.
