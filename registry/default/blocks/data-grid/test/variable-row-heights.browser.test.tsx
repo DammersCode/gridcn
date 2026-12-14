@@ -99,9 +99,9 @@ describe("variable row heights: row tracks", () => {
   });
 });
 
-describe("variable row heights: windowing and navigation", () => {
-  // about 250 scroll steps of two frames each: WebKit needs more than the default 15 s
-  it("keeps the rows at their offsets across a scroll through rebases", { timeout: 60_000 }, async () => {
+// up to 250 scroll steps of two frames each: WebKit needs more than the default 15 s
+describe("variable row heights: windowing and navigation", { timeout: 60_000 }, () => {
+  it("keeps the rows at their offsets across a scroll through rebases", async () => {
     const headerOffset = await mount(20_000);
     for (const target of [9001, 60_000, 250_000, 120_000]) {
       await scrollToPx(target);
