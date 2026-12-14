@@ -78,6 +78,7 @@ const perFileBranchThresholds: Record<string, { branches: number }> = {
   "registry/default/blocks/data-grid-url-state/filter-param.ts": { branches: 90 },
 };
 
+const isShardRun = process.argv.some((arg) => arg.startsWith("--shard"));
 const coverageInclude = ["registry/**/*.ts"];
 const isCoverageIncluded = picomatch(coverageInclude);
 // Files coverage never measures: a threshold key inside these globs would silently enforce nothing.
@@ -102,6 +103,10 @@ for (const key of Object.keys(perFileBranchThresholds)) {
 const reactCompiler = () => babel({ presets: [reactCompilerPreset({ target: "19" })] });
 
 /** Timing tests: a test that asserts a time, a same-run ratio, or a budget lives in a `*perf.test.ts(x)` file. */
+// Touch emulation leaves Linux Chromium at `hover: none` for the rest of the page, so this file gets pages of its own.
+const COARSE_POINTER_TESTS = "registry/default/blocks/data-grid/test/coarse-pointer.browser.test.tsx";
+// CI splits the browser files across jobs; a project with its own exclude ignores the CLI --exclude, so it comes in here.
+const ciBrowserExclude = (process.env["BROWSER_EXCLUDE"] ?? "").split(" ").filter(Boolean);
 const PERF_TESTS = "**/*perf.test.{ts,tsx}";
 // It rewrites checked-in docs pages and runs no component code, so a second, compiled run only races the first.
 const DOCS_GENERATOR_TEST = "tests/docs-generate.test.ts";
@@ -147,7 +152,8 @@ export default defineConfig({
       include: coverageInclude,
       exclude: coverageExclude,
       // Pure lib modules hold a 90-100% branch bar per file; React glue is not coverage-chased.
-      thresholds: {
+      // A shard sees part of the suite; CI checks the thresholds on the merged reports (vitest --merge-reports).
+      thresholds: isShardRun ? undefined : {
         // no global floor: hooks/components/examples are intentionally excluded from this gate.
         branches: 0,
         perFile: true,
@@ -192,6 +198,7 @@ export default defineConfig({
            // ratios); a real failure fails all retries.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
+           exclude: [COARSE_POINTER_TESTS, ...ciBrowserExclude],
            fileParallelism: browserFileParallelism,
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
@@ -202,6 +209,22 @@ export default defineConfig({
             // vitest v5 auto-assigns a distinct port per browser project (strictPort off by
             // default bumps past any in-use/Windows-reserved port), so no explicit api port.
             provider: playwright(scaleBench ? { launchOptions: { args: ["--js-flags=--expose-gc", "--enable-precise-memory-info"] } } : undefined),
+            instances: browserInstances(),
+          },
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "browser-coarse-pointer",
+          retry: 2,
+          include: [COARSE_POINTER_TESTS],
+          setupFiles: ["./tests/browser-setup.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
+            trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
+            provider: playwright(),
             instances: browserInstances(),
           },
         },
@@ -229,12 +252,29 @@ export default defineConfig({
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            fileParallelism: browserFileParallelism,
            // the axe sweep checks markup and styles, which the compiler does not change; one run in "browser" is enough
-           exclude: ["registry/default/examples/open-states-axe.browser.test.tsx"],
+           exclude: ["registry/default/examples/open-states-axe.browser.test.tsx", COARSE_POINTER_TESTS, ...ciBrowserExclude],
            setupFiles: ["./tests/browser-setup.ts"],
           browser: {
             enabled: true,
             headless: true,
             // Opt-in: on Windows the trace copy fails with ENOENT on long test names and fails passing tests.
+            trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
+            provider: playwright(),
+            instances: browserInstances(),
+          },
+        },
+      },
+      {
+        extends: true,
+        plugins: [reactCompiler()],
+        test: {
+          name: "browser-coarse-pointer-compiled",
+          retry: 2,
+          include: [COARSE_POINTER_TESTS],
+          setupFiles: ["./tests/browser-setup.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             provider: playwright(),
             instances: browserInstances(),
