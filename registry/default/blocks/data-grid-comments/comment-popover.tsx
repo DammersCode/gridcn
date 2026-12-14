@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useDataGridApi, useDataGridReadOnly } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, gridAttrSelector, isComposingKey, pressedOutsideGrid, rowIdAtViewRow, toSafeText, useDataGridContainer, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, gridAttrSelector, isComposingKey, isPressOutsideGrid, rowIdAtViewRow, toSafeText, useDataGridContainer, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments, editDraftKey, newDraftKey } from "./comment-state";
 import { authorLabelName, defaultCanModify } from "./default-gate";
@@ -183,7 +183,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
             finalFocus={() => {
               const active = document.activeElement;
               const free = !active || active === document.body || popupEl.current?.contains(active) === true;
-              if (free && !pressedOutsideGrid(pressed.current, getScroll())) api.focus();
+              if (free && !isPressOutsideGrid(pressed.current, getScroll())) api.focus();
               return false;
             }}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {

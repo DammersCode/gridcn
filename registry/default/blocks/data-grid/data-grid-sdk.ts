@@ -54,7 +54,7 @@ export { pointerToCoord, type GridInteractionHandlers, type InteractionLayout } 
 export type { ScrollCellOptions } from "./interaction/pointer-geometry";
 export { useDataGridContainer } from "./interaction/use-data-grid-container";
 export { isOwnEvent } from "./interaction/event-ownership";
-export { focusIsFree, pressedOutsideGrid, usePressedControl } from "./interaction/focus-is-free";
+export { isFocusFree, isPressOutsideGrid, usePressedControl } from "./interaction/focus-is-free";
 
 export {
   useDataGridRootContext,

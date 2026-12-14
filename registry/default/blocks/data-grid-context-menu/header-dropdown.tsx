@@ -105,8 +105,8 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
-          if (focusIsFree) {
+          const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
+          if (focusOnPage) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }

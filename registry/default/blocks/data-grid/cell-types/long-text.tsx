@@ -5,7 +5,7 @@ import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "
 import { CellSpan } from "./cell-span";
 import { TEXT_FILTER_OPERATORS } from "./capabilities";
 import { useCommitGuard } from "../interaction/use-commit-guard";
-import { focusIsFree, pressedOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
+import { isFocusFree, isPressOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
 import { useCellTextInsets } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { columnLabelText } from "../columns/column-format-helpers";
@@ -56,14 +56,14 @@ function LongTextEditor({
     onRejected: () => {
       // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
       if (open) return;
-      reopenFocus.current = focusIsFree(triggerRef.current, pressed.current);
+      reopenFocus.current = isFocusFree(triggerRef.current, pressed.current);
       setOpen(true);
       // a sync rejection lands before the popup unmounts, so its ref does not run again
       if (!reopenFocus.current) return;
       textareaRef.current?.focus({ preventScroll: true });
       // WebKit finishes the focus move of the outside press after this call and lands on the grid.
       refocusFrame.current = requestAnimationFrame(() => {
-        if (reopenFocus.current && focusIsFree(triggerRef.current, pressed.current)) textareaRef.current?.focus({ preventScroll: true });
+        if (reopenFocus.current && isFocusFree(triggerRef.current, pressed.current)) textareaRef.current?.focus({ preventScroll: true });
       });
     },
   });
@@ -123,7 +123,7 @@ function LongTextEditor({
         // Base UI's open-focus wins the rAF race and resets the caret; the mount effect owns focus.
         initialFocus={false}
         // a press on a button or link outside keeps the focus off the trigger, also where Safari did not focus it
-        finalFocus={() => !pressedOutsideGrid(pressed.current, triggerRef.current)}
+        finalFocus={() => !isPressOutsideGrid(pressed.current, triggerRef.current)}
         align={align}
         dir={dir}
         alignOffset={() => -measure().start}

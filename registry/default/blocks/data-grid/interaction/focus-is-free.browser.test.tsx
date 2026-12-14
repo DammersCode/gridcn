@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
-import { focusIsFree, pressedOutsideGrid, usePressedControl } from "./focus-is-free";
+import { isFocusFree, isPressOutsideGrid, usePressedControl } from "./focus-is-free";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -9,23 +9,23 @@ afterEach(() => {
 it("leaves the focus in an editor popup of another grid, which the closed popup does not own", () => {
   document.body.innerHTML = `<div role="grid" tabindex="0"><div role="gridcell"><span id="anchor"></span></div></div><div data-grid-cell-editor=""><input id="other"></div>`;
   document.getElementById("other")!.focus();
-  expect(focusIsFree(document.getElementById("anchor"))).toBe(false);
+  expect(isFocusFree(document.getElementById("anchor"))).toBe(false);
 });
 
 it("takes the focus from its own grid while the grid is a treegrid", () => {
   document.body.innerHTML = `<div role="treegrid" tabindex="0"><div role="gridcell"><span id="anchor"></span></div></div>`;
   document.querySelector<HTMLElement>('[role="treegrid"]')!.focus();
-  expect(focusIsFree(document.getElementById("anchor"))).toBe(true);
+  expect(isFocusFree(document.getElementById("anchor"))).toBe(true);
 });
 
 it("takes the focus from the page, its own grid, and its own cell", () => {
   document.body.innerHTML = `<div role="grid" tabindex="0"><div role="gridcell" tabindex="-1"><span id="anchor"></span></div></div>`;
   const anchor = document.getElementById("anchor");
-  expect(focusIsFree(anchor)).toBe(true);
+  expect(isFocusFree(anchor)).toBe(true);
   document.querySelector<HTMLElement>('[role="grid"]')!.focus();
-  expect(focusIsFree(anchor)).toBe(true);
+  expect(isFocusFree(anchor)).toBe(true);
   document.querySelector<HTMLElement>('[role="gridcell"]')!.focus();
-  expect(focusIsFree(anchor)).toBe(true);
+  expect(isFocusFree(anchor)).toBe(true);
 });
 
 it.each([
@@ -36,7 +36,7 @@ it.each([
   document.body.innerHTML = `<div role="grid" tabindex="0" data-grid-instance="a"><div role="gridcell"><span id="anchor"></span><button id="inside"></button></div></div><button id="outside"></button>`;
   const removed = document.createElement("button");
   const pressed = pressedId === "removed" ? removed : document.getElementById(pressedId);
-  expect(focusIsFree(document.getElementById("anchor"), pressed)).toBe(free);
+  expect(isFocusFree(document.getElementById("anchor"), pressed)).toBe(free);
 });
 
 it.each([
@@ -47,7 +47,7 @@ it.each([
   document.body.innerHTML =
     `<div role="grid" data-grid-instance="a"><div role="gridcell"><span id="anchor"></span><button id="in-cell"></button></div>` +
     `<div data-grid-detail="a"><button id="in-detail"></button><div role="grid" data-grid-instance="b"><button id="in-nested"></button></div></div></div>`;
-  expect(pressedOutsideGrid(document.getElementById(pressedId), document.getElementById("anchor"))).toBe(outside);
+  expect(isPressOutsideGrid(document.getElementById(pressedId), document.getElementById("anchor"))).toBe(outside);
 });
 
 it("records the pressed button outside an editor, forgets it on a key, and removes its listeners on unmount", async () => {

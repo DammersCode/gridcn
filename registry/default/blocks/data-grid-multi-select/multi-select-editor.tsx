@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCellTextInsets, useCommitGuard, useDataGridApi, useDataGridLabels, useSeedFocus, type CellEditorProps } from "@/registry/default/blocks/data-grid/data-grid";
-import { ChoiceChip, columnLabelText, isComposingKey, pressedOutsideGrid, reportCallbackErrorOnce, resolveSelectChoices, useDataGridContainer, useDataGridSelector, usePressedControl, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { ChoiceChip, columnLabelText, isComposingKey, isPressOutsideGrid, reportCallbackErrorOnce, resolveSelectChoices, useDataGridContainer, useDataGridSelector, usePressedControl, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MultiSelectChips } from "./multi-select-chips";
 import { choicesOf, labelOf, readValues, resolveMultiSelectLabels, withChoices, withValue, type MultiSelectChoice, type MultiSelectOptions, type MultiSelectValue } from "./multi-select-model";
 
@@ -275,7 +275,7 @@ export function MultiSelectEditor(props: EditorProps) {
         finalFocus={() => {
           const holder = document.activeElement;
           const free = !holder || holder === document.body || popupRef.current?.contains(holder) === true;
-          if (free && !pressedOutsideGrid(pressed.current, container.current)) api.focus();
+          if (free && !isPressOutsideGrid(pressed.current, container.current)) api.focus();
           return false;
         }}
       >

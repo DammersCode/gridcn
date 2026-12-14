@@ -16,7 +16,7 @@ import {
   gridAttrSelector,
   isComposingKey,
   isFilterGroup,
-  pressedOutsideGrid,
+  isPressOutsideGrid,
   pruneFilterSpecs,
   resolveFilterOperators,
   useDataGridIsColumnFiltered,
@@ -274,9 +274,9 @@ function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): 
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
+          const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
           // Safari leaves the focus on the page after a press on a button outside the grid
-          if (focusIsFree && !pressedOutsideGrid(pressed.current, triggerRef.current)) {
+          if (focusOnPage && !isPressOutsideGrid(pressed.current, triggerRef.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }
