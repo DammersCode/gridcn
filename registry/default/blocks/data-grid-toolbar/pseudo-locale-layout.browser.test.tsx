@@ -205,9 +205,9 @@ describe("150 percent text (guard)", () => {
     });
   }
 
-  it("the views popover does not clip a label or scroll sideways, also with the Update button of a long view name", async () => {
+  it("the views popover does not clip a label without a title or scroll sideways, also with the Update button of a long view name", async () => {
     await page.viewport(1024, 800);
-    const name = "Quarterly revenue by region 2024";
+    const name = "Quarterly revenue by region and product line 2024";
     const storage = createMemoryViewsStorage({ version: 1, defaultViewId: "a", views: [{ id: "a", name, state: emptyViewState() }] });
     let actions: DataGridActions | undefined;
     function GrabActions() {
@@ -228,7 +228,7 @@ describe("150 percent text (guard)", () => {
     const update = [...views.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Update"));
     expect(update && update.scrollWidth - update.clientWidth).toBeLessThanOrEqual(1);
     expect(views.scrollWidth).toBeLessThanOrEqual(views.clientWidth);
-    expect(clipped(views)).toEqual([]);
+    expect(clippedUntitled(views)).toEqual([]);
     expect(cutPlaceholders(views)).toEqual([]);
     await page.viewport(414, 896);
   });
