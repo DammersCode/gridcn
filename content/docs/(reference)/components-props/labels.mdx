@@ -100,7 +100,7 @@ In the keybindings dialog, a custom command shows its `label`. Without `label` a
 
 ### grouping [#grouping]
 
-Tree parents read the `grouping` labels too: the toggle names, the announcements, `tooManyOpen`, and `empty`. Detail rows also read `tooManyOpen`. `loadFailed` and `retryLoad` apply to server groups and server trees. When tree parents fail in one load, `loadFailed` receives at most 3 names, then `labels.grouping.loadFailedMore` with the count of the rest. See [Tree data](/docs/rows-pages-menus/tree-data#server-mode).
+Tree parents read the `grouping` labels too: the toggle names, the announcements, `tooManyOpen`, and `empty`. Detail rows also read `tooManyOpen`. `loadFailed` applies to server groups and server trees. `retryLoad` names the toggle of a failed server tree parent. When tree parents fail in one load, `loadFailed` receives at most 3 names, then `labels.grouping.loadFailedMore` with the count of the rest. See [Tree data](/docs/rows-pages-menus/tree-data#server-mode).
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridGroupingLabels" />
 
