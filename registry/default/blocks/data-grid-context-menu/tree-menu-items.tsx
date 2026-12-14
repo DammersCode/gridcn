@@ -27,7 +27,7 @@ export function useTreeRowMenuItems(row: number, rowId: string | undefined): Gri
       tooltip: tree.held ? labels.grouping.heldOpen : undefined,
       onClick: () => actions.toggleGroup(id),
     },
-    ...(state.groupMode === "client" ? [{ id: "expand-all", label: labels.grouping.expandAll, icon: <ChevronsUpDown className="size-4 text-muted-foreground" />, onClick: () => void actions.expandAll() }] : []),
-    { id: "collapse-all", label: labels.grouping.collapseAll, icon: <ChevronsDownUp className="size-4 text-muted-foreground" />, onClick: () => void actions.collapseAll() },
+    ...(state.groupMode === "client" ? [{ id: "expand-all", label: labels.grouping.expandAllRows, icon: <ChevronsUpDown className="size-4 text-muted-foreground" />, onClick: () => void actions.expandAll() }] : []),
+    { id: "collapse-all", label: labels.grouping.collapseAllRows, icon: <ChevronsDownUp className="size-4 text-muted-foreground" />, onClick: () => void actions.collapseAll() },
   ];
 }

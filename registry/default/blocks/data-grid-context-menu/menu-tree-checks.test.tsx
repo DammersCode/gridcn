@@ -88,6 +88,7 @@ describe("the cell menu of a tree parent", () => {
   it("offers expand-all and collapse-all beside its own toggle, as a group row does", () => {
     mount();
     expect(item(specs, "toggle-tree-row")).toBeDefined();
+    expect([item(specs, "expand-all")!.label, item(specs, "collapse-all")!.label]).toEqual(["Expand all rows", "Collapse all rows"]);
     act(() => item(specs, "expand-all")!.onClick!());
     expect(api!.store.getState().viewIndex).toHaveLength(5);
     act(() => item(specs, "collapse-all")!.onClick!());

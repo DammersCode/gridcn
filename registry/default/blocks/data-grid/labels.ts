@@ -227,6 +227,10 @@ export type DataGridGroupingLabels = {
   collapse: (label: string) => string;
   expandAll: string;
   collapseAll: string;
+  /** Cell menu item of a tree parent that opens every parent. */
+  expandAllRows: string;
+  /** Cell menu item of a tree parent that closes every parent. */
+  collapseAllRows: string;
   /** Announcement when the rows of a server group or the children of a server tree parent fail to load; `label` names the group or the parent. */
   loadFailed: (label: string) => string;
   /** The `label` of `loadFailed` when more than three parents failed at once: `names` lists the first three in the grid `locale`, `count` is the rest. */
