@@ -3,9 +3,10 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import axe from "axe-core";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, useDataGridActions, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { DataGridSortList } from "./data-grid-sort-list";
+import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
@@ -476,20 +477,33 @@ describe("DataGridSortList grip on touch", () => {
     expect(sortColumns()).toEqual(["Age", "Name"]);
   });
 
+  const two = [{ columnId: "name", direction: "asc" as const }, { columnId: "age", direction: "desc" as const }];
+  const fetchRows = ({ start, end }: { start: number; end: number }) => Promise.resolve({ rows: makeRows().slice(start, end), totalRowCount: 3 });
+  function Controlled({ takes }: { takes: boolean }) {
+    const [sorts, setSorts] = useState<SortSpec[]>(two);
+    return (
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} sortState={sorts} onSortStateChange={takes ? setSorts : () => {}}>
+        <DataGridSortList />
+      </DataGridProvider>
+    );
+  }
+  function Server({ controlled }: { controlled: boolean }) {
+    const [spec, setSpec] = useState<ServerSpec>({ sorts: two, filters: [], searchText: "" });
+    const server = useDataGridServerRows<Row>({ fetchRows, getRowId: (r) => r.id, ...(controlled ? { spec, onSpecChange: setSpec } : { defaultSpec: { sorts: two } }) });
+    return (
+      <DataGridProvider {...server.providerProps} columns={columns}>
+        <DataGridSortList />
+      </DataGridProvider>
+    );
+  }
+
   it.each([
-    ["takes", ["Age", "Name"]],
-    ["refuses", ["Name", "Age"]],
-  ] as const)("shows no other order after a drop when a controlled sortState %s it", async (answer, settled) => {
-    const two = [{ columnId: "name", direction: "asc" as const }, { columnId: "age", direction: "desc" as const }];
-    function Controlled() {
-      const [sorts, setSorts] = useState<SortSpec[]>(two);
-      return (
-        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} sortState={sorts} onSortStateChange={answer === "takes" ? setSorts : () => {}}>
-          <DataGridSortList />
-        </DataGridProvider>
-      );
-    }
-    await render(<Controlled />);
+    ["a controlled sortState that takes it", <Controlled takes />, ["Age", "Name"]],
+    ["a controlled sortState that refuses it", <Controlled takes={false} />, ["Name", "Age"]],
+    ["a server grid that owns its spec", <Server controlled={false} />, ["Age", "Name"]],
+    ["a server grid with a controlled spec", <Server controlled />, ["Age", "Name"]],
+  ] as const)("shows no other order after a drop under %s", async (_name, grid, settled) => {
+    await render(grid);
     await page.getByRole("button", { name: "Sorts" }).click();
     await expect.poll(sortColumns).toEqual(["Name", "Age"]);
     const from = center(grips()[1]!);
