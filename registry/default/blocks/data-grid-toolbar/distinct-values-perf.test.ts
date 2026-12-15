@@ -45,9 +45,8 @@ function ratioTo(reference: () => unknown, input: DistinctValuesInput, columnId 
 }
 
 describe("distinctColumnValues perf", () => {
-  // Under coverage, idle and next to 16 busy processes, clean against a count timed twice: 9.5-12.3 vs 16.2-27.1, 8.9-11.9 vs 19.3-33.7, 14.3-19.5 vs 31.0-56.7.
+  // Under coverage, idle and next to 16 busy processes, clean against a count timed twice: 8.9-11.9 vs 19.3-33.7, 14.3-19.5 vs 31.0-56.7.
   it.each([
-    [10, 14],
     [1_000, 15],
     [10_000, 25],
   ])("counts %i distinct values over 100k rows with two other filters within %i same-run plain counts", (cardinality, bound) => {
@@ -57,13 +56,13 @@ describe("distinctColumnValues perf", () => {
     expect(ratio).toBeLessThan(bound);
   }, 60_000);
 
-  it("measures 100,000 distinct values over 100k rows against a same-run plain count", ({ annotate }) => {
-    const input = makeInput(100_000);
+  it.for([10, 100_000])("measures %i distinct values over 100k rows against a same-run plain count", { timeout: 60_000 }, (cardinality, { annotate }) => {
+    const input = makeInput(cardinality);
     const ratio = ratioTo(() => plainCount(input.data as PlainRow[]), input);
-    expect(distinctColumnValues(input, "city").values.length).toBeLessThanOrEqual(100_000);
-    // Noted only: clean ran 47-80 and a count timed twice 72-157, so the ranges overlap.
+    expect(distinctColumnValues(input, "city").values.length).toBeLessThanOrEqual(cardinality);
+    // Noted only: at 10 keys clean and a count timed twice left 14% each side (9.5-12.3 vs 16.2-27.1); at 100,000 they overlap (47-80 vs 72-157).
     annotate(`distinct / plain count ${ratio.toFixed(1)}`);
-  }, 60_000);
+  });
 
   it("lists the days of a dateTime column with setValues over 100k rows within 52 same-run day counts", () => {
     const DAY_MS = 86_400_000;

@@ -47,7 +47,6 @@ async function time(extra: Partial<BuildImportedRowsOptions<Row>>): Promise<numb
   return performance.now() - started;
 }
 
-
 describe("buildImportedRows validateRow at 100,000 rows", () => {
   it("adds at most 50% to the build for a sync validateRow", async () => {
     const validateRow = (row: Row) => (row["c0"] === "never" ? { c0: "x" } : null);
