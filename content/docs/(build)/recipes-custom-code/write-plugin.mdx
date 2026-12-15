@@ -96,6 +96,7 @@ A plugin with its own drag list shows the drop line of the grid. `DropLine` from
 
 - `edge` is `"before"` or `"after"`. `orientation="vertical"` draws the line on a column edge.
 - `gap` is the gap between the items on the spacing scale, such as `2` for `gap-2`. The line centers in it.
+- `flush` lays the line inside the edge instead of across it, for an edge that clips, such as the first row of the grid.
 - `dropEdgeAt(index, slot)` returns the edge for the item at `index` while a drag moves `slot.fromIndex` to `slot.toIndex`. It returns `undefined` for every other item.
 
 ## Related

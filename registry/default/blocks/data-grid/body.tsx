@@ -205,7 +205,7 @@ function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { r
  * Drag-to-reorder rows: one shared instance for the whole body (one indicator, one gesture), mirroring how DataGridHeader owns
  * useColumnReorder for its headers. The drop indicator is grid-placed on the boundary row's track in the canvas.
  */
-function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi: StoreApiOf, rowMarkers: ReturnType<typeof useDataGridRowMarkers>, gridOrigin: number) {
+function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi: StoreApiOf, rowMarkers: ReturnType<typeof useDataGridRowMarkers>, gridOrigin: number, rowCount: number) {
   const actions = useDataGridActions();
   const instanceId = useDataGridInstanceId();
   const hitTestRow = useCallback((clientX: number, clientY: number) => hitTestRowAt(instanceId, clientX, clientY), [instanceId]);
@@ -233,12 +233,13 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     viewVersion: () => storeApi.getState().viewIndex,
   });
   // A zero-height anchor on the boundary row's track; the drop line centers on it.
-  const rowDropIndicator = useMemo<{ boundary: number; edge: DropEdge; style: CSSProperties } | null>(() => {
+  const rowDropIndicator = useMemo<{ boundary: number; edge: DropEdge; flush: boolean; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
     const boundary = drag.position === "before" ? drag.overRow : drag.overRow + 1;
-    return { boundary, edge: drag.position, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
-  }, [rowReorder.dragState, gridOrigin]);
+    // the first and the last boundary lie on the edge of the rows, which clips a centered line
+    return { boundary, edge: drag.position, flush: boundary === 0 || boundary === rowCount, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
+  }, [rowReorder.dragState, gridOrigin, rowCount]);
   return { rowReorder, rowDropIndicator };
 }
 
@@ -445,7 +446,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
   const gridLine = (viewRowIndex: number) => Math.min(Math.max(viewRowIndex - gridOrigin + 1, 1), lastGridLine);
   rowRegistry.setLineBounds(gridOrigin, lastGridLine);
   const internalActions = useDataGridInternalActions();
-  const { rowReorder, rowDropIndicator } = useBodyRowReorder(scrollRef, storeApi, rowMarkers, gridOrigin);
+  const { rowReorder, rowDropIndicator } = useBodyRowReorder(scrollRef, storeApi, rowMarkers, gridOrigin, rowCount);
   const ariaRowIndexOffset = pinnedTopCount + headerRowCount - 1;
   // The body re-renders every window tick anyway, so the writes cost nothing extra, and DataGridRow stays memoized
   // without windowStart in its props; a detail toggle re-renders no row below it.
@@ -483,7 +484,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         />
         {rowDropIndicator && (
           <div key={rowDropIndicator.boundary} style={rowDropIndicator.style}>
-            <DropLine edge={rowDropIndicator.edge} />
+            <DropLine edge={rowDropIndicator.edge} flush={rowDropIndicator.flush} />
           </div>
         )}
       </div>

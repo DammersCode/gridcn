@@ -202,6 +202,27 @@ describe("row reorder (marker drag)", () => {
     await expect.poll(visualOrder).toEqual(["Person 1", "Person 2", "Person 0", "Person 3", "Person 4", "Person 5", "Person 6", "Person 7"]);
   });
 
+  it.each([
+    ["before the first row", 3, "Person 0", "before"],
+    ["after the last row", 0, "Person 3", "after"],
+  ] as const)("keeps the line inside the rows %s", async (_name, from, targetName, edge) => {
+    await render(<DataGrid data={makeRows(4)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const target = rows().find((r) => dataCell(r).textContent === targetName)!.getBoundingClientRect();
+    const y = edge === "before" ? target.top + 3 : target.bottom - 3;
+    const handle = markerCell(from).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.height).toBe(4);
+    expect(line.top).toBeGreaterThanOrEqual(target.top - 0.5);
+    expect(line.bottom).toBeLessThanOrEqual(target.bottom + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
   it("a plain marker mode leaves a marker drag as pure row selection", async () => {
     await render(
       <div style={{ height: 400 }}>

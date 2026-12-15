@@ -12,11 +12,13 @@ export type DropLineProps = ComponentProps<"div"> & {
   orientation?: "horizontal" | "vertical" | undefined;
   /** The gap between the items on the Tailwind spacing scale, such as 2 for `gap-2`; the line centers in it. Default 0. */
   gap?: number | undefined;
+  /** Lay the line inside the edge instead of across it, for the outer edge of a clipping box such as the grid. Default false. */
+  flush?: boolean | undefined;
 };
 
 /** The line that shows where a dragged row, filter, sort or column lands: on the `edge` of its positioned parent. */
 export function DropLine(props: DropLineProps): ReactNode {
-  const { edge, orientation = "horizontal", gap = 0, className, style, ...rest } = props;
+  const { edge, orientation = "horizontal", gap = 0, flush = false, className, style, ...rest } = props;
   const side = orientation === "horizontal" ? (edge === "before" ? "top" : "bottom") : edge === "before" ? "insetInlineStart" : "insetInlineEnd";
   return (
     <div
@@ -30,7 +32,7 @@ export function DropLine(props: DropLineProps): ReactNode {
         className,
       )}
       // half the gap plus half the 4px line, so the line centers between the items
-      style={{ [side]: `calc(var(--spacing) * ${-(gap / 2 + 0.5)})`, ...style }}
+      style={{ [side]: flush ? 0 : `calc(var(--spacing) * ${-(gap / 2 + 0.5)})`, ...style }}
     />
   );
 }

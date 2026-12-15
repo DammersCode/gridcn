@@ -99,7 +99,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
    * translates by -scrollLeft), a pinned boundary column reuses the exact pinned-cell offset,
    * so the line lands at the cell's rendered edge either way.
    */
-  const dropIndicator = useMemo<{ key: string; style: CSSProperties } | null>(() => {
+  const dropIndicator = useMemo<{ key: string; flush: boolean; style: CSSProperties } | null>(() => {
     if (!dragState?.overId) return null;
     let boundaryId = dragState.overId;
     if (columnGroupModel) {
@@ -135,7 +135,9 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       zIndex: GRID_LAYER.header,
       pointerEvents: "none",
     };
-    return { key: `${boundaryId}:${dragState.position}`, style };
+    // the outer edges of the header clip a line centered on them
+    const flush = dragState.position === "before" ? columns[0]?.id === boundaryId : columns.at(-1)?.id === boundaryId;
+    return { key: `${boundaryId}:${dragState.position}`, flush, style };
   }, [dragState, columns, renderedColumns, layout.widths, markerColOffset, columnGroupModel, headerRowCount]);
 
   const layerStyle: CSSProperties = {
@@ -182,7 +184,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
   // keyed by boundary, so the line fades in again at each new place
   const indicator = dragState && dropIndicator && (
     <div key={dropIndicator.key} style={dropIndicator.style}>
-      <DropLine edge={dragState.position} orientation="vertical" />
+      <DropLine edge={dragState.position} orientation="vertical" flush={dropIndicator.flush} />
     </div>
   );
 
