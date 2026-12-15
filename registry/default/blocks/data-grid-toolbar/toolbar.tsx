@@ -16,7 +16,8 @@ export type DataGridToolbarProps = {
 
 /** Scrolls a keyboard-focused control past the scroll padding of a sideways scroller, clear of its edge fade; WebKit's own focus scroll ignores the padding. */
 export function revealFocusVisible(event: FocusEvent<HTMLElement>): void {
-  if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // React bubbles focus out of portaled lists, which this scroller does not hold
+  if (event.currentTarget.contains(event.target) && event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 /**

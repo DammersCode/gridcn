@@ -370,7 +370,8 @@ describe("filter menu widths of every field kind", () => {
         const scroller = popup.querySelector("[role=list]")!.parentElement!;
         if (width === 640) expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth); // two groups deep scroll sideways here
         if (scroller.scrollWidth > scroller.clientWidth) {
-          await userEvent.keyboard("{Shift}"); // keyboard modality, so a script focus is :focus-visible as a Tab focus is
+          // keyboard modality makes a script focus :focus-visible in Chromium and Firefox; WebKit draws no ring for a script focus(), so there only the Tab checks prove the ring
+          await userEvent.keyboard("{Shift}");
           const deepField = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox]")].at(-2)!;
           const rightmost = tabbables(scroller).reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
           scroller.scrollLeft = scroller.scrollWidth;
@@ -417,7 +418,7 @@ describe("filter menu widths of every field kind", () => {
     ["Filter operator", "is inside the sales region that the account manager owns this quarter"],
     ["Filter column", "Sales region that the account manager owns this quarter and the next"],
   ] as const) {
-  it(`a ${list} label longer than the viewport wraps inside it`, async () => {
+  it(`a ${list} label longer than the viewport wraps inside it, clipped nowhere`, async () => {
     await page.viewport(414, 800);
     const NO_REGIONS: { id: string; region: string; owner: string }[] = [];
     const regionColumns = defineColumns<{ id: string; region: string; owner: string }>()([
@@ -435,6 +436,7 @@ describe("filter menu widths of every field kind", () => {
     const option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.includes(label))!;
     expect(option.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
     expect(option.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    expect(clipped(option.closest("[data-slot=select-content]")!)).toEqual([]);
     await userEvent.keyboard("{Escape}");
   });
   }

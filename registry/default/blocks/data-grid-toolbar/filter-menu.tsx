@@ -711,9 +711,9 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
           <WidestValue words={ctx.usedLabels.columns} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-max max-w-(--available-width) min-w-(--anchor-width)">
           {rowColumns.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
+            <SelectItem key={c.id} value={c.id} className="*:whitespace-normal">
               {columnLabelText(c)}
             </SelectItem>
           ))}
@@ -732,9 +732,9 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
           <WidestValue words={ctx.usedLabels.operators} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-max max-w-(--available-width) min-w-(--anchor-width)">
           {operators.map((op) => (
-            <SelectItem key={op} value={op}>
+            <SelectItem key={op} value={op} className="*:whitespace-normal">
               {operatorLabel(op, labels.filterOperators, custom)}
             </SelectItem>
           ))}
