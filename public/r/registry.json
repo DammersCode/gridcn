@@ -1328,6 +1328,11 @@
           "target": "components/data-grid/pivot-columns.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/drop-line.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/drop-line.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/pivot-note.tsx",
           "type": "registry:component",
           "target": "components/data-grid/pivot-note.tsx"
@@ -6881,5 +6886,6 @@
         "data"
       ]
     }
-  ]
+  ],
+  "files": []
 }

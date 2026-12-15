@@ -90,6 +90,15 @@ A click on the button tints the second column across the rendered rows. The band
 
 An inline `plugins={[plugin]}` array is safe while the plugin object keeps its identity. A new object with the same `name` and a changed member makes the grid resolve the plugins again.
 
+## Show a drop line
+
+A plugin with its own drag list shows the drop line of the grid. `DropLine` from `data-grid-sdk` is the line of the header, the rows, the sort list, and the filter menu. Render it inside the item where the dragged item lands. That item needs `position: relative`.
+
+- `edge` is `"before"` or `"after"`. `orientation="vertical"` draws the line on a column edge.
+- `gap` is the gap between the items on the spacing scale, such as `2` for `gap-2`. The line centers in it.
+- `flush` lays the line inside the edge instead of across it, for an edge that clips, such as the first row of the grid.
+- `dropEdgeAt(index, slot)` returns the edge for the item at `index` while a drag moves `slot.fromIndex` to `slot.toIndex`. It returns `undefined` for every other item.
+
 ## Related
 
 - [Plugin overlays](/docs/plugins/plugin-overlays): every `ctx` field and the coordinate rules.

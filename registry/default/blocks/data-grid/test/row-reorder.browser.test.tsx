@@ -172,7 +172,7 @@ describe("row reorder (marker drag)", () => {
       .toBe(3);
   });
 
-  it("shows exactly one drop indicator at the boundary row's edge during the drag", async () => {
+  it("shows exactly one drop indicator centered on the boundary row's edge, keeps the rows in place, and drops there", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" rowMarkers="reorder" />
@@ -183,6 +183,7 @@ describe("row reorder (marker drag)", () => {
     const rect = dragged.getBoundingClientRect();
     const target = rows().find((r) => dataCell(r).textContent === "Person 3")!;
     const targetRect = target.getBoundingClientRect();
+    const before = rows().map((row) => row.getBoundingClientRect().toJSON());
 
     // arm the drag by hovering the TOP half of row 3 (indicator above row 3)
     await dragged.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: rect.left + 2, clientY: rect.top + rect.height / 2 }));
@@ -191,11 +192,34 @@ describe("row reorder (marker drag)", () => {
 
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
     const indicatorRect = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(Math.abs(indicatorRect.top - targetRect.top)).toBeLessThan(2);
+    expect(Math.abs(indicatorRect.top + indicatorRect.height / 2 - targetRect.top)).toBeLessThan(1);
     expect(document.querySelector(gridAttrSelector("dropIndicator"))).toHaveAttribute("aria-hidden", "true");
+    expect(rows().map((row) => row.getBoundingClientRect().toJSON())).toEqual(before);
 
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+    await expect.poll(visualOrder).toEqual(["Person 1", "Person 2", "Person 0", "Person 3", "Person 4", "Person 5", "Person 6", "Person 7"]);
+  });
+
+  it.each([
+    ["before the first row", 3, "Person 0", "before"],
+    ["after the last row", 0, "Person 3", "after"],
+  ] as const)("keeps the line inside the rows %s", async (_name, from, targetName, edge) => {
+    await render(<DataGrid data={makeRows(4)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const target = rows().find((r) => dataCell(r).textContent === targetName)!.getBoundingClientRect();
+    const y = edge === "before" ? target.top + 3 : target.bottom - 3;
+    const handle = markerCell(from).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.height).toBe(4);
+    expect(line.top).toBeGreaterThanOrEqual(target.top - 0.5);
+    expect(line.bottom).toBeLessThanOrEqual(target.bottom + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });
 

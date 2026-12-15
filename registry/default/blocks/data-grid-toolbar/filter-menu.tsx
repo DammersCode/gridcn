@@ -25,7 +25,9 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   MAX_FILTER_GROUP_DEPTH,
+  DropLine,
   columnLabelText,
+  dropEdgeAt,
   forEachFilterSpec,
   hasBlankOperand,
   isFilterGroup,
@@ -35,6 +37,7 @@ import {
   resolveFilterOperators,
   useDataGridSelector,
   useDataGridStoreApi,
+  type DropEdge,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { appendChild, locateNode, moveSibling, oppositeJoin, removeNode, updateNode, withNot } from "./filter-tree-edit";
 import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } from "./operators-for-column-type";
@@ -414,12 +417,6 @@ type FilterListProps = {
 
 type DragSlot = { fromIndex: number; toIndex: number };
 
-/** The edge of the node at the target slot where the dragged node lands. */
-function dropEdgeAt(index: number, slot: DragSlot | null): DropEdge | undefined {
-  if (!slot || slot.fromIndex === slot.toIndex || index !== slot.toIndex) return undefined;
-  return slot.toIndex < slot.fromIndex ? "before" : "after";
-}
-
 /** One sibling list with its own drag context, so a drag never leaves its level. */
 function FilterList(props: FilterListProps): ReactNode {
   const { dnd, nodes, parent, depth, path, ctx, className } = props;
@@ -509,23 +506,6 @@ function ConnectorCell(props: { index: number; join: FilterGroup["join"]; parent
   );
 }
 
-type DropEdge = "before" | "after";
-
-/** The line that shows where the dragged node lands, on the edge of the target node. */
-function DropIndicator(props: { edge: DropEdge }): ReactNode {
-  return (
-    <div
-      aria-hidden
-      data-grid-filter-drop-indicator=""
-      data-edge={props.edge}
-      className={cn(
-        "pointer-events-none absolute inset-x-0 z-20 h-1 rounded-full bg-primary ring-2 ring-background motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150",
-        props.edge === "before" ? "-top-1.5" : "-bottom-1.5",
-      )}
-    />
-  );
-}
-
 type NodePosition = { index: number; total: number; parentId: string | undefined; join: FilterGroup["join"]; path: string; dropEdge: DropEdge | undefined; ctx: FilterMenuContext };
 
 /** The keydown of a drag handle: ArrowUp/ArrowDown and Backspace/Delete win over dnd-kit's own keyboard sensor. */
@@ -597,7 +577,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       role="listitem"
       className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
     >
-      {dropEdge && <DropIndicator edge={dropEdge} />}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === props.total - 1} data-grid-filter-drop-indicator="" />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
       <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-md border p-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -661,7 +641,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
     >
-      {dropEdge && <DropIndicator edge={dropEdge} />}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === props.total - 1} data-grid-filter-drop-indicator="" />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
       <ButtonGroup data-grid-filter-segments="" className="min-w-0 flex-1 max-sm:flex-wrap">
       <Select

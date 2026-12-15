@@ -262,6 +262,7 @@ export function useDataGridSourcePivots(): boolean {
 }
 export { setCellValue } from "./columns/column-helpers";
 export { columnLabelText } from "./columns/column-format-helpers";
+export { DropLine, dropEdgeAt, type DropEdge, type DropLineProps } from "./drop-line";
 export { COLUMN_WIDTH_STEP, shownColumnWidth } from "./columns/column-step";
 export { validateContextsFor } from "./validation/validate-context";
 export { applyChangeWith, createHistory, type ApplyChangeOptions, type History, type HistoryOptions } from "./interaction/history";

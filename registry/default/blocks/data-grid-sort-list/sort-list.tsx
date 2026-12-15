@@ -21,7 +21,7 @@ import {
   type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { columnLabelText, reportCallbackError, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, DropLine, dropEdgeAt, reportCallbackError, useDataGridSelector, type DropEdge } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 type SortableModule = typeof import("./sortable");
 let sortableModule: SortableModule | null = null;
@@ -92,7 +92,7 @@ function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): r
  * Popover listing active sorts as one aligned grid row per sort (field select, direction select,
  * trash icon-button, drag handle; footer "Add sort" and "Clear all" (`labels.sort.clearSorts`) buttons), built from this
  * repo's own Base UI components. Reordering uses `@dnd-kit/react`'s
- * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
+ * sortable primitives (handle-initiated pointer drag; the rows stay in place and a {@link DropLine} shows where the row lands),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
  * sensor (see {@link SortRow}'s `onKeyDown`). Precedence is array order in `SortSpec[]`; a
  * reorder round-trips through `setSortState` in the new order.
@@ -115,17 +115,9 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const sortableColumns = (pivotColumn ? [...columns, pivotColumn] : columns).filter((c) => c.sortable !== false);
   const sortedColumnIds = useMemo(() => new Set(sorts.map((s) => s.columnId)), [sorts]);
 
-  // The order under the pointer: the rows make room while a row is dragged, and the sort changes once, on drop.
-  // It holds only for the sorts it was built from, so a sort change from outside wins.
-  type DragOrder = { order: readonly string[]; base: typeof sorts };
-  const [dragOrder, setDragOrder] = useState<DragOrder | null>(null);
-  const dragOrderRef = useRef<DragOrder | null>(null);
-  const showDragOrder = useCallback((next: DragOrder | null) => {
-    dragOrderRef.current = next;
-    setDragOrder(next);
-  }, []);
-  const orderOf = (drag: DragOrder | null) => (drag?.base === sorts ? drag.order : null);
-  const rowIds = orderOf(dragOrder) ?? sorts.map((s) => s.columnId);
+  // The rows stay in place while a row is dragged; the line shows where it lands, and the sort changes once, on drop.
+  const [slot, setSlot] = useState<{ fromIndex: number; toIndex: number } | null>(null);
+  const rowIds = sorts.map((s) => s.columnId);
   const [keyedRows, setKeyedRows] = useState(() => keyRows([], rowIds));
   if (keyedRows.length !== rowIds.length || keyedRows.some((row, i) => row.columnId !== rowIds[i])) setKeyedRows(keyRows(keyedRows, rowIds));
 
@@ -252,23 +244,24 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
           </div>
           {sorts.length > 0 && (
             <dnd.SortableList<SortRowDragData>
-              onDragStart={lockRootScroll}
+              onDragStart={(sourceData) => {
+                lockRootScroll();
+                if (sourceData) setSlot({ fromIndex: sourceData.index, toIndex: sourceData.index });
+              }}
               onDragOver={(sourceData, targetData) => {
-                if (!sourceData || !targetData || sourceData.columnId === targetData.columnId) return;
-                const order = orderOf(dragOrderRef.current) ?? sorts.map((s) => s.columnId);
-                showDragOrder({ order: moveItem(order, order.indexOf(sourceData.columnId), order.indexOf(targetData.columnId)), base: sorts });
+                setSlot(sourceData && targetData ? { fromIndex: sourceData.index, toIndex: targetData.index } : null);
               }}
               onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
-                const order = orderOf(dragOrderRef.current);
                 // dnd-kit calls this in a transition; a sync commit lets a controlled sortState land before the browser paints the old order.
                 flushSync(() => {
-                  showDragOrder(null);
+                  setSlot(null);
                   const columnId = sourceData?.columnId;
-                  if (canceled || !columnId) return;
+                  if (canceled || !columnId || !targetData) return;
+                  // by column, so a sort change from outside during the drag never moves the wrong row
                   const fromIndex = sorts.findIndex((s) => s.columnId === columnId);
-                  const toIndex = order ? order.indexOf(columnId) : targetData?.index;
-                  if (fromIndex === -1 || toIndex === undefined || toIndex === -1) return;
+                  const toIndex = sorts.findIndex((s) => s.columnId === targetData.columnId);
+                  if (fromIndex === -1 || toIndex === -1) return;
                   reorderSorts(fromIndex, toIndex, columnId);
                 });
               }}
@@ -292,6 +285,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
                           availableColumns={availableColumns}
                           labels={labels}
                           sortable={sortable}
+                          dropEdge={dropEdgeAt(index, slot)}
                           onUpdate={updateSort}
                           onRemove={removeSort}
                           onArrowReorder={(toIndex) => reorderSorts(sortIndex, toIndex, sort.columnId)}
@@ -333,6 +327,7 @@ type SortRowProps = {
   availableColumns: { id: string; header: string | ReactNode; headerText?: string | undefined }[];
   labels: DataGridLabels;
   sortable: SortableRow;
+  dropEdge: DropEdge | undefined;
   onUpdate: (index: number, next: Partial<SortSpec>) => void;
   onRemove: (index: number) => void;
   onArrowReorder: (toIndex: number) => void;
@@ -341,7 +336,7 @@ type SortRowProps = {
 
 /** One sort row: `sortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
 function SortRow(props: SortRowProps): ReactNode {
-  const { sort, index, total, availableColumns, labels, sortable, onUpdate, onRemove, onArrowReorder, gripRef } = props;
+  const { sort, index, total, availableColumns, labels, sortable, dropEdge, onUpdate, onRemove, onArrowReorder, gripRef } = props;
   const { ref, handleRef, isDragSource } = sortable;
   const sorted = availableColumns.find((c) => c.id === sort.columnId);
   const columnText = sorted ? columnLabelText(sorted) : sort.columnId;
@@ -370,10 +365,12 @@ function SortRow(props: SortRowProps): ReactNode {
       data-grid-sort-row=""
       role="listitem"
       className={cn(
-        "flex items-center gap-1.5 transition-transform motion-reduce:transition-none",
-        isDragSource && "z-10 scale-[1.01] opacity-90 shadow-lg",
+        "relative flex items-center gap-1.5 transition-transform motion-reduce:transition-none",
+        isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
     >
+      {/* the scrolling list clips a line in the gap past the first or the last row */}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === total - 1} />}
       <ButtonGroup className="min-w-0 flex-1">
       <Select
         value={sort.columnId}

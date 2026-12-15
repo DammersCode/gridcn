@@ -739,7 +739,7 @@ describe("resize handle position + hover affordance", () => {
 });
 
 describe("single drop indicator", () => {
-  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, at the boundary track edge", async () => {
+  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, centered on the boundary; the headers stay until the drop", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
@@ -749,6 +749,7 @@ describe("single drop indicator", () => {
     const idHeader = headerCells()[0]!;
     const emailHeader = headerCells()[2]!;
     const emailRect = emailHeader.getBoundingClientRect();
+    const before = headerCells().map((cell) => cell.getBoundingClientRect().toJSON());
 
     const rect = idHeader.getBoundingClientRect();
     await idHeader.dispatchEvent(
@@ -768,7 +769,9 @@ describe("single drop indicator", () => {
     expect(indicators).toHaveLength(1);
     const indicatorRect = (indicators[0] as HTMLElement).getBoundingClientRect();
     // dropping after email (pointer near its right edge) -> boundary is email's right edge.
-    expect(Math.abs(indicatorRect.left - emailRect.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(indicatorRect.left + indicatorRect.width / 2 - emailRect.right)).toBeLessThanOrEqual(1);
+    expect(indicators[0]).toHaveAttribute("data-edge", "after");
+    expect(headerCells().map((cell) => cell.getBoundingClientRect().toJSON())).toEqual(before);
 
     expect(document.querySelectorAll("[data-drop-before]")).toHaveLength(0);
     expect(document.querySelectorAll("[data-drop-after]")).toHaveLength(0);
@@ -776,6 +779,42 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
     expect(document.querySelectorAll(gridAttrSelector("dropIndicator"))).toHaveLength(0);
+    await expect.poll(() => headerCells().map((cell) => cell.textContent)).toEqual(["Name", "Email", "ID", "Age"]);
+  });
+
+  it.each([
+    ["before the first column", 1, 0, "before"],
+    ["after the last column", 0, 3, "after"],
+  ] as const)("keeps the line inside the grid %s", async (_name, from, to, edge) => {
+    await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[440px]" enableColumnReorder />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const fromRect = headerCells()[from]!.getBoundingClientRect();
+    const target = headerCells()[to]!.getBoundingClientRect();
+    await headerCells()[from]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: fromRect.left + 10, clientY: fromRect.top + fromRect.height / 2 }));
+    const x = edge === "before" ? target.left + 3 : target.right - 3;
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: x, clientY: target.top + target.height / 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.width).toBe(4);
+    expect(line.left).toBeGreaterThanOrEqual(target.left - 0.5);
+    expect(line.right).toBeLessThanOrEqual(target.right + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
+  });
+
+  it("centers the line on the first column's start edge when a marker column sits before it", async () => {
+    await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[480px]" enableColumnReorder rowMarkers="number" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const dataHeaders = () => headerCells().filter((cell) => cell.hasAttribute("data-column-id"));
+    const fromRect = dataHeaders()[1]!.getBoundingClientRect();
+    const target = dataHeaders()[0]!.getBoundingClientRect();
+    await dataHeaders()[1]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: fromRect.left + 10, clientY: fromRect.top + fromRect.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: target.left + 3, clientY: target.top + target.height / 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(Math.abs(line.left + line.width / 2 - target.left)).toBeLessThanOrEqual(1);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });
 
   it("renders no drop indicator while not dragging", async () => {
