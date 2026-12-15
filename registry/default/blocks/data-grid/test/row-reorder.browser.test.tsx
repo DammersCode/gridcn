@@ -216,9 +216,10 @@ describe("row reorder (marker drag)", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(line.height).toBe(4);
-    expect(line.top).toBeGreaterThanOrEqual(target.top - 0.5);
-    expect(line.bottom).toBeLessThanOrEqual(target.bottom + 0.5);
+    expect(line.height).toBe(2);
+    // the 1px ring stays inside too
+    expect(line.top - 1).toBeGreaterThanOrEqual(target.top - 0.5);
+    expect(line.bottom + 1).toBeLessThanOrEqual(target.bottom + 0.5);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });

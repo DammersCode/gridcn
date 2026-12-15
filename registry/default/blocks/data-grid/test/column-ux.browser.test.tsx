@@ -795,9 +795,10 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: x, clientY: target.top + target.height / 2 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(line.width).toBe(4);
-    expect(line.left).toBeGreaterThanOrEqual(target.left - 0.5);
-    expect(line.right).toBeLessThanOrEqual(target.right + 0.5);
+    expect(line.width).toBe(2);
+    // the 1px ring stays inside too
+    expect(line.left - 1).toBeGreaterThanOrEqual(target.left - 0.5);
+    expect(line.right + 1).toBeLessThanOrEqual(target.right + 0.5);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });

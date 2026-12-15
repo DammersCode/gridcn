@@ -233,12 +233,12 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     viewVersion: () => storeApi.getState().viewIndex,
   });
   // A zero-height anchor on the boundary row's track; the drop line centers on it.
-  const rowDropIndicator = useMemo<{ boundary: number; edge: DropEdge; flush: boolean; style: CSSProperties } | null>(() => {
+  const rowDropIndicator = useMemo<{ edge: DropEdge; flush: boolean; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
     const boundary = drag.position === "before" ? drag.overRow : drag.overRow + 1;
     // the first and the last boundary lie on the edge of the rows, which clips a centered line
-    return { boundary, edge: drag.position, flush: boundary === 0 || boundary === rowCount, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
+    return { edge: drag.position, flush: boundary === 0 || boundary === rowCount, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
   }, [rowReorder.dragState, gridOrigin, rowCount]);
   return { rowReorder, rowDropIndicator };
 }
@@ -483,7 +483,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           pinTrack={{ pins: layout.pins, trackLefts: layout.trackLefts, trackRights: layout.trackRights, renderedUnpinnedRange: unpinnedWindowRange(renderedColumns, layout.pins) }}
         />
         {rowDropIndicator && (
-          <div key={rowDropIndicator.boundary} style={rowDropIndicator.style}>
+          <div style={rowDropIndicator.style}>
             <DropLine edge={rowDropIndicator.edge} flush={rowDropIndicator.flush} />
           </div>
         )}

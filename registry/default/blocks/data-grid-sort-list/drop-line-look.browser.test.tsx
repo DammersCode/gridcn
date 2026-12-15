@@ -52,7 +52,7 @@ async function lookWhileDragging(from: Element, to: Element, id?: number) {
 }
 
 describe("drop line look", { timeout: 60_000 }, () => {
-  it("is one look on the sort list, the filter menu, the header, and the rows: a 4px primary pill with a background ring", async () => {
+  it("is one look on the sort list, the filter menu, the header, and the rows: a square 2px primary line with a 1px background ring", async () => {
     const sortGrid = await render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultSortState={[{ columnId: "name", direction: "asc" }, { columnId: "age", direction: "asc" }]}>
         <DataGridToolbar>
@@ -109,10 +109,12 @@ describe("drop line look", { timeout: 60_000 }, () => {
     const handle = (row: number) => document.querySelector(`[data-grid-row-index="${row}"] [data-grid-reorder-handle]`)!;
     const bodyRows = await lookWhileDragging(handle(0), document.querySelector('[data-grid-row-index="2"]')!, 1);
 
-    expect(sortList.thickness).toBe(4);
+    expect(sortList.thickness).toBe(2);
     expect(sortList.color).toBe(tokenValue("bg-primary", "backgroundColor"));
     expect(sortList.ring).toContain(tokenValue("bg-background", "backgroundColor"));
-    expect(Number.parseFloat(sortList.radius)).toBeGreaterThanOrEqual(2);
+    expect(sortList.ring).toContain("0px 0px 0px 1px");
+    expect(sortList.radius).toBe("0px");
+    expect(sortList.animation).toBe("none");
     expect({ filterMenu, headerLine, bodyRows }).toEqual({ filterMenu: sortList, headerLine: sortList, bodyRows: sortList });
   });
 });
