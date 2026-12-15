@@ -100,7 +100,8 @@ describe("vertical scroll offset", () => {
       return { rerender: (next: typeof props) => result.rerender(view(next)) };
     };
 
-    it("keeps every row in place when incremental scrolling crosses the rebase threshold", async () => {
+    // 260 frames one by one: 4.2 s in Windows WebKit, 8 s in Linux WebKit, where a loaded run passed the default 15 s
+    it("keeps every row in place when incremental scrolling crosses the rebase threshold", { timeout: 60_000 }, async () => {
       await renderGrid({});
       const grid = gridEl();
       const headerOffset = rowsOffsetFromScroll()[0]!;
