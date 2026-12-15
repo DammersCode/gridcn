@@ -112,13 +112,21 @@ describe("row geometry at 100k rows", () => {
     expect(ratio).toBeLessThan(3);
   });
 
-  it("toggles a detail row in the middle by shifting the tail, under 0.7x of a plain geometry build timed next to it (about 0.5x measured)", ({ annotate }) => {
+  it("toggles a detail row in the middle by shifting the tail, under 0.8x of a plain geometry build timed next to it (about 0.3-0.5x measured)", ({ annotate }) => {
     const grid = makeStore({ detail: detailRows, renderDetail: () => null, defaultData: rows, defaultDetailExpanded: { mode: "collapsed", ids: ["r10"] } });
     const build = () => variableGeometry(ROW_COUNT, () => undefined, 36, { detailOf: () => 0 });
-    const toggle = () => grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
-    // Fastest of each side, since load only slows a run: the median of 11 pairs read 0.76 under 16 busy processes, 0.36-0.53 idle.
-    const { ratio } = fastestRatio(toggle, build, 0.7, { warmup: 2, minRounds: 11 });
-    annotate(`mid toggle / plain geometry build ${ratio.toFixed(2)}, budget 0.7`);
-    expect(ratio).toBeLessThan(0.7);
+    // One expand plus one collapse against two builds, so each sample times both directions.
+    const expandAndCollapse = () => {
+      grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
+      grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
+    };
+    const buildTwice = () => {
+      build();
+      build();
+    };
+    // Fastest of each side over a fixed 25 rounds: 0.24-0.77 idle and under 16 busy processes, 0.89-1.00 with the geometry built twice.
+    const { ratio } = fastestRatio(expandAndCollapse, buildTwice, 0.8, { warmup: 5, minRounds: 25, maxRounds: 25 });
+    annotate(`mid toggle / plain geometry build ${ratio.toFixed(2)}, budget 0.8`);
+    expect(ratio).toBeLessThan(0.8);
   });
 });
