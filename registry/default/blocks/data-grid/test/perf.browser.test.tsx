@@ -104,6 +104,6 @@ describe("jump sequence scroll", () => {
     expect(result.longestFrameMs).toBeLessThan(budget({ floor: 500, cap: 1000, k: 150 / IDLE_LOOP_MS, reference: loopMs }));
     // a share, not a count: the window holds only about 30 slow frames, so a scaled count cannot fail
     expect(result.framesOver50 / result.frames).toBeLessThanOrEqual(budget({ floor: 0.2, cap: 0.4, k: 0.2 / IDLE_LOOP_MS, reference: loopMs, ciFactor: 1 }));
-    expect(result.longTaskMs.reduce((a, b) => a + b, 0)).toBeLessThan(budget({ floor: 1000, cap: 2000, k: 300 / IDLE_LOOP_MS, reference: loopMs }));
+    if (longTasksObservable) expect(result.longTaskMs.reduce((a, b) => a + b, 0)).toBeLessThan(budget({ floor: 1000, cap: 2000, k: 300 / IDLE_LOOP_MS, reference: loopMs }));
   });
 });

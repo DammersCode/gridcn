@@ -121,7 +121,7 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     await settle(server);
     const landings = server.calls.length - callsBefore;
     await annotate(`perf ${kind} vertical fling: longTasks=${count} total=${Math.round(totalMs)}ms landings=${landings} heldBytes=${heldBytes(latest())}`);
-    if (kind === "pivot") expect(totalMs).toBeLessThan(longTaskBudgetMs());
+    if (kind === "pivot" && longTasksObservable) expect(totalMs).toBeLessThan(longTaskBudgetMs());
     expect(landings).toBeGreaterThan(1);
     expect(server.calls.every((call) => call.childKind === "groups")).toBe(true);
     if (kind === "pivot") {
