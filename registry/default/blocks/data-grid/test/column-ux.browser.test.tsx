@@ -739,7 +739,7 @@ describe("resize handle position + hover affordance", () => {
 });
 
 describe("single drop indicator", () => {
-  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, at the boundary track edge", async () => {
+  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, centered on the boundary; the headers stay until the drop", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
@@ -749,6 +749,7 @@ describe("single drop indicator", () => {
     const idHeader = headerCells()[0]!;
     const emailHeader = headerCells()[2]!;
     const emailRect = emailHeader.getBoundingClientRect();
+    const before = headerCells().map((cell) => cell.getBoundingClientRect().toJSON());
 
     const rect = idHeader.getBoundingClientRect();
     await idHeader.dispatchEvent(
@@ -768,7 +769,9 @@ describe("single drop indicator", () => {
     expect(indicators).toHaveLength(1);
     const indicatorRect = (indicators[0] as HTMLElement).getBoundingClientRect();
     // dropping after email (pointer near its right edge) -> boundary is email's right edge.
-    expect(Math.abs(indicatorRect.left - emailRect.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(indicatorRect.left + indicatorRect.width / 2 - emailRect.right)).toBeLessThanOrEqual(1);
+    expect(indicators[0]).toHaveAttribute("data-edge", "after");
+    expect(headerCells().map((cell) => cell.getBoundingClientRect().toJSON())).toEqual(before);
 
     expect(document.querySelectorAll("[data-drop-before]")).toHaveLength(0);
     expect(document.querySelectorAll("[data-drop-after]")).toHaveLength(0);
@@ -776,6 +779,7 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
     expect(document.querySelectorAll(gridAttrSelector("dropIndicator"))).toHaveLength(0);
+    await expect.poll(() => headerCells().map((cell) => cell.textContent)).toEqual(["Name", "Email", "ID", "Age"]);
   });
 
   it("renders no drop indicator while not dragging", async () => {

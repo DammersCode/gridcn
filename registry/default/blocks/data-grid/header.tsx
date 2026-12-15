@@ -19,6 +19,7 @@ import { isInlineStartHalf } from "./virtualization/direction";
 import { dropBoundaryId, dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
 import { DataGridGroupHeaderCell } from "./columns/group-header-cell";
 import { at } from "./lib/typed";
+import { DropLine } from "./drop-line";
 
 export type { HeaderCellRenderCtx, HeaderCellRenderer } from "./header-cell";
 
@@ -93,12 +94,12 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
   });
 
   /**
-   * Single drop-indicator line at the reorder drag's current boundary. Grid-placed on the boundary
+   * Zero-width anchor of the drop line at the reorder drag's current boundary. Grid-placed on the boundary
    * column's own track: an unpinned column gets raw track coords (the header layer already
    * translates by -scrollLeft), a pinned boundary column reuses the exact pinned-cell offset,
    * so the line lands at the cell's rendered edge either way.
    */
-  const dropIndicator = useMemo<{ index: number; style: CSSProperties } | null>(() => {
+  const dropIndicator = useMemo<{ key: string; style: CSSProperties } | null>(() => {
     if (!dragState?.overId) return null;
     let boundaryId = dragState.overId;
     if (columnGroupModel) {
@@ -130,12 +131,11 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       insetBlockStart: 0,
       insetInlineStart,
       height: "100%",
-      width: 2,
+      width: 0,
       zIndex: GRID_LAYER.header,
       pointerEvents: "none",
-      backgroundColor: "var(--color-primary)",
     };
-    return { index, style };
+    return { key: `${boundaryId}:${dragState.position}`, style };
   }, [dragState, columns, renderedColumns, layout.widths, markerColOffset, columnGroupModel, headerRowCount]);
 
   const layerStyle: CSSProperties = {
@@ -179,7 +179,12 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     />
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
-  const indicator = dragState && dropIndicator && <div data-grid-drop-indicator="" aria-hidden="true" style={dropIndicator.style} />;
+  // keyed by boundary, so the line fades in again at each new place
+  const indicator = dragState && dropIndicator && (
+    <div key={dropIndicator.key} style={dropIndicator.style}>
+      <DropLine edge={dragState.position} orientation="vertical" />
+    </div>
+  );
 
   if (headerRows.length === 0) {
     return (

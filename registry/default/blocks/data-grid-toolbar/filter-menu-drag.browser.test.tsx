@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { dropLines } from "@/registry/default/blocks/data-grid/test/drop-line.test-helper";
 import { DataGridToolbar, DataGridFilterMenu } from "./data-grid-toolbar";
 import "@/app/global.css";
 
@@ -79,9 +80,13 @@ describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () =>
   it("shows one landing indicator after the target while dragging down, and removes it on drop", async () => {
     await renderTwoRows();
     const [, second] = [...rowElements()];
+    const before = second!.getBoundingClientRect().toJSON();
     const end = await dragRow(0, 1, 4);
     await expect.poll(() => indicators().length).toBe(1);
+    expect(dropLines()).toEqual(indicators());
     expect(second!.contains(indicators()[0]!)).toBe(true);
+    // the rows stay in place before the drop
+    expect(second!.getBoundingClientRect().toJSON()).toEqual(before);
     expect(indicators()[0]!.getBoundingClientRect().top).toBeGreaterThan(second!.getBoundingClientRect().top + second!.getBoundingClientRect().height / 2);
     pointer("pointerup", end.x, end.y);
     await expect.poll(columnLabels).toEqual(["Age", "Name"]);

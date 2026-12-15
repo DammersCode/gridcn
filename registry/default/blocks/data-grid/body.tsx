@@ -37,6 +37,7 @@ import { FLASH_KEYFRAMES } from "./cell";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
+import { DropLine, type DropEdge } from "./drop-line";
 import { emitFromListener } from "./store/data-write-core";
 import { LiveRegion } from "./live-region";
 import { at } from "./lib/typed";
@@ -231,11 +232,12 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     getScrollElement: () => scrollRef.current,
     viewVersion: () => storeApi.getState().viewIndex,
   });
-  const rowDropIndicator = useMemo<CSSProperties | null>(() => {
+  // A zero-height anchor on the boundary row's track; the drop line centers on it.
+  const rowDropIndicator = useMemo<{ boundary: number; edge: DropEdge; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
     const boundary = drag.position === "before" ? drag.overRow : drag.overRow + 1;
-    return { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 2, zIndex: GRID_LAYER.overlay, pointerEvents: "none", backgroundColor: "var(--color-primary)" };
+    return { boundary, edge: drag.position, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
   }, [rowReorder.dragState, gridOrigin]);
   return { rowReorder, rowDropIndicator };
 }
@@ -479,7 +481,11 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           colOffset={layout.markerWidth > 0 ? 2 : 1}
           pinTrack={{ pins: layout.pins, trackLefts: layout.trackLefts, trackRights: layout.trackRights, renderedUnpinnedRange: unpinnedWindowRange(renderedColumns, layout.pins) }}
         />
-        {rowDropIndicator && <div data-grid-drop-indicator="" aria-hidden="true" style={rowDropIndicator} />}
+        {rowDropIndicator && (
+          <div key={rowDropIndicator.boundary} style={rowDropIndicator.style}>
+            <DropLine edge={rowDropIndicator.edge} />
+          </div>
+        )}
       </div>
       <LiveRegion />
       {renderDetail && DetailShadowMask && <DetailShadowMask scrollElement={scrollElement} viewportRef={viewportRef} geometry={variableGeometry} dataRowTop={effectiveHeaderHeight} />}

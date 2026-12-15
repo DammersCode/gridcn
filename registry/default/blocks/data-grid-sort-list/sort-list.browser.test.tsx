@@ -11,6 +11,8 @@ import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
+import { dropLines } from "@/registry/default/blocks/data-grid/test/drop-line.test-helper";
+import { untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -470,9 +472,10 @@ describe("DataGridSortList grip on touch", () => {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    // the rows make room before the drop, and the dragged row keeps its own element
-    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
-    expect(grips()[0]!.closest("[data-grid-sort-row]")).toBe(dragged);
+    // the rows stay in place before the drop, and a line shows where the dragged row lands
+    await expect.poll(() => dropLines().length).toBe(1);
+    expect(sortColumns()).toEqual(["Name", "Age"]);
+    expect(grips()[1]!.closest("[data-grid-sort-row]")).toBe(dragged);
     expect(onSortStateChange).not.toHaveBeenCalled();
     touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
     await expect.poll(() => onSortStateChange.mock.calls).toEqual([[[{ columnId: "age", direction: "desc" }, { columnId: "name", direction: "asc" }]]]);
@@ -517,7 +520,8 @@ describe("DataGridSortList grip on touch", () => {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+    await expect.poll(() => dropLines().length).toBe(1);
+    expect(sortColumns()).toEqual(["Name", "Age"]);
     // One sample per DOM commit, so a commit the browser may paint between two others is seen.
     const seen: string[] = [];
     const observer = new MutationObserver(() => seen.push(sortColumns().join()));
@@ -527,7 +531,7 @@ describe("DataGridSortList grip on touch", () => {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     observer.disconnect();
     expect(sortColumns()).toEqual(settled);
-    expect(seen.filter((order) => order !== "" && order !== settled.join())).toEqual([]);
+    expect(seen.filter((order) => order !== "" && order !== "Name,Age" && order !== settled.join())).toEqual([]);
   });
 
   it("shows a sort that changes from outside during a drag", async () => {
@@ -553,9 +557,101 @@ describe("DataGridSortList grip on touch", () => {
       touchAt(document, "pointermove", { x: from.x, y: from.y + ((to.y - 4 - from.y) * i) / 6 });
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    await expect.poll(sortColumns).toEqual(["Age", "Name"]);
+    await expect.poll(() => dropLines().length).toBe(1);
     actions!.setSortState([...two, { columnId: "id", direction: "asc" }]);
     await expect.poll(sortColumns).toEqual(["Name", "Age", "Id"]);
     touchAt(document, "pointerup", { x: from.x, y: to.y - 4 });
+  });
+});
+
+describe("DataGridSortList drop line", { timeout: 60_000 }, () => {
+  let pointerId = 1;
+  beforeAll(async () => {
+    pointerId = await mousePointerId();
+    await import("./sortable");
+  }, 60_000);
+  const three = [{ columnId: "name", direction: "asc" as const }, { columnId: "age", direction: "desc" as const }, { columnId: "id", direction: "asc" as const }];
+  const withId = defineColumns<Row>()([...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }] as const);
+  const rowsInPlace = () => [...document.querySelectorAll<HTMLElement>("[data-grid-sort-row]:not([data-dnd-placeholder])")];
+  const sortColumns = () => rowsInPlace().map((row) => row.querySelector('[aria-label="Sort column"]')!.textContent);
+  const grip = (row: number) => rowsInPlace()[row]!.querySelector<HTMLElement>('[aria-label="Reorder sort"]')!;
+  const pointer = (type: string, x: number, y: number, target: EventTarget = document) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
+  const center = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  async function openThree() {
+    const onSortStateChange = vi.fn();
+    await render(
+      <DataGridProvider data={makeRows()} columns={withId} getRowId={(r) => r.id} defaultSortState={three} onSortStateChange={onSortStateChange}>
+        <DataGridSortList />
+      </DataGridProvider>,
+    );
+    await page.getByRole("button", { name: "Sorts" }).click();
+    await expect.poll(sortColumns).toEqual(["Name", "Age", "Id"]);
+    await expect.poll(() => grip(0).hasAttribute("aria-roledescription"), { timeout: 30_000 }).toBe(true);
+    // the popup zooms in; measure the rows once it holds still
+    await untilStable(() => JSON.stringify(rowsInPlace()[2]!.getBoundingClientRect()));
+    return onSortStateChange;
+  }
+
+  /** Drags row `from` by its drag handle to `offset` px past the center of row `to`, and returns the rects of the other rows before and during the drag. */
+  async function dragRow(from: number, to: number, offset: number) {
+    const others = rowsInPlace().filter((_, i) => i !== from);
+    const before = others.map((row) => row.getBoundingClientRect().toJSON());
+    const start = center(grip(from));
+    const end = center(rowsInPlace()[to]!);
+    pointer("pointerdown", start.x, start.y, grip(from));
+    for (let i = 1; i <= 6; i++) {
+      pointer("pointermove", start.x, start.y + ((end.y + offset - start.y) * i) / 6);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    await expect.poll(() => dropLines().length).toBe(1);
+    return { end: { x: end.x, y: end.y + offset }, others, before, during: others.map((row) => row.getBoundingClientRect().toJSON()) };
+  }
+
+  it.each([
+    ["down, after the last row", 0, 2, 4, "after", ["Age", "Id", "Name"]],
+    ["up, before the first row", 2, 0, -4, "before", ["Id", "Name", "Age"]],
+  ] as const)("dragging %s shows one line on that edge, keeps the rows in place, and drops in that order", async (_name, from, to, offset, edge, settled) => {
+    const onSortStateChange = await openThree();
+    const target = rowsInPlace()[to]!;
+    const { end, before, during } = await dragRow(from, to, offset);
+    const [line] = dropLines();
+    expect(target.contains(line!)).toBe(true);
+    expect(line).toHaveAttribute("data-edge", edge);
+    expect(line).toHaveAttribute("aria-hidden", "true");
+    const lineRect = line!.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (edge === "after") expect(lineRect.top).toBeGreaterThan(targetRect.bottom - 2);
+    else expect(lineRect.bottom).toBeLessThan(targetRect.top + 2);
+    expect(during).toEqual(before);
+    expect(sortColumns()).toEqual(["Name", "Age", "Id"]);
+    expect(onSortStateChange).not.toHaveBeenCalled();
+    pointer("pointerup", end.x, end.y);
+    await expect.poll(sortColumns).toEqual(settled);
+    await expect.poll(() => dropLines().length).toBe(0);
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no line while the pointer is over the dragged row, and Escape drops nothing", async () => {
+    const onSortStateChange = await openThree();
+    const start = center(grip(1));
+    pointer("pointerdown", start.x, start.y, grip(1));
+    pointer("pointermove", start.x, start.y + 2);
+    await expect.poll(() => document.querySelectorAll("[data-dnd-placeholder]").length).toBe(1);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(dropLines()).toHaveLength(0);
+    const end = center(rowsInPlace()[2]!);
+    pointer("pointermove", end.x, end.y + 4);
+    await expect.poll(() => dropLines().length).toBe(1);
+    grip(1).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await expect.poll(() => dropLines().length).toBe(0);
+    pointer("pointerup", end.x, end.y + 4);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(sortColumns()).toEqual(["Name", "Age", "Id"]);
+    expect(onSortStateChange).not.toHaveBeenCalled();
   });
 });
