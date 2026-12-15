@@ -369,7 +369,8 @@ function SortRow(props: SortRowProps): ReactNode {
         isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
     >
-      {dropEdge && <DropLine edge={dropEdge} gap={2} />}
+      {/* the scrolling list clips a line in the gap past the first or the last row */}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === total - 1} />}
       <ButtonGroup className="min-w-0 flex-1">
       <Select
         value={sort.columnId}

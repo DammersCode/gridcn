@@ -11,7 +11,7 @@ import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 import { mousePointerId } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
-import { dropLines } from "@/registry/default/blocks/data-grid/test/drop-line.test-helper";
+import { dropLines, expectLineInScroller } from "@/registry/default/blocks/data-grid/test/drop-line.test-helper";
 import { untilStable } from "@/registry/default/blocks/data-grid/test/frame-wait.test-helper";
 
 type Row = { id: string; name: string; age: number };
@@ -627,8 +627,10 @@ describe("DataGridSortList drop line", { timeout: 60_000 }, () => {
     expect(line).toHaveAttribute("aria-hidden", "true");
     const lineRect = line!.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
-    if (edge === "after") expect(lineRect.top).toBeGreaterThan(targetRect.bottom - 2);
-    else expect(lineRect.bottom).toBeLessThan(targetRect.top + 2);
+    if (edge === "after") expect(lineRect.top).toBeGreaterThan(targetRect.top + targetRect.height / 2);
+    else expect(lineRect.bottom).toBeLessThan(targetRect.top + targetRect.height / 2);
+    // the outer rows keep the whole line inside the scrolling list
+    expectLineInScroller(line!, target.closest<HTMLElement>('[role="list"]')!);
     expect(during).toEqual(before);
     expect(sortColumns()).toEqual(["Name", "Age", "Id"]);
     expect(onSortStateChange).not.toHaveBeenCalled();

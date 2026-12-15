@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import { GRID_ATTR } from "../data-attributes";
 
 /** The drop lines on screen. */
@@ -22,4 +23,17 @@ export function tokenValue(className: string, property: "backgroundColor" | "col
   const value = getComputedStyle(probe)[property];
   probe.remove();
   return value;
+}
+
+/** Asserts that `line` lies inside the client box of `scroller` and that the scroller does not overflow. */
+export function expectLineInScroller(line: HTMLElement, scroller: HTMLElement): void {
+  const box = scroller.getBoundingClientRect();
+  const top = box.top + scroller.clientTop;
+  const left = box.left + scroller.clientLeft;
+  const rect = line.getBoundingClientRect();
+  expect(rect.top).toBeGreaterThanOrEqual(top - 0.5);
+  expect(rect.bottom).toBeLessThanOrEqual(top + scroller.clientHeight + 0.5);
+  expect(rect.left).toBeGreaterThanOrEqual(left - 0.5);
+  expect(rect.right).toBeLessThanOrEqual(left + scroller.clientWidth + 0.5);
+  expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
 }
