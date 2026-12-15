@@ -739,7 +739,7 @@ describe("resize handle position + hover affordance", () => {
 });
 
 describe("single drop indicator", () => {
-  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, centered on the boundary; the headers stay until the drop", async () => {
+  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, starting at the boundary as in 2.1; the headers stay until the drop", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
@@ -769,7 +769,9 @@ describe("single drop indicator", () => {
     expect(indicators).toHaveLength(1);
     const indicatorRect = (indicators[0] as HTMLElement).getBoundingClientRect();
     // dropping after email (pointer near its right edge) -> boundary is email's right edge.
-    expect(Math.abs(indicatorRect.left + indicatorRect.width / 2 - emailRect.right)).toBeLessThanOrEqual(1);
+    // the 2.1 bar: 2px wide, starting at the boundary
+    expect(indicatorRect.width).toBe(2);
+    expect(Math.abs(indicatorRect.left - emailRect.right)).toBeLessThanOrEqual(0.5);
     expect(indicators[0]).toHaveAttribute("data-edge", "after");
     expect(headerCells().map((cell) => cell.getBoundingClientRect().toJSON())).toEqual(before);
 
@@ -796,14 +798,13 @@ describe("single drop indicator", () => {
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
     expect(line.width).toBe(2);
-    // the 1px ring stays inside too
-    expect(line.left - 1).toBeGreaterThanOrEqual(target.left - 0.5);
-    expect(line.right + 1).toBeLessThanOrEqual(target.right + 0.5);
+    expect(line.left).toBeGreaterThanOrEqual(target.left - 0.5);
+    expect(line.right).toBeLessThanOrEqual(target.right + 0.5);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });
 
-  it("keeps the line and its ring clear of the marker header at the first column's start edge", async () => {
+  it("keeps the line clear of the marker header at the first column's start edge", async () => {
     await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[480px]" enableColumnReorder rowMarkers="number" />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const dataHeaders = () => headerCells().filter((cell) => cell.hasAttribute("data-column-id"));
@@ -813,10 +814,10 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: target.left + 3, clientY: target.top + target.height / 2 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    // the opaque marker header paints above the header layer, so the ring must start at its end edge
+    // the opaque marker header paints above the header layer, so the line must start at its end edge
     const marker = document.querySelector(gridAttrSelector("markerHeader"))!.getBoundingClientRect();
-    expect(line.left - 1).toBeGreaterThanOrEqual(marker.right - 0.5);
-    expect(line.right + 1).toBeLessThanOrEqual(target.right);
+    expect(line.left).toBeGreaterThanOrEqual(marker.right - 0.5);
+    expect(line.right).toBeLessThanOrEqual(target.right);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });
