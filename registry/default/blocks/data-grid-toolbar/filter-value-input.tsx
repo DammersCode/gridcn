@@ -87,7 +87,7 @@ function BetweenValueInput(props: {
   });
 
   return (
-    <ButtonGroup className="w-full">
+    <ButtonGroup className="w-full max-sm:flex-col max-sm:[&>input]:border-s!">
       <Input type={type} {...fromInput.inputProps} aria-label={fromAriaLabel} className="h-8 w-full" />
       <Input type={type} {...toInput.inputProps} aria-label={toAriaLabel} className="h-8 w-full" />
     </ButtonGroup>
@@ -278,7 +278,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
     ];
     return (
       <Select items={booleanItems} value={textValue || null} onValueChange={(next) => onValueChange(next ?? "")}>
-        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
+        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel} title={booleanItems.find((item) => item.value === textValue)?.label}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>
@@ -297,7 +297,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
     const choices = resolveSelectChoices((column?.options as GridCellTypes["select"]["options"] | undefined)?.choices);
     return (
       <Select items={choices} value={textValue || null} onValueChange={(next) => onValueChange(next ?? "")}>
-        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
+        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel} title={choices.find((choice) => choice.value === textValue)?.label}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
         <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>

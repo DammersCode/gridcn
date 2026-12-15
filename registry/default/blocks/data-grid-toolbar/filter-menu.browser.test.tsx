@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridFilterMenu } from "./filter-menu";
+import DataGridSortingFilteringDemo from "@/registry/default/examples/data-grid-sorting-filtering-demo";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -253,5 +254,18 @@ describe("DataGridFilterMenu group Not toggle", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(violationsOutsideFocusGuards(results)).toEqual([]);
+  });
+});
+
+describe("DataGridFilterMenu nested group width", () => {
+  it("keeps every value field at least 7rem wide inside a group of the docs demo, so its text stays readable", async () => {
+    await page.viewport(1024, 768);
+    await render(<DataGridSortingFilteringDemo />);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3);
+    const popup = document.querySelector<HTMLElement>("[data-slot=popover-content]")!;
+    const widths = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")].map((el) => el.offsetWidth);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
   });
 });
