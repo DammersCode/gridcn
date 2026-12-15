@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid } from "../data-grid";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
-import { columns, JUMP_FRACTIONS, makeRows, measureJumpSequence, measureScrollFps, measureScrollLongTasks } from "./perf-probe.test-helper";
+import { columns, JUMP_FRACTIONS, longTasksObservable, makeRows, measureJumpSequence, measureScrollFps, measureScrollLongTasks } from "./perf-probe.test-helper";
 // real stylesheet — layout/scroll must be real for a frame-timing probe to mean anything
 import "@/app/global.css";
 import { chromiumBudgets } from "./engine.test-helper";
@@ -59,7 +59,8 @@ describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS rati
   });
 });
 
-describe("long tasks during rAF-paced fling scroll", () => {
+// WebKit and Firefox report no long tasks, so the budget would compare 0 with it there
+describe.skipIf(!longTasksObservable)("long tasks during rAF-paced fling scroll", () => {
   // Long tasks are the jank signal the FPS ratio cannot see; a reference machine has 0, and the 700-1000ms budget catches a collapse with margin for a loaded runner.
   // The window is rAF-paced so dropped frames, not one synchronous loop, are what the observer sees.
   it("keeps long-task time within budget", { timeout: 120_000 }, async () => {

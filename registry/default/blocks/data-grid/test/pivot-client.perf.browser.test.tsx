@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type ColumnDef, type DataGridApi } from "../data-grid";
 import { untilStable } from "./frame-wait.test-helper";
 import { budget, plainLoopMs } from "./perf-budget.test-helper";
-import { measureScrollLongTasks } from "./perf-probe.test-helper";
+import { longTasksObservable, measureScrollLongTasks } from "./perf-probe.test-helper";
 import "@/app/global.css";
 
 const ROWS = 100_000;
@@ -69,11 +69,12 @@ describe("a client pivot of 100,000 rows into 5,000 group rows x 200 generated c
     await screen.unmount();
   });
 
-  it("keeps a vertical fling within the long-task budget", { timeout: 120_000 }, async ({ annotate }) => {
+  // Without long-task entries both flings would assert 0 ms; the WebKit pair ran into the 180 s timeout on Linux.
+  it.skipIf(!longTasksObservable)("keeps a vertical fling within the long-task budget", { timeout: 120_000 }, async ({ annotate }) => {
     expect(await fling("vertical", true, annotate)).toBeLessThan(longTaskBudgetMs());
   });
 
-  it("keeps a horizontal fling within the long-task budget of the same grid without pivot",{ timeout: 180_000 }, async ({ annotate }) => {
+  it.skipIf(!longTasksObservable)("keeps a horizontal fling within the long-task budget of the same grid without pivot", { timeout: 180_000 }, async ({ annotate }) => {
     const baselineMs = await fling("horizontal", false, annotate);
     const pivotMs = await fling("horizontal", true, annotate);
     await annotate(`perf client horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);

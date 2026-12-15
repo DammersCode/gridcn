@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type ColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { budget, plainLoopMs } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
-import { measureScrollLongTasks } from "@/registry/default/blocks/data-grid/test/perf-probe.test-helper";
+import { longTasksObservable, measureScrollLongTasks } from "@/registry/default/blocks/data-grid/test/perf-probe.test-helper";
 import { VELOCITY_OVERSCAN_CAP_PX } from "@/registry/default/blocks/data-grid/virtualization/velocity-estimator";
 import { fakeServer, type Answer, type Row } from "./group-fake-server.test-helper";
 import { MAX_PIVOT_CELLS } from "./group-lists";
@@ -132,6 +132,11 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
   });
 
   it("keeps a horizontal fling within the long-task budget of the baseline fling, and mounts only the visible columns", { timeout: 180_000 }, async ({ annotate }) => {
+    // Without long-task entries the budget compares 0 with 0, and the four flings ran into the 180 s timeout on Linux WebKit.
+    if (!longTasksObservable) {
+      await horizontalFling("pivot", annotate);
+      return;
+    }
     const baselineMs = await horizontalFling("baseline", annotate);
     const pivotMs = await horizontalFling("pivot", annotate);
     await annotate(`perf horizontal ratio pivot/baseline=${(pivotMs / Math.max(1, baselineMs)).toFixed(2)}`);
@@ -165,7 +170,7 @@ describe("a pivot grid at 100,000 groups x 200 generated columns", () => {
     } finally {
       sampling = false;
     }
-    const { count, totalMs } = await measureScrollLongTasks(grid, 240, 240, "horizontal");
+    const { count, totalMs } = longTasksObservable ? await measureScrollLongTasks(grid, 240, 240, "horizontal") : { count: 0, totalMs: 0 };
     await vi.waitFor(expectOnlyVisibleColumns, { timeout: 2000 });
     const settled = mountedCells();
     await annotate(`perf ${kind} horizontal fling: longTasks=${count} total=${Math.round(totalMs)}ms flingPeak=${flingPeak} flingBound=${flingBound} settled=${settled} bound=${bound}`);
