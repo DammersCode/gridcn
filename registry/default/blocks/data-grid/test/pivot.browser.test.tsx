@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns } from "../data-grid";
 import type { ServerGroupLayout } from "../data-grid-sdk";
-import { DEFAULT_ALLOW, expectNoPaintMismatch, visibleColorAt, type PaintState } from "./paint-parity.test-helper";
+import { DEFAULT_ALLOW, expectNoPaintMismatch, visibleColorAt, widenViewport, type PaintState } from "./paint-parity.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; region: string; year: number; amount: number };
@@ -64,6 +64,7 @@ function Pivot({ radius, dir, searchText }: { radius?: string; dir?: "rtl"; sear
 
 describe("a pivot grid", () => {
   it("paints its pivot cells like the row and selection layers", async () => {
+    await widenViewport();
     await render(<Pivot />);
     await vi.waitFor(() => expect(rows()).toHaveLength(REGIONS.length));
     const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;
@@ -101,6 +102,7 @@ describe("a pivot grid", () => {
   });
 
   it("highlights a find match in a pivot cell, and paints nothing else of its own", async () => {
+    await widenViewport();
     await render(<Pivot searchText="100" />);
     await vi.waitFor(() => expect(q("[data-search-match]")).toHaveLength(1));
     const match = q("[data-search-match]")[0]!;
@@ -121,6 +123,7 @@ describe("a pivot grid", () => {
   });
 
   it.each(["0px", "1rem"])("paints the same with --radius %s", async (radius) => {
+    await widenViewport();
     await render(<Pivot radius={radius} />);
     await vi.waitFor(() => expect(rows()).toHaveLength(REGIONS.length));
     const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;

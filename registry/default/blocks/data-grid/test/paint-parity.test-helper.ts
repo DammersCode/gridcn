@@ -1,6 +1,21 @@
-export type PaintState = { name: string; apply: () => Promise<void> | void };
+import { onTestFinished } from "vitest";
+import { page } from "vitest/browser";
+
+/** Widens the viewport for this test, so no grid runs off screen and no click scrolls the page sideways. */
+export async function widenViewport(): Promise<void> {
+  await page.viewport(1280, 800);
+  onTestFinished(() => page.viewport(414, 896));
+}
+
+export type PaintState ={ name: string; apply: () => Promise<void> | void };
 
 export type PaintMismatch = { state: string; rowIndex: number; element: string; own: string; expected: string };
+
+/** A painting element the helper could not sample, so it checked nothing there. */
+export type PaintSkip = { state: string; rowIndex: number; element: string; reason: string };
+
+/** How many painting elements one state checked, and which it skipped. */
+export type PaintCoverage = { state: string; checked: number; skipped: PaintSkip[] };
 
 export type PaintParityOptions = {
   /** Elements that paint their own background on purpose; their subtrees are skipped. */
@@ -69,10 +84,27 @@ export function seeSameColor(a: Element | ViewportPoint, b: Element | ViewportPo
 }
 
 /**
- * Lists every element inside the rows of `grid` whose own background changes the colour a viewer sees at its centre.
- * It composites the hit-test stack at that point with and without the element, so overlays above or below it count.
+ * The centre of the part of `el` that the viewport and every overflow-clipping ancestor leave on screen, or null when none is left.
  */
-export function collectPaintMismatches(grid: HTMLElement, stateName: string, options: PaintParityOptions = {}): PaintMismatch[] {
+function visibleCentre(el: Element): ViewportPoint | null {
+  const rect = el.getBoundingClientRect();
+  let [left, top, right, bottom] = [Math.max(rect.left, 0), Math.max(rect.top, 0), Math.min(rect.right, innerWidth), Math.min(rect.bottom, innerHeight)];
+  for (let clip = el.parentElement; clip; clip = clip.parentElement) {
+    const style = getComputedStyle(clip);
+    const box = clip.getBoundingClientRect();
+    // clientLeft/clientWidth give the padding box, which leaves the scrollbars out
+    if (style.overflowX !== "visible") [left, right] = [Math.max(left, box.left + clip.clientLeft), Math.min(right, box.left + clip.clientLeft + clip.clientWidth)];
+    if (style.overflowY !== "visible") [top, bottom] = [Math.max(top, box.top + clip.clientTop), Math.min(bottom, box.top + clip.clientTop + clip.clientHeight)];
+  }
+  return right - left >= 1 && bottom - top >= 1 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
+}
+
+/**
+ * Lists every element inside the rows of `grid` whose own background changes the colour a viewer sees at the centre of its visible part.
+ * It composites the hit-test stack at that point with and without the element, so overlays above or below it count.
+ * Painting elements with no visible part, or not hit there, land in `skipped`: nothing was checked for them.
+ */
+export function collectPaintMismatches(grid: HTMLElement, stateName: string, options: PaintParityOptions = {}): { mismatches: PaintMismatch[]; coverage: PaintCoverage } {
   const allow = options.allow ?? DEFAULT_ALLOW;
   const epsilon = options.epsilon ?? 3;
   const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
@@ -80,17 +112,26 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
   guard.textContent = "* { pointer-events: auto !important; }";
   document.head.append(guard);
   const mismatches: PaintMismatch[] = [];
+  const coverage: PaintCoverage = { state: stateName, checked: 0, skipped: [] };
   try {
     const rows = [...grid.querySelectorAll<HTMLElement>('[role="row"]')].filter((row) => row.querySelector('[role="columnheader"]') === null);
+    if (rows.length === 0) throw new Error(`collectPaintMismatches: [${stateName}] the grid has no body rows`);
     rows.forEach((row, rowIndex) => {
       for (const target of row.querySelectorAll<HTMLElement>("*")) {
         const allowedAncestor = target.closest(allow);
         if ((allowedAncestor !== null && row.contains(allowedAncestor)) || !paintsBackground(getComputedStyle(target))) continue;
-        const rect = target.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        if (rect.width === 0 || rect.height === 0 || x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-        const stack = document.elementsFromPoint(x, y).reverse();
+        const skip = (reason: string) => coverage.skipped.push({ state: stateName, rowIndex, element: describeElement(target), reason });
+        const point = visibleCentre(target);
+        if (point === null) {
+          skip("outside the view");
+          continue;
+        }
+        const stack = document.elementsFromPoint(point.x, point.y).reverse();
+        if (!stack.includes(target)) {
+          skip(`not hit at (${Math.round(point.x)}, ${Math.round(point.y)})`);
+          continue;
+        }
+        coverage.checked++;
         const colors = (skip?: Element) => stack.filter((el) => el !== skip).map((el) => getComputedStyle(el).backgroundColor);
         const withTarget = compositeStack(ctx, colors());
         const without = compositeStack(ctx, colors(target));
@@ -111,20 +152,33 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
   } finally {
     guard.remove();
   }
-  return mismatches;
+  return { mismatches, coverage };
 }
 
-/** Drives each state through the real UI, then asserts that no element inside a row paints a colour that differs from what sits under it. */
-export async function expectNoPaintMismatch(grid: HTMLElement, states: readonly PaintState[], options: PaintParityOptions = {}): Promise<void> {
+/**
+ * Drives each state through the real UI, then asserts that no element inside a row paints a colour that differs from what sits under it.
+ * It also fails when a state skipped a painting element, since nothing was checked there.
+ */
+export async function expectNoPaintMismatch(grid: HTMLElement, states: readonly PaintState[], options: PaintParityOptions = {}): Promise<PaintCoverage[]> {
   const found: PaintMismatch[] = [];
+  const coverage: PaintCoverage[] = [];
   for (const state of states) {
     await state.apply();
     await nextFrame();
     await nextFrame();
-    found.push(...collectPaintMismatches(grid, state.name, options));
+    const result = collectPaintMismatches(grid, state.name, options);
+    found.push(...result.mismatches);
+    coverage.push(result.coverage);
   }
+  const counts = coverage.map((c) => `[${c.state}] checked ${c.checked}, skipped ${c.skipped.length}`).join("\n");
   if (found.length > 0) {
     const lines = found.slice(0, 20).map((m) => `[${m.state}] row ${m.rowIndex} ${m.element}: paints ${m.own}, expected ${m.expected}`);
-    throw new Error(`Paint mismatch in ${found.length} place(s):\n${lines.join("\n")}`);
+    throw new Error(`Paint mismatch in ${found.length} place(s):\n${lines.join("\n")}\n${counts}`);
   }
+  const skipped = coverage.flatMap((c) => c.skipped);
+  if (skipped.length > 0) {
+    const lines = skipped.slice(0, 20).map((s) => `[${s.state}] row ${s.rowIndex} ${s.element}: ${s.reason}`);
+    throw new Error(`Paint parity skipped ${skipped.length} painting element(s):\n${lines.join("\n")}\n${counts}`);
+  }
+  return coverage;
 }
