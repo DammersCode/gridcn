@@ -160,7 +160,7 @@ A sort, a filter, or a client page change keeps the cached heights and only rebu
 - Export and print ignore `getRowHeight`. A printed row takes the height of its text.
 - If all rows together need more than 15 million px, the grid scales its scroll range, so every row stays in reach. See [Scroll scaling](/docs/performance/scroll-scaling). With `enableScrollScaling={false}`, a development build warns once, and rows past the browser height limit are out of reach.
 - At 100,000 rows, the tests hold the offset rebuild, the read of every height, and a stream update to thresholds. See [Benchmark results](/docs/performance/benchmark-results#variable-heights).
-- The tests run in Chromium, Firefox, and WebKit. The tests for seams at a zoom factor run in Chromium only. Test variable row heights in each browser that you ship to.
+- The tests run in Chromium, Firefox, and WebKit. The tests for seams at a zoom factor and the scroll FPS tests run in Chromium only. Test variable row heights in each browser that you ship to.
 
 ## Related
 

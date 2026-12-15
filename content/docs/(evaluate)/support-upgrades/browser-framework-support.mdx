@@ -45,7 +45,7 @@ The browser suite runs in Chromium, Firefox, and WebKit through Playwright. WebK
 Some tests run in fewer engines:
 
 - Tests that emulate forced colors, reduced motion, or touch, or that read the heap, run in Chromium only. They need the Chrome DevTools Protocol.
-- The two scroll FPS tests and the per-tick test of `updateCells` check their thresholds in Chromium only, where the thresholds were measured.
+- The three scroll FPS tests and the per-tick test of `updateCells` check their thresholds in Chromium only, where the thresholds were measured.
 - The long-task budgets of the scroll and pivot fling tests run in Chromium only. Firefox and WebKit report no long tasks.
 - The other speed thresholds hold in all three engines.
 - WebKit leaves buttons and links out of the Tab order, as Safari does by default. The tests that Tab to a button or a link skip in WebKit.
