@@ -83,10 +83,10 @@ export function seeSameColor(a: Element | ViewportPoint, b: Element | ViewportPo
   return visibleColorAt(b).every((channel, i) => Math.abs(channel - left[i]!) <= epsilon);
 }
 
-/**
- * The centre of the part of `el` that the viewport and every overflow-clipping ancestor leave on screen, or null when none is left.
- */
-function visibleCentre(el: Element): ViewportPoint | null {
+type Rect = { left: number; top: number; right: number; bottom: number };
+
+/** The part of `el` that the viewport and every overflow-clipping ancestor leave on screen, or null when none is left. */
+function visibleRect(el: Element): Rect | null {
   const rect = el.getBoundingClientRect();
   let [left, top, right, bottom] = [Math.max(rect.left, 0), Math.max(rect.top, 0), Math.min(rect.right, innerWidth), Math.min(rect.bottom, innerHeight)];
   for (let clip = el.parentElement; clip; clip = clip.parentElement) {
@@ -96,13 +96,45 @@ function visibleCentre(el: Element): ViewportPoint | null {
     if (style.overflowX !== "visible") [left, right] = [Math.max(left, box.left + clip.clientLeft), Math.min(right, box.left + clip.clientLeft + clip.clientWidth)];
     if (style.overflowY !== "visible") [top, bottom] = [Math.max(top, box.top + clip.clientTop), Math.min(bottom, box.top + clip.clientTop + clip.clientHeight)];
   }
-  return right - left >= 1 && bottom - top >= 1 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : null;
+  return right - left >= 1 && bottom - top >= 1 ? { left, top, right, bottom } : null;
+}
+
+/** The centre of `rect`, then a point 4px inside each corner. */
+function samplePoints({ left, top, right, bottom }: Rect): ViewportPoint[] {
+  const [dx, dy] = [Math.min(4, (right - left) / 2), Math.min(4, (bottom - top) / 2)];
+  return [
+    { x: (left + right) / 2, y: (top + bottom) / 2 },
+    { x: left + dx, y: top + dy },
+    { x: right - dx, y: top + dy },
+    { x: left + dx, y: bottom - dy },
+    { x: right - dx, y: bottom - dy },
+  ];
+}
+
+const differ = (a: readonly number[], b: readonly number[], epsilon: number) => a.some((channel, i) => Math.abs(channel - b[i]!) > epsilon);
+
+/** True when a probe colour in place of `target`'s background would show at this hit-test stack, so no opaque layer covers it there. */
+function showsThrough(ctx: CanvasRenderingContext2D, stack: readonly Element[], target: Element, epsilon: number): boolean {
+  const probe = compositeStack(ctx, stack.map((el) => (el === target ? "rgb(255, 0, 255)" : getComputedStyle(el).backgroundColor)));
+  const without = compositeStack(ctx, stack.filter((el) => el !== target).map((el) => getComputedStyle(el).backgroundColor));
+  return differ(probe, without, epsilon);
 }
 
 /**
- * Lists every element inside the rows of `grid` whose own background changes the colour a viewer sees at the centre of its visible part.
+ * The colour 4px inside the inline-start edge of `rect`, at mid-height (beside a marker's checkbox or number, before a cell's content),
+ * with one selection overlay at most: a marker shows the union of the checked row and the range, where a cell in both stacks two tints.
+ */
+function unionTintBeside(ctx: CanvasRenderingContext2D, rect: Rect): number[] {
+  const stack = document.elementsFromPoint(rect.left + 4, (rect.top + rect.bottom) / 2).reverse();
+  const overlays = stack.filter((el) => el.hasAttribute("data-grid-selection-overlay") && paintsBackground(getComputedStyle(el)));
+  return compositeStack(ctx, stack.filter((el) => !overlays.slice(1).includes(el)).map((el) => getComputedStyle(el).backgroundColor));
+}
+
+/**
+ * Lists every element inside the rows of `grid` whose own background changes the colour a viewer sees where it shows on screen.
  * It composites the hit-test stack at that point with and without the element, so overlays above or below it count.
- * Painting elements with no visible part, or not hit there, land in `skipped`: nothing was checked for them.
+ * A selected marker paints the selection tint itself, so it must show the colour of a selected cell in its row.
+ * Painting elements with no point where they show, and selected markers with nothing to pair, land in `skipped`.
  */
 export function collectPaintMismatches(grid: HTMLElement, stateName: string, options: PaintParityOptions = {}): { mismatches: PaintMismatch[]; coverage: PaintCoverage } {
   const allow = options.allow ?? DEFAULT_ALLOW;
@@ -121,14 +153,16 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
         const allowedAncestor = target.closest(allow);
         if ((allowedAncestor !== null && row.contains(allowedAncestor)) || !paintsBackground(getComputedStyle(target))) continue;
         const skip = (reason: string) => coverage.skipped.push({ state: stateName, rowIndex, element: describeElement(target), reason });
-        const point = visibleCentre(target);
-        if (point === null) {
+        const rect = visibleRect(target);
+        if (rect === null) {
           skip("outside the view");
           continue;
         }
-        const stack = document.elementsFromPoint(point.x, point.y).reverse();
-        if (!stack.includes(target)) {
-          skip(`not hit at (${Math.round(point.x)}, ${Math.round(point.y)})`);
+        const stack = samplePoints(rect)
+          .map((point) => document.elementsFromPoint(point.x, point.y).reverse())
+          .find((layers) => layers.includes(target) && showsThrough(ctx, layers, target, epsilon));
+        if (stack === undefined) {
+          skip("covered at its centre and every corner");
           continue;
         }
         coverage.checked++;
@@ -137,8 +171,7 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
         const without = compositeStack(ctx, colors(target));
         const style = getComputedStyle(target);
         const image = style.backgroundImage !== "none";
-        const differs = image || withTarget.some((channel, i) => Math.abs(channel - without[i]!) > epsilon);
-        if (differs) {
+        if (image || differ(withTarget, without, epsilon)) {
           mismatches.push({
             state: stateName,
             rowIndex,
@@ -147,6 +180,19 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
             expected: `rgba(${without.join(",")})`,
           });
         }
+      }
+      const marker = row.querySelector<HTMLElement>("[data-grid-marker-cell][data-row-selected]");
+      if (marker === null) return;
+      const skipMarker = (reason: string) => coverage.skipped.push({ state: stateName, rowIndex, element: `selected marker ${describeElement(marker)}`, reason });
+      const cells = [...row.querySelectorAll<HTMLElement>('[role="gridcell"]:not([data-grid-marker-cell])')];
+      const pair = cells.find((cell) => cell.getAttribute("aria-selected") === "true") ?? null;
+      const [markerRect, pairRect] = [visibleRect(marker), pair && visibleRect(pair)];
+      if (pair === null) skipMarker("no selected cell in its row to pair with");
+      else if (markerRect === null || pairRect === null) skipMarker("it or its selected cell lies outside the view");
+      else {
+        coverage.checked++;
+        const [own, expected] = [unionTintBeside(ctx, markerRect), unionTintBeside(ctx, pairRect)];
+        if (differ(own, expected, epsilon)) mismatches.push({ state: stateName, rowIndex, element: `selected marker ${describeElement(marker)}`, own: `rgba(${own.join(",")})`, expected: `rgba(${expected.join(",")})` });
       }
     });
   } finally {
@@ -157,7 +203,7 @@ export function collectPaintMismatches(grid: HTMLElement, stateName: string, opt
 
 /**
  * Drives each state through the real UI, then asserts that no element inside a row paints a colour that differs from what sits under it.
- * It also fails when a state skipped a painting element, since nothing was checked there.
+ * It also fails when a state skipped a painting element or checked nothing, since the claim then covers less than it says.
  */
 export async function expectNoPaintMismatch(grid: HTMLElement, states: readonly PaintState[], options: PaintParityOptions = {}): Promise<PaintCoverage[]> {
   const found: PaintMismatch[] = [];
@@ -180,5 +226,7 @@ export async function expectNoPaintMismatch(grid: HTMLElement, states: readonly 
     const lines = skipped.slice(0, 20).map((s) => `[${s.state}] row ${s.rowIndex} ${s.element}: ${s.reason}`);
     throw new Error(`Paint parity skipped ${skipped.length} painting element(s):\n${lines.join("\n")}\n${counts}`);
   }
+  const empty = coverage.filter((c) => c.checked === 0);
+  if (empty.length > 0) throw new Error(`Paint parity checked nothing in ${empty.map((c) => `[${c.state}]`).join(", ")}:\n${counts}`);
   return coverage;
 }
