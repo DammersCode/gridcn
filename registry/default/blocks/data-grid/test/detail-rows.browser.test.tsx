@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { DataGrid, type DataGridApi, type DataGridProps } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
 import { settle } from "./scroll-origin.test-helper";
-import { DEFAULT_ALLOW, expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
+import { DEFAULT_ALLOW, expectNoPaintMismatch, seeSameColor, type PaintState } from "./paint-parity.test-helper";
 import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 import "@/app/global.css";
@@ -244,21 +244,31 @@ describe("detail rows: focus and paint", () => {
   });
 
   it("paints the toggle cells and the detail row like the row and selection layers, open and closed, light and dark", async () => {
-    const { api } = await mount({ rowMarkers: "checkbox" });
-    const states: PaintState[] = [
-      { name: "closed", apply: () => {} },
-      { name: "open", apply: () => open(api, "row-1") },
-      { name: "hovered open row", apply: () => userEvent.hover(cellAt(1, "c2")) },
-      { name: "active toggle cell", apply: () => userEvent.click(cellAt(1, "c0")) },
-      { name: "range over the open row", apply: () => userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}") },
-      { name: "checked open row", apply: () => api.actions.setRowChecked("row-1", true) },
-      { name: "dark", apply: () => document.documentElement.classList.add("dark") },
-      { name: "closed dark", apply: () => open(api, "row-1") },
-    ];
+    // in the 414px default viewport the 700px grid runs off screen, and the hover and click steps scroll the page
+    await page.viewport(1280, 800);
     try {
+      const { api } = await mount({ rowMarkers: "checkbox" });
+      const states: PaintState[] = [
+        { name: "closed", apply: () => {} },
+        { name: "open", apply: () => open(api, "row-1") },
+        { name: "hovered open row", apply: () => userEvent.hover(cellAt(1, "c2")) },
+        { name: "active toggle cell", apply: () => userEvent.click(cellAt(1, "c0")) },
+        { name: "range over the open row", apply: () => userEvent.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}") },
+        { name: "checked open row", apply: () => api.actions.setRowChecked("row-1", true) },
+        { name: "dark", apply: () => document.documentElement.classList.add("dark") },
+        { name: "closed dark", apply: () => open(api, "row-1") },
+      ];
       await expectNoPaintMismatch(root(), states, { allow: `${DEFAULT_ALLOW}, [data-grid-marker-cell][data-row-selected]` });
+      // row 1 is checked and hovered, row 2 only in the range; sampled beside the checkbox, the marker shows its own tint
+      for (const [row, columnId] of [[1, "c1"], [2, "c0"]] as const) {
+        const marker = rowAt(row).querySelector("[data-grid-marker-cell]")!;
+        expect(marker.hasAttribute("data-row-selected"), `row ${row}`).toBe(true);
+        const { left, top, height } = box(marker);
+        expect(seeSameColor({ x: left + 4, y: top + height / 2 }, cellAt(row, columnId)), `row ${row}`).toBe(true);
+      }
     } finally {
       document.documentElement.classList.remove("dark");
+      await page.viewport(414, 896);
     }
   });
 });
