@@ -39,6 +39,8 @@ function readsOverBatches(grid: ReturnType<typeof makeStore>) {
     variableGeometry(count, (viewRow) => (heightReads++, heightOf(viewRow)), rowHeight, options),
   );
   const callsBefore = grid.rowHeightCalls();
+  // the store read getRowHeight once, so a store that drops it cannot pass on a zero count
+  expect(callsBefore).toBeGreaterThan(0);
   for (let i = 0; i < BATCHES; i++) grid.measureBatch();
   return { heightReads, rowHeightCalls: grid.rowHeightCalls() - callsBefore };
 }

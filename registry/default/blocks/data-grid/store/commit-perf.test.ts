@@ -115,7 +115,7 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
     expect(rowIdReads).toBeLessThanOrEqual(4 * count);
     const plain = rows.map((row) => ({ rowId: row.id, columnId: "id", value: "same" }));
     const named = rows.map((row) => ({ rowId: row.id, columnId: "name", value: "same" }));
-    const ms = fastestRatio(() => computeCellPatchBatch(s, plain, rowIndex, true, "edit"), () => computeCellPatchBatch(s, named, rowIndex, true, "edit"), { rounds: 2 });
+    const ms = fastestRatio(() => computeCellPatchBatch(s, plain, rowIndex, true, "edit"), () => computeCellPatchBatch(s, named, rowIndex, true, "edit"));
     // Bounds the skipped-patch bookkeeping, which reads no ids: clean 1.6-1.8 here and 6.6 on Linux, a quadratic skip check 72.
     expect(ms.ratio, `refusals ${ms.subjectMs.toFixed(0)} ms, accepted ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(25);
   }, 60_000);
