@@ -160,6 +160,8 @@ describe("scroll-fade on scroll areas", () => {
     await render(ui());
     await open();
     await expect.element(page.getByRole(role)).toBeVisible();
+    // A menu makes its overflowing scroller a Tab stop once the focus reaches the popup; axe before that reports scrollable-region-focusable.
+    if (role === "menu") await expect.poll(() => scrollerIn(page.getByRole(role).element(), "y").tabIndex).toBe(0);
     await expectAxeClean();
     const scroller = scrollerIn(page.getByRole(role).element(), "y");
     await userEvent.keyboard("{End}");

@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi } from "./data-grid";
@@ -156,11 +156,23 @@ const addOnCases: Case[] = [
     want: "warn",
     run: async (a) => {
       let commit!: () => void;
-      const fetchRows = vi.fn(async () => ({ rows: rows(), totalRowCount: 3 }));
-      const policy = vi.fn(as(a, () => false) as () => boolean);
+      let loadedRows!: () => number;
+      const fetched = Promise.withResolvers<void>();
+      const decided = Promise.withResolvers<void>();
+      const fetchRows = vi.fn(async () => {
+        fetched.resolve();
+        return { rows: rows(), totalRowCount: 3 };
+      });
+      const policy = vi.fn(
+        as(a, () => {
+          decided.resolve();
+          return false;
+        }) as () => boolean,
+      );
       function Edit() {
         const store = useDataGridRawStore();
         commit = () => store.getState().actions.commitCellValue({ rowId: "a", columnId: "name" }, "X");
+        loadedRows = () => store.getState().data.length;
         return null;
       }
       function Server() {
@@ -173,9 +185,12 @@ const addOnCases: Case[] = [
         );
       }
       render(<Server />);
-      await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(1));
+      // Await the fetch and the policy call themselves: a waitFor ran out of its 1 s in a loaded parallel run.
+      await act(() => fetched.promise);
+      await act(settle);
+      expect(loadedRows()).toBe(3);
       act(() => commit());
-      await waitFor(() => expect(policy).toHaveBeenCalled());
+      await act(() => decided.promise);
       await act(settle);
       cleanup();
       return fetchRows.mock.calls.length;
@@ -382,7 +397,7 @@ describe("sync and async consumer functions", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const sync = await observe(() => run(false));
-    expect(sync.threw).toBe(false);
+    expect(sync.threw, sync.value).toBe(false);
     warn.mockClear();
     const async = await observe(() => run(true));
     const warned = warn.mock.calls.some(([text]) => String(text).includes(slot.split(" ").pop()!) && /promise|async/i.test(String(text)));
