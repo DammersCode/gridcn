@@ -196,8 +196,8 @@ export default defineConfig({
         extends: true,
         test: {
            name: "browser",
-           // shared CI runners flake timing-dependent browser tests (poll/matcher timeouts, fps
-           // ratios); a real failure fails all retries.
+           // shared CI runners flake poll/matcher timeouts; a real failure fails all retries.
+           // Tests that assert a time, an FPS or a same-run ratio opt out with { retry: 0 }.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            exclude: [COARSE_POINTER_TESTS, ...ciBrowserExclude],
@@ -250,8 +250,8 @@ export default defineConfig({
         plugins: [reactCompiler()],
         test: {
            name: "browser-compiled",
-           // shared CI runners flake timing-dependent browser tests (poll/matcher timeouts, fps
-           // ratios); a real failure fails all retries.
+           // shared CI runners flake poll/matcher timeouts; a real failure fails all retries.
+           // Tests that assert a time, an FPS or a same-run ratio opt out with { retry: 0 }.
            retry: 2,
            include: ["registry/**/*.browser.test.{ts,tsx}"],
            fileParallelism: browserFileParallelism,

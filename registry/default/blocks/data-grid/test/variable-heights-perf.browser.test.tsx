@@ -70,7 +70,7 @@ async function drainedSwapFps(getRowHeight?: (row: Row, i: number) => number | "
 
 // the budget is measured in Chromium
 describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
-  it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000 }, async ({ annotate }) => {
+  it("keeps the full-swap FPS of mixed 36/72/108 px rows at least near the uniform grid of the same run", { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
     const uniform = await bestRatio();
     const variable = await bestRatio(mixedHeight);
     await annotate(`uniform ${JSON.stringify(uniform)} variable ${JSON.stringify(variable)}`);
@@ -80,7 +80,7 @@ describe.skipIf(!chromiumBudgets)("variable row heights scroll FPS", () => {
     expect(variable.swap).toBeGreaterThanOrEqual(uniform.swap * 0.9);
   });
 
-  it('keeps the full-swap FPS of getRowHeight "auto" rows near the uniform grid of the same run, with the height reads of each step drained', { timeout: 240_000 }, async ({ annotate }) => {
+  it('keeps the full-swap FPS of getRowHeight "auto" rows near the uniform grid of the same run, with the height reads of each step drained', { timeout: 240_000, retry: 0 }, async ({ annotate }) => {
     const uniform = await drainedSwapFps();
     const auto = await drainedSwapFps(() => "auto");
     await annotate(`uniform ${uniform.toFixed(1)} fps, auto ${auto.toFixed(1)} fps`);

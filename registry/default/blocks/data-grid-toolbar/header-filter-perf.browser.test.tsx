@@ -56,7 +56,7 @@ describe("DataGridHeaderFilter open time", () => {
   it.each([
     [10, 150],
     [10_000, 400],
-  ])("opens to the first option over 100k rows and two other filters at cardinality %i within %i ms", async (cardinality, capMs) => {
+  ])("opens to the first option over 100k rows and two other filters at cardinality %i within %i ms", { retry: 0 }, async (cardinality, capMs) => {
     const rows = makeRows(cardinality);
     await render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultFilterState={filters}>
