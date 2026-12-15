@@ -374,7 +374,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           </div>
           {filters.length > 0 && (
             // at sm+ no row shrinks below its content: a deep group scrolls sideways instead of squeezing its fields
-            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade scroll-fade-6 scroll-px-6 scroll-py-6">
               <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />
             </div>
           )}
@@ -600,7 +600,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       ref={ref}
       data-grid-filter-group=""
       role="listitem"
-      className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none", parentId !== undefined && "max-sm:flex-wrap", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
+      className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none max-sm:flex-wrap max-sm:[&>[data-grid-filter-connector]]:w-full", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
     >
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
@@ -708,7 +708,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
           <WidestValue words={ctx.usedLabels.columns} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-auto min-w-(--anchor-width)">
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
           {rowColumns.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {columnLabelText(c)}
@@ -729,7 +729,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
           <WidestValue words={ctx.usedLabels.operators} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-auto min-w-(--anchor-width)">
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
           {operators.map((op) => (
             <SelectItem key={op} value={op}>
               {operatorLabel(op, labels.filterOperators, custom)}

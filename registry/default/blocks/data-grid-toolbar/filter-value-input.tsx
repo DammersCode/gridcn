@@ -87,7 +87,7 @@ function BetweenValueInput(props: {
   });
 
   return (
-    <ButtonGroup className="w-full">
+    <ButtonGroup className="w-full max-sm:flex-col max-sm:[&>input]:border-s!">
       <Input type={type} {...fromInput.inputProps} aria-label={fromAriaLabel} className="h-8 w-full" />
       <Input type={type} {...toInput.inputProps} aria-label={toAriaLabel} className="h-8 w-full" />
     </ButtonGroup>

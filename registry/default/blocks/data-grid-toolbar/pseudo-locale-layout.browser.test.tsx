@@ -1,3 +1,4 @@
+import axe from "axe-core";
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -297,10 +298,10 @@ describe("filter menu widths of every field kind", () => {
         await Promise.all(popup.getAnimations().map((animation) => animation.finished)); // edges() reads rects, which the zoom-in scales
         const fields = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")];
         expect(fields.map(controlsOf)).toEqual([controls, "", controls, ""]);
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const widths = fields.flatMap((field) => [field, ...field.querySelectorAll<HTMLElement>("input, button")]).filter((el) => el.offsetWidth > 1 && !el.closest("[aria-hidden=true]")).map((el) => el.offsetWidth);
+        expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
         if (width >= 640) {
-          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-          const widths = fields.flatMap((field) => [field, ...field.querySelectorAll<HTMLElement>("input, button")]).filter((el) => el.offsetWidth > 1 && !el.closest("[aria-hidden=true]")).map((el) => el.offsetWidth);
-          expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
           // clipped() skips boxes squeezed to a pixel; a squeezed label or an overflowing row shows here
           const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
           expect([...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox] [data-slot=select-value]")].filter(cut).map((el) => el.textContent)).toEqual([]);
@@ -317,13 +318,30 @@ describe("filter menu widths of every field kind", () => {
         const box = popup.getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+        if (width === 640) {
+          const scroller = popup.querySelector("[role=list]")!.parentElement!;
+          expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth); // two groups deep scroll sideways here
+          // a focused control at either edge scrolls clear of the 1.5rem fade, so the mask does not hide its ring
+          const deepField = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox]")].at(-2)!;
+          const rightmost = [...popup.querySelectorAll<HTMLElement>("button")].reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
+          scroller.scrollLeft = scroller.scrollWidth;
+          deepField.focus();
+          await expect.poll(() => scroller.scrollLeft === 0 || deepField.getBoundingClientRect().left - scroller.getBoundingClientRect().left >= 1.5 * rem - 1).toBe(true);
+          scroller.scrollLeft = 0;
+          rightmost.focus();
+          const atEnd = () => scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 1;
+          await expect.poll(() => atEnd() || scroller.getBoundingClientRect().right - rightmost.getBoundingClientRect().right >= 1.5 * rem - 1).toBe(true);
+          const results = await axe.run(popup, { rules: { "color-contrast": { enabled: false } } });
+          expect(results.violations.filter((v) => v.nodes.some((n) => !n.html.includes("data-base-ui-focus-guard"))).map((v) => v.id)).toEqual([]);
+        }
         await page.viewport(414, 896);
       });
     }
   }
 
-  it("the operator list shows every long label on one line, wider than its trigger", async () => {
-    await page.viewport(1024, 800);
+  for (const width of [414, 1024]) {
+  it(`the operator list shows every long label on one line, wider than its trigger and inside the viewport at ${width} px`, async () => {
+    await page.viewport(width, 800);
     await render(
       <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={[{ columnId: "age", operator: "equals", value: "1" }]}>
         <DataGridFilterMenu />
@@ -339,7 +357,29 @@ describe("filter menu widths of every field kind", () => {
     expect(new Set(options.map((option) => option.offsetHeight)).size).toBe(1);
     expect(clipped(list)).toEqual([]);
     expect(Math.max(...options.map((option) => option.getBoundingClientRect().width))).toBeGreaterThan(trigger.element().getBoundingClientRect().width);
+    expect(Math.max(...options.map((option) => option.getBoundingClientRect().right))).toBeLessThanOrEqual(window.innerWidth);
     await userEvent.keyboard("{Escape}");
     await page.viewport(414, 896);
+  });
+  }
+
+  it("an operator label longer than the viewport wraps inside it", async () => {
+    await page.viewport(414, 800);
+    const label = "is inside the sales region that the account manager owns this quarter";
+    const regionColumns = defineColumns<{ id: string; region: string }>()([
+      { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: ["contains", { id: "inRegion", label, input: "single", match: () => true }] } },
+    ] as const);
+    await render(
+      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "region", operator: "contains", value: "a" }]}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Filters" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Filter operator" }));
+    await expect.poll(() => document.querySelectorAll("[role=option]").length).toBe(2);
+    const option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.includes(label))!;
+    expect(option.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+    expect(option.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.keyboard("{Escape}");
   });
 });
