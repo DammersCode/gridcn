@@ -264,7 +264,6 @@ describe("DataGridFilterMenu nested group width", () => {
     await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
     await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3);
     const popup = document.querySelector<HTMLElement>("[data-slot=popover-content]")!;
-    await Promise.all(popup.getAnimations().map((animation) => animation.finished)); // the zoom-in scales a rect while it runs
     const widths = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")].map((el) => el.offsetWidth);
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);

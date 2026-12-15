@@ -10,6 +10,9 @@ import { DataGridKeybindingsDialog } from "../data-grid-keybindings/keybindings-
 import { DataGridViews } from "../data-grid-views/views-menu";
 import { createMemoryViewsStorage } from "../data-grid-views/view-storage";
 import { emptyViewState } from "../data-grid-views/view-state";
+import { dateTimeCellType } from "../data-grid-date-time/data-grid-date-time";
+import { multiSelectCellType } from "../data-grid-multi-select/data-grid-multi-select";
+import { lookupCellType } from "../data-grid-lookup/data-grid-lookup";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -238,7 +241,7 @@ describe("150 percent text (guard)", () => {
 
 const SEMICOLON_FILE = new File(["Name;Role\nAda;Admin"], "people.csv", { type: "text/csv" });
 
-type Kinds = { id: string; name: string; age: number; role: string; day: string; done: boolean; region: string };
+type Kinds = { id: string; name: string; age: number; role: string; day: string; done: boolean; region: string; at: string; tags: string[]; owner: string };
 const NO_KINDS: Kinds[] = [];
 const kindColumns = defineColumns<Kinds>()([
   { id: "name", header: "Name", accessorKey: "name", type: "text" },
@@ -247,46 +250,70 @@ const kindColumns = defineColumns<Kinds>()([
   { id: "day", header: "Day", accessorKey: "day", type: "date" },
   { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
   { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: [{ id: "inRegion", label: "is in region", input: "single", match: (value, filter) => value === filter.value }] } },
+  { id: "at", header: "Starts", accessorKey: "at", type: "dateTime" },
+  { id: "tags", header: "Tags", accessorKey: "tags", type: "multiSelect", options: { choices: ["Backend", "Docs"] } },
+  { id: "owner", header: "Owner", accessorKey: "owner", type: "lookup", options: { fetchOptions: async () => [] } },
 ] as const);
-const filterKinds: [string, FilterSpec][] = [
-  ["text", { columnId: "name", operator: "contains", value: "a" }],
-  ["number", { columnId: "age", operator: "gt", value: "30" }],
-  ["select", { columnId: "role", operator: "equals", value: "Admin" }],
-  ["multi-select", { columnId: "role", operator: "isAnyOf", value: ["Admin", "Editor"] }],
-  ["list without choices", { columnId: "name", operator: "isNoneOf", value: [] }],
-  ["date", { columnId: "day", operator: "equals", value: "2024-01-31" }],
-  ["boolean", { columnId: "done", operator: "equals", value: "true" }],
-  ["custom operator", { columnId: "region", operator: "inRegion", value: "north" }],
-  ["two values", { columnId: "day", operator: "isBetween", value: ["2024-01-01", "2024-12-31"] }],
-  ["no value", { columnId: "name", operator: "empty", value: "" }],
+const addOnTypes = { dateTime: dateTimeCellType, multiSelect: multiSelectCellType, lookup: lookupCellType };
+/** Each kind and the controls its value field renders. */
+const filterKinds: [string, FilterSpec, string][] = [
+  ["text", { columnId: "name", operator: "contains", value: "a" }, "input"],
+  ["number", { columnId: "age", operator: "gt", value: "30" }, "input"],
+  ["select", { columnId: "role", operator: "equals", value: "Admin" }, "combobox"],
+  ["multi-select", { columnId: "role", operator: "isAnyOf", value: ["Admin", "Editor"] }, "summary"],
+  ["list without choices", { columnId: "name", operator: "isNoneOf", value: [] }, "summary"],
+  ["date", { columnId: "day", operator: "equals", value: "2024-01-31" }, "input"],
+  ["boolean", { columnId: "done", operator: "equals", value: "true" }, "combobox"],
+  ["custom operator", { columnId: "region", operator: "inRegion", value: "north" }, "input"],
+  ["two values", { columnId: "day", operator: "isBetween", value: ["2024-01-01", "2024-12-31"] }, "input,input"],
+  ["no value", { columnId: "name", operator: "empty", value: "" }, ""],
+  ["dateTime", { columnId: "at", operator: "gt", value: "2024-01-31" }, "input"],
+  ["dateTime two values", { columnId: "at", operator: "isBetween", value: ["2024-01-01", "2024-12-31"] }, "input,input"],
+  ["multiSelect add-on", { columnId: "tags", operator: "isAnyOf", value: ["Docs"] }, "summary"],
+  ["lookup add-on", { columnId: "owner", operator: "contains", value: "a" }, "input"],
 ];
+/** The visible controls of a value field: input, combobox, or summary (the any-of "n selected" button). */
+const controlsOf = (field: Element) =>
+  [...field.querySelectorAll<HTMLElement>("input, button")]
+    .filter((el) => el.offsetWidth > 1 && !el.closest("[aria-hidden=true]"))
+    .map((el) => (el.tagName === "INPUT" ? "input" : el.getAttribute("role") === "combobox" ? "combobox" : /^(Any value|\d+ selected)$/.test(el.textContent ?? "") ? "summary" : "button"))
+    .join(",");
 
 describe("filter menu widths of every field kind", () => {
-  for (const width of [640, 1024, 1280]) {
-    for (const [kind, spec] of filterKinds) {
-      it(`a ${kind} row, at the top and two groups deep, keeps a 7rem value, lines up and clips nothing at ${width} px`, async () => {
+  for (const width of [414, 640, 1024, 1280]) {
+    for (const [kind, spec, controls] of filterKinds) {
+      it(`a ${kind} row, at the top and two groups deep, renders its controls, lines up and clips nothing at ${width} px`, async () => {
         await page.viewport(width, 800);
         const level = [spec, { columnId: "name", operator: "notEmpty", value: "" }];
         const filters: FilterNode[] = [...level, { join: "or", filters: [{ join: "and", filters: level }] }];
         await render(
-          <DataGridProvider data={NO_KINDS} columns={kindColumns} getRowId={(r) => r.id} defaultFilterState={filters}>
+          <DataGridProvider data={NO_KINDS} columns={kindColumns} cellTypes={addOnTypes} getRowId={(r) => r.id} defaultFilterState={filters}>
             <DataGridFilterMenu />
           </DataGridProvider>,
         );
         await userEvent.click(page.getByRole("button", { name: "Filters" }));
         await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(4);
         const popup = document.querySelector<HTMLElement>("[data-slot=popover-content]")!;
-        await Promise.all(popup.getAnimations().map((animation) => animation.finished));
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const values = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")];
-        expect(Math.min(...values.map((el) => el.offsetWidth))).toBeGreaterThanOrEqual(7 * rem);
+        await Promise.all(popup.getAnimations().map((animation) => animation.finished)); // edges() reads rects, which the zoom-in scales
+        const fields = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")];
+        expect(fields.map(controlsOf)).toEqual([controls, "", controls, ""]);
+        if (width >= 640) {
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const widths = fields.flatMap((field) => [field, ...field.querySelectorAll<HTMLElement>("input, button")]).filter((el) => el.offsetWidth > 1 && !el.closest("[aria-hidden=true]")).map((el) => el.offsetWidth);
+          expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
+          // clipped() skips boxes squeezed to a pixel; a squeezed label or an overflowing row shows here
+          const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+          expect([...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox] [data-slot=select-value]")].filter(cut).map((el) => el.textContent)).toEqual([]);
+          expect([...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments]")].filter(cut).length).toBe(0);
+        }
         const lists = new Set([...popup.querySelectorAll("[data-grid-filter-row]")].map((row) => row.parentElement!));
         for (const list of lists) {
           const rows = [...list.querySelectorAll(":scope > [data-grid-filter-row]")];
           expect(new Set(rows.map((row) => edges(row.querySelectorAll("[data-grid-filter-segments] [role=combobox]")[1]!))).size).toBe(1);
           expect(new Set(rows.map((row) => edges(row.querySelector("[data-grid-filter-value]")!))).size).toBe(1);
         }
-        expect(clipped(popup)).toEqual([]);
+        // a narrow popover truncates the field and operator by design; their title shows the full text
+        expect(width >= 640 ? clipped(popup) : clippedUntitled(popup)).toEqual([]);
         const box = popup.getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(window.innerWidth);
@@ -294,4 +321,24 @@ describe("filter menu widths of every field kind", () => {
       });
     }
   }
+
+  it("the operator list shows every long label on one line, wider than its trigger", async () => {
+    await page.viewport(1024, 800);
+    await render(
+      <DataGridProvider data={NO_AGES} columns={people} getRowId={(r) => r.id} labels={longLabels} defaultFilterState={[{ columnId: "age", operator: "equals", value: "1" }]}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: grow("Filters") }));
+    const trigger = page.getByRole("combobox", { name: grow("Filter operator") });
+    await userEvent.click(trigger);
+    await expect.poll(() => document.querySelectorAll("[role=option]").length).toBeGreaterThan(10);
+    const list = document.querySelector<HTMLElement>("[data-slot=select-content]")!;
+    const options = [...list.querySelectorAll<HTMLElement>("[role=option]")];
+    expect(new Set(options.map((option) => option.offsetHeight)).size).toBe(1);
+    expect(clipped(list)).toEqual([]);
+    expect(list.offsetWidth).toBeGreaterThan(trigger.element().getBoundingClientRect().width);
+    await userEvent.keyboard("{Escape}");
+    await page.viewport(414, 896);
+  });
 });

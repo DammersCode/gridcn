@@ -372,7 +372,12 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
-          {filters.length > 0 && <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6" />}
+          {filters.length > 0 && (
+            // at sm+ no row shrinks below its content: a deep group scrolls sideways instead of squeezing its fields
+            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+              <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>
@@ -599,7 +604,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
     >
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-md border p-2">
+      <div className="flex flex-1 flex-col gap-2 rounded-md border p-2 max-sm:min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span data-grid-filter-group-summary="" className="flex-1 basis-40 text-xs text-muted-foreground">
             {group.not === true ? (group.join === "or" ? labels.toolbar.filterGroupNone : labels.toolbar.filterGroupNotAll) : group.join === "or" ? labels.toolbar.filterGroupAny : labels.toolbar.filterGroupAll}
@@ -628,7 +633,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
   );
 }
 
-const SEGMENT_TRIGGER = "h-8 min-w-0 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
+const SEGMENT_TRIGGER = "h-8 flex-[0_1_auto] max-sm:min-w-0 bg-muted dark:bg-muted dark:hover:bg-muted/80 max-sm:flex-[1_1_50%]";
 
 type UsedLabels = { columns: readonly string[]; operators: readonly string[] };
 
@@ -646,7 +651,7 @@ function usedLabels(filters: readonly FilterNode[], columns: readonly AnyColumnD
 /** The selected label over invisible copies of `words`: the trigger is as wide as the widest word. */
 function WidestValue(props: { words: readonly string[] }): ReactNode {
   return (
-    <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
+    <span className="grid grid-cols-[minmax(0,max-content)] justify-items-start max-sm:min-w-0 sm:grid-cols-[max-content] *:col-start-1 *:row-start-1">
       {props.words.map((word, key) => (
         <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
       ))}
@@ -656,7 +661,7 @@ function WidestValue(props: { words: readonly string[] }): ReactNode {
 }
 // Value inputs sit in a wrapper: they inherit its square corners and drop the left border so the divider is the neighbour's border.
 const VALUE_SEGMENT =
-  "flex min-w-0 flex-1 sm:min-w-28 sm:basis-28 [&>*]:min-w-0 [&>*]:flex-1 [&_:is(input,button)]:rounded-[inherit] [&_:is(input,button)]:border-s-0 max-sm:basis-[calc(100%-2rem)] max-sm:rounded-es-md! max-sm:[&_:is(input,button)]:border-s max-sm:[&_:is(input,button)]:border-t-0";
+  "flex min-w-0 flex-1 sm:min-w-28 sm:basis-28 sm:has-[input~input]:min-w-56 [&>*]:min-w-0 [&>*]:flex-1 [&_:is(input,button)]:rounded-[inherit] [&_:is(input,button)]:border-s-0 max-sm:basis-[calc(100%-2rem)] max-sm:rounded-es-md! max-sm:[&_:is(input,button)]:border-s max-sm:[&_:is(input,button)]:border-t-0";
 
 type FilterRowProps = NodePosition & { sortable: SortableRow; filter: FilterSpec };
 
@@ -688,7 +693,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
     >
       {dropEdge && <DropIndicator edge={dropEdge} />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
-      <ButtonGroup data-grid-filter-segments="" className="min-w-0 flex-1 max-sm:flex-wrap">
+      <ButtonGroup data-grid-filter-segments="" className="flex-1 max-sm:min-w-0 max-sm:flex-wrap">
       <Select
         items={columnItems}
         value={filter.columnId}
@@ -703,7 +708,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-es-none")} aria-label={labels.toolbar.filterColumnAriaLabel} title={columnItems.find((item) => item.value === filter.columnId)?.label}>
           <WidestValue words={ctx.usedLabels.columns} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel}>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterColumnAriaLabel} className="w-auto min-w-(--anchor-width)">
           {rowColumns.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {columnLabelText(c)}
@@ -724,7 +729,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         <SelectTrigger className={cn(SEGMENT_TRIGGER, "max-sm:rounded-se-md!")} aria-label={labels.toolbar.filterOperatorAriaLabel} title={operatorItems.find((item) => item.value === filter.operator)?.label}>
           <WidestValue words={ctx.usedLabels.operators} />
         </SelectTrigger>
-        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel}>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterOperatorAriaLabel} className="w-auto min-w-(--anchor-width)">
           {operators.map((op) => (
             <SelectItem key={op} value={op}>
               {operatorLabel(op, labels.filterOperators, custom)}
