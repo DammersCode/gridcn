@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridActions, type DataGridActions, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridActions, type DataGridActions, type DeepPartialLabels, type FilterNode, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { buildDefaultLabels } from "@/registry/default/blocks/data-grid/label-defaults";
 import { DataGridColumnsMenu, DataGridFilterMenu, DataGridSearch, DataGridToolbar } from "./data-grid-toolbar";
 import { DataGridImportButton, DataGridImportDialog, DataGridExportButton } from "../data-grid-io/data-grid-io";
@@ -237,3 +237,61 @@ describe("150 percent text (guard)", () => {
 });
 
 const SEMICOLON_FILE = new File(["Name;Role\nAda;Admin"], "people.csv", { type: "text/csv" });
+
+type Kinds = { id: string; name: string; age: number; role: string; day: string; done: boolean; region: string };
+const NO_KINDS: Kinds[] = [];
+const kindColumns = defineColumns<Kinds>()([
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  { id: "age", header: "Age", accessorKey: "age", type: "number" },
+  { id: "role", header: "Role", accessorKey: "role", type: "select", options: { choices: ["Admin", "Editor"] } },
+  { id: "day", header: "Day", accessorKey: "day", type: "date" },
+  { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
+  { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: [{ id: "inRegion", label: "is in region", input: "single", match: (value, filter) => value === filter.value }] } },
+] as const);
+const filterKinds: [string, FilterSpec][] = [
+  ["text", { columnId: "name", operator: "contains", value: "a" }],
+  ["number", { columnId: "age", operator: "gt", value: "30" }],
+  ["select", { columnId: "role", operator: "equals", value: "Admin" }],
+  ["multi-select", { columnId: "role", operator: "isAnyOf", value: ["Admin", "Editor"] }],
+  ["list without choices", { columnId: "name", operator: "isNoneOf", value: [] }],
+  ["date", { columnId: "day", operator: "equals", value: "2024-01-31" }],
+  ["boolean", { columnId: "done", operator: "equals", value: "true" }],
+  ["custom operator", { columnId: "region", operator: "inRegion", value: "north" }],
+  ["two values", { columnId: "day", operator: "isBetween", value: ["2024-01-01", "2024-12-31"] }],
+  ["no value", { columnId: "name", operator: "empty", value: "" }],
+];
+
+describe("filter menu widths of every field kind", () => {
+  for (const width of [640, 1024, 1280]) {
+    for (const [kind, spec] of filterKinds) {
+      it(`a ${kind} row, at the top and two groups deep, keeps a 7rem value, lines up and clips nothing at ${width} px`, async () => {
+        await page.viewport(width, 800);
+        const level = [spec, { columnId: "name", operator: "notEmpty", value: "" }];
+        const filters: FilterNode[] = [...level, { join: "or", filters: [{ join: "and", filters: level }] }];
+        await render(
+          <DataGridProvider data={NO_KINDS} columns={kindColumns} getRowId={(r) => r.id} defaultFilterState={filters}>
+            <DataGridFilterMenu />
+          </DataGridProvider>,
+        );
+        await userEvent.click(page.getByRole("button", { name: "Filters" }));
+        await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(4);
+        const popup = document.querySelector<HTMLElement>("[data-slot=popover-content]")!;
+        await Promise.all(popup.getAnimations().map((animation) => animation.finished));
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const values = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")];
+        expect(Math.min(...values.map((el) => el.offsetWidth))).toBeGreaterThanOrEqual(7 * rem);
+        const lists = new Set([...popup.querySelectorAll("[data-grid-filter-row]")].map((row) => row.parentElement!));
+        for (const list of lists) {
+          const rows = [...list.querySelectorAll(":scope > [data-grid-filter-row]")];
+          expect(new Set(rows.map((row) => edges(row.querySelectorAll("[data-grid-filter-segments] [role=combobox]")[1]!))).size).toBe(1);
+          expect(new Set(rows.map((row) => edges(row.querySelector("[data-grid-filter-value]")!))).size).toBe(1);
+        }
+        expect(clipped(popup)).toEqual([]);
+        const box = popup.getBoundingClientRect();
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+        await page.viewport(414, 896);
+      });
+    }
+  }
+});
