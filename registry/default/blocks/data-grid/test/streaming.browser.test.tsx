@@ -184,6 +184,10 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     const changed = sortedApi.getState().data.filter((row, i) => row !== dataBefore[i]).length;
     expect(changed).toBe(20);
 
+    // An untimed round per arm: in the compiled Linux run the first timed round of each arm read 20-40x the second one.
+    medianPerTickMs(tickSorted, 5, 100);
+    medianPerTickMs(tickUnsorted, 5, 100);
+
     // interleaved, both orders; medians of the two orders rather than the min, so an unlucky
     // first-order batch cannot be discarded silently.
     const sortedFirst = medianPerTickMs(tickSorted, 5, 100);
