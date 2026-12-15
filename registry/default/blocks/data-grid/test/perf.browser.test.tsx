@@ -15,7 +15,7 @@ describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS rati
   // Velocity-aware overscan trades full-swap FPS for the no-blank guarantee (~22 extra leading-edge rows per commit).
   // Thresholds sit on the measured band (ratio 0.15-0.19, full-swap 19.5-32.3fps); the absolute fps floor is the real guard, since the ratio alone cannot tell "idle got faster" from "full-swap regressed".
   // 1700 forced-layout frames overflow the 60s default on the slow CI runner; the FPS assertions guard, not the timeout.
-  it("keeps full-swap (800px/frame) FPS competitive with near-idle (8px/frame)", { timeout: 180_000 }, async () => {
+  it("keeps full-swap (800px/frame) FPS competitive with near-idle (8px/frame)", { timeout: 180_000, retry: 0 }, async () => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
@@ -63,7 +63,7 @@ describe.skipIf(!chromiumBudgets)("full-window-swap vs near-idle scroll FPS rati
 describe.skipIf(!longTasksObservable)("long tasks during rAF-paced fling scroll", () => {
   // Long tasks are the jank signal the FPS ratio cannot see; a reference machine has 0, and the 700-1000ms budget catches a collapse with margin for a loaded runner.
   // The window is rAF-paced so dropped frames, not one synchronous loop, are what the observer sees.
-  it("keeps long-task time within budget", { timeout: 120_000 }, async () => {
+  it("keeps long-task time within budget", { timeout: 120_000, retry: 0 }, async () => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />
@@ -87,7 +87,7 @@ describe.skipIf(!longTasksObservable)("long tasks during rAF-paced fling scroll"
 });
 
 describe("jump sequence scroll", () => {
-  it("survives 0/75/50/90/10/100 % jumps", { timeout: 120_000 }, async ({ annotate }) => {
+  it("survives 0/75/50/90/10/100 % jumps", { timeout: 120_000, retry: 0 }, async ({ annotate }) => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />

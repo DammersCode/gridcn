@@ -46,7 +46,7 @@ async function bestFullSwapFps(grid: HTMLElement): Promise<number> {
 describe("custom marker renderers: full-window-swap FPS guardrail vs the built-in marker", () => {
   // Same dataset as perf.browser.test.tsx. The ratio is the machine-relative guard; the absolute 15fps floor
   // relaxes to a fraction of the built-in fps on a slow runner, and the ratio relaxes to 0.5 below 30fps built-in.
-  it("keeps custom-marker full-swap FPS competitive with the built-in marker and above the floor", { timeout: 300_000 }, async () => {
+  it("keeps custom-marker full-swap FPS competitive with the built-in marker and above the floor", { timeout: 300_000, retry: 0 }, async () => {
     const rows = makeRows(100_000);
 
     const custom = await render(

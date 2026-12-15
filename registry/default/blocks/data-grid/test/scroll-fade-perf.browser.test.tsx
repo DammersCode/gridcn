@@ -19,7 +19,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 describe("grid body scroll fade", () => {
   // The probe forces a layout per scroll step and never paints, so it measures style and layout cost.
   // scripts/perf-scroll.mjs measures painted frames.
-  it("adds no style or layout cost per scroll step against the same grid without it", { timeout: 180_000 }, async () => {
+  it("adds no style or layout cost per scroll step against the same grid without it", { timeout: 180_000, retry: 0 }, async () => {
     await render(
       <div style={{ height: 600, width: 1200 }}>
         <DataGrid data={makeRows(100_000)} columns={columns} getRowId={(r) => r.id} className="h-150 w-300" />

@@ -116,7 +116,7 @@ describe("updateCells: the fast path skips derived-state rebuilds", () => {
    * rows with a sort active; if a future change routes `updateCells` back through it, every perf
    * number below silently reverts and only this probe notices.
    */
-  it("does not rebuild the view index on a deferred tick", { timeout: 120_000 }, async () => {
+  it("does not rebuild the view index on a deferred tick", { timeout: 120_000, retry: 0 }, async () => {
     const api = await mountGrid({ sorted: true });
     // ESM namespaces are not spyable, so probe the rebuild's side effects at 100k rows: ~26 ms and a re-sort of a patched sort column. A deferred tick shows neither.
     // Warm the rowId map outside the window (10.1 ms, once per data identity) so this times the steady-state tick.
@@ -165,7 +165,7 @@ describe("updateCells: per-tick cost at 100k rows", () => {
    * per the fling report's bimodality discipline — a cross-launch comparison at this scale is not
    * trustworthy.
    */
-  it("holds the per-tick bar sorted and unsorted, paired in one launch", { timeout: 180_000 }, async () => {
+  it("holds the per-tick bar sorted and unsorted, paired in one launch", { timeout: 180_000, retry: 0 }, async () => {
     const sortedApi = await mountGrid({ sorted: true });
     const unsortedApi = await mountGrid({ sorted: false });
 
@@ -216,7 +216,7 @@ describe("updateCells: per-tick cost at 100k rows", () => {
     expect(sorted).toBeLessThan(unsorted * 20 + 0.05);
   });
 
-  it("scales with touched cells, not row count", { timeout: 180_000 }, async () => {
+  it("scales with touched cells, not row count", { timeout: 180_000, retry: 0 }, async () => {
     const api = await mountGrid({ sorted: true });
     const tick20 = (tick: number) => api.getState().actions.updateCells(makePatches(20, "price", tick), { source: "stream" });
     const tick200 = (tick: number) => api.getState().actions.updateCells(makePatches(200, "price", tick), { source: "stream" });
@@ -232,7 +232,7 @@ describe("updateCells: per-tick cost at 100k rows", () => {
   });
 
   // forced gc and heap reads go through CDP, which only Chromium has
-  it.skipIf(!hasCdp)("shows no steady-state heap growth over 10k ticks", { timeout: 180_000 }, async () => {
+  it.skipIf(!hasCdp)("shows no steady-state heap growth over 10k ticks", { timeout: 180_000, retry: 0 }, async () => {
     const api = await mountGrid({ sorted: true });
     const usedAfterGc = async () => {
       for (let i = 0; i < 2; i++) await cdp().send("HeapProfiler.collectGarbage");
@@ -279,7 +279,7 @@ describe("updateCells: wasted-render bar", () => {
 
 describe("updateCells: concurrent scroll", () => {
   /** 20 updates/s alongside a slow scroll must not cost more than 15 % of the scroll-only arm. */
-  it("costs under 15% extra against a scroll-only arm, paired in one launch", { timeout: 180_000 }, async () => {
+  it("costs under 15% extra against a scroll-only arm, paired in one launch", { timeout: 180_000, retry: 0 }, async () => {
     const api = await mountGrid({ sorted: true });
     const grid = document.querySelector<HTMLElement>("[role='grid']");
     expect(grid).not.toBeNull();
