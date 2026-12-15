@@ -224,6 +224,28 @@ describe("row reorder (marker drag)", () => {
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });
 
+  it("keeps the line and its ring below the sticky header before the top row of a scrolled view", async () => {
+    await render(<DataGrid data={makeRows(40)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const rowHeight = rows()[0]!.getBoundingClientRect().height;
+    grid.scrollTop = 5 * rowHeight;
+    await expect.poll(() => rows().some((r) => dataCell(r).textContent === "Person 8")).toBe(true);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const headerBottom = document.querySelector('[role="columnheader"]')!.getBoundingClientRect().bottom;
+    const top = rows().find((r) => dataCell(r).textContent === "Person 5")!.getBoundingClientRect();
+    expect(Math.abs(top.top - headerBottom)).toBeLessThanOrEqual(1);
+    const handle = markerCell(8).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: top.top + top.height / 2 - 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.top - 1).toBeGreaterThanOrEqual(headerBottom - 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
   it("a plain marker mode leaves a marker drag as pure row selection", async () => {
     await render(
       <div style={{ height: 400 }}>

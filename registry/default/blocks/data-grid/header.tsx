@@ -135,10 +135,10 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       zIndex: GRID_LAYER.header,
       pointerEvents: "none",
     };
-    // the outer edges of the header clip a line centered on them; the marker column covers the start edge
-    const flush = dragState.position === "before" ? layout.markerWidth === 0 && columns[0]?.id === boundaryId : columns.at(-1)?.id === boundaryId;
+    // the grid edge or the opaque marker header covers half a line centered on an outer edge
+    const flush = dragState.position === "before" ? columns[0]?.id === boundaryId : columns.at(-1)?.id === boundaryId;
     return { flush, style };
-  }, [dragState, columns, renderedColumns, layout.widths, layout.markerWidth, markerColOffset, columnGroupModel, headerRowCount]);
+  }, [dragState, columns, renderedColumns, layout.widths, markerColOffset, columnGroupModel, headerRowCount]);
 
   const layerStyle: CSSProperties = {
     position: "absolute",
