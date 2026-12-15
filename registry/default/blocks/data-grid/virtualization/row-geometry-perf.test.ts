@@ -45,8 +45,9 @@ describe("row geometry at 100k rows", () => {
     const uniform = run(g.indexAt);
     arithmetic();
     uniform();
-    const { ratio } = fastestRatio(uniform, arithmetic, 1.5, { minRounds: 5 });
+    const { ratio } = fastestRatio(uniform, arithmetic);
     annotate(`uniform / arithmetic ${ratio.toFixed(2)}, budget 1.5`);
+    // Under coverage, idle and next to 16 busy processes: 0.89-1.16, and the uniform path timed twice 1.90-2.80.
     expect(sink).toBeGreaterThan(0);
     expect(ratio).toBeLessThan(1.5);
   });

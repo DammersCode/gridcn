@@ -1,9 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildViewIndex, IGNORE_DIACRITICS, type CellAccessor } from "./build-view-index";
-import { fastestRatio } from "../test/perf-budget.test-helper";
 import type { FilterSpec } from "../types";
 
-/** A contains filter over 100k rows with `ignoreDiacritics`, against the same filter without it; measured 1.35x and 5.1x. */
+/** A contains filter over 100k rows with `ignoreDiacritics`: counts the Unicode folds, since a timed ratio moved more under load than the fold costs. */
 
 const ROW_COUNT = 100_000;
 const ascii = Array.from({ length: ROW_COUNT }, (_, i) => `customer ${i} jose`);
@@ -14,12 +13,17 @@ const plain: FilterSpec = { columnId: "name", operator: "contains", value: "jose
 const folding = { ...plain, [IGNORE_DIACRITICS]: true } as FilterSpec;
 const build = (texts: readonly string[], filter: FilterSpec) => () => buildViewIndex(texts.length, accessorOf(texts), { sorts: [], filters: [filter] });
 
+afterEach(() => vi.restoreAllMocks());
+
 describe("ignoreDiacritics filter cost (100k rows)", () => {
   it.each([
-    { name: "ASCII text skips the fold", texts: ascii, bound: 2 },
-    { name: "accented text folds each cell", texts: accented, bound: 8 },
-  ])("$name", ({ texts, bound }) => {
-    const { ratio } = fastestRatio(build(texts, folding), build(texts, plain), bound);
-    expect(ratio).toBeLessThan(bound);
+    { name: "ASCII text skips the fold", texts: ascii, folds: 0 },
+    { name: "accented text folds each cell once", texts: accented, folds: ROW_COUNT },
+  ])("$name", ({ texts, folds }) => {
+    const normalize = vi.spyOn(String.prototype, "normalize");
+    expect(build(texts, folding)()).toHaveLength(ROW_COUNT);
+    const calls = normalize.mock.calls.length;
+    normalize.mockRestore();
+    expect(calls).toBe(folds);
   });
 });
