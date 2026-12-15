@@ -245,7 +245,7 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     getScrollElement: () => scrollRef.current,
     viewVersion: () => storeApi.getState().viewIndex,
   });
-  // A zero-height anchor on the boundary row's track; the drop line centers on it.
+  // A zero-height anchor on the boundary row's track; the drop line starts on it.
   const rowDropIndicator = useMemo<{ edge: DropEdge; place: "inside" | "outside"; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
