@@ -373,9 +373,11 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
             {announcement}
           </div>
           {filters.length > 0 && (
-            // at sm+ no row shrinks below its content: a deep group scrolls sideways instead of squeezing its fields
-            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade scroll-fade-6 scroll-px-6 scroll-py-6">
-              <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />
+            <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+              {/* at sm+ no row shrinks below its content, so a deep group scrolls sideways; the scroll padding keeps a focus ring off the fade */}
+              <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6 scroll-px-7">
+                <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />
+              </div>
             </div>
           )}
         </div>

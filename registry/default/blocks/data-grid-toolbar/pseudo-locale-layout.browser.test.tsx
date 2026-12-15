@@ -321,16 +321,27 @@ describe("filter menu widths of every field kind", () => {
         if (width === 640) {
           const scroller = popup.querySelector("[role=list]")!.parentElement!;
           expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth); // two groups deep scroll sideways here
-          // a focused control at either edge scrolls clear of the 1.5rem fade, so the mask does not hide its ring
+          // the edge fade is 1.5rem deep and ramps in over the first 6rem of scroll; a focused control's 3px ring stays outside it
+          const fades = CSS.supports("animation-timeline: scroll()");
+          const fadeAt = (scrollable: number) => (fades ? 1.5 * rem * Math.min(1, scrollable / (6 * rem)) : 0);
+          const ringClear = (el: HTMLElement) => {
+            const box = el.getBoundingClientRect();
+            const view = scroller.getBoundingClientRect();
+            const beforeStart = scroller.scrollLeft;
+            const afterEnd = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+            const [start, end] = [box.left - 3 - view.left, view.right - box.right - 3];
+            return start >= fadeAt(beforeStart) - 1 && end >= fadeAt(afterEnd) - 1 ? "clear" : `ring ${Math.round(start)}/${Math.round(end)} px from the edges, fade ${Math.round(fadeAt(beforeStart))}/${Math.round(fadeAt(afterEnd))}`;
+          };
           const deepField = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox]")].at(-2)!;
           const rightmost = [...popup.querySelectorAll<HTMLElement>("button")].reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
           scroller.scrollLeft = scroller.scrollWidth;
           deepField.focus();
-          await expect.poll(() => scroller.scrollLeft === 0 || deepField.getBoundingClientRect().left - scroller.getBoundingClientRect().left >= 1.5 * rem - 1).toBe(true);
+          deepField.scrollIntoView({ block: "nearest", inline: "nearest" }); // WebKit focus() leaves a control partly out of view
+          await expect.poll(() => ringClear(deepField)).toBe("clear");
           scroller.scrollLeft = 0;
           rightmost.focus();
-          const atEnd = () => scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 1;
-          await expect.poll(() => atEnd() || scroller.getBoundingClientRect().right - rightmost.getBoundingClientRect().right >= 1.5 * rem - 1).toBe(true);
+          rightmost.scrollIntoView({ block: "nearest", inline: "nearest" }); // WebKit focus() leaves a control partly out of view
+          await expect.poll(() => ringClear(rightmost)).toBe("clear");
           const results = await axe.run(popup, { rules: { "color-contrast": { enabled: false } } });
           expect(results.violations.filter((v) => v.nodes.some((n) => !n.html.includes("data-base-ui-focus-guard"))).map((v) => v.id)).toEqual([]);
         }
@@ -352,11 +363,11 @@ describe("filter menu widths of every field kind", () => {
     await userEvent.click(trigger);
     await expect.poll(() => document.querySelectorAll("[role=option]").length).toBeGreaterThan(10);
     const list = document.querySelector<HTMLElement>("[data-slot=select-content]")!;
-    await Promise.all(list.getAnimations().map((animation) => animation.finished));
     const options = [...list.querySelectorAll<HTMLElement>("[role=option]")];
+    const widest = () => Math.max(...options.map((option) => option.getBoundingClientRect().width));
+    await expect.poll(widest).toBeGreaterThan(trigger.element().getBoundingClientRect().width); // the list lays out after it mounts
     expect(new Set(options.map((option) => option.offsetHeight)).size).toBe(1);
     expect(clipped(list)).toEqual([]);
-    expect(Math.max(...options.map((option) => option.getBoundingClientRect().width))).toBeGreaterThan(trigger.element().getBoundingClientRect().width);
     expect(Math.max(...options.map((option) => option.getBoundingClientRect().right))).toBeLessThanOrEqual(window.innerWidth);
     await userEvent.keyboard("{Escape}");
     await page.viewport(414, 896);
@@ -366,11 +377,12 @@ describe("filter menu widths of every field kind", () => {
   it("an operator label longer than the viewport wraps inside it", async () => {
     await page.viewport(414, 800);
     const label = "is inside the sales region that the account manager owns this quarter";
+    const NO_REGIONS: { id: string; region: string }[] = [];
     const regionColumns = defineColumns<{ id: string; region: string }>()([
       { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: ["contains", { id: "inRegion", label, input: "single", match: () => true }] } },
     ] as const);
     await render(
-      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "region", operator: "contains", value: "a" }]}>
+      <DataGridProvider data={NO_REGIONS} columns={regionColumns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "region", operator: "contains", value: "a" }]}>
         <DataGridFilterMenu />
       </DataGridProvider>,
     );
