@@ -40,7 +40,7 @@ export const GRID_ATTR = {
   rowsCanvas: "data-grid-rows-canvas",
   /** header.tsx: the sticky header row layer. */
   headerLayer: "data-grid-header-layer",
-  /** header.tsx (columns) / body.tsx (rows): the reorder drop-position indicator. */
+  /** drop-line.tsx: the drop line of column and row reorder (header.tsx, body.tsx), the sort list, and the filter menu. */
   dropIndicator: "data-grid-drop-indicator",
   /** rows/marker-cell.tsx: the checkbox glyph inside a marker cell (`'checkbox'`/`'both'` modes) — its press keeps the row-select gesture and never arms a reorder. */
   markerCheckbox: "data-grid-marker-checkbox",
