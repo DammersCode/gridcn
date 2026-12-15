@@ -795,14 +795,15 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: x, clientY: target.top + target.height / 2 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(line.width).toBe(4);
-    expect(line.left).toBeGreaterThanOrEqual(target.left - 0.5);
-    expect(line.right).toBeLessThanOrEqual(target.right + 0.5);
+    expect(line.width).toBe(2);
+    // the 1px ring stays inside too
+    expect(line.left - 1).toBeGreaterThanOrEqual(target.left - 0.5);
+    expect(line.right + 1).toBeLessThanOrEqual(target.right + 0.5);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });
 
-  it("centers the line on the first column's start edge when a marker column sits before it", async () => {
+  it("keeps the line and its ring clear of the marker header at the first column's start edge", async () => {
     await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[480px]" enableColumnReorder rowMarkers="number" />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const dataHeaders = () => headerCells().filter((cell) => cell.hasAttribute("data-column-id"));
@@ -812,7 +813,10 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: target.left + 3, clientY: target.top + target.height / 2 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(Math.abs(line.left + line.width / 2 - target.left)).toBeLessThanOrEqual(1);
+    // the opaque marker header paints above the header layer, so the ring must start at its end edge
+    const marker = document.querySelector(gridAttrSelector("markerHeader"))!.getBoundingClientRect();
+    expect(line.left - 1).toBeGreaterThanOrEqual(marker.right - 0.5);
+    expect(line.right + 1).toBeLessThanOrEqual(target.right);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });

@@ -12,7 +12,7 @@ export type DropLineProps = ComponentProps<"div"> & {
   orientation?: "horizontal" | "vertical" | undefined;
   /** The gap between the items on the Tailwind spacing scale, such as 2 for `gap-2`; the line centers in it. Default 0. */
   gap?: number | undefined;
-  /** Lay the line inside the edge instead of across it, for the outer edge of a clipping box such as the grid. Default false. */
+  /** Lay the line and its ring inside the edge instead of across it, for the outer edge of a clipping box such as the grid. Default false. */
   flush?: boolean | undefined;
 };
 
@@ -27,12 +27,12 @@ export function DropLine(props: DropLineProps): ReactNode {
       data-edge={edge}
       {...rest}
       className={cn(
-        "pointer-events-none absolute z-20 rounded-full bg-primary ring-2 ring-background motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150",
-        orientation === "horizontal" ? "inset-x-0 h-1" : "inset-y-0 w-1",
+        "pointer-events-none absolute z-20 bg-primary ring-1 ring-background",
+        orientation === "horizontal" ? "inset-x-0 h-0.5" : "inset-y-0 w-0.5",
         className,
       )}
-      // half the gap plus half the 4px line, so the line centers between the items
-      style={{ [side]: flush ? 0 : `calc(var(--spacing) * ${-(gap / 2 + 0.5)})`, ...style }}
+      // centered: half the gap plus half the 2px line; flush: inset by the 1px ring
+      style={{ [side]: flush ? "1px" : `calc(var(--spacing) * ${-(gap / 2 + 0.25)})`, ...style }}
     />
   );
 }

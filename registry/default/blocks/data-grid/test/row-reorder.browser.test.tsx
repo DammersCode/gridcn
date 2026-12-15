@@ -6,6 +6,7 @@ import { gridAttrSelector } from "../data-grid-sdk";
 import { frames } from "./frame-wait.test-helper";
 import type { DataChange } from "../types";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply (same convention as column-ux.browser.test.tsx)
 import "@/app/global.css";
 
@@ -216,9 +217,52 @@ describe("row reorder (marker drag)", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
     const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(line.height).toBe(4);
-    expect(line.top).toBeGreaterThanOrEqual(target.top - 0.5);
-    expect(line.bottom).toBeLessThanOrEqual(target.bottom + 0.5);
+    expect(line.height).toBe(2);
+    // the 1px ring stays inside too
+    expect(line.top - 1).toBeGreaterThanOrEqual(target.top - 0.5);
+    expect(line.bottom + 1).toBeLessThanOrEqual(target.bottom + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
+  it("keeps the line and its ring below the sticky header before the top row of a scrolled view", async () => {
+    await render(<DataGrid data={makeRows(40)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const rowHeight = rows()[0]!.getBoundingClientRect().height;
+    grid.scrollTop = 5 * rowHeight;
+    await expect.poll(() => rows().some((r) => dataCell(r).textContent === "Person 8")).toBe(true);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const headerBottom = document.querySelector('[role="columnheader"]')!.getBoundingClientRect().bottom;
+    const top = rows().find((r) => dataCell(r).textContent === "Person 5")!.getBoundingClientRect();
+    expect(Math.abs(top.top - headerBottom)).toBeLessThanOrEqual(1);
+    const handle = markerCell(8).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: top.top + top.height / 2 - 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.top - 1).toBeGreaterThanOrEqual(headerBottom - 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
+  it("keeps the line and its ring below a pinned-top band before the first scrollable row", async () => {
+    function Pinned() {
+      const { plugin } = useDataGridPinnedRows({ topRows: [{ id: "total", name: "Total" }] });
+      return <DataGrid data={makeRows(6)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" plugins={[plugin]} />;
+    }
+    await render(<Pinned />);
+    await expect.element(page.getByText("Total")).toBeInTheDocument();
+    const band = page.getByText("Total").element().closest<HTMLElement>('[role="row"]')!.getBoundingClientRect();
+    const first = rows().find((r) => dataCell(r).textContent === "Person 0")!.getBoundingClientRect();
+    const handle = markerCell(3).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: first.top + 4 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.top - 1).toBeGreaterThanOrEqual(band.bottom - 0.5);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });
@@ -667,6 +711,29 @@ describe("row reorder (marker drag)", () => {
 });
 
 describe("row reorder over an open detail row", () => {
+  it.each([
+    ["before the row under the detail", "before"],
+    ["after the row that owns the detail", "after"],
+  ] as const)("centers the line on the boundary %s", async (_name, edge) => {
+    await render(<DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" detail={detailRows} renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />);
+    await expect.element(page.getByText("Detail")).toBeInTheDocument();
+    const handle = markerCell(5).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    const owner = rows().find((row) => dataCell(row).textContent === "Person 1")!.getBoundingClientRect();
+    const below = rows().find((row) => dataCell(row).textContent === "Person 2")!.getBoundingClientRect();
+    const panel = document.querySelector<HTMLElement>(gridAttrSelector("detail"))!.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    const y = edge === "before" ? below.top + 4 : owner.bottom - 4;
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    // both boundaries lie at the bottom of the panel, between Person 1 with its detail and Person 2
+    expect(Math.abs(below.top - panel.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(line.top + line.height / 2 - below.top)).toBeLessThanOrEqual(1);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
   it.each([0.25, 0.75])("drops after the data row of the detail when released at %s of the panel height", async (fraction) => {
     await render(
       <div style={{ height: 600 }}>

@@ -154,7 +154,6 @@ describe("DataGridFilterMenu drag landing indicator", { timeout: 60_000 }, () =>
     expect(group.contains(indicator)).toBe(true);
     expect(second!.contains(indicator)).toBe(true);
     expect(indicator).toHaveAttribute("aria-hidden", "true");
-    expect(indicator.className).toContain("motion-safe:animate-in");
     pointer("pointerup", end.x, end.y);
     await expect.poll(() => indicators().length).toBe(0);
   });
