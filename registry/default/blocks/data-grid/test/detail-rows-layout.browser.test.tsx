@@ -91,10 +91,15 @@ describe("detail rows: parked rows", () => {
     for (let top = 1500; top <= 30_000; top += 1500) await scrollTo("scrollTop", top);
     await settle();
     const mounted = () => [...gridElement().querySelectorAll<HTMLElement>('[role="row"][data-grid-row-index]')];
-    const rows = mounted().map((el) => Number(el.dataset["gridRowIndex"])).sort((a, b) => a - b);
+    const viewport = gridElement().getBoundingClientRect();
+    // the velocity overscan can still be fling-sized here, so pick from the rows in view, not the mounted ones
+    const inView = mounted().filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= viewport.top + 40 && rect.bottom <= viewport.top + gridElement().clientHeight;
+    });
+    const rows = inView.map((el) => Number(el.dataset["gridRowIndex"])).sort((a, b) => a - b);
     const parked = rows[Math.floor(rows.length / 2)]!;
     await toggle(api, `row-${parked}`);
-    // the tall detail moves the window, and a loaded machine mounts the row again a few frames later
     await expect.poll(() => cellAt(parked, "c1")).not.toBeNull();
     await userEvent.click(cellAt(parked, "c1"));
     for (let top = 28_500; top >= 0; top -= 1500) await scrollTo("scrollTop", top);
