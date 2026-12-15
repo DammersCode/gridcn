@@ -4,7 +4,6 @@ import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
-import { chromiumBudgets } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { DataGridHeaderFilter } from "./data-grid-toolbar";
 import "@/app/global.css";
 
@@ -27,12 +26,20 @@ const filters: FilterSpec[] = [
 const makeRows = (cardinality: number): Row[] =>
   Array.from({ length: ROWS }, (_, i) => ({ id: "r" + i, city: "City " + ((i * 7919) % cardinality), age: i % 100, status: i % 5 === 0 ? "closed" : "open" }));
 
-const plainDistinctMs = (rows: Row[]) =>
-  bestMs(() => {
+/** Ms of one plain distinct count, timed over enough passes to last 20 ms: WebKit and Firefox clock whole ms. */
+function plainDistinctMs(rows: Row[]): number {
+  const pass = () => {
     const counts = new Map<string, number>();
     for (const row of rows) if (row.age >= 10 && row.status !== "closed") counts.set(row.city, (counts.get(row.city) ?? 0) + 1);
     return counts.size;
-  });
+  };
+  const passes = (count: number) => () => {
+    for (let i = 0; i < count; i++) pass();
+  };
+  let count = 1;
+  while (bestMs(passes(count), 1) < 20) count *= 2;
+  return bestMs(passes(count)) / count;
+}
 
 const firstOption = () => document.querySelector(`${gridAttrSelector("headerFilterPopup")} [role="option"]`);
 
@@ -44,8 +51,8 @@ async function timeToFirstOption(): Promise<number> {
   return performance.now() - start;
 }
 
-// The caps are measured in Chromium. Windows WebKit opened at cardinality 10 in 47-204 ms over 20 runs, and WebKit and Firefox clock the 1 ms reference in whole ms.
-describe.skipIf(!chromiumBudgets)("DataGridHeaderFilter open time", () => {
+// 20 runs each, open at cardinality 10 / 10000: Chromium 26-30 / 63-66 ms, Firefox 40-60 / 77-89 ms, WebKit 46-64 / 94-143 ms.
+describe("DataGridHeaderFilter open time", () => {
   it.each([
     [10, 150],
     [10_000, 400],
