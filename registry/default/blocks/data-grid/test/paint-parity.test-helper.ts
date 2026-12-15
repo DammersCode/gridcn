@@ -40,7 +40,10 @@ function compositeStack(ctx: CanvasRenderingContext2D, layers: readonly string[]
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, 1, 1);
   for (const color of layers) {
+    // An unparsed colour leaves fillStyle unchanged, which would composite the previous layer again.
+    ctx.fillStyle = "#010203";
     ctx.fillStyle = color;
+    if (ctx.fillStyle === "#010203" && color !== "#010203") throw new Error(`paint parity: canvas cannot parse colour ${color}`);
     ctx.fillRect(0, 0, 1, 1);
   }
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
@@ -121,7 +124,7 @@ function showsThrough(ctx: CanvasRenderingContext2D, stack: readonly Element[], 
 }
 
 /**
- * The colour 4px inside the inline-start edge of `rect`, at mid-height (beside a marker's checkbox or number, before a cell's content),
+ * The colour 4px inside the left edge of `rect`, at mid-height (beside a marker's checkbox or number, before a cell's content),
  * with one selection overlay at most: a marker shows the union of the checked row and the range, where a cell in both stacks two tints.
  */
 function unionTintBeside(ctx: CanvasRenderingContext2D, rect: Rect): number[] {
