@@ -4,7 +4,7 @@ import { render } from "vitest-browser-react";
 import { gridAttrSelector } from "../data-attributes";
 import { DataGrid, defineColumns } from "../data-grid";
 import type { ServerGroupLayout } from "../data-grid-sdk";
-import { expectNoPaintMismatch, type PaintState } from "./paint-parity.test-helper";
+import { expectNoPaintMismatch, widenViewport, type PaintState } from "./paint-parity.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; region: string; country: string; year: number; amount: number };
@@ -60,6 +60,7 @@ function NestedPivot({ radius, pinned = true, indent }: { radius?: string; pinne
 
 describe("a nested pivot grid", () => {
   it("paints its nested pivot rows like the row and selection layers", async () => {
+    await widenViewport();
     await render(<NestedPivot />);
     await vi.waitFor(() => expect(rows()).toHaveLength(slots.length));
     expect(rows()[1]!.getAttribute("data-group-depth")).toBe("1");
@@ -104,6 +105,7 @@ describe("a nested pivot grid", () => {
   });
 
   it("paints an active outer label with an unpinned groupBy column", async () => {
+    await widenViewport();
     await render(<NestedPivot pinned={false} />);
     await vi.waitFor(() => expect(rows()).toHaveLength(slots.length));
     const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;
@@ -123,6 +125,7 @@ describe("a nested pivot grid", () => {
   });
 
   it.each(["0px", "1rem"])("paints the same with --radius %s", async (radius) => {
+    await widenViewport();
     await render(<NestedPivot radius={radius} />);
     await vi.waitFor(() => expect(rows()).toHaveLength(slots.length));
     const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;
