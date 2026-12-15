@@ -99,7 +99,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
    * translates by -scrollLeft), a pinned boundary column reuses the exact pinned-cell offset,
    * so the line lands at the cell's rendered edge either way.
    */
-  const dropIndicator = useMemo<{ flush: boolean; style: CSSProperties } | null>(() => {
+  const dropIndicator = useMemo<{ place: "inside" | "outside"; style: CSSProperties } | null>(() => {
     if (!dragState?.overId) return null;
     let boundaryId = dragState.overId;
     if (columnGroupModel) {
@@ -135,9 +135,9 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       zIndex: GRID_LAYER.header,
       pointerEvents: "none",
     };
-    // the grid edge or the opaque marker header covers half a line centered on an outer edge
-    const flush = dragState.position === "before" ? columns[0]?.id === boundaryId : columns.at(-1)?.id === boundaryId;
-    return { flush, style };
+    // the 2.1 bar starts at the boundary and runs toward the inline end; after the last column it stays inside the grid
+    const place = dragState.position === "before" || columns.at(-1)?.id === boundaryId ? "inside" : "outside";
+    return { place, style };
   }, [dragState, columns, renderedColumns, layout.widths, markerColOffset, columnGroupModel, headerRowCount]);
 
   const layerStyle: CSSProperties = {
@@ -183,7 +183,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
   const indicator = dragState && dropIndicator && (
     <div style={dropIndicator.style}>
-      <DropLine edge={dragState.position} orientation="vertical" flush={dropIndicator.flush} />
+      <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />
     </div>
   );
 

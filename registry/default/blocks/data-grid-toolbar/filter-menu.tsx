@@ -585,7 +585,7 @@ function FilterGroupBox(props: FilterGroupBoxProps): ReactNode {
       role="listitem"
       className={cn("relative flex items-start gap-1.5 transition-transform motion-reduce:transition-none max-sm:flex-wrap max-sm:[&>[data-grid-filter-connector]]:w-full", isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg")}
     >
-      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === props.total - 1} data-grid-filter-drop-indicator="" />}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} place={(dropEdge === "before" ? index === 0 : index === props.total - 1) ? "inside" : "center"} data-grid-filter-drop-indicator="" />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
       <div className="flex flex-1 flex-col gap-2 rounded-md border p-2 max-sm:min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -674,7 +674,7 @@ function FilterRow(props: FilterRowProps): ReactNode {
         isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
     >
-      {dropEdge && <DropLine edge={dropEdge} gap={2} flush={dropEdge === "before" ? index === 0 : index === props.total - 1} data-grid-filter-drop-indicator="" />}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} place={(dropEdge === "before" ? index === 0 : index === props.total - 1) ? "inside" : "center"} data-grid-filter-drop-indicator="" />}
       <ConnectorCell index={index} join={join} parentId={parentId} path={path} ctx={ctx} />
       <ButtonGroup data-grid-filter-segments="" className="flex-1 max-sm:min-w-0 max-sm:flex-wrap">
       <Select

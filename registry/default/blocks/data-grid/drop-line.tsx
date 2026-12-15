@@ -12,13 +12,13 @@ export type DropLineProps = ComponentProps<"div"> & {
   orientation?: "horizontal" | "vertical" | undefined;
   /** The gap between the items on the Tailwind spacing scale, such as 2 for `gap-2`; the line centers in it. Default 0. */
   gap?: number | undefined;
-  /** Lay the line and its ring inside the edge instead of across it, for the outer edge of a clipping box such as the grid. Default false. */
-  flush?: boolean | undefined;
+  /** Where the 2px line lies at the edge: `"center"` across it (in the gap), `"inside"` or `"outside"` the parent. Default `"center"`. */
+  place?: "center" | "inside" | "outside" | undefined;
 };
 
 /** The line that shows where a dragged row, filter, sort or column lands: on the `edge` of its positioned parent. */
 export function DropLine(props: DropLineProps): ReactNode {
-  const { edge, orientation = "horizontal", gap = 0, flush = false, className, style, ...rest } = props;
+  const { edge, orientation = "horizontal", gap = 0, place = "center", className, style, ...rest } = props;
   const side = orientation === "horizontal" ? (edge === "before" ? "top" : "bottom") : edge === "before" ? "insetInlineStart" : "insetInlineEnd";
   return (
     <div
@@ -27,12 +27,12 @@ export function DropLine(props: DropLineProps): ReactNode {
       data-edge={edge}
       {...rest}
       className={cn(
-        "pointer-events-none absolute z-20 bg-primary ring-1 ring-background",
+        "pointer-events-none absolute z-20 bg-primary",
         orientation === "horizontal" ? "inset-x-0 h-0.5" : "inset-y-0 w-0.5",
         className,
       )}
-      // centered: half the gap plus half the 2px line; flush: inset by the 1px ring
-      style={{ [side]: flush ? "1px" : `calc(var(--spacing) * ${-(gap / 2 + 0.25)})`, ...style }}
+      // the 2px line is h-0.5 / w-0.5: centered takes half the gap plus half the line, outside the whole line
+      style={{ [side]: `calc(var(--spacing) * ${place === "inside" ? 0 : place === "outside" ? -0.5 : -(gap / 2 + 0.25)})`, ...style }}
     />
   );
 }

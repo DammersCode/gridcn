@@ -188,7 +188,7 @@ function useGridOrigin(start: number, parkedRows: { activeRow: number | undefine
 }
 
 /** Resolves the data row (and its above/below half) under a client point, for the reorder drag's live drop target. */
-function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { row: number; position: "before" | "after"; flush: boolean } | null {
+function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { row: number; position: "before" | "after"; atEnd: boolean } | null {
   const target = document.elementFromPoint(clientX, clientY);
   // An open detail row renders right after its data row and drops below it, like range and fill drags.
   const detail = target?.closest(gridAttrSelector("detail", instanceId));
@@ -200,9 +200,9 @@ function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { r
   const position = detail || clientY >= rect.top + rect.height / 2 ? "after" : "before";
   // "after" lands below the open detail of the row
   const below = el.nextElementSibling?.matches(gridAttrSelector("detail", instanceId)) ? el.nextElementSibling.getBoundingClientRect().bottom : rect.bottom;
-  // no row past the boundary (the sticky header, a pinned band, the end of the rows) would cover half a centered line
-  const past = document.elementFromPoint(clientX, position === "before" ? rect.top - 2 : below + 2);
-  return { row, position, flush: !past?.closest(`[role="row"]${gridAttrSelector("rowIndex")}, ${gridAttrSelector("detail", instanceId)}`) };
+  // no row below the boundary (the end of the rows, a pinned-bottom band) would hide a line drawn below it
+  const past = position === "after" ? document.elementFromPoint(clientX, below + 2) : null;
+  return { row, position, atEnd: position === "after" && !past?.closest(`[role="row"]${gridAttrSelector("rowIndex")}, ${gridAttrSelector("detail", instanceId)}`) };
 }
 
 /**
@@ -213,11 +213,11 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
   const actions = useDataGridActions();
   const instanceId = useDataGridInstanceId();
   // set at hit-test time, in the same batch as the drag state
-  const [flushLine, setFlushLine] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
   const hitTestRow = useCallback(
     (clientX: number, clientY: number) => {
       const hit = hitTestRowAt(instanceId, clientX, clientY);
-      setFlushLine(hit?.flush ?? false);
+      setAtEnd(hit?.atEnd ?? false);
       return hit;
     },
     [instanceId],
@@ -245,13 +245,14 @@ function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi:
     getScrollElement: () => scrollRef.current,
     viewVersion: () => storeApi.getState().viewIndex,
   });
-  // A zero-height anchor on the boundary row's track; the drop line centers on it.
-  const rowDropIndicator = useMemo<{ edge: DropEdge; flush: boolean; style: CSSProperties } | null>(() => {
+  // A zero-height anchor on the boundary row's track; the drop line starts on it.
+  const rowDropIndicator = useMemo<{ edge: DropEdge; place: "inside" | "outside"; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
     const boundary = drag.position === "before" ? drag.overRow : drag.overRow + 1;
-    return { edge: drag.position, flush: flushLine, style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
-  }, [rowReorder.dragState, gridOrigin, flushLine]);
+    // the 2.1 bar starts at the boundary and runs down; at the end of the rows it stays above it
+    return { edge: drag.position, place: drag.position === "before" || atEnd ? "inside" : "outside", style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
+  }, [rowReorder.dragState, gridOrigin, atEnd]);
   return { rowReorder, rowDropIndicator };
 }
 
@@ -496,7 +497,7 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
         />
         {rowDropIndicator && (
           <div style={rowDropIndicator.style}>
-            <DropLine edge={rowDropIndicator.edge} flush={rowDropIndicator.flush} />
+            <DropLine edge={rowDropIndicator.edge} place={rowDropIndicator.place} />
           </div>
         )}
       </div>
