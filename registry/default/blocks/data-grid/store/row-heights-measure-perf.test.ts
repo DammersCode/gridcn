@@ -65,8 +65,7 @@ describe('measuring getRowHeight "auto" rows at 100k rows', () => {
     const grid = makeStore();
     grid.store.getState().actions.setSortState([{ columnId: "n", direction: "asc" }]);
     const reads = readsOverBatches(grid);
-    // A sorted view rebuilds from the cache, at most one read per row and batch; a re-read would call getRowHeight 100k times per batch.
-    expect(reads.rowHeightCalls).toBe(0);
-    expect(reads.heightReads).toBeLessThanOrEqual(BATCHES * ROW_COUNT);
+    // A sorted view has no partial reuse, so each batch reads every cached height once; a re-read would call getRowHeight 100k times per batch.
+    expect(reads).toEqual({ heightReads: BATCHES * ROW_COUNT, rowHeightCalls: 0 });
   });
 });

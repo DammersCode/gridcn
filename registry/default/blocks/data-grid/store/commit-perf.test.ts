@@ -100,9 +100,9 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
     expect(ms.ratio, `patches ${ms.subjectMs.toFixed(0)} ms, row copies ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(3.1);
   }, 60_000);
 
-  it("refuses a patch batch that gives every row one id in linear time: a few reads of each patch, not a scan per refused cell", () => {
-    const count = 2_000;
-    const columns: readonly ColumnDef<WideRow, unknown>[] = [{ id: "id", header: "Id", accessorKey: "id" }];
+  it("refuses a patch batch that gives every row one id in linear time: a few reads of each patch, within a gross bound of an accepted batch", () => {
+    const count = 20_000;
+    const columns: readonly ColumnDef<WideRow, unknown>[] = [{ id: "id", header: "Id", accessorKey: "id" }, { id: "name", header: "Name", accessorKey: "name" }];
     const rows = makeWideRows(count);
     const s = { ...makeState(columns, rows), saveStatus: new Map(), readOnly: false, dataWrite: { rowIndexCache: createRowIndexCache() } } as unknown as DataGridStoreState;
     const rowIndex = new Map(rows.map((row, i) => [row.id, i]));
@@ -111,9 +111,14 @@ describe("computeRowEditsBatch perf (100k rows)", () => {
     const batch = computeCellPatchBatch(s, patches, rowIndex, true, "edit");
     expect(batch.ops).toHaveLength(1);
     expect(batch.skipped).toHaveLength(count - 1);
-    // three reads in the patch loop and one to index the refused cells; a scan per refused cell read 4,004,000
+    // three reads in the patch loop and one to index the refused cells; a scan per refused cell read count² ids
     expect(rowIdReads).toBeLessThanOrEqual(4 * count);
-  });
+    const plain = rows.map((row) => ({ rowId: row.id, columnId: "id", value: "same" }));
+    const named = rows.map((row) => ({ rowId: row.id, columnId: "name", value: "same" }));
+    const ms = fastestRatio(() => computeCellPatchBatch(s, plain, rowIndex, true, "edit"), () => computeCellPatchBatch(s, named, rowIndex, true, "edit"), { rounds: 2 });
+    // Bounds the skipped-patch bookkeeping, which reads no ids: clean 1.6-1.8 here and 6.6 on Linux, a quadratic skip check 72.
+    expect(ms.ratio, `refusals ${ms.subjectMs.toFixed(0)} ms, accepted ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(25);
+  }, 60_000);
 
   it("keeps 200k no-op writes column-count independent (Map lookup, not a per-write .find)", () => {
     const makeFixtures = (columnCount: number) => {

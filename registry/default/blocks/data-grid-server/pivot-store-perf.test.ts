@@ -69,7 +69,7 @@ describe("pivot store perf", () => {
     expect(ratio, "landing / block copy and view rows").toBeLessThan(6);
   });
 
-  it("lands one 200-group child block 3 levels deep under 10,000 × 200 pivot rows, with eviction and layout, and notes its time against a same-run reference", ({ annotate }) => {
+  it("lands one 200-group child block 3 levels deep under 10,000 × 200 pivot rows, with eviction and layout, within a gross bound of a same-run reference", ({ annotate }) => {
     const groupBy = ["region", "city", "store"];
     const store = createGroupStore<never>(groupBy, BLOCK, true);
     const top = listFor(store, [], null);
@@ -108,7 +108,8 @@ describe("pivot store perf", () => {
     for (const list of store.lists.values()) for (const entry of list.entries) cells += (entry as { cells?: Float64Array } | undefined)?.cells?.length ?? 0;
     expect(cells).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
     expect(deepest.entries.filter(Boolean)).toHaveLength(BLOCK);
-    // Noted only: clean runs measured 2.59-4.02 under coverage and a landing timed twice 5.12-6.32, too close for a bound.
     annotate(`landing / copy floor ${ratio.toFixed(2)}`);
+    // A gross bound only: clean runs measured 2.59-4.02 under coverage and a landing timed twice 5.12-6.32.
+    expect(ratio, "landing / copy floor").toBeLessThan(8);
   });
 });

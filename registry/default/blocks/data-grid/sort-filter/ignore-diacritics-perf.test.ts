@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildViewIndex, IGNORE_DIACRITICS, type CellAccessor } from "./build-view-index";
 import type { FilterSpec } from "../types";
 
@@ -12,6 +12,8 @@ const accessorOf = (texts: readonly string[]): CellAccessor => ({ getText: (row)
 const plain: FilterSpec = { columnId: "name", operator: "contains", value: "jose" };
 const folding = { ...plain, [IGNORE_DIACRITICS]: true } as FilterSpec;
 const build = (texts: readonly string[], filter: FilterSpec) => () => buildViewIndex(texts.length, accessorOf(texts), { sorts: [], filters: [filter] });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("ignoreDiacritics filter cost (100k rows)", () => {
   it.each([
