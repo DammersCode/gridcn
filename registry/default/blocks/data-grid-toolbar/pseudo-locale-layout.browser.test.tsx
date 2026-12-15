@@ -280,6 +280,48 @@ const controlsOf = (field: Element) =>
     .map((el) => (el.tagName === "INPUT" ? "input" : el.getAttribute("role") === "combobox" ? "combobox" : /^(Any value|\d+ selected)$/.test(el.textContent ?? "") ? "summary" : "button"))
     .join(",");
 
+/** The fade depth at the start and end edge of a sideways scroller, read from its computed mask; zero where no fade runs. */
+function inlineFade(scroller: HTMLElement): [number, number] | string {
+  const style = getComputedStyle(scroller);
+  const mask = style.maskImage && style.maskImage !== "none" ? style.maskImage : style.getPropertyValue("-webkit-mask-image");
+  if (!CSS.supports("animation-timeline: scroll()")) return [0, 0];
+  if (!mask.includes("gradient")) return `no fade mask: ${mask}`;
+  const start = /rgb\(0, 0, 0\) (-?[\d.]+)px/.exec(mask);
+  const end = /100% - (-?[\d.]+)px/.exec(mask);
+  return start ? [Number(start[1]), end ? Number(end[1]) : 0] : `unread mask: ${mask}`;
+}
+
+/** "clear" when the 3px focus ring of `el` sits inside `scroller` and outside its edge fades, or when no ring shows (WebKit draws none for a script focus). */
+function ringClear(scroller: HTMLElement, el: HTMLElement): string {
+  if (!el.matches(":focus-visible")) return "clear";
+  const fade = inlineFade(scroller);
+  if (typeof fade === "string") return fade;
+  const box = el.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect();
+  const [start, end] = [box.left - 3 - view.left, view.right - box.right - 3];
+  return start >= fade[0] - 1 && end >= fade[1] - 1 ? "clear" : `ring ${Math.round(start)}/${Math.round(end)} px from the edges, fade ${Math.round(fade[0])}/${Math.round(fade[1])}`;
+}
+
+/** The controls Tab reaches inside `root`, in order. */
+const tabbables = (root: Element) =>
+  [...root.querySelectorAll<HTMLElement>("button, input")].filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.offsetWidth > 1 && !el.closest("[aria-hidden=true]"));
+
+/** Tabs to the first control that `scroller` shows only in part or not at all, and returns it. */
+async function tabToHidden(scroller: HTMLElement): Promise<HTMLElement> {
+  scroller.scrollLeft = 0;
+  const controls = tabbables(scroller);
+  // a date input takes Tab for its own day, month and year parts, so the hop starts from a button
+  const index = controls.findIndex((el, i) => el.getBoundingClientRect().right > scroller.getBoundingClientRect().right && controls[i - 1]?.tagName === "BUTTON");
+  expect(index).toBeGreaterThan(0);
+  controls[index - 1]!.focus();
+  scroller.scrollLeft = 0;
+  expect(controls[index]!.getBoundingClientRect().right).toBeGreaterThan(scroller.getBoundingClientRect().right);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(controls[index]);
+  expect(controls[index]!.matches(":focus-visible")).toBe(true);
+  return controls[index]!;
+}
+
 describe("filter menu widths of every field kind", () => {
   for (const width of [414, 640, 1024, 1280]) {
     for (const [kind, spec, controls] of filterKinds) {
@@ -318,30 +360,27 @@ describe("filter menu widths of every field kind", () => {
         const box = popup.getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(0);
         expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-        if (width === 640) {
-          const scroller = popup.querySelector("[role=list]")!.parentElement!;
-          expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth); // two groups deep scroll sideways here
-          // the edge fade is 1.5rem deep and ramps in over the first 6rem of scroll; a focused control's 3px ring stays outside it
-          const fades = CSS.supports("animation-timeline: scroll()");
-          const fadeAt = (scrollable: number) => (fades ? 1.5 * rem * Math.min(1, scrollable / (6 * rem)) : 0);
-          const ringClear = (el: HTMLElement) => {
-            const box = el.getBoundingClientRect();
-            const view = scroller.getBoundingClientRect();
-            const beforeStart = scroller.scrollLeft;
-            const afterEnd = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
-            const [start, end] = [box.left - 3 - view.left, view.right - box.right - 3];
-            return start >= fadeAt(beforeStart) - 1 && end >= fadeAt(afterEnd) - 1 ? "clear" : `ring ${Math.round(start)}/${Math.round(end)} px from the edges, fade ${Math.round(fadeAt(beforeStart))}/${Math.round(fadeAt(afterEnd))}`;
-          };
+        if (width === 414) {
+          const join = popup.querySelector<HTMLElement>("[data-grid-filter-group] > [data-grid-filter-connector]")!;
+          expect(join.getBoundingClientRect().bottom).toBeLessThanOrEqual(join.nextElementSibling!.getBoundingClientRect().top + 1); // a group's join on its own line
+          const topRow = popup.querySelector("[role=list] > [data-grid-filter-row]")!;
+          const topField = topRow.querySelector("[data-grid-filter-segments] > [role=combobox]")!;
+          expect(Math.abs(topRow.querySelector("[data-grid-filter-connector]")!.getBoundingClientRect().top - topField.getBoundingClientRect().top)).toBeLessThan(2);
+        }
+        const scroller = popup.querySelector("[role=list]")!.parentElement!;
+        if (width === 640) expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth); // two groups deep scroll sideways here
+        if (scroller.scrollWidth > scroller.clientWidth) {
+          await userEvent.keyboard("{Shift}"); // keyboard modality, so a script focus is :focus-visible as a Tab focus is
           const deepField = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-segments] > [role=combobox]")].at(-2)!;
-          const rightmost = [...popup.querySelectorAll<HTMLElement>("button")].reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
+          const rightmost = tabbables(scroller).reduce((a, b) => (b.getBoundingClientRect().right > a.getBoundingClientRect().right ? b : a));
           scroller.scrollLeft = scroller.scrollWidth;
           deepField.focus();
-          deepField.scrollIntoView({ block: "nearest", inline: "nearest" }); // WebKit focus() leaves a control partly out of view
-          await expect.poll(() => ringClear(deepField)).toBe("clear");
+          await expect.poll(() => ringClear(scroller, deepField)).toBe("clear");
           scroller.scrollLeft = 0;
           rightmost.focus();
-          rightmost.scrollIntoView({ block: "nearest", inline: "nearest" }); // WebKit focus() leaves a control partly out of view
-          await expect.poll(() => ringClear(rightmost)).toBe("clear");
+          await expect.poll(() => ringClear(scroller, rightmost)).toBe("clear");
+          const tabbed = await tabToHidden(scroller);
+          await expect.poll(() => ringClear(scroller, tabbed)).toBe("clear");
           const results = await axe.run(popup, { rules: { "color-contrast": { enabled: false } } });
           expect(results.violations.filter((v) => v.nodes.some((n) => !n.html.includes("data-base-ui-focus-guard"))).map((v) => v.id)).toEqual([]);
         }
@@ -374,12 +413,16 @@ describe("filter menu widths of every field kind", () => {
   });
   }
 
-  it("an operator label longer than the viewport wraps inside it", async () => {
+  for (const [list, label] of [
+    ["Filter operator", "is inside the sales region that the account manager owns this quarter"],
+    ["Filter column", "Sales region that the account manager owns this quarter and the next"],
+  ] as const) {
+  it(`a ${list} label longer than the viewport wraps inside it`, async () => {
     await page.viewport(414, 800);
-    const label = "is inside the sales region that the account manager owns this quarter";
-    const NO_REGIONS: { id: string; region: string }[] = [];
-    const regionColumns = defineColumns<{ id: string; region: string }>()([
-      { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: ["contains", { id: "inRegion", label, input: "single", match: () => true }] } },
+    const NO_REGIONS: { id: string; region: string; owner: string }[] = [];
+    const regionColumns = defineColumns<{ id: string; region: string; owner: string }>()([
+      { id: "region", header: "Region", accessorKey: "region", type: "text", filter: { operators: ["contains", { id: "inRegion", label: "is inside the sales region that the account manager owns this quarter", input: "single", match: () => true }] } },
+      { id: "owner", header: "Sales region that the account manager owns this quarter and the next", accessorKey: "owner", type: "text" },
     ] as const);
     await render(
       <DataGridProvider data={NO_REGIONS} columns={regionColumns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "region", operator: "contains", value: "a" }]}>
@@ -387,11 +430,33 @@ describe("filter menu widths of every field kind", () => {
       </DataGridProvider>,
     );
     await userEvent.click(page.getByRole("button", { name: "Filters" }));
-    await userEvent.click(page.getByRole("combobox", { name: "Filter operator" }));
+    await userEvent.click(page.getByRole("combobox", { name: list }));
     await expect.poll(() => document.querySelectorAll("[role=option]").length).toBe(2);
     const option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.includes(label))!;
     expect(option.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
     expect(option.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
     await userEvent.keyboard("{Escape}");
+  });
+  }
+
+  it("a toolbar wider than its frame keeps the focus ring of a tabbed control clear of the fade", async () => {
+    await page.viewport(414, 800);
+    await render(
+      <div style={{ width: 280 }}>
+        <DataGridProvider data={[{ id: "a", name: "A" }]} columns={columns} getRowId={(r) => r.id} labels={longLabels}>
+          <DataGridToolbar>
+            <DataGridSearch />
+            <DataGridFilterMenu />
+            <DataGridColumnsMenu />
+            <DataGridExportButton />
+          </DataGridToolbar>
+        </DataGridProvider>
+      </div>,
+    );
+    const toolbar = document.querySelector<HTMLElement>("[data-grid-toolbar]")!;
+    expect(toolbar.scrollWidth).toBeGreaterThan(toolbar.clientWidth);
+    await userEvent.keyboard("{Shift}");
+    const tabbed = await tabToHidden(toolbar);
+    await expect.poll(() => ringClear(toolbar, tabbed)).toBe("clear");
   });
 });

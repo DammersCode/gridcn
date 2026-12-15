@@ -40,6 +40,7 @@ import { appendChild, locateNode, moveSibling, oppositeJoin, removeNode, updateN
 import { emptyValueFor, operatorHasValue, operatorLabel, type CustomOperators } from "./operators-for-column-type";
 
 import { DataGridFilterValueInput } from "./filter-value-input";
+import { revealFocusVisible } from "./toolbar";
 import { useToolbarLabels } from "./toolbar-labels";
 
 /** The filters that narrow the rows; a row still waiting for its value does not count. */
@@ -375,7 +376,7 @@ export function DataGridFilterMenu(props: DataGridFilterMenuProps): ReactNode {
           {filters.length > 0 && (
             <div className="max-h-75 overflow-y-auto supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
               {/* at sm+ no row shrinks below its content, so a deep group scrolls sideways; the scroll padding keeps a focus ring off the fade */}
-              <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6 scroll-px-7">
+              <div className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6 scroll-px-7" onFocus={revealFocusVisible}>
                 <FilterList dnd={dnd} nodes={filters} parent={undefined} depth={0} path="" ctx={context} className="sm:min-w-min" />
               </div>
             </div>
