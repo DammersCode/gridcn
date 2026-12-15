@@ -102,13 +102,13 @@ describe("pivot store perf", () => {
       for (let row = 0; row < GROUPS + 2 * BLOCK; row++) rows.push(undefined);
     };
     landAndLayout();
-    const { ratio } = fastestRatio(landAndLayout, copyFloor, 4, { minRounds: 11 });
+    const { ratio } = fastestRatio(landAndLayout, copyFloor, { rounds: 11 });
     expect(length).toBe(GROUPS + 2 * BLOCK);
     let cells = 0;
     for (const list of store.lists.values()) for (const entry of list.entries) cells += (entry as { cells?: Float64Array } | undefined)?.cells?.length ?? 0;
     expect(cells).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
     expect(deepest.entries.filter(Boolean)).toHaveLength(BLOCK);
-    // Idle landing measures about 2x the copy floor; a 5x regression fails, and load only adds rounds.
+    // Under coverage, idle and next to 16 busy processes: 2.59-3.07, and a landing timed twice 5.12-6.32.
     expect(ratio, "landing / copy floor").toBeLessThan(4);
   });
 });

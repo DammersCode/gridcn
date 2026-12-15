@@ -17,11 +17,11 @@ export function bestMs(fn: () => unknown, runs = 5): number {
   return best;
 }
 
-/** Fastest runs of `subject` and `reference` in turn, until their ratio is under `bound` or `maxRounds` ran; load only slows runs, so a regression still fails. */
-export function fastestRatio(subject: () => unknown, reference: () => unknown, bound: number, { warmup = 1, minRounds = 3, maxRounds = 40 } = {}): { ratio: number; subjectMs: number; referenceMs: number } {
+/** Fastest runs of `subject` and `reference` in turn over a fixed number of rounds; no stop at a bound, which would retry a regression until it passes. */
+export function fastestRatio(subject: () => unknown, reference: () => unknown, { warmup = 1, rounds = 5 } = {}): { ratio: number; subjectMs: number; referenceMs: number } {
   let subjectMs = Infinity;
   let referenceMs = Infinity;
-  for (let round = 0; round < warmup + maxRounds; round++) {
+  for (let round = 0; round < warmup + rounds; round++) {
     let start = performance.now();
     subject();
     const subjectRun = performance.now() - start;
@@ -31,7 +31,6 @@ export function fastestRatio(subject: () => unknown, reference: () => unknown, b
     if (round < warmup) continue;
     subjectMs = Math.min(subjectMs, subjectRun);
     referenceMs = Math.min(referenceMs, referenceRun);
-    if (round + 1 - warmup >= minRounds && subjectMs / referenceMs < bound) break;
   }
   return { ratio: subjectMs / referenceMs, subjectMs, referenceMs };
 }
