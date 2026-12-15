@@ -334,10 +334,11 @@ describe("filter menu widths of every field kind", () => {
     await userEvent.click(trigger);
     await expect.poll(() => document.querySelectorAll("[role=option]").length).toBeGreaterThan(10);
     const list = document.querySelector<HTMLElement>("[data-slot=select-content]")!;
+    await Promise.all(list.getAnimations().map((animation) => animation.finished));
     const options = [...list.querySelectorAll<HTMLElement>("[role=option]")];
     expect(new Set(options.map((option) => option.offsetHeight)).size).toBe(1);
     expect(clipped(list)).toEqual([]);
-    expect(list.offsetWidth).toBeGreaterThan(trigger.element().getBoundingClientRect().width);
+    expect(Math.max(...options.map((option) => option.getBoundingClientRect().width))).toBeGreaterThan(trigger.element().getBoundingClientRect().width);
     await userEvent.keyboard("{Escape}");
     await page.viewport(414, 896);
   });
