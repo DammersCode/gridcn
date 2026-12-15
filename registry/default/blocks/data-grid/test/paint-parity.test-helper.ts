@@ -38,23 +38,32 @@ function paintsBackground(style: CSSStyleDeclaration): boolean {
   return !transparentColor || style.backgroundImage !== "none";
 }
 
-/** The colour a viewer sees at the centre of `el`, with every overlay composited, as 0-255 channels. */
-export function visibleColorAt(el: Element): number[] {
+export type ViewportPoint = { x: number; y: number };
+
+const centreOf = (el: Element): ViewportPoint => {
+  const rect = el.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+};
+
+/** The colour a viewer sees at the centre of `el` (or at a viewport point), with every overlay composited, as 0-255 channels. */
+export function visibleColorAt(target: Element | ViewportPoint): number[] {
+  const { x, y } = target instanceof Element ? centreOf(target) : target;
+  // off screen, elementsFromPoint is empty and reads as white, so two off-screen targets would match
+  if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) throw new Error(`visibleColorAt: (${x}, ${y}) lies outside the ${innerWidth}x${innerHeight} viewport`);
   const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const guard = document.createElement("style");
   guard.textContent = "* { pointer-events: auto !important; }";
   document.head.append(guard);
   try {
-    const rect = el.getBoundingClientRect();
-    const stack = document.elementsFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2).reverse();
+    const stack = document.elementsFromPoint(x, y).reverse();
     return compositeStack(ctx, stack.map((layer) => getComputedStyle(layer).backgroundColor));
   } finally {
     guard.remove();
   }
 }
 
-/** True when two elements show the same colour at their centres, within `epsilon` per channel. */
-export function seeSameColor(a: Element, b: Element, epsilon = 3): boolean {
+/** True when two elements (at their centres) or points show the same colour, within `epsilon` per channel. */
+export function seeSameColor(a: Element | ViewportPoint, b: Element | ViewportPoint, epsilon = 3): boolean {
   const left = visibleColorAt(a);
   return visibleColorAt(b).every((channel, i) => Math.abs(channel - left[i]!) <= epsilon);
 }
