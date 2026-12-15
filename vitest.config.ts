@@ -19,8 +19,8 @@ function readBrowserEngine(): "chromium" | "firefox" | "webkit" {
 }
 // `BROWSER_ENGINE=firefox` or `webkit` runs the browser projects there.
 const browserEngine = readBrowserEngine();
-// A cold page (dependency pre-bundle and first transforms) took 24 s to connect on an idle machine, and loaded runs passed the 60 s default.
-const BROWSER_CONNECT_TIMEOUT_MS = 180_000;
+// A cold page (fresh dependency pre-bundle) connected in 17-24 s idle and in 55, 79 and 161 s under 16 busy processes.
+const BROWSER_CONNECT_TIMEOUT_MS = 300_000;
 // One array per project: vitest renames an instance in place.
 const browserInstances = () => [{ browser: browserEngine }];
 // Parallel Firefox pages take the window focus from each other, and the blur closes open editors and ends drags.
