@@ -602,13 +602,15 @@ describe("DataGridSortList drop line", { timeout: 60_000 }, () => {
     const others = rowsInPlace().filter((_, i) => i !== from);
     const before = others.map((row) => row.getBoundingClientRect().toJSON());
     const start = center(grip(from));
-    const end = center(rowsInPlace()[to]!);
+    const target = rowsInPlace()[to]!;
+    const end = center(target);
     pointer("pointerdown", start.x, start.y, grip(from));
     for (let i = 1; i <= 6; i++) {
       pointer("pointermove", start.x, start.y + ((end.y + offset - start.y) * i) / 6);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    await expect.poll(() => dropLines().length).toBe(1);
+    // WebKit can show the line on a row the pointer passed before it reaches the target
+    await expect.poll(() => dropLines().filter((line) => target.contains(line)).length).toBe(1);
     return { end: { x: end.x, y: end.y + offset }, others, before, during: others.map((row) => row.getBoundingClientRect().toJSON()) };
   }
 
