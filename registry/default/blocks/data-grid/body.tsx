@@ -196,12 +196,13 @@ function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { r
   if (!el) return null;
   const row = Number(el.dataset["gridRowIndex"]);
   if (!Number.isFinite(row)) return null;
-  if (detail) return { row, position: "after", flush: false };
   const rect = el.getBoundingClientRect();
-  const position = clientY < rect.top + rect.height / 2 ? "before" : "after";
+  const position = detail || clientY >= rect.top + rect.height / 2 ? "after" : "before";
+  // "after" lands below the open detail of the row
+  const below = el.nextElementSibling?.matches(gridAttrSelector("detail", instanceId)) ? el.nextElementSibling.getBoundingClientRect().bottom : rect.bottom;
   // no row past the boundary (the sticky header, a pinned band, the end of the rows) would cover half a centered line
-  const past = document.elementFromPoint(clientX, position === "before" ? rect.top - 2 : rect.bottom + 2);
-  return { row, position, flush: !past?.closest(`[role="row"]${gridAttrSelector("rowIndex")}`) };
+  const past = document.elementFromPoint(clientX, position === "before" ? rect.top - 2 : below + 2);
+  return { row, position, flush: !past?.closest(`[role="row"]${gridAttrSelector("rowIndex")}, ${gridAttrSelector("detail", instanceId)}`) };
 }
 
 /**
