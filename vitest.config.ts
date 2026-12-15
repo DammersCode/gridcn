@@ -19,6 +19,8 @@ function readBrowserEngine(): "chromium" | "firefox" | "webkit" {
 }
 // `BROWSER_ENGINE=firefox` or `webkit` runs the browser projects there.
 const browserEngine = readBrowserEngine();
+// A cold page (dependency pre-bundle and first transforms) took 24 s to connect on an idle machine, and loaded runs passed the 60 s default.
+const BROWSER_CONNECT_TIMEOUT_MS = 180_000;
 // One array per project: vitest renames an instance in place.
 const browserInstances = () => [{ browser: browserEngine }];
 // Parallel Firefox pages take the window focus from each other, and the blur closes open editors and ends drags.
@@ -204,6 +206,7 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
+            connectTimeout: BROWSER_CONNECT_TIMEOUT_MS,
             // Opt-in: on Windows the trace copy fails with ENOENT on long test names and fails passing tests.
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             // vitest v5 auto-assigns a distinct port per browser project (strictPort off by
@@ -223,6 +226,7 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
+            connectTimeout: BROWSER_CONNECT_TIMEOUT_MS,
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             provider: playwright(),
             instances: browserInstances(),
@@ -257,6 +261,7 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
+            connectTimeout: BROWSER_CONNECT_TIMEOUT_MS,
             // Opt-in: on Windows the trace copy fails with ENOENT on long test names and fails passing tests.
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             provider: playwright(),
@@ -275,6 +280,7 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
+            connectTimeout: BROWSER_CONNECT_TIMEOUT_MS,
             trace: process.env["VITEST_TRACE"] === "1" ? "retain-on-failure" : "off",
             provider: playwright(),
             instances: browserInstances(),
