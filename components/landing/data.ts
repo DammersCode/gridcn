@@ -1,5 +1,5 @@
 export const HEADLINE = "A React data grid you own";
-export const SUBLINE = "Range selection, paste from Excel, a fill handle and undo, free under Apache‑2.0. One shadcn command copies the source into your app.";
+export const SUBLINE = "Range selection, paste from Excel, a fill handle and undo, free under Apache‑2.0.";
 
 export const perfStats = [
   {

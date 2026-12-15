@@ -18,7 +18,7 @@ function mountInCell() {
 const tooltip = () => document.body.querySelector('[data-slot="tooltip-content"]');
 
 describe("MultiSelectChips hidden chips", () => {
-  it("lists the hidden chips in a tooltip while the cell has focus, like a focus-triggered AG Grid tooltip", () => {
+  it("lists the hidden chips in a tooltip while the cell has focus", () => {
     const { cell } = mountInCell();
     expect(tooltip()).toBeNull();
     act(() => cell.focus());

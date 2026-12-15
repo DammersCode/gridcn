@@ -12,7 +12,7 @@ export default function Image() {
     (
       <DefaultImage
         title="A React data grid you own"
-        description="Spreadsheet-style editing: range selection, paste from Excel, a fill handle and undo. One shadcn command copies the source into your app."
+        description="Spreadsheet-style editing: range selection, paste from Excel, a fill handle and undo."
         site={appName}
         icon={<Logo width={48} height={48} color="white" />}
         primaryColor="rgba(255,255,255,0.25)"

@@ -43,7 +43,7 @@ export default defineConfig({
     "unicorn/prefer-import-meta-properties": "off",
     "unicorn/prefer-top-level-await": "off",
     "object-shorthand": "off",
-    // Options objects are the public API style (AG Grid, MUI and TanStack all take one).
+    // Options objects are the public API style.
     "quality/no-object-parameters": "off",
     // exactOptionalPropertyTypes needs the conditional spread to omit a key instead of setting undefined.
     "quality/no-conditional-empty-object-spread": "off",
@@ -110,7 +110,7 @@ export default defineConfig({
     // Only tests and scripts: navigator stubs, code-point splits, and default sorts whose values order the same as strings.
     "typescript/no-misused-spread": "off",
     "typescript/require-array-sort-compare": "off",
-    // Dev-only warnings in the registry (as AG Grid and MUI give) and CLI output in scripts are deliberate.
+    // Dev-only warnings in the registry and CLI output in scripts are deliberate.
     "no-console": "off",
     // The flagged lists hold 2 to 10 entries; includes() reads plainer and is as fast.
     "unicorn/prefer-set-has": "off",
