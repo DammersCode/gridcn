@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColumnDef } from "../types";
-import { bestMs, budget, fastestRatio, pairedMedian } from "../test/perf-budget.test-helper";
-import { variableGeometry } from "../virtualization/row-geometry";
+import { bestMs, budget, pairedMedian } from "../test/perf-budget.test-helper";
+import * as rowGeometry from "../virtualization/row-geometry";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
 import { createRowHeights } from "./row-heights";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+
+const { variableGeometry } = rowGeometry;
 
 type Row = { id: string; n: number; tall?: boolean; parent?: string | null };
 
@@ -112,21 +114,18 @@ describe("row geometry at 100k rows", () => {
     expect(ratio).toBeLessThan(3);
   });
 
-  it("toggles a detail row in the middle by shifting the tail, under 0.8x of a plain geometry build timed next to it (about 0.3-0.5x measured)", ({ annotate }) => {
+  it("toggles a detail row in the middle by reading only that row and shifting the tail, not rebuilding 100k rows", () => {
     const grid = makeStore({ detail: detailRows, renderDetail: () => null, defaultData: rows, defaultDetailExpanded: { mode: "collapsed", ids: ["r10"] } });
-    const build = () => variableGeometry(ROW_COUNT, () => undefined, 36, { detailOf: () => 0 });
-    // One expand plus one collapse against two builds, so each sample times both directions.
-    const expandAndCollapse = () => {
-      grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
-      grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
-    };
-    const buildTwice = () => {
-      build();
-      build();
-    };
-    // Fastest of each side over a fixed 25 rounds: 0.24-0.77 idle and under 16 busy processes, 0.89-1.00 with the geometry built twice.
-    const { ratio } = fastestRatio(expandAndCollapse, buildTwice, 0.8, { warmup: 5, minRounds: 25, maxRounds: 25 });
-    annotate(`mid toggle / plain geometry build ${ratio.toFixed(2)}, budget 0.8`);
-    expect(ratio).toBeLessThan(0.8);
+    let rowsRead = 0;
+    vi.spyOn(rowGeometry, "variableGeometry").mockImplementation((count, heightOf, rowHeight, options) =>
+      variableGeometry(count, (viewRow) => {
+        rowsRead++;
+        return heightOf(viewRow);
+      }, rowHeight, options),
+    );
+    grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
+    grid.actions().toggleDetail(`r${ROW_COUNT / 2}`);
+    // An expand and a collapse read one row each; a full rebuild reads all 100k twice.
+    expect(rowsRead).toBe(2);
   });
 });
