@@ -103,7 +103,7 @@ describe("pivot build perf (100k rows, 2 levels, 1,000 groups)", () => {
     { valueCount: 3, distinct: KEYS },
     { valueCount: 1, distinct: KEYS },
     { valueCount: 1, distinct: ROW_COUNT },
-  ])("builds the held set and every node's cells with $valueCount values over $distinct keys in one pass", ({ valueCount, distinct }, { annotate }) => {
+  ])("builds the held set and every node's cells with $valueCount values over $distinct keys in one pass", { timeout: 60_000 }, ({ valueCount, distinct }, { annotate }) => {
     const rows = makeRows(distinct);
     const values = VALUES.slice(0, valueCount);
     const leaves = indices(ROW_COUNT);
@@ -121,7 +121,7 @@ describe("pivot build perf (100k rows, 2 levels, 1,000 groups)", () => {
 
     const input = { leaves, accessor: accessorOf(rows), groupBy: ["g1", "g2"], pivotColumnId: "p", values };
     const { tree, build } = interleaved({ tree: () => buildGroupTree(input), build: () => buildPivot(input) }, 9, 3);
-    // Noted only: the read counts above prove the one pass; idle the build ran 2-4.6x the group tree and 7.5x under load, so a 2x regression hides in the spread.
+    // Noted only: the read counts above prove the one pass; the old budget share ran 0.15-0.33 clean and 0.23-0.65 for a 2x slower build.
     annotate(`buildPivot ${valueCount} values, ${distinct} keys: ${build.fastest.toFixed(1)} ms; group tree alone ${tree.fastest.toFixed(1)} ms`);
   });
 

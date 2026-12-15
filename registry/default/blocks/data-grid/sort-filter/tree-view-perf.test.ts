@@ -28,14 +28,14 @@ describe("tree view at 100k rows, 10k parents", () => {
   const flatMs = () => bestMs(() => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }), 3);
   const siblings = buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] });
 
-  it("measures the tree build against a same-run flat build", ({ annotate }) => {
-    const ratio = pairedMedian(
+  it("measures the tree build against 1.3 same-run flat builds", ({ annotate }) => {
+    const share = pairedMedian(
       () => buildViewIndex(ROW_COUNT, accessor, { sorts, filters: [] }),
       () => flattenTree(buildTreeSiblings(rows, accessor, tree, { sorts, filters: [] }), expandedTest({ mode: "expanded", ids: [] }), rowId),
-      (pairFlatMs, treeMs) => treeMs / pairFlatMs,
+      (pairFlatMs, treeMs) => treeMs / budget({ floor: 50, cap: 4000, k: 1.3, reference: pairFlatMs }),
     );
-    // Noted only: a Linux container ran it clean at 1.35x and a 2x slower tree build measured from 1.9x here, too close for a bound.
-    annotate(`median tree build / flat build ${ratio.toFixed(2)}`);
+    // Noted only: clean 0.71-0.88 of the budget here and 1.04 in the Linux container, a 2x slower build 1.45-1.79, too close for a bound.
+    annotate(`median tree build ${share.toFixed(2)} of the budget (1.3 x the flat build of the same round)`);
   }, 60_000);
 
   it("filters to one leaf and sorts within 3 same-run flat filter and sort builds (floor 25 ms)", ({ annotate }) => {
