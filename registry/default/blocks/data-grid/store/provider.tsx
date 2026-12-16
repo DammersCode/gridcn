@@ -5,7 +5,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { apiHandleOf } from "./api";
-import { DataGridStoreContext, DataPropHasRowsContext } from "./store-context";
+import { DataGridStoreContext, DataPropRowsContext } from "./store-context";
 import { checkDevGuardrails, checkDuplicateColumnIds, checkUnresolvableColumnTypes, warnExternalStoreSyncPropsOnce, type GuardrailWarnings } from "./commit";
 import { holeRowId, rowIdAtViewRow } from "./compute";
 import { emitFromListener } from "./data-write-core";
@@ -330,24 +330,26 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
   }
   // The rest's external-store branch types the sync keys as never; the core reads none of them when `externalStore` is set.
   const { store } = useGridStoreCore<TData>(syncProps as DataGridSyncProps<TData>, externalStore);
+  const [mountedWithoutData] = useState(() => syncProps.data === undefined && syncProps.defaultData === undefined);
+  const dataPropRows = (syncProps.data?.length ?? 0) === 0 ? "none" : mountedWithoutData ? "adoptable" : "rows";
   useImperativeHandle(ref, () => apiHandleOf<TData>(store), [store]);
   // useId is hydration-safe and distinct per provider instance — two grids on one page each get their own id.
   const instanceId = useId();
   return (
     <DataGridStoreContext.Provider value={store}>
-      <DataPropHasRowsContext.Provider value={(syncProps.data?.length ?? 0) > 0}>
+      <DataPropRowsContext.Provider value={dataPropRows}>
         <GridInstanceIdContext.Provider value={instanceId}>{children}</GridInstanceIdContext.Provider>
-      </DataPropHasRowsContext.Provider>
+      </DataPropRowsContext.Provider>
     </DataGridStoreContext.Provider>
   );
 }
 
 /** Whether the `data` prop holds rows that the store has not adopted yet: the provider syncs it in a passive effect. */
 export function useDataPropPending(): boolean {
-  const propHasRows = use(DataPropHasRowsContext);
-  // Only a controlled store adopts the prop; an array the grid emitted itself (a delete of the last rows, a late echo) is not waiting for it.
-  const storeEmpty = useDataGridStore((s) => s.dataControlled && s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData && !s.dataWrite.echoes.seqOf.has(s.data));
-  return propHasRows && storeEmpty;
+  const dataPropRows = use(DataPropRowsContext);
+  // A controlled store, or one mounted without data before its first own write (sync-recompute `adopts`), takes the prop; its own emitted array is not waiting.
+  const storeEmpty = useDataGridStore((s) => (s.dataControlled || (dataPropRows === "adoptable" && s.dataWrite.lastEmittedData === null)) && s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData && !s.dataWrite.echoes.seqOf.has(s.data));
+  return dataPropRows !== "none" && storeEmpty;
 }
 
 /** Resolves the current grid's store, throwing with a clear message outside the provider. */

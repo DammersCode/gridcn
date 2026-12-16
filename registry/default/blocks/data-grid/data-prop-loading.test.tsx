@@ -42,6 +42,35 @@ describe("a data prop that turns defined after the mount", () => {
     warn.mockRestore();
   });
 
+  it("from undefined while loading never shows the empty state before the adopted rows", async () => {
+    let finish = () => {};
+    function Grid() {
+      const [query, setQuery] = useState<{ data?: readonly Row[]; loading: boolean }>({ loading: true });
+      finish = () => setQuery({ data: rows, loading: false });
+      return <DataGrid data={query.data} loading={query.loading} columns={columns} getRowId={(row) => row.id} aria-label="Rows" />;
+    }
+    const { container } = render(<Grid />);
+    const emptyShown: boolean[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element && (node.matches("[data-grid-empty-state]") || node.querySelector("[data-grid-empty-state]"))) emptyShown.push(true);
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    await act(async () => finish());
+    observer.disconnect();
+    expect(container.querySelectorAll('[role="row"][data-grid-row-index]')).toHaveLength(2);
+    expect(emptyShown).toEqual([]);
+  });
+
+  it("after an empty defaultData seed does not read as loading once a data prop arrives", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const t = mountData(undefined, { defaultData: [] });
+    await t.step(rows);
+    expect(t.ids()).toEqual([]);
+    expect(t.container.querySelector("[data-grid-loading-skeleton]")).toBeNull();
+    expect(t.container.querySelector("[aria-busy]")).toBeNull();
+    warn.mockRestore();
+  });
+
   it("from rows through undefined to new rows, as a query key change does, adopts the new rows and warns nothing", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const t = mountData(rows);
