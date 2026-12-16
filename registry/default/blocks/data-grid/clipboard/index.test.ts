@@ -204,6 +204,11 @@ describe("parseClipboardHtml", () => {
     ]);
   });
 
+  it("a rowspan past the end of a short row ends after the rows it covers", () => {
+    const html = '<table><tr><td rowspan="2">a</td><td>b</td><td rowspan="2">c</td></tr><tr></tr><tr><td>p</td><td>q</td><td>r</td></tr></table>';
+    expect(parseClipboardHtml(html)![2]).toEqual(["p", "q", "r"]);
+  });
+
   it("a hostile colspan stays inside the cell cap", () => {
     const rows = parseClipboardHtml('<table><tr><td colspan="999999999">x</td></tr></table>', 10)!;
     expect(rows[0]!.length).toBeLessThanOrEqual(11);

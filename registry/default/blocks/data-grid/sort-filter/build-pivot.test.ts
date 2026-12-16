@@ -3,6 +3,7 @@ import type { ServerPivotLayout } from "../group-types";
 import { flattenGroupTree, type GroupBucket } from "./build-group-view";
 import type { CellAccessor } from "./build-view-index";
 import { buildPivot, type PivotBuild, type PivotBuildInput } from "./build-pivot";
+import { expandedTest } from "../store/group-state";
 
 type Row = Record<string, unknown>;
 const accessorOf = (rows: readonly Row[]): CellAccessor => ({ getText: (row, id) => String(rows[row]![id] ?? ""), getValue: (row, id) => rows[row]![id] });
@@ -59,10 +60,16 @@ describe("buildPivot", () => {
     ]);
   });
 
+  it("counts no empty list", () => {
+    const rows = [{ g: "a", p: "k", v: [] }, { g: "a", p: "k", v: ["x"] }];
+    const { tree } = built({ leaves: indices(2), accessor: accessorOf(rows), groupBy: ["g"], pivotColumnId: "p", values: [{ columnId: "v", reducer: "count" }] });
+    expect([...tree.roots[0]!.node.pivotCells!]).toEqual([1]);
+  });
+
   it("gives the flattened view rows their cells", () => {
     const rows = indices(6).map((i) => ({ g: i % 3, p: i % 2, v: i }));
     const { tree } = built({ leaves: indices(6), accessor: accessorOf(rows), groupBy: ["g"], pivotColumnId: "p", values: [{ columnId: "v", reducer: "sum" }] });
-    expect(flattenGroupTree(tree, { mode: "collapsed", ids: [] }).layout.rows.map((node) => [...node.pivotCells!])).toEqual([[0, 3], [4, 1], [2, 5]]);
+    expect(flattenGroupTree(tree, expandedTest({ mode: "collapsed", ids: [] })).layout.rows.map((node) => [...node.pivotCells!])).toEqual([[0, 3], [4, 1], [2, 5]]);
   });
 
   it("gives up on an unloaded row", () => {

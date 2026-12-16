@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { dispatchGridAction } from "./use-grid-interaction";
 import type { DataGridActions, DataGridStoreState } from "../store";
-import type { GridAction } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 
 const data: readonly unknown[] = [
@@ -40,7 +39,7 @@ function dispatch(args: { action: string; commands?: DataGridStoreState["command
   const actions = fakeActions();
   const preventDefault = vi.fn();
   dispatchGridAction({
-    action: args.action as GridAction,
+    action: args.action,
     actions,
     storeApi: fakeStore({
       actions,
@@ -49,7 +48,6 @@ function dispatch(args: { action: string; commands?: DataGridStoreState["command
     }),
     scrollRef: { current: null },
     scrollCellIntoView: vi.fn(),
-    rowHeight: 36,
     preventDefault,
   });
   return { actions, preventDefault };
@@ -82,7 +80,7 @@ describe("dispatchGridAction custom-command tier", () => {
     expect(ctx.row).toBeUndefined();
   });
 
-  it("when: false ignores the key — no run, no preventDefault", () => {
+  it("when: false on a command with no built-in leaves the key alone — no run, no preventDefault", () => {
     const run = vi.fn();
     const { preventDefault } = dispatch({
       action: "saveAll",
@@ -90,6 +88,14 @@ describe("dispatchGridAction custom-command tier", () => {
     });
     expect(run).not.toHaveBeenCalled();
     expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("when: false on a command named after a built-in runs the built-in", () => {
+    const run = vi.fn();
+    const { actions, preventDefault } = dispatch({ action: "selectAll", commands: { selectAll: { run, when: () => false } } });
+    expect(run).not.toHaveBeenCalled();
+    expect(actions.selectAll).toHaveBeenCalledTimes(1);
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it("a command named after a built-in action shadows the built-in", () => {
@@ -127,7 +133,6 @@ describe("dispatchGridAction missing header trigger warning", () => {
         storeApi,
         scrollRef: { current: { querySelector: () => null } as unknown as HTMLElement },
         scrollCellIntoView: vi.fn(),
-        rowHeight: 36,
         preventDefault: vi.fn(),
       });
     run();

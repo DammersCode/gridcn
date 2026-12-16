@@ -1,0 +1,60 @@
+---
+title: Date cell
+icon: Calendar
+description: Store a day as ISO text, format how it shows, and pick it in a calendar popover or behind a calendar button.
+type: feature
+aliases: ["date picker", "calendar cell"]
+---
+
+A due date or a birthday is a day without a time. A `date` cell stores that day as ISO `yyyy-mm-dd` text and shows it in the format you set. Its editor is a popover with a typed input and a calendar. For a point in time with a time zone, use the [date-time cell](/docs/cell-types/date-time-cell).
+
+The demo opens the two date editors. Press <kbd>Enter</kbd> on a date cell:
+
+<ComponentPreview name="data-grid-date-picker-demo" />
+
+## Stored value and format [#date-specifics]
+
+The stored value and the clipboard text are always ISO `yyyy-mm-dd`. `displayFormat` takes `Intl.DateTimeFormatOptions`. `locale` sets the language of `displayFormat`, and a column with `displayFormat` but no `locale` uses the `locale` of the grid. A column with no `displayFormat` and no `locale` shows the ISO text. Alone, `locale` shows the medium date style. `displayFormat` and `locale` change only the display, and a `timeZone` in `displayFormat` is ignored. A `locale` that `Intl` rejects, such as `"de_DE"`, shows the ISO text and logs one development warning per locale and format.
+
+## Editor [#editor]
+
+The editor is a popover with a typed input and a calendar. The input accepts ISO text or any text that `Date` parses. Write `min` and `max` as `yyyy-mm-dd`. The calendar disables the days outside them. <kbd>Enter</kbd> commits the typed text and moves down. A click outside the editor commits typed text in place. Picking a day commits and stays in place.
+
+Blank text empties the cell. Some text names no real calendar day or falls outside `min` and `max`. For such text, <kbd>Enter</kbd> keeps the editor open, sets `aria-invalid` on the cell, and announces `labels.grid.editorTextRejected`. A click outside drops such text and keeps the value. A paste of such text keeps the value, and the grid reports it to `onValidationError`.
+
+`calendarTrigger` shows the editor as a typed input with a calendar button. The calendar stays closed until the button opens it, and the button toggles it. The button label comes from `labels.grid.dateCalendarAriaLabel`. A column without `calendarTrigger` opens the calendar at the start of the edit.
+
+The calendar names the month, the weekdays, and the days in the column `locale`, else in the `locale` of the grid. The week starts on the first day of that locale. `labels.grid.calendarPreviousMonth`, `labels.grid.calendarNextMonth`, and `labels.grid.calendarDay` name its buttons.
+
+This column formats the display and uses the calendar button:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; due: string | null };
+
+const columns = defineColumns<Task>()([
+  {
+    id: "due",
+    header: "Due",
+    accessorKey: "due",
+    type: "date",
+    options: {
+      displayFormat: { year: "numeric", month: "short", day: "numeric" },
+      locale: "en-US",
+      calendarTrigger: true,
+    },
+  },
+]);
+```
+
+## Server mode
+
+In server mode, filters send the ISO date. `displayFormat` stays in the browser.
+
+## Related
+
+- [Built-in cell types](/docs/cell-types/built-cell-types): every type and its options.
+- [Date-time cell](/docs/cell-types/date-time-cell): an instant shown in a time zone.
+- [Labels and i18n](/docs/theme-style-language/labels-i18n): the calendar button label and the grid locale.
+- [Cell type model](/docs/concepts/cell-type-model): the value pipeline behind every type.

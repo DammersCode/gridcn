@@ -184,6 +184,8 @@ const RULES = [
   ["Valibot Tag", "At least 3 characters.", "Blocking"],
 ] as const;
 
+const seedRows = initialRows();
+
 /**
  * Eight rejection paths in one grid: a sync function (Age), three hand-rolled Standard Schemas
  * (Email sync, SKU async with a visible pending state, Price coercing), a soft validationMode rule
@@ -193,7 +195,7 @@ const RULES = [
  * valid/invalid ages shows the bulk path (valid cells commit, invalid ones drop).
  */
 export default function DataGridValidationDemo(): ReactNode {
-  const grid = useDataGridState(initialRows(), { getRowId });
+  const grid = useDataGridState(seedRows, { getRowId });
 
   return (
     <div className="w-full flex flex-col gap-3">
@@ -232,16 +234,17 @@ export default function DataGridValidationDemo(): ReactNode {
         </li>
         <li>
           <span className="font-medium text-foreground">Paste:</span> copy a column of ages (some
-          under 18) and paste it onto Age. Valid cells commit and invalid cells drop. Notes drops
-          its invalid cells on paste too.
+          under 18) and paste it onto Age. Valid cells commit and invalid cells drop. Notes keeps
+          its invalid cells on paste and flags them.
         </li>
       </ul>
       <div className="h-80 overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="Entries"
           data={grid.data}
           columns={columns}
           getRowId={grid.getRowId}
           onDataChange={grid.onDataChange}
+          plugins={grid.plugins}
           className="h-full rounded-none border-none"
         />
       </div>

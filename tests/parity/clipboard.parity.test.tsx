@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pasteText, serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/copy-scope";
 import { ALL_MODES, mountMode } from "./modes";
 
 describe.each(ALL_MODES)("paste in mode %s", (mode) => {
@@ -18,7 +19,7 @@ describe.each(ALL_MODES)("paste in mode %s", (mode) => {
 
   it("follows the displayed order when the grid sorts, and the server order under sortMode server", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     const top = grid.viewIds()[0]!;
     paste(grid, "500");
     expect(grid.cell(top, "n")).toBe(500);

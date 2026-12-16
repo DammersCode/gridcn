@@ -1,14 +1,23 @@
 import { validateContextsFor, type CellValidateContext } from "../validation/validate-context";
-import type { ViewCoord, CellType, DataChange, DataOp } from "../types";
+import type { ViewCoord, CellType, DataChange, DataOp, GridBulkValidationError } from "../types";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
-import { isDev, warnDev } from "../is-dev";
+import { warnDev } from "../is-dev";
 import { isStandardSchema, runValidateSync, type ValidateResult } from "../validation/validate-cell";
-import { runValidateBatch, type ValidateBatchItem } from "../validation/validate-batch";
+import { runValidateBatch, runValidateSettled, type ValidateBatchItem } from "../validation/validate-batch";
 import { cellErrorKey, isColumnReadOnly } from "./compute";
+import { columnRefusal, gestureRefusal } from "./write-refusal";
 import { resolveColumnValidate } from "../cell-types/capabilities";
-import type { GateContext } from "./gate-signal";
+import type { GateRun } from "./gate-signal";
+import { isThenable } from "./async-gate";
+import { reportCallbackError, reportOnce } from "./write-ack";
 import type { AnyColumnDef, CellErrorEntry, CellPatch, DataGridStoreState, InternalSyncProps, UpdateCellsSkip } from "./types";
 import { dataIndexAt } from "./view-rows";
+import { finishRowEdit, takesHeldRowId } from "./row-id-claims";
+import { parentIdOf } from "./feature-slots";
+import { warnerOf } from "./group-view";
+import { at, fieldOf, getOrThrow } from "../lib/typed";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * `warnings` (only on the success/noop arms) carries `validationMode: "warn"` rejections that committed
@@ -16,9 +25,10 @@ import { dataIndexAt } from "./view-rows";
  * verdict, so the freshest per-cell signal wins.
  */
 export type CommitResult =
-  | { data: readonly unknown[]; change: DataChange<unknown>; warnings?: readonly CellErrorEntry[] }
+  | { data: readonly unknown[]; change: DataChange<unknown>; dataRowIndex: number; warnings?: readonly CellErrorEntry[] | undefined }
   | { error: string }
-  | { noop: true; warnings?: readonly CellErrorEntry[] };
+  | { noop: true; warnings?: readonly CellErrorEntry[] | undefined }
+  | { pending: Promise<ValidateResult> };
 
 /** Per-row accumulator: the row as edited so far, plus its per-column cell deltas (columnId -> entry). */
 export type RowEdit = { row: unknown; cells: Map<string, { columnId: string; value: unknown; prev: unknown }> };
@@ -34,29 +44,30 @@ export function checkUnresolvableColumnTypes(
   registry: Readonly<Record<string, unknown>>,
   warned: Set<string>,
 ): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const column of columns) {
     if (column.type === undefined || registry[column.type] !== undefined) continue;
     const key = `${column.id}:${column.type}`;
     if (warned.has(key)) continue;
     warned.add(key);
-    warnDev(`column "${column.id}" has type "${column.type}" which resolves to nothing in the cellTypes registry (a typo, or a null entry removed it); it renders as text and its edits, pastes, and deletes are dropped`);
+    warnDev(`column "${column.id}" has type "${column.type}" which resolves to nothing in the cellTypes registry (registered: ${Object.keys(registry).join(", ")}). Check the spelling, pass an add-on type in the cellTypes prop (for example cellTypes={{ multiSelect: multiSelectCellType }}), and note that a null entry removes a type; it renders as text and its edits, pastes, and deletes are dropped`);
   }
 }
 
 /** Per-grid set of the guardrail warnings already shown; a guardrail whose cause does not change across re-renders warns once per grid, not once per render. */
 export type GuardrailWarnings = Set<string>;
 
-/** `data` + `defaultData` are mutually exclusive (React value/defaultValue semantics); `data` wins. */
+/** `data` + `defaultData` are mutually exclusive (React value/defaultValue semantics): `data` wins at mount, and a `defaultData` seed keeps the rows after it. */
 export function warnBothDataPropsOnce(warned: GuardrailWarnings): void {
-  if (warned.has("both data props") || !isDev()) return;
+  if (warned.has("both data props") || process.env.NODE_ENV === "production") return;
   warned.add("both data props");
-  warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
+  if (warned.has("mount:seeded")) warnDev("`data` arrived after a `defaultData` seed; the grid keeps its own rows. Pass `data` from the first render to control the rows");
+  else warnDev("both `data` and `defaultData` were provided; `data` wins (controlled) and `defaultData` is ignored");
 }
 
 /** `store` next to a sync prop is a type error for typed callers; this catches a cast/untyped one. */
 export function warnExternalStoreSyncPropsOnce(warned: GuardrailWarnings): void {
-  if (warned.has("external store sync props") || !isDev()) return;
+  if (warned.has("external store sync props") || process.env.NODE_ENV === "production") return;
   warned.add("external store sync props");
   warnDev("<DataGridProvider store={…}> ignores the sync props next to it; pass them to useDataGridStoreProps instead");
 }
@@ -66,7 +77,7 @@ export function warnExternalStoreSyncPropsOnce(warned: GuardrailWarnings): void 
  * run on every render, so without dedup a static duplicate id would warn on every render.
  */
 export function checkDuplicateColumnIds(columns: readonly AnyColumnDef[], warned: Set<string>): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   const seen = new Set<string>();
   for (const column of columns) {
     if (seen.has(column.id)) {
@@ -86,7 +97,7 @@ function isPlainContainer(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === Array.prototype;
 }
 
-// Functions compare by identity: a rebuilt closure may capture new state, so only a proven churn warns. Plain objects, arrays, and JSX elements compare by content up to a depth cap (a deeper difference reads as unequal, so no false warning).
+// Functions compare by identity: a rebuilt closure can capture new state, so only a proven churn warns. Plain objects, arrays, and JSX elements compare by content up to a depth cap (a deeper difference reads as unequal, so no false warning).
 function sameColumnValue(a: unknown, b: unknown, depth = 0): boolean {
   if (Object.is(a, b)) return true;
   if (depth >= MAX_COLUMN_COMPARE_DEPTH || !isPlainContainer(a) || !isPlainContainer(b)) return false;
@@ -99,11 +110,11 @@ function sameColumnValue(a: unknown, b: unknown, depth = 0): boolean {
 function columnsStructurallyEqual(a: readonly AnyColumnDef[], b: readonly AnyColumnDef[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const x = a[i] as Record<string, unknown>;
-    const y = b[i] as Record<string, unknown>;
+    const x = at(a, i);
+    const y = at(b, i);
     const keys = Object.keys(x);
     if (keys.length !== Object.keys(y).length) return false;
-    for (const key of keys) if (!sameColumnValue(x[key], y[key])) return false;
+    for (const key of keys) if (!sameColumnValue(fieldOf(x, key), fieldOf(y, key))) return false;
   }
   return true;
 }
@@ -119,7 +130,13 @@ export function checkDevGuardrails(
   prevData: readonly unknown[] | undefined,
   warned: GuardrailWarnings = new Set(),
 ): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
+
+  // The first call is the mount: it records whether `defaultData` seeded the grid.
+  if (!warned.has("mount")) {
+    warned.add("mount");
+    if (props.data === undefined && props.defaultData !== undefined) warned.add("mount:seeded");
+  }
 
   if (props.data !== undefined && props.defaultData !== undefined) {
     warnBothDataPropsOnce(warned);
@@ -140,8 +157,7 @@ export function checkDevGuardrails(
       "columns array identity changed since the last render; pass a stable reference (e.g. useMemo) or every row re-renders",
     );
   }
-  // Controlled mode only: in uncontrolled mode props.data is undefined (data lives in the store),
-  // and the store's own array legitimately gets a new reference on every mutation — not a bug.
+  // Only for a `data` prop: an uncontrolled store owns its array, which gets a new reference on every mutation — not a bug.
   if (!warned.has("data identity") && props.data !== undefined && prevData !== undefined && prevData !== props.data && prevData.length === props.data.length) {
     // Only identity churn with zero row changes is the anti-pattern (array rebuilt per render);
     // a legitimate immutable edit swaps ≥1 row reference — the early exit keeps this cheap for it.
@@ -177,32 +193,32 @@ export function warnFlagsForOps(s: DataGridStoreState, ops: readonly DataOp<unkn
       }
     }
   }
-  const contexts = validateContextsFor(nextData, s.columns, cells);
+  const contexts = validateContextsFor(nextData, s.columns, cells, s.labels);
   for (const { rowId, column, row, value } of cells) {
-    const result = runValidateSync(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]), value, row, contexts.get(column.id));
+    const result = runValidateSync(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels), value, row, contexts.get(column.id));
     if ("error" in result && !result.thrown) flags.push({ rowId, columnId: column.id, message: result.error });
   }
   return flags;
 }
 
 /**
- * Shared value-write path for both `commitCellEdit` (editing session) and `commitCellValue` (direct
- * write, e.g. checkbox toggle). `value` may already be schema-validated+transformed (the async
- * editor-commit layer passes `result.value`, having awaited the schema itself) — this still
- * re-runs `validate` (cheap, idempotent for a well-behaved schema) so the sync/function-form path
- * is unchanged and a direct `commitCellValue` call always gets checked.
+ * Shared value-write path for both `commitEditing` (editing session) and `commitCellValue` (direct
+ * write, e.g. checkbox toggle). It runs `validate` unless `verdict` carries an answer already
+ * awaited for `value`; a schema that answers with a promise returns `pending`, and the caller
+ * calls again with the settled verdict.
  *
  * `validationMode: "warn"` columns commit a rejected value (raw — a rejection carries no transformed
  * value) and report it in `warnings` so the store can flag the cell in `cellErrors`; a validator
- * that threw blocks there too. `rejection` is the async layer's awaited schema rejection, which the
- * sync re-run here cannot see (a schema Promise passes `runValidateSync` untouched).
+ * that threw or rejected blocks there too.
  */
-export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: unknown, rejection?: string): CommitResult {
+export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: unknown, verdict?: ValidateResult): CommitResult {
   const target = resolveEditTarget(s, coord);
   if (!target) return { noop: true };
   const { column, dataRowIndex, row, cellType } = target;
-  if (isColumnReadOnly(column, row)) return { noop: true };
-  const validated = runValidateSync(resolveColumnValidate(column, cellType), value, row, validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }]).get(column.id));
+  if (isColumnReadOnly(column, row, s)) return { noop: true };
+  const validate = resolveColumnValidate(column, cellType, s.labels);
+  const validated = verdict ?? runValidateSettled({ validate, value, row, ctx: typeof validate === "function" ? validateContextsFor(s.data, s.columns, [{ columnId: column.id, row, value }], s.labels).get(column.id) : undefined });
+  if (validated instanceof Promise) return { pending: validated };
   let nextValue: unknown;
   let warning: string | undefined;
   if ("error" in validated) {
@@ -211,10 +227,9 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     warning = validated.error;
   } else {
     nextValue = validated.value;
-    if (rejection !== undefined && column.validationMode === "warn") warning = rejection;
   }
   const prevValue = getCellValue(row, column);
-  if (Object.is(prevValue, nextValue)) {
+  if (sameCellValue(s.cellTypes, column, prevValue, nextValue, cellType)) {
     // re-committing the SAME invalid value is a deliberate keep: the flag (re)lands
     return warning === undefined
       ? { noop: true }
@@ -222,9 +237,10 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
   }
 
   const nextRow = setCellValue(row, column, nextValue);
+  const rowId = s.getRowId(nextRow, dataRowIndex);
+  if (takesHeldRowId(s, rowId, s.getRowId(row, dataRowIndex), dataRowIndex, new Map())) return { error: s.labels.grid.rowIdTaken };
   const nextData = s.data.slice();
   nextData[dataRowIndex] = nextRow;
-  const rowId = s.getRowId(nextRow, dataRowIndex);
   const change: DataChange<unknown> = {
     source: "edit",
     ops: [
@@ -238,8 +254,23 @@ export function computeCommit(s: DataGridStoreState, coord: ViewCoord, value: un
     ],
   };
   return warning === undefined
-    ? { data: nextData, change }
-    : { data: nextData, change, warnings: [{ rowId, columnId: column.id, message: warning }] };
+    ? { data: nextData, change, dataRowIndex }
+    : { data: nextData, change, dataRowIndex, warnings: [{ rowId, columnId: column.id, message: warning }] };
+}
+
+/** Whether a write of `next` over `prev` changes nothing: `Object.is`, else the cell type's `isEqual`; `resolved` is the column's cell type when the caller has it. */
+function sameCellValue(cellTypes: DataGridStoreState["cellTypes"], column: AnyColumnDef, prev: unknown, next: unknown, resolved?: CellType): boolean {
+  if (Object.is(prev, next)) return true;
+  // looked up after Object.is: a 200k no-op batch pays no registry read per write
+  const cellType: CellType | undefined = resolved ?? cellTypes[column.type ?? "text"];
+  if (!cellType?.isEqual) return false;
+  // a throw counts as a change, so the write is never dropped
+  try {
+    return cellType.isEqual(prev, next, column.options) === true;
+  } catch (error) {
+    reportOnce(cellType.isEqual, "isEqual", error);
+    return false;
+  }
 }
 
 /** Looks up the column, data row, and cell type at a view coord; null when any part is unresolvable. */
@@ -258,18 +289,28 @@ export function resolveEditTarget(
   return { column, dataRowIndex, row, cellType };
 }
 
+/** The edit target at `coord` when an edit or an activation can start there: the grid is writable, and so is the column. */
+export function writableEditTarget(s: DataGridStoreState, coord: ViewCoord): ReturnType<typeof resolveEditTarget> {
+  if (gestureRefusal(s)) return null;
+  const target = resolveEditTarget(s, coord);
+  return target && !columnRefusal(s, target.column, target.row, "edit") ? target : null;
+}
+
 /**
  * Applies `writes` (view-row + column-id + already-resolved value) against `s`, deduping multiple
  * writes to the same row/column (last one wins), skipping readOnly cells, unresolvable rows/columns,
- * and no-op values (`Object.is` against the current value). Shared by `deleteSelection` and
+ * and no-op values (`sameCellValue` against the current value). Shared by `deleteSelection` and
  * `applyCellUpdates` so both funnel through one row-edit accumulation + operation-building path.
+ * A write that gives its row an id another row holds goes to `rejected` with `labels.grid.rowIdTaken`.
  */
 export function computeRowEditsBatch(
   s: DataGridStoreState,
   writes: { viewRowIndex: number; columnId: string; value: unknown }[],
-): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null {
+  rejected: GridBulkValidationError[] = [],
+): { nextData: readonly unknown[]; ops: DataOp<unknown>[]; touchedRows: number[] } | null {
   const rowEdits = new Map<number, RowEdit>();
   const columnById = new Map(s.visibleColumns.map((column) => [column.id, column] as const));
+  const viewRows = new Map<number, number>();
 
   for (const write of writes) {
     const dataRowIndex = dataIndexAt(s, write.viewRowIndex);
@@ -280,37 +321,48 @@ export function computeRowEditsBatch(
     const entry = rowEdits.get(dataRowIndex);
     const baseRow = entry?.row ?? s.data[dataRowIndex];
     if (baseRow === undefined) continue;
-    if (isColumnReadOnly(column, baseRow)) continue;
+    if (isColumnReadOnly(column, baseRow, s)) continue;
 
     // explicit TData=unknown: baseRow's `undefined`-narrowed type ({} | null) would otherwise drive
     // inference instead of column's own already-unknown TData, tripping ColumnDef<unknown>'s setValue.
     const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
-    if (Object.is(prevValue, write.value)) continue;
+    if (sameCellValue(s.cellTypes, column, prevValue, write.value)) continue;
 
     const row = setCellValue<unknown, typeof column>(baseRow, column, write.value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
     // last write to this row/column wins; `prev` stays the value before ANY write in this batch.
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value: write.value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
+    viewRows.set(dataRowIndex, write.viewRowIndex);
   }
 
   if (rowEdits.size === 0) return null;
 
   const nextData = s.data.slice();
   const ops: DataOp<unknown>[] = [];
-  for (const [dataRowIndex, { row, cells }] of rowEdits) {
+  const touchedRows: number[] = [];
+  const claimed = new Map<string, number>();
+  for (const [dataRowIndex, edit] of rowEdits) {
+    const priorId = s.getRowId(s.data[dataRowIndex], dataRowIndex);
+    const finished = finishRowEdit(s, dataRowIndex, priorId, edit, columnById, claimed, ({ columnId, value }) =>
+      rejected.push({ rowId: priorId, columnId, viewRowIndex: viewRows.get(dataRowIndex) ?? -1, value, message: s.labels.grid.rowIdTaken }),
+    );
+    if (!finished) continue;
+    const { row, rowId, cells } = finished;
     const prevRow = s.data[dataRowIndex];
+    touchedRows.push(dataRowIndex);
     nextData[dataRowIndex] = row;
     ops.push({
       type: "update",
-      rowId: s.getRowId(row, dataRowIndex),
+      rowId,
       row,
       prev: prevRow,
       cells: Array.from(cells.values()),
     });
   }
-  return { nextData, ops };
+  return ops.length === 0 ? null : { nextData, ops, touchedRows };
 }
 
 /**
@@ -319,7 +371,7 @@ export function computeRowEditsBatch(
  * through the caller-supplied `rowIndex` map (never a view index, so a patch survives an active
  * sort), and every column is resolvable, not only visible ones (a streaming producer must be able
  * to write a column the user has hidden). Unknown rows, unknown columns, unloaded rows (`"hole"`),
- * read-only cells, and `Object.is`-equal no-op writes are dropped. Under `source: "stream"` only a
+ * read-only cells, no-op writes (`sameCellValue`), and writes that give a row an id another row holds are dropped. Under `source: "stream"` only a
  * column with no `accessorKey` and no `setValue` counts as read-only, and a row whose save is in
  * flight is held with reason `"saving"`. Duplicate patches to one cell dedupe last-write-wins with `prev` held
  * at the pre-batch value.
@@ -344,18 +396,24 @@ export function computeCellPatchBatch(
   skipped: UpdateCellsSkip[];
   rejected: PatchRejection[];
   warnings: CellErrorEntry[];
+  /** The new id of each row the batch renamed, by its old id; `null` when no id changed. */
+  renamed: ReadonlyMap<string, string> | null;
 } {
   const columnsById = new Map(s.columns.map((c) => [c.id, c] as const));
+  const priorIds = new Map<number, string>();
   const rowEdits = new Map<number, RowEdit>();
   const skipped: UpdateCellsSkip[] = [];
   const rejected: PatchRejection[] = [];
   const warnings = new Map<string, CellErrorEntry>();
   let contexts: Map<string, CellValidateContext> | null = null;
   const contextOf = (columnId: string) =>
-    (contexts ??= validateContextsFor(s.data, s.columns, patches.map((p) => ({ columnId: p.columnId, row: s.data[rowIndex.get(p.rowId) ?? -1], value: p.value })))).get(columnId);
+    (contexts ??= validateContextsFor(s.data, s.columns, patches.flatMap((p) => {
+        const row = s.data[rowIndex.get(p.rowId) ?? -1];
+        return row === undefined ? [] : [{ columnId: p.columnId, row, value: p.value }];
+      }), s.labels)).get(columnId);
 
   for (let patchIndex = 0; patchIndex < patches.length; patchIndex++) {
-    const patch = patches[patchIndex]!;
+    const patch = at(patches, patchIndex);
     const dataRowIndex = rowIndex.get(patch.rowId);
     if (dataRowIndex === undefined) {
       skipped.push({ patchIndex, reason: "unknown-row" });
@@ -373,8 +431,9 @@ export function computeCellPatchBatch(
       skipped.push({ patchIndex, reason: "hole" });
       continue;
     }
-    if (source === "stream" ? !column.setValue && !column.accessorKey : isColumnReadOnly(column, baseRow)) {
-      skipped.push({ patchIndex, reason: "readonly" });
+    const columnRefused = columnRefusal(s, column, baseRow, source);
+    if (columnRefused) {
+      skipped.push({ patchIndex, reason: columnRefused });
       continue;
     }
     if (source === "stream" && s.saveStatus.get(patch.rowId) === "saving") {
@@ -385,8 +444,9 @@ export function computeCellPatchBatch(
     let value = patch.value;
     let warning: string | undefined;
     if (!skipValidation) {
-      const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]);
-      const validated = runValidateSync(validate, value, baseRow, typeof validate === "function" ? contextOf(column.id) : undefined);
+      const validate = resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels);
+      // The pre-write row, as in a paste: validateMany keys its answers by the rows of ctx.batch.
+      const validated = runValidateSync(validate, value, s.data[dataRowIndex], typeof validate === "function" ? contextOf(column.id) : undefined);
       if ("error" in validated) {
         if (column.validationMode !== "warn" || validated.thrown) {
           skipped.push({ patchIndex, reason: "invalid" });
@@ -398,41 +458,79 @@ export function computeCellPatchBatch(
     }
 
     const prevValue = getCellValue<unknown, typeof column>(baseRow, column);
-    if (Object.is(prevValue, value)) {
+    if (sameCellValue(s.cellTypes, column, prevValue, value)) {
       skipped.push({ patchIndex, reason: "no-op" });
       continue;
     }
+    const row = setCellValue<unknown, typeof column>(baseRow, column, value);
     const warningKey = cellErrorKey(patch.rowId, column.id);
     if (warning === undefined) warnings.delete(warningKey);
     else warnings.set(warningKey, { rowId: patch.rowId, columnId: column.id, message: warning });
 
-    const row = setCellValue<unknown, typeof column>(baseRow, column, value);
     const cells = entry?.cells ?? new Map<string, { columnId: string; value: unknown; prev: unknown }>();
-    const existingPrev = cells.get(column.id)?.prev ?? prevValue;
+    const earlier = cells.get(column.id);
+    const existingPrev = earlier ? earlier.prev : prevValue;
     cells.set(column.id, { columnId: column.id, value, prev: existingPrev });
     rowEdits.set(dataRowIndex, { row, cells });
+    priorIds.set(dataRowIndex, patch.rowId);
   }
 
-  const flagged = Array.from(warnings.values());
-  if (rowEdits.size === 0) return { nextData: null, ops: [], touchedRows: [], skipped, rejected, warnings: flagged };
-
+  if (rowEdits.size === 0) return { nextData: null, ops: [], touchedRows: [], skipped, rejected, warnings: Array.from(warnings.values()), renamed: null };
   const nextData = s.data.slice();
   const ops: DataOp<unknown>[] = [];
   // The data indices whose values actually changed — the incremental view-index path's input.
   const touchedRows: number[] = [];
-  for (const [dataRowIndex, { row, cells }] of rowEdits) {
+  const claimed = new Map<string, number>();
+  let renamed: Map<string, string> | null = null;
+  // built on the first refusal: the patches of each cell, and the patches already skipped
+  let patchesOfCell: Map<string, number[]> | null = null;
+  let skippedIndexes: Set<number> | null = null;
+  for (const [dataRowIndex, edit] of rowEdits) {
+    const priorId = getOrThrow(priorIds, dataRowIndex);
+    const finished = finishRowEdit(s, dataRowIndex, priorId, edit, columnsById, claimed, ({ columnId }) => {
+      warnings.delete(cellErrorKey(priorId, columnId));
+      if (!patchesOfCell) {
+        patchesOfCell = new Map();
+        patches.forEach((p, patchIndex) => {
+          const key = cellErrorKey(p.rowId, p.columnId);
+          const list = patchesOfCell?.get(key);
+          if (list) list.push(patchIndex);
+          else patchesOfCell?.set(key, [patchIndex]);
+        });
+        skippedIndexes = new Set(skipped.map((skip) => skip.patchIndex));
+      }
+      // the refused cell's patches, also the ones a later patch to the cell replaced
+      for (const patchIndex of patchesOfCell.get(cellErrorKey(priorId, columnId)) ?? []) {
+        if (skippedIndexes?.has(patchIndex)) continue;
+        skippedIndexes?.add(patchIndex);
+        skipped.push({ patchIndex, reason: "id-taken" });
+      }
+    });
+    if (!finished) continue;
+    const { row, rowId, cells } = finished;
+    if (rowId !== priorId) {
+      (renamed ??= new Map()).set(priorId, rowId);
+      for (const columnId of cells.keys()) {
+        const warning = warnings.get(cellErrorKey(priorId, columnId));
+        if (!warning) continue;
+        warnings.delete(cellErrorKey(priorId, columnId));
+        warnings.set(cellErrorKey(rowId, columnId), { ...warning, rowId });
+      }
+    }
     const prevRow = s.data[dataRowIndex];
     nextData[dataRowIndex] = row;
     touchedRows.push(dataRowIndex);
     ops.push({
       type: "update",
-      rowId: s.getRowId(row, dataRowIndex),
+      rowId,
       row,
       prev: prevRow,
       cells: Array.from(cells.values()),
     });
   }
-  return { nextData, ops, touchedRows, skipped, rejected, warnings: flagged };
+  if (patchesOfCell) skipped.sort((a, b) => a.patchIndex - b.patchIndex);
+  const flagged = Array.from(warnings.values());
+  return { nextData: ops.length === 0 ? null : nextData, ops, touchedRows, skipped, rejected, warnings: flagged, renamed };
 }
 
 /**
@@ -446,7 +544,7 @@ export function patchesNeedAsyncCheck(s: DataGridStoreState, patches: readonly C
   for (const patch of patches) {
     const column = columnsById.get(patch.columnId);
     if (!column) continue;
-    if (isStandardSchema(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]))) return true;
+    if (isStandardSchema(resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels))) return true;
   }
   return false;
 }
@@ -472,14 +570,14 @@ export function prevalidatePatches(
     const column = columnsById.get(patch.columnId);
     warnByPatch.push(column?.validationMode === "warn");
     return {
-      validate: column ? resolveColumnValidate(column, s.cellTypes[column.type ?? "text"]) : undefined,
+      validate: column ? resolveColumnValidate(column, s.cellTypes[column.type ?? "text"], s.labels) : undefined,
       value: patch.value,
       row: dataRowIndex === undefined ? undefined : s.data[dataRowIndex],
     };
   });
 
-  const contexts = validateContextsFor(s.data, s.columns, patches.map((patch, i) => ({ columnId: patch.columnId, row: items[i]!.row, value: patch.value })));
-  for (let i = 0; i < items.length; i++) items[i]!.ctx = contexts.get(patches[i]!.columnId);
+  const contexts = validateContextsFor(s.data, s.columns, patches.flatMap((patch, i) => (at(items, i).row === undefined ? [] : [{ columnId: patch.columnId, row: at(items, i).row, value: patch.value }])), s.labels);
+  for (let i = 0; i < items.length; i++) at(items, i).ctx = contexts.get(at(patches, i).columnId);
   const results = runValidateBatch(items);
   if (results instanceof Promise) return results.then((resolved) => keepAccepted(patches, resolved, warnByPatch));
   return keepAccepted(patches, results, warnByPatch);
@@ -496,10 +594,10 @@ function keepAccepted(patches: readonly CellPatch[], results: readonly ValidateR
   const warned = new Map<string, CellErrorEntry>();
   for (let i = 0; i < patches.length; i++) {
     const result = results[i];
-    const cellKey = cellErrorKey(patches[i]!.rowId, patches[i]!.columnId);
+    const cellKey = cellErrorKey(at(patches, i).rowId, at(patches, i).columnId);
     if (result && "error" in result && warnByPatch[i] && !result.thrown) {
-      warned.set(cellKey, { rowId: patches[i]!.rowId, columnId: patches[i]!.columnId, message: result.error });
-      out.accepted.push(patches[i]!);
+      warned.set(cellKey, { rowId: at(patches, i).rowId, columnId: at(patches, i).columnId, message: result.error });
+      out.accepted.push(at(patches, i));
       out.acceptedIndexes.push(i);
       continue;
     }
@@ -508,10 +606,10 @@ function keepAccepted(patches: readonly CellPatch[], results: readonly ValidateR
       out.rejected.push({ patchIndex: i, message: result?.error ?? "" });
       continue;
     }
-    out.accepted.push({ ...patches[i]!, value: result.value }); // i < patches.length by loop condition
+    out.accepted.push({ ...at(patches, i), value: result.value });
     out.acceptedIndexes.push(i);
   }
-  out.warnings.push(...warned.values());
+  out.warnings = Array.from(warned.values());
   return out;
 }
 
@@ -521,27 +619,45 @@ export function computeInsertRowsBatch(
   dataRowIndex: number,
   rows: readonly unknown[],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } {
-  const nextData = s.data.slice();
-  nextData.splice(dataRowIndex, 0, ...rows);
+  const nextData = s.data.slice(0, dataRowIndex).concat(rows, s.data.slice(dataRowIndex));
   const ops: DataOp<unknown>[] = [];
   for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!;
+    const row = at(rows, i);
     ops.push({ type: "insert", rowId: s.getRowId(row, dataRowIndex + i), row, index: dataRowIndex + i });
   }
   return { nextData, ops };
 }
 
-/**
- * Builds a multi-row delete batch: `dataRowIndexes` (deduped, descending so earlier splices don't
- * shift later indexes) removed from `s.data`, plus their row-id-based delete operations in the original
- * (ascending) row order.
- */
+/** `s` with `rows` after its last row, in the data and in an unordered view (no sort, filter, group, or page). */
+export function withAppendedRows(s: DataGridStoreState, rows: readonly unknown[]): DataGridStoreState {
+  const first = s.data.length;
+  return { ...s, data: s.data.concat(rows), viewIndex: s.viewIndex.concat(rows.map((_, i) => first + i)) };
+}
+
+/** The batch of `base` (see {@link withAppendedRows}) with the appended rows as insert `ops` that carry their final values, ahead of the updates to the rows before them. */
+export function foldAppendedRows(base: DataGridStoreState, count: number, batch: { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } {
+  const nextData = batch?.nextData ?? base.data;
+  const first = base.data.length - count;
+  const inserts: DataOp<unknown>[] = [];
+  for (let i = first; i < base.data.length; i++) inserts.push({ type: "insert", rowId: base.getRowId(nextData[i], i), row: nextData[i], index: i });
+  const added = new Set(inserts.map((op) => op.rowId));
+  return { nextData, ops: inserts.concat((batch?.ops ?? []).filter((op) => !added.has(op.rowId))) };
+}
+
+/** Appends `source[index]`; a hole of a sparse (lazy) array stays a hole. */
+function appendSlot(target: unknown[], source: readonly unknown[], index: number): void {
+  if (source[index] !== undefined || index in source) target.push(source[index]);
+  else target.length++;
+}
+
+/** Builds a multi-row delete batch: `dataRowIndexes` (deduped) removed from `s.data` in one pass, plus their row-id-based delete operations in ascending row order. */
 export function computeDeleteBatch(
   s: DataGridStoreState,
   dataRowIndexes: readonly number[],
 ): { nextData: readonly unknown[]; ops: DataOp<unknown>[] } | null {
-  const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
-  if (uniqueAscending.length === 0) return null;
+  const removed = new Set(dataRowIndexes);
+  if (removed.size === 0) return null;
+  const uniqueAscending = Array.from(removed).sort((a, b) => a - b);
 
   const ops: DataOp<unknown>[] = [];
   for (const index of uniqueAscending) {
@@ -550,34 +666,92 @@ export function computeDeleteBatch(
     ops.push({ type: "delete", rowId: s.getRowId(row, index), row, index });
   }
 
-  const nextData = s.data.slice();
-  for (let i = uniqueAscending.length - 1; i >= 0; i--) nextData.splice(uniqueAscending[i]!, 1); // i in-bounds by loop condition
+  const nextData: unknown[] = [];
+  for (let index = 0; index < s.data.length; index++) if (!removed.has(index)) appendSlot(nextData, s.data, index);
   return { nextData, ops };
+}
+
+/** Ends a row factory that threw like one that rejected: aborts `run`, drops the rejections of the results it already started, and reports the error. */
+function factoryThrew(run: GateRun, started: Iterable<unknown>, error: unknown, report: (error: unknown) => void): void {
+  run.cancel();
+  for (const result of started) if (isThenable(result)) void Promise.resolve(result).then(undefined, () => {});
+  report(error);
+}
+
+/** Calls `createRow` for `count` rows from `dataRowIndex`; `null` after a throw, which ends like a rejection. */
+export function startCreatedRows(createRow: NonNullable<DataGridStoreState["createRow"]>, dataRowIndex: number, count: number, gate: Parameters<NonNullable<DataGridStoreState["createRow"]>>[1], run: GateRun): unknown[] | null {
+  const rows: unknown[] = [];
+  try {
+    for (let i = 0; i < count; i++) rows.push(createRow(dataRowIndex + i, gate));
+    return rows;
+  } catch (error) {
+    factoryThrew(run, rows, error, (thrown) => reportCallbackError("createRow threw, so the insert is cancelled:", thrown));
+    return null;
+  }
 }
 
 /**
  * Calls `duplicateRow` once per source row (descending, like {@link computeDuplicateBatch}) and keys
- * each result, a copy or a promise of one, by its source data index. `null` when nothing resolves.
+ * each result, a copy or a promise of one, by its source data index. `null` when nothing resolves, `"threw"` after a throw, which ends like a rejection.
  */
-export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], gate: GateContext): Map<number, unknown> | null {
+export function startDuplicateCopies(s: DataGridStoreState, dataRowIndexes: readonly number[], run: GateRun): Map<number, unknown> | null | "threw" {
   const duplicateRow = s.duplicateRow;
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (!duplicateRow || uniqueAscending.length === 0) return null;
   const copies = new Map<number, unknown>();
+  const { getParentId, getRowId } = s;
+  const sourceById = new Map(getParentId ? uniqueAscending.flatMap((i) => (s.data[i] === undefined ? [] : [[getRowId(s.data[i], i), i] as const])) : []);
+  const positionOf = new Map(uniqueAscending.map((sourceIndex, i) => [sourceIndex, i] as const));
+  const callCopy = (i: number, sourceIndex: number, parentCopyId: string | null | undefined): unknown => {
+    const sourceRow = at(s.data, sourceIndex);
+    const copy = duplicateRow(sourceRow, sourceIndex + 1 + i, getParentId ? { signal: run.signal, parentId: parentCopyId } : { signal: run.signal });
+    if (process.env.NODE_ENV === "production" || !getParentId) return copy;
+    const check = (row: unknown) => {
+      if (row !== undefined && (parentIdOf(getParentId, row, sourceIndex, s) || null) !== (parentCopyId || null)) warnerOf(s.dataWrite)("duplicate parent", "duplicateRow returned a copy whose parent id differs from ctx.parentId, so the copy lands under another parent; give the copy the parent id ctx.parentId names");
+      return row;
+    };
+    return isThenable(copy) ? Promise.resolve(copy).then(check) : check(copy);
+  };
+  // In a tree a copy runs after the copy of its parent, so ctx.parentId names the parent's copy; an async parent copy holds its children. Iterative: a deep chain must not overflow the stack.
+  const copyOf = (start: number): void => {
+    const chain: { sourceIndex: number; parentId: string | null | undefined; parentSource: number | undefined }[] = [];
+    const seen = new Set<number>();
+    for (let current: number | undefined = start; current !== undefined && !copies.has(current) && !seen.has(current); ) {
+      seen.add(current);
+      const parentId: string | null | undefined = getParentId ? parentIdOf(getParentId, at(s.data, current), current, s) || null : undefined;
+      const parentSource: number | undefined = parentId == null ? undefined : sourceById.get(parentId);
+      chain.push({ sourceIndex: current, parentId, parentSource });
+      current = parentSource;
+    }
+    for (let k = chain.length - 1; k >= 0; k--) {
+      const { sourceIndex, parentId, parentSource } = at(chain, k);
+      const i = getOrThrow(positionOf, sourceIndex);
+      if (parentSource === undefined || !copies.has(parentSource)) {
+        copies.set(sourceIndex, callCopy(i, sourceIndex, parentId));
+        continue;
+      }
+      const parentCopy = copies.get(parentSource);
+      const idOf = (row: unknown) => getRowId(row, parentSource + 1);
+      copies.set(sourceIndex, isThenable(parentCopy) ? Promise.resolve(parentCopy).then((row) => (run.signal.aborted ? Promise.reject(run.signal.reason) : callCopy(i, sourceIndex, idOf(row)))) : callCopy(i, sourceIndex, idOf(parentCopy)));
+    }
+  };
   for (let i = uniqueAscending.length - 1; i >= 0; i--) {
-    const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
-    const sourceRow = s.data[sourceIndex];
-    if (sourceRow === undefined) continue;
-    copies.set(sourceIndex, duplicateRow(sourceRow, sourceIndex + 1 + i, gate));
+    const sourceIndex = at(uniqueAscending, i);
+    if (s.data[sourceIndex] === undefined) continue;
+    try {
+      copyOf(sourceIndex);
+    } catch (error) {
+      factoryThrew(run, copies.values(), error, (thrown) => reportCallbackError("duplicateRow threw, so the duplicate is cancelled:", thrown));
+      return "threw";
+    }
   }
   return copies.size > 0 ? copies : null;
 }
 
 /**
- * Builds a multi-row duplicate batch: each of `dataRowIndexes` (deduped, ascending) is copied via
- * the required `s.duplicateRow` and spliced immediately after its source row. Processed descending
- * so earlier splices don't shift the still-pending source indexes; operations are returned in ascending
- * source order for a stable, predictable row-id-based batch. Caller (`duplicateRows`) guarantees
+ * Builds a multi-row duplicate batch in one pass: each of `dataRowIndexes` (deduped) gets its copy from
+ * `copies` right after its source row; operations are in ascending source order for a stable,
+ * predictable row-id-based batch. Caller (`duplicateRows`) guarantees
   * `duplicateRow` is present — a shallow-spread fallback would keep the source's `getRowId()`,
   * colliding two sibling rows' React key.
  */
@@ -591,19 +765,17 @@ export function computeDuplicateBatch(
   const uniqueAscending = Array.from(new Set(dataRowIndexes)).sort((a, b) => a - b);
   if (uniqueAscending.length === 0) return null;
 
-  const nextData = s.data.slice();
-  const opsByIndex = new Map<number, DataOp<unknown>>();
-  for (let i = uniqueAscending.length - 1; i >= 0; i--) {
-    const sourceIndex = uniqueAscending[i]!; // i in-bounds by loop condition
-    const sourceRow = s.data[sourceIndex];
-    if (sourceRow === undefined) continue;
-    const insertAt = sourceIndex + 1;
-    const finalIndex = insertAt + i;
-    const copy = copies.get(sourceIndex);
-    if (copy === undefined) continue;
-    nextData.splice(insertAt, 0, copy);
-    opsByIndex.set(sourceIndex, { type: "insert", rowId: s.getRowId(copy, finalIndex), row: copy, index: finalIndex });
+  const landing = uniqueAscending.filter((index) => s.data[index] !== undefined && copies.get(index) !== undefined);
+  const nextData: unknown[] = [];
+  for (let index = 0, next = 0; index < s.data.length; index++) {
+    appendSlot(nextData, s.data, index);
+    if (landing[next] === index) nextData.push(copies.get(at(landing, next++)));
   }
-  const ops = uniqueAscending.map((index) => opsByIndex.get(index)).filter((op): op is DataOp<unknown> => op != null);
+  // Each copy lands after its source, shifted by the copies of the sources above it.
+  const ops = landing.map<DataOp<unknown>>((sourceIndex, i) => {
+    const copy = copies.get(sourceIndex);
+    const index = sourceIndex + 1 + i;
+    return { type: "insert", rowId: s.getRowId(copy, index), row: copy, index };
+  });
   return { nextData, ops };
 }

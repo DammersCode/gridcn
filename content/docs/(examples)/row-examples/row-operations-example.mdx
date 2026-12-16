@@ -13,7 +13,7 @@ A toolbar and the context menu run the same row operations. A side panel prints 
 
 ## What the demo shows [#whats-in-the-demo]
 
-- The toolbar buttons call `insertRows(anchor, 1, "above")`, `insertRows(anchor, 1, "below")`, `runShortcut("duplicateRow")`, and `runShortcut("deleteRows")`. `runShortcut` acts on the checked rows and the rows of a range. With neither, it acts on the active row.
+- The toolbar buttons call `insertRowsAt(anchor, 1, "above")`, `insertRowsAt(anchor, 1, "below")`, `runShortcut("duplicateRow")`, and `runShortcut("deleteRows")`. `runShortcut` acts on the checked rows and the rows of a range. With neither, it acts on the active row.
 - A right-click on a row opens the context menu with Insert, Duplicate, and Delete items. Insert works at the clicked row. Duplicate and Delete act on the rows that the selection covers, or on the clicked row if the selection is empty.
 - The `createRow` and `duplicateRow` props enable Insert and Duplicate. Without them, the menu hides those items.
 - The Read-only switch sets `readOnly`. The toolbar buttons and the menu items that change data turn off.
@@ -24,6 +24,8 @@ A toolbar and the context menu run the same row operations. A side panel prints 
 The grid in this sample has a Delete button and the context menu:
 
 ```tsx
+"use client";
+
 import {
   DataGridBody,
   DataGridHeader,
@@ -75,7 +77,7 @@ function RowOpsGrid() {
     >
       <DeleteButton />
       <DataGridContextMenu>
-        <DataGridRoot>
+        <DataGridRoot aria-label="Rows">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

@@ -2,7 +2,7 @@ import { cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGridProvider, type ColumnDef, type CustomFilterOperator, type FilterNode } from "../data-grid";
-import { useDataGridSelector } from "../data-grid-sdk";
+import { serverSpecOf, useDataGridSelector } from "../data-grid-sdk";
 
 type Row = { id: string; city: string; rank: string };
 
@@ -52,5 +52,57 @@ describe("custom filter operators in the view", () => {
     const view = viewOf([{ columnId: "city", operator: "inRegion", value: "eu" }], { cols: columns({ id: "inRegion", label: "in region" }) });
     expect(view).toEqual([0, 1, 2]);
     vi.restoreAllMocks();
+  });
+  it("passes the column options to the operator matcher", () => {
+    const seen: unknown[] = [];
+    const match = (_text: string, _filter: unknown, options?: unknown) => (seen.push(options), true);
+    const cols: ColumnDef<Row, unknown>[] = [{ id: "city", header: "City", accessorKey: "city", options: { region: "eu" }, filter: { operators: [{ id: "inRegion", label: "in region", match }] } }];
+    viewOf([{ columnId: "city", operator: "inRegion", value: "eu" }], { cols });
+    expect(seen[0]).toEqual({ region: "eu" });
+  });
+});
+
+describe("a custom filter without a value", () => {
+  const stateOf = (filterState: FilterNode[], operator: CustomFilterOperator, filterMode: "client" | "server" = "client") => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={columns(operator)} getRowId={(row: Row) => row.id} filterMode={filterMode} filterState={filterState}>
+        {children}
+      </DataGridProvider>
+    );
+    return renderHook(() => useDataGridSelector((s) => s), { wrapper }).result.current;
+  };
+
+  it.each([
+    ["single", undefined, ""],
+    ["range", "range", ["", ""]],
+    ["list", "list", []],
+  ] as const)("waits for a %s value: no match call, every row, no spec filter", (_name, input, value) => {
+    const match = vi.fn(() => false);
+    const operator: CustomFilterOperator = { id: "inRegion", label: "in region", input, match };
+    const filters: FilterNode[] = [{ columnId: "city", operator: "inRegion", value: [...value] }];
+    expect(stateOf(filters, operator).viewIndex).toEqual([0, 1, 2]);
+    expect(match).not.toHaveBeenCalled();
+    expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([]);
+  });
+
+  it("waits for a filter with no value at all", () => {
+    const match = vi.fn(() => false);
+    const operator: CustomFilterOperator = { id: "inRegion", label: "in region", match };
+    const filters: FilterNode[] = [{ columnId: "city", operator: "inRegion" }];
+    expect(stateOf(filters, operator).viewIndex).toEqual([0, 1, 2]);
+    expect(match).not.toHaveBeenCalled();
+    expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([]);
+  });
+
+  it.each([
+    ["requiresValue: false", { requiresValue: false }],
+    ['input: "none"', { input: "none" }],
+  ] as const)("filters with a blank value under %s", (_name, declared) => {
+    const match = vi.fn((text: string) => text === "Tokyo");
+    const operator: CustomFilterOperator = { id: "inRegion", label: "in region", match, ...declared };
+    const filters: FilterNode[] = [{ columnId: "city", operator: "inRegion", value: "" }];
+    expect(stateOf(filters, operator).viewIndex).toEqual([1]);
+    expect(match).toHaveBeenCalledWith("Tokyo", expect.objectContaining({ value: "" }), undefined);
+    expect(serverSpecOf(stateOf(filters, operator, "server")).filters).toEqual([{ columnId: "city", operator: "inRegion", value: "", requiresValue: false, filterId: expect.any(String) }]);
   });
 });

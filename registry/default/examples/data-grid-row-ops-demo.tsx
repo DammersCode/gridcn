@@ -94,7 +94,7 @@ function RowOpsControls({
         size="sm"
         variant="outline"
         disabled={!enabled}
-        onClick={() => actions.insertRows(first, 1, "above")}
+        onClick={() => actions.insertRowsAt(first, 1, "above")}
       >
         Insert above
       </Button>
@@ -102,7 +102,7 @@ function RowOpsControls({
         size="sm"
         variant="outline"
         disabled={!enabled}
-        onClick={() => actions.insertRows(first, 1, "below")}
+        onClick={() => actions.insertRowsAt(first, 1, "below")}
       >
         Insert below
       </Button>
@@ -164,7 +164,7 @@ export default function DataGridRowOpsDemo(): ReactNode {
         <div className="flex gap-3">
           <div className="h-[300px] min-w-0 flex-1 overflow-hidden rounded-md border border-border">
             <DataGridContextMenu className="flex h-full flex-col">
-              <DataGridRoot className="h-full rounded-none border-none">
+              <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
                 <DataGridHeader />
                 <DataGridBody />
               </DataGridRoot>

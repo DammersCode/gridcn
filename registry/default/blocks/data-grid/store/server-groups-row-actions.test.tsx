@@ -25,22 +25,22 @@ function make(props: Partial<InternalSyncProps> = {}) {
 describe("row operations while the server lays out the groups", () => {
   it("refuses every one with server-groups", () => {
     const actions = make();
-    expect(actions.insertRows(1, 1, "below")).toEqual({ ok: false, reason: "server-groups" });
+    expect(actions.insertRowsAt(1, 1, "below")).toEqual({ ok: false, reason: "server-groups" });
     expect(actions.duplicateRowsAt([1])).toEqual({ ok: false, reason: "server-groups" });
     expect(actions.deleteRowsAt([1])).toEqual({ ok: false, reason: "server-groups" });
-    expect(actions.reorderRows(1, 2)).toBe(false);
-    expect(actions.moveRowsBy([1], 1)).toBe(false);
+    expect(actions.moveRowsAt(1, 2)).toMatchObject({ ok: false });
+    expect(actions.moveRowsBy([1], 1)).toMatchObject({ ok: false });
   });
 
   it("reports the skip through onRowActionSkipped", () => {
     const skipped: unknown[] = [];
-    const actions = make({ onRowActionSkipped: (event: unknown) => skipped.push(event) } as never);
+    const actions = make({ onRowActionSkipped: (event: unknown) => skipped.push(event) });
     actions.deleteRowsAt([1]);
     expect(skipped).toMatchObject([{ action: "deleteRows", reason: "server-groups" }]);
   });
 
   it("leaves a grid without a server layout alone", () => {
     const actions = make({ groupBy: undefined, groupLayout: undefined });
-    expect(actions.insertRows(1, 1, "below")).not.toMatchObject({ reason: "server-groups" });
+    expect(actions.insertRowsAt(1, 1, "below")).not.toMatchObject({ reason: "server-groups" });
   });
 });

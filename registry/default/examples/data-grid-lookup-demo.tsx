@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { lookupCellType, type LookupFetchRequest, type LookupOption, type LookupOptions, type LookupValue } from "@/registry/default/blocks/data-grid-lookup/data-grid-lookup";
 
 type Order = { id: string; item: string; customer: LookupValue };
@@ -21,7 +21,12 @@ function searchCompanies({ query, signal }: LookupFetchRequest): Promise<LookupO
   });
 }
 
-const LOOKUP_OPTIONS: LookupOptions = { fetchOptions: searchCompanies };
+const LOOKUP_OPTIONS: LookupOptions<Order> = {
+  fetchOptions: searchCompanies,
+  // a pasted label that no option listed yet: answer it from the same source
+  resolveLabels: ({ labels }) => COMPANIES.filter((company) => labels.includes(company.label)),
+};
+const CELL_TYPES = { lookup: lookupCellType };
 
 const INITIAL: Order[] = [
   { id: "o1", item: "Anvil", customer: { value: "acme-0", label: "Acme North" } },
@@ -35,17 +40,18 @@ const INITIAL: Order[] = [
  */
 export default function DataGridLookupDemo(): ReactNode {
   const [data, setData] = useState<readonly Order[]>(INITIAL);
-  const columns = useMemo<readonly ColumnDef<Order, unknown>[]>(
-    () => [
+  const columns = useMemo(
+    () =>
+      defineColumns<Order>()([
       { id: "item", header: "Item", accessorKey: "item", type: "text", width: 140, flex: 1 },
       { id: "customer", header: "Customer", accessorKey: "customer", type: "lookup", options: LOOKUP_OPTIONS, width: 220, flex: 2 },
-    ],
+      ]),
     [],
   );
   return (
     <div className="w-full h-[200px] overflow-hidden rounded-md border border-border">
-      <DataGridProvider data={data} onDataChange={setData} columns={columns} cellTypes={{ lookup: lookupCellType }}>
-        <DataGridRoot className="h-full rounded-none border-none">
+      <DataGridProvider data={data} onDataChange={setData} columns={columns} cellTypes={CELL_TYPES}>
+        <DataGridRoot aria-label="Orders" className="h-full rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

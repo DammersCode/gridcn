@@ -5,6 +5,8 @@ import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
+import { withoutStrictMode } from "@/tests/strict-mode";
 
 type Row = { id: string; name: string };
 type Held = { request: ServerRowsRequest<number>; resolve: () => void; reject: () => void };
@@ -63,7 +65,12 @@ function setup(source: Source, { getRowId = (row: Row) => row.id, total = TOTAL,
     window: (end: number, start = 0) => act(() => server.gridProps.onRenderedRowsChange?.({ start, end })),
     ids: () => server.gridProps.data.filter((row) => row !== undefined).map((row) => row.id),
     nameOf: (id: string) => server.gridProps.data.find((row) => row?.id === id)?.name,
-    ready: () => waitFor(() => expect(server.loading).toBe(false)),
+    // the store adopts the hook's rows in a passive effect after the render that holds them
+    ready: () =>
+      waitFor(() => {
+        expect(server.loading).toBe(false);
+        expect(store.getState().data).toBe(server.providerProps.data);
+      }),
     land: async (start: number) => {
       const index = held.findIndex((entry) => entry.request.start === start);
       expect(index).toBeGreaterThanOrEqual(0);
@@ -375,7 +382,7 @@ describe.each<Source>(["counted", "cursor"])("an answer that repeats a protected
     t.setSuffix("!");
     act(() => t.server().refresh());
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     const ids = t.ids();
     expect(new Set(ids).size).toBe(ids.length);
     expect(t.nameOf("r3")).toBe("Saved");
@@ -409,7 +416,7 @@ describe("a local row operation on a random-access source", () => {
     });
     act(() => t.server().refresh());
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     const ids = t.ids();
     expect(new Set(ids).size).toBe(ids.length);
     expect(t.nameOf("r1")).toBeUndefined();
@@ -418,18 +425,18 @@ describe("a local row operation on a random-access source", () => {
   it("shows no row twice while an insert is pending, and refreshes once when its save settles", async () => {
     const t = setup("counted", { settleRefresh: true });
     await loadTwoBlocks(t);
-    act(() => t.state().actions.insertRow(3, "below"));
+    act(() => t.state().actions.insertRowsAt(3, 1, "below"));
     await t.ready();
     act(() => t.server().refresh());
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     const ids = t.ids();
     expect(new Set(ids).size).toBe(ids.length);
     const before = t.requests();
     await act(async () => t.saves.splice(0).forEach((resolve) => resolve()));
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
-    expect(t.requests() - before).toBeGreaterThan(0);
+    await waitFor(() => expect(t.requests() - before).toBeGreaterThan(0));
+    await drain();
     expect(t.requests() - before).toBeLessThan(6);
     expect(t.nameOf("loc")).toBeUndefined();
     expect(t.server().getLoadedRanges().length).toBeGreaterThan(0);
@@ -442,11 +449,11 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     const before = t.requests();
     act(() => {
-      t.state().actions.insertRow(3, "below");
+      t.state().actions.insertRowsAt(3, 1, "below");
       t.server().gridProps.onSearchTextChange?.("ann");
     });
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     expect(t.requests() - before).toBe(2);
   });
 
@@ -455,10 +462,10 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     const before = t.requests();
     act(() => {
-      for (let i = 0; i < 5; i++) t.server().gridProps.onDataChange(t.server().gridProps.data as Row[], streamedInsert(`s${i}`, 2));
+      for (let i = 0; i < 5; i++) t.server().gridProps.onDataChange(t.server().gridProps.data, streamedInsert(`s${i}`, 2));
     });
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     expect(t.requests() - before).toBeLessThanOrEqual(3);
   });
 
@@ -467,14 +474,14 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     act(() => t.server().gridProps.onDataChange(t.server().gridProps.data as Row[], streamedInsert("s1", 2)));
     await t.ready();
-    act(() => t.state().actions.insertRow(3, "below"));
+    act(() => t.state().actions.insertRowsAt(3, 1, "below"));
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     const before = t.requests();
     await act(async () => t.saves.splice(0).forEach((resolve) => resolve()));
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
-    expect(t.requests() - before).toBeGreaterThan(0);
+    await drain();
+    await waitFor(() => expect(t.requests() - before).toBeGreaterThan(0));
   });
 
   it("refreshes once when a delete settles", async () => {
@@ -482,13 +489,13 @@ describe("a local row operation on a random-access source", () => {
     await loadTwoBlocks(t);
     act(() => t.state().actions.deleteRows(["r1"]));
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     expect(t.nameOf("r1")).toBeUndefined();
     const before = t.requests();
     await act(async () => t.saves.splice(0).forEach((resolve) => resolve()));
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
-    expect(t.requests() - before).toBeGreaterThan(0);
+    await drain();
+    await waitFor(() => expect(t.requests() - before).toBeGreaterThan(0));
     expect(t.requests() - before).toBeLessThan(6);
   });
 });
@@ -500,7 +507,7 @@ describe("a pending delete on a sequential source", () => {
     act(() => t.state().actions.deleteRows(["r1"]));
     act(() => t.server().refresh());
     await t.ready();
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
+    await drain();
     expect(t.nameOf("r1")).toBeUndefined();
     const ids = t.ids();
     expect(new Set(ids).size).toBe(ids.length);
@@ -548,7 +555,7 @@ describe("retry of a window-driven block on a sequential source", () => {
     const data = t.server().gridProps.data;
     const loaded = data.slice(0, 29);
     expect(loaded.every((row) => row !== undefined)).toBe(true);
-    const ids = loaded.map((row) => row!.id);
+    const ids = loaded.map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(t.nameOf("r19")).toBe("Saved");
   });
@@ -598,6 +605,7 @@ describe("the refresh guard on a huge sparse source", () => {
 });
 
 describe("the refresh guard cost", () => {
+  withoutStrictMode();
   it.each<Source>(["counted", "cursor"])("looks up only the incoming rows while a save is pending, %s source", async (source) => {
     const calls = { count: 0 };
     const t = setup(source, { getRowId: (row) => (calls.count++, row.id), total: 1000 });

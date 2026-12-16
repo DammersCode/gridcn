@@ -49,6 +49,7 @@ export function run({ root = process.cwd(), requireType = false, requireRelated 
       if (row.parity?.length) serverModePages.set(row.url, row.parity);
     }
   } else if (worklist && requireRelated) failures.push(`work list ${worklist} not found`);
+  failures.push(...unknownIconFailures(root));
   const pageAliases = new Map();
   const typeByUrl = new Map();
   const referenceLinks = [];
@@ -98,8 +99,11 @@ export function run({ root = process.cwd(), requireType = false, requireRelated 
       else aliasOwner.set(alias.toLowerCase(), here);
     }
     const tableLines = proseOnly(body).split("\n");
+    const rawLines = body.split("\n");
     tableLines.forEach((line, i) => {
       if (!/^\s*\|/.test(line) || /^\s*\|[\s:|-]+\|\s*$/.test(line)) return;
+      // proseOnly hides code spans, and GFM still splits a cell at a | inside one.
+      if ([...rawLines[i].matchAll(/`([^`]*)`/g)].some((m) => /(?<!\\)\|/.test(m[1]))) failures.push(`${here}:${i + 1 + bodyOffset}: a table cell holds | inside code; escape it as \\|`);
       let head = i;
       while (head > 0 && /^\s*\|/.test(tableLines[head - 1])) head--;
       const count = (text) => text.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).length;
@@ -176,6 +180,25 @@ export function sectionSwitcherFailures(root) {
     if (!meta.icon) failures.push(`content/docs/${folder}/meta.json needs an "icon" (section switcher)`);
   }
   if (!/<DocsLayout[^>]*\btabs=\{/.test(readLf(layoutFile))) failures.push("app/docs/layout.tsx must pass `tabs` to DocsLayout (section switcher)");
+  return failures;
+}
+
+/** A page or folder icon must be a key of `icons`: the docs resolve names there, and a deprecated alias such as `LetterText` is missing from it. */
+export function unknownIconFailures(root) {
+  const contentDir = join(root, "content/docs");
+  const failures = [];
+  const check = (file, icon) => {
+    if (icon && !lucideIcons[icon]) failures.push(`${rel(root, file)}: icon "${icon}" is not in the icons of lucide-react`);
+  };
+  for (const file of walk(contentDir, [".mdx"])) check(file, frontField(splitFrontmatter(readLf(file)).front, "icon"));
+  for (const file of walk(contentDir, [".json"])) {
+    if (!file.endsWith("meta.json")) continue;
+    try {
+      check(file, JSON.parse(readLf(file)).icon);
+    } catch {
+      // run() reports invalid JSON
+    }
+  }
   return failures;
 }
 

@@ -25,7 +25,7 @@ describe("trackRenders", () => {
     tracker.reset();
     ref.current!.actions.startEditing({ rowId: "0", columnId: "name" });
     await vi.waitFor(() => expect(tracker.count("DataGridCellImpl")).toBeGreaterThan(0));
-    ref.current!.actions.commitCellEdit("Edited");
+    ref.current!.actions.commitEditing("Edited");
     await vi.waitFor(() => expect(page.getByText("Edited").elements()).toHaveLength(1));
     const cells = tracker.count("DataGridCellImpl");
     const rowRenders = tracker.count("DataGridRow");

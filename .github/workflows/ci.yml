@@ -37,6 +37,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # what `npx shadcn add` installs into a consumer app; dev tools are not shipped
+      - name: Audit runtime dependencies (no high or critical advisory)
+        run: pnpm audit --prod --audit-level high
+
       - name: Typecheck
         run: pnpm types:check
 
@@ -44,23 +48,29 @@ jobs:
       - name: Typecheck (TypeScript 5.9 consumer baseline)
         run: pnpm types:check:ts5
 
+      # The shipped source under the stricter flags a consumer can turn on (tsconfig.strict.json) and the ES2022 lib of a create-vite app (tsconfig.consumer.json).
+      - name: Typecheck strict (TypeScript 7 and 5.9)
+        run: pnpm types:check:strict && pnpm types:check:strict:ts5
+
       - name: Lint (oxlint + import boundaries)
         run: pnpm lint
-
-      - name: Typed lint (type-checked no-unsafe on registry source)
-        run: pnpm lint:typed
 
       # About 30 s, so it runs here and not in pnpm lint.
       - name: Docs checks (links, code samples, props, symbols, demos, structure)
         run: pnpm docs:verify
 
+  # Unit + coverage on 1 runner took about 15 minutes, so 3 shards write blob reports and one job merges them.
   unit:
-    name: Unit + coverage
+    name: Unit (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     if: >-
       github.event_name != 'pull_request' ||
       contains(fromJSON('["DammersCode"]'), github.event.pull_request.user.login)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -76,16 +86,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Unit + coverage (pure-lib branch thresholds enforced)
-        run: npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage
+      - name: Unit tests (shard ${{ matrix.shard }}/3)
+        run: npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --project conformance --coverage --reporter=blob --shard=${{ matrix.shard }}/3
 
-  browser:
-    name: Browser tests
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: unit-blob-${{ matrix.shard }}
+          path: .vitest/blob/*
+          include-hidden-files: true
+          retention-days: 1
+
+  unit-coverage:
+    name: Unit coverage (merged, thresholds)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    if: >-
-      github.event_name != 'pull_request' ||
-      contains(fromJSON('["DammersCode"]'), github.event.pull_request.user.login)
+    timeout-minutes: 10
+    needs: [unit]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -101,22 +116,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Read the installed Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # Only this job saves the cache, so the two browser jobs never race to save one key.
-      - name: Cache Playwright browsers
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
-          path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+          pattern: unit-blob-*
+          path: .vitest/blob
+          merge-multiple: true
 
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-
-      - name: Browser tests
-        run: npx vitest run --project browser
+      # The pure-lib branch thresholds are checked here, on the merged coverage.
+      - name: Merge the shard reports and check coverage
+        run: npx vitest --merge-reports --coverage
 
   unit-compiled:
     name: Unit + React Compiler
@@ -142,15 +150,41 @@ jobs:
 
       # Same suite with the React Compiler wired in; the guard tests fail if it is not.
       - name: Unit tests with the React Compiler
-        run: npx vitest run --project unit-compiled
+        run: npx vitest run --project unit-compiled --project unit-compiled-perf
 
-  browser-compiled:
-    name: Browser + React Compiler
+  # The Playwright image ships all three browsers and their system libraries, so no job downloads a browser.
+  # Four files take about a third of the Firefox time; they run in their own legs, the rest is sharded.
+  browser:
+    name: Browser (${{ matrix.engine }}, ${{ matrix.project }}, ${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     if: >-
       github.event_name != 'pull_request' ||
       contains(fromJSON('["DammersCode"]'), github.event.pull_request.user.login)
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001 --ipc=host
+    env:
+      HEAVY_A: open-states-axe.browser.test.tsx scroll-fade-perf.browser.test.tsx
+      HEAVY_B: custom-marker-perf.browser.test.tsx pivot.perf.browser.test.tsx
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: chromium, project: browser, part: heavy }
+          - { engine: chromium, project: browser, part: rest }
+          - { engine: chromium, project: browser-compiled, part: heavy }
+          - { engine: chromium, project: browser-compiled, part: rest }
+          - { engine: firefox, project: browser, part: heavy-a }
+          - { engine: firefox, project: browser, part: heavy-b }
+          - { engine: firefox, project: browser, part: rest, shard: 1/4 }
+          - { engine: firefox, project: browser, part: rest, shard: 2/4 }
+          - { engine: firefox, project: browser, part: rest, shard: 3/4 }
+          - { engine: firefox, project: browser, part: rest, shard: 4/4 }
+          # WebKit on Linux needs about 10 minutes per perf file, so heavy-b runs nightly (browsers-full.yml).
+          - { engine: webkit, project: browser, part: heavy-a }
+          - { engine: webkit, project: browser, part: rest, shard: 1/2 }
+          - { engine: webkit, project: browser, part: rest, shard: 2/2 }
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -166,22 +200,39 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Read the installed Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      # The image's browsers only fit the Playwright version they were built for.
+      - name: Check that the image matches the installed Playwright
+        run: test "$(node -p "require('playwright/package.json').version")" = "1.63.0"
 
-      - name: Restore Playwright browsers
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - name: Browser tests
+        shell: bash
+        env:
+          BROWSER_ENGINE: ${{ matrix.engine }}
+          PROJECT: ${{ matrix.project }}
+          PART: ${{ matrix.part }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -f
+          case "$PART" in
+            heavy-a) set -- $HEAVY_A ;;
+            heavy-b) set -- $HEAVY_B ;;
+            heavy) set -- $HEAVY_A $HEAVY_B ;;
+            rest) export BROWSER_EXCLUDE="$(for f in $HEAVY_A $HEAVY_B; do printf '**/%s ' "$f"; done)"; set -- ${SHARD:+--shard=$SHARD} ;;
+            *) echo "unknown part $PART"; exit 1 ;;
+          esac
+          npx vitest run --project "$PROJECT" "$@"
+          # Touch emulation needs CDP, so the coarse-pointer file (its own pages) runs in the Chromium heavy legs only.
+          if [ "$BROWSER_ENGINE" = chromium ] && [ "$PART" = heavy ]; then npx vitest run --project "${PROJECT/browser/browser-coarse-pointer}"; fi
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
-          path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-
-      # Same suite with the React Compiler wired in; the guard tests fail if it is not.
-      - name: Browser tests with the React Compiler
-        run: npx vitest run --project browser-compiled
+          name: browser-failures-${{ matrix.engine }}-${{ matrix.project }}-${{ matrix.part }}-${{ strategy.job-index }}
+          path: .vitest/attachments
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
 
   build:
     name: Build + registry
@@ -305,7 +356,7 @@ jobs:
   ci:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [checks, unit, browser, unit-compiled, browser-compiled, build, postgrest]
+    needs: [checks, unit, unit-coverage, unit-compiled, browser, build, postgrest]
     if: always()
     steps:
       - name: Fail unless every required job succeeded

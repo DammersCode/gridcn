@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { fullViewOf } from "@/registry/default/blocks/data-grid/store/compute";
 import type { ColumnDef, DataChange, FilterNode, SortSpec } from "@/registry/default/blocks/data-grid/types";
 import type { SaveAck } from "@/registry/default/blocks/data-grid/store/write-ack";
@@ -31,6 +31,8 @@ export type MountOptions = {
   rootProps?: Record<string, unknown>;
   /** Rows the lazy mode loads at mount; default every row. */
   initialLoad?: number;
+  /** Extra options of the lazy mode's `useDataGridServerRows`, such as `maxLoadedRows`. */
+  serverOptions?: Record<string, unknown>;
   useExtra?: () => Record<string, unknown>;
   /** The writes an `onSave` of the `API` mode answers; default accepts everything. */
   saveAnswer?: (change: DataChange<Row>) => Promise<SaveAck<Row>> | SaveAck<Row>;
@@ -52,8 +54,8 @@ export type Mounted = {
   held: () => readonly Row[];
   act: (fn: () => void) => void;
   settle: () => Promise<void>;
-  setSorts: (sorts: SortSpec[]) => void;
-  setFilters: (filters: FilterNode[]) => void;
+  setSortState: (sorts: SortSpec[]) => void;
+  setFilterState: (filters: FilterNode[]) => void;
   /** The value of a cell by row id, from the store data. */
   cell: (rowId: string, columnId: string) => unknown;
   /** Replaces the rows a controlled mode holds, as a server answer with a new page or order would. */
@@ -78,7 +80,7 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
   let loadRows: (start: number, end: number) => void = () => {};
 
   function Capture(): ReactNode {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const Probe = () => (
@@ -161,18 +163,18 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
             extra={{
               ...shared,
               sortState: sorts,
-              onSortChange: setSorts,
+              onSortStateChange: setSorts,
               filterState: filters,
-              onFilterChange: setFilters,
+              onFilterStateChange: setFilters,
               searchText: search,
               onSearchTextChange: setSearch,
             }}
           />
         );
       case "SS":
-        return <Controlled window={all} extra={{ ...shared, sortMode: "server", sortState: sorts, onSortChange: setSorts }} />;
+        return <Controlled window={all} extra={{ ...shared, sortMode: "server", sortState: sorts, onSortStateChange: setSorts }} />;
       case "FS":
-        return <Controlled window={all} extra={{ ...shared, filterMode: "server", filterState: filters, onFilterChange: setFilters }} />;
+        return <Controlled window={all} extra={{ ...shared, filterMode: "server", filterState: filters, onFilterStateChange: setFilters }} />;
       case "API":
         return (
           <Controlled
@@ -200,10 +202,11 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
       overscan: 0,
       refreshAfterSave: false,
       fetchRows: async ({ start, end }) => ({ rows: served.slice(start, end), totalRowCount: served.length }),
+      ...options.serverOptions,
     });
     const { data, onRenderedRowsChange, totalRowCount } = server.providerProps;
     loadRows = (start, end) => onRenderedRowsChange({ start, end });
-    held = data as readonly Row[];
+    held = data;
     return (
       <DataGridProvider
         columns={columns}
@@ -255,13 +258,13 @@ export async function mountMode(mode: ModeId, options: MountOptions = {}): Promi
     held: () => held,
     act: (fn) => act(fn),
     settle,
-    setSorts: (sorts) => {
+    setSortState: (sorts) => {
       if (mode === "C" || mode === "SS") act(() => sortSetter(sorts));
-      else act(() => api!.getState().actions.setSorts(sorts));
+      else act(() => api!.getState().actions.setSortState(sorts));
     },
-    setFilters: (filters) => {
+    setFilterState: (filters) => {
       if (mode === "C" || mode === "FS") act(() => filterSetter(filters));
-      else act(() => api!.getState().actions.setFilters(filters));
+      else act(() => api!.getState().actions.setFilterState(filters));
     },
     cell: (rowId, columnId) => {
       const row = (api!.getState().data as readonly (Row | undefined)[]).find((r) => r?.id === rowId);

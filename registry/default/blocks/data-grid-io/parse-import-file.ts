@@ -1,9 +1,19 @@
-import Papa from "papaparse";
+import type Papa from "papaparse";
 import type { CellValue } from "hucre";
 import { normalizeLimit } from "./normalize-limit";
+import { markFileTextCell, markFileTextRow, markStoredValue } from "./cell-origin";
+import { sanitizeFormulaCell } from "@/registry/default/blocks/data-grid/data-grid";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+/** Drops the quote that the formula guard of a CSV export put in front of formula-like text. */
+const unguardFormula = (text: string) => (text.startsWith("'") && sanitizeFormulaCell(text.slice(1)) === text ? text.slice(1) : text);
 
 /** CSV delimiter choices exposed in the import dialog; `undefined` means auto-detect. */
 export type CsvDelimiter = "," | ";" | "\t" | "|";
+
+/** Every {@link CsvDelimiter} in guess order, for the parser, the dialog and a custom parse result; the record keeps the list complete. */
+export const CSV_DELIMITERS = Object.keys({ ",": 0, ";": 0, "\t": 0, "|": 0 } satisfies Record<CsvDelimiter, 0>) as CsvDelimiter[];
 
 /**
  * Default bounds for every import. Unbounded parsing is a memory/CPU DoS vector: a tiny xlsx with
@@ -37,19 +47,22 @@ export const UNSUPPORTED_EXCEL_FORMAT_MESSAGE = "unsupported-excel-format";
 /** Import bounds; each omitted field falls back to {@link DEFAULT_IMPORT_LIMITS}. A file over any bound is rejected, never truncated. */
 export type ImportLimits = {
   /** Reject files above this size (bytes) before the file is read; default 50 MiB. */
-  maxFileBytes?: number;
+  maxFileBytes?: number | undefined;
   /** Maximum rows, header row included; default 1,000,000. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Maximum columns; default 1,000. */
-  maxColumns?: number;
+  maxColumns?: number | undefined;
   /** Maximum rows times columns of the imported rectangle; default 5,000,000. */
-  maxCells?: number;
+  maxCells?: number | undefined;
   /** Reject an xlsx whose parts (a worksheet, the shared strings) unpack to more than this many bytes; default `maxCells` times 10 bytes plus 1 MiB. Stops zip bombs. */
-  maxDecompressedBytes?: number;
+  maxDecompressedBytes?: number | undefined;
 };
 
+/** Every import bound, set. */
+export type ResolvedImportLimits = { [K in keyof ImportLimits]-?: Exclude<ImportLimits[K], undefined> };
+
 /** Every import bound with its default (`maxDecompressedBytes` defaults to {@link defaultPartCap}); a `NaN` bound takes the default, a negative one counts as 0. */
-export function resolveImportLimits(limits: ImportLimits = {}): Required<ImportLimits> {
+export function resolveImportLimits(limits: ImportLimits = {}): ResolvedImportLimits {
   const maxCells = normalizeLimit(limits.maxCells, DEFAULT_IMPORT_LIMITS.maxCells);
   return {
     maxFileBytes: normalizeLimit(limits.maxFileBytes, DEFAULT_IMPORT_LIMITS.maxFileBytes),
@@ -63,15 +76,15 @@ export function resolveImportLimits(limits: ImportLimits = {}): Required<ImportL
 /** Options for {@link parseImportFile}. */
 export type ParseImportFileOptions = ImportLimits & {
   /** Overrides CSV delimiter auto-detection; ignored for xlsx/xls. */
-  csvDelimiter?: CsvDelimiter;
+  csvDelimiter?: CsvDelimiter | undefined;
   /** For xlsx/xls: import this sheet by name instead of the first; rejects when the workbook has no sheet by that name. Ignored for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Decodes a CSV file with this label instead of UTF-8. Only the labels in {@link IMPORT_CSV_ENCODINGS} are accepted; any other label throws a `RangeError`. Ignored for xlsx/xls. */
-  csvEncoding?: ImportCsvEncoding;
+  csvEncoding?: ImportCsvEncoding | undefined;
   /** For xlsx/xls: `"formatted"` (default) renders each cell through its number format; `"raw"` reads the stored value: a number as `String(n)`, a date as ISO 8601, a boolean as `true` or `false`, an error cell as empty. A string stays as is. Ignored for CSV. */
-  valueMode?: ImportValueMode;
+  valueMode?: ImportValueMode | undefined;
   /** Aborts the file read; an aborted parse rejects with an AbortError. */
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 };
 
 /** How an Excel file's cells become import text; see {@link ParseImportFileOptions.valueMode}. */
@@ -105,11 +118,11 @@ export type ImportCsvEncoding = (typeof IMPORT_CSV_ENCODINGS)[number] | Uppercas
 async function readCsvText(file: File, csvEncoding: ImportCsvEncoding | undefined): Promise<string> {
   if (csvEncoding === undefined) return file.text();
   const label = csvEncoding.trim().toLowerCase();
-  if (!(IMPORT_CSV_ENCODINGS as readonly string[]).includes(label)) throw new RangeError(`[data-grid-io] unsupported csvEncoding: ${csvEncoding}`);
+  if (!IMPORT_CSV_ENCODINGS.some((encoding) => encoding === label)) throw new RangeError(`[data-grid-io] unsupported csvEncoding: ${csvEncoding}`);
   return new TextDecoder(label).decode(await file.arrayBuffer());
 }
 
-type GridLimits = Required<Pick<ImportLimits, "maxRows" | "maxColumns" | "maxCells">>;
+type GridLimits = Pick<ResolvedImportLimits, "maxRows" | "maxColumns" | "maxCells">;
 type ExcelLimits = GridLimits & Pick<ImportLimits, "maxDecompressedBytes">;
 
 /** Throws the too-many-cells error when a `rows` by `columns` rectangle breaks any cap. */
@@ -123,11 +136,11 @@ function assertWithinLimits(rows: number, columns: number, limits: GridLimits): 
 export type ParsedImportFile = {
   rows: string[][];
   /** Delimiter actually used (auto-detected or overridden); undefined for xlsx/xls. */
-  delimiter?: CsvDelimiter;
+  delimiter?: CsvDelimiter | undefined;
   /** Every sheet name in the workbook. Undefined for CSV, or for a workbook with no sheets. */
-  sheetNames?: string[];
+  sheetNames?: string[] | undefined;
   /** The sheet `rows` came from — the `sheetName` option, or the first sheet. Undefined for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
 };
 
 function isCsvFile(file: File): boolean {
@@ -143,8 +156,9 @@ function isExcelFile(file: File): boolean {
 /** Characters papaparse sees when it guesses the delimiter and the newline. */
 const CSV_SAMPLE_CHARS = 1024 * 1024;
 
-/** The newline papaparse would guess: whichever of `\n`, `\r\n`, or `\r` ends the first line. */
-function detectNewline(sample: string): "\n" | "\r\n" | "\r" {
+/** The newline papaparse would guess: whichever of `\n`, `\r\n`, or `\r` ends the first line outside quoted fields. */
+function detectNewline(quotedSample: string): "\n" | "\r\n" | "\r" {
+  const sample = quotedSample.replace(/"[^"]*"/g, "");
   const cr = sample.indexOf("\r");
   const lf = sample.indexOf("\n");
   if (cr === -1 || (lf !== -1 && lf < cr)) return "\n";
@@ -153,9 +167,15 @@ function detectNewline(sample: string): "\n" | "\r\n" | "\r" {
 
 /** Counts `char` in `text`: a quote-agnostic upper bound of the fields on one line, so no quoting rule is mirrored. */
 function countChar(text: string, char: string): number {
+  if (char === "") return 0;
   let count = 0;
   for (let at = text.indexOf(char); at !== -1; at = text.indexOf(char, at + 1)) count++;
   return count;
+}
+
+/** The delimiter Papa guessed, or a comma when it guessed none of ours. */
+function guessedDelimiter(guess: string): CsvDelimiter {
+  return CSV_DELIMITERS.find((delimiter) => delimiter === guess) ?? ",";
 }
 
 /**
@@ -164,21 +184,25 @@ function countChar(text: string, char: string): number {
  * first: every field boundary is a delimiter, so one row cannot hold more fields than that. `step` then
  * stops the real parser at the first row, column, or cell breach.
  */
-function parseCsvText(text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
+function parseCsvText(papa: typeof Papa, text: string, csvDelimiter: CsvDelimiter | undefined, limits: GridLimits): ParsedImportFile {
   const sample = text.slice(0, CSV_SAMPLE_CHARS);
   const newline = detectNewline(sample);
+  const chosen = CSV_DELIMITERS.find((delimiter) => delimiter === csvDelimiter);
+  if (chosen === undefined && csvDelimiter !== undefined) warnDevOnce(`csvDelimiter ${JSON.stringify(csvDelimiter)} is not one of , ; tab |, so the delimiter is guessed`, "[data-grid-io]");
   const delimiter =
-    csvDelimiter ?? ((Papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [",", ";", "	", "|"] }).meta.delimiter as CsvDelimiter | undefined) || ",");
+    chosen ?? guessedDelimiter(papa.parse<string[]>(sample, { preview: 10, newline, skipEmptyLines: true, delimitersToGuess: [...CSV_DELIMITERS] }).meta.delimiter);
   if (countChar(text, delimiter) > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   const rows: string[][] = [];
   let columns = 0;
   let exceeded = false;
-  Papa.parse<string[]>(text, {
+  papa.parse<string[]>(text, {
     delimiter,
     newline,
     skipEmptyLines: true,
     step: (result, parser) => {
-      rows.push(result.data.map((cell) => cell ?? ""));
+      const row = result.data.map((cell) => unguardFormula(cell ?? ""));
+      markFileTextRow(row);
+      rows.push(row);
       if (result.data.length > columns) columns = result.data.length;
       if (rows.length > limits.maxRows || columns > limits.maxColumns || rows.length * columns > limits.maxCells) {
         exceeded = true;
@@ -217,7 +241,7 @@ export function defaultPartCap(maxCells: number): number {
   return maxCells * SMALLEST_CELL_XML_BYTES + PART_OVERHEAD_BYTES;
 }
 
-/** The largest unpacked size any one part of an xlsx may have: an explicit `maxDecompressedBytes`, else {@link defaultPartCap}. */
+/** The largest unpacked size any one part of an xlsx can have: an explicit `maxDecompressedBytes`, else {@link defaultPartCap}. */
 function partCap(limits: ExcelLimits): number {
   return limits.maxDecompressedBytes ?? defaultPartCap(limits.maxCells);
 }
@@ -253,7 +277,8 @@ type CellVisitor = (row: number, col: number, value: CellValue, numFmt: string |
 function isoDateText(date: Date, separator = " "): string {
   if (Number.isNaN(date.getTime())) return "";
   const iso = date.toISOString();
-  return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso.slice(0, 19).replace("T", separator);
+  if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
+  return (iso.endsWith(".000Z") ? iso.slice(0, 19) : iso.slice(0, 23)).replace("T", separator);
 }
 
 /** A cell's stored value as text, with no number format: ISO 8601 dates, `true` or `false`, full-precision numbers. */
@@ -307,6 +332,17 @@ function cellText(value: CellValue, numFmt: string | undefined, formatValue: For
   return value;
 }
 
+const DATE_TIME_OR_FRACTION_TOKEN = /[dmyhsDMYHS/@]/;
+// a day or a year token; `m` alone is a minute as often as a month, so a time-only format has no date
+const DATE_TOKEN = /[dy]/i;
+
+const ONE_NUMBER = /^[^\d]*\d[\d,]*(?:\.\d+)?[^\d]*$/;
+
+/** True for a number, currency, or percent format whose text shows one number: no date, time, fraction, or text section. */
+function isPlainNumberFormat(numFmt: string, text: string): boolean {
+  return numFmt !== "General" && numFmt.length <= MAX_NUMBER_FORMAT_LENGTH && !DATE_TIME_OR_FRACTION_TOKEN.test(fractionView(numFmt)) && ONE_NUMBER.test(text);
+}
+
 /** Builds the string grid from A1 to the last non-empty cell, after checking that box against the limits. */
 function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits, formatValue: FormatValue, valueMode: ImportValueMode = "formatted"): string[][] {
   let rowCount = 0;
@@ -319,7 +355,13 @@ function textGrid(forEachCell: (visit: CellVisitor) => void, limits: GridLimits,
   assertWithinLimits(rowCount, columnCount, limits);
   const grid = Array.from({ length: rowCount }, () => new Array<string>(columnCount).fill(""));
   forEachCell((row, col, value, numFmt, isError) => {
-    if (value !== null) grid[row]![col] = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    if (value === null) return;
+    const text = valueMode === "raw" ? rawCellText(value, isError === true) : cellText(value, numFmt, formatValue);
+    const cells = at(grid, row);
+    cells[col] = text;
+    if (typeof value === "string") markFileTextCell(cells, col, text);
+    else if (valueMode === "formatted" && typeof value === "number" && Number.isFinite(value) && numFmt !== undefined && isPlainNumberFormat(numFmt, text)) markStoredValue(cells, col, text, value);
+    else if (valueMode === "formatted" && value instanceof Date && Number.isFinite(value.getTime()) && numFmt !== undefined && numFmt.length <= MAX_NUMBER_FORMAT_LENGTH && DATE_TOKEN.test(fractionView(numFmt))) markStoredValue(cells, col, text, value);
   });
   return grid;
 }
@@ -350,7 +392,7 @@ async function readXlsxSheet(
     },
     sparse: true,
     readStyles: true,
-    maxDecompressedBytes: limits.maxDecompressedBytes,
+    ...(limits.maxDecompressedBytes === undefined ? {} : { maxDecompressedBytes: limits.maxDecompressedBytes }),
   });
   if (sheetName !== undefined && !sheetNames.includes(sheetName)) throw new Error(`unknown sheet "${sheetName}"`);
   const sheet = workbook.sheets[0];
@@ -377,10 +419,10 @@ const OLE2_DEFAULT_MINI_CUTOFF = 4096;
 const OLE2_DIRECTORY_ENTRY_BYTES = 128;
 const UNREADABLE_XLS_MESSAGE = "unreadable-xls";
 
-/** Records a workbook may hold besides its cells: formats, styles, fonts, sheet metadata. */
+/** Records a workbook can hold besides its cells: formats, styles, fonts, sheet metadata. */
 const XLS_RECORD_SLACK = 100_000;
 
-/** The most records an xls workbook may hold: hucre keeps about 300 bytes per record, so half a record per cell of `maxCells` stays near 0.8 GB at the defaults. */
+/** The most records an xls workbook can hold: hucre keeps about 300 bytes per record, so half a record per cell of `maxCells` stays near 0.8 GB at the defaults. */
 function maxXlsRecords(maxCells: number): number {
   return maxCells / 2 + XLS_RECORD_SLACK;
 }
@@ -454,7 +496,7 @@ function readOle2Workbook(bytes: Uint8Array): Uint8Array {
   const directoryView = new DataView(directory.buffer);
   const entries: Ole2Entry[] = [];
   for (let at = 0; at + OLE2_DIRECTORY_ENTRY_BYTES <= directory.length; at += OLE2_DIRECTORY_ENTRY_BYTES) {
-    const type = directory[at + 66]!;
+    const type = directoryView.getUint8(at + 66);
     if (type === 0) continue;
     const nameLength = directoryView.getUint16(at + 64, true);
     let name = "";
@@ -585,13 +627,15 @@ function assertXlsWithinLimits(bytes: Uint8Array, limits: GridLimits): void {
   let total = 0;
   let scanBudget = stream.length;
   for (const start of sheetStarts) {
-    if (!boxes.has(start)) {
-      const { cells, end } = biffSheetBox(stream, view, start, limits.maxCells);
-      scanBudget -= end - start;
+    let cells = boxes.get(start);
+    if (cells === undefined) {
+      const box = biffSheetBox(stream, view, start, limits.maxCells);
+      cells = box.cells;
+      scanBudget -= box.end - start;
       if (scanBudget < 0) throw unreadableXls();
       boxes.set(start, cells);
     }
-    total += boxes.get(start)!;
+    total += cells;
     if (total > limits.maxCells) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
   }
 }
@@ -634,7 +678,7 @@ async function parseExcelFile(file: File, sheetName: string | undefined, limits:
 
 /**
  * Parses a `.csv`, `.tsv`, `.xlsx`, or `.xls` file into a normalized 2D string grid. CSV/TSV goes
- * through papaparse (delimiter auto-detect + override); Excel formats go through a
+ * through a dynamically-imported papaparse (delimiter auto-detect + override); Excel formats go through a
  * dynamically-imported hucre (it never loads for CSV-only consumers), the `sheetName` sheet
  * or the first one. `.xls` means Excel 97-2003 (BIFF8); other `.xls` flavours reject. `signal`
  * aborts the file read when set; an aborted parse rejects with an AbortError.
@@ -648,9 +692,9 @@ export async function parseImportFile(file: File, options: ParseImportFileOption
     return parseExcelFile(file, options.sheetName, { ...limits, maxDecompressedBytes }, options.valueMode === "raw" ? "raw" : "formatted", signal);
   }
   if (isCsvFile(file)) {
-    const text = await readCsvText(file, options.csvEncoding);
+    const [text, { default: papa }] = await Promise.all([readCsvText(file, options.csvEncoding), import("papaparse")]);
     if (signal?.aborted) throw abortError();
-    const parsed = parseCsvText(text, options.csvDelimiter, limits);
+    const parsed = parseCsvText(papa, text, options.csvDelimiter, limits);
     let columns = 0;
     for (const row of parsed.rows) if (row.length > columns) columns = row.length;
     assertWithinLimits(parsed.rows.length, columns, limits);
@@ -667,16 +711,19 @@ export const INVALID_IMPORT_ROWS_MESSAGE = "invalid-import-rows";
  * strings inside the `maxRows`, `maxColumns`, and `maxCells` bounds. `extraRows` counts rows the caller
  * holds beside `rows` (a header row). Throws {@link INVALID_IMPORT_ROWS_MESSAGE} or the too-many-cells error.
  */
+// Array.isArray narrows to any[]; this keeps the elements unknown
+const isList: (value: unknown) => value is readonly unknown[] = Array.isArray;
+
 export function assertImportRows(rows: unknown, limits: ImportLimits, extraRows = 0): asserts rows is string[][] {
-  if (!Array.isArray(rows)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+  if (!isList(rows)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
   const { maxRows, maxColumns, maxCells } = resolveImportLimits(limits);
   const bounds: GridLimits = { maxRows, maxColumns, maxCells };
   let columns = 0;
-  for (const row of rows as unknown[]) {
-    if (!Array.isArray(row)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+  for (const row of rows) {
+    if (!isList(row)) throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
     if (row.length > columns) columns = row.length;
     if (columns > bounds.maxColumns) throw new Error(IMPORT_TOO_MANY_CELLS_MESSAGE);
-    for (const cell of row as unknown[]) if (typeof cell !== "string") throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
+    for (const cell of row) if (typeof cell !== "string") throw new Error(INVALID_IMPORT_ROWS_MESSAGE);
   }
   assertWithinLimits(rows.length + extraRows, columns, bounds);
 }

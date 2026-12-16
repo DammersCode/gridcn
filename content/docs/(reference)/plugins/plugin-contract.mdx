@@ -17,7 +17,7 @@ A plugin is a plain object of type `DataGridPlugin<TData>`. The `plugins` prop o
 | [`commands`](#commands) | `Record<string, GridCommand<TData>>` | Adds named commands. |
 | [`keymap`](#keymap) | `Keymap` | Binds keys to the commands of the plugin. |
 | [`Mount`](#mount) | `ComponentType` | Runs engine work inside `DataGridRoot`. |
-| [`cellMenuItems`](#cellmenuitems) | `(ctx) => PluginMenuItem[]` | Adds items to the cell menu. |
+| [`cellMenuItems`](#cellmenuitems) | `(ctx) => readonly MenuItem[]` | Adds items to the cell menu. |
 
 A plugin needs only `name`. [Plugin model](/docs/plugins/plugin-shape) explains the model, and [Write a plugin](/docs/recipes-custom-code/write-plugin) builds one.
 
@@ -44,7 +44,7 @@ A plugin needs only `name`. [Plugin model](/docs/plugins/plugin-shape) explains 
 
 ### onDataChange [#ondatachange]
 
-The grid calls `onDataChange(next, change, ctx)` after the store write, your `onDataChange` prop, and your `onSave` prop. Observers run in array order. An observer that throws logs a console warning, and the remaining observers still run. See [Plugin events](/docs/plugins/plugin-events).
+The grid calls `onDataChange(next, change, ctx)` after the store write, your `onDataChange` prop, and your `onSave` prop. Observers run in array order. The throw of an observer goes to `reportError`, and the remaining observers still run. See [Plugin events](/docs/plugins/plugin-events).
 
 ### commands [#commands]
 
@@ -62,7 +62,7 @@ The grid drops a key that another action already holds. Your `keymap` prop keeps
 
 ### cellMenuItems [#cellmenuitems]
 
-`cellMenuItems` receives the right-clicked row id, view row index, column id, the target row ids, and the grid actions. The cell menu of `DataGridContextMenu` appends the returned items after the built-in items, behind a separator, in plugin order. The `getCellMenuItems` resolver then sees the whole set. A function that throws adds no items.
+`cellMenuItems` receives the right-clicked row id, view row index, column id, the target row ids, and the grid actions. Each item is `{ id, label, icon?, shortcut?, disabled?, destructive?, tooltip?, onClick? }`, or `{ id, separator: true }`. Prefix each `id` with the plugin name. The cell menu of `DataGridContextMenu` appends the returned items after the built-in items, behind a separator, in plugin order. The `getCellMenuItems` resolver then sees the whole set. A function that throws adds no items, and its error goes to `reportError`.
 
 ## Context types
 
@@ -70,7 +70,7 @@ The grid drops a key that another action already holds. Your `keymap` prop keeps
 | --- | --- |
 | `DataGridPluginCtx<TData>` | `api`: the `DataGridApi` of the grid that the change belongs to. |
 | `RowBandRenderCtx` | `position`, `rows`, `rowOffset`, `renderedColumns`, `layout`, `rowHeight`, `template`, `headerHeight`, `ariaRowIndexBase`. |
-| `OverlayPluginCtx` | `windowStart`, `clampRowStart`, `clampRowEnd`, `colCount`, `colOffset`, `pinTrack`, `selectionPointer`, `columnIndexOf`, `splitRectByPinZones`, `clampRectToWindow`. |
+| `OverlayPluginCtx` | `windowStart`, `clampRowStart`, `clampRowEnd`, `colCount`, `colOffset`, `pinTrack`, `selectionPointer`, `columnIndexOf`, `splitRectByPinZones`, `clampRectToWindow`, `rowTracks`. |
 
 [Plugin overlays](/docs/plugins/plugin-overlays) explains each value of `RowBandRenderCtx` and `OverlayPluginCtx`.
 
@@ -116,4 +116,4 @@ declare module "@/components/data-grid/keyboard/global-shortcuts" {
 - [Plugin events](/docs/plugins/plugin-events)
 - [Plugin overlays](/docs/plugins/plugin-overlays)
 - [Plugin commands and shortcuts](/docs/plugins/plugin-commands-shortcuts)
-- [Exported types](/docs/types-hooks/exported-types#plugins)
+- [Plugin and event types](/docs/types-hooks/plugin-event-types)

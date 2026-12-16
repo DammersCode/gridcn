@@ -1086,5 +1086,37 @@
   {
     "source": "/docs/rows-live-data/add-comments.md",
     "destination": "/docs/rows-pages-menus/add-comments.md"
+  },
+  {
+    "source": "/docs/editing-cells/built-cell-types",
+    "destination": "/docs/cell-types/built-cell-types"
+  },
+  {
+    "source": "/docs/editing-cells/built-cell-types.md",
+    "destination": "/docs/cell-types/built-cell-types.md"
+  },
+  {
+    "source": "/docs/editing-cells/lookup-cell",
+    "destination": "/docs/cell-types/lookup-cell"
+  },
+  {
+    "source": "/docs/editing-cells/lookup-cell.md",
+    "destination": "/docs/cell-types/lookup-cell.md"
+  },
+  {
+    "source": "/docs/add-options/editing-cells/lookup-options",
+    "destination": "/docs/add-options/cell-types/lookup-options"
+  },
+  {
+    "source": "/docs/add-options/editing-cells/lookup-options.md",
+    "destination": "/docs/add-options/cell-types/lookup-options.md"
+  },
+  {
+    "source": "/docs/cell-types",
+    "destination": "/docs/cell-types/built-cell-types"
+  },
+  {
+    "source": "/docs/cell-types.md",
+    "destination": "/docs/cell-types/built-cell-types.md"
   }
 ]

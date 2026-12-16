@@ -6,20 +6,21 @@ type: task
 aliases: ["select all matching server", "selection endpoint", "bulk delete", "excludedids", "selection count"]
 ---
 
-A selection in `allMatching` mode covers rows that the grid never loaded. `query.selection` of the [query layer](/docs/data-modes/query-layer) reads the `DataGridSelectedRows` value of the grid. It answers the count of the selected rows, and on request one page of their ids or rows. `query.selectionPlan` gives the filter of a bulk write over the same rows. The grid side is [Select server rows](/docs/rows-live-data/select-server-rows).
+A selection in `allMatching` mode covers rows that the grid never loaded. `query.selection` of the [query layer](/docs/data-modes/query-layer) reads the `DataGridSelectedRows` value of the grid. It answers the count of the selected rows, and on request one page of their ids or rows. `query.selectionPlan` gives the filter of a bulk write over the same rows.
+
+<ComponentPreview name="data-grid-selection-query-demo" />
 
 ## Add the selection route [#route]
 
 1. Pass `query.selection` to `handleGridRequest`.
-2. Post `{ selection }` from the client. `selection` is the value of `useDataGridSelectedRows()`.
+2. From the client, post `{ selection }` with the value of `useDataGridSelectedRows()`.
 3. To read one page of the selected rows, add `include: "ids"` or `include: "rows"`.
 
-This route answers the selection requests of an orders grid:
+This route answers selection requests:
 
 ```ts title="app/api/orders/selection/route.ts"
-import {
-  handleGridRequest,
-} from "@/components/data-grid-server-query/data-grid-server-query";
+import { handleGridRequest }
+  from "@/components/data-grid-server-query/data-grid-server-query";
 import { ordersQuery } from "./orders-query";
 
 export const POST = (req: Request) =>
@@ -38,11 +39,10 @@ type SelectionIds = { count: number; ids?: string[]; hasMore?: boolean };
 export function useReadSelectedIds() {
   const selection = useDataGridSelectedRows();
   return async (): Promise<SelectionIds> => {
-    const body = { selection, include: "ids", start: 0, end: 100 };
     const response = await fetch("/api/orders/selection", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ selection, include: "ids", start: 0, end: 100 }),
     });
     if (!response.ok) throw new Error("The request failed");
     return response.json();
@@ -62,41 +62,86 @@ export function useReadSelectedIds() {
 
 - In `ids` mode, the selection holds the rows whose primary key is in `ids`.
 - In `allMatching` mode, it holds the rows that match the filters and the search text of `spec`, minus `excludedIds`. `groupBy` does not change which rows match.
+- The route answers `unsupported` for mode `tree`. See [Answer a tree selection](#tree).
 - The route reads only the list of the mode. `rowScope` applies in both modes, so the count, the ids, and the rows stay in the tenant of the call.
-- Each list is one id list test: exact primary-key membership, bound as one parameter. A list of more than 65,535 ids works on PostgreSQL and SQLite.
-- The route compares an id with the key and never validates it. The physical type of the key column parses the id. `choices`, `maxLength`, and `scale` do not apply, and an empty text is a text id.
+- Each list is one id list test: exact primary-key membership, bound as one parameter. A list of over 65,535 ids works on PostgreSQL and SQLite.
+- The route compares an id with the key and never validates it. The physical type of the key column parses it. `choices`, `maxLength`, and `scale` do not apply, and an empty text is a text id.
 - An id of the wrong shape, such as the draft id `new-0` for a number key, drops out in both modes. A draft or stale id fails no request.
-- The layer declines some ids that the key type can hold. They are a decimal or float id over `maxNumberLength`, a decimal such as `1e9999`, and a text id over `maxValueLength`. Such an id drops out of `ids`. In `excludedIds`, it answers `invalid-value`, because a dropped exclusion selects its row.
+- The layer declines a decimal or float id over `maxNumberLength`, a decimal such as `1e9999`, and a text id over `maxValueLength`. The key type can hold them. Such an id drops out of `ids`. In `excludedIds`, it answers `invalid-value`, because a dropped exclusion selects its row.
 - A uuid id keeps the case of the request. On SQLite, `ids` matches a uuid stored as text in its stored form only. `excludedIds` excludes it in any case.
 
 ## Selection limits [#limits]
 
-- `maxSelectionIds` (default 200,000) bounds `ids` and `excludedIds`. A longer list answers `limit-exceeded`. The default holds the 100,000 ids that the grid remembers, plus 100,000 loaded rows.
+- `maxSelectionIds` (default 200,000) bounds `ids` and `excludedIds`. A longer list answers `limit-exceeded`. The default holds the 100,000 ids the grid remembers, plus 100,000 loaded rows.
 - `end - start` is at most `maxPageSize`.
-- `query.selection.maxBodyBytes` is the body cap: 40 bytes for each id of `maxSelectionIds`, plus twice `maxTreeStringBytes`. That is about 8.1 MiB by default. If the route passes no `maxBodyBytes`, `handleGridRequest` reads it. A larger body answers `payload-too-large` (413).
+- `query.selection.maxBodyBytes` is the body cap: 40 bytes for each id of `maxSelectionIds`, plus twice `maxTreeStringBytes`, about 8.1 MiB by default. If the route passes no `maxBodyBytes`, `handleGridRequest` reads it. A larger body answers `payload-too-large` (413).
+
+## Answer a tree selection [#tree]
+
+A server tree that checks whole subtrees sends mode `tree`, which your handler answers. `parseTreeSelection(body, options)` reads it into a `ParsedTreeSelection` and throws `ServerSpecError` for a bad request. It bounds each id to 1,024 characters and the four lists to 100,000 ids together. It checks `spec` with `parseServerSpec` and `options`.
+
+Over 12,000 uuid ids exceed the default body cap of `handleGridRequest`: pass `maxBodyBytes`.
+
+- `checkedIds` lists rows checked with their subtree.
+- `uncheckedIds` lists rows unchecked with their subtree.
+- `exactIds` lists rows checked without their subtree.
+- `mixedIds` lists checked rows whose box shows mixed.
+- `all` checks every row with no decided row at or above it. A decided row is in `checkedIds`, `uncheckedIds`, or `exactIds`.
+- `count`: once the grid holds every subtree that inherits a check, the number of selected rows, else `null`.
+
+A row is in the selection when all three rules hold:
+
+- The nearest decided row, the row itself or an ancestor, checks it. The row itself checks in `checkedIds` or `exactIds`. An ancestor checks only in `checkedIds`. Without a decided row, `all` decides.
+- The row is not in `mixedIds`.
+- The row is in `checkedIds` or `exactIds`, or `spec` keeps it: it matches the filters and the search, or holds a match.
+
+This PostgreSQL query selects rows of a `files` table. Pass `all` as `$1`, the four lists as `$2` to `$5`, the search text of `spec` as `$6`, and the tenant id as `$7`. `parseTreeSelection` applies no `rowScope`, so the walk repeats the tenant filter of the top-level query:
+
+```sql
+with recursive walk(id, inherited) as (
+  select id, $1::boolean from files
+  where parent_id is null and tenant_id = $7
+  union all
+  select f.id, w.id = any($2)
+    or (w.inherited and not w.id = any($3) and not w.id = any($4))
+  from files f join walk w on f.parent_id = w.id
+  where f.tenant_id = $7
+),
+kept(id) as (
+  -- the filters and the search of spec
+  select id from files where strpos(lower(name), lower($6)) > 0
+  union
+  select f.parent_id from files f join kept k on f.id = k.id
+  where f.parent_id is not null
+)
+select id from walk
+where (id = any($2) or id = any($4) or (inherited and not id = any($3)))
+  and not id = any($5)
+  and (id = any($2) or id = any($4) or id in (select id from kept));
+```
 
 ## Write over the selection [#bulk-write]
 
 `selectionPlan` reads the same body and returns a plan with `rowScope`. `query.where(plan)` turns it into the filter of a bulk write. The default body cap of `handleGridRequest` is 512 KiB, so pass `maxBodyBytes` of `selection`:
 
 ```ts title="app/api/orders/delete/route.ts"
-import {
-  handleGridRequest,
-} from "@/components/data-grid-server-query/data-grid-server-query";
+import { handleGridRequest }
+  from "@/components/data-grid-server-query/data-grid-server-query";
 import { db } from "./db";
 import { orders } from "./schema";
 import { ordersQuery } from "./orders-query";
+import { getSession } from "./session";
 
-async function deleteSelected(input: unknown) {
-  const plan = ordersQuery.selectionPlan(input);
-  await db.delete(orders).where(ordersQuery.where(plan));
-  return { ok: true };
-}
-
-export const POST = (req: Request) =>
-  handleGridRequest(req, deleteSelected, {
-    maxBodyBytes: ordersQuery.selection.maxBodyBytes,
-  });
+export const POST = async (req: Request) => {
+  // this route deletes rows, so it must authenticate the request
+  const session = await getSession(req);
+  if (!session) return new Response(null, { status: 401 });
+  return handleGridRequest(req, async (input, opts) => {
+    const plan = ordersQuery.selectionPlan(input, opts);
+    await db.delete(orders).where(ordersQuery.where(plan));
+    return { ok: true };
+  }, { maxBodyBytes: ordersQuery.selection.maxBodyBytes, context: session });
+};
 ```
 
 The filter covers every selected row. `start` and `end` do not narrow it. After the write, call `clearSelection()` and `refresh()` on the client.

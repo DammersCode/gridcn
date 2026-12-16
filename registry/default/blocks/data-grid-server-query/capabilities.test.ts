@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { type ColumnSpec, defineColumnMap } from "./column-map";
 import { type AdapterCapabilities, type QueryExecutor, createGridQuery } from "./create-grid-query";
+import type { QueryLimits } from "./limits";
 import type { Predicate } from "./plan";
 
 const BASE: AdapterCapabilities = { caseInsensitiveText: "ascii", likeEscape: true, literalAsterisk: true, nullsLast: "native", aggregates: true, groupBy: true, localDayGrouping: true };
@@ -18,7 +19,7 @@ const SPECS = {
   kept: { type: "text", keepBlankText: true, aggregate: "max", maxLength: 20 },
 } satisfies Record<string, ColumnSpec>;
 
-function make(capabilities: Partial<AdapterCapabilities>, specs: Record<string, ColumnSpec> = SPECS) {
+function make(capabilities: Partial<AdapterCapabilities>, specs: Record<string, ColumnSpec> = SPECS, limits?: QueryLimits) {
   let calls = 0;
   const call = async <T,>(value: T): Promise<T> => {
     calls++;
@@ -35,7 +36,7 @@ function make(capabilities: Partial<AdapterCapabilities>, specs: Record<string, 
     where: (plan) => plan.where,
     orderBy: () => null,
   };
-  return { query: createGridQuery({ columns: defineColumnMap(specs), executor }), calls: () => calls };
+  return { query: createGridQuery({ columns: defineColumnMap(specs), executor, limits }), calls: () => calls };
 }
 
 const rows = (filters: unknown[], searchText = "") => ({ spec: { filters, searchText }, start: 0, end: 10 });
@@ -45,6 +46,7 @@ const LEAF = ["spec", "filters", 0];
 async function refused(capabilities: Partial<AdapterCapabilities>, run: (query: ReturnType<typeof make>["query"]) => Promise<unknown>, code: string, path: readonly unknown[]) {
   const { query, calls } = make(capabilities);
   await expect(run(query)).rejects.toMatchObject({ code, path });
+  if (code === "unsupported") await expect(run(query)).rejects.toThrow(/: [a-z]/);
   expect(calls()).toBe(0);
 }
 async function accepted(capabilities: Partial<AdapterCapabilities>, run: (query: ReturnType<typeof make>["query"]) => Promise<unknown>) {
@@ -177,5 +179,12 @@ describe("maxBoundIds", () => {
   });
   it("throws at creation for a value that is not a positive integer", () => {
     for (const maxBoundIds of [0, -1, 1.5, Number.NaN]) expect(() => make({ maxBoundIds })).toThrow(/maxBoundIds/);
+  });
+});
+
+describe("limits at creation", () => {
+  it("refuses a limit that is not a non-negative number, and a page size of 0; Infinity and unknown keys pass", () => {
+    for (const limits of [{ maxPageSize: Number.NaN }, { maxPageSize: -1 }, { maxPageSize: 0 }, { maxCursorBytes: "5" as never }]) expect(() => make({}, SPECS, limits)).toThrow(/limits/);
+    expect(() => make({}, SPECS, { maxPageSize: 50, maxOffset: 0, maxSelectionIds: Number.POSITIVE_INFINITY, bogus: "x" } as never)).not.toThrow();
   });
 });

@@ -6,7 +6,7 @@ type: feature
 aliases: ["orm", "drizzle", "kysely", "sql injection", "column map", "row scope", "tenant", "fetchRows server", "query plan"]
 ---
 
-A server grid sends its sort, filter tree, search text, and row range to your route. Your route must turn them into a query. A hand-written translation misses cases: LIKE wildcards, empty values, NULL rows, number bounds, and columns that must stay hidden. The query layer does this work once. A column map lists the columns a request can name. The layer checks the request against the map and builds a query plan. An ORM adapter runs the plan.
+A server grid sends its sort, filter tree, search text, and row range to your route. Your route must turn them into a query. A hand-written translation misses cases such as LIKE wildcards, NULL rows, and hidden columns. A column map lists the columns a request can name. The layer checks the request against the map and builds a query plan. An ORM adapter runs the plan. Without one of the four ORMs, check the request as [Query server rows](/docs/data-modes/query-server-rows) shows.
 
 <ComponentPreview name="data-grid-server-query-demo" />
 
@@ -19,7 +19,7 @@ A server grid sends its sort, filter tree, search text, and row range to your ro
   ]}
 />
 
-Each item installs `data-grid-server-query`, which has no dependency. Use the layer on a server only.
+Each item installs `data-grid-server-query`, which has no dependency. Use the layer on a server only. The demo runs it in the browser to show the SQL.
 
 ## Define the column map [#column-map]
 
@@ -44,15 +44,15 @@ export const salesQuery = createDrizzleGridQuery({
 });
 ```
 
-A column with `serverOnly` is never selected, filtered, sorted, or searched for the client. A request that names it gets the same `unknown-column` error as a column that does not exist. With Kysely, write the map with `defineColumnMap` and pass the table name and the dialect to `createKyselyGridQuery`. The [reference](/docs/contracts/query-layer-reference#column-map) lists every column option.
+A column with `serverOnly` is never selected, filtered, sorted, or searched for the client. A request that names it gets an `unknown-column` error. With Kysely, write the map with `defineColumnMap` and pass the table name and the dialect to `createKyselyGridQuery`. The [reference](/docs/contracts/query-layer-reference#column-map) lists every column option. Load and save a [multi-select](/docs/cell-types/multi-select-cell) column in your own handler, outside the map.
 
 ## Add the route [#route]
 
-`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which stops before it starts when the request is already aborted. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400 with an error code and no value. Any other error becomes a 500 with no message:
+`handleGridRequest` reads the body with a size cap, runs the query, and answers JSON. It passes `req.signal` to the query, which skips an aborted request. A running statement is not cancelled, so set a `statement_timeout` in PostgreSQL. A refused request becomes a 400, 413, or 501 with an error code and no value. Any other error is a 500 with no message, which `console.error` logs without `onRequestError`:
 
 ```ts title="app/api/sales/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { salesQuery } from "./sales-query";
+import { salesQuery } from "../../../lib/sales-query";
 
 export const POST = (req: Request) =>
   handleGridRequest(req, salesQuery.fetchRows);
@@ -60,14 +60,22 @@ export const POST = (req: Request) =>
 
 ## Connect the grid [#connect-the-grid]
 
-`fetchRows` accepts the request that `useDataGridServerRows` posts. It returns the answer the hook reads. Send `describeFilterOperators(columns)` to the client as JSON. Pass it to `withColumnMap`, so the filter menu offers only operators the server accepts:
+`fetchRows` accepts the request that `useDataGridServerRows` posts. Pass `fetchFilterValues` to `DataGridProvider`. Send `describeFilterOperators(columns)` to the client as JSON. Pass it to `withColumnMap`, so the filter menu offers only operators the server accepts:
 
 ```tsx
 "use client";
 
 import { useMemo } from "react";
+import type { FetchFilterValues } from "@/components/data-grid/data-grid";
 import { withColumnMap, type ColumnMapDescriptor } from "@/components/data-grid-server-query/data-grid-server-query";
 import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
+
+async function post(url: string, body: unknown, signal: AbortSignal) {
+  const init = { method: "POST", body: JSON.stringify(body), signal };
+  const response = await fetch(url, init);
+  if (!response.ok) throw Error((await response.json()).error);
+  return response.json();
+}
 
 export function useSales(
   descriptor: ColumnMapDescriptor,
@@ -80,15 +88,11 @@ export function useSales(
   const server = useDataGridServerRows<{ id: number }>({
     mode: "scroll",
     getRowId: (row) => String(row.id),
-    fetchRows: async ({ signal, ...request }) => {
-      const body = JSON.stringify(request);
-      const init = { method: "POST", body, signal };
-      const response = await fetch("/api/sales", init);
-      if (!response.ok) throw new Error("The request failed");
-      return response.json();
-    },
+    fetchRows: ({ signal, ...request }) => post("/api/sales", request, signal),
   });
-  return { columns, server };
+  const fetchFilterValues: FetchFilterValues = ({ signal, ...request }) =>
+    post("/api/sales/values", request, signal);
+  return { columns, server, fetchFilterValues };
 }
 ```
 
@@ -119,7 +123,7 @@ The route reads the session and passes it as `context`:
 ```ts title="app/api/sales/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { getSession } from "./session";
-import { salesQuery } from "./scoped-sales-query";
+import { salesQuery } from "../../../lib/scoped-sales-query";
 
 export const POST = async (req: Request) => {
   const session = await getSession(req);
@@ -132,12 +136,12 @@ The route must pass `context` when the factory sets `rowScope`. A missing value,
 
 ## How a request becomes a query [#behavior]
 
-- A filter row that the user has not filled in yet means what it means in the grid. `contains` with no text matches every row. `equals` with no text matches the empty rows.
+- A built-in filter without a value adds no condition, as in the grid. The value is `""`, text of only accent marks (U+0300 to U+036F), `[]`, or `["", ""]`. So `contains` and `equals` with no text match every row. To match the empty rows, use `empty` or `notEmpty`.
 - `notEquals`, `notContains`, and `isNoneOf` match the rows with NULL. `empty` matches NULL and, for text columns, the empty string.
 - A number column parses the value with the HTML number grammar. An integer column rounds a bound the exact way: `gt 2.5` becomes `gt 2`. A bound outside the width of the column matches all rows or none.
-- A `date` column with `time: true` holds instants. Its filter values are exact to the millisecond. A day filter covers the local day in the `timeZone` option, which defaults to `UTC`.
+- A `date` column with `time: true` holds instants, such as a [`dateTime`](/docs/cell-types/date-time-cell) column. Its filter values are exact to the millisecond. A day filter covers the local day in the `timeZone` option, which defaults to `UTC`. Set it to the zone of the column.
 - Text tests ignore letter case. A filter row of a column with `matchCase` carries `matchCase: true`, and the layer then compares case. Set `caseSensitive` on the column to compare case for every request.
-- Quick search is a case-insensitive substring match over the columns with `searchable`. The search narrows the result.
+- Quick search splits the text into words, as the grid does. Every word must match some column with `searchable`, case-insensitive.
 - Every sort ends with the primary key, so a page never repeats a row. NULL values sort last in both directions.
 - The count runs for the first scroll block and for every page. `rowCount: "always"` counts every request. Use it on a scroll grid that writes rows, because the first-block count goes stale after a save. `rowCount: "none"` never counts, and the answer carries `hasMore`.
 
@@ -147,44 +151,21 @@ Values reach the database only as bound parameters. A column, an operator, and a
 
 ### Set values and totals [#values-and-totals]
 
-`filterValues` answers `fetchFilterValues`: it lists the values of one column with their counts, for the filters the user set on the other columns. `aggregates` answers `fetchAggregates` with one value per column that sets `aggregate`:
+`filterValues` answers `fetchFilterValues`: it lists the values of one column with their counts, for the filters the user set on the other columns. `aggregates` answers the `fetchAggregates` of [server totals](/docs/data-modes/show-server-totals) with one value per column that sets `aggregate`:
 
-```ts title="app/api/sales/values/route.ts"
+```ts title="app/api/sales/totals/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { salesQuery } from "../sales-query";
+import { salesQuery } from "../../../../lib/sales-query";
 
 export const POST = (req: Request) =>
-  handleGridRequest(req, salesQuery.filterValues);
+  handleGridRequest(req, salesQuery.aggregates);
 ```
+
+The values route passes `salesQuery.filterValues` the same way. A totals body with `filters` and no `spec` answers `invalid-request`.
 
 ### Custom operators [#custom-operators]
 
-Declare the operator in the column map. Give the factory a handler with the same id. The handler returns a fragment of the ORM and must bind the value through the ORM:
-
-```ts
-import { sql } from "drizzle-orm";
-import { db } from "./db";
-import { sites } from "./schema";
-import { defineColumnMap } from "@/components/data-grid-server-query/data-grid-server-query";
-import { createDrizzleGridQuery } from "@/components/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
-
-const columns = defineColumnMap({
-  id: { type: "number", numeric: "int8", primaryKey: true },
-  region: {
-    type: "select",
-    operators: [{ id: "inRegion", label: "In region", input: "single" }],
-  },
-});
-
-const query = createDrizzleGridQuery({
-  db, table: sites, columns,
-  customOperators: {
-    inRegion: ({ value }) => sql`${sites.region} = ${String(value)}`,
-  },
-});
-```
-
-The factory throws at creation when a declared operator has no handler.
+Declare the operator in the column map. Give `customOperators` a handler with the same id. The handler returns a fragment of the ORM and must bind the value through the ORM. The [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example#custom-operators) shows one. The factory throws at creation when a declared operator has no handler.
 
 ### Group rows [#groups]
 
@@ -197,7 +178,6 @@ The factory throws at creation when a declared operator has no handler.
 - `rowScope` applies to every group list and every row list.
 - The adapter runs one `group by` statement for each page of groups, and counts the groups and the child lists in the same pass.
 - `fetchRows` resolves `RowsAnswer | GroupsAnswer`. A direct caller narrows with `"groups" in answer`.
-- Text keys sort by the collation of the database, and the client by a locale collator, so the order can differ.
 
 ## Factory options [#options]
 
@@ -206,15 +186,16 @@ The factory throws at creation when a declared operator has no handler.
 | `columns` | `ColumnMap` | Required |
 | `rowScope` | `(context) => Record<columnId, value>` | None |
 | `rowCount` | `"firstBlock" \| "always" \| "none"` | `"firstBlock"` |
-| `paging` | `"offset" \| "cursor"` | `"offset"` |
+| `paging` | `"offset" \| "cursor"`, see [cursor paging](/docs/scroll-mode/page-queries-cursor) | `"offset"` |
 | `timeZone` | IANA zone or fixed offset | `"UTC"` |
 | `limits` | `QueryLimits` | See the [reference](/docs/contracts/query-layer-reference#limits) |
-| `customOperators` | `{ [id]: ({ column, value }) => fragment }` | None |
+| `customOperators` | `{ [id]: ({ column, value }) => fragment }`, Drizzle and Kysely only | None |
+| Adapter options | Drizzle `db`, `table`. Kysely adds `dialect`. Prisma `model`, `provider`, `maxGroupRows`. Supabase `client`, `table`, `rpc`, `maxRows`, `maxUrlLength` | See each example |
 
 ## Related
 
 - [Query layer reference](/docs/contracts/query-layer-reference)
-- [Query server rows](/docs/data-modes/query-server-rows)
-- [Server rows contract](/docs/contracts/server-rows-contract)
 - [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example)
 - [Kysely example](/docs/server-data-examples/orm-examples/kysely-example)
+- [Prisma example](/docs/server-data-examples/orm-examples/prisma-example)
+- [Supabase example](/docs/server-data-examples/orm-examples/supabase-example)

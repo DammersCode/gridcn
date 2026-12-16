@@ -19,15 +19,15 @@ aliases: ["blocksize", "usedatagridserverrows", "server rows options", "request 
 
 Both modes set `sortMode` and `filterMode` to `"server"`. To sort or filter the loaded rows in the browser, set `sortMode="client"` or `filterMode="client"`.
 
-A handler or `plugins` prop after the `gridProps` spread joins the hook wiring. `onDataChange`, `onSortChange`, `onFilterChange`, `onSearchTextChange`, and `onRenderedRowsChange` run next to the hook's handler. `plugins` mount after the refresh guard. An `onSave` prop runs in place of the `onSave` option, and the hook still refreshes after it settles.
+A `plugins` prop after the `gridProps` spread joins the hook wiring. So do `onDataChange`, `onRenderedRowsChange`, `onSortStateChange`, `onFilterStateChange`, `onFilterJoinChange`, `onSearchTextChange`, and on a grouped source `onGroupByChange`, `onPivotChange`, and `onExpandedChange`: they run after the hook's handler. `plugins` mount after the refresh guard. An `onSave` prop runs in place of the `onSave` option, and the hook still refreshes after it settles.
 
 ## Pages mode [#server-mode]
 
-The default mode fetches one page for each state. If the sort, the filter, the search text, or the page size changes, the grid returns to page 1.
+The default mode fetches one page for each state. If the sort, the filter, the search text, the grouping, the pivot, or the page size changes, the grid returns to page 1. A new built-in filter row without a value keeps the page.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/use-data-grid-server-rows.ts" name="UseDataGridServerRowsOptions" />
 
-The hook keeps `page` between 1 and the last page of 10,000,000 rows at the current page size. A `page` that is not a positive integer becomes 1. At mount, it waits one timer tick before the first request, so a spec that your URL state restores replaces that request before it leaves. If `onError` or `onLoaded` throws, the hook logs the error and carries on.
+The hook keeps `page` between 1 and the last page of 10,000,000 rows at the current page size. A `page` that is not a positive integer becomes 1. At mount, it waits one timer tick before the first request, so a spec that your URL state restores replaces that request before it leaves. If a callback of the hook, such as `onError`, `onLoaded`, `onPageChange`, or `onSpecChange`, throws, the error goes to `reportError`, and the hook carries on.
 
 `initialAnswer` is the answer for the first state. The hook shows it without a request, so the server HTML holds the rows. `onLoaded` does not fire for it, and the next state fetches as usual. In scroll mode, it is the answer of block 0 for the first spec. Rows past `blockSize` are cut, and another first spec drops it.
 
@@ -51,7 +51,7 @@ Spread `gridProps` onto `DataGrid`. For a composed layout, spread `providerProps
 
 `pager` in pages mode comes from `useDataGridServerPager`. If you fetch rows without `useDataGridServerRows`, call that hook yourself. It returns `{ pager, gridProps }`: spread `gridProps` onto the grid for `totalRowCount` and for a `DataGridPaginationBar` with no props. Pass `page`, `pageSize`, `totalRowCount`, and `onPageChange`, and fetch each page yourself. If the server sends no count, pass `totalRowCount: null` and `hasMore`.
 
-<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-pagination.ts" name="UseDataGridPaginationServerOptions" />
+<AutoTypeTable path="./registry/default/blocks/data-grid-pagination/use-data-grid-server-pager.ts" name="UseDataGridServerPagerOptions" />
 
 If `page` is outside the page range, the hook calls `onPageChange` once with the clamped page. It skips this while `totalRowCount` is `0`, so a deep link survives until the first count arrives. If you pass no `onPageSizeChange`, the bar hides the page-size select. `DataGridPaginationControls` is the result. See [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#result).
 
@@ -94,13 +94,19 @@ The limits and the timers are on [Tune row retention](/docs/scroll-mode/tune-row
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/scroll-types.ts" name="UseDataGridServerRowsScrollResult" />
 
+`unloadedCount` counts the rows with no data yet, which render as skeletons.
+
 In scroll mode, `providerProps` holds:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/scroll-types.ts" name="UseDataGridServerRowsScrollProviderProps" />
 
+## Group and tree options [#group-tree-options]
+
+Both modes take these options. `UseDataGridServerRowsGroupOptions<TData>` holds `expanded`, `defaultExpanded`, `onExpandedChange`, `isExpandedByDefault`, the pivot options, and the tree options. `UseDataGridServerRowsTreeOptions<TData>` holds `getParentId` and `hasChildren`. Pass both of them for a tree, or neither, and pass `tree={treeData}` to the grid. [Tree data](/docs/rows-pages-menus/tree-data#server-mode) shows the server tree.
+
 ## Save options [#save-options]
 
-Both modes take `onSave` and `refreshAfterSave`. `gridProps.onSave` runs your handler and then refreshes by the policy:
+Both modes take `onSave` and `refreshAfterSave`, the two options of `SaveRefreshOptions<TData>`. `gridProps.onSave` runs your handler and then refreshes by the policy:
 
 {/* props: SaveRefreshOptions */}
 
@@ -131,7 +137,7 @@ Pages mode sends a `ServerRowsPageRequest`, which adds:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-server/read-answer.ts" name="ServerRowsPageRequest" />
 
-`spec` holds `sorts`, `filters`, and `searchText`. Treat it as untrusted input in your backend.
+`spec` is a `ServerSpec`: `sorts`, `filters`, `filterJoin` (only `"or"`), `searchText`, and `searchByWord` (only `false`, for a search of one phrase). While the grid groups, it also holds `groupBy`, `aggregates`, and `pivot`. Parse it with `parseServerSpec`. Treat it as untrusted input in your backend.
 
 ## Answer [#serverrowsanswer]
 
@@ -179,7 +185,7 @@ export function OrdersGrid() {
   });
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />
       <DataGridPaginationBar {...server.pager} />
     </>
   );

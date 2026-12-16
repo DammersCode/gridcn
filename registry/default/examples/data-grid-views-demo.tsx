@@ -96,15 +96,17 @@ export default function DataGridViewsDemo(): ReactNode {
           Simulated server
         </Button>
       </div>
-      <DataGridProvider key={where} defaultData={rows} columns={columns} headerClickBehavior="sort">
+      <DataGridProvider key={where} defaultData={rows} columns={columns}>
         <DataGridToolbar>
-          <DataGridViews storage={storage} />
           <DataGridSearch />
           <DataGridFilterMenu />
           <DataGridSortList />
           <DataGridColumnsMenu />
+          <div className="ml-auto">
+            <DataGridViews storage={storage} />
+          </div>
         </DataGridToolbar>
-        <DataGridRoot className="h-[360px]">
+        <DataGridRoot aria-label="People" className="h-[360px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

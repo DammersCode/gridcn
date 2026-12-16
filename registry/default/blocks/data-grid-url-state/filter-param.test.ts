@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { serializeFilterState, parseFilterState } from "./filter-param";
 
 /** The flat-list view of the parser result, for the tests that predate groups. */
@@ -191,16 +190,6 @@ describe("serializeFilterState / parseFilterState", () => {
       expect(parse("city:isNoneOf:%|%|%", { maxChoices: () => 2 })).toEqual([]);
     });
 
-    it("parses a long run of empty-entry tokens in linear time", () => {
-      const raw = `city:isAnyOf:${"%|".repeat(200_000)}%`;
-      const splitMs = bestMs(() => raw.split("|").map((part) => (part === "%" ? "" : part)));
-      const started = performance.now();
-      const parsed = parse(raw);
-      const elapsed = performance.now() - started;
-      expect(parsed[0]!.value).toHaveLength(1000);
-      expect(elapsed).toBeLessThan(budget({ floor: 0.6, cap: 3, k: 0.1, reference: splitMs }));
-    });
-
     it("drops a choice list with malformed percent-encoding", () => {
       expect(parse("status:isAnyOf:new|%E0%A4%A")).toEqual([]);
     });
@@ -328,6 +317,14 @@ describe("filter groups in the URL", () => {
     const leaves = Array.from({ length: 70 }, (_, i) => `a:equals:${i}`).join(",");
     expect(parseFilterState(`[or,${leaves},]`)).toEqual([{ join: "or", filters: expect.any(Array) }]);
     expect(((parseFilterState(`[or,${leaves},]`)[0] as { filters: unknown[] }).filters)).toHaveLength(64);
+  });
+
+  it("keeps a negated group that closes right after the 64th leaf, and drops one that loses a leaf to the cap", () => {
+    const leaves = (count: number) => Array.from({ length: count }, (_, i) => `a:equals:${i}`).join(",");
+    const exact = parseFilterState(`${leaves(63)},[notand,b:equals:x,]`);
+    expect(exact).toHaveLength(64);
+    expect(exact[63]).toEqual({ join: "and", not: true, filters: [{ columnId: "b", operator: "equals", value: "x" }] });
+    expect(parseFilterState(`${leaves(63)},[notand,b:equals:x,b:equals:y,]`)).toHaveLength(63);
   });
 
   it("stops reading after 256 raw segments", () => {

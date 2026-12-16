@@ -29,7 +29,7 @@ type BuiltinCellTypeKey = "text" | "number" | "checkbox" | "select" | "date" | "
 /** A `CellType` for one {@link BuiltinCellTypeKey}, with its exact value/options shape. */
 type CellTypeFor<K extends BuiltinCellTypeKey> = CellType<unknown, CellValueOf<K>, CellOptionsOf<K>>;
 
-/** Built-in cell-type registry keyed by {@link BuiltinCellTypeKey}; consumers merge in custom types alongside these. */
+/** Built-in cell-type registry (`text`, `number`, `checkbox`, `select`, `date`, `url`, `longText`); consumers merge in custom types alongside these. */
 export const cellTypes = {
   text: textCellType,
   number: numberCellType,

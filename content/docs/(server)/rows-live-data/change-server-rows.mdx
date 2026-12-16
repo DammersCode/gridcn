@@ -53,7 +53,7 @@ export function OrdersGrid() {
   });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       {...server.gridProps}
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID(), customer: "", total: 0 })}
@@ -82,17 +82,17 @@ In this demo, a new row gets a client id, and the mock server answers with its o
 
 <ComponentPreview name="data-grid-id-swap-demo" />
 
-While a `createRow` promise is pending, the next insert does nothing. While a `duplicateRow` promise is pending, the next duplicate does nothing. If the anchor row left the grid or the grid turned `readOnly` before the promise resolves, the grid drops the operation.
+While a `createRow` promise is pending, the next insert aborts its `signal` and runs. A `duplicateRow` promise and the next duplicate work the same way. The grid drops the rows of the aborted call. If the anchor row left the grid or the grid turned `readOnly` before the promise resolves, the grid drops the operation too.
 
-If the promise creates the row on the server, skip the `insert` operation in `onSave`, because the server already has the row.
+If the promise creates the row on the server, skip the `insert` operation in `onSave`. If `signal.aborted` is true after the request, delete that server row.
 
 ## Delete rows you know [#scroll-mode]
 
-A scroll-mode grid holds unloaded rows as holes. If their target touches a hole, `deleteRows`, `deleteRowsAt`, `duplicateRows`, `duplicateRowsAt`, `insertRow`, and `insertRows` do nothing. The target is every row of a delete, every source row of a duplicate, and the anchor row of an insert. One hole cancels the whole request. The grid writes nothing, calls no `onDataChange`, and warns once in development.
+A scroll-mode grid holds unloaded rows as holes. If their target touches a hole, `duplicateRows`, `duplicateRowsAt`, and `insertRowsAt` do nothing. The target is every source row of a duplicate and the anchor row of an insert. One hole cancels the whole request. The grid writes nothing, calls no `onDataChange`, and warns once in development.
 
-`deleteRows` skips an id that matches no row and deletes the rest. A placeholder id matches a hole, so it cancels the whole request. Drop those ids before you call it.
+`deleteRows` and `deleteRowsAt` delete the loaded rows and skip the holes. `deleteRows` also skips an unknown id. A placeholder id matches a hole.
 
-`isPlaceholderRowId(id)` tells a placeholder from a real id. `reorderRows` does nothing while any row is unloaded.
+`isPlaceholderRowId(id)` tells a placeholder from a real id. A row move does nothing while any row is unloaded.
 
 Select all in a scroll-mode grid checks the holes too. To delete rows that you know, pass their ids, as in `actions.deleteRows(["o-17", "o-18"])`. Get `actions` from `useDataGridActions()` in a component inside `DataGridProvider`, next to `DataGridRoot`.
 
@@ -114,7 +114,7 @@ When "select all matching" is on, the Delete, Duplicate, and Move shortcuts do n
 
 ## Move rows [#move-rows]
 
-`reorderRows(rows, to)` and `moveRowsBy(rows, delta)` emit one `move` operation per moved row. Each operation holds `from` and `to` in the loaded rows, plus `afterRowId` and `beforeRowId` for the neighbors. Send the ids when your server holds rows that the grid has not loaded. The grid blocks them while a sort is active, also a server sort. A client-side filter, a `readOnly` grid, or an unloaded row blocks them too. A server filter does not. Your server decides the order of the next answer.
+The move actions emit one `move` operation per moved row. Each operation holds `from` and `to` in the loaded rows, plus `afterRowId` and `beforeRowId` for the neighbors. Send the ids when your server holds rows that the grid has not loaded. The grid blocks them while a sort is active, also a server sort. A client-side filter, a `readOnly` grid, or an unloaded row blocks them too. A server filter does not. Your server decides the order of the next answer.
 
 ## Related
 

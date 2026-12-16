@@ -5,7 +5,7 @@ icon: ShieldCheck
 type: example
 ---
 
-Each column of this grid rejects a bad value in its own way. A list above the grid names the rule of each column. Type a value that breaks a rule and press <kbd>Enter</kbd>. A blocking rule keeps the editor open and shows the message next to the cell. A soft rule commits the value and flags the cell.
+Each column of this grid rejects a bad value in its own way. A table above the grid names the rule of each column. Type a value that breaks a rule and press <kbd>Enter</kbd>. A blocking rule keeps the editor open and shows the message next to the cell. A soft rule commits the value and flags the cell.
 
 <ComponentPreview name="data-grid-validation-demo" />
 
@@ -68,7 +68,13 @@ const columns = defineColumns<Person>()([
 
 export function People({ people }: { people: Person[] }) {
   return (
-    <DataGrid defaultData={people} columns={columns} getRowId={(p) => p.id} />
+    <DataGrid
+      aria-label="Rows"
+      className="h-80"
+      defaultData={people}
+      columns={columns}
+      getRowId={(p) => p.id}
+    />
   );
 }
 ```

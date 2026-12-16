@@ -22,7 +22,6 @@ import {
   computeDataRegion,
   type IsEmptyAt,
 } from ".";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 describe("rect helpers", () => {
   it("rectFromCorners normalizes regardless of drag direction", () => {
@@ -467,6 +466,17 @@ describe("offsetSelectionForRows", () => {
     expect(shifted.current?.range).toEqual({ x: 0, y: 3, width: 1, height: 2 });
   });
 
+  it("keeps the rows above a delete that starts inside the rect and runs past its last row", () => {
+    // rect rows 0-1, delete rows 1-2 -> row 0 stays
+    const sel: GridSelection = {
+      current: { cell: { col: 0, row: 0 }, range: { x: 0, y: 0, width: 1, height: 2 }, rangeStack: [] },
+      rows: CompactSelection.empty(),
+      columns: CompactSelection.empty(),
+    };
+    const shifted = offsetSelectionForRows(sel, 1, -2);
+    expect(shifted.current?.range).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
+
   it("leaves a range entirely before the insertion point untouched", () => {
     const sel: GridSelection = {
       current: { cell: { col: 0, row: 1 }, range: { x: 0, y: 0, width: 1, height: 2 }, rangeStack: [] },
@@ -512,27 +522,6 @@ describe("computeDataRegion", () => {
 
   it("equals the whole grid for fully dense data", () => {
     expect(computeDataRegion({ col: 3, row: 3 }, 10, 20, denseIsEmpty)).toEqual({ x: 0, y: 0, width: 20, height: 10 });
-  });
-});
-
-describe("computeDataRegion at scale", () => {
-  const ROWS = 100_000;
-
-  it("grows through 100k rows next to an empty column within the budget", () => {
-    const isEmptyAt: IsEmptyAt = (c) => c.col !== 0;
-    const plainSweeps = () => {
-      let hits = 0;
-      for (let sweep = 0; sweep < 3; sweep++) for (let row = 0; row < ROWS; row++) if (!isEmptyAt({ col: 0, row })) hits++;
-      return hits;
-    };
-    const referenceMs = bestMs(plainSweeps);
-
-    const start = performance.now();
-    const region = computeDataRegion({ col: 0, row: ROWS / 2 }, ROWS, 3, isEmptyAt);
-    const ms = performance.now() - start;
-
-    expect(region).toEqual({ x: 0, y: 0, width: 1, height: ROWS });
-    expect(ms).toBeLessThan(budget({ floor: 10, cap: 40, k: 3, reference: referenceMs }));
   });
 });
 

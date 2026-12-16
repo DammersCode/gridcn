@@ -24,6 +24,7 @@ const ROW_COUNT = 100_000;
 const HOT_ROWS = 200;
 const PRODUCE_MS = 20;
 const RATES: Record<Rate, string> = { "10": "10 per second", "100": "100 per second", "1000": "1,000 per second" };
+const RATE_OPTIONS: readonly Rate[] = ["10", "100", "1000"];
 const REORDERS: readonly Reorder[] = ["defer", "frame", "immediate"];
 
 const columns = defineColumns<Quote>()([
@@ -104,7 +105,7 @@ function RateFeed({
       }
       const elapsed = now - windowStart;
       if (elapsed >= 1000) {
-        const sorted = frames.toSorted((a, b) => a - b);
+        const sorted = [...frames].sort((a, b) => a - b);
         const perSecond = 1000 / elapsed;
         settings.current.onStats({
           fps: Math.round(frames.length * perSecond),
@@ -189,19 +190,19 @@ export default function DataGridStreamRateDemo(): ReactNode {
         <Button size="sm" variant={running ? "default" : "outline"} onClick={() => setRunning((r) => !r)}>
           {running ? "Pause" : "Resume"}
         </Button>
-        <Select value={rate} onValueChange={(value) => setRate(value as Rate)}>
+        <Select value={rate} onValueChange={(value) => value !== null && setRate(value)}>
           <SelectTrigger className="w-44" aria-label="Updates per second">
             <SelectValue>{(value: Rate) => RATES[value]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {(Object.keys(RATES) as Rate[]).map((value) => (
+            {RATE_OPTIONS.map((value) => (
               <SelectItem key={value} value={value}>
                 {RATES[value]}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Select value={reorder} onValueChange={(value) => setReorder(value as Reorder)}>
+        <Select value={reorder} onValueChange={(value) => value !== null && setReorder(value)}>
           <SelectTrigger className="w-36" aria-label="Reorder">
             <SelectValue />
           </SelectTrigger>
@@ -224,7 +225,7 @@ export default function DataGridStreamRateDemo(): ReactNode {
         <Counter label="Applied cells per second" stat="applied" value={text(stats?.applied)} />
         <Counter label="Grid calls per second" stat="calls" value={text(stats?.calls)} />
       </dl>
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId} headerClickBehavior="sort">
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={getRowId}>
         <RateFeed
           active={running && onScreen && tabShown}
           rate={Number(rate)}
@@ -233,7 +234,7 @@ export default function DataGridStreamRateDemo(): ReactNode {
           onStats={setStats}
         />
         <ReSortBar />
-        <DataGridRoot className="h-[320px]">
+        <DataGridRoot aria-label="Quotes" className="h-[320px]">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

@@ -2,33 +2,42 @@
 
 import { memo, useState, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { useDataGridIsRowChannelSelected, useDataGridRow, useDataGridRowCellState, useDataGridStoreApi } from "./store";
+import { useShallow } from "zustand/react/shallow";
+import { useDataGridRowCellState, useDataGridStore, useDataGridRawStore } from "./store";
+import { dataIndexAt } from "./store/view-rows";
+import { isDataRowSelectable } from "./store/selectable-rows";
 import { isRowChanged } from "./store/changed-rows";
 import { GRID_ATTR } from "./data-attributes";
 import { markerContent } from "./rows/marker-width";
 import { colRangesContain } from "./selection/selected-col-ranges-for-row";
 import { DataGridCell } from "./cell";
 import { DataGridMarkerCell } from "./rows/marker-cell";
-import type { GridColumnLayout, MarkerCellRenderer, RenderedColumn } from "./layout-context";
+import { useDataGridTreeCellMeta, type TreeCellMeta } from "./rows/tree-cell-meta";
+import { useDataGridDetailCellMeta, type DetailCellMeta } from "./rows/detail-cell-meta";
+import type { MarkerCellRenderer, RenderedColumn } from "./layout-context";
 import type { RowMarkersMode } from "./types";
+import { dataHeightOf } from "./virtualization/row-geometry";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
+import { AutoRowHeight } from "./rows/auto-row-height";
 
 export type DataGridRowProps = {
   viewRowIndex: number;
   /** The row's `getRowId()` value (a hole's placeholder id); `undefined` only for a view index past the end. */
   rowId: string | undefined;
   renderedColumns: readonly RenderedColumn[];
-  layout: GridColumnLayout;
-  readOnly?: boolean;
+  markerWidth: number;
+  readOnly?: boolean | undefined;
   /** 'none' renders no marker cell for this row. */
   rowMarkers: RowMarkersMode;
   onMarkerPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
-  /** Attach to the marker's checkbox pointerdown ('checkbox'/'both' modes) — see use-grid-interaction.ts' onMarkerCheckboxPointerDown. */
+  /** Attach to the marker's checkbox pointerdown ('checkbox'/'both' modes). */
   onMarkerCheckboxPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
-  /** Attach to the marker cell's reorder-drag pointerdown — see rows/use-row-reorder.ts. Stable identity (body's hook instance). */
+  /** Attach to the marker cell's reorder-drag pointerdown. Stable identity (body's hook instance). */
   onMarkerReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer; passed down so the memoized marker cell never reads the column-window-sensitive root context. */
-  renderMarker?: MarkerCellRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
+  /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
+  cellErrorScope?: object | undefined;
   /** True while this row is the reorder-drag source (dims the marker cell). Flips at most twice per gesture. */
   isRowReorderDragging: boolean;
   /** Forwarded to the row's own root div — body.tsx uses it to write `gridRowStart` imperatively (see below). */
@@ -38,15 +47,21 @@ export type DataGridRowProps = {
   /** Rows above the data rows beyond the first header row (extra header rows plus the pinned-top band) — shifts `aria-rowindex`; 0 with one header row and no band. */
   ariaRowIndexOffset: number;
   /** Row class hook; a stable function (it reads the consumer's latest callback), so this memoized row's props stay shallow-equal across ticks. */
-  getRowClassName?: RowClassNameReader;
+  getRowClassName?: RowClassNameReader | undefined;
   /** Changes when the class hooks return different classes for the rendered rows; re-renders the row and its cells. */
-  classNameRevision?: number;
+  classNameRevision?: number | undefined;
   /** Forwarded to each cell; see {@link DataGridRowProps.getRowClassName}. */
-  getCellClassName?: CellClassNameReader;
-  /** Set only while the rows are grouped: the level, 1-based position, and size of this row inside its group (`aria-level`, `aria-posinset`, `aria-setsize`; the position also numbers the row marker). Plain numbers keep the memoized row stable. */
-  groupLevel?: number;
-  groupPosInSet?: number;
-  groupSetSize?: number;
+  getCellClassName?: CellClassNameReader | undefined;
+  /** Set only while the view has a row hierarchy: the level, 1-based position, and size of this row inside its parent (`aria-level`, `aria-posinset`, `aria-setsize`; the position also numbers the row marker). Plain numbers keep the memoized row stable. */
+  groupLevel?: number | undefined;
+  groupPosInSet?: number | undefined;
+  groupSetSize?: number | undefined;
+  /** The tree cell meta of this row; {@link DataGridTreeRow} sets it, so a flat grid pays no subscription for it. */
+  tree?: TreeCellMeta | null | undefined;
+  /** The detail cell meta of this row; set only in a grid with `renderDetail`. */
+  detail?: DetailCellMeta | undefined;
+  /** The grid row height while the rows can have their own heights: rows whose `getRowHeight` returns "auto" measure their cells. */
+  autoMinHeight?: number | undefined;
 };
 
 /**
@@ -58,13 +73,14 @@ export const DataGridRow = memo(function DataGridRow({
   viewRowIndex,
   rowId,
   renderedColumns,
-  layout,
+  markerWidth,
   readOnly,
   rowMarkers,
   onMarkerPointerDown,
   onMarkerCheckboxPointerDown,
   onMarkerReorderPointerDown,
   renderMarker,
+  cellErrorScope,
   isRowReorderDragging,
   rowRef,
   getGridLine,
@@ -75,22 +91,30 @@ export const DataGridRow = memo(function DataGridRow({
   groupLevel,
   groupPosInSet,
   groupSetSize,
+  tree,
+  detail,
+  autoMinHeight,
 }: DataGridRowProps) {
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
-  const row = useDataGridRow(viewRowIndex);
+  // One subscription for the row and its data index; the index counts only with a row class hook, so a grid without one never re-renders a row for an index shift.
+  const { row, dataRowIndex, selectable } = useDataGridStore(
+    useShallow((s) => {
+      const index = dataIndexAt(s, viewRowIndex);
+      return { row: index === undefined ? undefined : s.data[index], dataRowIndex: getRowClassName === undefined ? -1 : (index ?? -1), selectable: index === undefined || isDataRowSelectable(s, index) };
+    }),
+  );
   // context only, no store subscription: the mark changes with the row object, which already re-renders the row
-  const storeApi = useDataGridStoreApi();
-  // ONE subscription for the whole row's interactive cell state (not one per cell). Referentially
-  // stable across ticks that don't touch this row (see useDataGridRowCellState's comparator), so
-  // this memoized row only re-renders when its own active/editing/search/selection state changed.
+  const storeApi = useDataGridRawStore();
+  // Mount-time data part of a shared detail track, so the server HTML has it; body.tsx rewrites it imperatively.
+  const [initialDataHeight] = useState(() => {
+    const geometry = storeApi.getState().rowGeometry;
+    return geometry.detailOf(viewRowIndex) > 0 ? dataHeightOf(geometry, viewRowIndex) : 0;
+  });
+  // One subscription for the row's interactive cell state, stable across ticks that do not touch this row.
   const cellState = useDataGridRowCellState(viewRowIndex);
-  const isChecked = useDataGridIsRowChannelSelected(viewRowIndex);
   // marker column occupies grid track 1 when present, so every data column shifts one track right
-  const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
-  // A hole in `data` (lazy loading): row.tsx renders skeleton cells instead of empty ones.
-  // `row` flipping undefined->defined is an ordinary content change under the row's
-  // existing memo/subscription contract (useDataGridRow re-renders on that identity change like
-  // any other row edit) — no extra state or subscription needed for the transition itself.
+  const markerColOffset = markerWidth > 0 ? 2 : 1;
+  // A hole in `data` (lazy loading) renders skeleton cells; its load re-renders the row like any other row change.
   const isSkeleton = row === undefined;
   const markerKind = markerContent(rowMarkers);
   const hasCheckboxMarker = markerKind === "checkbox" || markerKind === "both";
@@ -109,15 +133,16 @@ export const DataGridRow = memo(function DataGridRow({
       {...(cellState.saveStatus === undefined ? undefined : { [GRID_ATTR.saveStatus]: cellState.saveStatus })}
       {...(cellState.stale ? { [GRID_ATTR.rowStale]: "" } : undefined)}
       {...(isRowChanged(storeApi.getState().actions, row) ? { [GRID_ATTR.rowChanged]: "" } : undefined)}
-      aria-selected={isChecked ? true : hasCheckboxMarker ? false : undefined}
+      aria-selected={cellState.checked ? true : hasCheckboxMarker ? false : undefined}
       // Named group: pinned and marker cells follow the row hover via CSS only, never React state.
-      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.(row, viewRowIndex, classNameRevision ?? 0))}
+      className={cn("group/row data-hovered:bg-muted/50 data-[save-status=saving]:text-muted-foreground data-[save-status=failed]:bg-destructive/10", row === undefined ? undefined : getRowClassName?.({ row, rowId, viewRowIndex, dataRowIndex }, classNameRevision ?? 0))}
       style={{
         display: "grid",
         gridTemplateColumns: "subgrid",
         gridColumn: "1 / -1",
-        // Mount-time line only; body.tsx rewrites it imperatively (see doc comment above).
+        // Mount-time line only; body.tsx rewrites it imperatively.
         gridRowStart: initialGridLine,
+        ...(initialDataHeight > 0 && { height: initialDataHeight, alignSelf: "start" }),
       }}
     >
       {rowMarkers !== "none" && (
@@ -130,8 +155,14 @@ export const DataGridRow = memo(function DataGridRow({
           onCheckboxPointerDown={onMarkerCheckboxPointerDown}
           onReorderPointerDown={onMarkerReorderPointerDown}
           renderMarker={renderMarker}
+          cellErrorScope={cellErrorScope}
           isReorderDragging={isRowReorderDragging}
           rowNumber={groupPosInSet}
+          selectable={selectable}
+          checked={cellState.checked}
+          mixed={cellState.mixed}
+          inCellRange={cellState.inCellRange}
+          cellSelected={cellState.cellSelected}
         />
       )}
       {renderedColumns.map(({ column, index }) => {
@@ -160,9 +191,27 @@ export const DataGridRow = memo(function DataGridRow({
             isSkeleton={isSkeleton}
             isFlashing={cellState.flashingCols?.has(index) ?? false}
             cellError={cellState.errorCols?.get(index) ?? null}
+            tree={tree?.col === index ? tree : undefined}
+            detail={detail?.col === index ? detail : undefined}
           />
         );
       })}
+      {autoMinHeight !== undefined && !isSkeleton && <AutoRowHeight row={row} rowId={rowId} viewRowIndex={viewRowIndex} minHeight={autoMinHeight} />}
     </div>
   );
+});
+
+/** A {@link DataGridRow} of a view with a row hierarchy: it adds the one subscription the tree column cell reads. */
+export const DataGridTreeRow = memo(function DataGridTreeRow(props: Omit<DataGridRowProps, "tree">) {
+  return <DataGridRow {...props} tree={useDataGridTreeCellMeta(props.viewRowIndex)} />;
+});
+
+/** A {@link DataGridRow} of a grid with `renderDetail`: it adds the one subscription the detail toggle cell reads. */
+export const DataGridDetailToggleRow = memo(function DataGridDetailToggleRow(props: Omit<DataGridRowProps, "detail">) {
+  return <DataGridRow {...props} detail={useDataGridDetailCellMeta(props.viewRowIndex)} />;
+});
+
+/** A {@link DataGridTreeRow} of a grid with `renderDetail`. */
+export const DataGridDetailToggleTreeRow = memo(function DataGridDetailToggleTreeRow(props: Omit<DataGridRowProps, "tree" | "detail">) {
+  return <DataGridRow {...props} tree={useDataGridTreeCellMeta(props.viewRowIndex)} detail={useDataGridDetailCellMeta(props.viewRowIndex)} />;
 });

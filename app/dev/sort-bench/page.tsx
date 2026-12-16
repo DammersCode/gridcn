@@ -10,7 +10,7 @@ import {
   defineColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
-import { generateBenchmarkRows, type BenchmarkRow } from "../benchmark/_lib/dataset";
+import { generateBenchmarkRows, type BenchmarkRow } from "@/app/benchmark/_lib/dataset";
 
 const columns = defineColumns<BenchmarkRow>()([
   { id: "id", header: "ID", accessorKey: "id", type: "text", width: 120 },
@@ -43,7 +43,7 @@ function SortBench(): ReactNode {
 
   return (
     <div className="flex h-screen flex-col">
-      <DataGridProvider {...grid} columns={columns} headerClickBehavior="sort">
+      <DataGridProvider {...grid} columns={columns}>
         <DataGridRoot className="min-h-0 flex-1">
           <DataGridHeader />
           <DataGridBody />

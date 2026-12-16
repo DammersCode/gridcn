@@ -18,7 +18,7 @@ describe("data-grid-server-pivot-demo", () => {
     await vi.waitFor(() => {
       expect(pivotRows()).toHaveLength(4);
       for (const row of pivotRows()) {
-        const revenues = cellsOf(row).slice(1).map((cell) => Number(cell.textContent!.replace(/[^\d.]/g, "")));
+        const revenues = cellsOf(row).slice(1).map((cell) => Number(cell.textContent.replace(/[^\d.]/g, "")));
         expect(revenues.length).toBeGreaterThan(0);
         expect(revenues.every((revenue) => revenue > 1_000_000)).toBe(true);
       }

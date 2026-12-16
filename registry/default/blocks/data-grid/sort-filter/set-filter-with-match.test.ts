@@ -44,4 +44,13 @@ describe("isAnyOf and isNoneOf on a column with filter.match", () => {
 
     expect(viewCities(column, anyOf, { ...cellTypes, city } as Record<string, CellType>)).toEqual(["Köln"]);
   });
+
+  it("receive the column options as the third argument", () => {
+    const match = vi.fn((value: unknown, _filter: FilterSpec, options?: unknown) => value === (options as { keep: string }).keep);
+    const city: CellType = { ...(cellTypes.text as unknown as CellType), filter: { match } };
+    const column = { id: "city", header: "City", accessorKey: "city", type: "city", options: { keep: "Bonn" } } as AnyColumnDef;
+
+    expect(viewCities(column, { columnId: "city", operator: "equals", value: "x" }, { ...cellTypes, city } as Record<string, CellType>)).toEqual(["Bonn"]);
+    expect(match).toHaveBeenCalledWith("Bonn", expect.anything(), { keep: "Bonn" });
+  });
 });

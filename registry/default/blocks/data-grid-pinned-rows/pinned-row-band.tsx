@@ -34,10 +34,12 @@ export type DataGridPinnedRowBandProps = {
    */
   ariaRowIndexBase: number;
   /** Server value state: anything but `"ready"` dims the band; `"loading"` and `"stale"` set `aria-busy`. Default: the status of the band's `serverAggregateRow` entries, else `"ready"`. */
-  status?: ServerAggregateStatus;
+  status?: ServerAggregateStatus | undefined;
   /** Receives the result of each `serverAggregateRow` entry, and `undefined` when its row unmounts. */
-  onServerResult?: (source: PinnedRowSource, result: ServerAggregateResult | undefined) => void;
+  onServerResult?: ((source: PinnedRowSource, result: ServerAggregateResult | undefined) => void) | undefined;
 };
+
+const BAND_PULSE_KEYFRAMES = "@keyframes grid-band-pulse{50%{opacity:.8}}";
 
 /**
  * A pinned-row sticky band: same layering as core's header layer — absolutely positioned inside
@@ -86,9 +88,11 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
       data-grid-pinned-row-band={position}
       data-status={status}
       aria-busy={status === "loading" || status === "stale" ? true : undefined}
-      className={cn(status !== "ready" && "opacity-60", status === "loading" && "motion-safe:animate-pulse")}
+      // 80 percent is as far as the text keeps 4.5:1, so the loading pulse stops there too
+      className={cn((status === "stale" || status === "error") && "opacity-80", status === "loading" && "motion-safe:animate-[grid-band-pulse_2s_ease-in-out_infinite] motion-reduce:opacity-80")}
       style={layerStyle}
     >
+      {status === "loading" && <style>{BAND_PULSE_KEYFRAMES}</style>}
       {rows.map((row, i) => {
         const rowProps = {
           position,
@@ -99,7 +103,7 @@ export function DataGridPinnedRowBand(props: DataGridPinnedRowBandProps): ReactN
           ariaRowIndex: ariaRowIndexBase + i,
           className: position === "bottom" ? "border-t border-border" : undefined,
         };
-        // oxlint-disable-next-line react/no-array-index-key -- a pinned row id can be a band id; band position is a stable key for a small consumer array.
+        // A pinned row id can be a band id; band position is a stable key for a small consumer array.
         return isPinnedRowSource(row) ? <DataGridPinnedSourceRow key={i} {...rowProps} source={row} onStatus={reportStatus} onResult={props.onServerResult} /> : <DataGridPinnedRow key={i} {...rowProps} row={row} />;
       })}
     </div>

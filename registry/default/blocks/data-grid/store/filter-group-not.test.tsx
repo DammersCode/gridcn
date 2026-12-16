@@ -39,12 +39,12 @@ describe("negated filter group in the store", () => {
     expect(setup({ defaultFilterState: negated(true) }).result.current.view).toEqual([3]);
   });
 
-  it("rebuilds the view when setFilters flips not, and keeps the key off at false", () => {
+  it("rebuilds the view when setFilterState flips not, and keeps the key off at false", () => {
     const { result } = setup({ defaultFilterState: negated(false) });
-    act(() => result.current.actions.setFilters(negated(true)));
+    act(() => result.current.actions.setFilterState(negated(true)));
     expect(result.current.view).toEqual([3]);
     expect(result.current.state[0]).toMatchObject({ not: true });
-    act(() => result.current.actions.setFilters(negated(false)));
+    act(() => result.current.actions.setFilterState(negated(false)));
     expect(result.current.view).toEqual([0, 1, 2]);
   });
 

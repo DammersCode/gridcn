@@ -22,17 +22,19 @@ function join(key: "and" | "or", items: readonly Filter[]): Filter {
       if (item !== neutral) return item;
       continue;
     }
-    if (Object.hasOwn(item, key)) out.push(...(item as Record<typeof key, FilterNode[]>)[key]);
+    const nested = key === "and" ? ("and" in item ? item.and : undefined) : "or" in item ? item.or : undefined;
+    if (nested) out.push(...nested);
     else out.push(item);
   }
-  if (out.length === 0) return neutral;
-  if (out.length === 1) return out[0]!;
+  const [first] = out;
+  if (first === undefined) return neutral;
+  if (out.length === 1) return first;
   return key === "and" ? { and: out } : { or: out };
 }
 
 export const and = (items: readonly Filter[]): Filter => join("and", items);
 export const or = (items: readonly Filter[]): Filter => join("or", items);
-const not = (item: Filter): Filter => (typeof item === "boolean" ? !item : Object.hasOwn(item, "not") ? (item as { not: FilterNode }).not : { not: item });
+const not = (item: Filter): Filter => (typeof item === "boolean" ? !item : "not" in item ? item.not : { not: item });
 
 /** The operand as PostgREST text: integers and decimals as digits, an epoch instant as its number. */
 export function operandText(column: PlanColumn, operand: Operand): string {
@@ -69,7 +71,10 @@ const twoValuedLeaf = (column: PlanColumn, filter: Filter, twoValued: boolean): 
 const value = (column: PlanColumn, operand: Operand): string => operandText(column, operand);
 
 /** A one-element list is an `eq`: PostgREST reads the list `("")` as the empty list. */
-const list = (column: PlanColumn, values: readonly string[]): FilterLeaf => (values.length === 1 ? { c: column.field, op: "eq", v: values[0]! } : { c: column.field, op: "in", v: [...values] });
+const list = (column: PlanColumn, values: readonly string[]): FilterLeaf => {
+  const [only, ...rest] = values;
+  return only !== undefined && rest.length === 0 ? { c: column.field, op: "eq", v: only } : { c: column.field, op: "in", v: [...values] };
+};
 
 /** `equals` with case is `eq`; every other text test is a LIKE pattern with backslash escapes. */
 export function textLeaf(column: PlanColumn, mode: "contains" | "startsWith" | "endsWith" | "equals", text: string, caseSensitive: boolean): FilterLeaf {
@@ -132,7 +137,7 @@ function leafNode(column: PlanColumn, t: Test, twoValued: boolean): Filter {
       if (t.op === "null" || !t.value) return isNull(column);
       return twoValuedLeaf(column, { c, op: t.op, v: value(column, t.value) }, twoValued);
     case "custom":
-      throw new QueryError("unsupported", [column.id]);
+      throw new QueryError("unsupported", [column.id], "the Supabase adapter cannot render a custom filter on the column; answer it in your own handler");
   }
 }
 

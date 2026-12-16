@@ -156,11 +156,56 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(gridCells()[1]!.textContent).toBe("EditedA"); // A untouched — B owns focus and has nothing to undo
 
-    // focus returns to grid A (A re-claims); now Ctrl+Z undoes A
+    // Focus returns to grid A, which re-claims; Ctrl+Z undoes A.
     await userEvent.click(gridCells()[1]!);
     await userEvent.click(document.getElementById("toolbar-a")!);
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(gridCells()[1]!.textContent).toBe(originalA);
+  });
+
+  it("a focused grid nested in a cell owns the shortcut, not the grid around it", async () => {
+    function InnerGrid() {
+      const inner = useDataGridState(makeRows(2).map((row) => ({ ...row, name: `Inner ${row.id}` })), { getRowId: (r) => r.id });
+      return (
+        <DataGrid {...inner} columns={columns.slice(0, 2)} className="h-[140px]">
+          <DataGridGlobalShortcuts />
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGrid>
+      );
+    }
+    const outerColumns: readonly ColumnDef<Row, unknown>[] = [
+      columns[1]!,
+      { id: "nested", header: "Nested", accessorKey: "id", width: 300, renderCell: ({ rowId }) => (rowId === "row-0" ? <InnerGrid /> : null) },
+    ];
+    function Outer() {
+      const outer = useDataGridState(makeRows(3), { getRowId: (r) => r.id });
+      return (
+        <div>
+          <button id="toolbar">toolbar</button>
+          <DataGrid {...outer} columns={outerColumns} rowHeight={160} className="h-[500px]">
+            <DataGridGlobalShortcuts />
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGrid>
+        </div>
+      );
+    }
+    await render(<Outer />);
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="grid"]').length).toBe(2));
+    const cellWithText = (text: string) => gridCells().find((cell) => cell.textContent === text)!;
+
+    await userEvent.click(cellWithText("Person 1"));
+    await userEvent.keyboard("OuterEdit{Enter}");
+    await expect.element(page.getByText("OuterEdit")).toBeInTheDocument();
+    await userEvent.click(cellWithText("Inner row-0"));
+    await userEvent.keyboard("InnerEdit{Enter}");
+    await expect.element(page.getByText("InnerEdit")).toBeInTheDocument();
+
+    await userEvent.click(document.getElementById("toolbar")!);
+    await userEvent.keyboard("{Control>}z{/Control}");
+    await expect.element(page.getByText("Inner row-0")).toBeInTheDocument();
+    expect(cellWithText("OuterEdit")).toBeDefined();
   });
 
   it("a keymap override applies to the global gate too (remap undo to mod+u)", async () => {
@@ -236,9 +281,7 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
   });
 
   it("flipping the undo/redo flags while focus is inside the grid keeps multi-grid ownership", async () => {
-    // regression: the effect used to re-run on an enabled-set change, take a fresh gridId, and
-    // null lastFocusedGrid in cleanup — with focus already inside the grid, ownsFocus stayed false
-    // until a new focusin and the global binding died silently until re-focus.
+    // An enabled-set change must not take a fresh gridId: with focus already inside, ownsFocus would stay false and the binding die until re-focus.
     function FlipGrid() {
       const [narrow, setNarrow] = useState(false);
       const grid = useDataGridState(makeRows(5), { getRowId: (r) => r.id });
@@ -321,7 +364,10 @@ describe("global keyboard shortcuts (focus outside the grid)", () => {
 
     await userEvent.click(gridCells()[1]!);
     await userEvent.keyboard("{Enter}");
-    (page.getByRole("option", { name: "User" }).element() as HTMLElement).focus();
+    // the select editor loads lazily, so the list lands after the import
+    const user = page.getByRole("option", { name: "User" });
+    await expect.element(user).toBeInTheDocument();
+    (user.element() as HTMLElement).focus();
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(gridCells()[0]!.textContent).toBe("Edited");
   });

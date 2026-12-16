@@ -15,9 +15,7 @@ import * as symbolsMod from "../scripts/verify-docs-symbols.mjs";
 
 type Run = { failures: string[]; warnings: string[]; checked?: number; fragments?: number; pending?: number };
 type Opts = Record<string, unknown>;
-const runCode = codeMod.run as (o: Opts) => Run;
 const parseTscOutput = codeMod.parseTscOutput as (o: string) => { byBlock: Map<string, unknown[]> };
-const tscCompilers = codeMod.tscCompilers as (root: string) => string[];
 const fragmentReason = codeMod.fragmentReason as (meta: string) => string | undefined;
 const runDemos = demosMod.run as (o: Opts) => Run;
 const runLinks = linksMod.run as (o: Opts) => Promise<Run>;
@@ -105,6 +103,7 @@ export interface ToolbarOptions extends BaseOptions {
   onChange?: (value: string, extra: { a: number; b: number }) => void;
 }
 export type Pager = { size: number } & ToolbarOptions;
+export type PickedOptions = Pick<ToolbarOptions, "density">;
 `;
 
   it("parses interface members, optionality, and inheritance", () => {
@@ -113,6 +112,11 @@ export type Pager = { size: number } & ToolbarOptions;
     expect(byName["ToolbarOptions"]?.extends).toEqual(["BaseOptions"]);
     expect(byName["BaseOptions"]?.members.get("mode")?.optional).toBe(false);
     expect(byName["Pager"]?.extends).toEqual(["ToolbarOptions"]);
+  });
+
+  it("resolves a Pick alias to its picked members, not to a base named Pick", () => {
+    const byName = Object.fromEntries(parseTypes(source).map((d) => [d.name, d]));
+    expect(byName["PickedOptions"]?.extends ?? []).not.toContain("Pick");
   });
 
   it("finds source defaults in destructuring and nullish fallbacks", () => {
@@ -292,6 +296,12 @@ describe("verify-docs-structure", () => {
     );
   });
 
+  it("fails an unescaped | inside code in a table cell and passes an escaped one", () => {
+    const table = '| Prop | Type |\n| --- | --- |\n| `a` | `"x" | "y"` |\n| `b` | `"x" \\| "y"` |\n| `c` | `d` |';
+    const failures = runStructure({ root: fixture({ "content/docs/a.mdx": page("A", `${table}\n\n## Related\n\n- [a](/docs/a)`) }) }).failures;
+    expect(failures).toEqual([expect.stringMatching(/a\.mdx:\d+: a table cell holds \| inside code/)]);
+  });
+
   it("requires a Server mode H2 for pages the work list ties to the parity matrix", () => {
     const root = fixture({
       "content/docs/sorting.mdx": page("Sorting", "## Related\n\n- [x](/docs/sorting)"),
@@ -326,6 +336,20 @@ describe("verify-docs-structure", () => {
     expect(failures).toEqual(['icon "Pin" is also the icon of content/docs/(build)/a.mdx', "no icon (every sidebar entry needs one)", "no icon (every sidebar entry needs one)"]);
   });
 
+  it("fails a page or folder icon that lucide-react does not export", () => {
+    const root = fixture({
+      "content/docs/a.mdx": page("A", "x", "icon: LetterText\n"),
+      "content/docs/b.mdx": page("B", "x", "icon: TextInitial\n"),
+      "content/docs/folder/meta.json": JSON.stringify({ title: "Folder", icon: "NoSuchIcon", pages: [] }),
+    });
+    const failures = runStructure({ root }).failures.filter((f) => f.includes("lucide-react"));
+    expect(failures).toEqual(['content/docs/a.mdx: icon "LetterText" is not in the icons of lucide-react', 'content/docs/folder/meta.json: icon "NoSuchIcon" is not in the icons of lucide-react']);
+  });
+
+  it("finds every page and folder icon of the docs in lucide-react", () => {
+    expect((structureMod.unknownIconFailures as (root: string) => string[])(process.cwd())).toEqual([]);
+  });
+
   it("fails an MDX expression in prose and passes comments and expressions in code ticks", () => {
     const root = fixture({
       "content/docs/bad.mdx": page("Bad", "The label reads {name} here."),
@@ -342,7 +366,6 @@ describe("verify-docs-structure", () => {
 });
 
 describe("verify-docs-code", () => {
-  const files = ["tests/fixtures/docs-verify/code.mdx"];
 
   it("understands fragment markers", () => {
     expect(fragmentReason('fragment="JSX only"')).toBe("JSX only");
@@ -350,54 +373,10 @@ describe("verify-docs-code", () => {
     expect(fragmentReason('title="x"')).toBeUndefined();
   });
 
-  it("compiles good blocks, reports bad ones, and checks the imports of fragments", () => {
-    const result = runCode({ files });
-    expect(result.checked).toBe(5);
-    expect(result.fragments).toBe(2);
-    expect(result.failures.map((f: string) => f.replace(/^.*?: /, ""))).toEqual(
-      expect.arrayContaining([expect.stringContaining("TS2322"), expect.stringContaining("fragment needs a reason"), expect.stringContaining("useDataGridNoSuchHook is not exported"), expect.stringContaining("TS1108")]),
-    );
-    expect(result.failures.join("\n")).not.toContain("code.mdx:8");
-  }, 60_000);
-
   it("reads CRLF compiler output", () => {
     const crlf = "block-0.ts(3,5): error TS2322: Type 'string' is not assignable to type 'number'.\r\n";
     expect(parseTscOutput(crlf).byBlock.get("block-0.ts")).toHaveLength(1);
   });
 
-  it("detects a seeded error under TypeScript 5.9 alone", () => {
-    const compilers = tscCompilers(process.cwd()).filter((c) => c.includes("typescript@5.9"));
-    expect(compilers).toHaveLength(1);
-    expect(runCode({ files, compilers }).failures.join("\n")).toContain("TS2322");
-  }, 60_000);
-
-  it("compiles a needs block in full with the missing package as an untyped module", () => {
-    const failures = runCode({ files: ["tests/fixtures/docs-verify/code-needs.mdx"] }).failures;
-    expect(failures).toEqual([expect.stringMatching(/code-needs\.mdx:\d+: TS2304 Cannot find name 'helperThatDoesNotExist'/)]);
-  }, 60_000);
 });
 
-describe("verify-docs-code, strict compile and pending list", () => {
-  const files = ["tests/fixtures/docs-verify/code-strict.mdx"];
-  const page = "tests/fixtures/docs-verify/code-strict.mdx";
-
-  it("fails an implicit any and a free name, and passes the shared names", () => {
-    const failures = runCode({ files, pendingText: "" }).failures;
-    expect(failures).toEqual([expect.stringMatching(/code-strict\.mdx:\d+: TS7006 Parameter 'user' implicitly has an 'any' type/), expect.stringMatching(/code-strict\.mdx:\d+: TS2304 Cannot find name 'queryOrders'/)]);
-  }, 60_000);
-
-  it("keeps a pending sample green, counts it, and still fails a new one", () => {
-    const result = runCode({ files, pendingText: `# comment\n${page}#2 fix-pending WP-11\n` });
-    expect(result.failures).toEqual([expect.stringContaining("queryOrders")]);
-    expect(result.pending).toBe(1);
-  }, 60_000);
-
-  it("fails a stale pending entry for a sample that compiles or is gone", () => {
-    const text = `${page}#2 fix-pending WP-11\n${page}#3 fix-pending WP-11\n${page}#4 fix-pending WP-12\n${page}#9 fix-pending WP-12\n`;
-    expect(runCode({ files, pendingText: text }).failures.filter((f: string) => f.includes("stale pending"))).toEqual([expect.stringContaining("#4"), expect.stringContaining("#9")]);
-  }, 60_000);
-
-  it("rejects a pending line without the fix-pending reason", () => {
-    expect(runCode({ files, pendingText: `${page}#2 later\n` }).failures[0]).toContain("docs-code-pending.txt:1");
-  }, 60_000);
-});

@@ -1,8 +1,9 @@
 import { act, cleanup, render, renderHook } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridState, type UseDataGridStateOptions } from "./use-data-grid-state";
 
 type Row = { id: string; name: string };
@@ -32,7 +33,7 @@ function setup(defaultRowsArg: readonly Row[] = defaultRows, opts: UseDataGridSt
   let store: StoreApi<DataGridStoreState> | null = null;
 
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
 
@@ -115,16 +116,19 @@ describe("useDataGridState", () => {
   // ever the SEED for the first render; callers who want a fresh dataset should remount (e.g. a
   // `key` on the owning component), not rely on this hook noticing a new array on its own.
   it("ignores a new defaultRows identity on every render (does not reset data, does not loop)", () => {
-    let renderCount = 0;
+    let commits = 0;
     const { result, rerender } = renderHook(() => {
-      renderCount++;
+      useLayoutEffect(() => {
+        commits++;
+      });
       // a fresh array every render, on purpose — the anti-pattern this test guards against.
       return useDataGridState([...defaultRows], { getRowId: (r) => r.id });
     });
     const dataAfterMount = result.current.data;
+    commits = 0;
     rerender();
     rerender();
-    expect(renderCount).toBe(3);
+    expect(commits).toBe(2);
     expect(result.current.data).toBe(dataAfterMount);
   });
 
@@ -187,6 +191,16 @@ describe("useDataGridState", () => {
     expect(result.current.getRowId).toBe(first);
   });
 
+  it("keeps the getRowId identity for an inline getRowId and calls the latest one", () => {
+    let prefix = "x";
+    const { result, rerender } = renderHook(() => useDataGridState(defaultRows, { getRowId: (r) => `${prefix}${r.id}` }));
+    const first = result.current.getRowId;
+    prefix = "y";
+    rerender();
+    expect(result.current.getRowId).toBe(first);
+    expect(result.current.getRowId!(defaultRows[0]!, 0)).toBe("ya");
+  });
+
   it("history.historySize tracks the undo stack", () => {
     const h = setup();
     expect(h.grid().history.historySize).toBe(0);
@@ -246,5 +260,28 @@ describe("useDataGridState plugins option", () => {
     rerender();
     rerender();
     expect(result.current.plugins.map((plugin) => plugin.name)).toEqual(["inline", "history"]);
+  });
+
+  it("a second grid that gets only the hook's data does not join the hook", () => {
+    let preview: StoreApi<DataGridStoreState> | null = null;
+    function CapturePreview() {
+      preview = useDataGridRawStore();
+      return null;
+    }
+    function TwoGrids() {
+      const grid = useDataGridState(defaultRows, { getRowId: (r) => r.id });
+      return (
+        <>
+          <DataGrid {...grid} columns={columns} />
+          <DataGrid data={grid.data} columns={columns} readOnly>
+            <CapturePreview />
+          </DataGrid>
+        </>
+      );
+    }
+    render(<TwoGrids />);
+    const state = preview!.getState();
+    expect(state.onDataChange).toBeUndefined();
+    expect(state.plugins.list.map((plugin) => plugin.name)).toEqual([]);
   });
 });

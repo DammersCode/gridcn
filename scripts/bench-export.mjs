@@ -95,7 +95,7 @@ function startRssSampler() {
     stop: () =>
       new Promise((resolve) => {
         worker.once("message", (peak) => {
-          worker.terminate();
+          void worker.terminate();
           resolve(peak);
         });
         worker.postMessage("stop");

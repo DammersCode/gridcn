@@ -3,7 +3,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridRowSaveStatus, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRowSaveStatus, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import type { SaveAck, SaveRejection } from "./write-ack";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -35,7 +35,7 @@ function deferred<T>() {
 function mount(onDataChange: Handler, props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -193,7 +193,7 @@ describe("save acknowledgement", () => {
   it("a rejected row insert is removed again, a rejected delete comes back", async () => {
     const insert = deferred<SaveAck>();
     const m = mount(() => insert.promise, { createRow: () => ({ id: "n", name: "N", note: "n" }) });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     expect(m.state().data).toHaveLength(4);
     insert.resolve({ rejected: [{ rowId: "n" }] });
     await flush();
@@ -345,7 +345,7 @@ describe("save acknowledgement: refusals in sequence", () => {
       checkedRowsLifetime: "until-cleared",
       totalRowCount: 9,
     });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     act(() => m.state().actions.setRowCheckedAt(viewIndex(1), true));
     d.resolve({ rejected: [{ rowId: "n" }] });
     await flush();
@@ -396,7 +396,7 @@ describe("save acknowledgement over controlled and server data", () => {
       );
     }
     function Capture() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(<Wrapper />);
@@ -565,21 +565,24 @@ describe("SaveRejection.current: edge cases", () => {
     expect(m.value("a", "name")).not.toBe("SERVER");
   });
 
-  it("a current without an id does not stop the settle", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("a current without an id does not stop the settle, and the getRowId throw goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const d = deferred<SaveAck>();
     const onSaveRejected = vi.fn();
     const m = mount(() => d.promise, { onSaveRejected, getRowId: ((row: Row) => {
       if (!row.id) throw new Error("no id");
       return row.id;
-    }) as never });
+    }) });
     m.edit("a", "name", "X");
-    d.resolve({ rejected: [{ rowId: "a", current: {} as never }] });
+    d.resolve({ rejected: [{ rowId: "a", current: {} }] });
     await flush();
     expect(m.value("a", "name")).toBe("A");
     expect(m.status("a")).toBe("failed");
     expect(m.state().pendingSaveCount).toBe(0);
     expect(onSaveRejected).toHaveBeenCalledTimes(1);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: no id"]);
+    vi.unstubAllGlobals();
   });
 
   it("a throwing onDataChange during the revert does not stop the settle", async () => {
@@ -631,7 +634,7 @@ describe("SaveRejection.current", () => {
   it("a refused insert removes the row and ignores current", async () => {
     const d = deferred<SaveAck>();
     const m = mount(() => d.promise, { createRow: () => ({ id: "n", name: "N", note: "n" }) });
-    act(() => m.state().actions.insertRow(0, "below"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "below"));
     d.resolve({ rejected: [{ rowId: "n", current: { id: "n", name: "SERVER", note: "s" } }] });
     await flush();
     expect(m.state().data).toHaveLength(3);
@@ -645,7 +648,7 @@ describe("SaveRejection.current", () => {
     d.resolve({ rejected: [{ rowId: "a", current: { id: "zzz", name: "BAD", note: "b" } }] });
     await flush();
     expect(m.value("a", "name")).toBe("A");
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls.filter(([text]) => String(text).includes("has another id"))).toHaveLength(1);
   });
 
   it("is skipped while a newer write to the row is pending", async () => {

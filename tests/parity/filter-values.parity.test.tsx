@@ -14,7 +14,7 @@ describe.each(ALL_MODES)("set values in mode %s", (mode) => {
 
   it("narrows by the other columns' client filters and ignores a server filter", async () => {
     const grid = await mountMode(mode);
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     const held = mode === "PS" ? 4 : 6;
     const narrowed = mode === "FS" ? held : held - 2;
     expect(names(grid)).toHaveLength(narrowed);

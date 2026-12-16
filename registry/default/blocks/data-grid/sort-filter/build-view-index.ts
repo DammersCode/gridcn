@@ -1,9 +1,11 @@
 import type { FilterJoinOperator, FilterNode, FilterSpec, SortSpec } from "../types";
-import { groupChildren, isFilterGroup, withRootJoin } from "./filter-tree";
-import { isDev } from "../is-dev";
+import { forEachFilterSpec, groupChildren, hasBlankOperand, isFilterGroup, withRootJoin } from "./filter-tree";
 import { sortCollator } from "./sort-collator";
-import { createFilterMatcher, createNumberMatcher, isBuiltInOperator } from "./matches-filter";
-import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyReader } from "./keyed-sort";
+import { createFilterMatcher, createNumberMatcher, isBuiltInOperator, type FilterMatcherOptions, type ScopedFilterMatcherOptions } from "./matches-filter";
+import { KEYED_SORT_MIN_ROWS, sortByKeys, type SortKeyCache, type SortKeyReader } from "./keyed-sort";
+import { at } from "../lib/typed";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * Read-only accessor the view-index builder uses to reach cell data without
@@ -20,7 +22,9 @@ export type CellAccessor = {
   /** The raw text the filter matcher, the empty check, and the default sort read. */
   getText(rowIndex: number, columnId: string): string;
   /** The quick-search text; defaults to `getText`. */
-  getSearchText?: (rowIndex: number, columnId: string) => string;
+  getSearchText?: ((rowIndex: number, columnId: string) => string) | undefined;
+  /** The rows of `rows`, in order, whose quick-search text in any of `columnIds` passes `test`; same rows as reading `getSearchText` per cell. */
+  searchRows?: ((columnIds: readonly string[], test: (text: string) => boolean, rows: readonly number[]) => number[]) | undefined;
   compare?(columnId: string): ((a: number, b: number) => number) | undefined;
   /** Whether a row's cell in `columnId` is empty for sort placement; defaults to `getText() === ""`. */
   isEmpty?(rowIndex: number, columnId: string): boolean;
@@ -32,15 +36,52 @@ export type CellAccessor = {
    * without it sorts through `compare`.
    */
   sortKeys?(columnId: string): SortKeyReader | undefined;
-  /** The column's `filter.match` predicate for `operator`, if one evaluates it. */
+  /** Keeps each sorted column's keys between sorts, so a direction change or a new filter orders the rows without reading them again. */
+  sortKeyCache?: SortKeyCache | undefined;
+  /** The column's `filter.match` predicate for `operator`, if one evaluates it; a throw of `filter.match` must fail the row inside it. */
   filterMatch?(columnId: string, operator: FilterSpec["operator"]): ((value: unknown, filter: FilterSpec) => boolean) | undefined;
   /** The column's `filter.compare`, ordering text against a filter bound. */
   filterCompare?(columnId: string): ((text: string, bound: string) => number) | undefined;
   /** Whether the column's built-in text and set operators respect letter case. */
   filterMatchCase?(columnId: string): boolean;
+  /** Whether the text filters of a column ignore the accent marks U+0300 to U+036F; the grid marks its own filter specs instead. */
+  filterIgnoreDiacritics?(columnId: string): boolean;
   /** The `match` of the custom operator `operator` registered on the column, if any. */
   customFilterMatch?(columnId: string, operator: string): ((text: string, filter: FilterSpec) => boolean) | undefined;
+  /** Reads a row's value in `columnId` and tells whether the read threw, such as a throwing `accessorFn`; `undefined` for a column whose read cannot throw. */
+  readThrows?(columnId: string): ((rowIndex: number) => boolean) | undefined;
+  /** The grid a throwing column function reports once for, per column; without it, once per function. */
+  errorScope?: object | undefined;
 };
+
+/**
+ * The read checks of the filter columns whose read can throw. A row whose read throws in a filter column
+ * fails the filters, also under `not` and whatever the filter tests read, so it never widens a filtered scope.
+ */
+export function readThrowChecks(accessor: CellAccessor, filters: readonly FilterNode[]): ((row: number) => boolean)[] {
+  if (!accessor.readThrows) return [];
+  const columnIds = new Set<string>();
+  forEachFilterSpec(filters, (spec) => hasBlankOperand(spec) || columnIds.add(spec.columnId));
+  const checks: ((row: number) => boolean)[] = [];
+  for (const columnId of columnIds) {
+    const check = accessor.readThrows(columnId);
+    if (check) checks.push(check);
+  }
+  return checks;
+}
+
+/** Keys the quick-search test of an internal filter spec; the view narrows by it under `searchMode="filter"`. */
+export const SEARCH_TEST: unique symbol = Symbol("searchTest");
+
+/** A filter spec that tests a row's quick-search text in one column. */
+export type SearchFilterSpec = FilterSpec & { readonly [SEARCH_TEST]: (text: string) => boolean };
+
+const isSearchFilter = (filter: FilterSpec): filter is SearchFilterSpec => SEARCH_TEST in filter;
+
+/** Marks an internal filter spec that ignores the accent marks U+0300 to U+036F, under the grid's `ignoreDiacritics`. */
+export const IGNORE_DIACRITICS: unique symbol = Symbol("ignoreDiacritics");
+
+const ignoresDiacritics = (filter: FilterSpec): boolean => IGNORE_DIACRITICS in filter;
 
 const MAX_WARNED_OPERATORS = 100;
 const warnedUnwiredOperators = new Set<string>();
@@ -52,21 +93,18 @@ const warnedUnwiredOperators = new Set<string>();
  * incremental path build through this so a custom predicate can never desync between them.
  */
 export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row: number) => boolean {
+  const searchTest = isSearchFilter(filter) ? filter[SEARCH_TEST] : undefined;
+  if (searchTest) {
+    const readSearchText = searchTextReader(accessor);
+    return (row: number) => searchTest(readSearchText(row, filter.columnId));
+  }
+  if (hasBlankOperand(filter)) return () => true;
   const custom = accessor.filterMatch?.(filter.columnId, filter.operator);
   const getValue = accessor.getValue;
-  if (custom && getValue && isBuiltInOperator(filter.operator)) {
-    // a thrown predicate fails the row rather than the view build
-    return (row: number) => {
-      try {
-        return custom(getValue(row, filter.columnId), filter);
-      } catch {
-        return false;
-      }
-    };
-  }
+  if (custom && getValue && isBuiltInOperator(filter.operator)) return (row: number) => custom(getValue(row, filter.columnId), filter);
   const compare = accessor.filterCompare?.(filter.columnId);
   const customMatch = accessor.customFilterMatch?.(filter.columnId, filter.operator);
-  if (!customMatch && !isBuiltInOperator(filter.operator) && isDev()) {
+  if (!customMatch && !isBuiltInOperator(filter.operator) && process.env.NODE_ENV !== "production") {
     const key = `${filter.columnId}:${filter.operator}`;
     if (!warnedUnwiredOperators.has(key) && warnedUnwiredOperators.size < MAX_WARNED_OPERATORS) {
       warnedUnwiredOperators.add(key);
@@ -75,28 +113,86 @@ export function makeFilterTest(accessor: CellAccessor, filter: FilterSpec): (row
       );
     }
   }
-  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId) });
+  // custom matchers and accessors are stored row-erased at the row-generic boundary
+  const test = createFilterMatcher(filter, { compare, custom: customMatch, matchCase: accessor.filterMatchCase?.(filter.columnId), ignoreDiacritics: ignoresDiacritics(filter) || accessor.filterIgnoreDiacritics?.(filter.columnId) === true, errorScope: accessor.errorScope } as ScopedFilterMatcherOptions);
   const numberTest = !compare && getValue ? createNumberMatcher(filter) : null;
-  if (numberTest) {
+  if (numberTest && getValue) {
     return (row: number) => {
-      const value = getValue!(row, filter.columnId);
+      const value = getValue(row, filter.columnId);
       return typeof value === "number" && value === value ? numberTest(value) : test(accessor.getText(row, filter.columnId));
     };
   }
   return (row: number) => test(accessor.getText(row, filter.columnId));
 }
 
+/** The quick-search group `withSearch` builds: an `or` of search specs that share one text test. */
+function searchGroupOf(node: FilterNode): { columnIds: string[]; test: (text: string) => boolean } | null {
+  if (!isFilterGroup(node) || node.join !== "or" || node.not) return null;
+  const children = groupChildren(node);
+  const first = children[0];
+  if (!first || isFilterGroup(first) || !isSearchFilter(first)) return null;
+  const test = first[SEARCH_TEST];
+  const columnIds: string[] = [];
+  for (const child of children) {
+    if (isFilterGroup(child) || !isSearchFilter(child) || child[SEARCH_TEST] !== test) return null;
+    columnIds.push(child.columnId);
+  }
+  return { columnIds, test };
+}
+
+/** The rows of `rows` that pass `node`; a quick-search group goes through the accessor's one scan per column. */
+export function filterRows(accessor: CellAccessor, node: FilterNode, rows: number[]): number[] {
+  const search = accessor.searchRows ? searchGroupOf(node) : null;
+  if (search && accessor.searchRows) return accessor.searchRows(search.columnIds, search.test, rows);
+  const test = makeFilterNodeTest(accessor, node);
+  return rows.filter((row) => test(row));
+}
+
 /**
  * One node's per-row test. A group compiles to one closure over its children's tests: `every` for
  * `"and"`, `some` for `"or"`; any join other than `"or"` evaluates as `"and"`, and an empty group
- * matches every row. `not: true` negates a non-empty group.
+ * matches every row. `not: true` negates a non-empty group. A filter with a blank operand counts as absent.
  */
 export function makeFilterNodeTest(accessor: CellAccessor, node: FilterNode): (row: number) => boolean {
   if (!isFilterGroup(node)) return makeFilterTest(accessor, node);
-  const tests = groupChildren(node).map((child) => makeFilterNodeTest(accessor, child));
+  return makeGroupTest(accessor, groupChildren(node), node.join, node.not === true);
+}
+
+/** A filter with a blank operand, or a group of only such filters: the tree evaluates as if it were absent. */
+const isBlankNode = (node: FilterNode): boolean => (isFilterGroup(node) ? groupChildren(node).length > 0 && groupChildren(node).every(isBlankNode) : hasBlankOperand(node));
+
+function makeGroupTest(accessor: CellAccessor, children: readonly FilterNode[], join: FilterJoinOperator, not: boolean): (row: number) => boolean {
+  // A test that passed every row in place of a blank node would decide an `or` group.
+  const tests = children.flatMap((child) => (isBlankNode(child) ? [] : [makeFilterNodeTest(accessor, child)]));
   if (tests.length === 0) return () => true;
-  const match = tests.length === 1 ? tests[0]! : node.join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
-  return node.not === true ? (row) => !match(row) : match;
+  const match = tests.length === 1 ? at(tests, 0) : join === "or" ? (row: number) => tests.some((test) => test(row)) : (row: number) => tests.every((test) => test(row));
+  return not ? (row) => !match(row) : match;
+}
+
+/** What {@link createFilterTreeMatcher} reads: the cell text of a row, and the matcher options of a column. */
+export type FilterTreeMatcherOptions<T> = {
+  getText: (row: T, columnId: string) => string;
+  optionsOf?: ((columnId: string) => FilterMatcherOptions | undefined) | undefined;
+};
+
+/**
+ * One test over a whole `FilterNode[]` tree for rows you hold, built through {@link makeFilterNodeTest}.
+ * The roots combine with `"and"`; a top-level `filterJoin: "or"` must be passed as one `{ join: "or", filters }` group.
+ */
+export function createFilterTreeMatcher<T>(filters: readonly FilterNode[], { getText, optionsOf }: FilterTreeMatcherOptions<T>): (row: T) => boolean {
+  let current: T;
+  const accessor: CellAccessor = {
+    getText: (_, columnId) => getText(current, columnId),
+    filterCompare: (columnId) => optionsOf?.(columnId)?.compare,
+    customFilterMatch: (columnId) => optionsOf?.(columnId)?.custom,
+    filterMatchCase: (columnId) => optionsOf?.(columnId)?.matchCase === true,
+    filterIgnoreDiacritics: (columnId) => optionsOf?.(columnId)?.ignoreDiacritics === true,
+  };
+  const test = makeGroupTest(accessor, Array.isArray(filters) ? filters : [], "and", false);
+  return (row) => {
+    current = row;
+    return test(0);
+  };
 }
 
 /** The accessor's quick-search reader: `getSearchText` when present, else `getText`. */
@@ -118,9 +214,9 @@ export type ViewIndexOptions = {
   sorts: SortSpec[];
   filters: readonly FilterNode[];
   /** How the top-level `filters` combine. Default: `"and"`. */
-  filterJoin?: FilterJoinOperator;
-  search?: string;
-  searchColumnIds?: string[];
+  filterJoin?: FilterJoinOperator | undefined;
+  search?: string | undefined;
+  searchColumnIds?: string[] | undefined;
 };
 
 /**
@@ -142,9 +238,10 @@ export function buildViewIndex(
     // One test per top-level node, built once outside the per-row loop: a numeric bound is parsed here, not per row.
     // Narrowing node by node keeps a flat list on the short-circuiting path it always had.
     for (const node of filters) {
-      const test = makeFilterNodeTest(accessor, node);
-      indices = indices.filter((row) => test(row));
+      indices = filterRows(accessor, node, indices);
     }
+    const readThrows = readThrowChecks(accessor, filters);
+    if (readThrows.length > 0) indices = indices.filter((row) => !readThrows.some((check) => check(row)));
   }
 
   const search = opts.search?.trim();
@@ -157,10 +254,13 @@ export function buildViewIndex(
     );
   }
 
-  if (opts.sorts.length === 0) return indices;
+  return opts.sorts.length === 0 ? indices : sortRows(indices, rowCount, accessor, opts.sorts);
+}
 
+/** The stable multi-column sort of {@link buildViewIndex}, over `indices` (ascending data indices below `rowCount`, no repeats). */
+export function sortRows(indices: readonly number[], rowCount: number, accessor: CellAccessor, sorts: readonly SortSpec[]): number[] {
   if (indices.length >= KEYED_SORT_MIN_ROWS) {
-    const keyed = sortByKeys(indices, accessor, opts.sorts);
+    const keyed = sortByKeys(indices, accessor, sorts, rowCount);
     if (keyed) return keyed;
   }
 
@@ -168,7 +268,7 @@ export function buildViewIndex(
   // comparison in this call, instead of a lookup per comparison.
   const collator = sortCollator();
 
-  const comparators = opts.sorts.map((sort) => {
+  const comparators = sorts.map((sort) => {
     const custom = accessor.compare?.(sort.columnId);
     const dir = sort.direction === "asc" ? 1 : -1;
 
@@ -193,8 +293,9 @@ export function buildViewIndex(
 
     // Empty sorts last in both directions; only the non-empty order flips.
     return (a: number, b: number) => {
-      const textA = keys[a]!;
-      const textB = keys[b]!;
+      // every compared row has a key; `?? ""` only answers noUncheckedIndexedAccess in this per-comparison path
+      const textA = keys[a] ?? "";
+      const textB = keys[b] ?? "";
       if (textA === "") return textB === "" ? 0 : 1;
       if (textB === "") return -1;
       return dir * collator.compare(textA, textB);

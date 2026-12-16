@@ -106,7 +106,7 @@ describe("column move and resize actions", () => {
   }
   const order = (api: DataGridApi<Wide>) => api.store.getState().visibleColumns.map((column) => column.id);
 
-  it("moves the active column one step toward the end and the start, and has no default keys", () => {
+  it("moves the active column one step toward the end and the start, and binds a default key", () => {
     const api = mountWide();
     act(() => api().actions.selectCellAt({ col: 0, row: 0 }));
     act(() => api().runShortcut("moveColumnTowardEnd"));
@@ -116,7 +116,7 @@ describe("column move and resize actions", () => {
     expect(order(api())).toEqual(["b", "a", "c"]);
     act(() => api().runShortcut("moveColumnTowardStart"));
     expect(order(api())).toEqual(["a", "b", "c"]);
-    expect(api().store.getState().keymap.moveColumnTowardEnd).toEqual([]);
+    expect(api().store.getState().keymap.moveColumnTowardEnd).toEqual(["shift+alt+ArrowRight"]);
   });
 
   it("widens and narrows the active column by the width step", () => {

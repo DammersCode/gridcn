@@ -7,7 +7,7 @@ type Grid = Awaited<ReturnType<typeof mountMode>>;
 
 const edit = (grid: Grid, rowId: string, value: number) => {
   grid.act(() => grid.state().actions.startEditing({ rowId, columnId: "n" }));
-  grid.act(() => grid.state().actions.commitCellEdit(value));
+  grid.act(() => grid.state().actions.commitEditing(value));
 };
 const error = (grid: Grid, rowId: string) => grid.state().cellErrors.get(cellErrorKey(rowId, "n"));
 const noNegative = (row: Row) => (row.n < 0 ? { n: "no negatives" } : null);

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "./types";
 import { LiveRegion } from "./live-region";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type LiveAnnouncement } from "./store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type LiveAnnouncement } from "./store";
 
 type Row = { id: string; name: string };
 
@@ -12,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name
 function mount() {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi() as StoreApi<DataGridStoreState>;
+    api = useDataGridRawStore();
     return null;
   }
   render(

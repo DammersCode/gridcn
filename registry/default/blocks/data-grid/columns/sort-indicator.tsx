@@ -5,13 +5,15 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { SortSpec } from "../types";
 import { useOptionalDataGridStore } from "../store/provider";
+import { useOptionalDataGridLabels } from "../store/hooks";
+import { at } from "../lib/typed";
 
 /** Props for {@link DataGridSortIndicator}. */
 export type DataGridSortIndicatorProps = {
   columnId: string;
   /** The sort to read. Default: the grid's sort from the provider; outside a provider the indicator renders nothing. */
-  sortState?: readonly SortSpec[];
-  className?: string;
+  sortState?: readonly SortSpec[] | undefined;
+  className?: string | undefined;
 };
 
 /**
@@ -22,16 +24,17 @@ export type DataGridSortIndicatorProps = {
 export function DataGridSortIndicator(props: DataGridSortIndicatorProps): ReactNode {
   const { columnId, className } = props;
   const providerSortState = useOptionalDataGridStore((s) => s.sortState);
+  const labels = useOptionalDataGridLabels();
   const sortState = props.sortState ?? providerSortState;
   if (!sortState) return null;
   const index = sortState.findIndex((s) => s.columnId === columnId);
   if (index === -1) return null;
-  const { direction } = sortState[index]!; // index !== -1 checked above, so it's a valid position
+  const { direction } = at(sortState, index);
   const Icon = direction === "asc" ? ChevronUp : ChevronDown;
   return (
     <span className={cn("ms-1 inline-flex items-center gap-0.5 text-muted-foreground", className)} data-grid-sort-indicator={direction}>
       <Icon className="size-3.5" />
-      {sortState.length > 1 && <span className="text-xs leading-none tabular-nums">{index + 1}</span>}
+      {sortState.length > 1 && <span className="text-xs leading-none tabular-nums">{labels ? labels.grid.number(index + 1) : index + 1}</span>}
     </span>
   );
 }

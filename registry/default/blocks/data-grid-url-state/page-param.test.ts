@@ -32,6 +32,10 @@ describe("serializePage / parsePage", () => {
     expect(parsePage("0")).toBe(1);
   });
 
+  it("writes a page past MAX_URL_PAGE as MAX_URL_PAGE, so it reads back as the last page it can hold", () => {
+    expect(parsePage(serializePage(MAX_URL_PAGE + 1))).toBe(MAX_URL_PAGE);
+  });
+
   it("caps the page at MAX_URL_PAGE and falls back to 1 beyond it", () => {
     expect(parsePage(String(MAX_URL_PAGE))).toBe(MAX_URL_PAGE);
     expect(parsePage(String(MAX_URL_PAGE + 1))).toBe(1);

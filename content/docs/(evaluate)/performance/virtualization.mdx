@@ -8,12 +8,12 @@ aliases: ["virtual scroll"]
 
 A grid cannot mount 100,000 rows and stay fast. Virtualization draws only the rows and columns in view, plus overscan: a few extra rows and columns past the edge. A large grid then scrolls like a small one.
 
-Virtualization is always on. No prop turns it off, and no row count switches it on.
+Virtualization is on by default, at any row count. `enableVirtualization={false}` turns it off, see [Turn virtualization off](#turn-virtualization-off).
 
 ## What the grid draws [#whats-virtualized]
 
-- **Rows.** The grid mounts the data rows that intersect the viewport, plus overscan. Row height is uniform (`rowHeight` or `density`), so finding the rows to mount is arithmetic. The grid measures no row. Row overscan is one row.
-- **Columns.** The grid mounts the unpinned columns that intersect the horizontal viewport, plus overscan. `columnOverscan` sets the extra columns on each side. The default is 1. A diagonal scroll recomputes rows and columns in the same tick.
+- **Rows.** The grid mounts the data rows that intersect the viewport, plus overscan. The grid measures a rendered row only when `getRowHeight` or `detailHeight` returns `"auto"` for it, and no other row. With one row height (`rowHeight` or `density`), the grid finds the rows to mount by arithmetic. With [`getRowHeight`](/docs/theme-style-language/variable-row-heights), the grid adds up the heights of the view once and finds the rows by a binary search, 17 steps at 100,000 rows. Row overscan is one row.
+- **Columns.** The grid mounts the unpinned columns that intersect the horizontal viewport, plus overscan. `columnOverscan` sets the extra columns on each side. The default is 1, and `Infinity` mounts every column. A diagonal scroll recomputes rows and columns in the same tick.
 - **Pinned parts.** Pinned columns and both pinned-row bands render at every scroll position. The area for the other rows and columns shrinks by the space that the pinned parts take. See [Column order and pinning](/docs/columns/column-order-pinning) and [Pinned rows](/docs/rows-pages-menus/pinned-rows).
 - **The active row.** If the active row is not among the rendered rows, the grid mounts it too. DOM focus survives a scroll.
 
@@ -27,13 +27,13 @@ On every scroll tick, the grid moves the canvas with one `translate`. It does no
 
 ### Overscan [#overscan]
 
-The base overscan covers the gap between one scroll tick and the next update of the rendered rows. During a fling or a scrollbar drag, the grid tracks the recent scroll speed. It grows the overscan on the leading edge only. The growth is at most 1,600 px of rows or columns on top of the base overscan. The trailing edge keeps the base overscan.
+The base overscan covers the gap between one scroll tick and the next update of the rendered rows. During a fling or a scrollbar drag, the grid tracks the recent scroll speed. It grows the overscan on the leading edge only. The growth is at most two viewports or 1,600 px, whichever is larger, on top of the base overscan. The trailing edge keeps the base overscan.
 
 A jump is a scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. A jump from the top to the middle of 100,000 rows mounts one screen of rows, not a screen plus a large buffer.
 
 ## Give the grid a bounded height [#bounded-height]
 
-Virtualization needs a scroll area with a fixed height. Without one, the viewport covers every row. When the viewport holds more than 200 rows, the grid sets `data-grid-unbounded` on its root and limits its height to `var(--data-grid-fallback-height, 100dvh)`. Set the variable, or give the grid a `className` with its own height, to change the limit.
+Virtualization needs a scroll area with a fixed height. Without one, the viewport covers every row. When the viewport holds more than 200 rows, the grid sets `data-grid-unbounded` on its root and limits its height to `var(--grid-fallback-height, 100dvh)`. Set the variable, or give the grid a `className` with its own height, to change the limit.
 
 To choose the height, give the grid, or a sized parent, an explicit height. Set `className="h-150"` on the grid, or use `h-full` inside a parent that has its own height:
 
@@ -47,7 +47,10 @@ const columns = defineColumns<Task>()([
 ] as const);
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
-  return <DataGrid data={tasks} columns={columns} className="h-150" />;
+  return (
+    <DataGrid aria-label="Rows" data={tasks} columns={columns} className="h-150"
+    />
+  );
 }
 ```
 
@@ -59,11 +62,39 @@ A grid can mount in a container with no size, such as a closed tab, a collapsed 
 
 A tab component that unmounts a closed panel unmounts the grid too. The grid then starts fresh when the panel opens: uncontrolled sorts, filters, and the scroll position reset. To keep them, keep the panel mounted. To keep only sorts and filters, control them with `sortState` and `filterState`.
 
+### Turn virtualization off [#turn-virtualization-off]
+
+`enableVirtualization={false}` on the grid mounts every row and column, also in a grid with a bounded height. The browser's find in page then reaches every row, and a full-page capture holds them all. The grid still scrolls in its own box.
+
+Each row mounts its cells, so a large grid gets slow. Above 1,000 rows the grid warns in development. Firefox clamps CSS grid lines at 10,000, so keep the row count under that. A server source in scroll mode still fetches only the rows in view, because [`onRenderedRowsChange`](/docs/events-state/column-viewport-events#onrenderedrowschange) reports only them. Keep virtualization on for large data, or page it. This grid renders all its rows:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+] as const);
+
+export function AllTasks({ tasks }: { tasks: Task[] }) {
+  return (
+    <DataGrid
+      aria-label="Rows"
+      data={tasks}
+      columns={columns}
+      enableVirtualization={false}
+      className="h-150"
+    />
+  );
+}
+```
+
 ## Fetch rows on demand [#beyond-rendering-fetching-data-on-demand]
 
 Virtualization decides what renders. It fetches nothing. If the page cannot load every row, use [scroll mode](/docs/scroll-mode/load-rows-while-scrolling). It fetches blocks of rows as they come into view and shows skeleton rows until they arrive.
 
-`onRenderedRowsChange` receives `{ start, end }`, the row range of the rendered rows with `end` excluded. The grid calls it after the row range changes, and once on mount. A scroll that stays inside the overscan does not call it again. The row range counts view indices, the positions in the sorted and filtered list. On a paged grid, a view index counts the rows of the shown page. While no client sort, filter, or paging is active, view indices equal data indices.
+`onRenderedRowsChange` receives `{ start, end }`, the row range of the rendered rows with `end` excluded. With virtualization off, it is the rows in view plus one row of overscan. The grid calls it after the row range changes, and once on mount. A scroll that stays inside the overscan does not call it again. The row range counts view indices, the positions in the sorted and filtered list. On a paged grid, a view index counts the rows of the shown page. While no client sort, filter, or paging is active, view indices equal data indices.
 
 The `overscan` option of scroll mode sets the extra rows that the hook fetches. It does not change the rows that the grid mounts.
 
@@ -73,3 +104,4 @@ The `overscan` option of scroll mode sets the extra rows that the hook fetches. 
 - [Row limits](/docs/performance/row-limits): the browser height limits
 - [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling): fetch rows on demand
 - [Pinned rows](/docs/rows-pages-menus/pinned-rows): bands that stay fixed
+- [Large data example](/docs/server-data-examples/large-data-example): scroll 100,000 rows in a live grid

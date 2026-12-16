@@ -12,7 +12,12 @@ import {
   type RowIdRangePresenceHighlight,
 } from "./presence-store";
 
-/** Default cap on the rects ONE range entry may paint (per contiguous fragment): a remote selection of scattered rows must not turn the overlay layer into thousands of divs. Override it with `useDataGridPresence({ maxRects })`; excess fragments are dropped and reported via the `onExcessRects` option. */
+/** React's CSSProperties has no custom properties; this one carries the presence color. */
+function presenceStyle(style: CSSProperties & { "--presence-color"?: string | undefined }): CSSProperties {
+  return style;
+}
+
+/** Default cap on the rects ONE range entry can paint (per contiguous fragment): a remote selection of scattered rows must not turn the overlay layer into thousands of divs. Override it with `useDataGridPresence({ maxRects })`; excess fragments are dropped and reported via the `onExcessRects` option. */
 export const MAX_RESOLVED_RECTS = 1024;
 
 const FALLBACK_PRESENCE_COLOR = "var(--color-primary)";
@@ -27,24 +32,25 @@ export function safePresenceColor(color: string): string {
 const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
   rect,
   color,
-  windowStart,
+  rowTracks,
   colOffset,
   pinStyle,
 }: {
   rect: GridRect;
   color: string;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
 }) {
   const safeColor = safePresenceColor(color);
-  return (
+  return rowTracks(rect).map((tracks, i) => (
     <div
+      key={i}
       data-grid-presence-overlay=""
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"
-      className="pointer-events-none border border-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_100%,transparent)] bg-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_12%,transparent)]"
-      style={{
+      className="pointer-events-none border border-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_100%,transparent)] bg-[color-mix(in_oklch,var(--presence-color,var(--color-primary))_12%,transparent)] forced-colors:border-2 forced-colors:border-dashed forced-colors:border-[Highlight]"
+      style={presenceStyle({
         // positioned: cells are position:relative, so a static overlay would paint below them;
         // out-of-flow when unpinned, so moving it does not re-lay out the canvas grid
         position: "absolute",
@@ -52,12 +58,11 @@ const PresenceHighlightOverlay = memo(function PresenceHighlightOverlay({
         "--presence-color": safeColor,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + rect.width + colOffset,
-        gridRowStart: rect.y - windowStart + 1,
-        gridRowEnd: rect.y + rect.height - windowStart + 1,
+        ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
-      } as CSSProperties}
+      })}
     />
-  );
+  ));
 });
 
 /** The remote user's name chip, anchored at a highlight range's top-left VISIBLE corner — only rendered by the caller when that corner survives the window clamp. */
@@ -65,16 +70,16 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
   rect,
   color,
   label,
-  windowStart,
+  rowTracks,
   colOffset,
   pinStyle,
 }: {
   rect: GridRect;
   color: string;
   label: string;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
 }) {
   const safeColor = safePresenceColor(color);
   return (
@@ -83,18 +88,17 @@ const PresenceLabelChip = memo(function PresenceLabelChip({
       data-pinned={pinStyle ? "" : undefined}
       aria-hidden="true"
       className="pointer-events-none z-20 flex items-start justify-start"
-      style={{
+      style={presenceStyle({
         "--presence-color": safeColor,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + colOffset + 1,
-        gridRowStart: rect.y - windowStart + 1,
-        gridRowEnd: rect.y - windowStart + 2,
+        ...rowTracks(rect)[0],
         ...pinStyle,
-      } as CSSProperties}
+      })}
     >
       <span
         // Lightness below 0.62 gives white text, above gives black; white stays where relative color syntax is missing.
-        className="-translate-y-1/2 rounded-sm bg-(--presence-color,var(--color-primary)) px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-(--presence-label-foreground,white) shadow-sm supports-[color:oklch(from_red_l_c_h)]:text-(--presence-label-foreground,oklch(from_var(--presence-color,var(--color-primary))_clamp(0,calc((0.62-l)*1000),1)_0_h_/_1))"
+        className="-translate-y-1/2 rounded-sm bg-(--presence-color,var(--color-primary)) px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-(--grid-presence-label-foreground,white) shadow-sm supports-[color:oklch(from_red_l_c_h)]:text-(--grid-presence-label-foreground,oklch(from_var(--presence-color,var(--color-primary))_clamp(0,calc((0.62-l)*1000),1)_0_h_/_1))"
       >
         {label}
       </span>
@@ -208,7 +212,7 @@ function contiguousRuns(values: number[]): { min: number; length: number }[] {
  * hooks inside `DataGridOverlays`'s render, keeping this function a plain (hook-free) renderer.
  */
 export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHighlight[], ctx: OverlayPluginCtx): ReactNode {
-  const { windowStart, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, splitRectByPinZones, clampRectToWindow } = ctx;
+  const { rowTracks, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, splitRectByPinZones, clampRectToWindow } = ctx;
   const pinned = hasAnyPin(pinTrack) ? pinTrack : undefined;
   const segment = (rect: GridRect) => (pinned ? splitRectByPinZones(rect, pinned) : [{ rect, pinStyle: undefined }]);
 
@@ -232,7 +236,7 @@ export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHigh
                 key={`presence-${i}-${j}`}
                 rect={seg.rect}
                 color={highlight.color}
-                windowStart={windowStart}
+                rowTracks={rowTracks}
                 colOffset={colOffset}
                 pinStyle={seg.pinStyle}
               />
@@ -242,7 +246,7 @@ export function renderPresenceOverlay(highlights: readonly ViewRangePresenceHigh
                 rect={{ x: highlight.range.x, y: highlight.range.y, width: 1, height: 1 }}
                 color={highlight.color}
                 label={highlight.label}
-                windowStart={windowStart}
+                rowTracks={rowTracks}
                 colOffset={colOffset}
                 pinStyle={topLeftPinStyle}
               />

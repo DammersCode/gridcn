@@ -44,7 +44,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
       plugins={[findReplace.plugin]}
     >
       <button onClick={() => findReplace.open()}>Find</button>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -55,7 +55,7 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## Find
 
-The Find field writes the grid's quick search. The highlights, the next and previous buttons, and the cells that Replace changes are the same cells. The toolbar search shows the same text. See [Quick search](/docs/sort-filter-search/quick-search).
+The Find field writes the grid's quick search. The highlights, the next and previous buttons, and the cells that Replace changes are the same cells. The toolbar search shows the same text. By [default](/docs/sort-filter-search/quick-search#search-mode), it also hides the rows without a match.
 
 The search is a literal text match. It ignores spaces at both ends of the Find text. Two toggles inside the Find field change the match:
 
@@ -68,13 +68,13 @@ The status line is the last row of the panel. It shows `2 of 4 cells` for the cu
 
 ### Typing
 
-The Find field waits for the `inputDebounceMs` prop of the grid (default 200 ms) after the last keystroke before it searches. <kbd>Enter</kbd> and blur search at once. Closing the panel with anything but <kbd>Escape</kbd> searches the waiting text.
+The Find field searches `inputDebounceMs` (default 200 ms) after the last keystroke. <kbd>Enter</kbd>, blur, and closing the panel with anything but <kbd>Escape</kbd> search at once.
 
 ## Replace
 
 Replace swaps each occurrence of the Find text in the search text of the cell, then converts the result with `fromText`.
 
-- **Replace** changes the current match and moves to the next one. After the last match, it moves to the first. When the active cell is a match, Replace changes that cell. When the new text still matches the Find text, the active cell still moves on.
+- **Replace** changes the current match and moves to the next one. After the last match, it moves to the first. When the active cell is a match, Replace changes that cell. When the new text still matches the Find text, the active cell still moves on. In a tree, it opens closed parents first.
 - **Replace all** changes every matching cell in the view.
 
 Each click writes one change with the source `"replace"`. With the [undo add-on](/docs/clipboard-undo/undo-redo) mounted, one undo reverts it. Replace all leaves the selection and the active cell where they are.
@@ -90,7 +90,7 @@ The status line shows how many cells changed and how many Replace skipped. With 
 
 ### Where Replace works
 
-Replace covers the visible columns of the rows in the view, on every page of a paged grid. Hidden columns, filtered-out rows, pinned rows, and the unloaded rows of a scroll-mode grid never change. With `scope: "selection"`, it covers only the selected cells.
+Replace covers the visible columns of the rows in the view. Hidden columns, columns with `searchable: false`, filtered-out rows, pinned rows, and unloaded rows never change. With `scope: "selection"`, it covers only the selected cells. Replace all skips rows under closed tree parents.
 
 One Replace all changes at most `replaceAllLimit` cells. When more cells match, the status line says so, and the next click continues. That click skips the cells the earlier one changed, even when the replacement contains the find text. A change to the find text, the replacement, or an option starts over.
 
@@ -107,7 +107,7 @@ import {
 
 export function useCheckedFindReplace() {
   return useDataGridFindReplace({
-    processReplace: async ({ plan, signal }) => {
+    processReplace: async ({ plan }, { signal }) => {
       const response = await fetch("/api/check-edit", {
         method: "POST",
         body: JSON.stringify(plan.patches),
@@ -164,13 +164,13 @@ Replace writes through the same path as an edit. `onDataChange` and `onSave` rec
 |---|---|---|---|
 | `scope` | `"view" \| "selection"` | `"view"` | Which cells Replace covers. |
 | `replaceAllLimit` | `number` | `10000` | Most cells one Replace all changes. Clamped to 1 to 100,000. |
-| `processReplace` | `({ plan, signal }) => plan \| false \| Promise` | none | Checks or changes the plan before it writes. `false` cancels. |
-| `findScope` | `"loaded" | "result"` | `"loaded"` | `"result"` steps through the whole server result. See [Find over the result](#find-over-the-result). |
+| `processReplace` | `({ plan }, { signal }) => plan \| false \| Promise` | none | Checks or changes the plan before it writes. `false` cancels. |
+| `findScope` | `"loaded" \| "result"` | `"loaded"` | `"result"` steps through the whole server result. See [Find over the result](#find-over-the-result). |
 | `className` | `string` | none | Classes merged into the panel root. |
 
 ### planReplace
 
-`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readonly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. The panel adds `"hidden"` for a `processReplace` patch on a hidden column. Find and replacement text longer than 1,000 characters is cut.
+`planReplace(state, find, replacement, options)` is the pure function behind the buttons. It returns `{ patches, skipped, remaining }` and writes nothing. Pass `patches` to `actions.updateCells(patches, { source: "replace" })` to write them. Each entry of `skipped` has a `reason`: `"readOnly"`, `"unparseable"`, `"too-long"`, `"no-occurrence"`, or `"hidden"`. The panel adds `"hidden"` for a `processReplace` patch on a hidden column. Find and replacement text longer than 1,000 characters is cut.
 
 ### Labels
 

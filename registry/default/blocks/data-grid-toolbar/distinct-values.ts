@@ -1,5 +1,5 @@
-import type { AnyColumnDef, CellType, CustomFilterOperator, DataGridReadState, FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
-import { displayText, filterOperatorInput, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { AnyColumnDef, CellType, ColumnFilter, CustomFilterOperator, DataGridReadState, FilterNode, FilterValue } from "@/registry/default/blocks/data-grid/data-grid";
+import { displayText, filterOperatorInput, hasBlankOperand, isFilterGroup, resolveCustomFilterOperators, makeFilterPredicate, pruneFilterSpecs, reportCallbackErrorOnce, rowAccessorFor, sortCollator, toSafeText, withSortLocale } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 export const DISTINCT_VALUES_CAP = 100_000;
 
@@ -8,11 +8,11 @@ export type DistinctValue = { key: string; text: string; label: string; count: n
 
 export type DistinctValues = { values: DistinctValue[]; capped: boolean; hasHoles: boolean };
 
-export type DistinctValuesInput = Pick<DataGridReadState, "data" | "columns" | "cellTypes" | "filterState"> & { filterMode?: "client" | "server"; filterJoin?: "and" | "or"; sortLocale?: string };
+export type DistinctValuesInput = Pick<DataGridReadState, "data" | "columns" | "cellTypes" | "filterState"> & { filterMode?: "client" | "server" | undefined; filterJoin?: "and" | "or" | undefined; sortLocale?: string | undefined };
 
 /** The filters that narrow a column's value list: every top-level entry but its own set filter. Under a root `"or"` no entry narrows, because an `or` list only widens. */
-export function narrowingFilters(state: { filterState: readonly FilterNode[]; filterJoin?: "and" | "or" }, columnId: string, custom?: ReadonlyMap<string, CustomFilterOperator>): FilterNode[] {
-  return state.filterJoin === "or" ? [] : state.filterState.filter((node) => !isOwnSetFilter(node, columnId, custom));
+export function narrowingFilters(state: { filterState: readonly FilterNode[]; filterJoin?: "and" | "or" | undefined }, columnId: string, custom?: ReadonlyMap<string, CustomFilterOperator>): FilterNode[] {
+  return state.filterJoin === "or" ? [] : pruneFilterSpecs(state.filterState, (filter) => !hasBlankOperand(filter)).filter((node) => !isOwnSetFilter(node, columnId, custom));
 }
 
 /** A top-level set row of the column: `isAnyOf`, `isNoneOf`, or a registered custom operator with `input: "list"`. */
@@ -27,7 +27,8 @@ function labelFor(cellType: CellType | undefined, raw: unknown, options: unknown
   if (!cellType) return toSafeText(raw);
   try {
     return toSafeText(displayText(cellType, raw, options));
-  } catch {
+  } catch (error) {
+    reportCallbackErrorOnce(cellType.toDisplayText ?? cellType.toText, "toText", "a cell type's toText threw, so the raw value is shown:", error, "[data-grid-toolbar]");
     return toSafeText(raw);
   }
 }
@@ -51,6 +52,19 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
   const passes = makeFilterPredicate(accessor, state.filterMode === "server" ? [] : narrowingFilters(state, columnId, custom));
 
   const matchCase = accessor.filterMatchCase?.(columnId) ?? false;
+  const cellType = column.type ? state.cellTypes[column.type] : undefined;
+  const setValues = columnSetValues(column, state.cellTypes);
+  if (setValues) {
+    const entriesAt = (row: number): readonly FilterValue[] => {
+      try {
+        return setValues(accessor.getValue?.(row, columnId), column.options);
+      } catch (error) {
+        reportCallbackErrorOnce(setValues, "setValues", "setValues threw:", error, "[data-grid-toolbar]");
+        return [];
+      }
+    };
+    return collectSetEntries(data, passes, entriesAt, matchCase, column.filter?.compare ?? cellType?.filter?.compare);
+  }
   const groups = new Map<string, { row: number; text: string; count: number }>();
   let capped = false;
   let hasHoles = false;
@@ -68,7 +82,6 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
     else capped = true;
   }
 
-  const cellType = column.type ? state.cellTypes[column.type] : undefined;
   const values: (DistinctValue & { row: number })[] = [];
   for (const [key, { row, text, count }] of groups) {
     values.push({ key, text, label: labelFor(cellType, accessor.getValue?.(row, columnId), column.options), count, row });
@@ -77,6 +90,72 @@ function collectDistinctValues(state: DistinctValuesInput, columnId: string, exc
   values.sort(compare ? (a, b) => compare(a.row, b.row) : (a, b) => sortCollator().compare(a.label, b.label));
   return { values: values.map(({ key, text, label, count }) => ({ key, text, label, count })), capped, hasHoles };
 }
+
+// Array.isArray narrows to any[]; this keeps the element type of the declared array
+const isList: (value: unknown) => value is readonly unknown[] = Array.isArray;
+
+/** A throw or a non-array result reads as no entries, so the row counts as one blank. */
+function safeEntriesAt(entriesAt: (row: number) => readonly FilterValue[], row: number): readonly FilterValue[] {
+  try {
+    const entries = entriesAt(row);
+    return isList(entries) ? entries : [];
+  } catch {
+    return [];
+  }
+}
+
+/** {@link collectDistinctValues} for a column with `setValues`: one key per entry, counted once per row. */
+function collectSetEntries(
+  data: readonly unknown[],
+  passes: (row: number) => boolean,
+  entriesAt: (row: number) => readonly FilterValue[],
+  matchCase: boolean,
+  compare: ((text: string, bound: string) => number) | undefined,
+): DistinctValues {
+  const groups = new Map<string, DistinctValue>();
+  let capped = false;
+  let hasHoles = false;
+  const add = (key: string, text: string, label: string) => {
+    const group = groups.get(key);
+    if (group) group.count++;
+    else if (groups.size < DISTINCT_VALUES_CAP) groups.set(key, { key, text, label, count: 1 });
+    else capped = true;
+  };
+  for (let row = 0; row < data.length; row++) {
+    if (data[row] === undefined) {
+      hasHoles = true;
+      continue;
+    }
+    if (!passes(row)) continue;
+    const entries = safeEntriesAt(entriesAt, row);
+    if (entries.length === 0) add("", "", "");
+    // A single entry needs no duplicate check; most cells hold one.
+    const seen = entries.length > 1 ? new Set<string>() : undefined;
+    for (const entry of entries) {
+      const text = toSafeText(entry?.value);
+      const key = matchCase ? text : text.toLowerCase();
+      if (seen?.has(key)) continue;
+      seen?.add(key);
+      add(key, text, toSafeText(entry?.label) || text);
+    }
+  }
+  const byLabel = (a: DistinctValue, b: DistinctValue) => sortCollator().compare(a.label, b.label);
+  const values = [...groups.values()];
+  values.sort(compare ? (a, b) => {
+    try {
+      const order = compare(a.text, b.text);
+      return Number.isNaN(order) ? byLabel(a, b) : order;
+    } catch (error) {
+      reportCallbackErrorOnce(compare, "filter.compare", "filter.compare threw:", error, "[data-grid-toolbar]");
+      return byLabel(a, b);
+    }
+  } : byLabel);
+  return { values, capped, hasHoles };
+}
+
+/** The column's `filter.setValues`, else its cell type's. */
+export const columnSetValues = (column: AnyColumnDef, cellTypes: Record<string, CellType>): ColumnFilter["setValues"] =>
+  column.filter?.setValues ?? (column.type ? cellTypes[column.type]?.filter?.setValues : undefined);
 
 /** The column's `filter.matchCase`, else its cell type's; `false` by default. */
 export const columnMatchCase = (column: AnyColumnDef, cellTypes: Record<string, CellType>): boolean =>

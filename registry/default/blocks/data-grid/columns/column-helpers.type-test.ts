@@ -54,7 +54,7 @@ assertEqual<"name", (typeof columns)[0]["id"]>(true);
 assertEqual<"age", (typeof columns)[1]["id"]>(true);
 assertEqual<5, (typeof columns)["length"]>(true);
 
-// --- null-widening: number/select/date accessorKey may point at the non-null field ---
+// --- null-widening: a number/select/date accessorKey can point at the non-null field ---
 
 const widenedNumber: TypedColumnDef<Row, "number"> = { id: "age", header: "Age", type: "number", accessorKey: "age" };
 void widenedNumber;
@@ -189,16 +189,7 @@ type NumberValue = CellValueOf<"number">;
 const numberValueCheck: NumberValue = null;
 void numberValueCheck;
 
-// --- method-shorthand variance: a column's own narrow TValue-specific cellClassName stays
-// assignable to ColumnDef<Row, unknown> (the array element type every consumer prop uses).
-// cellClassName is declared as method-shorthand in ColumnDef (bivariant check) specifically so
-// this holds (see types.ts's CellClassNameFnHolder doc comment) — this is a regression test for
-// that fix: if it were ever changed to a plain `TValue => ...` property (contravariant check),
-// this array literal would stop compiling. `validate` is DIFFERENT: it's a union of a function and
-// a non-callable StandardSchemaV1, which can't stay bivariant as a plain property no matter how
-// it's declared (proven while implementing #53) — so validate's own value type is `ColumnDef`'s
-// separate 3rd param (TValidate), erased to `any` at the array-element type below (documented,
-// single-field cast — see types.ts's ColumnDef.validate doc and store.tsx's AnyColumnDef doc).
+// --- a narrow cellClassName stays assignable to ColumnDef<Row, unknown> (method-shorthand, bivariant) ---
 
 const withNarrowCallbacks = defineColumns<Row>()([
   {
@@ -206,7 +197,7 @@ const withNarrowCallbacks = defineColumns<Row>()([
     header: "Age",
     accessorKey: "age",
     type: "number",
-    // narrow to `number | null`, not `unknown` — validate's own TValidate param erases separately (see above)
+    // validate erases through ColumnDef's third param TValidate, not through bivariance
     validate: (value) => (value !== null && value < 0 ? "must be non-negative" : null),
     // narrow to `number`, not `unknown` — would reject under a contravariant property check
     cellClassName: (ctx) => (ctx.value !== null && ctx.value < 0 ? "text-destructive" : undefined),

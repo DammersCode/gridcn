@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import type { SaveAck } from "./write-ack";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 
@@ -33,7 +33,7 @@ function deferred<T>() {
 function mount(onSave?: (change: DataChange<Row>) => void | Promise<SaveAck<Row>>, extra: Record<string, unknown> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
@@ -202,7 +202,7 @@ describe("stream into read-only targets", () => {
   it('keeps every read-only check for source "edit"', () => {
     const grid = mount();
     const columnOnly = grid.push([{ rowId: "a", columnId: "locked", value: "x" }, { rowId: "b", columnId: "byRow", value: "y" }], { source: "edit" });
-    expect(columnOnly.skipped.map((skip) => skip.reason)).toEqual(["readonly", "readonly"]);
+    expect(columnOnly.skipped.map((skip) => skip.reason)).toEqual(["readOnly", "readOnly"]);
     const readOnlyGrid = mount(undefined, { readOnly: true });
     const verdict = readOnlyGrid.push([{ rowId: "a", columnId: "note", value: "x" }], { source: "edit" });
     expect(verdict.applied).toBe(0);
@@ -268,8 +268,8 @@ describe("insertRows warnings", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount();
     act(() => {
-      m.state().actions.insertRows(0, 1);
-      m.state().actions.insertRows(0, 1);
+      m.state().actions.insertRowsAt(0, 1);
+      m.state().actions.insertRowsAt(0, 1);
     });
     expect(warn.mock.calls.filter(([message]) => String(message).includes("createRow"))).toHaveLength(1);
   });

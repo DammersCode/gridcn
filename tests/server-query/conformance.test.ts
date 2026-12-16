@@ -130,7 +130,7 @@ describe.each([
     const totals = await scoped.aggregates({ spec: { sorts: [], filters: [], searchText: "" }, columnIds: ["qty"] }, { context: { tenantId: 1 } });
     expect(totals["qty"]).toBe(FIXTURE_ROWS.filter((row) => row.tenantId === 1).reduce((sum, row) => sum + (row.qty ?? 0), 0));
     await expect(scoped.fetchRows(request([]), { context: { tenantId: undefined as never } })).rejects.toThrow();
-    await expect(scoped.fetchRows(request([]), {} as never)).rejects.toThrow();
+    await expect(scoped.fetchRows(request([]), {})).rejects.toThrow();
   });
 
   it("lists set values grouped without regard to case, blanks merged", async () => {

@@ -1,6 +1,6 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
-export { useDataGridHistory, type HistorySkip, type RecordedChange, type UseDataGridHistoryOptions, type UseDataGridHistoryResult } from "./use-data-grid-history";
+export { useDataGridHistory, type HistorySkip, type RecordedChange, type RecordSources, type UseDataGridHistoryOptions, type UseDataGridHistoryResult } from "./use-data-grid-history";
 export { useDataGridState, type UseDataGridStateOptions, type UseDataGridStateResult } from "./use-data-grid-state";
 
 // Relative on purpose: the shadcn CLI rewrites import paths, never augmentation module names.

@@ -8,6 +8,8 @@ aliases: ["multi row action"]
 
 A bulk bar needs the checked row ids and one write for each button. Checkbox row markers fill the ids. On a click, the grid API reads them.
 
+<ComponentPreview name="data-grid-bulk-actions-demo" />
+
 ## Before you start
 
 - Give every row a stable `id`, or pass `getRowId`.
@@ -17,7 +19,7 @@ A bulk bar needs the checked row ids and one write for each button. Checkbox row
 
 ## Steps
 
-1. Set `rowMarkers="checkbox"`. A checked marker adds its row id to `selection.rowIds`, and a cell range does not. A checkbox marker makes `checkedRowsLifetime` default to `'until-cleared'`, so a click on a cell keeps the checks. With `'until-click'`, a click on a cell clears them.
+1. Set `rowMarkers="checkbox"`. A checked marker adds its row id to `selection.rowIds`, and a cell range does not. Without `totalRowCount`, a checkbox marker makes `checkedRowsLifetime` default to `'until-cleared'`, so a click on a cell keeps the checks. With `'until-click'`, a click on a cell clears them.
 2. Keep a count in `onSelectionChange` and show the bar while the count is above zero.
 3. Hold the grid API in a ref and read `getSelection().rowIds` inside each click handler.
 4. Write the checked rows with one action per button.
@@ -78,19 +80,18 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
   return (
     <>
       {checkedCount > 0 && (
-        <div role="toolbar" aria-label="Bulk actions" className="flex gap-2">
+        <div role="group" aria-label="Bulk actions" className="flex gap-2">
           <span>{checkedCount} checked</span>
           <Button onClick={markShipped}>Mark shipped</Button>
           <Button onClick={deleteChecked}>Delete</Button>
           <Button onClick={exportChecked}>Export CSV</Button>
         </div>
       )}
-      <DataGrid
+      <DataGrid aria-label="Rows"
         {...grid}
         ref={gridRef}
         columns={columns}
         rowMarkers="checkbox"
-        checkedRowsLifetime="until-cleared"
         onSelectionChange={(next) => setCheckedCount(next.rowIds.length)}
       />
     </>
@@ -104,7 +105,7 @@ export function OrdersGrid({ initialOrders }: { initialOrders: Order[] }) {
 
 `editRows` is `updateRows` with `source: "edit"` and `reorder: "immediate"`. An `updateRows` call with `source: "stream"` stays off the undo stack and never reaches `onSave`.
 
-`editRows` returns `{ applied, skipped, pending }`. `applied` counts the cells it wrote. `skipped` lists each patch that did not land, with a `reason` such as `"readonly"` or `"invalid"`. `pending` is `true` while an async `validate` holds the batch.
+`editRows` returns `{ applied, skipped, pending }`. `applied` counts the cells it wrote. `skipped` lists each patch that did not land, with a `reason` such as `"readOnly"` or `"invalid"`. `pending` is `true` while an async `validate` holds the batch.
 
 `deleteRows` deletes the rows in one batch and clears the selection, so the bar hides itself. If the grid has `onBeforeDeleteRows`, that callback can cancel the delete.
 

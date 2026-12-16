@@ -28,7 +28,7 @@ export default function DataGridPointerDemo(): ReactNode {
           </Button>
         ))}
       </div>
-      <DataGrid className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} headerClickBehavior={behavior} />
+      <DataGrid aria-label="People" className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} headerClickBehavior={behavior} />
     </div>
   );
 }

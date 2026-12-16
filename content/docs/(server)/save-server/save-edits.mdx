@@ -45,7 +45,7 @@ async function save(change: DataChange<Order>) {
 
 export function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       onSave={save}
@@ -106,8 +106,8 @@ const server = useDataGridServerRows<Order>({
   fetchRows,
   onSave: save,
 });
-
-return <DataGrid {...server.gridProps} columns={columns} className="h-96" />;
+const grid = { ...server.gridProps, columns, className: "h-96" };
+return <DataGrid aria-label="Rows" {...grid} />;
 ```
 
 `refreshAfterSave` takes one of these values:
@@ -149,7 +149,8 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
   }
 
   return (
-    <DataGrid defaultData={rows} columns={columns} onSave={save} />
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      onSave={save} />
   );
 }
 ```

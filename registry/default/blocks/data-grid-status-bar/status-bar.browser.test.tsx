@@ -114,7 +114,9 @@ describe("status bar in a real browser", () => {
 
     await vi.waitFor(
       () => {
-        expect(statusBar()!).toHaveAttribute("title", "From the first 200,000 cells");
+        expect(statusBar()!).not.toHaveAttribute("title");
+        expect(statusBar()!.querySelector("[title]")).toHaveAttribute("title", "From the first 200,000 cells");
+        expect(statusBar()!.querySelector(".sr-only")!.textContent).toBe("From the first 200,000 cells");
       },
       { timeout: 15_000 },
     );

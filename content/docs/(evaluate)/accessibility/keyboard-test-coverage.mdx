@@ -6,7 +6,7 @@ type: reference
 aliases: ["tab order", "test matrix"]
 ---
 
-Browser tests drive the grid with a real keyboard in Chromium. The table lists what each test file checks. Paths start at `registry/default/blocks/`. [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) owns the shortcut list. Mod is Cmd on Apple platforms and Ctrl elsewhere.
+Browser tests drive the grid with a real keyboard in Chromium, Firefox, and WebKit. WebKit on Windows and macOS leaves buttons and links out of the Tab order, so the tests that Tab to them skip there. Linux WebKit in CI runs them. The table lists what each test file checks. Paths start at `registry/default/blocks/`. [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) owns the shortcut list. Mod is Cmd on Apple platforms and Ctrl elsewhere.
 
 ## Test status matrix [#test-status-matrix]
 
@@ -14,9 +14,9 @@ Browser tests drive the grid with a real keyboard in Chromium. The table lists w
 |---|---|---|
 | Roles, counts, indices | axe-core finds zero violations with column groups. It also finds zero on a fixture with a toolbar, checkbox markers, a pinned-top row, and a sorted column. Group headers carry row indexes and spans. | `data-grid/test/a11y.browser.test.tsx`, `data-grid/test/column-groups.browser.test.tsx` |
 | Tab entry | A Tab press reaches the grid. A second Tab leaves it. Shift+Tab from the first cell leaves backward. Marker checkboxes, select all, and the header menu trigger are not tab stops while the view has rows. | `data-grid/test/data-grid.browser.test.tsx`, `data-grid-context-menu/header-dropdown.browser.test.tsx` |
-| Zero-row headers | With zero rows, the filter button of each column is a tab stop, or the menu button when the column has no filter button. Enter or Space opens it. Shift+Alt+ArrowDown on the filter button opens the column menu. Other keys, such as ArrowRight and Delete, still reach the grid from a focused trigger. | `data-grid-toolbar/header-filter-zero-rows.browser.test.tsx`, `data-grid-context-menu/header-dropdown.browser.test.tsx` |
+| Zero-row headers | With zero rows, the filter button of each column is a tab stop, or the menu button when the column has no filter button. Enter or Space opens it. Shift+Alt+ArrowDown on the filter button opens the column menu. Other keys, such as ArrowRight and Delete, still reach the grid from a focused trigger. Without a header button the grid root is the tab stop, and the arrow keys scroll it. | `data-grid-toolbar/header-filter-zero-rows.browser.test.tsx`, `data-grid-context-menu/header-dropdown.browser.test.tsx`, `data-grid/test/zero-row-tab-stop.browser.test.tsx` |
 | Tab in an edit | Tab commits a text edit and moves focus to the next control after the grid. Tab in a select edit moves focus there too. | `data-grid/test/data-grid.browser.test.tsx` |
-| Arrow keys and scroll | Arrow keys move the active cell and scroll at the viewport edge. Mod+Enter scrolls the active cell into view without moving it. | `data-grid/test/data-grid.browser.test.tsx` |
+| Arrow keys and scroll | Arrow keys move the active cell and scroll at the viewport edge. Mod+Backspace scrolls the active cell into view without moving it. | `data-grid/test/data-grid.browser.test.tsx` |
 | Editing keys | A printable key opens the editor with that character. Enter edits with the caret at the end. Escape cancels. Delete clears a range. Enter and Escape during IME composition leave editors open. | `data-grid/test/data-grid.browser.test.tsx` |
 | Editor focus | axe-core finds zero violations with an editor open. Enter brings a clipped active cell into view. | `data-grid/test/a11y.browser.test.tsx`, `data-grid/test/parked-editor-focus.browser.test.tsx` |
 | Selection state | Every member of a range has `aria-selected`. With checkbox markers, rows read `aria-selected` as true or false. | `data-grid/test/a11y.browser.test.tsx`, `data-grid/test/row-aria-selected.browser.test.tsx` |
@@ -29,6 +29,9 @@ Browser tests drive the grid with a real keyboard in Chromium. The table lists w
 | Filter and sort lists | ArrowUp on a drag handle moves the row earlier, keeps focus on its handle, and announces the position. Backspace and Delete remove the row. Focus then moves to the next handle or the add button. | `data-grid-toolbar/toolbar.browser.test.tsx`, `data-grid-sort-list/sort-list.browser.test.tsx` |
 | Live regions | A keyboard check announces the checked total. A run of checks collapses into the last count. The region announces a row move. A filter announces the row count with `announceResults` and stays quiet without it. | `data-grid/test/sr-announcements.browser.test.tsx` |
 | Forced colors | With `forced-colors: active`, a cell error has a dashed outline. A search match has a solid outline. The active cell has a solid outline of at least 2 px. Without forced colors, none of these outlines draws. | `data-grid/test/forced-colors.browser.test.tsx` |
+| Tree rows | In the tree column, ArrowRight opens a closed parent and ArrowLeft closes an open one. ArrowLeft on a child moves to its parent. Right-to-left layouts mirror both keys. Enter edits the tree cell. axe-core finds zero violations with two levels open. | `data-grid/test/tree-rows.browser.test.tsx` |
+| Detail rows | Mod+Enter opens the detail row of the active row and moves focus into it. Escape returns focus to the active cell. Enter and Space on a focused toggle toggle once. Inputs, popovers, and a nested grid in the detail keep their keys. axe-core finds zero violations with a detail open. | `data-grid/test/detail-keyboard.browser.test.tsx` |
+| Cell and header controls | Enter and Space press a focused button or checkbox in a cell or a header. Shift+Tab onto a link in another row makes its cell active and keeps the link focused through a scroll. Enter and F2 on a read-only cell move the focus to its first control. Tab moves among the controls, and Escape returns to the cell. | `data-grid/test/cell-interactive-content.browser.test.tsx` |
 | Pinned rows | Keyboard navigation scrolls around the pinned-bottom band. | `data-grid-pinned-rows/test/pinned-rows.browser.test.tsx` |
 
 axe-core is a static checker. It does not confirm that a screen reader says the right thing at the right time. See [Accessibility gaps](/docs/accessibility/accessibility-gaps).
@@ -55,7 +58,7 @@ const keymap = {
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={tasks}
       columns={columns}
       getRowId={getRowId}
@@ -65,7 +68,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-With this binding, Tab moves the active cell. At the last column, Tab leaves the grid. Shift+Tab leaves it at the first column. On a group row, the label is one stop. Shift+Tab leaves the grid from the label. Tab leaves it from the label only when the label covers every column. In an edit, Tab still commits and moves focus out of the grid.
+With this binding, Tab moves the active cell. At the last column, Tab leaves the grid. Shift+Tab leaves it at the first column. On a group row, the label is one stop. Shift+Tab leaves the grid from the label. Tab leaves it from the label only when the label covers every column. In a text edit, Tab still commits and moves focus out of the grid.
 
 ## Touch targets [#touch-targets]
 

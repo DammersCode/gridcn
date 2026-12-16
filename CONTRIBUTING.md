@@ -25,8 +25,8 @@ pnpm types:check
 pnpm types:check:ts5             # consumer TypeScript 5.9 baseline
 pnpm lint
 pnpm lint:typed
-npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --coverage   # jsdom suite
-npx vitest run --project browser --bail=1   # real-Chromium suite
+npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --coverage   # jsdom suite
+npx vitest run --project browser --bail=1   # real-Chromium suite (BROWSER_ENGINE=firefox or webkit picks another engine)
 ```
 
 [DEVELOPMENT.md](DEVELOPMENT.md) and `AGENTS.md` list the full gate order and the extra CI steps to mirror before a push.

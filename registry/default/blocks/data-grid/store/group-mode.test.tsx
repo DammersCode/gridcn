@@ -5,7 +5,7 @@ import type { ColumnDef } from "../types";
 import type { ExpandedState, ServerGroupLayout, ServerGroupSlot } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { groupLayoutOfView, rowAtViewRow, rowIdAtViewRow } from "./view-rows";
 import { COLLAPSED, groupIdOf } from "./group-state";
 import { requestedGroupByOf } from "./group-sync";
@@ -162,6 +162,31 @@ describe("a layout the core refuses", () => {
     expect(onGroupByChange.mock.calls.map(([groupBy]) => groupBy)).toEqual([["region", "qty"], ["qty"], ["region"]]);
   });
 
+  it("reports page 1 once when a held groupBy change on an uncontrolled page 3 comes back as a prop", async () => {
+    const onPageChange = vi.fn();
+    const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), pageSize: 1, onPageChange } as unknown as InternalSyncProps;
+    const { store, state } = make({ pageSize: 1, defaultPage: 3, onPageChange });
+    act(() => state().actions.setGroupBy(["qty"]));
+    act(() => getInternalActions(store)._syncProps({ ...props, groupBy: ["qty"], groupLayout: undefined }));
+    await Promise.resolve();
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+    expect(state().page).toBe(1);
+  });
+
+  it("reports page 1 once on a controlled page when the props bring a held groupBy, before the page prop reads 1", async () => {
+    const onPageChange = vi.fn();
+    const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), pageSize: 1, onPageChange } as unknown as InternalSyncProps;
+    const { store, state } = make({ pageSize: 1, page: 3, onPageChange });
+    act(() => state().actions.setGroupBy(["qty"]));
+    await Promise.resolve();
+    expect(onPageChange).not.toHaveBeenCalled();
+    act(() => getInternalActions(store)._syncProps({ ...props, groupBy: ["qty"], groupLayout: undefined, page: 3 }));
+    await Promise.resolve();
+    act(() => getInternalActions(store)._syncProps({ ...props, groupBy: ["qty"], groupLayout: undefined, page: 1 }));
+    await Promise.resolve();
+    expect(onPageChange.mock.calls).toEqual([[1]]);
+  });
+
   it("reads the requested group columns until the prop brings them, and forgets them once groupBy is uncontrolled", () => {
     const onGroupByChange = vi.fn();
     const props = { data: data(), columns, getRowId: (r: Row, i: number) => r.id || `slot-${i}`, groupLayout: layout(), onGroupByChange } as unknown as InternalSyncProps;
@@ -211,7 +236,7 @@ describe("the layout prop", () => {
   function mount(first: ServerGroupLayout) {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (groupLayout: ServerGroupLayout, rows: Row[]) => (
@@ -249,22 +274,22 @@ describe("row actions under a server layout", () => {
     const onRowActionSkipped = vi.fn();
     const { state } = make({ createRow: () => row("n", "EU"), duplicateRow: (r: Row) => ({ ...r, id: `${r.id}c` }), onRowActionSkipped } as Partial<InternalSyncProps>);
     const { actions } = state();
-    expect(actions.insertRows(1, 1)).toEqual({ ok: false, reason: "server-groups" });
+    expect(actions.insertRowsAt(1, 1)).toEqual({ ok: false, reason: "server-groups" });
     expect(actions.duplicateRowsAt([1])).toEqual({ ok: false, reason: "server-groups" });
     expect(actions.deleteRowsAt([1])).toEqual({ ok: false, reason: "server-groups" });
-    expect(actions.reorderRows(1, 2)).toBe(false);
+    expect(actions.moveRowsAt(1, 2)).toMatchObject({ ok: false });
     expect(onRowActionSkipped.mock.calls.map(([event]) => event.reason)).toEqual(["server-groups", "server-groups", "server-groups", "server-groups"]);
   });
 
   it("leave a grid that does not group to its own rules", () => {
-    const { state } = make({ groupBy: undefined, groupLayout: undefined, createRow: () => row("n", "EU") } as Partial<InternalSyncProps>);
-    expect(state().actions.insertRows(1, 1).ok).toBe(true);
+    const { state } = make({ groupBy: undefined, groupLayout: undefined, createRow: () => row("n", "EU") });
+    expect(state().actions.insertRowsAt(1, 1).ok).toBe(true);
   });
 });
 
 describe("a group key with a lone surrogate", () => {
   it("groups the rows on the client and opens the group by its id", () => {
-    const { state } = make({ data: [row("1", "x\uD800"), row("2", "EU")], groupLayout: undefined, defaultExpanded: { mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "x\uD800" }])] } } as Partial<InternalSyncProps>);
+    const { state } = make({ data: [row("1", "x\uD800"), row("2", "EU")], groupLayout: undefined, defaultExpanded: { mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "x\uD800" }])] } });
     expect(state().groupLayout?.rows.map((node) => node.id)).toEqual(["__group:region=EU", "__group:region=x%uD800"]);
     expect(state().viewIndex).toHaveLength(3);
   });

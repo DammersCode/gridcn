@@ -147,7 +147,7 @@ describe("useDefaultCellMenuItems", () => {
     it.each(["cut", "copy"])("reports a failed %s", async (id) => {
       document.execCommand = vi.fn(() => false);
       vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-      vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+      vi.stubGlobal("ClipboardItem", class {});
       const onClipboardFailed = vi.fn();
       let cell: GridMenuItemSpec[] = [];
       renderProbe({ onClipboardFailed, onSpecs: (c) => { cell = c; } });
@@ -162,7 +162,7 @@ describe("useDefaultCellMenuItems", () => {
       renderProbe({ clipboardFailed: true, onSpecs: (c) => { cell = c; } });
       for (const id of ["cut", "copy"]) {
         expect(item(cell, id)?.disabled, id).toBe(true);
-        expect(item(cell, id)?.tooltip, id).toBe("clipboard access failed — use Ctrl+C or Ctrl+X");
+        expect(item(cell, id)?.tooltip, id).toBe("Clipboard access failed. Use Ctrl+C or Ctrl+X.");
       }
     });
 
@@ -171,7 +171,7 @@ describe("useDefaultCellMenuItems", () => {
       let cell: GridMenuItemSpec[] = [];
       renderProbe({ clipboardFailed: true, onSpecs: (c) => { cell = c; } });
       platform.mockRestore();
-      expect(item(cell, "copy")?.tooltip).toBe("clipboard access failed — use ⌘+C or ⌘+X");
+      expect(item(cell, "copy")?.tooltip).toBe("Clipboard access failed. Use ⌘+C or ⌘+X.");
     });
 
     it("keeps Cut and Copy enabled while no write failed", () => {
@@ -246,6 +246,28 @@ describe("useDefaultHeaderMenuItems", () => {
     expect(state!().visibleColumns.map((column) => column.id)).toEqual(["name", "score"]);
   });
 
+  it("moves the whole group from a column at the group's edge", () => {
+    let header: GridMenuItemSpec[] = [];
+    let state: (() => DataGridReadState) | null = null;
+    function StateProbe() {
+      const api = useDataGridStoreApi();
+      state = () => api.getState();
+      return null;
+    }
+    const grouped = [...columns, { id: "note", header: "Note", accessorKey: "name" as const }];
+    render(
+      <DataGridProvider data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
+        <DataGridRoot>
+          <StateProbe />
+          <Probe headerColumnId="score" onSpecs={(_c, h) => { header = h; }} />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    expect(item(header, "move-toward-end")?.disabled).toBe(false);
+    act(() => item(header, "move-toward-end")!.onClick!());
+    expect(state!().visibleColumns.map((column) => column.id)).toEqual(["note", "name", "score"]);
+  });
+
   it("disables both moves for a pinned column alone in its zone", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ pin: "start", onSpecs: (_c, h) => { header = h; } });
@@ -316,7 +338,7 @@ describe("delete-rows after a sort", () => {
     act(() => actions!.selectCellAt({ row: 0, col: 0 }));
     act(() => actions!.setRowCheckedAt(viewIndex(2), true));
     act(() => actions!.setRowCheckedAt(viewIndex(3), true));
-    act(() => actions!.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => actions!.setSortState([{ columnId: "name", direction: "asc" }]));
 
     act(() => item(specs, "delete-rows")!.onClick!());
 
@@ -329,12 +351,9 @@ describe("delete-rows after a sort", () => {
 describe("row items with only hidden checked rows", () => {
   it("disables Delete rows and Duplicate rows with the reason, and keeps the insert items enabled without one", async () => {
     let cell: GridMenuItemSpec[] = [];
+    let actions!: ReturnType<typeof useDataGridActions>;
     function Hidden() {
-      const actions = useDataGridActions();
-      useEffect(() => {
-        actions.setRowCheckedAt(viewIndex(0), true);
-        actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Bob" }]);
-      }, [actions]);
+      actions = useDataGridActions();
       cell = useDefaultCellMenuItems({ row: 0, canInsertRow: true, canDuplicateRow: true, pasteBlocked: false, onPasteBlocked: () => {} });
       return null;
     }
@@ -345,6 +364,10 @@ describe("row items with only hidden checked rows", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
+    act(() => {
+      actions.setRowCheckedAt(viewIndex(0), true);
+      actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Bob" }]);
+    });
     await waitFor(() => expect(item(cell, "delete-rows")?.disabled).toBe(true));
     expect(item(cell, "duplicate-rows")?.disabled).toBe(true);
     expect(item(cell, "delete-rows")?.tooltip).toBe("Only hidden rows are checked");
@@ -393,7 +416,7 @@ describe("Insert row anchor", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    await act(async () => api.getState().actions.setSorts([{ columnId: "score", direction: "desc" }]));
+    await act(async () => api.getState().actions.setSortState([{ columnId: "score", direction: "desc" }]));
     await act(async () => item(cell, "insert-row-below")?.onClick?.());
     expect((api.getState().data as Row[]).map((r) => r.id)).toEqual(["r0", "new", "r1"]);
   });

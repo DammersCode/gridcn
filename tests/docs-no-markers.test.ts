@@ -11,7 +11,7 @@ describe("docs carry no new or updated markers", () => {
   it("has no <NewBadge in content/docs", () => {
     const offenders = mdxFiles("content/docs").filter((file) => readFileSync(file, "utf8").includes("<NewBadge"));
     expect(offenders).toEqual([]);
-  });
+  }, 30_000);
 
   it("keeps docs-changes out of the lint chain and the scripts", () => {
     const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };

@@ -6,11 +6,11 @@ type: feature
 aliases: ["arrow keys", "tab key", "keyboard shortcuts in the grid", "default keymap"]
 ---
 
-The `keymap` is one data table that binds keys to grid actions. The grid handles a key only while DOM focus is inside the grid. <kbd>Tab</kbd> moves focus into the grid. Outside an edit, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the grid.
+The `keymap` is one data table that binds keys to grid actions. The grid handles a key only while DOM focus is inside the grid. <kbd>Tab</kbd> moves focus into the grid. Outside an edit, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the grid. In a [cell control](/docs/editing-cells/display-override#control-in-cell), they first move to the other controls of the cell.
 
 <ComponentPreview name="data-grid-keyboard-demo" />
 
-With zero rows, no cell can take focus. Each column header then has one tab stop. It is the filter button, or the menu button when the column has no filter button. Press <kbd>Enter</kbd> or <kbd>Space</kbd> on the filter button to open it and clear the filter that emptied the grid.
+With zero rows, no cell can take focus. Each column header then has one tab stop. It is the filter button, or the menu button when the column has no filter button. Press <kbd>Enter</kbd> or <kbd>Space</kbd> on the filter button to open it and clear the filter that emptied the grid. A grid without these buttons keeps one tab stop on the grid itself, and the arrow keys scroll it.
 
 ## Keyboard map [#keyboard-map]
 
@@ -28,15 +28,27 @@ A focused header button takes only <kbd>Enter</kbd> and <kbd>Space</kbd>, with o
 
 ## Move and edit
 
-- Arrow keys move the active cell. In a right-to-left grid, <kbd>ArrowRight</kbd> moves one column to the right on the screen. On a group row, the label is one stop: see [Row grouping keys](/docs/rows-pages-menus/row-grouping#keys).
+- Arrow keys move the active cell. In a right-to-left grid, <kbd>ArrowRight</kbd> moves one column to the right on the screen. On a group row, the label is one stop: see [Row grouping keys](/docs/rows-pages-menus/row-grouping#keys). In the tree column of a tree, <kbd>ArrowRight</kbd> and <kbd>ArrowLeft</kbd> open and close a parent: see [Tree data keys](/docs/rows-pages-menus/tree-data#keys).
 - <kbd>Alt</kbd>+<kbd>Arrow</kbd> moves the active cell and keeps the selection.
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Arrow</kbd> jumps along the row or column. From a non-empty cell whose neighbor is non-empty, it stops at the last non-empty cell of the run. From an empty cell, or from a non-empty cell whose neighbor is empty, it stops at the next non-empty cell. If there is none, it stops at the grid edge. With <kbd>Shift</kbd>, it scans from the far end of the selection and extends the selection to that cell.
-- <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the visible rows minus four.
-- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> scrolls the active cell into view without moving it.
-- <kbd>Enter</kbd>, <kbd>F2</kbd>, and <kbd>Space</kbd> start an edit. On a checkbox cell they toggle the value. A read-only grid does not edit.
+- <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the height of the viewport without the header and the pinned row bands. <kbd>PageUp</kbd> lands on the first row at or below that distance, so both keys move the same rows. On [checked rows](/docs/selection-shortcuts/checked-rows), <kbd>Shift</kbd>+<kbd>PageUp</kbd> and <kbd>Shift</kbd>+<kbd>PageDown</kbd> move the end of the span by the same step.
+- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Backspace</kbd> scrolls the active cell into view without moving it. With <kbd>Shift</kbd> added, the same keys [delete rows](/docs/rows-pages-menus/row-operations#default-shortcuts).
+- <kbd>Enter</kbd>, <kbd>F2</kbd>, and <kbd>Space</kbd> start an edit. On a checkbox cell they toggle the value. A read-only grid does not edit. In the tree column, <kbd>Enter</kbd> and <kbd>Space</kbd> edit an editable cell and otherwise open or close the parent.
+- On a cell that cannot be edited, <kbd>Enter</kbd> and <kbd>F2</kbd> move the focus to the first control in the cell. If the tree cell of a parent or the detail toggle cell cannot be edited, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the row instead. In a control, <kbd>Escape</kbd> returns the focus to the cell. See [Put a control in a cell](/docs/editing-cells/display-override#control-in-cell).
 - A printable key on the active cell starts an edit seeded with that character. A checkbox cell ignores it.
 - <kbd>Alt</kbd>+<kbd>Enter</kbd> opens the link of a link cell in a new tab.
-- <kbd>Shift</kbd>+<kbd>F10</kbd> opens the [cell menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) of the active cell on Windows and Linux. It needs `DataGridContextMenu`.
+- <kbd>Shift</kbd>+<kbd>F10</kbd> opens the [cell menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) of the active cell, or the header menu of a focused header. It needs `DataGridContextMenu`. On a keyboard where <kbd>F10</kbd> is a media key, hold <kbd>Fn</kbd> too, or bind `openCellMenu` to another key in `keymap`.
+
+### Detail row keys [#detail-row-keys]
+
+<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> (`toggleDetail`) opens or closes the detail row of the active row. It needs `detail` and `renderDetail`. When the key opens a detail row, focus moves to the detail cell. On the toggle cell, <kbd>Enter</kbd> and <kbd>Space</kbd> do the same when the cell has no editor. `toggleDetail: []` turns off all three keys.
+
+Inside a detail row, the grid takes two keys and leaves every other key to the content. A key that the content handles, such as <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in a form field that calls `preventDefault`, stays with the content:
+
+- <kbd>Escape</kbd> returns focus to the active cell of the row, and the detail row stays open. When the content handles <kbd>Escape</kbd> itself, focus stays in the detail row. An open popover and a nested grid handle it.
+- <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> closes the detail row and returns focus to the row. When a nested grid opens or closes its own detail row with the key, the outer detail row stays open.
+
+When the active cell sits on another row, focus returns to the cell of the detail's row in the same column. The range selection then clears. While a cell edit is open, both keys stay with the content, and the edit keeps going. A `commands` entry named `toggleDetail` or `cancel` runs in place of the built-in action, as on a cell.
 
 ## Row move keys [#moving-rows]
 
@@ -48,7 +60,7 @@ They need a `reorder` family `rowMarkers` mode. A read-only grid ignores them. S
 
 <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowUp</kbd> (`openColumnFilter`) opens the header filter of the focused header button's column, or else the active cell's column. It needs a `renderHeaderFilter` slot on the root and a column that offers a set filter. Otherwise it does nothing.
 
-<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowDown</kbd> (`openColumnMenu`) opens the column menu, which needs a `renderHeaderMenu` slot. It opens the menu of the focused header button's column, or else the active cell's column.
+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>ArrowDown</kbd> (`openColumnMenu`) opens the column menu, which needs a `renderHeaderMenu` slot. It opens the menu of the focused header button's column, or else the active cell's column. Without a `renderHeaderMenu` slot, the key cycles the sort of that column, as a header click does with `headerClickBehavior="sort"`.
 
 ## Two-stage Ctrl+A [#two-stage-ctrla]
 
@@ -58,7 +70,7 @@ The first <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd> selects the data region ar
 
 ## Escape key [#escape-clears-the-selection]
 
-With no editor open, <kbd>Esc</kbd> (`cancel`) clears the whole selection: the cell range and its stack, the checked rows, and the selected columns. To keep a selection across <kbd>Esc</kbd>, unbind `cancel`. The built-in text editors still cancel an edit on <kbd>Esc</kbd>.
+With no editor open, <kbd>Esc</kbd> (`cancel`) clears the whole selection: the cell range and its stack, the checked rows, and the selected columns. When a control in a cell has the focus, <kbd>Esc</kbd> returns the focus to the cell and keeps the selection. With a `cancel` command in `commands`, <kbd>Esc</kbd> on a button runs the command, and an input keeps <kbd>Esc</kbd>. To keep a selection across <kbd>Esc</kbd>, unbind `cancel`. The built-in text editors still cancel an edit on <kbd>Esc</kbd>.
 
 The following example unbinds `cancel`:
 
@@ -73,7 +85,7 @@ const columns = defineColumns<Task>()([
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={tasks}
       columns={columns}
       keymap={{ cancel: [] }}

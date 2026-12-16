@@ -35,6 +35,7 @@ function makeState(overrides: Partial<DataGridStoreState> = {}): DataGridStoreSt
     viewIndex: [0, 1, 2],
     cellTypes: { text: textCellType as never },
     labels: DEFAULT_LABELS,
+    filterState: [],
     selection: { current: null, rows: CompactSelection.empty(), columns: CompactSelection.empty() },
     ...overrides,
   } as unknown as DataGridStoreState;
@@ -81,9 +82,9 @@ function tableOf(iframe: HTMLIFrameElement): { rows: string[][]; headers: string
   const doc = iframe.contentDocument!;
   const table = doc.querySelector("table")!;
   const thead = table.querySelector("thead");
-  const headers = thead ? [...thead.querySelectorAll("th")].map((th) => th.textContent!) : null;
+  const headers = thead ? [...thead.querySelectorAll("th")].map((th) => th.textContent) : null;
   const rows = [...table.querySelectorAll("tbody > tr")].map((tr) =>
-    [...tr.querySelectorAll("td")].map((td) => td.textContent!),
+    [...tr.querySelectorAll("td")].map((td) => td.textContent),
   );
   const note = doc.querySelector("p")?.textContent ?? null;
   return { rows, headers, note };
@@ -115,6 +116,18 @@ describe("printGrid direction", () => {
 });
 
 describe("printGrid", () => {
+  it("rejects with the reason of an aborted signal and opens no dialog, also without a source", async () => {
+    const { spy, restore } = stubIframePrint();
+    try {
+      const reason = new Error("stop");
+      await expect(printGrid(makeState(), { signal: AbortSignal.abort(reason) })).rejects.toBe(reason);
+      expect(spy).not.toHaveBeenCalled();
+      expect(document.querySelector("iframe")).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
   it("opens a hidden sandboxed iframe with a CSP meta and calls print once", () => {
     const { spy, restore } = stubIframePrint();
     try {
@@ -189,6 +202,27 @@ describe("printGrid", () => {
     }
   });
 
+  it("prints the checked rows for the checked-rows scope", () => {
+    const { restore } = stubIframePrint();
+    try {
+      printGrid(makeState({ selection: { current: null, rows: CompactSelection.fromArray([1]), columns: CompactSelection.empty() } }), { scope: "checked-rows" });
+      expect(tableOf(lastIframe()).rows).toEqual([["Bob", "b"]]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("prints the selected block for the ranges scope", () => {
+    const { restore } = stubIframePrint();
+    try {
+      const current = { cell: { col: 0, row: 1 }, range: { x: 0, y: 1, width: 2, height: 1 }, rangeStack: [] };
+      printGrid(makeState({ selection: { current, rows: CompactSelection.empty(), columns: CompactSelection.empty() } }), { scope: "ranges" });
+      expect(tableOf(lastIframe()).rows).toEqual([["Bob", "b"]]);
+    } finally {
+      restore();
+    }
+  });
+
   it("prints visible columns only, in view order", () => {
     const { restore } = stubIframePrint();
     try {
@@ -252,7 +286,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows: 3 });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows: 3 });
       const { rows, note } = tableOf(lastIframe());
       expect(rows).toHaveLength(3);
       expect(note).toBe("Printed 3 of 10 rows");
@@ -269,7 +303,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10_001 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows });
       expect(tableOf(lastIframe()).note).toBe(expectedNote);
     } finally {
       restore();
@@ -280,16 +314,14 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const data = Array.from({ length: 10_001 }, (_, i) => ({ id: String(i), name: `p${i}`, note: "n" }));
-      printGrid(makeState({ data: data as never, viewIndex: data.map((_, i) => i) }), { maxRows: Number.POSITIVE_INFINITY });
+      printGrid(makeState({ data: data, viewIndex: data.map((_, i) => i) }), { maxRows: Number.POSITIVE_INFINITY });
       expect(tableOf(lastIframe()).rows).toHaveLength(10_001);
     } finally {
       restore();
     }
   });
 
-  // 500,000 DOM cells in jsdom take several seconds even on a quiet machine; under the parallel
-  // unit-suite load the default 5 s timeout flakes, so give the test the generous wall budget
-  // commit-perf.test.ts uses for its heavy cases.
+  // jsdom nodes are slow: empty cells skip 500,000 text nodes, and only the rows are counted, not read
   it("cuts the printed rows to fit the 500,000-cell ceiling", () => {
     const { restore } = stubIframePrint();
     try {
@@ -298,20 +330,21 @@ describe("printGrid", () => {
       const rowCount = 10_000;
       const data = Array.from({ length: rowCount }, (_, i) => {
         const row: Record<string, unknown> = { id: String(i) };
-        for (let c = 0; c < columnCount; c++) row[`c${c}`] = "v";
+        for (let c = 0; c < columnCount; c++) row[`c${c}`] = "";
         return row;
       });
       // 10,000 rows x 60 columns = 600,000 cells: the ceiling (floor(500,000 / 60) = 8,333) must cut them
       printGrid(
         makeState({
-          data: data as never,
+          data: data,
           viewIndex: data.map((_, i) => i),
-          visibleColumns: columns as never,
+          visibleColumns: columns,
           cellTypes: { text: textCellType as never },
         }),
       );
-      const { rows, note } = tableOf(lastIframe());
-      expect(rows).toHaveLength(Math.floor(500_000 / columnCount));
+      const doc = lastIframe().contentDocument!;
+      expect(doc.querySelectorAll("tbody > tr")).toHaveLength(Math.floor(500_000 / columnCount));
+      const note = doc.querySelector("p")?.textContent;
       expect(note).toBe(`Printed ${Math.floor(500_000 / columnCount).toLocaleString("en-US")} of ${rowCount.toLocaleString("en-US")} rows`);
     } finally {
       restore();
@@ -378,7 +411,7 @@ describe("printGrid", () => {
     const { restore } = stubIframePrint();
     try {
       const wide = Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, header: `C${i}`, accessorKey: `c${i}`, type: "text" }));
-      printGrid(makeState({ visibleColumns: wide as never, data: [], viewIndex: [] }));
+      printGrid(makeState({ visibleColumns: wide, data: [], viewIndex: [] }));
       expect(lastIframe().contentDocument!.querySelector("style")!.textContent).toContain("A4 landscape");
       printGrid(makeState(), { orientation: "landscape" });
       expect(lastIframe().contentDocument!.querySelector("style")!.textContent).toContain("A4 landscape");
@@ -458,7 +491,7 @@ describe("printGrid with a source and the extra options", () => {
     const { spy, restore } = stubIframePrint();
     try {
       const source = vi.fn((_ctx: ExportSourceContext) => sourceRows(2));
-      const result = await printGrid(makeState({ sortState: [], filterState: [], searchText: "q" } as never), { source });
+      const result = await printGrid(makeState({ sortState: [], filterState: [], searchText: "q" }), { source });
       expect(result).toEqual({ rowCount: 2, truncated: false });
       expect(tableOf(lastIframe()).rows).toEqual([["n0", "t0"], ["n1", "t1"]]);
       expect(source.mock.calls[0]![0]).toMatchObject({ columnIds: ["name", "note"], spec: { sorts: [], filters: [], searchText: "q" } });

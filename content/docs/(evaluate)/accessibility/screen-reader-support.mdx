@@ -18,6 +18,8 @@ The target is WCAG 2.2 AA. gridcn makes no conformance claim and has had no conf
 
 The scroll root has `role="grid"`, a rendered row `role="row"`, a data cell `role="gridcell"`, and a column header `role="columnheader"`.
 
+While the grid groups rows or shows a tree, the root has `role="treegrid"`. Each row has `aria-level`, `aria-posinset`, and `aria-setsize`, also when only part of its set is rendered. An expandable group row has `aria-expanded`. In a tree, `aria-expanded` sits on the tree cell of each parent. In the tree column, <kbd>Enter</kbd> edits an editable cell and otherwise opens or closes the parent. <kbd>ArrowRight</kbd> and <kbd>ArrowLeft</kbd> open and close it. See [Row grouping](/docs/rows-pages-menus/row-grouping#keys) and [Tree data](/docs/rows-pages-menus/tree-data#keys).
+
 The marker column holds `gridcell` cells and a `columnheader` with a screen-reader-only label (`labels.markers.columnHeader`). A checkbox cell is a display-only `role="checkbox"` with `aria-checked`. Its `aria-label` is the `headerText`, a string header, or the column id.
 
 ### Counts and indices [#the-aria-index-and-count-model]
@@ -30,16 +32,17 @@ The marker column holds `gridcell` cells and a `columnheader` with a screen-read
 |---|---|
 | First | Header rows: one per group level, then the column header row. |
 | Second | Pinned-top rows. |
-| Third | Data rows. |
+| Third | The error bar row, only while an error shows. `aria-rowcount` includes it. |
+| Fourth | Data rows. |
 | Last | Pinned-bottom rows. |
 
-With column groups, each header row has `aria-rowindex`. A grid without groups has one header row and no `aria-rowindex` on it. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
+Each header row has `aria-rowindex`, starting at 1. A grid without column groups has one header row. A group header has `aria-colindex` for its first column and `aria-colspan` for the columns it covers. A column that spans several header rows has `aria-rowspan`.
 
 The marker column sits outside this index space. It has no `aria-colindex`. `aria-colcount` counts the visible data columns only. Virtualization mounts a subset of columns, and each mounted cell keeps its true `aria-colindex`.
 
 ### Sort and state [#sort-and-read-only-state]
 
-A sortable column header has `aria-sort` set to `ascending`, `descending`, or `none`. The attribute appears in every `headerClickBehavior` mode. The visual arrow shows on every sorted column that has a string header. A column with `sortable: false` has `aria-sort` and an arrow only while a sort that your code set applies to it. The header click never sorts it.
+A sortable column header has `aria-sort` set to `ascending`, `descending`, or `none`. The attribute appears in every `headerClickBehavior` mode. The visual arrow shows on every sorted column, unless the column sets `sortIndicator: false`. A column with `sortable: false` has `aria-sort` and an arrow only while a sort that your code set applies to it. The header click never sorts it.
 
 With `readOnly`, the root has `aria-readonly`. While any of `enableRangeSelection`, `enableRowSelection`, `enableColumnSelection`, or `enableMultiRange` is true, the root has `aria-multiselectable`. All four default to `true`.
 
@@ -49,9 +52,9 @@ A cell with a validation error has `aria-invalid="true"` and the message in `ari
 
 ### Roving tabindex [#roving-tabindex]
 
-The grid uses the roving tabindex pattern. Before a cell is active, the root of a grid with rows is the one tab stop (`tabindex="0"`). Once a cell is active, only that cell has `tabindex="0"`. The other cells and the root have `-1`. With zero rows, the root has `-1`.
+The grid uses the roving tabindex pattern. Before a cell is active, the root of a grid with rows is the one tab stop (`tabindex="0"`). Once a cell is active, only that cell has `tabindex="0"`. The other cells and the root have `-1`.
 
-With zero rows, the filter button of each column is a tab stop, or the menu button when the column has no filter button. A header with neither has no tab stop. While the view has rows, no header is a tab stop.
+With zero rows, the filter button of each column is a tab stop, or the menu button when the column has no filter button. A header with neither has no tab stop. When no header has a tab stop, the root stays the tab stop, and the arrow and page keys scroll it. While the view has rows, no header is a tab stop.
 
 DOM focus follows the active cell. The active row stays mounted after it scrolls out of view, so focus stays. Pinned-row cells and skeleton cells have no `tabindex`.
 

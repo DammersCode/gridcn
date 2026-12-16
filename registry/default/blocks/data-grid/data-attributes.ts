@@ -40,7 +40,7 @@ export const GRID_ATTR = {
   rowsCanvas: "data-grid-rows-canvas",
   /** header.tsx: the sticky header row layer. */
   headerLayer: "data-grid-header-layer",
-  /** header.tsx (columns) / body.tsx (rows): the reorder drop-position indicator. */
+  /** drop-line.tsx: the drop line of column and row reorder (header.tsx, body.tsx), the sort list, and the filter menu. */
   dropIndicator: "data-grid-drop-indicator",
   /** rows/marker-cell.tsx: the checkbox glyph inside a marker cell (`'checkbox'`/`'both'` modes) — its press keeps the row-select gesture and never arms a reorder. */
   markerCheckbox: "data-grid-marker-checkbox",
@@ -88,12 +88,16 @@ export const GRID_ATTR = {
   emptyState: "data-grid-empty-state",
   /** root.tsx: the consumer `loadingState` node's container (rendered while `loading` is true, in place of the built-in skeleton/bar). */
   loadingState: "data-grid-loading-state",
-  /** root.tsx: `"left" | "right" | "top" | "bottom"`, a frozen-edge shadow shown while scrolled past that edge. */
+  /** error-bar.tsx: the `role="alert"` of the error bar (rendered while `error` is set). */
+  errorState: "data-grid-error-state",
+  /** root.tsx: `"start" | "end" | "top" | "bottom"`, the one cue of that edge while scrolled past it: a shadow at a pinned band (`data-pinned`), else a fade. */
   pinShadow: "data-grid-pin-shadow",
   /** cell-types/date.tsx, cell-types/select.tsx: a cell-type's own editor popup/portal content — `use-grid-interaction.ts` ignores pointer/click events that land inside one. */
   cellEditor: "data-grid-cell-editor",
   /** root.tsx: present (`""`) on the grid root once its first commit settled; cells mounted before that never take focus. */
   settled: "data-grid-settled",
+  /** Consumer marker: a press inside an element carrying it keeps the cell range, so an outside toolbar button can read `getSelection()`. */
+  keepSelection: "data-grid-keep-selection",
   /** search.tsx, find-replace-panel.tsx: a control group whose focus survives the active cell moving (match stepping). */
   keepFocus: "data-grid-keep-focus",
   /** overlays.tsx: the selection-range overlay(s). */
@@ -129,6 +133,8 @@ export const GRID_ATTR = {
   toolbar: "data-grid-toolbar",
   /** root.tsx and data-grid-toolbar/toolbar.tsx: this provider instance's id (a React `useId` value); scopes `data-grid-toolbar/search.tsx`'s mod+F capture to this grid, never a sibling grid. */
   instance: "data-grid-instance",
+  /** rows/detail-row.tsx: the `role="row"` of an open detail row; its value is the owning grid's instance id. That grid ignores the events from inside it; the detail row handles Escape and `toggleDetail` itself. Its panel carries `data-grid-detail-panel`. */
+  detail: "data-grid-detail",
   /** data-grid-toolbar/columns-menu.tsx: the show/hide-columns dropdown menu content. */
   columnsMenu: "data-grid-columns-menu",
   /** data-grid-toolbar/filter-menu.tsx: the active-filter-count badge on the filter trigger button. */
@@ -151,7 +157,7 @@ export const GRID_ATTR = {
   rowChanged: "data-row-changed",
   /** root.tsx: the names of the consumer hooks whose promise is pending, space separated; absent while none is. */
   gatePending: "data-gate-pending",
-  /** root.tsx: present (`""`) once the viewport held more rows than the render cap; the root then takes `max-height: var(--data-grid-fallback-height, 100dvh)`. */
+  /** root.tsx: present (`""`) once the viewport held more rows than the render cap; the root then takes `max-height: var(--grid-fallback-height, 100dvh)`. */
   unbounded: "data-grid-unbounded",
 } as const;
 
@@ -178,6 +184,7 @@ export type GridAttrValue = {
   [GRID_ATTR.resizing]: "true";
   [GRID_ATTR.searchMatch]: "true";
   [GRID_ATTR.pinnedRow]: "true";
+  [GRID_ATTR.detail]: string;
 };
 
 /** Builds a `[data-grid-marker-cell]` / `[data-grid-pin-shadow="start"]` CSS-attribute-selector string for `querySelector`/`closest`. */

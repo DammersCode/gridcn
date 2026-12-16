@@ -7,10 +7,10 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useDataGridCellTypes,
-  useDataGridLabels,
   type AnyColumnDef,
   type FilterOperator,
   type GridCellTypes,
+  type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { resolveCustomFilterOperators, resolveFilterValueInput, resolveSelectChoices, useDataGridInputDebounce, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { operatorIsAnyOf, operatorIsBetween } from "./operators-for-column-type";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridFilterValueInput}. */
 export type DataGridFilterValueInputProps = {
@@ -34,6 +35,8 @@ export type DataGridFilterValueInputProps = {
   operator: FilterOperator;
   value: string | [string, string] | string[] | undefined;
   onValueChange: (value: string | [string, string] | string[]) => void;
+  /** Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
 /** Debounces a single text/number/date input's keystrokes into one commit, with the provider's `inputDebounceMs`. */
@@ -48,7 +51,7 @@ function SingleValueInput(props: {
   value: string;
   onValueChange: (value: string) => void;
   ariaLabel: string;
-  placeholder?: string;
+  placeholder?: string | undefined;
 }) {
   const { type, value, onValueChange, ariaLabel, placeholder } = props;
   const { inputProps } = useFilterInput(value, onValueChange);
@@ -84,7 +87,7 @@ function BetweenValueInput(props: {
   });
 
   return (
-    <ButtonGroup className="w-full">
+    <ButtonGroup className="w-full max-sm:flex-col max-sm:[&>input]:border-s!">
       <Input type={type} {...fromInput.inputProps} aria-label={fromAriaLabel} className="h-8 w-full" />
       <Input type={type} {...toInput.inputProps} aria-label={toAriaLabel} className="h-8 w-full" />
     </ButtonGroup>
@@ -102,16 +105,18 @@ function AnyOfValueInput(props: {
   onValueChange: (value: string[]) => void;
   ariaLabel: string;
   summary: string;
+  matchCase: boolean;
 }) {
-  const { choices, selected, onValueChange, ariaLabel, summary } = props;
-  const selectedLower = new Set(selected.map((value) => value.toLowerCase()));
+  const { choices, selected, onValueChange, ariaLabel, summary, matchCase } = props;
+  const keyOf = (value: string) => setFilterKey(value, matchCase);
+  const selectedKeys = new Set(selected.map(keyOf));
   const toggle = (choice: string, checked: boolean) => {
-    const next = new Set(selectedLower);
-    if (checked) next.add(choice.toLowerCase());
-    else next.delete(choice.toLowerCase());
-    const choiceValues = new Set(choices.map((c) => c.value.toLowerCase()));
+    const next = new Set(selectedKeys);
+    if (checked) next.add(keyOf(choice));
+    else next.delete(keyOf(choice));
+    const choiceKeys = new Set(choices.map((c) => keyOf(c.value)));
     // committed order is the column's own, not click order; values outside `choices` stay last
-    onValueChange([...choices.map((c) => c.value).filter((v) => next.has(v.toLowerCase())), ...selected.filter((v) => !choiceValues.has(v.toLowerCase()))]);
+    onValueChange([...choices.map((c) => c.value).filter((v) => next.has(keyOf(v))), ...selected.filter((v) => !choiceKeys.has(keyOf(v)))]);
   };
 
   return (
@@ -119,7 +124,7 @@ function AnyOfValueInput(props: {
       <DropdownMenuTrigger
         render={
           <Button type="button" variant="outline" className="h-8 w-full justify-start font-normal" aria-label={ariaLabel}>
-            <span className="truncate">{summary}</span>
+            <span className="truncate" title={summary}>{summary}</span>
           </Button>
         }
       />
@@ -127,7 +132,7 @@ function AnyOfValueInput(props: {
         {choices.map((choice) => (
           <DropdownMenuCheckboxItem
             key={choice.value}
-            checked={selectedLower.has(choice.value.toLowerCase())}
+            checked={selectedKeys.has(keyOf(choice.value))}
             onCheckedChange={(checked) => toggle(choice.value, checked)}
           >
             {choice.label}
@@ -138,14 +143,16 @@ function AnyOfValueInput(props: {
   );
 }
 
-function SetValueBody(props: { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void }): ReactNode {
-  const { column, selected, onValueChange } = props;
-  const labels = useDataGridLabels().toolbar;
+type SetValueBodyProps = { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void; onError: DataGridFilterValueInputProps["onError"] };
+
+function SetValueBody(props: SetValueBodyProps): ReactNode {
+  const { column, selected, onValueChange, onError } = props;
+  const labels = useToolbarLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const storeApi = useDataGridStoreApi();
   const listId = useId();
   const search = useDebouncedSearch();
-  const server = useServerFilterValues(column, search.query);
+  const server = useServerFilterValues(column, search.query, undefined, true, onError);
   const [localOptions] = useState<(SetFilterOption & { text: string })[]>(() =>
     server ? [] : distinctColumnValues(storeApi.getState(), column.id).values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)),
   );
@@ -182,18 +189,18 @@ function SetValueBody(props: { column: AnyColumnDef; selected: readonly string[]
 }
 
 /** The `isAnyOf`/`isNoneOf` input for a column without `choices`: a popover list of the column's distinct values, or of the `fetchFilterValues` answer. Values outside the list stay in the selection. */
-function SetValueInput(props: { column: AnyColumnDef; selected: readonly string[]; onValueChange: (value: string[]) => void; ariaLabel: string; summary: string }): ReactNode {
+function SetValueInput(props: SetValueBodyProps & { ariaLabel: string; summary: string }): ReactNode {
   const { ariaLabel, summary, ...body } = props;
   return (
     <Popover>
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" className="h-8 w-full justify-start font-normal" aria-label={ariaLabel}>
-            <span className="truncate">{summary}</span>
+            <span className="truncate" title={summary}>{summary}</span>
           </Button>
         }
       />
-      <PopoverContent align="start" className="w-64">
+      <PopoverContent align="start" className="w-64" aria-label={ariaLabel}>
         <SetValueBody {...body} />
       </PopoverContent>
     </Popover>
@@ -204,12 +211,12 @@ function SetValueInput(props: { column: AnyColumnDef; selected: readonly string[
  * Filter-row value input: renders the widget the filtered column's cell type declares in
  * `filter.valueInput` (a number, date, true/false, choices, or text input, or the type's own
  * component), with a type-name default, and debounces text/number/date keystrokes so typing never
- * triggers a `setFilters` view-index rebuild per character. `isBetween` renders two of the
+ * triggers a `setFilterState` view-index rebuild per character. `isBetween` renders two of the
  * column's typed input side by side instead of one.
  */
 export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): ReactNode {
-  const { column, operator, value, onValueChange } = props;
-  const labels = useDataGridLabels();
+  const { column, operator, value, onValueChange, onError } = props;
+  const labels = useToolbarLabels();
   const cellTypes = useDataGridCellTypes();
   const valueInput = column ? resolveFilterValueInput(column, column.type ? cellTypes[column.type] : undefined) : "text";
 
@@ -221,6 +228,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
 
   const custom = column ? resolveCustomFilterOperators(column, column.type ? cellTypes[column.type] : undefined) : undefined;
   if (operatorIsAnyOf(operator, custom)) {
+    // a column with an any-of input carries select options
     const choices = resolveSelectChoices((column?.options as GridCellTypes["select"]["options"] | undefined)?.choices);
     const selected = Array.isArray(value) ? value : [];
     if (column && choices.length === 0) {
@@ -229,6 +237,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
           column={column}
           selected={selected}
           onValueChange={onValueChange}
+          onError={onError}
           ariaLabel={labels.toolbar.filterValueAriaLabel}
           summary={labels.toolbar.filterValueAnyOfSummary(selected.length)}
         />
@@ -241,6 +250,7 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
         onValueChange={onValueChange}
         ariaLabel={labels.toolbar.filterValueAriaLabel}
         summary={labels.toolbar.filterValueAnyOfSummary(selected.length)}
+        matchCase={column ? columnMatchCase(column, cellTypes) : false}
       />
     );
   }
@@ -268,10 +278,10 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
     ];
     return (
       <Select items={booleanItems} value={textValue || null} onValueChange={(next) => onValueChange(next ?? "")}>
-        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
+        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel} title={booleanItems.find((item) => item.value === textValue)?.label}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>
           {booleanItems.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               {item.label}
@@ -283,13 +293,14 @@ export function DataGridFilterValueInput(props: DataGridFilterValueInputProps): 
   }
 
   if (valueInput === "choices") {
+    // a column with a choices input carries select options
     const choices = resolveSelectChoices((column?.options as GridCellTypes["select"]["options"] | undefined)?.choices);
     return (
       <Select items={choices} value={textValue || null} onValueChange={(next) => onValueChange(next ?? "")}>
-        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel}>
+        <SelectTrigger className="h-8 w-full" aria-label={labels.toolbar.filterValueAriaLabel} title={choices.find((choice) => choice.value === textValue)?.label}>
           <SelectValue placeholder={labels.toolbar.filterValuePlaceholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.toolbar.filterValueAriaLabel}>
           {choices.map((choice) => (
             <SelectItem key={choice.value} value={choice.value}>
               {choice.label}

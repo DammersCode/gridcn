@@ -2,34 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AUTO_SCROLL_STEP, AUTO_SCROLL_ZONE } from "../virtualization/direction";
+import { scrollContentBy } from "../virtualization/use-scroll-snapshot";
 import { safeSetPointerCapture } from "../interaction/safe-set-pointer-capture";
 import type { CompactSelectionLike } from "../types";
 
 /** px of vertical pointer movement off the origin row before a marker press commits to a reorder drag. */
 const REORDER_THRESHOLD = 5;
 
-/**
- * Final landing view index (arrayMove semantics) for moving the row at view index `from` to the
- * boundary half of view index `over`: dragging down, "before over" lands on `over - 1`; dragging
- * up, "after over" lands on `over + 1`. A boundary on the origin row itself lands on `from` (no-op).
- */
-export function predictReorderTarget(from: number, over: number, position: "before" | "after"): number {
-  if (from === over) return from;
-  return position === "before" ? (from < over ? over - 1 : over) : from < over ? over : over + 1;
-}
-
-/**
- * Final view index of the first of the dragged `rows` (ascending) when they drop at the boundary half
- * of view index `over`: the boundary shifts up by the dragged rows above it.
- */
-export function predictBlockTarget(rows: readonly number[], over: number, position: "before" | "after"): number {
-  const boundary = position === "before" ? over : over + 1;
-  let above = 0;
-  for (const row of rows) if (row < boundary) above++;
-  return boundary - above;
-}
-
-/** Live reorder-drag UI state: the dragged rows and where the drop indicator should render. */
+/** Live reorder-drag UI state: the dragged rows and where the drop indicator renders. */
 export type RowReorderState = {
   /** The pressed row. */
   draggingRow: number;
@@ -75,6 +55,8 @@ export function useRowReorder(args: {
   getDragRows: (pressedRow: number) => CompactSelectionLike;
   /** The grid's scroll element, for edge auto-scroll; null before the root mounts. */
   getScrollElement: () => HTMLElement | null;
+  /** A value that changes when the view rows change; a drop after a change is cancelled, as the armed rows point at other records. */
+  viewVersion?: (() => unknown) | undefined;
 }): RowReorderHandlers {
   const { enabled } = args;
   const argsRef = useRef(args);
@@ -105,10 +87,8 @@ export function useRowReorder(args: {
     const el = argsRef.current.getScrollElement();
     if (el) {
       const rect = el.getBoundingClientRect();
-      const before = el.scrollTop;
-      if (point.y < rect.top + AUTO_SCROLL_ZONE) el.scrollTop -= AUTO_SCROLL_STEP;
-      else if (point.y > rect.bottom - AUTO_SCROLL_ZONE) el.scrollTop += AUTO_SCROLL_STEP;
-      if (el.scrollTop !== before) {
+      const step = point.y < rect.top + AUTO_SCROLL_ZONE ? -AUTO_SCROLL_STEP : point.y > rect.bottom - AUTO_SCROLL_ZONE ? AUTO_SCROLL_STEP : 0;
+      if (step !== 0 && scrollContentBy(el, step)) {
         const hit = argsRef.current.hitTestRow(point.x, point.y);
         const overRow = hit?.row ?? null;
         const position = hit?.position ?? drag.position;
@@ -128,7 +108,8 @@ export function useRowReorder(args: {
   }, []);
 
   const teardown = useCallback(() => {
-    const captureEl = captureRef.current?.el as (Element & { hasPointerCapture?: (id: number) => boolean; releasePointerCapture?: (id: number) => void; style?: CSSStyleDeclaration }) | null;
+    // jsdom and older DOMs lack pointer capture methods, so the type marks them optional
+    const captureEl = captureRef.current?.el as (Element & { hasPointerCapture?: ((id: number) => boolean) | undefined; releasePointerCapture?: ((id: number) => void) | undefined; style?: CSSStyleDeclaration | undefined }) | null;
     const captureId = captureRef.current?.pointerId;
     if (captureEl && captureId !== undefined && captureEl.hasPointerCapture?.(captureId)) {
       captureEl.releasePointerCapture?.(captureId);
@@ -153,6 +134,7 @@ export function useRowReorder(args: {
       if (pendingRef.current) return;
 
       pendingRef.current = { row: viewRowIndex, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId };
+      let armedView: unknown;
       pointerPointRef.current = { x: event.clientX, y: event.clientY };
 
       const handleMove = (e: PointerEvent) => {
@@ -171,6 +153,7 @@ export function useRowReorder(args: {
           safeSetPointerCapture(captureEl, pending.pointerId);
           captureRef.current = captureEl ? { el: captureEl, pointerId: pending.pointerId } : null;
           if (captureEl?.style) captureEl.style.cursor = "grabbing";
+          armedView = argsRef.current.viewVersion?.();
           setDrag({ draggingRow: pending.row, rows: argsRef.current.getDragRows(pending.row), overRow: hit.row, position: hit.position });
           if (rafRef.current === null) rafRef.current = requestAnimationFrame(runFrame);
           return;
@@ -185,7 +168,7 @@ export function useRowReorder(args: {
         const pending = pendingRef.current;
         if (!pending || e.pointerId !== pending.pointerId) return;
         const finalState = dragStateRef.current;
-        if (finalState && finalState.overRow !== null) {
+        if (finalState && finalState.overRow !== null && argsRef.current.viewVersion?.() === armedView) {
           argsRef.current.onReorder(finalState.rows, finalState.overRow, finalState.position);
         }
         teardown();
@@ -197,7 +180,7 @@ export function useRowReorder(args: {
       };
 
       const handleLost = (e: Event) => {
-        if (e.type === "lostpointercapture" && e.target !== document) return;
+        if (e.type === "lostpointercapture" && e.target !== document && e.target !== captureRef.current?.el) return;
         if ("pointerId" in e && e.pointerId !== pendingRef.current?.pointerId) return;
         teardown();
       };

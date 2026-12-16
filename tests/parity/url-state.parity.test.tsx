@@ -4,7 +4,7 @@ import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridUrlState } from "@/registry/default/blocks/data-grid-url-state/data-grid-url-state";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { serializeFilterState } from "@/registry/default/blocks/data-grid-url-state/filter-param";
 import type { ColumnDef } from "@/registry/default/blocks/data-grid/types";
 import { columns, makeRows, type Row } from "./modes";
@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 let api: StoreApi<DataGridStoreState> | null = null;
 function Capture() {
-  api = useDataGridStoreApi();
+  api = useDataGridRawStore();
   return null;
 }
 const state = () => api!.getState();
@@ -109,7 +109,7 @@ describe("URL state in mode API (write-through with onDataChange)", () => {
       await Promise.resolve();
     });
     expect(onUrlUpdate).not.toHaveBeenCalled();
-    await act(async () => state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    await act(async () => state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect((onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined)?.searchParams.get("sort")).toBe("n:desc"));
   });
 });

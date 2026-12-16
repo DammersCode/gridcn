@@ -7,6 +7,11 @@ export function nextAnnouncement(prev: LiveAnnouncement | null, kind: LiveAnnoun
   return { kind, count, seq: (prev?.seq ?? 0) + 1, ...(partial ? { partial: true as const } : {}), ...(label === undefined ? {} : { label }) };
 }
 
+/** The state patch that reads `labels.grouping.tooManyOpen` in the live region. */
+export function tooManyOpenAnnouncement(s: Pick<DataGridStoreState, "liveAnnouncement">): Pick<DataGridStoreState, "liveAnnouncement"> {
+  return { liveAnnouncement: nextAnnouncement(s.liveAnnouncement, "groupTooManyOpen", 0) };
+}
+
 /** View rows that hold data; lazy holes and group rows do not count. */
 export function loadedRowCount(viewIndex: readonly number[], data: readonly unknown[]): number {
   let count = 0;
@@ -26,4 +31,10 @@ export function newlyFailedGroup(state: Pick<DataGridStoreState, "groupLayout" |
 export function groupAnnouncementLabel(s: Pick<DataGridStoreState, "columns" | "labels">, node: GroupNode): string {
   const column = s.columns.find((candidate) => candidate.id === node.columnId);
   return s.labels.grouping.groupName(column ? columnLabelText(column) : node.columnId, node.label || s.labels.grouping.empty);
+}
+
+/** The name of the server group whose rows failed to load since `prev`. */
+export function newlyFailedGroupLabel(state: Pick<DataGridStoreState, "groupLayout" | "groupMode" | "columns" | "labels">, prev: Pick<DataGridStoreState, "groupLayout">): string | undefined {
+  const group = newlyFailedGroup(state, prev);
+  return group ? groupAnnouncementLabel(state, group) : undefined;
 }

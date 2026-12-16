@@ -1,14 +1,16 @@
 import { type Column, type Table, getTableColumns } from "drizzle-orm";
 import { type ColumnMap, type ColumnSpec, defineColumnMap } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { isDev } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
+/** The options of `columnsFromDrizzleTable`. */
 export type ColumnsFromDrizzleTableOptions<Id extends string> = {
-  /** The columns the client may see, by the table's property names. Required: no helper maps a whole table. */
+  /** The columns the client can see, by the table's property names. Required: no helper maps a whole table. */
   pick: readonly Id[];
   /** Per-column changes to the generated spec. */
-  overrides?: { [K in Id]?: Partial<ColumnSpec> };
+  overrides?: { [K in Id]?: Partial<ColumnSpec> } | undefined;
   /** Columns that order rows when the table has no single-column primary key. */
-  tieBreaker?: readonly Id[];
+  tieBreaker?: readonly Id[] | undefined;
 };
 
 const SMALL = new Set(["PgSmallInt", "PgSmallSerial"]);
@@ -31,12 +33,12 @@ function specFor(id: string, column: Column): ColumnSpec {
       return { ...base, type: "checkbox" };
     case "date":
       if (columnType === "PgTimestamp") return { ...base, type: "date", time: true, storage: "native" };
-      if (sqlite) return { ...base, type: "date", time: true, storage: (column as unknown as { mode?: string }).mode === "timestamp_ms" ? "epoch-ms" : "epoch-s" };
+      if (sqlite) return { ...base, type: "date", time: true, storage: "mode" in column && column.mode === "timestamp_ms" ? "epoch-ms" : "epoch-s" };
       return { ...base, type: "date" };
     case "string": {
       if (columnType === "PgNumeric" || columnType === "SQLiteNumeric") {
-        const scale = (column as unknown as { scale?: number }).scale;
-        return { ...base, type: "number", numeric: "decimal", ...(scale === undefined || scale === null ? {} : { scale }) };
+        const scale = "scale" in column && typeof column.scale === "number" ? column.scale : undefined;
+        return { ...base, type: "number", numeric: "decimal", ...(scale === undefined ? {} : { scale }) };
       }
       if (columnType === "PgDateString") return { ...base, type: "date" };
       if (columnType === "PgTimestampString") return { ...base, type: "date", time: true, storage: "native" };
@@ -45,7 +47,7 @@ function specFor(id: string, column: Column): ColumnSpec {
       return { ...base, type: "text" };
     }
     default:
-      if (isDev()) console.warn(`gridcn query layer: column "${id}" has the type ${columnType}, which the column map reads as text. Override it if that is wrong.`);
+      if (process.env.NODE_ENV !== "production") console.warn(`gridcn query layer: column "${id}" has the type ${columnType}, which the column map reads as text. Override it if that is wrong.`);
       return { ...base, type: "text" };
   }
 }
@@ -58,17 +60,19 @@ function specFor(id: string, column: Column): ColumnSpec {
  * const columns = columnsFromDrizzleTable(users, { pick: ["id", "name", "tenantId"], overrides: { name: { searchable: true } } });
  */
 export function columnsFromDrizzleTable<TTable extends Table, Id extends keyof TTable["_"]["columns"] & string>(table: TTable, options: ColumnsFromDrizzleTableOptions<Id>): ColumnMap<Id> {
-  const all = getTableColumns(table) as Record<string, Column>;
+  const all: Record<string, Column> = getTableColumns(table);
   const specs: Record<string, ColumnSpec> = {};
   const primaries = options.pick.filter((id) => all[id]?.primary);
-  const overrides = options.overrides as Record<string, Partial<ColumnSpec>> | undefined;
   for (const id of options.pick) {
     const column = Object.hasOwn(all, id) ? all[id] : undefined;
     if (!column) throw new Error(`columnsFromDrizzleTable: the table has no column "${id}"`);
     const generated = specFor(id, column);
     if (primaries.length > 1) generated.primaryKey = false;
-    specs[id] = { ...generated, ...(overrides && Object.hasOwn(overrides, id) ? overrides[id] : {}) };
+    const { overrides } = options;
+    const override: Partial<ColumnSpec> = { ...(overrides && Object.hasOwn(overrides, id) ? overrides[id] : undefined) };
+    for (const [key, value] of Object.entries(override)) if (value === undefined) Reflect.deleteProperty(override, key);
+    specs[id] = { ...generated, ...override };
   }
   const tieBreaker = options.tieBreaker ?? (primaries.length > 1 ? primaries : undefined);
-  return defineColumnMap(specs, tieBreaker ? { tieBreaker } : {}) as unknown as ColumnMap<Id>;
+  return defineColumnMap<Record<Id, ColumnSpec>>(specs, tieBreaker ? { tieBreaker } : {});
 }

@@ -5,7 +5,7 @@ import { skeletonCount, startsSequence, stepSequence } from "./scroll-sequence";
 export type ScrollSeed<TData, TCursor> = {
   specKey: string;
   /** The answer cut to one block, handed to the landing path. */
-  answer: ServerRowsAnswer<TData, TCursor>;
+  answer: Omit<ServerRowsAnswer<TData, TCursor>, "rows"> & { rows: (TData | undefined)[] };
   cut: boolean;
   rows: (TData | undefined)[];
   count: number | null;
@@ -23,7 +23,7 @@ export function readScrollSeed<TData, TCursor>(initial: ServerRowsAnswer<TData, 
     return null;
   }
   const cut = Array.isArray(initial.rows) && initial.rows.length > blockSize;
-  const answer = { ...initial, rows: read.rows } as ServerRowsAnswer<TData, TCursor>;
+  const answer = { ...initial, rows: read.rows };
   const sequence = source === "sequential" || (source !== "random" && startsSequence(read));
   if (!sequence) {
     const count = typeof read.totalRowCount === "number" ? read.totalRowCount : read.rows.length;

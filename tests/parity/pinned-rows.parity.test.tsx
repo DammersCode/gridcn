@@ -23,7 +23,7 @@ describe.each(ALL_MODES)("aggregate band in mode %s", (mode) => {
     const grid = await mountMode(mode, { Child: aggregate.Child });
     const held = mode === "PS" ? 0 + 1 + 2 + 3 : 15;
     expect(aggregate.all()).toBe(held);
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     const filtered = mode === "FS" ? held : mode === "PS" ? 5 : 14;
     expect(aggregate.view()).toBe(filtered);
     expect(aggregate.all()).toBe(held);
@@ -70,7 +70,7 @@ describe.each(ALL_MODES)("server aggregate band in mode %s", (mode) => {
     const grid = await mountMode(mode, { Child });
     expect(requests).toHaveLength(1);
     expect(latest?.status).toBe("loading");
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     await vi.waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[0]?.signal.aborted).toBe(true);
     await grid.act(() => requests[0]?.resolve({ n: 111 }));

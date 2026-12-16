@@ -17,7 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const wiringWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([message]) => !String(message).includes("`pager`"));
 
-function mount(mode: "pages" | "scroll", after: { onDataChange?: () => void; onRenderedRowsChange?: () => void; onSortChange?: () => void; onFilterChange?: () => void; plugins?: readonly DataGridPlugin<unknown>[]; onSave?: () => Promise<void> }, hookOptions: { onSave?: () => Promise<void> } = {}) {
+function mount(mode: "pages" | "scroll", after: { onDataChange?: () => void; onRenderedRowsChange?: () => void; onSortStateChange?: () => void; onFilterStateChange?: () => void; plugins?: readonly DataGridPlugin<unknown>[]; onSave?: () => Promise<void> }, hookOptions: { onSave?: () => Promise<void> } = {}) {
   let server!: UseDataGridServerRowsResult<Row> | UseDataGridServerRowsScrollResult<Row>;
   let store!: StoreApi<DataGridStoreState>;
   function Probe() {
@@ -38,7 +38,13 @@ function mount(mode: "pages" | "scroll", after: { onDataChange?: () => void; onR
     );
   }
   render(<Harness />);
-  return { fetches: () => fetchCount, server: () => server, state: () => store.getState() };
+  // the store adopts the hook's rows in a passive effect after the render that holds them
+  const ready = () =>
+    waitFor(() => {
+      expect(server.gridProps.data[1]).toBeDefined();
+      expect(store.getState().data).toBe(server.gridProps.data);
+    });
+  return { fetches: () => fetchCount, server: () => server, state: () => store.getState(), ready };
 }
 
 describe.each(["pages", "scroll"] as const)("an onDataChange prop after the gridProps spread, %s mode", (mode) => {
@@ -46,7 +52,7 @@ describe.each(["pages", "scroll"] as const)("an onDataChange prop after the grid
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const mine = vi.fn();
     const t = mount(mode, { onDataChange: mine });
-    await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
+    await t.ready();
     act(() => t.state().actions.commitCellValue({ rowId: "r1", columnId: "name" }, "Edited"));
     expect(mine).toHaveBeenCalledTimes(1);
     expect(t.server().gridProps.data[1]?.name).toBe("Edited");
@@ -59,7 +65,7 @@ describe("an onRenderedRowsChange prop after the gridProps spread, scroll mode",
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const mine = vi.fn();
     const t = mount("scroll", { onRenderedRowsChange: mine });
-    await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
+    await t.ready();
     act(() => t.state().onRenderedRowsChange?.({ start: 0, end: 5 }));
     expect(mine).toHaveBeenCalledTimes(1);
     expect(wiringWarnings(warn)).toHaveLength(0);
@@ -78,24 +84,24 @@ describe.each(["pages", "scroll"] as const)("a plugins prop after the gridProps 
     };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const t = mount(mode, { plugins: [mine] });
-    await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
+    await t.ready();
     expect(mounted).toHaveBeenCalled();
     expect(t.state().plugins.list.map((p) => p.name)).toEqual([...t.server().gridProps.plugins.map((p) => p.name), "mine"]);
     expect(wiringWarnings(warn)).toHaveLength(0);
   });
 });
 
-describe.each(["pages", "scroll"] as const)("onSortChange and onFilterChange props after the gridProps spread, %s mode", (mode) => {
+describe.each(["pages", "scroll"] as const)("onSortStateChange and onFilterStateChange props after the gridProps spread, %s mode", (mode) => {
   it("run next to the hook's, which still owns the spec", async () => {
-    const onSortChange = vi.fn();
-    const onFilterChange = vi.fn();
-    const t = mount(mode, { onSortChange, onFilterChange });
-    await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
-    act(() => t.state().actions.setSorts([{ columnId: "name", direction: "asc" }]));
-    expect(onSortChange).toHaveBeenCalledTimes(1);
+    const onSortStateChange = vi.fn();
+    const onFilterStateChange = vi.fn();
+    const t = mount(mode, { onSortStateChange, onFilterStateChange });
+    await t.ready();
+    act(() => t.state().actions.setSortState([{ columnId: "name", direction: "asc" }]));
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
     expect(t.server().spec.sorts).toHaveLength(1);
-    act(() => t.state().actions.setFilters([{ type: "condition", columnId: "name", operator: "contains", value: "x" } as never]));
-    expect(onFilterChange).toHaveBeenCalledTimes(1);
+    act(() => t.state().actions.setFilterState([{ type: "condition", columnId: "name", operator: "contains", value: "x" } as never]));
+    expect(onFilterStateChange).toHaveBeenCalledTimes(1);
     expect(t.server().spec.filters).toHaveLength(1);
   });
 });
@@ -105,7 +111,7 @@ describe.each(["pages", "scroll"] as const)("an onSave prop after the gridProps 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const mine = vi.fn(async () => {});
     const t = mount(mode, { onSave: mine });
-    await waitFor(() => expect(t.server().gridProps.data[1]).toBeDefined());
+    await t.ready();
     const fetched = t.fetches();
     act(() => t.state().actions.commitCellValue({ rowId: "r1", columnId: "name" }, "Edited"));
     await waitFor(() => expect(mine).toHaveBeenCalledTimes(1));
@@ -125,7 +131,7 @@ describe.each(["pages", "scroll"] as const)("an onDataChange prop that forwards 
     function Harness() {
       server = mode === "pages" ? useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows: fetchPage, defaultPageSize: 10, pageSizeOptions: [10] }) : useDataGridServerRows<Row, number>({ mode: "scroll", loadDelayMs: 0, blockSize: 10, overscan: 0, getRowId: (r) => r.id, fetchRows });
       return (
-        <DataGridProvider {...server.gridProps} columns={columns} createRow={() => ({ id: "new", name: "New" })} onDataChange={(next, change) => server.gridProps.onDataChange(next as Row[], change as never)}>
+        <DataGridProvider {...server.gridProps} columns={columns} createRow={() => ({ id: "new", name: "New" })} onDataChange={(next, change) => server.gridProps.onDataChange(next, change)}>
           <DataGridRoot aria-label="People">
             <Probe />
           </DataGridRoot>
@@ -136,7 +142,7 @@ describe.each(["pages", "scroll"] as const)("an onDataChange prop that forwards 
     await waitFor(() => expect(server.gridProps.data[1]).toBeDefined());
     const before = server.gridProps.data.length;
     // Assert before the next frame: scroll mode refreshes after a local insert and drops an unsaved one.
-    act(() => void store.getState().actions.insertRow(0, "above"));
+    act(() => void store.getState().actions.insertRowsAt(0, 1, "above"));
     expect(server.gridProps.data.filter((row) => row?.id === "new")).toHaveLength(1);
     expect(server.gridProps.data.length - before).toBeLessThanOrEqual(1);
   });

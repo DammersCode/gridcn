@@ -1,16 +1,17 @@
 import type { AggregateSpecs, UseDataGridAggregateOptions } from "./use-data-grid-aggregate";
 import type { UseDataGridServerAggregateOptions } from "./use-data-grid-server-aggregate";
+import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Options of {@link aggregateRow}. */
 export type AggregateRowOptions = UseDataGridAggregateOptions & {
   /** Fixed cell values by column id, such as the row id and a label. Aggregated values replace a cell of the same column id. */
-  cells?: Record<string, unknown>;
+  cells?: Record<string, unknown> | undefined;
 };
 
 /** Options of {@link serverAggregateRow}. */
 export type ServerAggregateRowOptions = UseDataGridServerAggregateOptions & {
   /** Fixed cell values by column id, such as the row id and a label. Fetched values replace a cell of the same column id. */
-  cells?: Record<string, unknown>;
+  cells?: Record<string, unknown> | undefined;
 };
 
 /** A pinned row whose values the band computes inside the grid. Build one with {@link aggregateRow} or {@link serverAggregateRow}. */
@@ -27,7 +28,7 @@ export function shallowEqual(a: object | undefined, b: object | undefined, skipF
   return (
     keysA.length === keysB.length &&
     keysA.every((key) => {
-      const [valueA, valueB] = [(a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]];
+      const [valueA, valueB] = [fieldOf(a, key), fieldOf(b, key)];
       return Object.hasOwn(b, key) && (Object.is(valueA, valueB) || (skipFunctions && typeof valueA === "function" && typeof valueB === "function"));
     })
   );
@@ -48,7 +49,7 @@ function reducerChanged(a: AggregateSpecs<never>, b: AggregateSpecs<never>): boo
 /** Points `held` at `next`, an equal source from a later render; a new reducer function makes the band reduce again. */
 export function forwardSource(held: PinnedRowSource, next: PinnedRowSource): void {
   if (held === next || held.kind !== next.kind) return;
-  const previous = latestOf(held);
+  const previous = LATEST_SOURCE.get(held) ?? held;
   LATEST_SOURCE.set(held, next);
   if (previous.kind !== "aggregate" || next.kind !== "aggregate" || !reducerChanged(previous.specs, next.specs)) return;
   REDUCER_VERSIONS.set(held, (REDUCER_VERSIONS.get(held) ?? 0) + 1);
@@ -71,21 +72,43 @@ export function subscribeReducers(source: PinnedRowSource, listener: () => void)
   return () => listeners.delete(listener);
 }
 
-function latestOf<K extends PinnedRowSource["kind"]>(source: Extract<PinnedRowSource, { kind: K }>): Extract<PinnedRowSource, { kind: K }> {
-  return (LATEST_SOURCE.get(source) as Extract<PinnedRowSource, { kind: K }> | undefined) ?? source;
+type AggregateSource = Extract<PinnedRowSource, { kind: "aggregate" }>;
+type ServerAggregateSource = Extract<PinnedRowSource, { kind: "server-aggregate" }>;
+
+// forwardSource only links sources of one kind, so the kind checks below always pass
+function latestAggregate(source: AggregateSource): AggregateSource {
+  const latest = LATEST_SOURCE.get(source);
+  return latest?.kind === "aggregate" ? latest : source;
+}
+
+function latestServerAggregate(source: ServerAggregateSource): ServerAggregateSource {
+  const latest = LATEST_SOURCE.get(source);
+  return latest?.kind === "server-aggregate" ? latest : source;
 }
 
 /** The options of `source` with `fetchAggregates` and `onError` that call the newest ones. */
-export function liveServerOptions(source: Extract<PinnedRowSource, { kind: "server-aggregate" }>): UseDataGridServerAggregateOptions {
-  return { ...source.options, fetchAggregates: (request) => latestOf(source).options.fetchAggregates(request), onError: (error) => latestOf(source).options.onError?.(error) };
+export function liveServerOptions(source: ServerAggregateSource): UseDataGridServerAggregateOptions {
+  return {
+    ...source.options,
+    fetchAggregates: (request) => latestServerAggregate(source).options.fetchAggregates(request),
+    // A getter, so a source without onError leaves the failure to the grid's onError.
+    get onError() {
+      return latestServerAggregate(source).options.onError;
+    },
+  };
 }
 
 /** The specs of `source` with each reducer function calling the newest one; a new `version` gives new function identities, so the aggregate reduces again. */
-export function liveSpecs(source: Extract<PinnedRowSource, { kind: "aggregate" }>, _version = 0): AggregateSpecs<never> {
+export function liveSpecs(source: AggregateSource, _version = 0): AggregateSpecs<never> {
   return Object.fromEntries(
     Object.entries(source.specs).map(([key, reducer]) => [
       key,
-      typeof reducer === "function" ? (values: readonly unknown[], rows: readonly never[]) => (latestOf(source).specs[key] as typeof reducer)(values, rows) : reducer,
+      typeof reducer === "function"
+        ? (values: readonly unknown[], rows: readonly never[]) => {
+            const latest = latestAggregate(source).specs[key];
+            return (typeof latest === "function" ? latest : reducer)(values, rows);
+          }
+        : reducer,
     ]),
   );
 }
@@ -109,8 +132,7 @@ export function isPinnedRowSource(value: unknown): value is PinnedRowSource {
  */
 export function aggregateRow<TData = unknown>(specs: AggregateSpecs<TData>, options: AggregateRowOptions = {}): PinnedRowSource {
   const { scope = "view", cells } = options;
-  // Boundary cast: the source keeps specs for any row type; the band hands them back to the aggregate engine untouched.
-  return register({ kind: "aggregate", specs: specs as AggregateSpecs<never>, scope, cells: cells && Object.freeze({ ...cells }) });
+  return register({ kind: "aggregate", specs, scope, cells: cells && Object.freeze({ ...cells }) });
 }
 
 /**

@@ -1,0 +1,75 @@
+---
+title: DataGrid ref handle
+icon: Command
+description: Read the methods of the DataGrid ref handle, the DataGridApi that a ref or a hook returns.
+type: reference
+aliases: ["DataGridApi", "ref handle"]
+---
+
+## Methods [#imperative-handle]
+
+The `ref` prop receives the `DataGridApi` of the grid. The object is stable for the life of the grid, so a toolbar or an effect can hold it. `DataGridProvider` takes the same `ref`. Under the provider, `useDataGridApi(ref?)` returns the same object. Pass a cell by `rowId` and `columnId`:
+
+```tsx
+import { useRef } from "react";
+import {
+  DataGrid,
+  defineColumns,
+  type DataGridApi,
+} from "@/components/data-grid/data-grid";
+
+type Order = { id: string; symbol: string };
+
+const orders: Order[] = [{ id: "o1", symbol: "ACME" }];
+const columns = defineColumns<Order>()([
+  { id: "symbol", header: "Symbol", accessorKey: "symbol" },
+]);
+
+export function OrderGrid() {
+  const gridRef = useRef<DataGridApi<Order>>(null);
+
+  const showFirst = () => {
+    const cell = { rowId: "o1", columnId: "symbol" };
+    gridRef.current?.scrollTo(cell);
+    gridRef.current?.actions.selectCell(cell);
+  };
+
+  return (
+    <>
+      <button onClick={showFirst}>Show ACME</button>
+      <DataGrid aria-label="Rows"
+        ref={gridRef}
+        className="h-80"
+        defaultData={orders}
+        columns={columns}
+      />
+    </>
+  );
+}
+```
+
+{/* props: DataGridApi */}
+
+| Member | Description |
+| --- | --- |
+| `actions` | The stable actions object. It is the same object as `useDataGridActions()`. On a `DataGridApi<TData>`, its row parameters take `TData` rows, as in `commitChange` and `replaceRowId`. All writes go through it, such as `actions.startEditing`, `actions.cancelEditing`, and `actions.setSelection`. |
+| `store` | A `DataGridStoreWrapper`: `getState`, `getInitialState`, and `subscribe`. Its type, `DataGridReadState`, lists the state and the configuration that add-ons read. Of the callback props, it keeps `createRow`, `duplicateRow`, `validateRow`, `processCellFromClipboard`, `fetchFilterValues`, and `getRowId`. It leaves out the internal slots and the event callbacks, such as `onDataChange` and `onSave`. |
+| `scrollTo()` | Takes a cell by `rowId` and `columnId` and scrolls it into view. A cell whose row left the data or the view, or whose column is hidden, does nothing, and a development build warns once. |
+| `focus()` | Scrolls the active cell into view and focuses it. With no active cell, it focuses the grid, and the first cell becomes active. It does nothing during an edit. |
+| `runShortcut(action)` | Runs what the key bound to a keymap action runs, whether or not a key is bound. `action` is a built-in action or a command name, with no `GridActions` merge. A `commands` entry runs with its `when` and `scope`. Otherwise, or where `when` returns `false`, the built-in action runs with its guards. During an edit, it runs only a command with `scope: "editing"` or `"always"` whose `when` passes, and never a built-in action. Outside an edit, a command with `scope: "editing"` runs nothing. It does nothing before the grid mounts. |
+| `getSelection()` | Returns the selection as a snapshot. |
+| `getSelectedRows()` | Returns the checked rows as a `DataGridSelectedRows` value, the same value as `useDataGridSelectedRows()`. It includes checked rows that a filter hides. |
+| `getRow()` | Reads a row by id, or `undefined`. |
+| `getRowAt()` | Reads the row at a view index, or `undefined`. |
+| `getColumnLayout()` | Returns a copy of the column layout: `widths`, `order`, `pins`, and `hidden`. A resize drag counts once it ends. Pass the value to `actions.setColumnLayout` to restore the layout. |
+| `getViewRowIds()` | Returns the row id of every view row, in view order. With `pageSize`, it returns the rows of the shown page only. `getViewRowIds({ loaded: true })` leaves the placeholder ids out and keeps the group ids. |
+
+- `getSelection`, `getRow`, `getRowAt`, `getColumnLayout`, and `getViewRowIds` read at call time. They never re-render the caller.
+- `getViewRowIds()[i]` is the id of view row `i`. A group row gets its group id, and `isGroupRowId(id)` from `data-grid-sdk` tells it from a row id. In scroll mode, an unloaded row gets the placeholder id `__lazy-unloaded-<n>`, where `n` is its data index. `useDataGridRowIds(viewRowIndices)` returns the same ids for the view rows that you pass. `isPlaceholderRowId(id)` tells a placeholder id from a real id, so your code needs no prefix match.
+- `scrollTo`, `focus`, and `runShortcut` do nothing until a `DataGridRoot` mounts.
+
+## Related
+
+- [DataGrid props](/docs/components-props/data-grid-props)
+- [Store hooks](/docs/types-hooks/store-hooks)
+- [Exported types](/docs/types-hooks/exported-types)

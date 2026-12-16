@@ -2,6 +2,7 @@ import type { ColumnGroupModel } from "../columns/column-groups";
 import type { CellType, FilterNode, SortSpec } from "../types";
 import type { ExpandedState, ServerGroupLayout } from "../group-types";
 import type { AnyColumnDef } from "./types";
+import { hasActiveFilters } from "../sort-filter/filter-tree";
 
 /**
  * Everything `computeViewIndex`/`computeSearchMatches`/`computeVisibleColumns` read on a
@@ -24,11 +25,15 @@ export type SyncInputs = {
   /** `"<page>|<pageSize>"`: a page change rebuilds the paged view. */
   pageKey: string;
   sortLocale: string;
+  ignoreDiacritics: boolean;
   groupBy: readonly string[];
   expanded: ExpandedState;
   groupMode: "client" | "server";
   serverGroupLayout: ServerGroupLayout | null;
   pivotColumnIds: readonly string[];
+  getParentId: ((row: unknown, index: number) => string | null | undefined) | undefined;
+  /** Whether a tree grid has a filter: a server filter reveals the kept parents, while its view filters stay empty. */
+  treeFilterActive: boolean;
 };
 
 export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
@@ -44,10 +49,18 @@ export function syncInputsEqual(a: SyncInputs, b: SyncInputs): boolean {
     a.columnGroupModel === b.columnGroupModel &&
     a.pageKey === b.pageKey &&
     a.sortLocale === b.sortLocale &&
+    a.ignoreDiacritics === b.ignoreDiacritics &&
     a.groupBy === b.groupBy &&
     a.expanded === b.expanded &&
     a.groupMode === b.groupMode &&
     a.serverGroupLayout === b.serverGroupLayout &&
-    a.pivotColumnIds === b.pivotColumnIds
+    a.pivotColumnIds === b.pivotColumnIds &&
+    a.getParentId === b.getParentId &&
+    a.treeFilterActive === b.treeFilterActive
   );
+}
+
+/** The tree fields of {@link SyncInputs}. */
+export function treeSyncInputs(getParentId: SyncInputs["getParentId"], filterState: readonly FilterNode[]): Pick<SyncInputs, "getParentId" | "treeFilterActive"> {
+  return { getParentId, treeFilterActive: getParentId !== undefined && hasActiveFilters(filterState) };
 }

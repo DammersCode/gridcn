@@ -14,7 +14,7 @@ describe("a default seed next to its controlled state", () => {
   it("warns once with the old and the new form", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const props = init({ defaultSortState: [], sortState: [] });
-    const store = createDataGridStore(props as never);
+    const store = createDataGridStore(props);
     applyFunctionSeeds(store, props);
     expect(seedWarnings(warn)).toHaveLength(1);
     expect(String(seedWarnings(warn)[0]![0])).toContain("defaultSortState");
@@ -24,7 +24,7 @@ describe("a default seed next to its controlled state", () => {
   it("stays silent when the state is uncontrolled", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const props = init({ defaultSortState: [] });
-    applyFunctionSeeds(createDataGridStore(props as never), props);
+    applyFunctionSeeds(createDataGridStore(props), props);
     expect(seedWarnings(warn)).toHaveLength(0);
   });
 });

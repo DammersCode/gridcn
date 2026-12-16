@@ -5,7 +5,7 @@ export function defaultCanModify(comment: CellComment, user: CommentAuthor | und
   return comment.author === undefined || comment.author.id === user?.id;
 }
 
-/** An author may be added once to a comment that has none; any other change is invalid. */
+/** An author can be added once to a comment that has none; any other change is invalid. */
 export function authorChangeAllowed(current: CommentAuthor | undefined, next: CommentAuthor | undefined): boolean {
   if (current === undefined) return true;
   return next !== undefined && next.id === current.id;

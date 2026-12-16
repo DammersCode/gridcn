@@ -12,9 +12,9 @@ Each grid keeps one selection. The selection has three channels, and each channe
 
 - The cell channel holds the anchor cell and a rectangular range around it. The anchor starts at the active cell and always lies inside the range. <kbd>Alt</kbd>+<kbd>Arrow</kbd> moves the active cell and keeps the anchor and the range, so the active cell can sit outside the range. With multi-range on, the channel also holds a stack of extra ranges from Ctrl or Cmd clicks. The stack never holds the main range.
 - The row channel holds whole rows. A marker checkbox, a marker press and drag, and the row keys set it. The grid calls these rows the checked rows.
-- The column channel holds whole columns. A header click and a header drag set it.
+- The column channel holds whole columns. <kbd>Ctrl</kbd>+<kbd>Space</kbd> sets it, and so do a header click and a header drag in `headerClickBehavior="select"` mode.
 
-A plain header click clears the cell range and the row channel, then selects the column. With `checkedRowsLifetime` set to `"until-cleared"` or `"across-filters"`, it keeps the row channel. A plain marker press clears the cell range and the column channel, then selects the row. A Ctrl, Cmd, or Shift click on a header keeps the row channel. The same click on a marker keeps the column channel. With `headerClickBehavior="sort"`, a header click sorts the column and selects nothing. The overlay layer paints the column and row channels as full bands.
+In `"select"` mode, a plain header click clears the cell range and the row channel, then selects the column. With `checkedRowsLifetime` set to `"until-cleared"` or `"across-filters"`, it keeps the row channel. A plain marker press clears the cell range and the column channel, then selects the row. A Ctrl, Cmd, or Shift click on a header keeps the row channel. The same click on a marker keeps the column channel. In the default `"sort"` mode, a header click sorts the column and selects nothing. The overlay layer paints the column and row channels as full bands.
 
 A view index is a position in the current sorted and filtered order. A selection holds view indexes. When the view changes, the grid translates them to row ids and column ids.
 
@@ -65,7 +65,7 @@ Four props of `DataGridProvider` turn parts of the selection off. All default to
 - `enableRangeSelection` allows a range of more than one cell. When it is `false`, a drag or a Shift extension leaves a single active cell. <kbd>Mod</kbd>+<kbd>A</kbd> selects nothing. A Shift click on a marker or a header selects one row or one column.
 - `enableMultiRange` allows the stack. When it is `false`, a Ctrl or Cmd click acts as a plain click.
 
-A disabled channel ignores its gestures and actions. With `enableColumnSelection={false}`, a header click does nothing. A controlled `selection` and `setSelection` still write the channel.
+A disabled channel ignores its gestures and actions. With `enableColumnSelection={false}`, a header click selects no column. A controlled `selection` and `setSelection` still write the channel.
 
 ## Related
 

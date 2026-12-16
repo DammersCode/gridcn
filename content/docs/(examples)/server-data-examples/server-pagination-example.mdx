@@ -15,9 +15,11 @@ type: example
 
 <InstallCommand item="data-grid-pagination-react-query-demo" />
 
-This grid keeps an edit in the cached page with `onDataChange`. `onSave` sends the change to the server and then invalidates the pages, so the grid shows what the server holds. If the server refuses the request, `onSave` throws and the grid reverts the edit:
+This grid keeps an edit in the cached page with `onDataChange`. `structuralSharing: false` makes the cache store the rows of the grid as they are. `onSave` sends the change to the server and then invalidates the pages, so the grid shows what the server holds. If the server refuses the request, `onSave` throws and the grid reverts the edit:
 
 ```tsx
+"use client";
+
 import { useState } from "react";
 import {
   keepPreviousData,
@@ -54,6 +56,7 @@ export function OrdersGrid() {
       return (await response.json()) as { rows: Order[]; total: number };
     },
     placeholderData: keepPreviousData,
+    structuralSharing: false,
   });
 
   const { pager } = useDataGridServerPager({
@@ -86,6 +89,7 @@ export function OrdersGrid() {
   return (
     <>
       <DataGrid
+        aria-label="Rows"
         data={query.data?.rows ?? NO_ROWS}
         columns={columns}
         getRowId={(row) => row.id}

@@ -3,6 +3,7 @@ import type { ServerAggregate } from "../server-spec";
 import { flattenGroupTree, type GroupBucket, type GroupTree } from "./build-group-view";
 import type { CellAccessor } from "./build-view-index";
 import { buildPivot, refreshPivotCells, type PivotBuild, type PivotBuildInput } from "./build-pivot";
+import { expandedTest } from "../store/group-state";
 
 type Row = Record<string, unknown>;
 const accessorOf = (rows: readonly Row[]): CellAccessor => ({ getText: (row, id) => String(rows[row]![id] ?? ""), getValue: (row, id) => rows[row]![id] });
@@ -63,7 +64,7 @@ describe("buildPivot guards", () => {
     const { tree } = built({ leaves: indices(6), accessor: accessorOf(rows), groupBy: ["a", "b"], pivotColumnId: "p", values: [{ columnId: "v", reducer: "sum" }] });
     expect(tree.roots.map((root) => root.node.childCount)).toEqual([3, 3]);
     expect(tree.roots.flatMap((root) => root.groups!.map((child) => child.node.childCount))).toEqual([0, 0, 0, 0, 0, 0]);
-    const { viewIndex } = flattenGroupTree(tree, { mode: "expanded", ids: [] });
+    const { viewIndex } = flattenGroupTree(tree, expandedTest({ mode: "expanded", ids: [] }));
     expect(viewIndex.every((entry) => entry < 0)).toBe(true);
     expect(viewIndex).toHaveLength(8);
   });

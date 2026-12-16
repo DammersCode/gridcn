@@ -1,5 +1,9 @@
-import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef } from "../types";
-import { isDev } from "../is-dev";
+import { warnDevOnce } from "../is-dev";
+import { isPromise, refusePromise } from "../store/async-gate";
+import type { AnyCellType } from "../store/types";
+import type { AccessorKeyOf, CellOptionsOf, CellType, CellTypeKey, CellValueOf, ColumnDef, ColumnFilter } from "../types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Keys of `T` whose value extends `V` (nullable `V` also matches the non-null key type). */
 export type KeysMatching<T, V> = {
@@ -20,35 +24,34 @@ export type KeysMatching<T, V> = {
  */
 export type TypedColumnDef<TData, K extends CellTypeKey> = Omit<
   ColumnDef<TData, CellValueOf<K>>,
-  "type" | "options" | "accessorKey"
+  "type" | "options" | "accessorKey" | "filter"
 > & {
   // `type` must be required for non-text branches, else an untyped column literal
   // structurally matches every branch of AnyTypedColumn (and defaults to "text" at runtime).
   type: K;
-  options?: CellOptionsOf<K>;
-  accessorKey?: KeysMatching<TData, CellValueOf<K>>;
+  options?: CellOptionsOf<K> | undefined;
+  filter?: ColumnFilter<CellOptionsOf<K>> | undefined;
+  accessorKey?: KeysMatching<TData, CellValueOf<K>> | undefined;
 };
 
-/** `TypedColumnDef` for the default "text" branch, where `type` may be omitted. */
+/** `TypedColumnDef` for the default "text" branch, where `type` can be omitted. */
 export type TypedTextColumnDef<TData> = Omit<TypedColumnDef<TData, "text">, "type"> & {
-  type?: "text";
+  type?: "text" | undefined;
 };
 
 /** Custom cell types by name, as `defineColumns<Row, typeof extraTypes>()` takes them; no `GridCellTypes` augmentation needed. */
-export type ExtraCellTypes = Record<string, CellType<any, any, any>>;
+export type ExtraCellTypes = Record<string, AnyCellType>;
 
 /** A column of the custom cell type named `K` in `TExtra`: `options` and the accessor follow that type's options and value. */
-export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> = Omit<
-  ColumnDef<TData, ExtraValueOf<TExtra[K]>>,
-  "type" | "options" | "accessorKey"
-> & {
-  type: K;
-  options?: ExtraOptionsOf<TExtra[K]>;
-  accessorKey?: KeysMatching<TData, ExtraValueOf<TExtra[K]>>;
-};
-
-type ExtraValueOf<T> = T extends CellType<any, infer V, any> ? V : never;
-type ExtraOptionsOf<T> = T extends CellType<any, any, infer O> ? O : never;
+export type ExtraTypedColumnDef<TData, TExtra extends ExtraCellTypes, K extends keyof TExtra & string> =
+  TExtra[K] extends CellType<infer _TData, infer V, infer O>
+    ? Omit<ColumnDef<TData, V>, "type" | "options" | "accessorKey" | "filter"> & {
+        type: K;
+        options?: O | undefined;
+        filter?: ColumnFilter<O> | undefined;
+        accessorKey?: KeysMatching<TData, V> | undefined;
+      }
+    : never;
 
 /** A `TypedColumnDef` for some cell-type key, used where the specific `K` need not be named. */
 export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
@@ -56,23 +59,19 @@ export type AnyTypedColumn<TData, TExtra extends ExtraCellTypes = {}> =
   | { [K in Exclude<CellTypeKey, "text">]: TypedColumnDef<TData, K> }[Exclude<CellTypeKey, "text">]
   | { [K in Exclude<keyof TExtra & string, CellTypeKey>]: ExtraTypedColumnDef<TData, TExtra, K> }[Exclude<keyof TExtra & string, CellTypeKey>];
 
-/** All keys any `AnyTypedColumn<TData>` branch may carry (for excess-property rejection). */
-type KnownColumnKey<TData, TExtra extends ExtraCellTypes> = keyof AnyTypedColumn<TData, TExtra>;
-
-/** Every key of a column literal in `T` that lies outside the known column shape. */
-type ExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = {
-  [I in keyof T]: Exclude<keyof T[I], KnownColumnKey<TData, TExtra>>;
-}[number];
-
 /**
  * Rejects excess properties: generic inference against a union constraint (as `defineColumns`
  * does against `AnyTypedColumn`) skips TypeScript's normal excess-property check on object
  * literals. An unknown key turns this into a required argument, so the call fails to compile and
  * the missing argument's type names the key.
  */
-type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = [ExcessColumnKeys<TData, TExtra, T>] extends [never]
-  ? []
-  : [unknownColumnKey: `unknown column key: ${ExcessColumnKeys<TData, TExtra, T> & string}`];
+export type RejectExcessColumnKeys<TData, TExtra extends ExtraCellTypes, T extends readonly unknown[]> = {
+  [I in keyof T]: Exclude<keyof T[I], keyof AnyTypedColumn<TData, TExtra>>;
+}[number] extends infer Excess
+  ? [Excess] extends [never]
+    ? []
+    : [unknownColumnKey: `unknown column key: ${Excess & string}`]
+  : never;
 
 /**
  * Identity helper that gives each column literal in the array its own
@@ -89,10 +88,10 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
   ...excessKeyCheck: RejectExcessColumnKeys<TData, TExtra, T>
 ) => T {
   return (columns, ..._excessKeyCheck) => {
-    if (isDev()) {
+    if (process.env.NODE_ENV !== "production") {
       for (const column of columns) {
         if (!column.accessorKey && !column.accessorFn) {
-          console.warn(`[data-grid] column "${column.id}" has neither accessorKey nor accessorFn`);
+          warnDevOnce(`column "${column.id}" has neither accessorKey nor accessorFn: set one`);
         }
       }
     }
@@ -108,9 +107,9 @@ export function defineColumns<TData, TExtra extends ExtraCellTypes = {}>(): <con
  */
 export type AccessorLike<TData> = {
   id: string;
-  accessorKey?: AccessorKeyOf<TData>;
-  accessorFn?: (row: TData) => unknown;
-  setValue?: (row: TData, value: never) => TData;
+  accessorKey?: AccessorKeyOf<TData> | undefined;
+  accessorFn?: ((row: TData) => unknown) | undefined;
+  setValue?: ((row: TData, value: never) => TData) | undefined;
 };
 
 /**
@@ -130,9 +129,9 @@ export function getCellValue<TData, const TCol extends AccessorLike<TData>>(
   row: TData,
   column: TCol,
 ): InferredValue<TData, TCol> {
-  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>;
+  if (column.accessorFn) return column.accessorFn(row) as InferredValue<TData, TCol>; // accessorFn returns the column's inferred value type
   // row as Record: AccessorKeyOf<TData> degrades to a bare `string` when TData=unknown (the
-  // erasure-boundary case, see types.ts), which TS can no longer prove indexes `row` — sound because
+  // erasure-boundary case), which TS can no longer prove indexes `row` — sound because
   // a real (non-unknown) TData's accessorKey is still `keyof TData & string`, indexable directly.
   if (column.accessorKey) return (row as Record<string, unknown>)[column.accessorKey] as InferredValue<TData, TCol>;
   throw new Error(`[data-grid] column "${column.id}" has no accessorKey or accessorFn to read`);
@@ -147,8 +146,11 @@ export function setCellValue<TData, const TCol extends AccessorLike<TData>>(
   column: TCol,
   value: InferredValue<TData, TCol>,
 ): TData {
-  // value as never: TCol's setValue is typed per-column, but TS can't unify it with InferredValue<TData, TCol> at this generic call site — safe by TCol's own constraint.
-  if (column.setValue) return column.setValue(row, value as never);
+  if (column.setValue) {
+    const next = column.setValue(row, value as never); // the store passes an unchecked cell value to the column's typed setValue
+    if (isPromise(next)) refusePromise(next, `setValue of column "${column.id}" returned a promise, so the grid writes nothing. Return the new row synchronously, and save it in onSave.`);
+    return next;
+  }
   if (column.accessorKey) return { ...row, [column.accessorKey]: value };
   throw new Error(`[data-grid] column "${column.id}" is not writable (no setValue or accessorKey)`);
 }

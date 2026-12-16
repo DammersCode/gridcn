@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 /** px of pointer movement (in the drag-start direction, off the origin header) before a header press commits to reorder-drag. */
 const REORDER_THRESHOLD = 5;
 
-/** Live reorder-drag UI state: the dragged column and where the drop indicator should render. */
+/** Live reorder-drag UI state: the dragged column and where the drop indicator renders. */
 export type ColumnReorderState = {
   draggingId: string;
   /** Column id the drop indicator renders next to, or null before the pointer has crossed into another header. */
@@ -39,7 +39,7 @@ export function useColumnReorder(args: {
   hitTestHeader: (clientX: number, clientY: number) => { columnId: string; position: "before" | "after" } | null;
   onReorder: (id: string, targetId: string, position: "before" | "after") => void;
   /** Called the instant a press arms into a reorder drag — the caller cancels the sibling header column-select drag that started from the same press. */
-  onArm?: () => void;
+  onArm?: (() => void) | undefined;
 }): ColumnReorderHandlers {
   const { enabled, isColumnReorderable } = args;
   const argsRef = useRef(args);
@@ -105,21 +105,24 @@ export function useColumnReorder(args: {
       };
 
       const handleLost = (e: Event) => {
-        if (e.type === "lostpointercapture" && e.target !== document) return;
         if ("pointerId" in e && e.pointerId !== pendingRef.current?.pointerId) return;
         teardown();
+      };
+
+      const handleKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") teardown();
       };
 
       document.addEventListener("pointermove", handleMove);
       document.addEventListener("pointerup", handleUp);
       document.addEventListener("pointercancel", handleLost);
-      document.addEventListener("lostpointercapture", handleLost);
+      document.addEventListener("keydown", handleKey);
       window.addEventListener("blur", handleLost);
       cleanupRef.current = () => {
         document.removeEventListener("pointermove", handleMove);
         document.removeEventListener("pointerup", handleUp);
         document.removeEventListener("pointercancel", handleLost);
-        document.removeEventListener("lostpointercapture", handleLost);
+        document.removeEventListener("keydown", handleKey);
         window.removeEventListener("blur", handleLost);
       };
     },

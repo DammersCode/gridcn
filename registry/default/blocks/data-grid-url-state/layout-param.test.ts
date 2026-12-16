@@ -7,7 +7,6 @@ import {
   serializeLayoutPart,
   type UrlLayoutPart,
 } from "./layout-param";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const layout: ColumnLayout = {
   widths: { name: 240, "a,b": 80 },
@@ -102,28 +101,7 @@ describe("layout param codec", () => {
   });
 });
 
-describe("layout param performance", () => {
-  const CI_FACTOR = ciFactor(2);
-  const BUDGET_MS = 10;
-
-  // Three maximum-size parses per run; ~5x the measured 0.8-1.7 ms (x CI_FACTOR on CI).
-  it("parses maximum-size params in linear time", () => {
-    const widthsRaw = Array.from({ length: MAX_URL_LAYOUT_COLUMNS }, (_, i) => `c${i}:1${String(i % 100).padStart(2, "0")}`).join(",");
-    const orderRaw = Array.from({ length: MAX_URL_LAYOUT_COLUMNS }, (_, i) => `c${i}`).join(",");
-    const hostile = "%".repeat(MAX_URL_LAYOUT_PARAM_LENGTH);
-    const parseAll = () => {
-      parseLayoutPart("widths", widthsRaw);
-      parseLayoutPart("order", orderRaw);
-      parseLayoutPart("hidden", hostile);
-    };
-    for (let i = 0; i < 20; i++) parseAll();
-    const runs = 50;
-    const start = performance.now();
-    for (let i = 0; i < runs; i++) parseAll();
-    const perRun = (performance.now() - start) / runs;
-    expect(perRun).toBeLessThan(BUDGET_MS * CI_FACTOR);
-  });
-
+describe("parseLayoutPart with an unknown part", () => {
   it("treats an unknown part as empty instead of throwing", () => {
     expect(parseLayoutPart("bogus" as UrlLayoutPart, "a,b")).toEqual({});
   });

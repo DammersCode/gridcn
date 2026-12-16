@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 
 type Row = { id: string };
@@ -12,7 +12,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "id", header: "Id", a
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
@@ -20,12 +20,12 @@ function mount(props: Partial<DataGridSyncProps<Row>>) {
       <Probe />
     </DataGridProvider>,
   );
-  return api! as StoreApi<DataGridStoreState>;
+  return api!;
 }
 
 const pressDeleteRows = (store: StoreApi<DataGridStoreState>) =>
   act(() =>
-    dispatchGridAction({ action: "deleteRows", actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, rowHeight: 36, preventDefault: () => {} }),
+    dispatchGridAction({ action: "deleteRows", actions: store.getState().actions, storeApi: store, scrollRef: { current: null }, scrollCellIntoView: () => {}, preventDefault: () => {} }),
   );
 
 describe("enableRowDelete", () => {
@@ -60,7 +60,7 @@ describe("openCellMenu", () => {
     const seen = vi.fn();
     cell.addEventListener("contextmenu", seen);
     act(() =>
-      dispatchGridAction({ action: "openCellMenu", actions: store.getState().actions, storeApi: store, scrollRef: { current: scroll }, scrollCellIntoView: () => {}, rowHeight: 36, preventDefault: () => {} }),
+      dispatchGridAction({ action: "openCellMenu", actions: store.getState().actions, storeApi: store, scrollRef: { current: scroll }, scrollCellIntoView: () => {}, preventDefault: () => {} }),
     );
     expect(seen).toHaveBeenCalledTimes(1);
   });

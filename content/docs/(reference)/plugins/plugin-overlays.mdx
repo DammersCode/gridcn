@@ -53,16 +53,17 @@ Call `createRowTint` once for each grid, and pass the result in `plugins`. `Over
 
 For custom painting, read the `ctx` values. Give every element you paint `pointer-events-none` and `aria-hidden="true"`, so it takes no clicks and a screen reader skips it. The grid renders every `Overlay` with the `OverlayPluginCtx` values as its props, so the component reads them as `function MyOverlay(ctx: OverlayPluginCtx)`. The values let a plugin clamp a rectangle to the rendered rows, split it at pinned columns, and place it on the grid lines:
 
-- `windowStart` is the grid line origin of the rows canvas. It trails the first rendered row by up to 288 rows. Place a rectangle with `rect.y - windowStart + 1`.
+- `rowTracks(rect)` returns the grid row placement of a rectangle: one `{ gridRowStart, gridRowEnd, marginBlockEnd? }` per run of data rows. It cuts the rectangle after each open [detail row](/docs/rows-pages-menus/master-detail). `marginBlockEnd` is the height of the open detail row below the run, so the part ends at the bottom of its data row. Paint one element per returned track, and spread the track into its style.
+- `windowStart` is the grid line origin of the rows canvas. It trails the first rendered row by up to 288 rows. `rowTracks` places from it.
 - `clampRowStart` and `clampRowEnd` are the rendered row span, from the start to the end, with the end excluded. Clamp painted rectangles to this span only.
 - `colCount` is the number of visible columns. It counts real column indexes, not the scrolled column window.
 - `colOffset` is the offset to add to the `x` of every rectangle. When a row marker column takes the first track, it is `2`. Otherwise it is `1`.
 - `pinTrack` holds the pin and track data per column. The grid always passes it. With a pinned column, `hasAnyPin(pinTrack)` from `@/components/data-grid/data-grid-sdk` returns `true`.
-- `selectionPointer` names the input that wrote the current selection: `"touch"`, `"mouse"`, `"pen"`, or `"keyboard"`. A touch selection shows handles at the range corners.
+- `selectionPointer`, a `SelectionPointer`, names the input that wrote the current selection: `"touch"`, `"mouse"`, `"pen"`, or `"keyboard"`. A touch selection shows handles at the range corners.
 - `clampRectToWindow(rect, rowStart, rowEnd, colCount)` clamps a rectangle to the row range and to the columns. It returns `null` for a rectangle outside the range.
 - `splitRectByPinZones(rect, pinTrack)` splits a rectangle into up to three segments: the start zone, the unpinned zone, and the end zone. Each segment is `{ rect, pin, pinStyle }`. `pin` and `pinStyle` are unset in the unpinned zone.
 
-Call `clampRectToWindow` first. When `hasAnyPin(pinTrack)` returns `true` and the rectangle can cross a pinned column, call `splitRectByPinZones` on the result. A pinned segment carries a `pinStyle`. Spread it into the element style. Set `position: "relative"`, because cells have a position and a static band paints below them. Give pinned segments `zIndex: GRID_LAYER.pinnedOverlaySegment`, so they paint above pinned cells.
+Call `clampRectToWindow` first. When `hasAnyPin(pinTrack)` returns `true` and the rectangle can cross a pinned column, call `splitRectByPinZones` on the result. Call `rowTracks` on each segment, and paint one element per track. A pinned segment carries a `pinStyle`. Spread it into the element style. Set `position: "relative"`, because cells have a position and a static band paints below them. Give pinned segments `zIndex: GRID_LAYER.pinnedOverlaySegment`, so they paint above pinned cells.
 
 `DataGridOverlays` is the layer that `DataGridBody` renders. Its props type is `DataGridOverlaysProps`. A plugin does not render it.
 

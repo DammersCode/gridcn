@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider, useInfiniteQuery } from "@tanstack/re
 import { Button } from "@/components/ui/button";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 const columns = defineColumns<DemoRow>()([
@@ -16,12 +16,14 @@ const columns = defineColumns<DemoRow>()([
 
 const getRowId = (row: DemoRow) => row.id;
 
+const NO_CURSOR: string | undefined = undefined;
+
 /** A keyset source through `useInfiniteQuery`: each page's `next` cursor is the next `pageParam`. */
 function useCursorRows(limit: number) {
   const server = useMemo(() => createRemoteServer(), []);
   return useInfiniteQuery({
     queryKey: ["cursor-rows", limit],
-    initialPageParam: undefined as string | undefined,
+    initialPageParam: NO_CURSOR,
     queryFn: ({ pageParam, signal }) => server.fetchAfter({ after: pageParam, limit, signal }),
     getNextPageParam: (last) => last.next ?? undefined,
   });
@@ -42,11 +44,12 @@ function InfiniteScroll(): ReactNode {
           data={rows}
           columns={columns}
           getRowId={getRowId}
+          readOnly
           onRenderedRowsChange={({ end }) => {
             if (hasNextPage && !isFetchingNextPage && end >= rows.length - 20) void fetchNextPage();
           }}
         >
-          <DataGridRoot className="h-full">
+          <DataGridRoot aria-label="People" className="h-full">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -57,6 +60,7 @@ function InfiniteScroll(): ReactNode {
 }
 
 const PAGE_SIZE = 10;
+const NO_ROWS: never[] = [];
 
 function Pages(): ReactNode {
   const query = useCursorRows(PAGE_SIZE);
@@ -77,8 +81,8 @@ function Pages(): ReactNode {
     <div className="flex flex-col gap-2">
       <div className="text-sm text-muted-foreground">{query.isFetching ? "Fetching…" : "Pages already loaded come from the query cache."}</div>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={query.data?.pages[page - 1]?.rows ?? []} columns={columns} getRowId={getRowId}>
-          <DataGridRoot className="min-h-0 flex-1">
+        <DataGridProvider data={query.data?.pages[page - 1]?.rows ?? NO_ROWS} columns={columns} getRowId={getRowId} readOnly>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

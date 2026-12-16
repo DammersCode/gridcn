@@ -2,6 +2,7 @@ import { toSafeText } from "../cell-types/safe-text";
 import type { GroupKey, GroupLayout, GroupNode, ServerGroupLayout } from "../group-types";
 import type { GroupedView } from "../sort-filter/build-group-view";
 import { groupIdOf } from "./group-state";
+import { at, fieldOf } from "../lib/typed";
 
 const MAX_KEY_LENGTH = 1024;
 
@@ -14,10 +15,10 @@ const isKey = (key: unknown): key is GroupKey =>
   key === null || typeof key === "boolean" || (typeof key === "string" && key.length <= MAX_KEY_LENGTH) || (typeof key === "number" && Number.isFinite(key));
 
 function readAggregates(raw: unknown): Readonly<Record<string, unknown>> {
-  const out = Object.create(null) as Record<string, unknown>;
+  const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   if (typeof raw !== "object" || raw === null) return out;
   for (const id of Object.keys(raw).filter((key) => key !== "__proto__")) {
-    const value = (raw as Record<string, unknown>)[id];
+    const value = fieldOf(raw, id);
     if (typeof value === "number") out[id] = Number.isFinite(value) ? value : null;
     else out[id] = typeof value === "string" && value.length <= MAX_KEY_LENGTH ? toSafeText(value) : null;
   }
@@ -70,7 +71,7 @@ const nodeOfSlot = new WeakMap<Slot, GroupNode>();
 function nodeOf(slot: Slot, id: string): GroupNode {
   const cached = nodeOfSlot.get(slot);
   if (cached?.id === id) return cached;
-  const last = slot.path[slot.path.length - 1]!;
+  const last = at(slot.path, slot.path.length - 1);
   const node: GroupNode = {
     id,
     depth: slot.path.length - 1,

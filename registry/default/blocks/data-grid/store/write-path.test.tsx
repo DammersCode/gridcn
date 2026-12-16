@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { holeRowId } from "../data-grid-sdk";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import type { SaveAck } from "./write-ack";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 type Row = { id: string; name: string };
 
@@ -22,7 +23,7 @@ function sparse(): (Row | undefined)[] {
 function mount(props: Partial<DataGridSyncProps<Row>> = {}, data: readonly (Row | undefined)[] = dense()) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -182,7 +183,7 @@ describe("updateCells and updateRows without a source", () => {
     const m = mount({ readOnly: true });
     expect(m.state().actions.updateCells(patches, { source: "stream" }).applied).toBe(1);
     expect(m.name()).toBe("Z");
-    expect(m.state().actions.updateCells(patches, { source: "edit" }).skipped[0]!.reason).toBe("readonly");
+    expect(m.state().actions.updateCells(patches, { source: "edit" }).skipped[0]!.reason).toBe("readOnly");
   });
 });
 
@@ -230,7 +231,7 @@ describe("the delete gate", () => {
     const signals: AbortSignal[] = [];
     const m = mount({
       onGateAborted,
-      onBeforeDeleteRows: ({ signal }) => {
+      onBeforeDeleteRows: (_payload, { signal }) => {
         signals.push(signal);
         return call++ === 0 ? first.promise : Promise.resolve(true);
       },
@@ -275,17 +276,17 @@ describe("the delete gate", () => {
       onRowActionSkipped,
       createRow: (index) => (call++ === 0 ? first.promise : Promise.resolve({ id: `n${index}`, name: "N" })),
     });
-    act(() => void m.state().actions.insertRow(0, "below"));
-    act(() => void m.state().actions.insertRow(1, "below"));
+    act(() => void m.state().actions.insertRowsAt(0, 1, "below"));
+    act(() => void m.state().actions.insertRowsAt(1, 1, "below"));
     await flush();
     expect(onGateAborted).toHaveBeenCalledWith({ gate: "createRow", reason: "superseded" });
     expect(m.ids()).toHaveLength(4);
     first.reject(new Error("late"));
     await flush();
     const failing = mount({ onRowActionSkipped, createRow: () => Promise.reject(new Error("no")) });
-    act(() => void failing.state().actions.insertRow(0, "below"));
+    act(() => void failing.state().actions.insertRowsAt(0, 1, "below"));
     await flush();
-    expect(onRowActionSkipped).toHaveBeenCalledWith({ action: "insertRows", reason: "gate-threw" });
+    expect(onRowActionSkipped).toHaveBeenCalledWith({ action: "insertRowsAt", reason: "gate-threw" });
   });
 
   it("a second duplicate supersedes a pending duplicateRow, and a rejection is reported", async () => {
@@ -297,7 +298,7 @@ describe("the delete gate", () => {
     const m = mount({
       onGateAborted,
       onRowActionSkipped,
-      duplicateRow: (row) => (call++ === 0 ? first.promise : Promise.resolve({ ...(row as Row), id: `${(row as Row).id}2` })),
+      duplicateRow: (row) => (call++ === 0 ? first.promise : Promise.resolve({ ...(row), id: `${(row).id}2` })),
     });
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
     act(() => void m.state().actions.duplicateRowsAt(viewIndexes([1])));
@@ -311,12 +312,81 @@ describe("the delete gate", () => {
   });
 });
 
+describe("a synchronous throw of a gate", () => {
+  it("createRow and duplicateRow cancel like a rejection: gate-threw, one report, nothing written, and the next call works", () => {
+    const onRowActionSkipped = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const m = mount({
+      onRowActionSkipped,
+      createRow: (index) => {
+        if (fail) throw new Error("create");
+        return { id: `n${index}`, name: "N" };
+      },
+      duplicateRow: (row) => {
+        if (fail) throw new Error("duplicate");
+        return { ...row, id: `${row.id}2` };
+      },
+    });
+    expect(m.state().actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "gate-threw" });
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(onRowActionSkipped.mock.calls).toEqual([[{ action: "insertRowsAt", reason: "gate-threw" }], [{ action: "duplicateRows", reason: "gate-threw" }]]);
+    expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["create", "duplicate"]);
+    fail = false;
+    act(() => void m.state().actions.insertRowsAt(0, 1, "below"));
+    act(() => void m.state().actions.duplicateRowsAt(viewIndexes([0])));
+    expect(m.ids()).toEqual(["a", "a2", "n1", "b", "c"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("a createRow that throws after an earlier row returned a promise aborts that promise and leaves nothing pending", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const signals: AbortSignal[] = [];
+    let call = 0;
+    const m = mount({
+      createRow: (_index, { signal }) => {
+        signals.push(signal);
+        if (call++ === 0) return Promise.reject(new Error("late"));
+        throw new Error("create");
+      },
+    });
+    expect(m.state().actions.insertRowsAt(0, 2, "below")).toEqual({ ok: false, reason: "gate-threw" });
+    await flush();
+    expect(signals[0]!.aborted).toBe(true);
+    expect(m.state().gatesPending.size).toBe(0);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("onBeforeEditStart cancels like a rejection: no editor, one report, and the next call works", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const m = mount({
+      onBeforeEditStart: () => {
+        if (fail) throw new Error("gate");
+        return true;
+      },
+    });
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    expect(m.state().editing).toBeNull();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    fail = false;
+    act(() => m.state().actions.startEditing({ rowId: "a", columnId: "name" }));
+    expect(m.state().editing).not.toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("applyCellUpdates with an async schema", () => {
   it("defers the write by one tick and applies it after the schema settles", async () => {
     const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: { "~standard": { version: 1, vendor: "test", validate: async (value: unknown) => ({ value }) } } as never }];
     let api: StoreApi<DataGridStoreState> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(
@@ -325,7 +395,7 @@ describe("applyCellUpdates with an async schema", () => {
       </DataGridProvider>,
     );
     const name = () => (api!.getState().data as Row[])[0]!.name;
-    api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste");
+    api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], { source: "paste" });
     expect(name()).toBe("A");
     await flush();
     expect(name()).toBe("Z");
@@ -333,8 +403,33 @@ describe("applyCellUpdates with an async schema", () => {
 
   it("a synchronous schema applies at once", () => {
     const m = mount();
-    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], "paste"));
+    act(() => m.state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Z" }], { source: "paste" }));
     expect(m.name()).toBe("Z");
+  });
+});
+
+describe("duplicate row ids", () => {
+  const duplicates = (): Row[] => [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "a", name: "A2" }];
+  const duplicateWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter((call) => String(call[0]).includes("same id")).length;
+
+  it("warns once in development when a write by row id meets two rows with one id", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const m = mount({}, duplicates());
+    m.edit("X");
+    act(() => m.state().actions.updateCells([{ rowId: "a", columnId: "name", value: "Y" }], { source: "edit" }));
+    expect(duplicateWarnings(warn)).toBe(1);
+    expect(m.state().data.map((row) => (row as Row).name)).toEqual(["Y", "B", "A2"]);
+    warn.mockRestore();
+  });
+
+  it("stays silent for unique ids and holes, and leaves a tree to its own warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const write = (m: ReturnType<typeof mount>, rowId: string) => act(() => void m.state().actions.updateCells([{ rowId, columnId: "name", value: "Y" }], { source: "edit" }));
+    write(mount({}, sparse()), "r0");
+    write(mount({}), "a");
+    write(mount({ tree: treeData, getParentId: () => null }, duplicates()), "a");
+    expect(duplicateWarnings(warn)).toBe(0);
+    warn.mockRestore();
   });
 });
 

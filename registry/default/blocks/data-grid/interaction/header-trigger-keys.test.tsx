@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -14,7 +14,7 @@ afterEach(cleanup);
 function mountWithFocusedTrigger() {
   let api!: StoreApi<DataGridStoreState>;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(

@@ -32,9 +32,23 @@ The key is a letter, a digit, a function key `F1` to `F24`, a named key, or a pr
 
 The modifiers of the key event must equal the modifiers of the binding. The exception is a punctuation key such as `?` or `/`: without `shift` in the binding, <kbd>Shift</kbd> is ignored. A binding that names `shift` requires it, and wins over a binding without it. A binding with an unknown modifier never matches. A binding with an unknown modifier or key name warns in the browser console in development.
 
+The types of a binding name these parts:
+
+| Type | Values |
+| --- | --- |
+| `KeyBinding` | A `KeyPart`, a `ModifierPrefix` and a `KeyPart` joined with `+`, or any other string. |
+| `KeyPart` | One key: a `LetterKey`, `NumberKey`, `FunctionKey`, `NavigationKey`, `EditingKey`, `PunctuationKey`, or the space `" "`. |
+| `LetterKey` | `a` to `z`, in lowercase. |
+| `NumberKey` | `0` to `9`. |
+| `FunctionKey` | `F1` to `F24`. |
+| `NavigationKey` | The arrow keys, `Home`, `End`, `PageUp`, and `PageDown`. |
+| `EditingKey` | `Enter`, `Escape`, `Tab`, `Backspace`, and `Delete`. |
+| `PunctuationKey` | A printable character such as `/`, `?`, or `[`. The plus key is not one. |
+| `ModifierPrefix` | The modifiers of the table above joined with `+`, in that order, such as `mod+shift`. `mod` and `ctrl` never appear together. |
+
 ## Keymap
 
-`keymap` has the type `Keymap`, a partial map from action to `KeyBinding[]`. The grid merges it over `DEFAULT_KEYMAP`.
+`keymap` has the type `Keymap`, a partial map from an action or a `commands` name to `KeyBinding[]`. The grid merges it over `DEFAULT_KEYMAP`.
 
 - An action you leave out keeps its default bindings.
 - An action with an array replaces the default bindings.
@@ -43,7 +57,7 @@ The modifiers of the key event must equal the modifiers of the binding. The exce
 
 ## Custom commands
 
-A `keymap` name runs the entry of the same name in `commands`. An entry named like a built-in action replaces the built-in, and development mode warns about it.
+A `keymap` name runs the entry of the same name in `commands`. An entry named like a built-in action replaces the built-in, except where its `when` returns `false`. Development mode warns about it.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/types.ts" name="GridCommand" />
 
@@ -53,11 +67,11 @@ A `keymap` name runs the entry of the same name in `commands`. An entry named li
 
 ## Reserved chords [#reserved-chords]
 
-The OS or the browser owns some key combinations. A binding on one of them never fires, or the browser acts on the key too. Do not bind these chords. Two defaults sit on them: where your users' OS takes the chord, give the action another key in `keymap`:
+The OS or the browser owns some key combinations. A binding on one of them never fires, or the browser acts on the key too. Do not bind these chords. Some defaults sit on them: where your users' OS takes the chord, give the action another key in `keymap`:
 
 | Chord | Owner |
 | --- | --- |
-| <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with any key | Windows reads it as <kbd>AltGr</kbd>. On a German layout, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd> types `@`, so a `mod+alt+q` or `ctrl+alt+q` binding never fires there. The grid matches the typed character, so only a binding on that character, such as `mod+alt+@`, fires. |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with any key | Windows reads it as <kbd>AltGr</kbd>. On a German layout, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Q</kbd> types `@`, so a `mod+alt+q` or `ctrl+alt+q` binding never fires there. While <kbd>AltGr</kbd> is held, no `ctrl+alt` binding fires, and no `mod+alt` binding outside macOS. The default `addSort` binding and the fill add-on's `fillSeriesDown` and `fillSeriesRight` bindings use this chord. |
 | <kbd>Cmd</kbd>+<kbd>Space</kbd> | macOS Spotlight. |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Toggles the IME on Windows Chinese layouts and switches the input source on macOS. The default `selectColumn` binding uses it. |
 | `mod+shift+u` | Starts Unicode entry in GTK and IBus on Linux. The default `insertRowAbove` binding uses it. |
@@ -120,7 +134,7 @@ export function ShortcutsGrid() {
       keymap={{ selectAll: ["mod+a", "F8"] }}
       plugins={[keys.plugin]}
     >
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

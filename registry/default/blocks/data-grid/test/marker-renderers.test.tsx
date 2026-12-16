@@ -173,7 +173,7 @@ describe("renderMarker (custom row marker cell content)", () => {
   });
 
   it("a column selection flips isCellSelected on every row (column channel), without touching the rows channel", () => {
-    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} />);
+    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} headerClickBehavior="select" />);
 
     press(document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="name"]')!);
     const markers = screen.getAllByTestId("custom-row-marker");
@@ -182,7 +182,7 @@ describe("renderMarker (custom row marker cell content)", () => {
   });
 
   it("rows and column channels can be selected at once: the row in both shows both flags", () => {
-    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} />);
+    render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" renderMarker={renderMarker} headerClickBehavior="select" />);
 
     // a plain header press would clear the rows channel, so the column press is ctrl (additive).
     press(markerCells()[1]!);
@@ -231,6 +231,14 @@ describe("renderMarker (custom row marker cell content)", () => {
     const checkbox = markers[0]!.querySelector<HTMLElement>('[role="checkbox"]')!;
     expect(checkbox).not.toBeNull();
     expect(checkbox).toHaveAttribute("aria-label", "Select row 1");
+  });
+
+  it("new labels reach the mounted marker checkboxes", () => {
+    const grid = (locale: string) => <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" locale={locale} />;
+    const { rerender } = render(grid("ar-EG"));
+    expect(markerCells()[0]!.querySelector('[role="checkbox"]')).toHaveAttribute("aria-label", "Select row ١");
+    rerender(grid("en-US"));
+    expect(markerCells()[0]!.querySelector('[role="checkbox"]')).toHaveAttribute("aria-label", "Select row 1");
   });
 
   it("renders the built-in row number when no renderMarker is passed (regression guard)", () => {
@@ -360,5 +368,19 @@ describe("inline marker renderers", () => {
     rerender(grid(1));
     rerender(grid(2));
     expect(calls).toBe(after);
+  });
+});
+
+describe("a renderMarker passed after mount", () => {
+  it("draws on the same render, before any other state changes", () => {
+    const grid = (marker?: typeof renderMarker) => <DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} rowMarkers="number" renderMarker={marker} />;
+    const { rerender } = render(grid());
+    expect(screen.queryAllByTestId("custom-row-marker")).toHaveLength(0);
+    rerender(grid(renderMarker));
+    expect(screen.getAllByTestId("custom-row-marker")).toHaveLength(3);
+    rerender(grid());
+    expect(screen.queryAllByTestId("custom-row-marker")).toHaveLength(0);
+    rerender(grid(renderMarker));
+    expect(screen.getAllByTestId("custom-row-marker")).toHaveLength(3);
   });
 });

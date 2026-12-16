@@ -58,7 +58,7 @@ export default function DataGridRowMarkersDemo(): ReactNode {
         Pick &quot;both&quot; and hover a row: the row number is replaced by a checkbox while hovered or
         selected.
       </p>
-      <Select value={rowMarkers} onValueChange={(value) => setRowMarkers(value as RowMarkersMode)}>
+      <Select value={rowMarkers} onValueChange={(value) => value !== null && setRowMarkers(value)}>
         <SelectTrigger aria-label="Row markers mode" className="w-40">
           <SelectValue />
         </SelectTrigger>
@@ -72,7 +72,7 @@ export default function DataGridRowMarkersDemo(): ReactNode {
       </Select>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} rowMarkers={rowMarkers}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

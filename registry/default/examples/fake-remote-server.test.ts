@@ -28,6 +28,30 @@ describe("createRemoteServer set filters", () => {
   });
 });
 
+describe("createRemoteServer search and join", () => {
+  const people = [
+    { id: "1", name: "Ada Lovelace", city: "London" },
+    { id: "2", name: "Ada Byron", city: "Paris" },
+    { id: "3", name: "Bob", city: "London" },
+  ];
+
+  it("needs every search word in some field, with a quoted phrase as one word", async () => {
+    const server = createRemoteServer({ rows: people });
+    const found = async (search: string) => (await server.fetchPage({ page: 1, pageSize: 10, search })).rows.map((row) => row.id);
+    expect(await found("ada london")).toEqual(["1"]);
+    expect(await found("“ada london”")).toEqual([]);
+  });
+
+  it("joins the top-level filters by join", async () => {
+    const server = createRemoteServer({ rows: people });
+    const filters = [{ columnId: "name", operator: "contains", value: "bob" }, { columnId: "city", operator: "equals", value: "Paris" }];
+    const and = await server.fetchPage({ page: 1, pageSize: 10, filters });
+    const or = await server.fetchPage({ page: 1, pageSize: 10, filters, join: "or" });
+    expect(and.rows.map((row) => row.id)).toEqual([]);
+    expect(or.rows.map((row) => row.id)).toEqual(["2", "3"]);
+  });
+});
+
 describe("createRemoteServer applyOps", () => {
   it("applies a two-move batch with snapshot positions", async () => {
     const server = createRemoteServer();
@@ -39,6 +63,17 @@ describe("createRemoteServer applyOps", () => {
     ]);
 
     expect(await ids(server, 6)).toEqual(["row-2", "row-3", "row-4", "row-0", "row-1", "row-5"]);
+  });
+
+  it("writes only the listed cells of an update built on an older row, and the whole row of an update without cells", async () => {
+    const server = createRemoteServer();
+    const [r0, r1] = (await server.fetchPage({ page: 1, pageSize: 2 })).rows;
+    server.applyOps([{ type: "update", rowId: r0!.id, row: { ...r0!, score: 7 }, prev: r0!, cells: [{ columnId: "score", value: 7, prev: r0!.score }] }]);
+    // Built on r0 as it was before the first update.
+    server.applyOps([{ type: "update", rowId: r0!.id, row: { ...r0!, name: "N" }, prev: r0!, cells: [{ columnId: "name", value: "N", prev: r0!.name }] }]);
+    server.applyOps([{ type: "update", rowId: r1!.id, row: { ...r1!, name: "W", score: 1 }, prev: r1! }]);
+    const [s0, s1] = (await server.fetchPage({ page: 1, pageSize: 2 })).rows;
+    expect([s0, s1]).toEqual([{ ...r0!, name: "N", score: 7 }, { ...r1!, name: "W", score: 1 }]);
   });
 });
 

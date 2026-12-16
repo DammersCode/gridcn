@@ -14,6 +14,7 @@ export type {
   CommentGateCtx,
   CommentMenuItem,
   CommentMenuItemsResolver,
+  CommentMenuSeparator,
   CommentRejectedCtx,
   CommentRejectReason,
   CommentSaveAck,

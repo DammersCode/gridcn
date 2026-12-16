@@ -7,8 +7,9 @@ import {
   ContextMenuContent,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isPivotColumn, pluginCellMenuItems, rowAtViewRow, rowIdAtViewRow, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DataGridContextMenuLabelsContext } from "./context-menu-labels";
+import { useDataGridActions, type DataGridContextMenuLabels, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
+import { GRID_ROLE_SELECTOR, dataIndexAt, gridAttrSelector, isOwnEvent, isPivotColumn, rowAtViewRow, rowIdAtViewRow, useDataGridPluginCellMenuItems, useDataGridStoreApi, viewEntryAt, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { resolveContextMenuTarget, type ContextMenuTarget } from "./resolve-context-menu-target";
 import { isCellInSelection } from "./selection-queries";
 import {
@@ -24,10 +25,11 @@ import {
 } from "./menu-items";
 import { useHasCreateRow, useHasDuplicateRow } from "./has-row-op";
 
-type CellTarget = Extract<ContextMenuTarget, { kind: "cell" }> & { rowId: string; group?: true };
+type CellTarget = Extract<ContextMenuTarget, { kind: "cell" }> & { rowId: string; group?: true | undefined };
 type MenuTarget = CellTarget | Extract<ContextMenuTarget, { kind: "header" }>;
 
-const TEXT_ENTRY_SELECTOR = `input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${gridAttrSelector("cellEditor")}`;
+const GRID_ROOT_SELECTOR = `:is(${GRID_ROLE_SELECTOR})${gridAttrSelector("instance")}`;
+const TEXT_ENTRY_SELECTOR =`input, textarea, select, [contenteditable]:not([contenteditable="false"]), ${gridAttrSelector("cellEditor")}`;
 
 function rowIdsOfViewRows(state: DataGridReadState, viewRows: readonly number[]): string[] {
   const ids: string[] = [];
@@ -51,7 +53,7 @@ function GroupRowMenuContent({ target }: { target: CellTarget }): ReactNode {
  */
 function CellMenuContent(props: {
   target: CellTarget;
-  getCellMenuItems?: CellMenuItemsResolver;
+  getCellMenuItems?: CellMenuItemsResolver | undefined;
   pasteBlocked: boolean;
   onPasteBlocked: () => void;
   clipboardFailed: boolean;
@@ -62,6 +64,7 @@ function CellMenuContent(props: {
   const canDuplicateRow = useHasDuplicateRow();
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
+  const pluginCellMenuItems = useDataGridPluginCellMenuItems();
   const targets = useRowOperationTargets(target.row);
   const defaultSpecs = useDefaultCellMenuItems({
     row: target.row,
@@ -73,8 +76,8 @@ function CellMenuContent(props: {
     clipboardFailed,
     onClipboardFailed,
   });
-  const targetRowIds = rowIdsOfViewRows(storeApi.getState(), targets.rows);
-  const pluginItems = pluginCellMenuItems(storeApi.getState().plugins, { rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, targetRowIds, actions });
+  const targetRowIds = targets.rowIds ?? rowIdsOfViewRows(storeApi.getState(), targets.rows);
+  const pluginItems = pluginCellMenuItems({ rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, targetRowIds, actions });
   const withPlugins: GridMenuItemSpec[] = pluginItems.length > 0 ? [...defaultSpecs, { id: "sep-plugins", separator: true }, ...pluginItems] : defaultSpecs;
   const specs = getCellMenuItems
     ? getCellMenuItems({ rowId: target.rowId, viewRowIndex: target.row, columnId: target.columnId, canInsertRow, canDuplicateRow, targetRowIds, actions }, withPlugins)
@@ -86,7 +89,7 @@ function CellMenuContent(props: {
 function HeaderMenuContent(props: {
   target: Extract<ContextMenuTarget, { kind: "header" }>;
   scrollRoot: HTMLElement | null;
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
 }): ReactNode {
   const { target, scrollRoot, getHeaderMenuItems } = props;
   const actions = useDataGridActions();
@@ -97,8 +100,8 @@ function HeaderMenuContent(props: {
 
 /** Props for {@link DataGridContextMenu}. */
 export type DataGridContextMenuProps = {
-  className?: string;
-  children?: ReactNode;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
   /**
    * Resolves the cell-surface item set (Cut/Copy/Paste, Clear contents, Fill down/right on a touch
    * selection with the fill add-on, Insert row above/below with `createRow`, Duplicate row(s) with
@@ -109,16 +112,17 @@ export type DataGridContextMenuProps = {
    * render (a plain function call, not a component), so it must not call hooks. Omit for the
    * built-in set.
    */
-  getCellMenuItems?: CellMenuItemsResolver;
+  getCellMenuItems?: CellMenuItemsResolver | undefined;
   /**
    * Resolves the header-surface item set (Sort asc/desc/clear, Pin to start/end/unpin, Hide column,
    * Autosize column, Autosize all columns). `defaults` is the built-in set as {@link GridMenuItemSpec} entries for the
    * current state; the return value is the complete item set. Applies to the right-click header
-   * menu AND every `DataGridHeaderDropdown` rendered inside this wrapper (it flows through
-   * {@link DataGridHeaderMenuItemsContext}). Runs during the menu content's render, so it must
+   * menu AND every `DataGridHeaderDropdown` rendered inside this wrapper. Runs during the menu content's render, so it must
    * not call hooks. Omit for the built-in set.
    */
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
+  /** Overrides the strings of the cell, row, and header menus, also of each `DataGridHeaderDropdown` inside this wrapper. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridContextMenuLabels> | undefined;
 };
 
 /**
@@ -132,7 +136,7 @@ export type DataGridContextMenuProps = {
  * popup appears.
  */
 export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode {
-  const { className, children, getCellMenuItems, getHeaderMenuItems } = props;
+  const { className, children, getCellMenuItems, getHeaderMenuItems, labels } = props;
   const actions = useDataGridActions();
   const storeApi = useDataGridStoreApi();
   const [target, setTarget] = useState<MenuTarget | null>(null);
@@ -144,22 +148,21 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
   const [clipboardFailed, setClipboardFailed] = useState(false);
   const [failureShown, setFailureShown] = useState(false);
 
-  // Captured at contextmenu time (not via useDataGridContainer): ContextMenuContent portals to
-  // document.body, outside DataGridRoot's subtree, so its children can't reach the root context.
-  // State, not a ref read in render (a ref read bails the compiler): set in the same handler as
-  // setTarget, so the render that opens the menu already carries it.
+  // Captured at contextmenu time: the portaled menu sits outside the root context. State, not a ref (a render-time
+  // ref read bails the compiler), set with setTarget so the render that opens the menu carries it.
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
 
   const onContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLDivElement> & { preventBaseUIHandler: () => void }) => {
-      // Portaled popups (find panel, filter popover) bubble contextmenu through the React tree; they and any text-entry target keep the browser menu.
-      const outsideGrid = !event.currentTarget.contains(event.target as Node);
+      // Portaled popups (find panel, filter popover), nested grids, and the grid's details keep the browser menu, as does any text-entry target.
+      // the first grid root in the trigger is this grid's; a nested grid's root comes after it in tree order
+      const foreign = !isOwnEvent(event, event.currentTarget.querySelector(GRID_ROOT_SELECTOR));
       // Base UI's trigger also cancels the native menu in a document listener, so the event stops at the React root.
       const leaveToBrowser = () => {
         event.preventBaseUIHandler();
         event.nativeEvent.stopPropagation();
       };
-      if (outsideGrid || (event.target instanceof Element && event.target.closest(TEXT_ENTRY_SELECTOR) !== null)) {
+      if (foreign || (event.target instanceof Element && event.target.closest(TEXT_ENTRY_SELECTOR) !== null)) {
         leaveToBrowser();
         return;
       }
@@ -175,8 +178,10 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
       let next: MenuTarget | null = resolved?.kind === "header" && headerMenu ? resolved : null;
       if (resolved?.kind === "cell") {
         const entry = viewEntryAt(s, resolved.row);
-        if (entry.kind === "group") next = { ...resolved, rowId: rowIdAtViewRow(s, resolved.row)!, group: true };
-        else if (entry.kind === "data") next = { ...resolved, rowId: s.getRowId(s.data[entry.dataIndex]!, entry.dataIndex) };
+        const row = entry.kind === "data" ? s.data[entry.dataIndex] : undefined;
+        const groupRowId = entry.kind === "group" ? rowIdAtViewRow(s, resolved.row) : undefined;
+        if (groupRowId !== undefined) next = { ...resolved, rowId: groupRowId, group: true };
+        else if (entry.kind === "data" && row !== undefined) next = { ...resolved, rowId: s.getRowId(row, entry.dataIndex) };
       }
       targetRef.current = next;
       if (next === null) {
@@ -207,28 +212,31 @@ export function DataGridContextMenu(props: DataGridContextMenuProps): ReactNode 
 
   return (
     <DataGridHeaderMenuItemsContext.Provider value={getHeaderMenuItems ?? null}>
-      <ContextMenu onOpenChange={onOpenChange}>
-        {/* The grid's own long-press dispatches contextmenu; Base UI's touch long-press would open a menu without a target. */}
-        <ContextMenuTrigger className={className} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
-          {children}
-        </ContextMenuTrigger>
-        <ContextMenuContent data-grid-context-menu="">
-          {target?.kind === "cell" && target.group && <GroupRowMenuContent target={target} />}
-          {target?.kind === "cell" && !target.group && (
-            <CellMenuContent
-              target={target}
-              getCellMenuItems={getCellMenuItems}
-              pasteBlocked={pasteBlocked}
-              onPasteBlocked={() => setPasteBlocked(true)}
-              clipboardFailed={clipboardFailed}
-              onClipboardFailed={() => setClipboardFailed(true)}
-            />
-          )}
-          {target?.kind === "header" && (
-            <HeaderMenuContent target={target} scrollRoot={scrollRoot} getHeaderMenuItems={getHeaderMenuItems} />
-          )}
-        </ContextMenuContent>
-      </ContextMenu>
+      <DataGridContextMenuLabelsContext value={labels}>
+        <ContextMenu onOpenChange={onOpenChange}>
+          {/* The grid's own long-press dispatches contextmenu; Base UI's touch long-press would open a menu without a target. */}
+          <ContextMenuTrigger className={className} onContextMenu={onContextMenu} onTouchStart={(event) => event.preventBaseUIHandler()}>
+            {children}
+          </ContextMenuTrigger>
+          {/* the popup portals to body, so it takes the grid's direction for its `rtl:` styles */}
+          <ContextMenuContent data-grid-context-menu="" dir={scrollRoot?.closest<HTMLElement>("[dir]")?.dir} className="max-w-(--available-width)">
+            {target?.kind === "cell" && target.group && <GroupRowMenuContent target={target} />}
+            {target?.kind === "cell" && !target.group && (
+              <CellMenuContent
+                target={target}
+                getCellMenuItems={getCellMenuItems}
+                pasteBlocked={pasteBlocked}
+                onPasteBlocked={() => setPasteBlocked(true)}
+                clipboardFailed={clipboardFailed}
+                onClipboardFailed={() => setClipboardFailed(true)}
+              />
+            )}
+            {target?.kind === "header" && (
+              <HeaderMenuContent target={target} scrollRoot={scrollRoot} getHeaderMenuItems={getHeaderMenuItems} />
+            )}
+          </ContextMenuContent>
+        </ContextMenu>
+      </DataGridContextMenuLabelsContext>
     </DataGridHeaderMenuItemsContext.Provider>
   );
 }

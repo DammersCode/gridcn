@@ -1,9 +1,10 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDataGridInputDebounce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { useDebounce } from "@/registry/default/hooks/use-debounce";
 
 export const SET_FILTER_ROW_HEIGHT = 28;
@@ -12,14 +13,18 @@ const VIEWPORT_ROWS = 8;
 const VIEWPORT_HEIGHT = SET_FILTER_ROW_HEIGHT * VIEWPORT_ROWS;
 
 const countFormats = new Map<string, Intl.NumberFormat>();
+const MAX_COUNT_FORMATS = 16;
 
 function formatCount(count: number, locale: string): string {
   let format = countFormats.get(locale);
-  if (!format) countFormats.set(locale, (format = new Intl.NumberFormat(locale)));
+  if (!format) {
+    if (countFormats.size >= MAX_COUNT_FORMATS) countFormats.clear();
+    countFormats.set(locale, (format = new Intl.NumberFormat(locale)));
+  }
   return format.format(count);
 }
 
-export type SetFilterOption = { key: string; label: string; count?: number };
+export type SetFilterOption = { key: string; label: string; count?: number | undefined };
 
 /** A search box value plus its debounced `query`, waiting the provider's `inputDebounceMs`. */
 export function useDebouncedSearch() {
@@ -42,10 +47,10 @@ export type SetFilterListProps = {
   onEnter: () => void;
   idPrefix: string;
   ariaLabel: string;
-  className?: string;
-  listRef?: Ref<HTMLDivElement>;
+  className?: string | undefined;
+  listRef?: Ref<HTMLDivElement> | undefined;
   /** BCP 47 tag that formats the option counts. Default `"en-US"`. */
-  locale?: string;
+  locale?: string | undefined;
 };
 
 /** Virtualized multi-select listbox with fixed-height rows; only the rows near the viewport mount. */
@@ -62,8 +67,8 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
 
   const reveal = (list: HTMLElement, index: number) => {
     const top = index * SET_FILTER_ROW_HEIGHT;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (top + SET_FILTER_ROW_HEIGHT > list.scrollTop + VIEWPORT_HEIGHT) list.scrollTop = top + SET_FILTER_ROW_HEIGHT - VIEWPORT_HEIGHT;
+    if (top - SET_FILTER_ROW_HEIGHT < list.scrollTop) list.scrollTop = Math.max(0, top - SET_FILTER_ROW_HEIGHT);
+    else if (top + 2 * SET_FILTER_ROW_HEIGHT > list.scrollTop + VIEWPORT_HEIGHT) list.scrollTop = top + 2 * SET_FILTER_ROW_HEIGHT - VIEWPORT_HEIGHT;
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -106,7 +111,7 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
 
   const rows = Array.from({ length: Math.max(0, last - first + 1) }, (_, offset) => {
     const index = first + offset;
-    const option = options[index]!;
+    const option = at(options, index);
     return (
       <SetFilterRow
         key={option.key}
@@ -125,20 +130,23 @@ export function SetFilterList(props: SetFilterListProps): ReactNode {
   });
 
   return (
-    <div
-      ref={listRef}
-      role="listbox"
-      tabIndex={0}
-      aria-label={ariaLabel}
-      aria-multiselectable="true"
-      aria-activedescendant={active >= first && active <= last ? optionId(active) : undefined}
-      className={cn("relative overflow-y-auto rounded-md border border-input outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50", className)}
-      style={{ height: VIEWPORT_HEIGHT }}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-      onKeyDown={handleKeyDown}
-    >
-      <div className="relative" style={{ height: options.length * SET_FILTER_ROW_HEIGHT }}>
-        {rows}
+    <div className={cn("rounded-md border border-input has-focus-visible:ring-2 has-focus-visible:ring-ring/50", className)}>
+      <div
+        ref={listRef}
+        role="listbox"
+        tabIndex={0}
+        aria-label={ariaLabel}
+        aria-multiselectable="true"
+        aria-activedescendant={active >= first && active <= last ? optionId(active) : undefined}
+        // scroll-fade-7 is one 28px row, the margin reveal() keeps.
+        className="relative overflow-y-auto rounded-[inherit] outline-hidden supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-7"
+        style={{ height: VIEWPORT_HEIGHT }}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="relative" style={{ height: options.length * SET_FILTER_ROW_HEIGHT }}>
+          {rows}
+        </div>
       </div>
     </div>
   );
@@ -166,14 +174,17 @@ const SetFilterRow = memo(function SetFilterRow({ id, optionKey, label, count, l
       aria-setsize={setSize}
       aria-posinset={index + 1}
       data-active={isActive || undefined}
-      className="absolute inset-x-0 flex cursor-default items-center gap-2 rounded-sm px-1.5 text-sm data-[active]:bg-accent data-[active]:text-accent-foreground"
+      className="absolute inset-x-0 flex cursor-default items-center gap-2 rounded-sm px-1.5 text-sm data-[active]:bg-accent data-[active]:text-accent-foreground forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-[Highlight]"
       style={{ top: index * SET_FILTER_ROW_HEIGHT, height: SET_FILTER_ROW_HEIGHT }}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => onSelect(index, optionKey)}
     >
-      <Checkbox checked={selected} tabIndex={-1} aria-hidden className="pointer-events-none" />
+      {/* the Checkbox look without its control: an option holds no focusable content, and aria-selected carries the state */}
+      <span aria-hidden data-checked={selected || undefined} className="flex size-4 shrink-0 items-center justify-center border border-input text-primary-foreground dark:bg-input/30 data-checked:border-primary data-checked:bg-primary dark:data-checked:bg-primary">
+        {selected && <CheckIcon className="size-3.5" />}
+      </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className="min-w-14 shrink-0 text-end text-xs text-muted-foreground tabular-nums">{count === undefined ? null : formatCount(count, locale)}</span>
+      <span className="min-w-14 shrink-0 text-end text-xs text-muted-foreground tabular-nums in-data-active:text-accent-foreground">{count === undefined ? null : formatCount(count, locale)}</span>
     </div>
   );
 });

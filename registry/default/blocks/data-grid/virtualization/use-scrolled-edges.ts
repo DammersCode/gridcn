@@ -10,9 +10,8 @@ const EDGE_EPSILON = 1;
 
 /**
  * Writes `data-scrolled-start`/`data-scrolled-end`/`data-scrolled-top`/`data-scrolled-bottom`
- * directly onto `viewportRef`'s element on every scroll tick — imperative DOM writes, no React
- * state, no per-tick re-render, matching the existing `--grid-scroll-*` var writer in
- * use-row-window.ts. CSS reads these attributes to show/hide a pinned boundary's shadow only when
+ * directly onto `viewportRef`'s element on every scroll tick: imperative DOM writes, no React
+ * state, no per-tick re-render. CSS reads these attributes to show/hide a pinned boundary's shadow only when
  * there's actually content scrolled beneath it on that side — `data-scrolled-top`/`-bottom` back
  * the pinned ROW band shadow, the "content
  * actually scrolled beneath" gate this hook already established for pinned columns, reused verbatim
@@ -54,5 +53,5 @@ export function useScrolledEdges(
     return store.subscribe(write);
     // The grid's own scroll/viewport elements are stable for the grid's lifetime; a swap is a
     // remount, which re-runs this effect from scratch.
-  }, []);
+  }, [scrollRef, viewportRef]);
 }

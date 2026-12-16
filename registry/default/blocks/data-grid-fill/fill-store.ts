@@ -12,10 +12,14 @@ import type { FillHandleHandlers, UseFillHandleOptions } from "./use-fill-handle
  * past the generic `plugins` seam. The handlers are registered here (not read directly by the
  * plugin closures) because the plugin is created by `useDataGridFill` ABOVE `DataGridProvider`,
  * while the real handlers come from the plugin's `Mount`, which renders INSIDE `DataGridRoot`'s
- * own subtree (see fill-mount.tsx) — the store is what bridges them.
+ * own subtree — the store is what bridges them.
  */
-export type FillStoreOptions = Pick<UseFillHandleOptions, "disabled" | "processFill" | "detectSeries">;
+export type FillStoreOptions = Pick<UseFillHandleOptions, "processFill" | "detectSeries"> & {
+  /** `false` turns the whole fill feature off: the handle hides, and `fillDown` and `fillRight` do nothing. Default `true`. A read-only grid turns fill off whatever this is. */
+  enableFill?: boolean | undefined;
+};
 
+/** The state and actions of the fill handle store. */
 export type FillStoreState = {
   /** The hook's latest options; a store field, so the overlay and mount update when a compiled consumer changes them. */
   options: FillStoreOptions;
@@ -25,11 +29,12 @@ export type FillStoreState = {
   onPointerDown: FillHandleHandlers["onPointerDown"] | null;
   setOnPointerDown(handler: FillHandleHandlers["onPointerDown"] | null): void;
   /** The mod+D/mod+R fill runs, registered by the plugin's `Mount`; `null` before it mounts. */
-  fillDown: (() => void) | null;
-  fillRight: (() => void) | null;
-  setFillShortcuts(shortcuts: { fillDown: () => void; fillRight: () => void } | null): void;
+  fillDown: ((series?: boolean) => void) | null;
+  fillRight: ((series?: boolean) => void) | null;
+  setFillShortcuts(shortcuts: { fillDown: (series?: boolean) => void; fillRight: (series?: boolean) => void } | null): void;
 };
 
+/** The store API of the fill handle. */
 export type FillStoreApi = StoreApi<FillStoreState>;
 
 /** One store instance per `useDataGridFill()` call, mirroring core's one-store-per-grid pattern and `data-grid-presence`'s own local store. */
@@ -38,7 +43,7 @@ export function createFillStore(options: FillStoreOptions = {}): FillStoreApi {
     options,
     setOptions(next) {
       const current = get().options;
-      if (current.disabled !== next.disabled || current.processFill !== next.processFill || current.detectSeries !== next.detectSeries) set({ options: next });
+      if (current.enableFill !== next.enableFill || current.processFill !== next.processFill || current.detectSeries !== next.detectSeries) set({ options: next });
     },
     fillPreview: null,
     setFillPreview(rect) {

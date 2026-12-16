@@ -34,3 +34,6 @@ export default function proxy(request: NextRequest) {
   }
   return response;
 }
+
+// the rewrites and the Link header exist for docs pages only
+export const config = { matcher: ["/docs", "/docs.md", "/docs/:path*"] };

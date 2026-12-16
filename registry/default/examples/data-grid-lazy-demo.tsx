@@ -147,8 +147,8 @@ export default function DataGridLazyDemo(): ReactNode {
         </div>
       </div>
       <div className="h-[420px] overflow-hidden rounded-md border border-border">
-        <DataGridProvider {...server.providerProps} columns={columns}>
-          <DataGridRoot className="h-full rounded-none border-none" {...server.rootProps}>
+        <DataGridProvider {...server.providerProps} columns={columns} readOnly>
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none" {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

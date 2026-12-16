@@ -39,12 +39,11 @@ These actions have no feature page:
 - `extendToAt` extends the selection to the cell at a `ViewCoord`.
 - `extendSelection` grows the selection by one cell in a direction (`"up"`, `"down"`, `"left"`, `"right"`), or to the edge with `{ toEdge: true }`. It does nothing when `enableRangeSelection` is `false`.
 - `pushRangeAt` adds a range to the cell at a `ViewCoord`, like a Ctrl/Cmd+click. Without `enableMultiRange`, it selects the cell like a click.
-- `checkRowRange` checks or unchecks the rows from the anchor row to a view row index. It does nothing when `enableRowSelection` is `false`.
 - `clearCellSelection` clears the cell range and the selected columns and keeps the checked rows.
-- `commitCellEdit` validates and commits the value of the open edit, then moves the active cell by an optional `{ dx, dy }`. A rejected value keeps the edit open and sets the editing error.
+- `commitEditing` validates and commits the value of the open edit, then moves the active cell by an optional `{ dx, dy }`. A rejected value keeps the edit open, sets the editing error, and fires `onEditRejected`. The older name `commitCellEdit` still works and warns once in development.
 - `commitCellValueAt` validates and writes a value at a `ViewCoord` without an edit session, like a checkbox click.
-- `deleteSelection` clears every writable cell of the selection to the empty value of its cell type, as one change.
-- `applyCellUpdates` writes a list of `{ viewRowIndex, columnId, value }` updates as one change with a `source`. It skips read-only cells and unchanged values. Without `rejected` and `warnings`, it runs the column `validate` like a paste. Pass them to report your own results instead.
+- `deleteSelection` clears every writable cell of the selection to the empty value of its cell type, as one change. A selection over `maxWriteCells` cells changes nothing.
+- `applyCellUpdates(updates, { source, rejected, warnings, appended })` writes a list of `{ viewRowIndex, columnId, value }` updates as one change with the `source`. It skips read-only cells and unchanged values. Without `rejected` and `warnings`, it runs the column `validate` like a paste. Pass them to report your own results instead. A call with `appended` rows skips `validate`, so pass `rejected` from your own check.
 
 ## Rows and addresses [#rows]
 
@@ -57,7 +56,7 @@ Hooks that read rows. [State and view index](/docs/concepts/state-view-index) ex
 | <a id="usedatagridrow"></a>`useDataGridRow` | `TData \| undefined` | The row at a view index. Pass `TData` as a type argument. It re-renders only when that row changes. |
 | <a id="usedatagridrowid"></a>`useDataGridRowId` | `string \| undefined` | The row id at a view index. A row that scroll mode has not loaded returns a placeholder id. An index outside the view returns `undefined`. |
 | <a id="usedatagridrowids"></a>`useDataGridRowIds` | `(string \| undefined)[]` | The row ids for a list of view indexes, in one subscription. |
-| <a id="usedatagridrowidtoviewrow"></a>`useDataGridRowIdToViewRow` | `ReadonlyMap<string, number>` | A map from row id to view index. The map keeps its identity across writes that move no row. |
+| <a id="usedatagridrowidtoviewrow"></a>`useDataGridRowIdToViewRow` | `ReadonlyMap<string, number>` | A map from row id to view index. The map keeps its identity across writes that move no row and change no id. |
 
 ## Cells and editing [#cells]
 
@@ -69,9 +68,9 @@ Hooks that read the active cell and the edit session.
 | <a id="usedatagridactivecell"></a>`useDataGridActiveCell` | `ViewCoord \| null` | The active cell, or `null`. |
 | <a id="usedatagridactivecolumn"></a>`useDataGridActiveColumn` | `number \| null` | The view column of the active cell. Vertical moves do not re-render the subscriber. |
 | <a id="usedatagridediting"></a>`useDataGridEditing` | The open edit or `null` | The edit in progress, with its row id and column id. |
-| <a id="usedatagridcelleditingerror"></a>`useDataGridCellEditingError` | `string \| null` | The live validation error of the cell at a `ViewCoord` while that cell is in edit. Every other cell gets `null`. |
-| <a id="usedatagridcellstate"></a>`useDataGridCellState` | `DataGridCellState` | One subscription for one cell: `isActive`, `isSelected`, `isEditing`, `initialText`, `editSession`, `isSearchMatch`, and `cellError`. |
-| <a id="usedatagridrowcellstate"></a>`useDataGridRowCellState` | `DataGridRowCellState` | One subscription for one view row. It covers the active and editing columns of the row, its `selectedColRanges`, its `saveStatus`, its `stale` flag, and its search match, error, and flashing columns. |
+| <a id="usedatagridcelleditingerror"></a>`useDataGridCellEditingError` | `string \| null` | Deprecated: one subscription per cell slows every write. Read `editingError` of `useDataGridRowCellState`. The live validation error of the cell at a `ViewCoord` while that cell is in edit. Every other cell gets `null`. |
+| <a id="usedatagridcellstate"></a>`useDataGridCellState` | `DataGridCellState` | Deprecated: one subscription per cell slows every write. Read `useDataGridRowCellState`, or `isActive` from the props of `renderCell`. One subscription for one cell: `isActive`, `isSelected`, `isEditing`, `initialText`, `editSession`, `isSearchMatch`, and `cellError`. |
+| <a id="usedatagridrowcellstate"></a>`useDataGridRowCellState` | `DataGridRowCellState` | One subscription for one view row. It covers the active and editing columns of the row, its `selectedColRanges`, its `saveStatus`, its `stale` flag, and its search match, error, and flashing columns. Its `checked`, `mixed`, `inCellRange`, and `cellSelected` flags drive the marker cell. |
 | <a id="usedatagridcelltypes"></a>`useDataGridCellTypes` | `Record<string, CellType>` | The resolved cell type registry: the built-in cell types merged with your `cellTypes` prop. A `null` entry removes a built-in type. |
 
 Show the active cell and the read-only flag in a status line:
@@ -102,7 +101,7 @@ Hooks that read the selection. [Selection model](/docs/concepts/selection-model)
 | --- | --- | --- |
 | <a id="usedatagridselection"></a>`useDataGridSelection` | `GridSelection` | The selection in view indexes. The `selection` prop, `onSelectionChange`, and `getSelection()` use ids (`SelectionState`), so they survive a sort or a filter. |
 | <a id="usedatagridgetselectionvalues"></a>`useDataGridGetSelectionValues` | `() => unknown[][]` | A stable callback. Each call reads the values of the main range at call time, or `[]` without a range. |
-| <a id="usedatagridselectedrows"></a>`useDataGridSelectedRows` | `DataGridSelectedRows` | The checked rows as a value for a bulk action. Mode `"ids"` holds `ids` and `count`. Mode `"allMatching"` holds `excludedIds`, `count` (or `null`), and the `spec` to send. See [Select server rows](/docs/rows-live-data/select-server-rows). |
+| <a id="usedatagridselectedrows"></a>`useDataGridSelectedRows` | `DataGridSelectedRows` | The checked rows as a value for a bulk action. Mode `"ids"` holds `ids` and `count`. Mode `"allMatching"` holds `excludedIds`, `count` (or `null`), and the `spec` to send. On a server tree with `checkSubtree`, mode `"tree"` holds `all`, `checkedIds`, `uncheckedIds`, `exactIds`, `mixedIds`, `count` (or `null`), and `spec`. See [Select server rows](/docs/rows-live-data/select-server-rows). |
 | <a id="usedatagridhiddencheckedcount"></a>`useDataGridHiddenCheckedCount` | `number` | The count of checked rows that left the view (a filter, a page change, or a window move) and `checkedRowsLifetime="across-filters"` remembers. It is `0` after `selectAllMatching()`. |
 
 ## Columns [#columns]
@@ -124,7 +123,7 @@ Hooks that read the spec. [Server rows contract](/docs/contracts/server-rows-con
 | Hook | Returns | Meaning |
 | --- | --- | --- |
 | <a id="usedatagridsortstate"></a>`useDataGridSortState` | `SortSpec[]` | The active sorts. |
-| <a id="usedatagridfilterstate"></a>`useDataGridFilterState` | `FilterNode[]` | The active filter tree. |
+| <a id="usedatagridfilterstate"></a>`useDataGridFilterState` | `FilterNode[]` | The filter tree, filters without a value included. |
 | <a id="usedatagridsearchtext"></a>`useDataGridSearchText` | `string` | The quick-search text. |
 
 ## Labels, keys, and saves [#misc]
@@ -135,7 +134,7 @@ Hooks for text, keys, and server results.
 | --- | --- | --- |
 | <a id="usedatagridlabels"></a>`useDataGridLabels` | `DataGridLabels` | The labels: the defaults merged with your `labels` prop. `useOptionalDataGridLabels` from `@/components/data-grid/data-grid-sdk` returns the same labels, or `null` outside a provider. |
 | <a id="usedatagridkeymap"></a>`useDataGridKeymap` | `Keymap` | The effective keymap: defaults, plugin keymaps, then your `keymap` prop. It leaves out a binding that never matches: an unknown modifier, an unknown key name, or an empty key. An action with no live binding reads `[]`. |
-| <a id="usedatagridcellerrors"></a>`useDataGridCellErrors` | `ReadonlyMap<string, string>` | The map of cell errors, keyed `"rowId:columnId"`. The server sets them with `setCellErrors`, and a column with `validationMode: "warn"` sets them on a value it accepts with a warning. A cell renders its own error through `useDataGridCellState`. |
+| <a id="usedatagridcellerrors"></a>`useDataGridCellErrors` | `ReadonlyMap<string, string>` | The map of cell errors, keyed by `cellErrorKey(rowId, columnId)`. The server sets them with `setCellErrors`, and a column with `validationMode: "warn"` sets them on a value it accepts with a warning. A row reads the errors of its cells through `useDataGridRowCellState`. |
 | <a id="usedatagridrowsavestatus"></a>`useDataGridRowSaveStatus` | `RowSaveStatus \| undefined` | `"saving"` while the `onSave` promise of the row is pending, `"failed"` after a refusal, else `undefined`. |
 | <a id="usedatagridpendingsavecount"></a>`useDataGridPendingSaveCount` | `number` | The count of `onSave` promises that have not settled. |
 | <a id="usedatagridgatepending"></a>`useDataGridGatePending` | `ReadonlySet<GateName>` | The names of the gates whose promise has not settled. See [Cancel async gates](/docs/editing-cells/cancel-async-gates). |
@@ -166,7 +165,7 @@ export function TotalBadge() {
 
 ## createDataGridHooks [#createdatagridhooks]
 
-`createDataGridHooks<TData>()` returns `useDataGridApi`, `useDataGridRow`, `useDataGridVisibleColumns`, `useDataGridAllColumns`, and `useDataGridSelector`, with the row type fixed. Call it once at module scope:
+`createDataGridHooks<TData>()` returns `useDataGridApi`, `useDataGridActions`, `useDataGridRow`, `useDataGridVisibleColumns`, `useDataGridAllColumns`, and `useDataGridSelector`, with the row type fixed. The actions then take rows of that type, as in `commitChange` and `replaceRowId`. Call it once at module scope:
 
 ```tsx
 import { createDataGridHooks } from "@/components/data-grid/data-grid";
@@ -191,6 +190,6 @@ export function FirstTotal() {
 
 - [State and view index](/docs/concepts/state-view-index)
 - [Hooks A to Z](/docs/cheatsheets-messages/hooks-z)
-- [Data grid props](/docs/components-props/data-grid-props#imperative-handle)
+- [DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle)
 - [Exported types](/docs/types-hooks/exported-types)
 - [TypeScript generics](/docs/types-hooks/typescript-generics)

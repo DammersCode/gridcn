@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   DataGridProvider,
@@ -71,7 +71,9 @@ function LazyReactQueryGrid(): ReactNode {
       totalRowCount: TOTAL_COUNT,
     }),
   });
-  const cachedWindows = queryClient.getQueriesData({ queryKey: ["rows"] }).length;
+  const subscribe = useCallback((onChange: () => void) => queryClient.getQueryCache().subscribe(onChange), [queryClient]);
+  const countWindows = () => queryClient.getQueryCache().findAll({ queryKey: ["rows"] }).length;
+  const cachedWindows = useSyncExternalStore(subscribe, countWindows, countWindows);
 
   return (
     <div className="w-full flex flex-col gap-2">
@@ -84,7 +86,7 @@ function LazyReactQueryGrid(): ReactNode {
       </div>
       <div className="h-[420px] overflow-hidden rounded-md border border-border">
         <DataGridProvider {...server.providerProps} columns={columns}>
-          <DataGridRoot className="h-full rounded-none border-none" {...server.rootProps}>
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none" {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

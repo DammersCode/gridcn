@@ -64,7 +64,7 @@ describe("validationMode warn in bulk writes", () => {
 
   it("undo of the bulk write clears the flags it introduced", () => {
     const changes: DataChange<unknown>[] = [];
-    const { store, rowsNow, paste } = mount(3, { onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) } as Partial<InternalSyncProps>);
+    const { store, rowsNow, paste } = mount(3, { onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) });
     store.getState().actions.selectCellAt({ col: 1, row: 0 });
     paste("toolong\nlonger!");
     expect(store.getState().cellErrors.size).toBe(2);
@@ -75,7 +75,7 @@ describe("validationMode warn in bulk writes", () => {
 
   it("redo of a bulk write re-flags the warn cells it writes", () => {
     const changes: DataChange<unknown>[] = [];
-    const { store, paste } = mount(3, { onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) } as Partial<InternalSyncProps>);
+    const { store, paste } = mount(3, { onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) });
     store.getState().actions.selectCellAt({ col: 1, row: 0 });
     paste("toolong\nab");
     const original = changes[0]!;
@@ -86,7 +86,7 @@ describe("validationMode warn in bulk writes", () => {
   });
 
   it("updateCells: a no-op patch on a warn column flags nothing", () => {
-    const { store } = mount(3, { data: [{ id: "r0", hard: "ok", soft: "toolong" }] } as Partial<InternalSyncProps>);
+    const { store } = mount(3, { data: [{ id: "r0", hard: "ok", soft: "toolong" }] });
     store.getState().actions.updateCells([{ rowId: "r0", columnId: "soft", value: "toolong" }], { source: "stream" });
     expect(store.getState().cellErrors.size).toBe(0);
   });
@@ -112,7 +112,7 @@ describe("validationMode warn in bulk writes", () => {
 
   it("undo of deleteRows re-flags an invalid warn cell of the restored row", () => {
     const changes: DataChange<unknown>[] = [];
-    const { store } = mount(2, { data: [{ id: "r0", hard: "ok", soft: "toolong" }, { id: "r1", hard: "ok", soft: "ok" }], onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) } as Partial<InternalSyncProps>);
+    const { store } = mount(2, { data: [{ id: "r0", hard: "ok", soft: "toolong" }, { id: "r1", hard: "ok", soft: "ok" }], onDataChange: (_next: unknown, change: DataChange<unknown>) => void changes.push(change) });
     store.getState().actions.deleteRows(["r0"]);
     expect(store.getState().cellErrors.size).toBe(0);
     store.getState().actions.commitChange(invertChange(changes[0]!));
@@ -122,7 +122,7 @@ describe("validationMode warn in bulk writes", () => {
   it("500-cell paste: one data write, one cellErrors write, no per-cell callbacks", () => {
     const onDataChange = vi.fn();
     const onValidationError = vi.fn();
-    const { store, rowsNow, paste } = mount(500, { onDataChange, onValidationError } as Partial<InternalSyncProps>);
+    const { store, rowsNow, paste } = mount(500, { onDataChange, onValidationError });
     store.getState().actions.selectCellAt({ col: 1, row: 0 });
     const writes = vi.fn();
     store.subscribe(writes);
@@ -169,7 +169,7 @@ describe("validationMode warn in bulk writes", () => {
     if (resolution instanceof Promise) throw new Error("expected sync");
     expect(resolution.writes.map((w) => w.columnId)).toEqual(["soft"]);
     expect(resolution.rejected.map((r) => r.columnId)).toEqual(["hard"]);
-    s.actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
+    s.actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
     expect([...store.getState().cellErrors.keys()]).toEqual([cellErrorKey("r0", "soft")]);
   });
 
@@ -182,7 +182,7 @@ describe("validationMode warn in bulk writes", () => {
         { importColumnIndex: 1, gridColumnId: "soft" },
       ],
       columns: columns as never,
-      cellTypes: { text: textCellType } as never,
+      cellTypes: { text: textCellType },
       createRow: (index) => ({ id: `n${index}`, hard: "", soft: "" }),
     });
     expect(result.rows[0]).toMatchObject({ hard: "", soft: "toolong" });

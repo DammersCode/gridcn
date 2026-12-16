@@ -1,8 +1,10 @@
-import type { GridAction, Keymap } from "../types";
-import { isDev } from "../is-dev";
-import { warnDev } from "../is-dev";
+import type { Keymap } from "../types";
+import { warnDevOnce } from "../is-dev";
 import { bindingSignature, isDefaultBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
+import { DEFAULT_KEYMAP } from "./default-keymap";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * Key tokens for keymap binding strings (the last `+`-separated part). Letters are lowercase
@@ -15,26 +17,29 @@ export type LetterKey =
   | "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t"
   | "u" | "v" | "w" | "x" | "y" | "z";
 
+/** A digit key. */
 export type NumberKey = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 
+/** A function key, `F1` to `F24`. */
 export type FunctionKey =
   | "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9"
   | "F10" | "F11" | "F12" | "F13" | "F14" | "F15" | "F16" | "F17" | "F18" | "F19"
   | "F20" | "F21" | "F22" | "F23" | "F24";
 
+/** An arrow, `Home`, `End`, `PageUp`, or `PageDown`. */
 export type NavigationKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End" | "PageUp" | "PageDown";
 
+/** `Enter`, `Escape`, `Tab`, `Backspace`, or `Delete`. */
 export type EditingKey = "Enter" | "Escape" | "Tab" | "Backspace" | "Delete";
 
+/** A printable character other than a letter, a digit, or `+`. */
 export type PunctuationKey =
   | "/" | "[" | "]" | "\\" | "=" | "-" | "," | "." | ";" | "`" | "'"
   | "?" | "!" | "@" | "#" | "$" | "%" | "^" | "&" | "*" | "(" | ")"
   | "_" | "{" | "}" | "|" | ":" | '"' | "<" | ">" | "~";
 
+/** The key of a binding: its last `+`-separated part. */
 export type KeyPart = LetterKey | NumberKey | FunctionKey | NavigationKey | EditingKey | PunctuationKey | " ";
-
-/** Modifier tokens of a binding string. `mod` is the platform primary (Cmd on macOS, Ctrl elsewhere); `ctrl` is the literal physical Ctrl key. */
-export type ModifierToken = "mod" | "ctrl" | "shift" | "alt";
 
 /** Canonical modifier prefixes (see the union's order); `mod` + `ctrl` is excluded because the matcher's `ctrl` path ignores `mod`. */
 export type ModifierPrefix =
@@ -85,6 +90,16 @@ export function bindingCanMatch(binding: string): boolean {
   return validateKeyBinding(binding).every((issue) => issue.startsWith(REPEATED_MODIFIER_ISSUE));
 }
 
+/** `keymap` without the bindings the matcher can never hit. */
+export function withoutDeadBindings(keymap: Keymap): Keymap {
+  const live: Keymap = {};
+  for (const [action, bindings] of Object.entries(keymap)) {
+    // a default binding is valid by test, so a mount checks only the app and plugin bindings
+    if (bindings) live[action] = bindings === DEFAULT_KEYMAP[action] ? bindings : bindings.filter(bindingCanMatch);
+  }
+  return live;
+}
+
 /**
  * Issues for one binding string; empty means valid. Accepts single code points (printable or
  * space, any case) and exact-case stable named keys — exactly what the matcher can hit; the
@@ -108,7 +123,7 @@ export function validateKeyBinding(binding: string): string[] {
   }
 
   if (!key) {
-    issues.push("has no key after the last \"+\"");
+    issues.push("has no key after the last \"+\" (the plus key cannot be bound; use \"=\" or another key)");
   } else if (Array.from(key).length === 1) {
     if (key !== " " && !SINGLE_CODE_POINT.test(key)) issues.push(`key "${key}" is not a printable character`);
   } else if (!NAMED_KEYS.has(key)) {
@@ -117,23 +132,18 @@ export function validateKeyBinding(binding: string): string[] {
   return issues;
 }
 
-const warnedBindings = new Set<string>();
-
 /**
  * Warns in development for every invalid binding, once per unique `action:binding` — a typo
  * never matches at runtime, so it must not pass silently (the type's `(string & {})` escape
  * hatch cannot reject it).
  */
 export function validateKeymap(keymap: Keymap): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const [action, bindings] of Object.entries(keymap)) {
     for (const binding of bindings ?? []) {
       const issues = validateKeyBinding(binding);
       if (!issues.length) continue;
-      const dedupe = `${action}:${binding}`;
-      if (warnedBindings.has(dedupe)) continue;
-      warnedBindings.add(dedupe);
-      warnDev(`keymap binding "${binding}" for action "${action}": ${issues.join("; ")}`);
+      warnDevOnce(`keymap binding "${binding}" for action "${action}": ${issues.join("; ")}`);
     }
   }
 }
@@ -143,7 +153,7 @@ export type SharedKeymapBinding = {
   /** The first-seen binding string of the combo (modifier order as written). */
   binding: string;
   /** The distinct actions bound to the combo, in keymap entry order. */
-  actions: readonly GridAction[];
+  actions: readonly (keyof Keymap)[];
   /** True when at least one binding of the combo is not a default binding of its action. */
   consumerInvolved: boolean;
 };
@@ -154,8 +164,8 @@ export type SharedKeymapBinding = {
  * Off macOS `ctrl` and `mod` both mean the Ctrl key, so they form one combo.
  */
 export function sharedKeymapBindings(keymap: Keymap, isMac: boolean = isMacPlatform()): SharedKeymapBinding[] {
-  const bySignature = new Map<string, { binding: string; actions: GridAction[]; consumerInvolved: boolean }>();
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
+  const bySignature = new Map<string, { binding: string; actions: (keyof Keymap)[]; consumerInvolved: boolean }>();
+  for (const [action, bindings] of Object.entries(keymap)) {
     if (!bindings) continue;
     for (const binding of bindings) {
       const signature = bindingSignature(binding, !isMac);
@@ -170,21 +180,16 @@ export function sharedKeymapBindings(keymap: Keymap, isMac: boolean = isMacPlatf
     .map((e) => ({ binding: e.binding, actions: e.actions, consumerInvolved: e.consumerInvolved }));
 }
 
-const warnedSharedBindings = new Set<string>();
-
 /**
  * Warns in development for every combo shared across two or more distinct actions that involves
  * at least one non-default binding, once per unique combo and action set. Shares between default
  * bindings stay silent.
  */
 export function validateSharedBindings(keymap: Keymap, isMac: boolean = isMacPlatform()): void {
-  if (!isDev()) return;
+  if (process.env.NODE_ENV === "production") return;
   for (const shared of sharedKeymapBindings(keymap, isMac)) {
     if (!shared.consumerInvolved) continue;
-    const dedupe = `${shared.binding}:${[...shared.actions].sort().join(",")}`;
-    if (warnedSharedBindings.has(dedupe)) continue;
-    warnedSharedBindings.add(dedupe);
-    warnDev(
+    warnDevOnce(
       `keymap binding "${shared.binding}" is bound to multiple actions (${shared.actions.join(", ")}); the most specific binding wins; on a tie a keymap binding beats a default. Assign distinct combos to keep every action reachable.`,
     );
   }

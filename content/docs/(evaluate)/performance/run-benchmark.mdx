@@ -1,15 +1,37 @@
 ---
 title: Run the benchmark
 icon: Play
-description: Run the scroll and sort suites on your machine, read their output, and compare two builds.
+description: Run the benchmark in your browser, or run the scroll and sort suites of the repository and compare two builds.
 type: task
 ---
 
-When you change the grid or want numbers for your hardware, run the benchmark. You clone the gridcn repository, run Chromium tests that drive a 100,000-row grid, and read the logged output.
+You can run the benchmark in two ways. The first way runs in your browser and needs no setup. The second way runs the test suites of the gridcn repository.
+
+## Run it in your browser [#in-browser]
+
+<BenchmarkButton />
+
+1. Open the [benchmark page](/benchmark). Pick the step groups and the row counts. The page runs gridcn only.
+2. Select **Run benchmark**. The settings hide until the run ends, and only **Stop**, **Copy markdown**, and the grid stay at the top. A toast shows the current step with its frames per second and its slowest frame. The toast updates every 500 ms. Select **Stop** to end the run.
+3. When the run ends, the page scrolls to the results table, and the settings show again. The results table shows each step with its frames per second, slowest frame, 99th percentile frame, janks, update time, and grid work.
+
+Each step first runs once without measuring, so it does not pay for cold code. A dropped frame doubles the slowest frame of a step. So a step runs again when one of its frames took 1.5 times its median frame or longer, up to five passes. It stops at the first pass without such a frame. The table shows the pass with the lowest slowest frame. A stall that comes back in every pass stays in the result.
+
+The worst frame, P99 frame, and janks of all passes show below the reported ones. A jank in any pass turns the jank count red. The totals and the finished toast show the worst frame too.
+
+A jank is a frame over 50 ms. Select the rerun button of a row to run that step again. The table then compares the new run with the old one. Select **Copy markdown** to share the results. During a run, it copies the steps that finished so far and marks the copy as a run in progress.
+
+The numbers depend on your machine, your browser, and what else runs on it. Compare runs on the same machine only. A development build is slower and shows a warning.
+
+[Benchmark results](/docs/performance/benchmark-results#page-steps) lists the step groups and what each column means.
+
+## Run the repository suites [#repository-suites]
+
+When you change the grid, run the Chromium tests of the repository. You clone the gridcn repository, run tests that drive a 100,000-row grid, and read the logged output.
 
 You need the repository with dependencies installed and Playwright Chromium. Install the browser with `npx playwright install chromium`. [Benchmark results](/docs/performance/benchmark-results) lists what each suite enforces.
 
-## Run the scroll suites [#scroll-suites]
+### Run the scroll suites [#scroll-suites]
 
 Run one browser suite at a time. Two runs at once share the machine, and their frame times mean nothing.
 
@@ -31,7 +53,7 @@ Run one browser suite at a time. Two runs at once share the machine, and their f
 
 A failure names the threshold that broke. If one file fails, run it once more before you debug. If the machine is busy, a timing test can fail by chance. A second failure is real.
 
-## Measure frames by hand [#measure-frames]
+### Measure frames by hand [#measure-frames]
 
 Use this script to compare two builds on the same machine.
 
@@ -54,7 +76,7 @@ With `--runs`, the script loads the page fresh for each run. It prints the media
 
 A production build returns 404 for the `/dev` routes unless `GRIDCN_DEV_PAGES=1` is set.
 
-## Measure sort latency [#measure-sort]
+### Measure sort latency [#measure-sort]
 
 With the dev server running, time a sort of 100,000 rows:
 

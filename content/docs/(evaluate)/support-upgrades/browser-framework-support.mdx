@@ -6,18 +6,21 @@ type: reference
 aliases: ["compatibility", "system requirements", "supported browsers"]
 ---
 
-gridcn targets current Chromium, Firefox, and Safari, and React 19. Automated browser tests run in Chromium only.
+gridcn needs React 19 and one of these browsers or later: Chrome or Edge 117, Safari 16.4, Firefox 128. Automated browser tests run in Chromium, Firefox, and WebKit.
 
 ## Framework floors
 
 | Requirement | Version | Source |
 |---|---|---|
-| React | 19 | The store reads context with the `use()` API, which React 18 lacks. |
+| React | 19 | The store reads context with the `use()` API, which React 18 lacks. `keepDetailsMounted` needs 19.2, for `Activity`. Older 19.x keep the old unmount. |
 | Tailwind CSS | 4 | The classes use Tailwind 4 syntax, such as the variant `data-checked:`. Tailwind 3 does not read it. |
 | TypeScript | 5.9 or later | CI type-checks the repository with TypeScript 5.9 and with TypeScript 7. No gate runs TypeScript 6. |
 | Next.js | 16, App Router | An install test builds and renders the core demo and the demos of changed add-ons in a fresh `create-next-app` project. With `--all`, it covers every demo. |
 | Vite | React and Tailwind 4 | The install test has a Vite mode that builds a `shadcn create -t vite` app. |
+| Bundler | Replaces `process.env.NODE_ENV` | Like React, the grid reads `process.env.NODE_ENV` to keep its development warnings out of a production build, so the bundler must replace it. Next.js and Vite do. |
 | Node.js | 20.18.1 or later | The floor of shadcn CLI 4.21, the version CI tests. A later CLI can raise it. Next.js 16 needs 20.9. CI runs Node.js 24. |
+
+The registry source compiles with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, and `erasableSyntaxOnly`. Every optional property of a gridcn type takes `undefined`. With `exactOptionalPropertyTypes`, the shadcn `calendar` and `sonner` components report one error each. In `calendar`, add `| undefined` to the `locale` prop of `CalendarDayButton`. In `sonner`, cast `theme` to `NonNullable<ToasterProps["theme"]>`.
 
 `data-grid-io` installs `hucre`, which declares Node.js 24 or later. On an older Node.js, npm and pnpm print an engine warning, and Yarn 1 stops the install.
 
@@ -27,7 +30,29 @@ The shadcn CLI and a `components.json` file are the install path. The `data-grid
 
 ## Browsers [#browser-support]
 
-The browser suite runs real Chromium through Playwright. Test your own flows in every engine you ship to. Firefox and Safari are outside the automated suite.
+Each browser version is the first that has every feature the grid needs:
+
+| Browser | Version | Source |
+|---|---|---|
+| Chrome and Edge | 117 or later | Each row lays out its cells with CSS subgrid. |
+| Safari | 16.4 or later | Tailwind CSS 4 builds its CSS for this version. |
+| Firefox | 128 or later | Tailwind CSS 4 builds its CSS for this version. |
+
+The server HTML sizes the flex columns with container query units, which these versions support. `data-grid-io` needs Safari 17.4: it calls `AbortSignal.any()` for an import, and for an export or a print with a `signal`.
+
+The browser suite runs in Chromium, Firefox, and WebKit through Playwright. WebKit is the engine of Safari, but the Playwright build of WebKit is not Safari. Test your own flows in every browser that you ship to.
+
+Some tests run in fewer engines:
+
+- Tests that emulate forced colors, reduced motion, or touch, or that read the heap, run in Chromium only. They need the Chrome DevTools Protocol.
+- The three scroll FPS tests and the per-tick test of `updateCells` check their thresholds in Chromium only, where the thresholds were measured.
+- The long-task budgets of the scroll and pivot fling tests run in Chromium only. Firefox and WebKit report no long tasks.
+- In WebKit, the header filter open time at 10 distinct values and the 15% bar of the `updateCells` concurrent-scroll test are recorded, not bounded. Their WebKit times vary too much under load for a bound.
+- The other speed thresholds hold in all three engines.
+- WebKit on Windows and macOS leaves buttons and links out of the Tab order, as Safari does by default. The tests that Tab to a button or a link skip there. Linux WebKit, which CI runs, keeps them in the Tab order and runs these tests.
+- Firefox has no scroll-driven animations, so it draws no scroll fade. The fade tests skip in Firefox.
+
+One gap remains. An engine without week info gets a calendar that starts the week by a region table.
 
 ## Browser API fallbacks
 
@@ -36,6 +61,7 @@ The browser suite runs real Chromium through Playwright. Test your own flows in 
 | Clipboard copy | Ctrl+C and Ctrl+X (Cmd on macOS) use the browser's copy and cut events. The context menu, `copy()`, and `cut()` of [`useDataGridClipboard`](/docs/clipboard-undo/clipboard#copy-and-paste-from-code) use the async Clipboard API. If that API is missing or the write fails, gridcn falls back to `document.execCommand("copy")`, which writes plain text only. `copy()` and `cut()` resolve `"ok"`, `"fallback"`, `"failed"`, or `"no-selection"`. `cut()` also resolves `"refused"` while an editor is open. After a failed write, the context menu disables Cut and Copy and shows a tooltip that says to use Ctrl+C or Ctrl+X. |
 | Clipboard paste | Ctrl+V (Cmd+V on macOS) uses the browser's paste event and needs no permission. The context menu and `pasteFromClipboard()` of `useDataGridClipboard` call `navigator.clipboard.readText()`, which needs the user's permission. If the read fails, `pasteFromClipboard()` resolves `"permission-denied"`. The context menu then disables Paste and shows a tooltip that says to use Ctrl+V. |
 | Pointer capture | Cell range drag, column resize, row reorder, and the fill handle capture the pointer. If the browser refuses or lacks capture, gridcn skips it and does not throw. |
+| Scroll fades | Menus, lists, dialogs and detail panels fade an edge only while more content lies beyond it. This fade needs scroll-driven animations. A browser without them shows no fade, and the lists scroll as usual. The grid body fade needs no scroll-driven animations. |
 
 ## React Compiler
 

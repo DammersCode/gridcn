@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Project
 
-gridcn is a React 19 + TypeScript data grid distributed as a shadcn registry (`npx shadcn add @gridcn/data-grid`) and documented on a Fumadocs site. Real DOM cells, Tailwind v4, Base UI primitives, Zustand store per grid instance, no TanStack Table. Target: smooth at 100k rows.
+gridcn is a React 19 + TypeScript data grid distributed as a shadcn registry (`npx shadcn add @gridcn/data-grid`) and documented on a Fumadocs site. Real DOM cells, Tailwind v4, Base UI primitives, Zustand store per grid instance. Target: smooth at 100k rows.
 
 - `registry/default/blocks/<item>/` — the shipped source; each folder is one registry item. `data-grid` is the core, the other folders are add-ons.
 - `registry/default/examples/` — demos the docs embed through `<ComponentPreview>`.
@@ -24,6 +24,14 @@ gridcn is a React 19 + TypeScript data grid distributed as a shadcn registry (`n
 Everything in this repo is written in English: code, comments, docs, plans, research notes,
 changelog, commit messages, and PR text. Write new content in English; translate content found
 in another language.
+
+## Type Safety
+
+Type safety beats performance: the public API and the code behind it stay fully typed, because typed code is cheaper to maintain.
+
+- No `any` and no implicit or undefined types. An erased generic uses one named alias per family (for example `AnyColumnDef`), with a one-line reason.
+- Avoid `as` and `!`. Use a type guard, an assertion function, `satisfies`, a const generic, or a typed helper first. A cast is the last resort and carries a one-line why.
+- A small performance loss from a typed helper or guard is accepted. Raise a perf-test budget with its measured number in its own commit instead of keeping a cast.
 
 ## Code Comments
 
@@ -41,6 +49,24 @@ Examples:
 
 - Before: `// Memoized like the overlay node.` → After: (delete)
 - Before: `// Quick-search never narrows viewIndex (PLAN §3, perf spec 6).` → After: `// Quick-search highlights and navigates; it never filters.`
+
+## Tests: what a feature must prove
+
+A feature or fix ships the tests that prove its contract, and no more. A test earns its place only if it fails when the behavior breaks.
+
+- Prove each test can fail: break the code once, see it red, restore it. Delete tests that cannot fail, restate the implementation, assert only on mocks, or snapshot a large dump.
+- Expected values come from a literal, a worked example or the spec, never from the code under test. A test that recomputes the answer the way the code does proves nothing.
+- Write the test first, one behavior at a time: red, then the least code that turns it green. Do not write tests for cases that cannot happen or for future features. Do not chase coverage; a hard-to-reach line is not a reason for a test.
+- Test what a user or caller observes (value, DOM, event, request), not private structure. One test per behavior. Use a table for variants; do not add a test per prop combination.
+- Re-renders: a feature in the render path (cell, row, header, store subscription, context) has a render-count or commit-count test for its main interaction (`render-counter`, `commit-count`, `paint-parity` helpers in `registry/default/blocks/data-grid/test/`). Assert the count does not grow with row count: hover, resize, select or edit must not re-render unrelated rows.
+- Scale: code that walks rows (sort, filter, group, tree, undo, search, paste) has one load-proof perf test. Compare against a same-run reference (fastest of N runs, or 100k versus 1k rows). Never use absolute milliseconds. See `perf-budget.test-helper.ts`, `history-perf.test.ts`.
+- A unit test that asserts a time, a same-run ratio or a budget lives in a file whose name ends in `perf.test.ts` or `perf.test.tsx`, such as `sort-perf.test.ts`. The `unit-perf` and `unit-compiled-perf` projects run these files one at a time, after the other projects of the run, with no retry. A timing assertion in any other unit file runs next to parallel files and flakes.
+- A browser test that asserts a time, an FPS, a long-task budget or a same-run ratio sets `{ retry: 0 }` in its options. The browser projects retry twice, so a timing regression could pass on a lucky retry.
+- Writes (edit, paste, fill, undo, import, export): one property or round-trip test (`fast-check`) for the invariant, such as undo restores the data.
+- Cleanup: a feature that adds a timer, listener, observer or cache has a test that a mount and unmount loop leaves none behind, and the cache has a size cap.
+- Tests render under StrictMode (`STRICT_MODE=0` turns it off for a one-off check). An effect is idempotent and a request starts once.
+- Pick the cheapest level: pure logic in a unit test; gestures, layout and scroll in a browser test. Keep browser tests few and one file at a time.
+- Say in the commit or the PR which re-render, scale and integrity tests the change added, or why none applies, and show the command you ran and its result instead of writing "tests pass".
 
 ## Docs (content/docs/**)
 
@@ -170,6 +196,21 @@ Bugs that shipped or reached review more than once. Check each against your chan
 - Render display cells as plain elements with `role` and `aria-*`.
 - Check a new row kind or cell element with `expectNoPaintMismatch` (`registry/default/blocks/data-grid/test/paint-parity.test-helper.ts`) in the default, hovered, active, selected, and checked states. An opaque group label showed as a darker box inside a selected range. A mounted control in every cell doubled the scroll cost.
 
+### Speed and store work
+
+Measured in the 2.2 speed trial: Chromium, 740 visible cells, 100k and 1M rows. The store library costs under 1 µs per write. The cost is the number of listeners times their selector work.
+
+- Read a value that every cell shares (cell type registry, locale, column defs) once in the root and pass it on the cell context. One `useDataGridCellTypes()` per cell made 740 of 1,011 listeners and 13–18 % of an edit or arrow-key step.
+- Every store subscription runs its selector on every `setState`, and it subscribes again for each row that scrolls in. Count listeners, selector calls and `setState` calls per action (`test/store-probe.test-helper.tsx`) before you add a hook to a cell or a row.
+- Live feeds and ticks: one `setState` per tick. Write derived state such as `flashingCells` in the same `set` as the data. Only an expiry timer may write later. The flash feed did three writes per tick.
+- A selector that runs per row on each write builds no strings, arrays or objects. Keep a per-row map in the store, as `searchMatchRows` does. `flashingColsForRow` built 760 key strings per tick.
+- Do not switch the store library for speed. Find the listener or selector that does the work and fix it.
+- Kept caches, such as the sort keys, are keyed weakly on the `data` array identity and released on unmount. They need read-only rows. Never write a row in place, also not in tests or demos. Change rows with `updateCells`, `updateRows`, `commitChange` or a new `data` array.
+- Hand rows out as `ReadonlyRow<TData>`, never as `Readonly<TData>`: `Readonly<unknown>` becomes `{}` and broke 74 call sites.
+- A client-only speedup (cache, keyed sort, search index) never runs in a server mode. Check `sortMode="server"`, the lazy source and server pagination.
+- A speedup with a size threshold gets tests on both sides of it. The keyed sort starts at `KEYED_SORT_MIN_ROWS` (256), so 200 rows gain nothing.
+- A development check in a hot path (`process.env.NODE_ENV !== "production"`) is stubbed to production in perf tests. Otherwise the test measures the check.
+
 ### Security and untrusted data
 
 - Convert a cell value to text through `toSafeText`, never bare `String(value)`. A null-prototype value crashed display, copy, and export.
@@ -187,6 +228,11 @@ Bugs that shipped or reached review more than once. Check each against your chan
 
 - A fix to shipped behavior gets its changelog entry in the fix commit. A fix to unreleased behavior needs none. A release audit found nine fixes without an entry.
 - A registry change rebuilds the payloads and declares every import of the item in the same series of commits. A new demo also gets an entry in `components/registry-examples.tsx`.
+- `pnpm docs:verify` type-checks every code sample, and a sample declares everything it uses. It limits code lines to 80 characters, sentences to 25 words and reference pages to 2,000 words.
+- A `**Breaking:**` changelog entry carries `<!-- row: id -->` and a matching `<span id="id" />` row on a 2.2 breaking-changes page (`scripts/verify-breaking-rows.mjs`).
+- A changed default text, attribute value or label is Breaking, even when only a consumer test sees it. Its row names the step that keeps the old text, or says to update the tests, and a test pins the new default.
+- A thrown error message or console text is not a label: the `code` (and `path`, where the error has one) is the contract. Changing the text needs a changelog entry, not a Breaking row. Text the grid shows to users stays a label.
+- A gzip budget miss raises `BUDGET_GZIP_BYTES` in `scripts/verify-feature-closure.mjs` to the measured value. Do not trim code for bytes.
 - Render docs and demos the same on the server and the client: pin locales, read the platform from a server snapshot, and check the server HTML. Hydration mismatches and sidebar flashes took six fixes.
 
 ### Process
@@ -194,6 +240,11 @@ Bugs that shipped or reached review more than once. Check each against your chan
 - Fix a bug class in every sibling in the same series: grep the other drag hooks, cell types, editors, and handlers. Column reorder kept the cancel bug that row reorder had fixed.
 - Make sure that each docs and JSDoc claim matches the code or a test. The docs said that a duplicate row id resolves to the last row, but the code takes the first.
 - A test that races animation frames dispatches its input synchronously.
+- A speed claim comes only from a same-run paired comparison. Build base and trial as production bundles (`NODE_ENV=production`), alternate the runs, and take the median. Run base against base for the noise band (it was 0.88–1.11x). Feed both sides the same deterministic input.
+- Report the factor per case and per size, from 200 to 1M rows. Name the cases that gain nothing, such as first sort, mount and edit. Never generalize one case to the whole grid.
+- A measuring or research agent changes no code. It reports the case, the number, the `file:line` and a fix idea. A separate agent builds the fix.
+- Check an agent's report before you build on it: read the diff, rerun the gates and repeat one paired measurement.
+- Edit CRLF files with the editor tool or a script that keeps the line endings. `sed -i` on Windows rewrote the EOL of a whole page.
 
 ## Vocabulary
 
@@ -217,16 +268,29 @@ All green before committing — a red gate gets fixed, not committed around. Run
 1. `pnpm types:check`, then `pnpm types:check:ts5` (consumers run TypeScript 5.9, which infers some types differently from the repo's TypeScript 7)
 2. `pnpm lint`
 3. `pnpm lint:typed`
-4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project conformance --coverage`
+4. `npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --project conformance --coverage`
 5. `npx vitest run --project browser --bail=1` (about 2 minutes; `--bail=1` stops a failure cascade early)
 
-Fast check while you work: `npx vitest run <file> --project unit` for a unit file, `npx vitest run <file> --project browser` for a browser file. Run the full gates before you commit.
+`pnpm lint` and `pnpm lint:typed` read the types that `pnpm types:check` generates (`pnpm types:gen` alone), so run that first in a fresh worktree.
+
+Fast check while you work: `npx vitest run <file> --project unit --project unit-perf` for a unit file, `npx vitest run <file> --project browser` for a browser file. `pnpm test:changed` runs only the unit tests that depend on your uncommitted changes. `pnpm gates:fast` runs types, lint and the unit project side by side (no coverage, so it is not the commit gate). Run the full gates before you commit.
 
 Browser runs share one port. Take the lock before a `--project browser` or `browser-compiled` run: loop `mkdir R:/repos/danny/.review-browser-lock` until it succeeds, run, then `rmdir` it, also on failure. Use `--maxWorkers=3` under load.
 
-A single failed test: rerun that one file once before debugging (timing-budget perf tests flake under machine load; the browser config's `retry: 2` absorbs them). Still red on the rerun = a real failure. Many failures in one file = shared-state pollution, not flake: look for an un-awaited `render()`/`unmount()` (both return Promises; `pnpm lint:typed` enforces `no-floating-promises` on browser tests).
+A single failed test: rerun that one file once before debugging (browser poll and matcher waits flake under machine load; the browser config's `retry: 2` absorbs them, except in tests with timing assertions, which run with `retry: 0`). The unit projects run without retry. Still red on the rerun = a real failure. Many failures in one file = shared-state pollution, not flake: look for an un-awaited `render()`/`unmount()` (both return Promises; `pnpm lint:typed` enforces `no-floating-promises` on browser tests).
 
 Before pushing, additionally mirror the remaining `.github/workflows/ci.yml` steps locally: `pnpm test:compiler`, `pnpm build` (stop any running dev server first — shared `.next`), `pnpm registry:build`, then `node scripts/normalize-payload-eol.mjs`, `git add public/r`, and `pnpm registry:verify`. When a registry payload changed, also run `pnpm test:e2e-install` (installs the affected demos into a fresh Next.js app, then type-checks, builds, and renders them; about 5–10 minutes). That run also executes the feature smoke suite (`scripts/e2e-smoke.mjs`, 14 scenarios against `next start` of the installed app, about 30 s) when a demo changed or you pass `--smoke`. `pnpm test:e2e-smoke [app dir]` runs only that suite against an app prepared by `pnpm test:e2e-install --reuse` (default `<tmpdir>/gridcn-e2e-scaffold`), and it needs the browser lock like the other browser runs. The CI-only steps (`shadcn registry validate`, hosted-registry verify — both need the pushed SHA or the deployment) are the final authority: a push is not done until GitHub CI is green on it.
+
+### UI screenshots
+
+A change to anything a user can see (grid, add-on, example, docs site) needs a before and an after screenshot of exactly the changed state, so a person can check it before it is accepted.
+
+- Take "before" on the old code and "after" on the new code: same page, same viewport, same theme, same state (open menu, focused cell, error text).
+- Crop each picture to the part that changed (the filter popup, the heading, one menu), with just enough around it to know where it is. Use the same crop for before and after. One pair per changed part.
+- Put the pictures and `index.html` in `.crew/screenshots/<change>/`. The page has a title, a short description of the task (what was asked), one line that says what changed, a heading per pair, "Before" on the left and "After" on the right. A click on a picture shows it full screen; a click or Escape closes it. All text is English.
+- Show the page to the user before you report the change as done.
+- Delete a page folder that nothing has changed for 7 days. Upload its pictures to the pull request before that.
+- In a pull or merge request, add the pictures to the description as a table with the columns `Before` and `After`. Upload them as attachments; never commit screenshots.
 
 ### Push and commits
 

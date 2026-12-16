@@ -1,4 +1,5 @@
 import { toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import type { AckOutcome } from "./comment-state";
 import type { CellComment, CommentAuthor, CommentChange } from "./types";
 
@@ -24,7 +25,7 @@ function bound(value: number | undefined, fallback: number, ceiling: number): nu
 }
 
 /** NaN, zero, negative, and fractional values fall back to the default; large values clamp to the ceiling. */
-export function resolveBounds(options: Partial<Bounds>): Bounds {
+export function resolveBounds(options: { [K in keyof Bounds]?: Bounds[K] | undefined }): Bounds {
   return {
     maxTextLength: bound(options.maxTextLength, DEFAULT_BOUNDS.maxTextLength, BOUND_CEILINGS.maxTextLength),
     maxCommentsPerCell: bound(options.maxCommentsPerCell, DEFAULT_BOUNDS.maxCommentsPerCell, BOUND_CEILINGS.maxCommentsPerCell),
@@ -66,8 +67,8 @@ export function validateAuthor(value: unknown): CommentAuthor | null {
 }
 
 function readAuthor(value: unknown): CommentAuthor | null {
-  if (typeof value !== "object" || value === null) return null;
-  const raw = value as Raw;
+  if (!isRecord(value)) return null;
+  const raw: Raw = value;
   const id = raw.id;
   const rawName = raw.name;
   const color = raw.color;
@@ -102,8 +103,8 @@ export function validateComment(value: unknown, bounds: Bounds): CellComment | n
 }
 
 function readComment(value: unknown, bounds: Bounds): CellComment | null {
-  if (typeof value !== "object" || value === null) return null;
-  const raw = value as Raw;
+  if (!isRecord(value)) return null;
+  const raw: Raw = value;
   const id = raw.id;
   const rowId = raw.rowId;
   const columnId = raw.columnId;
@@ -153,8 +154,8 @@ export function validateChange(value: unknown, bounds: Bounds): CommentChange | 
 }
 
 function readChange(value: unknown, bounds: Bounds): CommentChange | null {
-  if (typeof value !== "object" || value === null) return null;
-  const raw = value as Raw;
+  if (!isRecord(value)) return null;
+  const raw: Raw = value;
   const kind = raw.kind;
   const baseVersion = raw.baseVersion;
   if (baseVersion !== undefined && !(typeof baseVersion === "number" && Number.isInteger(baseVersion) && baseVersion >= 0 && baseVersion <= MAX_VERSION)) return null;
@@ -181,11 +182,12 @@ function readChange(value: unknown, bounds: Bounds): CommentChange | null {
 
 /** Reads an `onCommentSave` answer: unknown shapes accept the write as sent, records pass `validateComment`. */
 export function parseSaveAnswer(raw: unknown, bounds: Bounds): AckOutcome {
-  if (raw === undefined || raw === null) return { kind: "void", server: true };
-  if (typeof raw !== "object") return { kind: "void", server: true };
-  const record = raw as { comment?: unknown; rejected?: { reason?: unknown; message?: unknown; current?: unknown } };
-  if (record.rejected && typeof record.rejected === "object") {
-    const { reason, message, current } = record.rejected;
+  if (!isRecord(raw)) return { kind: "void", server: true };
+  const rejected = raw["rejected"];
+  if (isRecord(rejected)) {
+    const reason = rejected["reason"];
+    const message = rejected["message"];
+    const current = rejected["current"];
     const allowed = reason === "stale" || reason === "forbidden" || reason === "invalid" || reason === "limit";
     const out: Extract<AckOutcome, { kind: "rejected" }> = { kind: "rejected", reason: allowed ? reason : "invalid" };
     if (typeof message === "string") out.message = message.slice(0, 200);
@@ -196,10 +198,11 @@ export function parseSaveAnswer(raw: unknown, bounds: Bounds): AckOutcome {
     }
     return out;
   }
-  if ("comment" in record) {
-    if (record.comment === null) return { kind: "record", comment: null };
-    if (record.comment === undefined) return { kind: "void", server: true };
-    const valid = validateComment(record.comment, bounds);
+  if ("comment" in raw) {
+    const comment = raw["comment"];
+    if (comment === null) return { kind: "record", comment: null };
+    if (comment === undefined) return { kind: "void", server: true };
+    const valid = validateComment(comment, bounds);
     return valid ? { kind: "record", comment: valid } : { kind: "invalid" };
   }
   return { kind: "void", server: true };

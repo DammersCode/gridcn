@@ -30,6 +30,16 @@ describe("matchesAccept", () => {
     expect(matchesAccept(makeFile("a.png", "image/png"), { "text/csv": [".csv"] })).toBe(false);
   });
 
+  it("matches a MIME wildcard case-insensitively", () => {
+    expect(matchesAccept(makeFile("a.png", "image/png"), { "Image/*": [] })).toBe(true);
+  });
+
+  it("reads an extension without its dot as the whole extension", () => {
+    expect(matchesAccept(makeFile("a.csv", ""), { "text/csv": ["csv"] })).toBe(true);
+    expect(matchesAccept(makeFile("notcsv", ""), { "text/csv": ["csv"] })).toBe(false);
+    expect(matchesAccept(makeFile("a.png", ""), { "text/csv": [""] })).toBe(false);
+  });
+
   it("matches xlsx by its MIME type", () => {
     const accept: DropzoneAccept = { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] };
     expect(matchesAccept(makeFile("book.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), accept)).toBe(true);
@@ -65,6 +75,18 @@ describe("filterFiles", () => {
     const result = filterFiles(files, { maxFiles: 2 });
     expect(result.accepted).toEqual([files[0], files[1]]);
     expect(result.rejections).toEqual([{ file: files[2], reasons: ["maxFiles"] }]);
+  });
+
+  it.each([-1, NaN])("reads a maxFiles of %s as 0", (maxFiles) => {
+    const files = [makeFile("a.csv", "text/csv"), makeFile("b.csv", "text/csv")];
+    expect(filterFiles(files, { maxFiles }).accepted).toEqual([]);
+  });
+
+  it("rejects a huge drop over maxFiles without a stack overflow", () => {
+    const files = Array.from({ length: 500_000 }, () => ({ name: "a.csv", type: "text/csv", size: 1 }) as File);
+    const result = filterFiles(files, { maxFiles: 1 });
+    expect(result.accepted).toHaveLength(1);
+    expect(result.rejections).toHaveLength(499_999);
   });
 
   it("can report more than one rejection reason for the same file", () => {

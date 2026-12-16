@@ -13,7 +13,7 @@ aliases: ["comment options", "onCommentSave", "applyRemote", "fetchComments", "c
 | `useDataGridComments` | Hook | [Options](#usedatagridcommentsoptions) |
 | `applyRemote`, `getComments`, `removeComments`, `refetchComments`, `openComments`, `closeComments`, `getCommentMenuItems` | Result members | [Result](#result) |
 | `onCommentSave` | Save callback | [Save answers](#save-answers) |
-| `onLocalChange`, `onCommentsChange` | Change callbacks | [Callback matrix](#callback-matrix) |
+| `onCommentLocalChange`, `onCommentsChange` | Change callbacks | [Callback matrix](#callback-matrix) |
 | `fetchComments` | Fetch callback | [Fetch comments](#fetch-comments) |
 | `maxTextLength`, `maxCommentsPerCell`, `maxComments`, `maxCachedRows` | Bounds | [Bounds](#bounds) |
 
@@ -31,7 +31,7 @@ Records from `comments` and `defaultComments` pass through the same checks as re
 
 `canEdit` and `canDelete` default to the author of the comment, or to anyone when the comment has no author. `canCreate` and `canResolve` default to anyone.
 
-Every gate receives `{ comment, action, user, signal }`, so one `canResolve` tells `"resolve"` from `"reopen"`. `user` is absent without `currentUser`. The popover shows an action when `readOnly` and `currentUser` allow it and the default gate passes. With a custom gate, it shows the action whenever they allow it, and the gate runs when the user acts. A refusal shows an inline message. A gate that throws or rejects refuses with the reason `"error"`.
+`canCreate` receives `({ rowId, columnId, user }, { signal })`. The other gates receive `({ comment, action, user }, { signal })`, so one `canResolve` tells `"resolve"` from `"reopen"`. `user` is absent without `currentUser`. The popover shows an action when `readOnly` and `currentUser` allow it and the default gate passes. With a custom gate, it shows the action whenever they allow it, and the gate runs when the user acts. A refusal shows an inline message. A gate that throws or rejects refuses with the reason `"error"`, and the error goes to `reportError`.
 
 `enableResolve: false` refuses resolve and reopen with the reason `"forbidden"`. The popover then ignores `resolved`. A remote change of `resolved` still reaches the data.
 
@@ -49,9 +49,9 @@ The plugin adds a `sep-comments` separator and a `comments` item to the context 
 
 ## Callback matrix [#callback-matrix]
 
-`onCommentsChange` is the state channel. It makes one call for each store write with the batch of changes, and its `next` array holds confirmed records only. `onLocalChange` is the broadcast seam. It fires once for each confirmed local write and cannot refuse. The add-on calls each callback after the outermost store write and isolates each call, so one throw does not stop the others.
+`onCommentsChange` is the state channel. It makes one call for each store write with the batch of changes, and its `next` array holds confirmed records only. `onCommentLocalChange` is the broadcast seam. It fires once for each confirmed local write and cannot refuse. The add-on calls each callback after the outermost store write and isolates each call, so one throw does not stop the others.
 
-| Event | `onCommentsChange` source | `onLocalChange` | `onCommentSave` | `onCommentRejected` |
+| Event | `onCommentsChange` source | `onCommentLocalChange` | `onCommentSave` | `onCommentRejected` |
 | --- | --- | --- | --- | --- |
 | Local write applied | none | no | runs | no |
 | Local write without `onCommentSave` | `"ack"` | once | no | no |
@@ -78,9 +78,11 @@ With `fetchComments`, `next` is a partial cache. Save from `ctx.changes`, not fr
 | `{ rejected: { reason, message?, current? } }` | The add-on reverts the write and calls `onCommentRejected`. |
 | A thrown error | The add-on reverts the write. The outcome is unknown, so the popover offers Retry with the same `writeId`. |
 
+Without `onCommentRejected`, the `onError` option receives each reverted save as `comments-save-failed`, else the grid's `onError`. This covers a `{ rejected }` answer, an answer that the add-on cannot read, and a thrown error. Without a handler, a thrown error goes to `reportError`.
+
 A `stale` rejection shows Save my version and Discard. Save my version writes the text again on top of the version that the popover shows. A `forbidden` rejection shows Discard. Every other rejection and a thrown error show Retry and Discard.
 
-`reason` is `"stale"`, `"forbidden"`, `"invalid"`, or `"limit"`. `onCommentRejected` also receives `"read-only"`, `"row-busy"`, and `"error"` for refusals before the save. A `stale` answer with `current` replaces the confirmed record and emits it with the source `"ack"`.
+`reason` is `"stale"`, `"forbidden"`, `"invalid"`, or `"limit"`. `onCommentRejected` also receives `"readOnly"`, `"row-busy"`, and `"error"` for refusals before the save. A `stale` answer with `current` replaces the confirmed record and emits it with the source `"ack"`.
 
 A write is never aborted. One write per comment is in flight, so the popover marks the actions of a saving comment `aria-disabled`. A stuck `onCommentSave` keeps the comment in "Saving". Your code owns the timeout.
 
@@ -107,12 +109,12 @@ An accepted write confirms at `baseVersion + 1`. A server that stamps `createdAt
 
 - The add-on debounces requests by 150 ms, sends at most 200 row ids in a batch, and runs at most 2 requests at once.
 - A batch aborts only when none of its rows renders. A request that does not settle in 30 seconds counts as a failure.
-- A failure calls `onFetchError` and retries on the next scroll, at least 2 seconds later. An answer of more than 10,000 records is a failure with the reason `"limit"`. The add-on retries it with half the batch.
+- A failure calls `onCommentFetchError` and retries on the next scroll, at least 2 seconds later. An answer of more than 10,000 records is a failure with the reason `"limit"`. The add-on retries it with half the batch.
 - A row counts as loaded after the first successful answer. The add-on removes a comment that the answer omits. It keeps a comment with a pending write, a comment draft, or a comment conflict. It also keeps a local write from the last 30 seconds.
 - In uncontrolled mode, `maxCachedRows` bounds the cache. The add-on drops the comments of the rows that rendered longest ago first. It keeps a comment with a pending write, a comment draft, a comment conflict, or an open popover.
 - The popover of a row that is loading shows the `loading` label. A failed row shows the `loadFailed` label and a Retry control.
 
-In controlled mode, your code owns the eviction. The add-on drops fetched records beyond `maxComments` and reports them through `onFetchError`. Fetch-based removal of absent comments needs a transport that saves in order.
+In controlled mode, your code owns the eviction. The add-on drops fetched records beyond `maxComments` and reports them through `onCommentFetchError`. Fetch-based removal of absent comments needs a transport that saves in order.
 
 ## Bounds [#bounds]
 

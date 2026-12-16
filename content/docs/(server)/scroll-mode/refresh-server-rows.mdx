@@ -8,6 +8,8 @@ aliases: ["refresh", "refetch rows", "server refresh", "reload rows"]
 
 `server.refresh()` calls `fetchRows` again for the rows in view. Use it after the result behind the same spec changes, for example after a server-side import. The grid keeps the old rows on screen until the answers land.
 
+<ComponentPreview name="data-grid-refresh-rows-demo" />
+
 ## Refresh the rows in view [#refresh]
 
 This grid imports orders on the server, then refreshes:
@@ -45,7 +47,8 @@ export function OrdersGrid() {
       <button type="button" onClick={importOrders}>
         Import
       </button>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
     </>
   );
 }
@@ -64,7 +67,7 @@ A refresh keeps a row that has an open edit or a save in flight. The row keeps i
 - If the answer carries a row with a pending delete, the row stays gone.
 - If the answer lacks a pending insert and no answer row sits in its slot, the insert returns to that slot.
 - If an answer row sits in the slot, the insert stays hidden.
-- Once no pending insert or delete remains, the hook refreshes again. Pages mode skips this refresh when `refreshAfterSave` is `false`. Scroll mode with random access runs it in every case.
+- Once no pending insert or delete remains, the hook refreshes again. Pages mode and scroll mode with random access skip this refresh when `refreshAfterSave` is `false`. A sequential source never runs it.
 - A refresh of a sequential source that ends before a pending insert can drop it until its save settles.
 
 In pages mode, a pending insert stays at the end of the page. The page can then hold more than `pageSize` rows until the save settles.

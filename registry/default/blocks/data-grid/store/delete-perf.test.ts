@@ -2,14 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { ColumnDef, DataChange } from "../types";
 import { createDataGridStore } from "./create-store";
 import type { InternalSyncProps } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
-const ROW_COUNT = 100_000;
+const ROW_COUNT = 50_000;
 const COLUMN_COUNT = 20;
-
-// Shared GitHub Actions runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
 
 type WideRow = { [key: string]: string | number } & { id: string };
 
@@ -31,34 +26,43 @@ function makeRows(): WideRow[] {
   });
 }
 
-describe("deleteSelection perf (100k rows × 20 columns)", () => {
-  it("clears a whole-grid selection in one bounded batch", () => {
-    const onDataChange = vi.fn();
-    const store = createDataGridStore({
-      data: makeRows(),
-      columns: makeColumns(),
-      getRowId: (row: WideRow) => row.id,
-      onDataChange,
-    } as InternalSyncProps);
+/** The floor of a whole-grid clear: per row a new row object and one change entry per cell. */
+function clearEveryCell(rows: readonly WideRow[]) {
+  return rows.map((row) => {
+    const next: WideRow = { ...row };
+    const cells = [];
+    for (let column = 0; column < COLUMN_COUNT; column++) {
+      cells.push({ columnId: `c${column}`, value: "", prev: row[`c${column}`] });
+      next[`c${column}`] = "";
+    }
+    return { type: "update", rowId: row.id, row: next, prev: row, cells };
+  });
+}
 
-    const actions = store.getState().actions;
-    actions.selectCellAt({ col: 0, row: 0 });
-    actions.extendToAt({ col: COLUMN_COUNT - 1, row: ROW_COUNT - 1 });
-
-    const start = performance.now();
-    actions.deleteSelection();
-    const ms = performance.now() - start;
-    console.log(`deleteSelection 100k rows × 20 columns: ${ms.toFixed(2)}ms`);
-
-    expect(onDataChange).toHaveBeenCalledTimes(1);
-    const [, change] = onDataChange.mock.calls[0] as [readonly WideRow[], DataChange<WideRow>];
-    expect(change.source).toBe("delete");
-    expect(change.ops).toHaveLength(ROW_COUNT);
-    // ~5× the ~1.2s local mean (×CI_FACTOR on CI); the 2M-write batch is allocation-bound —
-    // observed 6277ms on a loaded runner.
-    expect(ms).toBeLessThan(6000 * CI_FACTOR);
-    // 2M cells of fixture generation plus the batch itself exceed the default 5s wall budget on
-    // a slow CI runner (the assertion above is its own ceiling, not the wall clock), so give it
-    // the same generous wall budget as the commit-perf sibling.
-  }, 30_000);
+describe("deleteSelection perf (50k rows × 20 columns)", () => {
+  it("clears a whole-grid selection in one batch within a few same-run row copies", () => {
+    const rows = makeRows();
+    const columns = makeColumns();
+    const ratios: number[] = [];
+    let change: DataChange<WideRow> | undefined;
+    for (let round = 0; round < 3; round++) {
+      const onDataChange = vi.fn();
+      const store = createDataGridStore({ data: rows, columns, getRowId: (row: WideRow) => row.id, onDataChange, maxWriteCells: Infinity } as InternalSyncProps);
+      const actions = store.getState().actions;
+      actions.selectCellAt({ col: 0, row: 0 });
+      actions.extendToAt({ col: COLUMN_COUNT - 1, row: ROW_COUNT - 1 });
+      let start = performance.now();
+      clearEveryCell(rows);
+      const copyMs = performance.now() - start;
+      start = performance.now();
+      actions.deleteSelection();
+      ratios.push((performance.now() - start) / copyMs);
+      expect(onDataChange).toHaveBeenCalledTimes(1);
+      change = (onDataChange.mock.calls[0] as [readonly WideRow[], DataChange<WideRow>])[1];
+    }
+    expect(change?.source).toBe("delete");
+    expect(change?.ops).toHaveLength(ROW_COUNT);
+    // Idle runs measured 4.5, 6.5 under coverage; a copy of the row per cleared cell measured 18.
+    expect(Math.min(...ratios), "deleteSelection / row copies").toBeLessThan(11);
+  }, 60_000);
 });

@@ -52,7 +52,7 @@ export function OrderGrid() {
   return (
     <DataGridProvider defaultData={orders} columns={columns}>
       <ClearButton />
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -116,7 +116,7 @@ export function OrderPage() {
   return (
     <>
       <button onClick={flag}>Flag the symbol</button>
-      <DataGrid className="h-80" store={store} />
+      <DataGrid aria-label="Rows" className="h-80" store={store} />
     </>
   );
 }

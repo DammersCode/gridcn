@@ -1,0 +1,90 @@
+name: Browsers full
+
+# The React Compiler build in Firefox and WebKit, and the WebKit perf files; the PR workflow skips them to stay short.
+# schedule runs the default branch only; "Run workflow" needs this file on the default branch, then runs the branch you pick.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: browsers-full-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # The Playwright image ships all three browsers and their system libraries, so no job downloads a browser.
+  # Four files take about a third of the Firefox time; they run in their own legs, the rest is sharded.
+  browser:
+    name: Browser (${{ matrix.engine }}, ${{ matrix.project }}, ${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --user 1001 --ipc=host
+    env:
+      HEAVY_A: open-states-axe.browser.test.tsx scroll-fade-perf.browser.test.tsx
+      HEAVY_B: custom-marker-perf.browser.test.tsx pivot.perf.browser.test.tsx
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: firefox, project: browser-compiled, part: heavy-a }
+          - { engine: firefox, project: browser-compiled, part: heavy-b }
+          - { engine: firefox, project: browser-compiled, part: rest, shard: 1/4 }
+          - { engine: firefox, project: browser-compiled, part: rest, shard: 2/4 }
+          - { engine: firefox, project: browser-compiled, part: rest, shard: 3/4 }
+          - { engine: firefox, project: browser-compiled, part: rest, shard: 4/4 }
+          - { engine: webkit, project: browser, part: heavy-b }
+          - { engine: webkit, project: browser-compiled, part: heavy-a }
+          - { engine: webkit, project: browser-compiled, part: heavy-b }
+          - { engine: webkit, project: browser-compiled, part: rest, shard: 1/2 }
+          - { engine: webkit, project: browser-compiled, part: rest, shard: 2/2 }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The image's browsers only fit the Playwright version they were built for.
+      - name: Check that the image matches the installed Playwright
+        run: test "$(node -p "require('playwright/package.json').version")" = "1.63.0"
+
+      - name: Browser tests
+        shell: bash
+        env:
+          BROWSER_ENGINE: ${{ matrix.engine }}
+          PROJECT: ${{ matrix.project }}
+          PART: ${{ matrix.part }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -f
+          case "$PART" in
+            heavy-a) set -- $HEAVY_A ;;
+            heavy-b) set -- $HEAVY_B ;;
+            heavy) set -- $HEAVY_A $HEAVY_B ;;
+            rest) export BROWSER_EXCLUDE="$(for f in $HEAVY_A $HEAVY_B; do printf '**/%s ' "$f"; done)"; set -- ${SHARD:+--shard=$SHARD} ;;
+            *) echo "unknown part $PART"; exit 1 ;;
+          esac
+          npx vitest run --project "$PROJECT" "$@"
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: browser-failures-${{ matrix.engine }}-${{ matrix.project }}-${{ matrix.part }}-${{ strategy.job-index }}
+          path: .vitest/attachments
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore

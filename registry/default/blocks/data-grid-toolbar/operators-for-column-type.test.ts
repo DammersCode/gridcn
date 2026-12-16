@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyValueFor, operatorHasValue, operatorLabel, operatorsForColumnType } from "./operators-for-column-type";
 import { DEFAULT_LABELS, type FilterOperator } from "@/registry/default/blocks/data-grid/data-grid";
+import { deepMergeLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 
 describe("operatorsForColumnType", () => {
   it("offers text and set operators for text columns, and text operators only for checkbox and url", () => {
@@ -89,6 +90,12 @@ describe("custom operators", () => {
     expect(operatorLabel("gt", DEFAULT_LABELS.filterOperators, custom)).toBe(DEFAULT_LABELS.filterOperators.gt);
     expect(operatorLabel("mystery", DEFAULT_LABELS.filterOperators)).toBe("mystery");
     expect(operatorLabel("constructor", DEFAULT_LABELS.filterOperators)).toBe("constructor");
+  });
+
+  it("lets labels.filterOperators translate a custom operator over its own label", () => {
+    const labels = deepMergeLabels(DEFAULT_LABELS, { filterOperators: { inRegion: "in der Region" } }).filterOperators;
+    expect(operatorLabel("inRegion", labels, custom)).toBe("in der Region");
+    expect(operatorLabel("atLeast", labels, custom)).toBe("at least");
   });
 
   it("reads the value shape from the operator's input", () => {

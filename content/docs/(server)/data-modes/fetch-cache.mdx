@@ -8,6 +8,8 @@ aliases: ["react query", "swr", "tanstack query"]
 
 The grid does not care where its rows come from. A fetch library plugs into one place in each data mode. Its cache then serves repeat requests. gridcn installs no fetch library, so add `@tanstack/react-query` or `swr` to your app first. TanStack Query also needs a `QueryClientProvider` above the grid.
 
+<ComponentPreview name="data-grid-pagination-react-query-demo" />
+
 ## Cache a whole array
 
 `useQuery` fetches the rows. `onDataChange` writes each change into the same `queryKey`, and `onSave` sends it to the API through one `useMutation`:
@@ -31,6 +33,7 @@ export function OrdersGrid() {
   const orders = useQuery<Order[]>({
     queryKey: ["orders"],
     queryFn: () => fetch("/api/orders").then((response) => response.json()),
+    structuralSharing: false,
   });
   const save = useMutation({
     mutationFn: async (change: DataChange<Order>) => {
@@ -43,7 +46,7 @@ export function OrdersGrid() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
   });
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={orders.data ?? []}
       columns={columns}
       getRowId={(row) => row.id}
@@ -54,7 +57,7 @@ export function OrdersGrid() {
 }
 ```
 
-The grid shows each change at once, and `onDataChange` keeps the cache in step. If the request fails, the grid reverts the change and calls `onDataChange` again with the reverted rows. See [Revert or refetch after a save](/docs/save-server/save-revert).
+The grid shows each change at once, and `onDataChange` keeps the cache in step. `structuralSharing: false` makes the cache store `next` as it is. With structural sharing, React Query stores a copy, and the grid treats each change as new data. If the request fails, the grid reverts the change and calls `onDataChange` again with the reverted rows. See [Revert or refetch after a save](/docs/save-server/save-revert).
 
 Edits are server state. `onSave` sends each change, and `onDataChange` writes the cache. The invalidation then shows what the server holds. With SWR, call the `mutate` that `useSWR` returns in place of `invalidateQueries`.
 
@@ -110,7 +113,7 @@ export function OrdersGrid() {
         },
       }),
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return <DataGrid aria-label="Rows" {...server.gridProps} columns={columns} />;
 }
 ```
 
@@ -118,7 +121,7 @@ export function OrdersGrid() {
 
 `queryFn` uses the `signal` of TanStack Query, not the `signal` of the request. A spec change aborts the request `signal`, but the fetch runs on and fills the cache. The hook ignores its late answer.
 
-`fetchRows` runs again on `server.refresh()`. A scroll-mode `refresh()` fetches the rendered rows and drops every other loaded row. The hook also refreshes by itself when saves settle (`refreshAfterSave`, default `"settled"`), in pages and in scroll mode, once `onSave` returns promises. In pages mode and random access it also refreshes after a row operation and after the last pending insert or delete save settles.
+`fetchRows` runs again on `server.refresh()`. A scroll-mode `refresh()` fetches the rendered rows and drops every other loaded row. The hook also refreshes by itself when saves settle (`refreshAfterSave`, default `"settled"`), in pages and in scroll mode, once `onSave` returns promises. In random access it also refreshes after a row operation. In pages mode and random access it refreshes after the last pending insert or delete save settles.
 
 Those refreshes go through `fetchQuery` too, so they get the cached blocks while those are fresh. To reach the server, pass `staleTime: 0` to `fetchQuery` when `request.reason` is not `"load"`. The `reason` of a request is `"load"`, `"refresh"`, `"save"`, or `"retry"`. The hook sends it to nobody. Or call `queryClient.invalidateQueries({ queryKey: ["orders"] })` before a manual `refresh()`.
 
@@ -186,14 +189,14 @@ export function OrdersGrid() {
   });
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={query.data?.rows ?? []}
         columns={columns}
         getRowId={(row) => row.id}
         sortState={spec.sorts}
-        onSortChange={(sorts) => changeSpec({ sorts })}
+        onSortStateChange={(sorts) => changeSpec({ sorts })}
         filterState={spec.filters}
-        onFilterChange={(filters) => changeSpec({ filters })}
+        onFilterStateChange={(filters) => changeSpec({ filters })}
         searchText={spec.searchText}
         onSearchTextChange={(searchText) => changeSpec({ searchText })}
         totalRowCount={query.data?.total ?? null}

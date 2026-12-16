@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRef } from "react";
 import { useColumnWindow } from "./use-column-window";
 import { VELOCITY_OVERSCAN_CAP_PX } from "./velocity-estimator";
@@ -158,9 +158,7 @@ describe("useColumnWindow", () => {
   });
 
   it("shifts the trailing viewport edge by markerWidth, matching the real DOM coordinate space", () => {
-    // 44px marker, 100px columns, clientWidth=250, scrollLeft=260 (numeric repro from the review finding).
-    // Ground truth: marker occupies real [0,44); column i occupies real [44+100i, 44+100(i+1)); the
-    // viewport's real span [260,510) intersects only columns 2, 3, 4.
+    // 44px marker, 100px columns, clientWidth=250, scrollLeft=260: the viewport's real span [260,510) intersects only columns 2, 3, 4.
     const el = makeScrollElement(260, 250);
     const ref = { current: el };
     const widths = makeWidths(20);
@@ -291,7 +289,7 @@ describe("useColumnWindow", () => {
   });
 });
 
-describe("useColumnWindow velocity-aware overscan (Phase 4)", () => {
+describe("useColumnWindow velocity-aware overscan", () => {
   it("widens the leading (rightward) edge after a fast rightward tick, keeping the trailing edge at base overscan", () => {
     const el = makeScrollElement(5_000, 1000);
     const ref = { current: el };
@@ -346,5 +344,30 @@ describe("useColumnWindow velocity-aware overscan (Phase 4)", () => {
     const maxLeadingCols = Math.ceil(VELOCITY_OVERSCAN_CAP_PX / 100); // 100px columns
     const viewportCols = Math.ceil(1000 / 100);
     expect(result.current.indices.length).toBeLessThanOrEqual(viewportCols + 1 + maxLeadingCols + 1);
+  });
+});
+
+describe("useColumnWindow settle retry across an effect re-run", () => {
+  it("shrinks the window when the widths change between the scrollend and the settle retry", () => {
+    vi.useFakeTimers();
+    try {
+      const el = makeScrollElement(5_000, 1000);
+      const ref = { current: el };
+      const pins = makePins(100);
+      const { result, rerender } = renderHook(({ widths }) => useColumnWindow(ref, { widths, pins, overscan: 1 }), { initialProps: { widths: makeWidths(100) } });
+      act(() => {
+        Object.defineProperty(el, "scrollLeft", { value: 5_900, writable: true, configurable: true });
+        el.dispatchEvent(new Event("scroll"));
+        el.dispatchEvent(new Event("scrollend"));
+      });
+      const widenedLast = result.current.indices.at(-1)!;
+      act(() => vi.advanceTimersByTime(100));
+      rerender({ widths: makeWidths(100) });
+      expect(result.current.indices.at(-1)).toBe(widenedLast);
+      act(() => vi.advanceTimersByTime(50));
+      expect(result.current.indices.at(-1)).toBeLessThan(widenedLast);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

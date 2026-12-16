@@ -55,18 +55,36 @@ export default function DataGridServerPivotDemo(): ReactNode {
   const [demo, setDemo] = useState<Demo | null>(null);
   const [lastQuery, setLastQuery] = useState<LoggedQuery>();
 
+  const [failure, setFailure] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    void loadDemo(setLastQuery).then((ready) => {
-      if (!cancelled) setDemo(ready);
+    let opening: Promise<Demo> | null = null;
+    // a microtask lets a StrictMode remount cancel this run before it opens a database
+    queueMicrotask(() => {
+      if (cancelled) return;
+      opening = loadDemo(setLastQuery);
+      opening.then(
+        (ready) => {
+          if (!cancelled) setDemo(ready);
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailure(error instanceof Error ? error.message : String(error));
+        },
+      );
     });
     return () => {
       cancelled = true;
+      void opening?.then((ready) => ready.close(), () => {});
     };
   }, []);
 
   if (!demo) {
-    return <div className="flex h-[300px] w-full items-center justify-center rounded-md border border-border text-sm text-muted-foreground">Starting the in-browser database…</div>;
+    return (
+      <div role={failure === null ? undefined : "alert"} className="flex h-[300px] w-full items-center justify-center rounded-md border border-border text-sm text-muted-foreground">
+        {failure === null ? "Starting the in-browser database…" : `The in-browser database did not start: ${failure}`}
+      </div>
+    );
   }
   return <PivotGrid demo={demo} lastQuery={lastQuery} />;
 }

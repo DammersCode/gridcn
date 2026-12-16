@@ -5,7 +5,7 @@ import type { SeqBlock } from "./sequence-eviction";
 import type { FetchReason } from "./read-answer";
 import type { GuardedBlock, ProtectedRows } from "./refresh-guard";
 
-export type Pending<TData> = GuardedBlock<TData> & { rows: (TData | undefined)[]; mark: number; final?: boolean };
+export type Pending<TData> = GuardedBlock<TData> & { rows: (TData | undefined)[]; mark: number; final?: boolean | undefined };
 /** `guard` is the set of rows protected when the request started; a retry reuses it. */
 export type Guard = { ids: ProtectedRows; /** The save count when the request started; later saves are protected too. */ mark: number };
 export type InFlight = { range: RowRange; controller: AbortController; guard: Guard; /** The answer is being written; the request only waits to settle. */ landed: boolean };
@@ -50,7 +50,7 @@ export type Core<TData> = {
   displaced: Map<string, TData>;
   /** Protected rows that are not loaded (dropped by a spec change or deleted locally); a block that carries one keeps its incoming copy. */
   absent: Set<string>;
-  /** Ranges whose rows a local row operation moved: not loaded, but a protected row may still sit there. A landing block or an eviction removes them. */
+  /** Ranges whose rows a local row operation moved: not loaded, but a protected row can still sit there. A landing block or an eviction removes them. */
   stale: RowRange[];
   /** Protected rows that a block overwrote, and the ids the landed blocks carried; both are emptied when no request is pending. */
   orphans: Map<string, { row: TData; slot: number }>;
@@ -102,7 +102,7 @@ export function positiveInteger(value: number | undefined, fallback: number, min
   return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.floor(value)) : fallback;
 }
 
-/** Keeps the entries of rows that are still protected: a queued commit may still read or fill the map. */
+/** Keeps the entries of rows that are still protected: a queued commit can still read or fill the map. */
 export function forgetDisplacedWhenIdle<TData>(core: Core<TData>, stillProtected: ProtectedRows) {
   if (oldestMark(core) !== null) return;
   for (const id of core.displaced.keys()) if (!stillProtected?.has(id)) core.displaced.delete(id);

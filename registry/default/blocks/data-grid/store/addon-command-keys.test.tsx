@@ -5,7 +5,7 @@ import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/use-da
 import { useDataGridFindReplace } from "@/registry/default/blocks/data-grid-find-replace/use-data-grid-find-replace";
 import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/use-data-grid-history";
 import { useDataGridKeybindings } from "@/registry/default/blocks/data-grid-keybindings/use-data-grid-keybindings";
-import { ADDON_COMMAND_KEYS } from "./sync-props";
+import { ADDON_COMMAND_KEYS } from "./sync-helpers";
 
 it("names the commands and a key that the add-ons bind", () => {
   const { result } = renderHook(() => [useDataGridComments(), useDataGridFill(), useDataGridFindReplace(), useDataGridHistory(), useDataGridKeybindings()].map(({ plugin }) => plugin.keymap ?? {}));

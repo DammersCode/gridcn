@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGridProvider, type AnyColumnDef, type ColumnDef, type FetchFilterValues, type FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { mergeKnownValues, sanitizeServerValues, useServerFilterValues } from "./server-filter-values";
+import { ToolbarLabelsContext } from "./toolbar-labels";
 
 type Row = { id: string; city: string };
 
@@ -92,13 +93,16 @@ describe("useServerFilterValues", () => {
       return new Promise((resolve) => resolvers.push(resolve));
     };
     const { result, rerender, unmount } = setup(fetchFilterValues);
+    await act(async () => {});
     rerender({ search: "b" });
+    await act(async () => {});
     expect(signals[0]!.aborted).toBe(true);
     await act(async () => resolvers[0]!({ values: [{ value: "Stale" }] }));
     expect(result.current?.options).toEqual([]);
     await act(async () => resolvers[1]!({ values: [{ value: "Fresh" }] }));
     expect(result.current?.options.map((o) => o.text)).toEqual(["Fresh"]);
     rerender({ search: "bb" });
+    await act(async () => {});
     unmount();
     expect(signals[2]!.aborted).toBe(true);
   });
@@ -114,6 +118,7 @@ describe("useServerFilterValues", () => {
     rerender({ search: "r" });
     expect(result.current?.status).toBe("loading");
     expect(result.current?.options).toHaveLength(1);
+    await act(async () => {});
     await act(async () => resolveSecond({ values: [] }));
     expect(result.current?.options).toEqual([]);
   });
@@ -124,6 +129,54 @@ describe("useServerFilterValues", () => {
       await waitFor(() => expect(result.current?.status).toBe("error"));
       unmount();
     }
+  });
+});
+
+describe("a failed fetchFilterValues and the grid's onError", () => {
+  function setupWith(onError: ((event: unknown) => void) | undefined, fetchFilterValues: FetchFilterValues) {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={[idColumn, city]} getRowId={(row: Row) => row.id} fetchFilterValues={fetchFilterValues} onError={onError}>
+        {children}
+      </DataGridProvider>
+    );
+    return renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
+  }
+
+  it("without onError shows the error line and writes one development warning", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const error = vi.spyOn(console, "error");
+    const warn = vi.spyOn(console, "warn");
+    const { result } = setupWith(undefined, () => Promise.reject(new Error("offline")));
+    await waitFor(() => expect(result.current?.status).toBe("error"));
+    expect(reportError).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([text]) => String(text).startsWith("[data-grid] filter-values-load-failed:"))).toHaveLength(1);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["a rejection", () => Promise.reject(new Error("offline"))],
+    ["an answer in another shape", () => Promise.resolve({ values: 3 })],
+  ])("sends %s once as filter-values-load-failed with the label text and the column", async (_label, impl) => {
+    const onError = vi.fn();
+    const { result } = setupWith(onError, impl as unknown as FetchFilterValues);
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", message: "Could not load values.", columnId: "city" });
+    expect(result.current?.status).toBe("error");
+  });
+
+  it("takes the message from the local toolbar labels", async () => {
+    const onError = vi.fn();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={[idColumn, city]} getRowId={(row: Row) => row.id} fetchFilterValues={() => Promise.reject(new Error("offline"))} onError={onError}>
+        <ToolbarLabelsContext value={{ headerFilterError: "Werte fehlen." }}>{children}</ToolbarLabelsContext>
+      </DataGridProvider>
+    );
+    renderHook(() => useServerFilterValues(city as AnyColumnDef, ""), { wrapper });
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ message: "Werte fehlen." });
   });
 });
 

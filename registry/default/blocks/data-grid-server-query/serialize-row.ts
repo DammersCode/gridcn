@@ -4,6 +4,8 @@ import { toSafeText } from "./safe-text";
 function dayText(value: unknown): string | null {
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) return null;
+    // Drizzle and PGlite answer a day as UTC midnight, node-postgres as local midnight.
+    if (value.getTime() % 86_400_000 === 0) return value.toISOString().slice(0, 10);
     return `${String(value.getFullYear()).padStart(4, "0")}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
   }
   const text = toSafeText(value);
@@ -44,12 +46,22 @@ function numberValue(value: unknown, column: PlanColumn): number | string | null
   if (text === "") return null;
   if (column.scale !== undefined) return text;
   const n = Number(text);
-  const exact = Number.isFinite(n) && (Number.isSafeInteger(n) || column.numeric === "float" || column.numeric === "decimal");
+  const exact = Number.isFinite(n) && (Number.isSafeInteger(n) || column.numeric === "float" || (column.numeric === "decimal" && significantDigits(text) <= 15));
   return exact ? n : text;
 }
 
+// Every decimal of at most 15 significant digits survives Number and back; a longer one stays a string.
+export function significantDigits(text: string): number {
+  const digits = text.replace("-", "").replace(".", "");
+  let start = 0;
+  let end = digits.length;
+  while (start < end && digits[start] === "0") start++;
+  while (end > start && digits[end - 1] === "0") end--;
+  return end - start;
+}
+
 /** One cell value in the wire form: JSON-safe, with numbers, dates, and booleans in the shapes the grid cells hold. */
-export function serializeValue(value: unknown, column: PlanColumn): unknown {
+export function serializeValue(value: unknown, column: PlanColumn): string | number | boolean | null {
   if (value === null || value === undefined) return null;
   switch (column.kind) {
     case "number":

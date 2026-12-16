@@ -1,22 +1,20 @@
 import type { DataOp } from "../types";
 import type { CellErrorEntry } from "./types";
 
-/** Stable key for `cellErrors`: `"${rowId}:${columnId}"` — row-id-space, unlike {@link searchMatchKey}'s view-index, so an error survives a sort/filter that moves its row. */
+/** Stable key for `cellErrors`: `"${rowId}:${columnId}"`, with a colon or backslash in the rowId escaped by a backslash, so the first unescaped colon ends the rowId. Row-id-space, unlike {@link searchMatchKey}'s view-index, so an error survives a sort/filter that moves its row. */
 export function cellErrorKey(rowId: string, columnId: string): string {
-  return `${rowId}:${columnId}`;
+  return `${rowId.replace(/[\\:]/g, "\\$&")}:${columnId}`;
 }
 
-/**
- * Whether `key` belongs to a row in `liveRowIds`. The key is `"${rowId}:${columnId}"` and BOTH ids
- * may contain colons, so the split point is ambiguous — every colon is a candidate and the key is
- * live when any prefix before one is a live rowId. Splitting on the last colon alone silently
- * mis-parses `("t1:o9", "meta:sku")` as rowId `"t1:o9:meta"` and prunes an error whose row is alive.
- */
-function cellErrorKeyIsLive(key: string, liveRowIds: ReadonlySet<string>): boolean {
-  for (let colon = key.indexOf(":"); colon !== -1; colon = key.indexOf(":", colon + 1)) {
-    if (liveRowIds.has(key.slice(0, colon))) return true;
+/** The rowId and the columnId of a {@link cellErrorKey}. */
+export function splitCellErrorKey(key: string): { rowId: string; columnId: string } {
+  let rowId = "";
+  for (let i = 0; i < key.length; i++) {
+    if (key[i] === ":") return { rowId, columnId: key.slice(i + 1) };
+    if (key[i] === "\\") i++;
+    rowId += key.charAt(i);
   }
-  return false;
+  return { rowId, columnId: "" };
 }
 
 /** Shared empty-Map identity for the no-server-errors state, so `setCellErrors`/`clearCellErrors` never allocate on the common empty path. */
@@ -53,7 +51,7 @@ export function mergeCellErrors(cellErrors: ReadonlyMap<string, string>, entries
 
 /**
  * Prunes any `cellErrors` entry whose rowId no longer exists in `data` — called from every row-shape-changing path
- * (`deleteRows`, `duplicateRows`, `insertRow`) and from `_syncProps` on a genuine consumer `data`
+ * (`deleteRows`, `duplicateRows`, `insertRowsAt`) and from `_syncProps` on a genuine consumer `data`
  * replacement. Returns the SAME map identity when nothing needed pruning.
  */
 export function pruneCellErrors(
@@ -66,7 +64,7 @@ export function pruneCellErrors(
   for (let i = 0; i < data.length; i++) liveRowIds.add(getRowId(data[i], i));
   let next: Map<string, string> | null = null;
   for (const key of cellErrors.keys()) {
-    if (cellErrorKeyIsLive(key, liveRowIds)) continue;
+    if (liveRowIds.has(splitCellErrorKey(key).rowId)) continue;
     if (!next) next = new Map(cellErrors);
     next.delete(key);
   }

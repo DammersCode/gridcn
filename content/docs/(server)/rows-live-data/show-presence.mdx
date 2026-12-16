@@ -23,7 +23,7 @@ This grid paints the list of highlights that a websocket sends:
 
 import { useEffect } from "react";
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
-import { useDataGridPresence, type PresenceHighlightEntry } from "@/components/data-grid-presence/data-grid-presence";
+import { isPresenceHighlightEntry, useDataGridPresence } from "@/components/data-grid-presence/data-grid-presence";
 
 type Row = { id: string; name: string };
 
@@ -37,13 +37,15 @@ export function MyGrid({ rows, roomId }: { rows: Row[]; roomId: string }) {
   useEffect(() => {
     const socket = new WebSocket(`wss://api.example.com/rooms/${roomId}`);
     socket.onmessage = (event: MessageEvent<string>) => {
-      setPresenceHighlights(JSON.parse(event.data) as PresenceHighlightEntry[]);
+      const entries: unknown = JSON.parse(event.data);
+      const list = Array.isArray(entries) ? entries : [];
+      setPresenceHighlights(list.filter(isPresenceHighlightEntry));
     };
     return () => socket.close();
   }, [setPresenceHighlights, roomId]);
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={rows}
       columns={columns}
       getRowId={(row) => row.id}
@@ -71,12 +73,7 @@ The setter replaces the whole list, so each call carries the full current set of
 
 ```tsx
 import { useEffect } from "react";
-import { useDataGridPresence, type PresenceHighlightEntry } from "@/components/data-grid-presence/data-grid-presence";
-
-type Message =
-  | { type: "presence"; entries: PresenceHighlightEntry[] }
-  | { type: "leave"; id: string }
-  | { type: "room-closed" };
+import { isPresenceHighlightEntry, useDataGridPresence } from "@/components/data-grid-presence/data-grid-presence";
 
 export function usePeerSync(roomId: string) {
   const {
@@ -89,18 +86,20 @@ export function usePeerSync(roomId: string) {
   useEffect(() => {
     const socket = new WebSocket(`wss://api.example.com/rooms/${roomId}`);
     socket.onmessage = (event: MessageEvent<string>) => {
-      const message = JSON.parse(event.data) as Message;
-      if (message.type === "presence") setPresenceHighlights(message.entries);
-      else if (message.type === "leave") removePresenceHighlight(message.id);
-      else clearPresenceHighlights();
+      const msg: unknown = JSON.parse(event.data);
+      if (typeof msg !== "object" || msg === null || !("type" in msg)) return;
+      if (msg.type === "room-closed") clearPresenceHighlights();
+      if (msg.type === "leave" && "id" in msg && typeof msg.id === "string") {
+        removePresenceHighlight(msg.id);
+      }
+      if (msg.type === "presence" && "entries" in msg) {
+        const list = Array.isArray(msg.entries) ? msg.entries : [];
+        setPresenceHighlights(list.filter(isPresenceHighlightEntry));
+      }
     };
     return () => socket.close();
-  }, [
-    roomId,
-    setPresenceHighlights,
-    removePresenceHighlight,
-    clearPresenceHighlights,
-  ]);
+  }, [roomId, setPresenceHighlights, removePresenceHighlight,
+    clearPresenceHighlights]);
 
   return { plugin, setPresenceHighlights };
 }
@@ -131,7 +130,7 @@ A call to `setPresenceHighlights` re-renders `DataGridOverlays` only. No row, no
 - Highlights clamp to the rendered rows and split at pinned columns.
 - `color` becomes the `--presence-color` of the overlay node. The border has full opacity, and the fill is translucent, so two overlapping highlights stay readable.
 - A `color` that is invalid, or a theme token that is not defined, paints as `var(--color-primary)`.
-- The name chip text is black on light colors and white on dark ones. The switch sits at an OKLCH lightness of 0.62. Without relative color syntax, the text is white. Set `--presence-label-foreground` to use one fixed text color.
+- The name chip text is black on light colors and white on dark ones. The switch sits at an OKLCH lightness of 0.62. Without relative color syntax, the text is white. Set `--grid-presence-label-foreground` to use one fixed text color.
 - Highlights paint below the local active-cell ring. They are `aria-hidden` and `pointer-events-none`, and never reach the local selection.
 
 ## Limits [#scope-cuts]

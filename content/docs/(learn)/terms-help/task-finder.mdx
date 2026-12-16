@@ -27,7 +27,6 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Load rows from your server](/docs/server-path/load-server-rows)
 - [Move from client rows to server rows](/docs/data-modes/move-to-server-rows)
 - [Save edits to your server](/docs/save-server/save-edits)
-- [Cache fetched rows](/docs/data-modes/fetch-cache)
 - [Handle a failed request](/docs/server-path/handle-failures)
 - [Resolve an edit conflict between two users](/docs/save-server/handle-refused-saves#resolve-a-conflict)
 - [Load rows by page](/docs/server-pagination/load-rows-page)
@@ -43,7 +42,6 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Keep sort and filters in the URL](/docs/sort-filter-search/url-state)
 - [Save and restore named views](/docs/sort-filter-search/saved-views)
 - [Add a toolbar with search and a filter menu](/docs/sort-filter-search/toolbar)
-- [Filter from the column header](/docs/sort-filter-search/header-filter)
 
 ## Editing and access [#editing--access]
 
@@ -51,12 +49,14 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Edit a whole row in a form](/docs/editing-cells/edit-rows-forms)
 - [Validate cells and whole rows](/docs/editing-cells/validation)
 - [Lock cells by user role](/docs/editing-cells/lock-cells-role)
-- [Search options on a server while the user types](/docs/editing-cells/lookup-cell)
-- [Use date, select, and other cell types](/docs/editing-cells/built-cell-types)
+- [Search options on a server while the user types](/docs/cell-types/lookup-cell)
+- [Use date, select, and other cell types](/docs/cell-types/built-cell-types)
 
 ## UI patterns [#ui-patterns]
 
-- [Open a detail panel from a row](/docs/recipes-custom-code/open-detail-panel)
+- [Show rows as a tree](/docs/rows-pages-menus/tree-data)
+- [Open a detail row under a row](/docs/rows-pages-menus/master-detail)
+- [Give each row its own height](/docs/theme-style-language/variable-row-heights)
 - [Add a right-click menu to cells](/docs/rows-pages-menus/context-menu)
 - [Add comments to cells](/docs/rows-pages-menus/add-comments)
 
@@ -67,7 +67,6 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Undo and redo edits](/docs/clipboard-undo/undo-redo)
 - [Show totals of the selected cells](/docs/selection-shortcuts/status-bar)
 - [Check rows and run a bulk action on them](/docs/selection-shortcuts/checked-rows)
-- [Select every row of a server result](/docs/rows-live-data/select-server-rows)
 - [Move around the grid with the keyboard](/docs/selection-shortcuts/keyboard-navigation)
 
 ## Columns and rows [#columns-rows]
@@ -75,12 +74,13 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Size and resize columns](/docs/columns/column-sizing)
 - [Pin or freeze columns](/docs/columns/column-order-pinning)
 - [Hide and show columns](/docs/columns/column-visibility)
+- [Group rows by a column](/docs/rows-pages-menus/row-grouping)
+- [Turn row values into columns](/docs/rows-pages-menus/pivot)
 - [Insert, duplicate, and delete rows](/docs/rows-pages-menus/row-operations)
 - [Drag rows to reorder them](/docs/rows-pages-menus/row-order)
 - [Show row numbers, checkboxes, and drag handles](/docs/rows-pages-menus/row-markers)
 - [Pin rows above or below the body](/docs/rows-pages-menus/pinned-rows)
 - [Split the rows into pages](/docs/rows-pages-menus/client-pagination)
-- [Find out why a row action or shortcut did nothing](/docs/rows-live-data/handle-row-action-results)
 
 ## Files, style, accessibility, and speed [#import-export-style]
 
@@ -89,10 +89,10 @@ Find the page for the job you want to do. Each link opens the page that does it.
 - [Colors, dark mode, and radius](/docs/theme-style-language/colors-radius)
 - [Change row height or fit a phone screen](/docs/theme-style-language/density-small-screens)
 - [Translate the text the grid shows](/docs/theme-style-language/labels-i18n)
-- [Show a loading state](/docs/theme-style-language/loading-state)
 - [Color cells, align columns, mark changed rows](/docs/theme-style-language/style-overrides)
 - [Make the grid accessible](/docs/accessibility/screen-reader-support)
 - [Keep a grid with many rows fast](/docs/performance/performance-guidance)
+- [Reach every row of a grid with millions of rows](/docs/performance/scroll-scaling)
 
 ## Related
 

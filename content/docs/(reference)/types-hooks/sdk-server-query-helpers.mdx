@@ -1,0 +1,79 @@
+---
+title: Server query helpers
+icon: Server
+description: Look up the exports of data-grid-server-query-sdk that other pages skip, such as parseQuery, resolveLimits, serializeRow, and createSqlRenderer.
+type: reference
+aliases: ["server query sdk", "sql renderer", "like escape"]
+---
+
+`data-grid-server-query-sdk` exports the pieces that an adapter, or a test of one, builds on. Most apps never call them. The [query layer reference](/docs/contracts/query-layer-reference) covers the contract.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `parseQuery` | `(input, options) => plan` | Checks an untrusted request and returns its plan. A bad request throws a `QueryError`. |
+| `PivotKey` | `{ key, test }` | One pivot key of a plan: its key and the test of its rows. Each key yields one generated column per aggregate. |
+| `statusForCode` | `(code) => number` | The HTTP status that `handleGridRequest` answers for a `QueryError` code. |
+| `DEFAULT_LIMITS` | `{ maxFilterNodes, maxPageSize, ... }` | The default of each query limit. |
+| `resolveLimits` | `(limits?) => ResolvedLimits` | Fills the limits you set with the defaults and checks them. |
+| `ResolvedQueryLimits` | `type` | Every query limit with its value set. `ResolvedLimits` is the read-only form of it. |
+| `MAX_FILTER_DEPTH` | `2` | The deepest nesting of filter groups. |
+| `MAX_TOTAL_ROW_COUNT` | `10_000_000` | The largest `totalRowCount` that an answer carries. The grid clamps to the same bound. |
+| `mapOf` | `(columns) => { byId, visible, tieBreaker }` | The lookup tables of a column map. |
+| `isTextual` | `(column) => boolean` | True for a `text` or `select` column. |
+| `isBuiltInOperatorId` | `(id) => boolean` | True when the id names one of the 15 built-in filter operators. |
+| `defaultOperatorsFor` | `(typeName) => operator ids` | The operators that the client offers for a cell type name. |
+| `BuiltInOperatorName` | `type` | The id of a built-in filter operator. |
+| `assertCustomOperatorHandlers` | `(columns, handlers) => void` | Throws when a column declares a custom operator with no handler, or a handler has no operator. |
+| `rowScopePredicate` | `(columns, scope, maxNumberLength?) => predicate` | Turns the result of `rowScope` into a filter. It throws on anything but a plain equality set, so a bad scope never widens the answer. |
+| `serializeValue` | `(value, column) => wire value` | One cell value in its JSON-safe wire form. |
+| `serializeRow` | `(row, projection) => wire row` | A wire row with only the projected columns. |
+| `instantText` | `(value, column) => string \| null` | A driver timestamp as ISO text that ends in `Z`. |
+| `createSqlRenderer` | `(algebra, customHandlers) => renderer` | The SQL renderer of an adapter. An ORM supplies the few SQL pieces in the algebra. |
+| `sqlCapabilities` | `(dialect) => AdapterCapabilities` | What a SQL adapter that uses `createSqlRenderer` supports on that dialect. |
+| `LIKE_ESCAPE` | `"!"` | The escape character of the `LIKE` helpers. |
+| `escapeLike` | `(text, escapeChar?) => string` | Escapes `%`, `_`, and the escape character in text. |
+| `likePattern` | `(mode, text, escapeChar?) => string` | The `LIKE` pattern for `contains`, `startsWith`, `endsWith`, or `equals`. |
+| `getOrThrow` | `(map, key) => value` | `map.get(key)` for a key that is present. It throws instead of returning `undefined`. |
+| `isRecord` | `(value) => value is Record<string, unknown>` | True for a non-null object that is not an array. |
+| `toSafeText` | `(value) => string` | The same as the `data-grid-sdk` export of that name. |
+| `isDev` | `() => boolean` | The same as the `data-grid-sdk` export of that name. |
+
+## Adapter contract [#adapter-contract]
+
+The four ORM adapters wrap `createGridQuery`. An adapter for another ORM supplies a `QueryExecutor` and calls it too.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `createGridQuery` | `(options) => GridQuery` | Builds the query methods of one table. Each method parses the request, checks the limits and `rowScope`, and calls the executor. |
+| `CreateGridQueryOptions` | `{ columns, executor, rowScope?, rowCount?, limits?, timeZone?, paging? }` | The options of `createGridQuery`. The defaults match the [factory options](/docs/data-modes/query-layer#options). |
+| `QueryExecutor` | `{ capabilities, selectRows, countRows, selectValues, aggregate, selectGroups, countGroups, where, orderBy, ... }` | The part that an adapter supplies: it renders plans and runs them. `selectPivotKeys` is required while `capabilities.pivot` is on. The optional `QueryExecutor.nativeValue` turns a written value into the driver form. |
+| `RawGroupRow` | `{ key, count, childCount, aggregates, pivotCells? }` | One group row as the database returns it from `selectGroups`. `pivotCells` holds one value for each key and aggregate, key first. |
+| `Paging` | `"offset" \| "cursor"` | How a query pages: by row offset, or by the cursor of the last row. Cursor paging cannot group. |
+| `ParseQueryOptions` | `{ columns, request, rowCount?, limits?, timeZone?, paging?, capabilities? }` | The options of `parseQuery`. `request` is a `QueryRequestKind`. |
+| `CustomHandler` | `({ column, value }) => unknown` | The handler of a custom filter operator. It returns the SQL piece for the column and the filter value. |
+| `SqlAlgebra` | `{ dialect, raw, param, column, cat, native }` | The SQL pieces that an adapter gives `createSqlRenderer`: raw text, a bound value, and a column reference. `cat` joins pieces with no separator, and `native` wraps what a custom operator handler returned. `dialect` is `"pg"` or `"sqlite"`. |
+
+## Query plans [#plans]
+
+`parseQuery` turns a request into a plan, and the executor runs it.
+
+| Export | Shape | Meaning |
+| --- | --- | --- |
+| `QueryRequestKind` | `"rows" \| "page" \| "values" \| "aggregates"` | What `parseQuery` reads. `"rows"` refuses a grouped request. `"page"` reads either, and yields a `GroupsPlan` or a `RowsPlan`. |
+| `PlanOf` | A plan type | The plan that `parseQuery` yields for a `QueryRequestKind`. |
+| `QueryPlan` | `RowsPlan \| ValuesPlan \| AggregatesPlan \| GroupsPlan` | A parsed request that an executor runs. |
+| `RowsPlan` | `{ kind: "rows", where, orderBy, rowRange, runCount, projection, keyText? }` | The filter, the total order, and the page of a rows request. `runCount` says whether to count the result. |
+| `ValuesPlan` | `{ kind: "values", where, column, query }` | A set values request for one column. |
+| `AggregatesPlan` | `{ kind: "aggregates", where, columns }` | An aggregates request: one reducer for each column. |
+| `GroupsPlan` | `{ kind: "groups", where, level, nextLevel?, direction, rowRange, countRows, aggregates, pivot? }` | One page of the child groups of one level. `where` holds the filters, the search, and the path equalities. |
+| `Predicate` | `{ t: "true" }`, `{ t: "false" }`, `{ t: "and" \| "or", items }`, `{ t: "not", item }`, or `{ t: "leaf", column, test }` | The filter of a plan: a tree of AND, OR, and NOT over column tests. |
+| `Test` | `{ k: "eq" \| "ne" \| "text" \| "cmp" \| "range" \| "in" \| "exact" \| "blank" \| "custom" \| "ids" \| "key", ... }` | One test of a column. `ne` and the negated text, list, and `blank` tests include `NULL` rows, as the client does. |
+| `Operand` | `{ kind, v }` | A parsed filter value. `kind` is `text`, `number`, `bigint`, `boolean`, `date`, or `instant`. An int is a `bigint`, and another number is canonical decimal text. |
+| `OrderTerm` | `{ column, direction }` | One sort key of a plan. `direction` is `"asc"` or `"desc"`. |
+| `PlanColumn` | `{ id, field, kind, filterable, sortable, operators, ... }` | A column of the column map after validation, with every default set. |
+
+
+## Related
+
+- [Query layer reference](/docs/contracts/query-layer-reference)
+- [SDK helpers](/docs/types-hooks/sdk-helpers)

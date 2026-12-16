@@ -131,4 +131,14 @@ describe("useDataGridServerPager, unknown total", () => {
     expect(last.result.current.pager.hasMore).toBe(false);
   });
 
+
+  it("reports a throwing onPageChange from the clamp instead of unmounting the tree", () => {
+    const boom = new Error("router push failed");
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const onPageChange = vi.fn(() => { throw boom; });
+    expect(() => renderHook(() => useDataGridServerPager({ page: 9, pageSize: 20, totalRowCount: 40, onPageChange }))).not.toThrow();
+    expect(reportError).toHaveBeenCalledWith(boom);
+    vi.unstubAllGlobals();
+  });
 });

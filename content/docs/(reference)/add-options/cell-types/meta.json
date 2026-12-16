@@ -1,0 +1,9 @@
+{
+  "title": "Cell types",
+  "icon": "Shapes",
+  "pages": [
+    "lookup-options",
+    "multi-select-options",
+    "date-time-options"
+  ]
+}

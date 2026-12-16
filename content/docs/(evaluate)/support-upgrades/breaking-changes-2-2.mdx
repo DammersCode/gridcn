@@ -1,0 +1,121 @@
+---
+title: 2.2 breaking changes
+icon: TriangleAlert
+description: Each breaking change from 2.1 to 2.2 with the 2.1 form, the 2.2 form, and the change to make in your code.
+type: reference
+aliases: ["2.2 breaking changes", "renamed in 2.2", "removed in 2.2"]
+---
+
+Each row is one **Breaking:** entry of the 2.2 [changelog](https://github.com/DammersCode/gridcn/blob/main/CHANGELOG.md). [Data and errors](/docs/support-upgrades/breaking-changes-2-2-data), [API](/docs/support-upgrades/breaking-changes-2-2-api), [Text](/docs/support-upgrades/breaking-changes-2-2-text), and [Add-ons](/docs/support-upgrades/breaking-changes-2-2-addons) list the rest.
+
+
+## Plugin SDK [#plugin-sdk]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="interaction-layout-row-geometry" />`InteractionLayout` of `data-grid-sdk` | `rowHeight: number` | `rowGeometry: RowGeometry` | Pass the `rowGeometry` of the store, as in the next section. |
+| <span id="overlay-row-tracks" />Placing a plugin overlay on rows | `rect.y - windowStart + 1` | `ctx.rowTracks(rect)` | Spread each entry into one painted part, or paint with `OverlayRect`. A hand-built ctx passed to `OverlayRect` needs `rowTracks`. |
+| <span id="read-state-internal-slots" />`DataGridReadState`, the type of `api.store.getState()` | Has internal slots and `on*` callbacks | Lists only the fields add-ons read. `DataGridSyncProps` has no `serverHeld`. | Read `selectionPointer` from `OverlayPluginCtx`, the rest from your props. |
+| <span id="parse-with-hook-options" />`parseWithHook` of `data-grid-sdk` | `parseWithHook(name, run, validate, warnOnce)`, and a throw warns in development | `parseWithHook(name, run, validate, { scope, aborted? })`, and the first throw per `scope` goes to `reportError` | Pass an object that lives as long as the batch as `scope`, such as the hook itself. |
+| <span id="is-column-read-only-state" />`isColumnReadOnly` | `isColumnReadOnly(column, row)` | `isColumnReadOnly(column, row, state)` | Pass `store.getState()`. |
+| <span id="gate-run-read-only" />`GateRun` of `data-grid-sdk` | `run.aborted` and `run.watch` are writable | Both are read-only | Call `gates.abortRun(run)` to abort a run, and pass the watch as `gates.hold(run, watch)`. |
+| <span id="build-group-view-open-test" />`buildGroupView` and `expandedTest` of `data-grid-sdk` | `buildGroupView(input, expanded)`, and the test of `expandedTest(expanded)` takes `(id)` | `buildGroupView(input, isOpen)`, where `isOpen` is an `OpenTest` that takes `(id, level, row?)` | Call `buildGroupView(input, expandedTest(expanded))`. Pass the 1-based level of the row to the test. Update `data-grid-server` with the core. |
+
+## Read the row geometry [#read-row-geometry]
+
+`RowGeometry` answers the vertical layout of the view rows. `offsetOf(row)` gives the top of a row, `indexAt(y)` the row at a position, and `total` the height of all rows. `heightOf(row)` gives the height of a row with its open detail row, and `detailOf(row)` the height of that detail row. The data row alone is `heightOf(row) - detailOf(row)` high.
+
+`count` is the number of view rows. `uniform` is the row height when every row has the same height, else `null`. `ariaIndexOf(row)` gives the 1-based position of a row among the data rows and the open detail rows above it.
+
+Without `getRowHeight` and without open detail rows, every row has the height `rowHeight`. `pointerToCoord` of `data-grid-sdk` maps a position inside a detail row to the row that owns it.
+
+A plugin that builds an `InteractionLayout` reads the geometry from the store with a [typed selector](/docs/types-hooks/store-hooks#createdatagridselector):
+
+```tsx
+import { createDataGridSelector } from "@/components/data-grid/data-grid";
+import type { RowGeometry } from "@/components/data-grid/data-grid-sdk";
+
+const useGridSelector = createDataGridSelector();
+
+export function useRowGeometry(): RowGeometry {
+  return useGridSelector((state) => state.rowGeometry);
+}
+```
+
+The geometry keeps its identity while no height and no view row changes.
+
+## Events of nested grids [#nested-grids]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="nested-grid-events" />Keys, clicks, context menus, and clipboard events of a grid inside a grid or inside a `[data-grid-detail]` element | The outer grid ran its command | The outer grid ignores them | Listen on the nested grid. Use `isOwnEvent` of `data-grid-sdk` in a plugin that owns a root. |
+
+An event belongs to the outer grid only when its nearest grid root is the outer root. It must also start outside the `data-grid-detail` element of that grid. A widget in a detail panel, such as a form field, keeps its keys.
+
+## Saved views and comments [#saved-views]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="views-group-gate" />A saved view with `groupBy` | A view groups any grid | A view groups only a grid with `groupBy`, `defaultGroupBy`, or `onGroupByChange` | Pass `defaultGroupBy={[]}` to let views group the grid. A grid that skips the `groupBy` of a view warns once in development. |
+| <span id="comment-callback-names" />The options for a local change and a failed fetch | `onLocalChange` and `onFetchError` | `onCommentLocalChange` and `onCommentFetchError`, like `onCommentSave` | Rename the two options. |
+
+## Trees and open groups [#expanded-state]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="expanded-rule" />`ExpandedState` | `mode` is `"collapsed"` or `"expanded"` | `mode` can also be `"depth"`, with `depth`, or `"rule"` | Give a `switch` on `mode` a case for `"depth"` and `"rule"`. Read the open rows from the mode and `ids`. |
+| <span id="tree-checks-follow-rows" />Checks on a client tree | Dropped on collapse. Header and paged `selectAllMatching()` check shown rows | Kept. Both check every row, new rows too without a filter or page. Paged needs `"across-filters"` | Uncheck them in `onExpandedChange`. |
+| <span id="duplicate-rows-closed-parent" />`duplicateRows(ids)` | It skips a row outside the view | It copies the row | Pass only the ids to copy. |
+| <span id="select-all-matching-check-cap" />The result of `selectAllMatching()` | `reason` has four values | `reason` can also be `"too-many-checks"` | Give a `switch` on `reason` a case for `"too-many-checks"`. |
+| <span id="selected-rows-tree-mode" />`DataGridSelectedRows` | `mode` is `"ids"` or `"allMatching"`, and both modes carry `ids` and `excludedIds` | `mode` can also be `"tree"`, which carries neither | Give a `switch` on `mode` a case for `"tree"`. Test for `"allMatching"` before you read `excludedIds`. Answer `"tree"` with `parseTreeSelection`, or throw. |
+
+## Undo and redo [#undo-redo]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="state-spread-join" />An `onDataChange` or `plugins` prop after the `useDataGridState` spread | Replaces the prop of the hook, so `grid.data` keeps the old rows, or undo stops | Joins the prop of the hook. The hook handler runs first, and the plugins of the hook stay first. | You can drop a call of `grid.onDataChange` from your handler. A handler that held back that call to refuse or confirm a change does not stop the write. Refuse the change in a gate such as `validate` or `processPaste`, or keep the rows in your own `useState` with `useDataGridHistory`. |
+
+## Default keys [#default-keys]
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="scroll-active-chord" />The default key of `scrollActiveIntoView` | `mod+Enter` | `mod+Backspace`. `mod+Enter` opens or closes the detail row (`toggleDetail`). | To keep `mod+Enter`, pass `keymap={{ scrollActiveIntoView: ["mod+Enter"], toggleDetail: [] }}`. Your binding wins the tie on its own. `toggleDetail: []` removes the shared key and its development warning, and turns off Enter on the toggle cell. |
+| <span id="page-step" />The step of PageUp and PageDown | The rows that fit minus four | One data viewport: the viewport without the header and pinned bands | Nothing to change. A test that counts the rows of one page step sees the new step. |
+| <span id="popover-tab-wrap" /><kbd>Tab</kbd> on the last control of the `date` popover, or of the lookup popover with Retry | The editor closes | The focus goes to the first control | Press <kbd>Escape</kbd> to close the editor. |
+| <span id="cell-control-keys" />Keys for a `renderCell` control | An input keeps Escape, and Escape on a button clears the selection. Tab follows the order of the browser and skips a `tabIndex={-1}` control. | Enter or F2 on such a cell moves the focus to its first control. If the tree cell of a parent row or the detail toggle cell cannot be edited, Enter opens or closes the row instead. Escape returns the focus to the cell and keeps the selection. Tab and Shift+Tab move among the controls of the cell, also `tabIndex={-1}` ones, and skip a control that cannot take the focus. | To keep Escape or Tab in the control, call `event.preventDefault()` in its `onKeyDown`. Escape on a button then clears the selection, as in 2.1. To leave Tab to the order of the browser, call `event.stopPropagation()` for Tab. To turn off Enter or F2, unbind the key from `edit` in `keymap`. |
+| <span id="command-when-falls-through" />A `commands` entry whose `when` returns `false` | The key does nothing, and the browser runs its own action | Outside an edit, the key runs the built-in action of the same name. In the grid, it also reaches the next action bound to it. The browser gets it only without one. On a `readOnly` grid, the fill and history keys stay with the grid. | To keep a key from the built-in, return `true` from `when` and do nothing in `run`. |
+| <span id="new-default-keys" />Shift+F10 and the new Shift+Alt keys | Only the browser acted on the key | The grid runs `openCellMenu`, `addSort`, or a column action | Clear an action to keep its key: `keymap={{ openCellMenu: [] }}`. A plugin `keymap` with these keys loses them. |
+
+## Column widths and builds [#column-widths]
+
+Flex widths round in another way, the bundler has one new requirement, and the drag code of two add-ons loads later:
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="flex-width-rounding" />The spare pixel where the free width of flex columns does not divide evenly | Goes to the columns with the largest remainder | Follows the column edges, which stay within half a pixel of the exact share | Update a test or a visual snapshot of exact column widths. |
+| <span id="node-env-required" />A build that does not replace `process.env.NODE_ENV` and has no `process` global | The grid shows its development warnings | The grid throws on mount or import. `isDev()` itself behaves as in 2.1. | Let the bundler replace `process.env.NODE_ENV`, as React needs too. Next.js and Vite do. Server-side files need a `process` global. |
+| <span id="lazy-dnd-kit" />Pointer drag of the filter rows of `data-grid-toolbar` and of the sort rows of `data-grid-sort-list` | Works on every open | Works from the first open after the @dnd-kit chunk loads. A popup that opens before it keeps its rows without pointer drag. ArrowUp and ArrowDown on the drag handle reorder them. A failed load goes to `reportError`. | In a test, wait for the chunk before a drag, or reorder with ArrowUp and ArrowDown on the handle. |
+
+## Cell text, paste, and CSV [#cell-text-csv]
+
+Text reads in the column locale, a paste tiles on both axes, and CSV keeps formula-like text:
+
+| Change | 2.1 | 2.2 | What to change |
+|---|---|---|---|
+| <span id="number-locale-text" />Text for a `number` column with `format` or `locale` | `1.234` on `de-DE` reads as 1.234, and `1,234` on `en-US` is refused | Both read as 1234, in the symbols of the column locale. Copy and export write `1.234` as `1.2340` where the locale groups with `.` | Paste numbers with a `.` decimal point into a column without `format` and `locale`. |
+| <span id="url-blank-null" />Blank text in a `url` cell | Stores `""` | Stores `null` | Treat `""` and `null` both as empty, or map `null` to `""` in `setValue`. |
+| <span id="unreadable-text-message" />The `onValidationError` message of a pasted or filled cell, and the `rejected` and `flagged` message of an import, that `fromText` refuses | `The text could not be parsed` | `labels.grid.editorTextRejected` | Compare with that label. |
+| <span id="paste-tiling" />A paste into a range that is a whole multiple of the block in height and width | Only one row repeats down | The block repeats down and across | Select one cell to paste the block once. |
+| <span id="csv-formula-guard" />A CSV cell that starts with `'` before formula-like text | Import keeps the `'` | Import drops one `'`. Export also guards LF and full-width leads, and quotes `;` and TAB | Write the `'` twice to keep it in a file from another tool. |
+| <span id="url-state-hidden-columns" />A sort, group column, or filter on a hidden column in a URL of `DataGridUrlState` | The grid drops it when it reads the URL | The grid applies it | To keep a column out of links, set `sortable`, `filterable`, or `groupable` to `false` on it. `hidden` does not exclude it. A shared view file of the saved views add-on still drops specs on a hidden column. |
+| <span id="grid-fallback-height" />The height limit of an unbounded grid | `--data-grid-fallback-height` | `--grid-fallback-height` | Rename the variable in your CSS. |
+| <span id="paste-adds-rows" />A paste past the last row | Rows past the end dropped | Adds rows through `createRow` | Set `enablePasteNewRows={false}`. A `"paste"` change can hold insert operations. |
+| <span id="date-text-locale-order" />Typed `date` text | Month first | `locale` order | Set the grid `locale`, or use ISO. A column `options.locale` sets the display too. |
+| <span id="query-wrong-typed-value" />A `parseQuery` filter value that is not text | Drops the filter | Answers `invalid-value` | Send filter values as text. |
+
+## Related
+
+- [2.1 breaking changes](/docs/support-upgrades/breaking-changes-2-1)
+- [Variable row heights](/docs/theme-style-language/variable-row-heights)
+- [Upgrade gridcn](/docs/support-upgrades/upgrade-gridcn)
+- [Version policy and changelog](/docs/support-upgrades/version-policy-changelog)

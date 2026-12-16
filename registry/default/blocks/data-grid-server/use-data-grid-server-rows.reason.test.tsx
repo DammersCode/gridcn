@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridServerRows, type FetchReason, type ServerRowsAnswer, type ServerRowsRequest } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; name: string };
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text" }] as const);
@@ -61,7 +62,7 @@ describe.each(["pages", "scroll"] as const)("fetch reason, %s mode", (mode) => {
     }
     render(<Harness />);
     await waitFor(() => expect(r.reasons).toEqual(["load"]));
-    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+    await drain();
     act(() => store.getState().actions.commitCellValue({ rowId: "r1", columnId: "name" }, "Edited"));
     await waitFor(() => expect(r.reasons.at(-1)).toBe("save"));
   });

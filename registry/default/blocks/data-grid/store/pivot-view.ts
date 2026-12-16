@@ -1,13 +1,15 @@
-import { displayText, exportText } from "../cell-types/display-text";
+import { displayText, exportText, reportTextThrow } from "../cell-types/display-text";
+import { isRecord } from "../lib/typed";
 import { toSafeText } from "../cell-types/safe-text";
 import { buildColumnGroupModel, type ColumnGroupModel } from "../columns/column-groups";
 import type { CellType } from "../types";
 import type { GroupLayout, GroupNode, ServerGroupLayout, ServerPivotLayout } from "../group-types";
-import { isDev } from "../is-dev";
 import type { DataGridPivotLabels } from "../labels";
 import { buildPivotColumns, type PivotColumnDef } from "../pivot-columns";
 import type { AnyColumnDef } from "./types";
 import { groupIndexAt, groupLayoutOfView } from "./view-rows";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The generated columns of the held set and their header groups. Present only under pivot. */
 export type PivotView = {
@@ -51,7 +53,7 @@ export function pivotViewOf(
   const built = buildPivotColumns(held, sources, labels);
   const view: PivotView = {
     columnId: held.columnId,
-    columns: built.columns as PivotColumnDef<unknown>[],
+    columns: built.columns,
     groupModel: buildColumnGroupModel(built.groups, built.columns.map((column) => column.id)),
     omitted: Math.max(0, held.omitted) + Math.max(0, held.columns.length - built.columns.length),
   };
@@ -74,7 +76,7 @@ export function pivotVisibleColumns(view: PivotView, columns: readonly AnyColumn
 
 /** Whether `column` is a generated column. */
 export function isPivotColumn(column: AnyColumnDef | undefined): column is PivotColumnDef<unknown> {
-  return column !== undefined && typeof (column as Partial<PivotColumnDef<unknown>>).pivotIndex === "number";
+  return column !== undefined && "pivotIndex" in column && typeof column.pivotIndex === "number";
 }
 
 /**
@@ -101,8 +103,9 @@ const aggregateOptions = new WeakMap<AnyColumnDef, { locale: string; options: un
 function aggregateOptionsOf(column: AnyColumnDef, locale: string): unknown {
   const cached = aggregateOptions.get(column);
   if (cached?.locale === locale) return cached.options;
-  const own = (column.options ?? {}) as { format?: unknown; decimals?: unknown; locale?: string };
-  const options = own.format === undefined && own.decimals === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: own.locale ?? locale } : column.options;
+  const own = isRecord(column.options) ? column.options : {};
+  const ownLocale = own["locale"];
+  const options = own["format"] === undefined && own["decimals"] === undefined ? { ...own, format: DEFAULT_AGGREGATE_FORMAT, locale: typeof ownLocale === "string" ? ownLocale : locale } : column.options;
   aggregateOptions.set(column, { locale, options });
   return options;
 }
@@ -113,20 +116,22 @@ export function aggregateText(column: AnyColumnDef, value: unknown, cellTypes: R
   const cellType = cellTypes[column.type ?? "text"];
   try {
     const options = column.type === "number" && (typeof value === "number" || typeof value === "string") ? aggregateOptionsOf(column, locale) : column.options;
-    return toSafeText(cellType ? displayText(cellType as Parameters<typeof displayText>[0], value, options) : value);
-  } catch {
+    return toSafeText(cellType ? displayText(cellType as Parameters<typeof displayText>[0], value, options) : value); // the cell type registry erases its value type
+  } catch (error) {
+    if (cellType) reportTextThrow(cellType.toDisplayText ?? cellType.toText, error);
     return toSafeText(value);
   }
 }
 
-type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLayout: GroupLayout | null; readonly cellTypes: Readonly<Record<string, CellType | undefined>>; readonly locale: string };
+/** The store fields that the text of a pivot or group cell is read from. */
+export type PivotTextState = { readonly viewIndex: ArrayLike<number>; readonly groupLayout: GroupLayout | null; readonly cellTypes: Readonly<Record<string, CellType | undefined>>; readonly locale: string };
 
 /**
  * The text of a pivot row in `column`, which copy, export, print, find, and autosize read: for a generated column the shown text
  * (`"display"`, the default) or the cell type's `toText` (`"export"`), empty for no value; the row's own key text in the first
  * `groupBy` column at every depth; `undefined` off a pivot row.
  */
-export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | null; readonly groupBy?: readonly string[] }, viewRow: number, column: AnyColumnDef | undefined, text: "display" | "export" = "display"): string | undefined {
+export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | null; readonly groupBy?: readonly string[] | undefined }, viewRow: number, column: AnyColumnDef | undefined, text: "display" | "export" = "display"): string | undefined {
   if (s.pivot === null || column === undefined) return undefined;
   const groupIndex = groupIndexAt(s.viewIndex, viewRow);
   const node = groupIndex === undefined ? undefined : s.groupLayout?.rows[groupIndex];
@@ -135,7 +140,7 @@ export function pivotCellText(s: PivotTextState & { readonly pivot: PivotView | 
     const value = pivotCellOf(node, column);
     if (text === "display") return aggregateText(column, value, s.cellTypes, s.locale);
     const cellType = s.cellTypes[column.type ?? "text"];
-    return value === null ? "" : cellType ? exportText(cellType as Parameters<typeof exportText>[0], value, column.options) : toSafeText(value);
+    return value === null ? "" : cellType ? exportText(cellType as Parameters<typeof exportText>[0], value, column.options) : toSafeText(value); // same erased cell type
   }
   return column.id === (s.groupBy?.[0] ?? node.columnId) ? node.label : "";
 }
@@ -182,7 +187,7 @@ export function withoutGeneratedWidths(widths: Record<string, number>, columns: 
 export function createPrefixClashReporter(): (ids: readonly string[]) => void {
   let reported = false;
   return (ids) => {
-    if (reported || !isDev()) return;
+    if (reported || process.env.NODE_ENV === "production") return;
     reported = true;
     console.error(`[data-grid] under pivot, the ids ${ids.slice(0, 5).map((id) => `"${id}"`).join(", ")} start with "__pivot:" or "__pivotgroup:", which generated columns own, so the grid drops them; rename them`);
   };

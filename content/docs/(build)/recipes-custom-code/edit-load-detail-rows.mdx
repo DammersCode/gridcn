@@ -1,0 +1,197 @@
+---
+title: Edit and load detail rows
+description: Save a form in a detail row, load its content from your server, keep nested grid edits, and keep one row open.
+icon: PanelBottomOpen
+type: task
+aliases: ["detail form", "lazy detail row", "load detail content", "nested grid edits", "one detail row at a time", "accordion rows"]
+---
+
+A [detail row](/docs/rows-pages-menus/master-detail) shows your content under its data row. The [Detail rows example](/docs/row-examples/detail-rows-example#form-detail-row) runs these recipes.
+
+## Before you start [#before-you-start]
+
+- When the detail row closes or leaves the rendered rows, the grid unmounts the content, and its React state goes with it. Content that holds focus stays mounted. Set `keepDetailsMounted={10}` to keep 10 hidden rows mounted, at most 50. It needs React 19.2.
+- `detailHeight="auto"` measures the content and follows its changes. A number is a fixed height, and taller content scrolls inside the detail row.
+- Define `renderDetail` outside the component, or memoize it. A new function renders every open detail row again.
+
+## Save a form [#form]
+
+Return the form from a component. The component renders inside the grid, so `useDataGridApi()` returns the API of this grid. The submit handler calls `editRows`, then `close()` and `focus()`:
+
+```tsx
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useDataGridApi } from "@/components/data-grid/data-grid";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+type Order = { id: string; note: string };
+
+function NoteForm({ order, close }: { order: Order; close: () => void }) {
+  const api = useDataGridApi<Order>();
+  const [note, setNote] = useState(order.note);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    api.actions.editRows([{ rowId: order.id, changes: { note } }]);
+    close();
+    api.focus();
+  }
+
+  return (
+    <form onSubmit={submit} className="flex gap-2 p-3">
+      <Input
+        aria-label="Note"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <Button type="submit">Save</Button>
+    </form>
+  );
+}
+
+export function renderNoteForm(ctx: { row: Order; close: () => void }) {
+  return <NoteForm order={ctx.row} close={ctx.close} />;
+}
+```
+
+Pass `renderNoteForm` as `renderDetail`, with `detailHeight={64}`. `editRows` writes the form as one user edit, so `onDataChange` and `onSave` fire once. With the [history add-on](/docs/clipboard-undo/undo-redo), one undo reverts the whole save. `close()` closes the detail row. The focused button unmounts with it, so `focus()` moves the focus to the active cell. [Edit rows in forms](/docs/editing-cells/edit-rows-forms) adds validation.
+
+## Load the content from your server [#load]
+
+Fetch inside the content component. Keep a loading state and an error state, and ignore the answer after an abort:
+
+```tsx
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Shipment = { id: string; status: string };
+type Load =
+  | { state: "loading" }
+  | { state: "error" }
+  | { state: "done"; shipments: Shipment[] };
+
+function Shipments({ orderId }: { orderId: string }) {
+  const [load, setLoad] = useState<Load>({ state: "loading" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const url = `/api/orders/${encodeURIComponent(orderId)}/shipments`;
+    fetch(url, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<Shipment[]>;
+      })
+      .then((shipments) => setLoad({ state: "done", shipments }))
+      .catch(() => {
+        if (!controller.signal.aborted) setLoad({ state: "error" });
+      });
+    return () => controller.abort();
+  }, [orderId]);
+
+  if (load.state === "loading") return <p className="p-3">Loading</p>;
+  if (load.state === "error") return <p role="alert">Shipments did not load</p>;
+  return (
+    <ul className="p-3">
+      {load.shipments.map((s) => <li key={s.id}>{s.status}</li>)}
+    </ul>
+  );
+}
+
+export function renderShipments({ row }: { row: { id: string } }) {
+  return <Shipments orderId={row.id} />;
+}
+```
+
+The content unmounts on close, so each open fetches again. To fetch once for each row, keep the answers in a cache outside the component, such as a `Map` by row id. After an error, a new open fetches again.
+
+## Keep the edits of a nested grid [#nested-grid]
+
+A nested grid in a detail row has its own store. With `defaultData`, its edits stay in that store and never reach the order. When the content unmounts, they go too. To keep them, pass `data` and `onDataChange` to both grids. The nested grid writes its rows back to the order:
+
+```tsx
+"use client";
+
+import { useCallback, useState } from "react";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { detailRows } from "@/components/data-grid/detail-rows";
+
+type Line = { id: string; product: string; quantity: number };
+type Order = { id: string; customer: string; lines: readonly Line[] };
+
+const columns = defineColumns<Order>()([
+  { id: "customer", header: "Customer", accessorKey: "customer" },
+]);
+const lineColumns = defineColumns<Line>()([
+  { id: "product", header: "Product", accessorKey: "product" },
+  { id: "quantity", header: "Qty", accessorKey: "quantity", type: "number" },
+] as const);
+
+const getRowId = (row: { id: string }) => row.id;
+// The nested grid fills the detail row through h-full, so it needs a number.
+// At the default density, the header and each line take 36 px, borders 3 px.
+const detailHeight = (order: Order) => 36 * (order.lines.length + 1) + 3;
+
+export function Orders({ initial }: { initial: Order[] }) {
+  const [orders, setOrders] = useState<readonly Order[]>(initial);
+  const renderDetail = useCallback(
+    ({ row }: { row: Order }) => (
+      <DataGrid
+        aria-label={`Lines of ${row.customer}`}
+        className="h-full"
+        data={row.lines}
+        columns={lineColumns}
+        getRowId={getRowId}
+        onDataChange={(lines) =>
+          setOrders((all) =>
+            all.map((o) => (o.id === row.id ? { ...o, lines } : o)),
+          )
+        }
+      />
+    ),
+    [],
+  );
+
+  return (
+    <DataGrid aria-label="Rows"
+      className="h-150"
+      data={orders}
+      columns={columns}
+      getRowId={getRowId}
+      onDataChange={setOrders}
+      detail={detailRows}
+      renderDetail={renderDetail}
+      detailHeight={detailHeight}
+    />
+  );
+}
+```
+
+An edit in the nested grid gives the order a new object, and the nested grid receives the new lines. When the content unmounts, the nested grid still loses its sort, filters, and selection.
+
+## Keep one detail row open [#one-at-a-time]
+
+Hold the open row id in state. Derive `detailExpanded` from it, and keep only the last id of each change:
+
+```tsx fragment="the state and two props of the grid"
+const [openId, setOpenId] = useState<string | null>(null);
+
+<DataGrid
+  // The other props of the grid.
+  detailExpanded={{ mode: "collapsed", ids: openId ? [openId] : [] }}
+  onDetailExpandedChange={(next) =>
+    setOpenId(next.mode === "collapsed" ? (next.ids.at(-1) ?? null) : null)
+  }
+/>;
+```
+
+A toggle adds the id of the opened row at the end of `ids`. Under `mode: "collapsed"`, the last id is the row that opened last. Under `mode: "expanded"`, `ids` lists the closed rows, so the sample closes every row.
+
+## Related
+
+- [Detail rows](/docs/rows-pages-menus/master-detail): `renderDetail`, `detailHeight`, and the open state
+- [Edit rows in forms](/docs/editing-cells/edit-rows-forms): validation and undo for `editRows`
+- [State and view index](/docs/concepts/state-view-index): row ids, data indexes, and view indexes
+- [DataGrid props](/docs/components-props/data-grid-props#all-props): every prop

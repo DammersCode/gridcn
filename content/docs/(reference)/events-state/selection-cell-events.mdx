@@ -40,7 +40,7 @@ A pointer drag fires `details.phase: "drag"` for each step and one call with `"e
 
 The active cell is not part of `SelectionState`. Use `onActiveCellChange` for it.
 
-The callback runs after the grid writes the selection. If it throws, the grid prints `[data-grid] onSelectionChange threw:` as a console error, and its other updates still run. `onActiveCellChange` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the selection. If it throws, the grid hands the error to `reportError`, and its other updates still run. `onActiveCellChange` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 ### Control the selection [#controlling-the-selection]
 
@@ -68,7 +68,7 @@ function Grid({ rows }: { rows: Row[] }) {
     EMPTY_SELECTION_STATE,
   );
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       selection={selection}
@@ -82,7 +82,7 @@ The grid resolves each reference against its current view. It drops a range with
 
 ### Read the values [#reading-the-selected-values]
 
-The second argument holds `phase` and two functions. The functions are lazy, so a handler that ignores them pays nothing on each drag step.
+The second argument holds `phase`, a `SelectionChangePhase`, and two functions. The functions are lazy, so a handler that ignores them pays nothing on each drag step.
 
 - `getValues()` returns the raw cell values of the primary range as `unknown[][]`, one array per view row. It returns `[]` without a range. It reads `range` only and skips `rangeStack`. In scroll mode, it returns `undefined` for an unloaded cell.
 - `getRowIds()` returns the ids of every selected row in view order. It covers the checked rows and every row under `range` and `rangeStack`. It skips unloaded rows, whole-column selections, and checked rows that left the view. Pass the ids to `deleteRows`. [`useDataGridSelectedRows`](/docs/types-hooks/store-hooks#selection) also reports the hidden checked rows.
@@ -110,17 +110,17 @@ When a text field outside the grid holds focus, an active cell move does not tak
 
 ## Mouse events on a cell [#mouse-events-on-a-cell]
 
-`onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` receive a `CellClickCtx` and the native `MouseEvent`. The context holds `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`.
+`onCellClick`, `onCellDoubleClick`, and `onCellContextMenu` receive one ctx of the type `CellMouseCtx`. It holds the cell fields `value`, `row`, `column`, `rowId`, `columnId`, `viewRowIndex`, and `viewColumnIndex`, and the native `MouseEvent` as `event`. The cell fields have the type `CellCtx`, which the `cell` of [`onCellKeyDown`](/docs/selection-shortcuts/veto-grid-keys#ctx) shares.
 
-These callbacks only report. They do not stop what the gesture does. Their types are `OnCellClick`, `OnCellDoubleClick`, and `OnCellContextMenu`. They skip pinned rows and loading placeholders. A double-click or right-click inside an open editor fires neither callback.
+These callbacks only report. They do not stop what the gesture does. All three have the type `CellMouseHandler`. They skip pinned rows and loading placeholders. A double-click or right-click inside an open editor fires neither callback.
 
 ### onCellClick [#oncellclick]
 
-The callback fires once per click, modifier clicks included, beside the selection change. A double-click fires it twice, then `onCellDoubleClick`.
+The callback fires once per click, modifier clicks included, beside the selection change. A double-click fires it twice, then `onCellDoubleClick`. These events come from the mouse. For the same action from the keyboard, see [Open a detail panel](/docs/recipes-custom-code/open-detail-panel).
 
 ### onCellDoubleClick [#oncelldoubleclick]
 
-The callback fires on a double-click, also on a `readOnly` grid. On an editable cell the edit still starts, and only `onBeforeEditStart` can stop it.
+The callback fires on a double-click, also on a `readOnly` grid. On an editable cell the edit still starts, and only `onBeforeEditStart` can stop it. A double-click on a [control in the cell](/docs/editing-cells/display-override#control-in-cell) starts no edit.
 
 ### onCellContextMenu [#oncellcontextmenu]
 

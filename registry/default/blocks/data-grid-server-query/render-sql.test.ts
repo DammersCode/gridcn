@@ -29,6 +29,22 @@ const column = (id: string) => mapOf(columns).byId.get(id)!;
 const ids = (id: string, values: Operand[], negate = false): Predicate => ({ t: "leaf", column: column(id), test: { k: "ids", values, negate } });
 const big = (v: string): Operand => ({ kind: "bigint", v: BigInt(v) });
 
+describe("set value keys of a time column", () => {
+  const at = mapOf(defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true, storage: "iso-text" } })).byId.get("at")!;
+  const sqlite = createSqlRenderer(algebra("sqlite"), new Map());
+
+  it("lists UTC days on SQLite and refuses another zone as unsupported", () => {
+    expect(sqlite.valueKey(at, "UTC").key.sql).toBe(`date("at")`);
+    expect(() => sqlite.valueKey(at, "Europe/Berlin")).toThrow(expect.objectContaining({ name: "QueryError", code: "unsupported" }));
+  });
+
+  it("refuses the query filter of a set values request in another zone on SQLite, and keeps it without a query", () => {
+    const plan = (query: string) => ({ kind: "values" as const, where: { t: "true" as const }, column: at, query });
+    expect(() => sqlite.valuesFilter(plan("2026"), "Europe/Berlin")).toThrow(expect.objectContaining({ name: "QueryError", code: "unsupported" }));
+    expect(() => sqlite.valuesFilter(plan(""), "Europe/Berlin")).not.toThrow();
+  });
+});
+
 describe("ids test SQL", () => {
   const pg = createSqlRenderer(algebra("pg"), new Map());
   const sqlite = createSqlRenderer(algebra("sqlite"), new Map());

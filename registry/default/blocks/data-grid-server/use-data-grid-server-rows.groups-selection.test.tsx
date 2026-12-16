@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 const idOf = (region: string) => groupIdOf([{ columnId: "region", key: region }]);
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 40))));
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 function setup(mode: "scroll" | "pages" = "scroll", rows = rowsOf({ A: 6, B: 4 })) {
   const server = fakeServer(rows);
@@ -57,9 +60,18 @@ function setup(mode: "scroll" | "pages" = "scroll", rows = rowsOf({ A: 6, B: 4 }
   const open = async (...regions: string[]) => {
     act(() => actions().setExpanded({ mode: "collapsed", ids: regions.map(idOf) }));
     act(() => hook.providerProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
-    await waitFor(() => expect(hook.providerProps.data.some((row) => row?.id === `${regions[0]}0`)).toBe(true));
+    await waitFor(() => {
+      expect(hook.providerProps.data.some((row) => row?.id === `${regions[0]}0`)).toBe(true);
+      expect(store.getState().data).toBe(hook.providerProps.data);
+    });
   };
-  return { server, hook: () => hook, state: () => store.getState(), actions, selected: () => selected, open, onSelectionChange, onEditEnd, ready: () => waitFor(() => expect(hook.providerProps.data.length).toBeGreaterThan(0)) };
+  // the store adopts the hook's rows in a passive effect after the render that holds them
+  const ready = () =>
+    waitFor(() => {
+      expect(hook.providerProps.data.length).toBeGreaterThan(0);
+      expect(store.getState().data).toBe(hook.providerProps.data);
+    });
+  return { server, hook: () => hook, state: () => store.getState(), actions, selected: () => selected, open, onSelectionChange, onEditEnd, ready };
 }
 
 describe("selecting rows of a grouped server source", () => {
@@ -153,6 +165,6 @@ describe("a hole inside an open group", () => {
     await waitFor(() => expect(document.querySelectorAll('[role="row"][aria-busy="true"]').length).toBeGreaterThan(0));
     const levels = new Set([...document.querySelectorAll('[role="row"][aria-busy="true"]')].map((row) => row.getAttribute("aria-level")));
     expect(levels).toEqual(new Set(["2"]));
-    await settle();
+    await frames();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { computeFillTarget, detectSeries, fillDirection, generateFill, rectRelativeTo, type SeriesDescriptor } from "./fill";
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 
@@ -91,6 +91,30 @@ describe("detectSeries", () => {
     expect(detectSeries(["2026-01-30", "2026-01-31"])).toBeNull();
     expect(detectSeries(["2026-01-01", "2026-01-02", "2026-01-03"])).toBeNull();
     expect(detectSeries(["Day 1", "Day 2"])!.extrapolate(2)).toBe("Day 3");
+  });
+
+  it("finds no series in ISO date-times, so a fill copies them", () => {
+    expect(detectSeries(["2026-11-27T13:30:00.000Z", "2026-11-27T13:30:00.500Z"])).toBeNull();
+    expect(detectSeries(["2026-11-27T13:30:00.001Z", "2026-11-27T13:30:00.002Z"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00+01:00", "2026-11-27T14:30:00+02:00"])).toBeNull();
+    expect(detectSeries(["2026-11-27 14:30", "2026-11-27 14:31"])).toBeNull();
+    expect(detectSeries(["2026-11-27t14:30:01", "2026-11-27t14:30:02"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00+0100", "2026-11-27T14:30:00+0200"])).toBeNull();
+    expect(detectSeries(["2026-11-27T14:30:00-05:00", "2026-11-27T14:30:01-05:00"])).toBeNull();
+    expect(detectSeries(["2026-11-27 09:00 Batch 1", "2026-11-27 09:00 Batch 2"])!.extrapolate(2)).toBe("2026-11-27 09:00 Batch 3");
+    expect(detectSeries(["Run 2026-11-27T13:30 #1", "Run 2026-11-27T13:30 #2"])!.extrapolate(2)).toBe("Run 2026-11-27T13:30 #3");
+    expect(detectSeries(["A-09", "A-10"])!.extrapolate(91)).toBe("A-100");
+  });
+
+  it("finds no series in the day of a year-first date or the minutes of a time, which would pass their end", () => {
+    expect(detectSeries(["2024/01/30", "2024/01/31"])).toBeNull();
+    expect(detectSeries(["2024.1.30", "2024.1.31"])).toBeNull();
+    expect(detectSeries(["10:58", "10:59"])).toBeNull();
+    expect(detectSeries(["Shift 9:00:58", "Shift 9:00:59"])).toBeNull();
+    expect(detectSeries(["2024/01/01", "2024/01/02"])).toBeNull();
+    expect(detectSeries(["14:30", "14:31"])).toBeNull();
+    expect(detectSeries(["30.12.2024", "30.12.2025"])!.extrapolate(2)).toBe("30.12.2026");
+    expect(detectSeries(["v1.8", "v1.9"])!.extrapolate(2)).toBe("v1.10");
   });
 
   it("composes with a custom detector that falls back to the built-in one", () => {
@@ -262,17 +286,6 @@ describe("detectSeries", () => {
     expect(series.extrapolate(500)).toBe("0.1");
     expect(series.extrapolate(501)).toBe("10000000000000.1");
   });
-
-  it("detects a prefix series on a 20k-char value in linear time", () => {
-    // attack input: a long digit run, a non-digit, then a trailing digit — quadratic for a capture regex, under a ms for a linear scan
-    const prefix = "1".repeat(20_000);
-    const start = performance.now();
-    const series = detectSeries([prefix + "a1", prefix + "a2"]);
-    const elapsed = performance.now() - start;
-    expect(series).not.toBeNull();
-    expect(series!.extrapolate(2)).toBe(prefix + "a3");
-    expect(elapsed).toBeLessThan(100);
-  });
 });
 
 describe("generateFill", () => {
@@ -442,5 +455,29 @@ describe("rectRelativeTo", () => {
       width: 1,
       height: 2,
     });
+  });
+});
+
+describe("generateFill with a custom detect", () => {
+  const source = [["a"], ["b"]];
+  const down: GridRect = { x: 0, y: 2, width: 1, height: 2 };
+
+  it("extends a series that detect returns", () => {
+    const counting: SeriesDescriptor = { extrapolate: (index) => `n${index}` };
+    expect(generateFill(source, down, "down", { detect: () => counting })).toEqual([["n2"], ["n3"]]);
+  });
+
+  it("tiles when detect returns null", () => {
+    expect(generateFill(source, down, "down", { detect: () => null })).toEqual([["a"], ["b"]]);
+  });
+
+  it("tiles and warns once when detect returns a promise", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const promised = Promise.resolve(null);
+    const detect = (): SeriesDescriptor | null => Object.assign(promised, { extrapolate: () => "x" });
+    expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
+    expect(generateFill(source, down, "down", { detect })).toEqual([["a"], ["b"]]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

@@ -6,7 +6,7 @@ type: feature
 aliases: ["cell menu", "column actions", "header menu", "column menu", "right click menu"]
 ---
 
-Users expect a right-click on a cell to offer copy, paste, and row actions. They expect a column header to offer sort and pin. `data-grid-context-menu` adds two surfaces. The first is a header dropdown, which a right-click on a header also opens. The second is a right-click menu on cells. Both menus are lists of items that you can filter, extend, or replace.
+`data-grid-context-menu` adds two surfaces. The first is a header dropdown, which a right-click on a header also opens. The second is a right-click menu on cells. Both menus are lists of items that you can filter, extend, or replace.
 
 <ComponentPreview name="data-grid-context-menu-demo" />
 
@@ -55,14 +55,14 @@ function MyGrid() {
 
 ## Header surface
 
-The header dropdown and the right-click header menu show the same items:
+The header dropdown and the right-click header menu show the same items, in this order:
 
-- **Sort ascending** and **Sort descending**. A column with `sortable: false` shows neither, and no sort group.
-- **Pin to start** and **Pin to end**. If the column cannot pin, they stay but turn off.
-- **Clear sort**, only for a sorted column. **Unpin**, only for a pinned column.
+- **Sort ascending** and **Sort descending**. A column with `sortable: false` shows neither, and no sort group. **Clear sort** follows, only for a sorted column.
+- **Group by** or **Ungroup**, on a grid that can group. **Group by** needs a groupable column and a free level.
 - **Pivot by** and **Turn off pivot**, only while `groupBy` is set. On a client grid, a lazy source, `totalRowCount`, and `sortMode="server"` hide both. Only a column that can group and is not a group column offers **Pivot by**. On a server grid it also needs `spec.aggregates` and a sortable column, and the query layer refuses a `time` pivot column. A generated column has no menu.
+- **Pin to start** and **Pin to end**. If the column cannot pin, they stay but turn off. **Unpin** follows, only for a pinned column.
 - **Hide column**. A column with `hideable: false` does not show it.
-- **Move toward start** and **Move toward end**, only while column reorder is on and the column is reorderable. Each one turns off when no neighbor takes the move.
+- **Move start** and **Move end**, only while column reorder is on and the column is reorderable. Each one turns off when no neighbor takes the move.
 - **Widen column**, **Narrow column**, **Autosize column**, and **Autosize all columns**, only while column resize is on and the column is resizable.
 
 [Column order and pinning](/docs/columns/column-order-pinning) owns the pin behavior.
@@ -73,28 +73,29 @@ The header dropdown and the right-click header menu show the same items:
 
 A right-click on a cell outside the selection selects that cell first. A right-click inside the selection keeps it. The row items act on every view row that the selection covers, or on the clicked row if nothing is selected. With a `checkedRowsLifetime` of `'until-cleared'` or `'across-filters'` and a checked row, they act on the checked rows only. With `'until-click'` (the default without a checkbox marker or `totalRowCount`), a right-click outside the selection ends the checks. Set `'until-cleared'` to keep them for bulk menu actions.
 
-<kbd>Shift</kbd>+<kbd>F10</kbd> opens the cell menu of the active cell on Windows and Linux. The browser sends it as a right-click.
+<kbd>Shift</kbd>+<kbd>F10</kbd> (`openCellMenu`) opens the menu of the active cell or the focused header. Without a mounted menu, the browser keeps the key.
 
 The cell menu holds these items, in order:
 
 1. **Cut**, **Copy**, and **Paste**. They use the [clipboard](/docs/clipboard-undo/clipboard) pipeline.
 2. **Clear contents**. It empties the selection to the `clearValue()` of each cell type.
-3. **Insert row above** and **Insert row below**, anchored at the clicked row. They need `createRow`.
-4. **Duplicate rows**. It needs `duplicateRow`.
+3. **Insert row above** and **Insert row below**, anchored at the clicked row.
+4. **Duplicate rows**.
 5. **Delete rows**, a destructive item. It runs `onBeforeDeleteRows` first.
 
 These rules gate the row items:
 
-- Without `createRow` or `duplicateRow`, the menu hides the matching items.
+- The insert items need `createRow`, and Duplicate needs `duplicateRow`. `enableRowDelete={false}` hides Delete.
+- A grouped server grid hides all of these items.
 - A `readOnly` grid turns off every item except Copy.
-- Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, because they insert next to the right-clicked row.
-- A turned-off row item shows the reason as its tooltip: `labels.contextMenu.rowActionReadOnly`, `rowActionHiddenChecked`, or `rowActionAllMatching`.
+- Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, as they insert at the clicked row.
+- A turned-off row item shows the reason as its tooltip: `labels.contextMenu.rowActionReadOnly`, `rowActionHiddenChecked`, or `rowActionAllMatching`. A tree parent that a filter holds open shows `labels.grouping.heldOpen`.
 
 An item that has a keymap action shows its key as a hint. The fill and header items show none. [Row operations](/docs/rows-pages-menus/row-operations) owns what each operation does.
 
 If a Cut or Copy write fails, the next menu opens with both items turned off and the `labels.contextMenu.clipboardFailed` tooltip.
 
-Row markers, the empty space below the last row, the scrollbar gutter, pinned rows, and unloaded rows have no menu. A right-click on them opens the browser menu.
+Row markers, the empty space below the last row, the scrollbar gutter, pinned rows, and unloaded rows open the browser menu.
 
 ## Custom menu items
 
@@ -137,7 +138,7 @@ function FilteredMenus() {
         defaults.filter((item) => item.id === "sort-asc")
       }
     >
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -170,7 +171,7 @@ function GridWithExtraItem() {
         },
       ]}
     >
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -183,7 +184,7 @@ A resolver is a plain function. Read grid state from `ctx`. Read hook values in 
 
 ## Server mode
 
-On a server grid, **All matching** turns off Duplicate and Delete. A row item on unloaded rows does nothing, with the reason `"unloaded-rows"`. See [Row operations](/docs/rows-pages-menus/row-operations#server-mode).
+On a server grid, **All matching** turns off Duplicate and Delete. One unloaded target stops Duplicate, and Delete skips unloaded rows, with the reason `"unloaded-rows"`. See [Row operations](/docs/rows-pages-menus/row-operations#server-mode).
 
 ## Touch and paste
 

@@ -14,6 +14,9 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { gitConfig } from '@/lib/shared';
 import { getStepPosition } from '@/lib/step-position';
 
+// an unknown slug is a static 404, never an on-demand render that writes to the ISR cache
+export const dynamicParams = false;
+
 export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const params = await props.params;
   const page = source.getPage(params.slug);

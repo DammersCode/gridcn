@@ -2,7 +2,7 @@
 name: gridcn-performance
 description: "gridcn performance audit: finds and fixes what makes a gridcn grid slow. Use when a grid janks on scroll, typing, or edits, or when writing or reviewing code that passes props, callbacks, or data into DataGridProvider or DataGridRoot."
 metadata:
-  gridcn-version: "2.1.0"
+  gridcn-version: "2.2.0"
 ---
 
 Almost every gridcn slowdown traces to one cause: an unstable value defeats row or cell memoization grid-wide (`columns`, controlled `data`, render props such as `renderMarker`, and plugin `Overlay` and `Mount`; `getRowClassName`, `getCellClassName`, and `getRowId` can be inline), or the grid lacks a bounded height so virtualization never activates. Both fail silently in production — dev-mode console warnings are the only signal. Work the whole checklist top to bottom, cheapest check first; fix every hit, then remeasure.
@@ -13,7 +13,7 @@ Scope: render and scroll cost of an existing grid. Building a cell type → `gri
 
 Before changing anything, capture a baseline so the fix is verifiable:
 
-1. Open the browser console in a dev build (`NODE_ENV !== "production"`) and reproduce the slow interaction (scroll, type, edit). Note every `[data-grid`-prefixed warning (`[data-grid]` or `[data-grid-<add-on>]`), including the `the grid viewport shows more than...` warning, verbatim.
+1. Open the browser console in a dev build (`NODE_ENV !== "production"`) and reproduce the slow interaction (scroll, type, edit). Note every `[data-grid`-prefixed warning (`[data-grid]` or `[data-grid-<add-on>]`), verbatim.
 2. Open React DevTools Profiler, record the same interaction, and note which row/cell components re-render on a single scroll tick or keystroke. A one-row scroll step should re-render about two rows of cells (the entering row plus one row of slack) — anything more is the symptom this checklist explains.
 
 Without a browser, skip the recording: for each fix, name the checklist symptom (warning text) it removes.
@@ -22,9 +22,9 @@ Done when: you have a warning list (possibly empty) and a profiler recording to 
 
 ## 1. Bounded height (cheapest check)
 
-Grep the grid's JSX for the element carrying `className`/`style` on `DataGridRoot` or `DataGrid`. If it has no bounded height (no fixed height, no `h-full` inside a sized parent), the viewport's `clientHeight` covers the whole dataset and virtualization cannot activate — the grid renders up to 200 rows and stops there.
+Grep the grid's JSX for the element carrying `className`/`style` on `DataGridRoot` or `DataGrid`. If it has no bounded height (no fixed height, no `h-full` inside a sized parent), the viewport's `clientHeight` covers the whole dataset and the grid renders up to 200 rows, then latches `data-grid-unbounded` and caps the root at `100dvh`, so the window still virtualizes.
 
-- Symptom in console: `[data-grid] the grid viewport shows more than {N} rows at once — its height is probably unbounded, which disables virtualization.`
+- Symptom: no console warning; the root carries `data-grid-unbounded` and fills the window height.
 - Fix: give the grid, or a sized parent, an explicit height, e.g. `className="h-150"` or `h-full` inside a container with its own bounded height.
 
 ## 2. Unstable `columns`
@@ -100,6 +100,12 @@ Grep for a feed/interval/subscription that calls `setData(wholeArrayRebuilt)` or
 - `expanded` holds at most 10,000 open groups. Opening everything with `expandAll` on a large array renders every row.
 - The grouped scroll and re-layout budgets, and the group queries of the query layer, have no performance measurement. Measure a grouped grid before you ship it.
 
+## 8. Row heights and detail rows
+
+- `getRowHeight` depends only on the row and its data index. A height that depends on a value outside the row needs `refreshRowHeights()` after that value changes. A new `getRowHeight` function whose result differs for a sampled row makes the grid read every row again, so keep its identity stable.
+- Define `renderDetail`, `hasDetail`, and `detailHeight` outside the component, or memoize them. A new `renderDetail` function renders every open detail row again.
+- Leave `enableScrollScaling` on (the default) for a grid whose rows need more than 15,000,000 px, such as 1,000,000 rows at 36 px. With `false`, the browser height limit cuts the rows past it.
+
 ## Done when
 
 Zero `[data-grid`-prefixed warnings appear in the dev console while scrolling and editing, every checklist item above is either fixed or confirmed not applicable, and the React DevTools Profiler recording from step 2 of section 0 now shows at most about two rows of cells (the entering row plus one row of slack) re-rendering per scroll tick or keystroke.
@@ -110,6 +116,8 @@ Zero `[data-grid`-prefixed warnings appear in the dev console while scrolling an
 - `https://gridcn.vercel.app/docs/performance/virtualization.md` — bounded-height requirement, virtualization model.
 - `https://gridcn.vercel.app/docs/plugins/plugin-shape.md` — plugin identity rules (entry-wise list comparison, one plugin per grid).
 - `https://gridcn.vercel.app/docs/recipes-custom-code/write-cell-type.md` — formatter caching, allocation-free `Cell`.
+- `https://gridcn.vercel.app/docs/theme-style-language/variable-row-heights.md` — `getRowHeight` rules and `refreshRowHeights`.
+- `https://gridcn.vercel.app/docs/rows-pages-menus/master-detail.md` — `renderDetail` and `detailHeight` identity.
 - `https://gridcn.vercel.app/docs/rows-live-data/stream-updates.md` — `updateCells`/`updateRows`, `skipValidation`.
 
 ## Do not

@@ -1,5 +1,6 @@
 import type { StandardSchemaV1, StandardSchemaV1Issue, StandardSchemaV1Result } from "../types";
 import { toSafeText } from "../cell-types/safe-text";
+import { isThenable } from "../store/async-gate";
 import type { CellValidateContext } from "./validate-context";
 
 /** A column's resolved `validate` field: the sync function form or any Standard Schema for the value. */
@@ -10,13 +11,13 @@ export const lonelyContext = (row: unknown, value: unknown): CellValidateContext
 
 /**
  * `error`: rejected, message to show; `thrown` marks a validator that threw, which blocks even an
- * `validationMode: "warn"` column. `value`: accepted — the value to COMMIT (a schema may transform it).
+ * `validationMode: "warn"` column. `value`: accepted — the value to COMMIT (a schema can transform it).
  */
-export type ValidateResult = { error: string; thrown?: true } | { value: unknown };
+export type ValidateResult = { error: string; thrown?: true | undefined } | { value: unknown };
 
 /** `first`, then `then` when `first` passes. Beside a Standard Schema, `first` runs inside the schema and receives no row. */
-export function composeValidate(first: (value: unknown, row: unknown) => string | null, then: NonNullable<CellValidate>): CellValidate {
-  if (!isStandardSchema(then)) return (value, row, ctx) => first(value, row) ?? then(value, row, ctx);
+export function composeValidate(first: (value: unknown, row: unknown, ctx?: CellValidateContext) => string | null, then: NonNullable<CellValidate>): CellValidate {
+  if (!isStandardSchema(then)) return (value, row, ctx) => first(value, row, ctx) ?? then(value, row, ctx);
   const standard = then["~standard"];
   return {
     "~standard": {
@@ -40,10 +41,37 @@ export function formatIssues(issues: readonly StandardSchemaV1Issue[]): string {
 }
 
 function formatIssue(issue: StandardSchemaV1Issue): string {
-  const path = issue.path
-    ?.map((segment) => (typeof segment === "object" && segment !== null ? segment.key : segment))
-    .join(".");
-  return path ? `${path}: ${issue.message}` : issue.message;
+  const { path, message } = issueParts(issue);
+  return path ? `${path}: ${message}` : message;
+}
+
+/** One issue as text parts: `path` joins the keys with "." and is empty without a path. */
+export function issueParts(issue: StandardSchemaV1Issue): { path: string; message: string } {
+  const path = issue.path?.map((segment) => (typeof segment === "object" && segment !== null ? segment.key : segment)).join(".") ?? "";
+  return { path, message: issue.message };
+}
+
+type IssueJoin = (issues: readonly { path: string; message: string }[]) => string;
+const joinedSchemas = new WeakMap<StandardSchemaV1, { join: IssueJoin; bound: StandardSchemaV1 }>();
+
+/** `validate`, with the issues of a Standard Schema joined into one message by `join`; any other validate as it is. */
+export function withIssueJoin(validate: CellValidate, join: IssueJoin): CellValidate {
+  if (!isStandardSchema(validate)) return validate;
+  const cached = joinedSchemas.get(validate);
+  if (cached?.join === join) return cached.bound;
+  const standard = validate["~standard"];
+  const joined = (result: StandardSchemaV1Result<unknown>): StandardSchemaV1Result<unknown> => (result.issues ? { issues: [{ message: join(result.issues.map(issueParts)) }] } : result);
+  const bound: StandardSchemaV1 = {
+    "~standard": {
+      ...standard,
+      validate: (value: unknown) => {
+        const result = standard.validate(value);
+        return isThenable<StandardSchemaV1Result<unknown>>(result) ? Promise.resolve(result).then(joined) : joined(result);
+      },
+    },
+  };
+  joinedSchemas.set(validate, { join, bound });
+  return bound;
 }
 
 /** Turns one resolved (never a Promise) Standard Schema result into a {@link ValidateResult}. */
@@ -54,10 +82,9 @@ export function resolveSchemaResult(result: StandardSchemaV1Result<unknown>): Va
 /**
  * Runs `validate` (function form or Standard Schema) SYNCHRONOUSLY, for the store's `computeCommit`.
  * A schema whose `~standard.validate` returns a Promise cannot be awaited here, so the value passes
- * UNCHANGED — the awaiting happens one layer up: single-cell edits in
- * `interaction/use-async-validate.ts`, bulk batches in `validation/validate-batch.ts`, both of which
- * hand `computeCommit`/`computeCellPatchBatch` an already-resolved `result.value`. A validator
- * that throws rejects the value with the thrown message and `thrown: true`.
+ * UNCHANGED, and its verdict and rejection are ignored. The write paths await a schema promise
+ * before they commit (`runValidateSettled`, `runValidateBatch`). A validator that throws rejects
+ * the value with the thrown message and `thrown: true`.
  */
 export function runValidateSync(validate: CellValidate, value: unknown, row: unknown, ctx?: CellValidateContext): ValidateResult {
   let pending: ReturnType<typeof runValidatePending>;
@@ -66,7 +93,9 @@ export function runValidateSync(validate: CellValidate, value: unknown, row: unk
   } catch (error) {
     return { error: error instanceof Error ? error.message : toSafeText(error), thrown: true };
   }
-  return pending instanceof Promise ? { value } : pending;
+  if (!(pending instanceof Promise)) return pending;
+  void pending.catch(() => {});
+  return { value };
 }
 
 /**
@@ -88,7 +117,7 @@ export function runValidatePending(
     return error ? { error } : { value };
   }
 
-  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>;
-  if (result instanceof Promise) return result;
+  const result = validate["~standard"].validate(value) as StandardSchemaV1Result<unknown> | PromiseLike<StandardSchemaV1Result<unknown>>; // Standard Schema validate returns a result or a PromiseLike of one
+  if (isThenable<StandardSchemaV1Result<unknown>>(result)) return Promise.resolve(result);
   return resolveSchemaResult(result);
 }

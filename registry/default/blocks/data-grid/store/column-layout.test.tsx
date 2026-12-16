@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridProviderProps, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridProviderProps, type DataGridStoreState, type DataGridSyncProps } from ".";
 
 type Row = { id: string; a: string; b: string; c: string };
 
@@ -21,7 +21,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (
@@ -192,7 +192,7 @@ describe("the column channel follows column identity", () => {
 
   it("keeps the selected column across a reorder", () => {
     const { store } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(0));
+    act(() => store().getState().actions.selectColumnAt(0));
 
     act(() => store().getState().actions.setColumnOrder("a", "c", "after"));
 
@@ -201,7 +201,7 @@ describe("the column channel follows column identity", () => {
 
   it("keeps the selected column when a column before it hides, pins, or the consumer swaps columns", () => {
     const { store, rerender } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(1));
+    act(() => store().getState().actions.selectColumnAt(1));
 
     act(() => store().getState().actions.setColumnHidden("a", true));
     expect(selectedColumnIds(store())).toEqual(["b"]);
@@ -215,7 +215,7 @@ describe("the column channel follows column identity", () => {
 
   it("drops a selected column that leaves the view", () => {
     const { store } = mount({ columns: threeColumns });
-    act(() => store().getState().actions.selectColumn(1));
+    act(() => store().getState().actions.selectColumnAt(1));
 
     act(() => store().getState().actions.setColumnHidden("b", true));
 
@@ -355,7 +355,7 @@ describe("a columnLayout part of the wrong shape counts as absent", () => {
     const { store, rerender } = mount({ columns: threeColumns, defaultColumnLayout: { widths: { a: 200 }, hidden: ["c"] }, columnLayout: wrong });
     expect(store().getState().columnWidths).toEqual({ a: 200 });
     expect(visibleIds(store())).toEqual(["a", "b"]);
-    rerender({ columns: threeColumns, columnLayout: { ...(wrong as object) } as never });
+    rerender({ columns: threeColumns, columnLayout: { ...(wrong as object) } });
     expect(store().getState().columnWidths).toEqual({ a: 200 });
     expect(visibleIds(store())).toEqual(["a", "b"]);
   });

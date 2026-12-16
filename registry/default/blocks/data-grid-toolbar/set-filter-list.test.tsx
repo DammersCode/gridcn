@@ -17,6 +17,18 @@ describe("SetFilterList", () => {
     expect(document.getElementById("t-option-0")).toBeNull();
   });
 
+  it("keeps one row between the active option and the faded list edge", () => {
+    render(<SetFilterList options={options} checked={new Set()} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
+    const list = screen.getByRole("listbox");
+    // 8 rows of 28px show; option 6 is the last one with a full row below it.
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(0);
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(list.scrollTop).toBe(28);
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(list, { key: "ArrowUp" });
+    expect(list.scrollTop).toBe(0);
+  });
+
   it("puts the counts in a fixed-width right-aligned column with tabular numerals", () => {
     const sized: SetFilterOption[] = [
       { key: "a", label: "A", count: 3 },
@@ -32,13 +44,12 @@ describe("SetFilterList", () => {
     }
   });
 
-  it("draws each option check with the shared Checkbox and keeps it out of the accessibility tree", () => {
+  it("draws each option check as a hidden look-alike of the Checkbox, with no control inside the option", () => {
     render(<SetFilterList options={options} checked={new Set(["v1"])} onToggle={() => {}} onEnter={() => {}} idPrefix="t" ariaLabel="Values" />);
-    const boxes = document.querySelectorAll('[role="option"] [data-slot="checkbox"]');
+    const boxes = document.querySelectorAll('[role="option"] > [aria-hidden="true"]');
     expect(boxes.length).toBeGreaterThan(1);
     expect(boxes[0]!.hasAttribute("data-checked")).toBe(false);
     expect(boxes[1]!.hasAttribute("data-checked")).toBe(true);
-    expect(boxes[0]!.getAttribute("aria-hidden")).toBe("true");
-    expect(boxes[0]!.getAttribute("tabindex")).toBe("-1");
+    expect(document.querySelectorAll('[role="option"] :is([role="checkbox"], input, [tabindex])')).toHaveLength(0);
   });
 });

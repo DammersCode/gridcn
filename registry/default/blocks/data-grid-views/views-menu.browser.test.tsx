@@ -46,7 +46,7 @@ async function violations() {
 function OverLimitFilter() {
   const actions = useDataGridActions();
   useEffect(() => {
-    actions.setFilters([{ columnId: "name", operator: "contains", value: "x".repeat(1001) }]);
+    actions.setFilterState([{ columnId: "name", operator: "contains", value: "x".repeat(1001) }]);
   }, [actions]);
   return null;
 }

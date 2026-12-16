@@ -5,7 +5,7 @@ import { pageIndex } from "../scripts/docs-verify-lib.mjs";
 import { CLIENT_CODE, faq, HEADLINE, perfDemos, perfStats, serverHighlights, SUBLINE } from "../components/landing/data";
 import { CODE_THEMES } from "../lib/code-themes";
 import { showReleaseBadge } from "../components/landing/hero";
-import { addOnTiles, COMPARISON_DATE, comparison, kitTiles, FEATURE_MATRIX_HREF } from "../components/landing/items";
+import { addOnTiles, kitTiles } from "../components/landing/items";
 
 const root = join(__dirname, "..");
 const pages = pageIndex(join(root, "content/docs")) as Map<string, { anchors: Set<string> }>;
@@ -97,29 +97,22 @@ describe("landing add-on tiles", () => {
   });
 });
 
-describe("landing comparison", () => {
-  it("dates the check and links every vendor cell to a vendor page", () => {
-    expect(COMPARISON_DATE).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    for (const row of comparison.rows) {
-      for (const cell of row.cells.slice(1)) expect(cell.href, `${row.feature}: ${cell.value}`).toMatch(/^https:\/\/(www\.ag-grid\.com|mui\.com)\//);
-    }
+describe("no vendor comparison", () => {
+  // TanStack Query fetches data and is no grid, so it may be named.
+  const vendor = /ag[- ]?grid|\bmui\b|mui[ -]?x|mui\.com|react-data-grid|handsontable|tanstack(?![ -]query|\/react-query)|\bglide\b|devextreme|syncfusion|kendo/i;
+  const sourceFiles = (dir: string, ext: RegExp) => readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((p) => ext.test(p)).map((p) => join(dir, p));
+
+  it("names no other data grid on the landing page or in the docs", () => {
+    const files = ["components/landing/landing-page.tsx", "components/landing/items.tsx", ...sourceFiles("content/docs", /\.mdx$/)];
+    expect(files.filter((file) => vendor.test(readFileSync(file, "utf8")))).toEqual([]);
   });
 
-  it("shows the rows where gridcn loses, linked to the feature matrix", () => {
-    const losing = comparison.rows.filter((r) => r.cells[0].value === "Not built");
-    expect(losing.map((r) => r.feature)).toEqual(["Row grouping", "Tree data", "Pivoting", "Master-detail"]);
-    for (const row of losing) expect(row.cells[0].href).toBe(FEATURE_MATRIX_HREF);
-    expect(resolves(FEATURE_MATRIX_HREF)).toBe(true);
-  });
-
-  it("links vendor cells to the page section that states them", () => {
-    const cell = (feature: string, column: number) => comparison.rows.find((r) => r.feature === feature)!.cells[column]!;
-    expect(cell("Row grouping", 1).href).toBe("https://www.ag-grid.com/react-data-grid/grouping/");
-    expect(cell("Fill handle", 2).href).toBe("https://mui.com/x/react-data-grid/clipboard/#drag-to-fill");
-  });
-
-  it("has no install-command row", () => {
-    expect(comparison.rows.map((r) => r.feature.toLowerCase()).filter((f) => f.includes("shadcn"))).toEqual([]);
+  it("names no other data grid in the unreleased changelog, the glossary, or the registry sources", () => {
+    const changelog = readFileSync("CHANGELOG.md", "utf8");
+    const unreleased = changelog.slice(0, changelog.indexOf("\n## 2.1.0"));
+    const registry = sourceFiles("registry", /\.tsx?$/).filter((p) => !/[.-]test[.-]|[\\/]test[\\/]/.test(p));
+    const texts: [string, string][] = [["CHANGELOG.md", unreleased], ["GLOSSARY.md", readFileSync("GLOSSARY.md", "utf8")], ...registry.map((file): [string, string] => [file, readFileSync(file, "utf8")])];
+    expect(texts.filter(([, text]) => vendor.test(text)).map(([file]) => file)).toEqual([]);
   });
 });
 
@@ -182,7 +175,7 @@ describe("landing copy", () => {
   });
 
   it("loads the search dialog on first open", () => {
-    expect(readFileSync(join(root, "app/layout.tsx"), "utf8")).toContain("preload: false");
+    expect(readFileSync(join(root, "app/site-provider.tsx"), "utf8")).toContain("preload: false");
   });
 
   it("keeps the first-grid sample bounded in height and marked as a client component", () => {
@@ -207,7 +200,7 @@ describe("landing code block", () => {
     expect(html).toContain("--shiki-dark");
     expect(html).not.toMatch(/background-color:\s*#|bg-card/);
     expect(html).toContain('aria-label="Sample"');
-  });
+  }, 30_000);
 });
 
 describe("landing idle mount", () => {

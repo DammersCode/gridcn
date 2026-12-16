@@ -7,7 +7,7 @@ const gt1 = [{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as co
 describe.each(ALL_MODES)("replace in mode %s", (mode) => {
   it("plans the cells of the rows the filter leaves and writes them by row id", async () => {
     const grid = await mountMode(mode);
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     const shown = grid.viewIds();
     const plan = planReplace(grid.state(), "Name", "Item");
     expect(plan.patches.map((patch) => patch.rowId).sort()).toEqual([...shown].sort());
@@ -35,7 +35,7 @@ describe.each(ALL_MODES)("replace in mode %s", (mode) => {
     const readOnlyState = { ...grid.state(), visibleColumns: grid.state().visibleColumns.map((c) => (c.id === "name" ? { ...c, readOnly: true } : c)) };
     const plan = planReplace(readOnlyState, "Name", "Item");
     expect(plan.patches).toHaveLength(0);
-    expect(plan.skipped.every((skip) => skip.reason === "readonly")).toBe(true);
+    expect(plan.skipped.every((skip) => skip.reason === "readOnly")).toBe(true);
   });
 
   it("a readOnly grid ignores the replacement", async () => {

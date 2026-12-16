@@ -40,7 +40,7 @@ It fires once per committed change. These changes commit:
 
 It never fires per drag frame. If the layout does not change, it does not fire.
 
-The callback runs after the grid writes the layout. If it throws, the layout stays, and the grid rethrows the error after the other callbacks of the change ran. `onColumnResizing` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the layout. If it throws, the layout stays, the other callbacks of the change still run, and the error goes to `reportError`. `onColumnResizing` follows the same rule. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 ### Save and restore [#save-and-restore]
 
@@ -77,10 +77,10 @@ function readSavedLayout(): Partial<ColumnLayout> | undefined {
 
 function Grid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
-      defaultColumnLayout={readSavedLayout()}
+      defaultColumnLayout={readSavedLayout}
       onColumnLayoutChange={(layout) => {
         localStorage.setItem("layout", JSON.stringify(layout));
       }}
@@ -99,11 +99,13 @@ The `setColumnLayout(parts)` action replaces the parts you give and commits once
 
 ## onColumnResizing [#oncolumnresizing]
 
-The callback receives `{ columnId, width }`. It fires on every live width write during a resize drag, so it fires many times per drag. The `width` is already clamped to the limits of the column. Use it for a live readout. The release of the drag does not fire it. The release fires `onColumnLayoutChange` once.
+The callback receives `{ columnId, width }`. It fires on every live width write during a resize drag, so it fires many times per drag. The `width` is already clamped to the limits of the column. Use it for a live readout. The release of the drag does not fire it. A cancelled drag fires it once more with the restored width. The release fires `onColumnLayoutChange` once.
 
 ## onRenderedRowsChange [#onrenderedrowschange]
 
 The callback receives `{ start, end }`. It is the range of view rows that the grid has rendered. `start` is inclusive and `end` is exclusive. It fires once after the first measured render. After that, a move of the range fires it. A scroll tick inside the overscan buffer does not fire it.
+
+With `enableVirtualization={false}`, every row renders. The range is still the rows in view plus one row of overscan on each side, so a scroll-mode source fetches only them.
 
 The range maps to rows of `data` only while no client-side sort or filter is active and the grid has no `pageSize`. A grid with `sortMode="server"` and `filterMode="server"` keeps that mapping. `useDataGridServerRows` in scroll mode uses this callback to load the rows that scroll into view. In scroll mode, pass your handler to the `onRenderedRowsChange` option of `useDataGridServerRows`.
 

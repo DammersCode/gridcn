@@ -17,9 +17,9 @@ type Row = { id: string; amount: number };
 afterEach(cleanup);
 
 function renderInput(cellType: CellType, operator: FilterOperator = "gt") {
-  const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "amount", header: "Amount", accessorKey: "amount", type: "money" as never }];
+  const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "amount", header: "Amount", accessorKey: "amount", type: "money" }];
   return render(
-    <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} cellTypes={{ money: cellType } as never}>
+    <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} cellTypes={{ money: cellType }}>
       <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator={operator} value={undefined} onValueChange={vi.fn()} />
     </DataGridProvider>,
   );
@@ -82,6 +82,22 @@ describe("DataGridFilterValueInput", () => {
     expect(onValueChange).toHaveBeenCalledWith(["gone"]);
   });
 
+  it("keeps choices that differ only in case apart under filter.matchCase", async () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "amount", header: "Amount", accessorKey: "amount", type: "select", filter: { matchCase: true }, options: { choices: [{ value: "A", label: "Upper" }, { value: "a", label: "Lower" }] } } as never,
+    ];
+    const onValueChange = vi.fn();
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={["A"]} onValueChange={onValueChange} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect((await screen.findByRole("menuitemcheckbox", { name: "Lower" })).getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Lower" }));
+    expect(onValueChange).toHaveBeenCalledWith(["A", "a"]);
+  });
+
   it("lists the distinct column values for isAnyOf on a column without choices and keeps outside values", async () => {
     const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city", type: "text" }];
     const data = [
@@ -118,6 +134,21 @@ describe("DataGridFilterValueInput", () => {
     expect(fetchFilterValues).toHaveBeenCalledWith(expect.objectContaining({ columnId: "city", query: "" }));
     fireEvent.click(options[1]!);
     expect(onValueChange).toHaveBeenCalledWith(["Paris", "Rome", "gone"]);
+  });
+
+  it("sends a failed provider request to its onError in place of the grid's", async () => {
+    const columns: readonly ColumnDef<{ id: string; city: string }, unknown>[] = [{ id: "city", header: "City", accessorKey: "city" }];
+    const gridOnError = vi.fn();
+    const onError = vi.fn();
+    render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} fetchFilterValues={() => Promise.reject(new Error("down"))} onError={gridOnError}>
+        <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isAnyOf" value={[]} onValueChange={vi.fn()} onError={onError} />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", message: "Could not load values.", columnId: "city" });
+    expect(gridOnError).not.toHaveBeenCalled();
   });
 
   it("shows the label of a coded value and stores its code", async () => {
@@ -174,7 +205,7 @@ describe("DataGridFilterValueInput commits", () => {
         <DataGridFilterValueInput column={columns[0] as AnyColumnDef} operator="isBetween" value={undefined} onValueChange={onValueChange} />
       </DataGridProvider>,
     );
-    return { view, onValueChange, inputs: () => screen.getAllByRole("spinbutton") as HTMLInputElement[] };
+    return { view, onValueChange, inputs: () => screen.getAllByRole<HTMLInputElement>("spinbutton") };
   }
 
   it("two quick edits in the from and to inputs keep both values", () => {
@@ -216,7 +247,7 @@ describe("DataGridFilterValueInput commits", () => {
         <Controlled />
       </DataGridProvider>,
     );
-    const [from, to] = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    const [from, to] = screen.getAllByRole<HTMLInputElement>("spinbutton");
     fireEvent.change(from!, { target: { value: "3" } });
     fireEvent.blur(from!);
     fireEvent.change(to!, { target: { value: "9" } });

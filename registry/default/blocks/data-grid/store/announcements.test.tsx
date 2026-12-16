@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getInternalActions } from "./internal-actions";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string };
@@ -19,7 +19,7 @@ const onlyE = [{ filterId: "f", columnId: "name", operator: "equals", value: "E"
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -36,18 +36,18 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
     rerender: (next: Partial<DataGridSyncProps<Row>>) => view.rerender(tree({ ...props, ...next })),
     check: (...viewRows: number[]) => act(() => viewRows.forEach((r) => state().actions.setRowCheckedAt(viewIndex(r), true))),
     uncheck: (viewRow: number) => act(() => state().actions.setRowCheckedAt(viewIndex(viewRow), false)),
-    checkRange: (target: number, opts?: { commit?: boolean }) => act(() => state().actions.checkRowRange(target, opts)),
+    checkRange: (target: number, opts?: { commit?: boolean }) => act(() => getInternalActions(api!)._checkRowRangeAt(target, opts)),
     cellRange: (height: number) =>
       act(() => {
         state().actions.selectCellAt({ col: 0, row: 0 });
         for (let i = 1; i < height; i++) state().actions.extendSelection("down");
       }),
     setAll: (checked: boolean) => act(() => state().actions.setAllRowsChecked(checked)),
-    selectRow: (index: number, opts?: { additive?: boolean }) => act(() => state().actions.selectRow(index, opts)),
-    filters: (filters: unknown) => act(() => state().actions.setFilters(filters as never)),
-    sorts: (sorts: unknown) => act(() => state().actions.setSorts(sorts as never)),
-    joinIntoOrGroup: () => act(() => state().actions.setFilters([{ join: "or", filters: state().filterState }])),
-    search: (text: string) => act(() => state().actions.setSearch(text)),
+    selectRowAt: (index: number, opts?: { additive?: boolean }) => act(() => state().actions.selectRowAt(index, opts)),
+    filters: (filters: unknown) => act(() => state().actions.setFilterState(filters as never)),
+    sorts: (sorts: unknown) => act(() => state().actions.setSortState(sorts as never)),
+    joinIntoOrGroup: () => act(() => state().actions.setFilterState([{ join: "or", filters: state().filterState }])),
+    search: (text: string) => act(() => state().actions.setSearchText(text)),
     clear: () => act(() => state().actions.clearSelection()),
     selection: (rowIds: string[]) =>
       act(() => state().actions.setSelection({ anchor: null, range: null, rangeStack: [], rowIds, columnIds: [] })),
@@ -72,9 +72,9 @@ describe("liveAnnouncement (checked rows)", () => {
 
   it("selectRow records the replaced and the extended channel", () => {
     const m = mount();
-    m.selectRow(3);
+    m.selectRowAt(3);
     expect(m.state().liveAnnouncement).toMatchObject(checked(1));
-    m.selectRow(1, { additive: true });
+    m.selectRowAt(1, { additive: true });
     expect(m.state().liveAnnouncement).toMatchObject(checked(2));
   });
 
@@ -88,7 +88,7 @@ describe("liveAnnouncement (checked rows)", () => {
 
   it("checkRowRange records the final count of a marker range drag", () => {
     const m = mount();
-    m.selectRow(0);
+    m.selectRowAt(0);
     m.checkRange(2);
     m.checkRange(4);
     expect(m.state().liveAnnouncement).toMatchObject(checked(5));
@@ -205,14 +205,14 @@ describe("liveAnnouncement (announceResults)", () => {
   });
 
   it("records when the controlled filterState prop changes", () => {
-    const m = mount({ announceResults: true, filterState: onlyD as never });
+    const m = mount({ announceResults: true, filterState: onlyD });
     expect(m.state().liveAnnouncement).toBeNull();
-    m.rerender({ filterState: onlyE as never });
+    m.rerender({ filterState: onlyE });
     expect(m.state().liveAnnouncement).toMatchObject(results(1));
   });
 
   it("an equal-value controlled prop re-render keeps the checked-row announcement", () => {
-    const m = mount({ announceResults: true, filterState: onlyD as never });
+    const m = mount({ announceResults: true, filterState: onlyD });
     m.check(0);
     const before = m.state().liveAnnouncement;
     m.rerender({ filterState: onlyD.map((f) => ({ ...f })) as never });
@@ -309,8 +309,8 @@ describe("liveAnnouncement (Escape, hidden rows, quiet results)", () => {
   it("an apply before the provider's mount effects stays quiet", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Applier() {
-      api = useDataGridStoreApi();
-      useEffect(() => api!.getState().actions.setFilters(onlyD as never), []);
+      api = useDataGridRawStore();
+      useEffect(() => api!.getState().actions.setFilterState(onlyD), []);
       return null;
     }
     render(

@@ -408,6 +408,18 @@ describe("row-level security", () => {
     await db.close();
   }, 60_000);
 
+  it.each(["at", "atz"])("lists the set values of %s, a timestamp with or without zone, by the day its day filter keeps", async (columnId) => {
+    const db = new PGlite();
+    await db.exec("create role anon nologin; create role authenticated nologin;");
+    await db.exec(GRID_SQL);
+    await db.exec(`create table events (id int primary key, at timestamp, atz timestamptz); insert into events values (1, '2024-03-05 02:00', '2024-03-05T02:00Z'); ${wrapper("events_grid", "events", ["id", "at", "atz"])};`);
+    const columns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true }, atz: { type: "date", time: true } });
+    const query = createSupabaseGridQuery({ client: pgClient(() => db, "events_grid").client, table: "events", columns, rpc: "events_grid", maxUrlLength: 1, timeZone: "America/New_York" });
+    await expect(query.filterValues({ columnId, spec: {} })).resolves.toMatchObject({ values: [{ value: "2024-03-04", count: 1 }] });
+    await expect(query.fetchRows({ spec: { filters: [{ columnId, operator: "equals", value: "2024-03-04" }] }, start: 0, end: 10 })).resolves.toMatchObject({ rows: [{ id: 1 }] });
+    await db.close();
+  }, 60_000);
+
   it("takes the comparison of a custom type from its default btree operator class, never from an operator planted in its schema", async () => {
     const db = new PGlite();
     await db.exec("create role anon nologin; create role authenticated nologin; create role mallory nologin;");

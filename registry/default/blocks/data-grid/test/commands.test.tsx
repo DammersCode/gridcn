@@ -60,7 +60,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { saveAll: { run } },
-      keymap: { saveAll: ["mod+s"] } as Keymap,
+      keymap: { saveAll: ["mod+s"] },
     });
     focusCell(1); // DOM cell order is row-major: index 1 is row 0's "qty" column
     press(grid, { key: "s", ctrlKey: true });
@@ -79,7 +79,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, press } = renderGrid({
       commands: { saveAll: { run } },
-      keymap: { saveAll: ["mod+s"] } as Keymap,
+      keymap: { saveAll: ["mod+s"] },
     });
     press(grid, { key: "s", ctrlKey: true });
     expect(run).toHaveBeenCalledTimes(1);
@@ -95,7 +95,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { saveAll: { run } },
-      keymap: { saveAll: ["mod+a"] } as Keymap, // mod+a is the default selectAll binding
+      keymap: { saveAll: ["mod+a"] }, // mod+a is the default selectAll binding
     });
     focusCell(0);
     press(grid, { key: "a", ctrlKey: true });
@@ -107,7 +107,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { grid, press } = renderGrid({
       commands: { saveAll: { run: vi.fn() } },
-      keymap: { saveAll: ["mod+shift+Enter"] } as Keymap, // mod+shift+Enter is the default toggleAllRows binding
+      keymap: { saveAll: ["mod+shift+Enter"] }, // mod+shift+Enter is the default toggleAllRows binding
     });
     // the warning fires at mount (keymap sync); a keypress must not re-warn
     press(grid, { key: "Enter", ctrlKey: true, shiftKey: true });
@@ -122,7 +122,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { press, openEditor } = renderGrid({
       commands: { logEdit: { run, scope: "editing" } },
-      keymap: { logEdit: ["mod+shift+e"] } as Keymap,
+      keymap: { logEdit: ["mod+shift+e"] },
     });
     openEditor();
     const input = screen.getByRole("textbox");
@@ -137,7 +137,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { logEdit: { run, scope: "editing" } },
-      keymap: { logEdit: ["mod+shift+e"] } as Keymap,
+      keymap: { logEdit: ["mod+shift+e"] },
     });
     focusCell(0);
     press(grid, { key: "e", ctrlKey: true, shiftKey: true });
@@ -148,7 +148,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { press, openEditor } = renderGrid({
       commands: { logGrid: { run } },
-      keymap: { logGrid: ["mod+shift+g"] } as Keymap,
+      keymap: { logGrid: ["mod+shift+g"] },
     });
     openEditor();
     const input = screen.getByRole("textbox");
@@ -160,7 +160,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press, openEditor } = renderGrid({
       commands: { logBoth: { run, scope: "always" } },
-      keymap: { logBoth: ["mod+shift+b"] } as Keymap,
+      keymap: { logBoth: ["mod+shift+b"] },
     });
     focusCell(0);
     press(grid, { key: "b", ctrlKey: true, shiftKey: true });
@@ -176,7 +176,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { logEdit: { run, scope: "editing" } },
-      keymap: { logEdit: ["mod+a"] } as Keymap,
+      keymap: { logEdit: ["mod+a"] },
     });
     focusCell(0);
     press(grid, { key: "a", ctrlKey: true });
@@ -189,7 +189,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { logEdit: { run, scope: "editing" } },
-      keymap: { logEdit: ["x"] } as Keymap,
+      keymap: { logEdit: ["x"] },
     });
     focusCell(0);
     press(grid, { key: "x" });
@@ -198,7 +198,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
   });
 
   it("a keymap entry repeating a default binding keeps the default tie order (Enter still edits)", () => {
-    const { grid, focusCell, press } = renderGrid({ keymap: { edit: ["Enter"] } as Keymap });
+    const { grid, focusCell, press } = renderGrid({ keymap: { edit: ["Enter"] } });
     focusCell(0);
     press(grid, { key: "Enter" });
     expect(screen.getByRole("textbox")).toBeInTheDocument();
@@ -224,7 +224,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
         getRowId={(r) => r.id}
         cellTypes={{ panel: panelType }}
         commands={{ logEdit: { run, scope: "editing" } }}
-        keymap={{ logEdit: ["mod+shift+e"] } as Keymap}
+        keymap={{ logEdit: ["mod+shift+e"] }}
       />,
     );
     const grid = screen.getByRole("grid");
@@ -241,7 +241,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("handles one native keydown once per grid, so an outer grid still sees a nested grid's key", () => {
+  it("handles one native keydown once per grid, and the outer grid leaves a nested grid's key to it", () => {
     const innerRun = vi.fn();
     const outerRun = vi.fn();
     const innerColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -258,7 +258,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
                 columns={innerColumns}
                 getRowId={(r) => r.id}
                 commands={{ innerCmd: { run: innerRun } }}
-                keymap={{ innerCmd: ["mod+k"] } as Keymap}
+                keymap={{ innerCmd: ["mod+k"] }}
               />
             </div>
           ) : (
@@ -272,7 +272,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
         columns={outerColumns}
         getRowId={(r) => r.id}
         commands={{ outerCmd: { run: outerRun } }}
-        keymap={{ outerCmd: ["mod+k"] } as Keymap}
+        keymap={{ outerCmd: ["mod+k"] }}
       />,
     );
     const innerGrid = screen.getByTestId("inner").querySelector('[role="grid"]')!;
@@ -284,7 +284,18 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
       innerGrid.dispatchEvent(event);
     });
     expect(innerRun).toHaveBeenCalledTimes(1);
+    expect(outerRun).not.toHaveBeenCalled();
+
+    const outerGrid = screen.getAllByRole("grid")[0]!;
+    const outerEvent = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
+    act(() => {
+      outerGrid.dispatchEvent(outerEvent);
+    });
+    act(() => {
+      outerGrid.dispatchEvent(outerEvent);
+    });
     expect(outerRun).toHaveBeenCalledTimes(1);
+    expect(innerRun).toHaveBeenCalledTimes(1);
   });
 
   it("a commands entry named typeToReplace dev-warns the shadow and takes over an explicit binding", () => {
@@ -292,7 +303,7 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
     const run = vi.fn();
     const { grid, focusCell, press } = renderGrid({
       commands: { typeToReplace: { run } },
-      keymap: { typeToReplace: ["F3"] } as Keymap,
+      keymap: { typeToReplace: ["F3"] },
     });
     const shadow = warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("typeToReplace"));
     expect(shadow.length).toBeGreaterThanOrEqual(1);
@@ -322,14 +333,14 @@ describe("custom keymap commands through <DataGrid commands keymap>", () => {
 
   it("does not warn a moved command name the consumer keymap rebinds or unbinds", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ undo: { run: vi.fn() } }} keymap={{ undo: [] } as Keymap} />);
+    render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ undo: { run: vi.fn() } }} keymap={{ undo: [] }} />);
     expect(warn.mock.calls.some((c) => String(c[0]).includes("have no key"))).toBe(false);
     warn.mockRestore();
   });
 
   it("does not warn a moved command name that the keymap binds", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ undo: { run: vi.fn() } }} keymap={{ undo: ["mod+z"] } as Keymap} />);
+    render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} commands={{ undo: { run: vi.fn() } }} keymap={{ undo: ["mod+z"] }} />);
     expect(warn.mock.calls.some((c) => String(c[0]).includes("have no key"))).toBe(false);
     warn.mockRestore();
   });

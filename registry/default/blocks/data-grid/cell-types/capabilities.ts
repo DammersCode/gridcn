@@ -1,9 +1,14 @@
 import type { ComponentType } from "react";
 import type { AnyColumnDef } from "../store/types";
+import { DEFAULT_LABELS, type DataGridLabels } from "../labels";
+import type { CellValidateContext } from "../validation/validate-context";
 import type { BuiltInFilterOperator, CellType, CellTypeValueInput, CustomFilterOperator, FilterOperator, FilterOperatorInput, FilterSpec, FilterValueInputProps } from "../types";
 import { isBuiltInOperator } from "../sort-filter/matches-filter";
-import { composeValidate, type CellValidate } from "../validation/validate-cell";
-import { withValidateMany, type ValidateMany } from "../validation/validate-batch";
+import { reportColumnOnce } from "../store/write-ack";
+import { composeValidate, lonelyContext, withIssueJoin, type CellValidate } from "../validation/validate-cell";
+
+type TypeValidateContext = CellValidateContext & { options: unknown; labels: DataGridLabels };
+import { withValidateMany } from "../validation/validate-batch";
 
 /** Text/general operators offered for every column type. */
 export const TEXT_FILTER_OPERATORS: readonly BuiltInFilterOperator[] = [
@@ -40,7 +45,8 @@ export function resolveFilterOperators<TData = unknown, TValue = unknown, TOptio
   cellType: CellType<TData, TValue, TOptions> | undefined,
 ): readonly FilterOperator[] {
   const declared = column.filter?.operators ?? cellType?.filter?.operators;
-  if (declared) return declared.every((operator) => typeof operator === "string") ? (declared as readonly FilterOperator[]) : declared.map((operator) => (typeof operator === "string" ? operator : operator.id));
+  // the every() guard proves strings, but the narrowing does not reach the array type
+  if (declared) return declared.every((operator) => typeof operator === "string") ? declared : declared.map((operator) => (typeof operator === "string" ? operator : operator.id));
   return operatorsForColumnType(column.type);
 }
 
@@ -60,12 +66,22 @@ export function resolveFilterMatch(
   column: AnyColumnDef | undefined,
   cellTypes: Record<string, CellType> | undefined,
   operator: FilterOperator,
+  errorScope?: object,
 ): ((value: unknown, filter: FilterSpec) => boolean) | undefined {
   if (!column) return undefined;
   const owner = column.filter?.match ? column.filter : typeOf(column, cellTypes)?.filter;
   if (!owner?.match) return undefined;
-  if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined;
-  return owner.match;
+  if (SET_FILTER_OPERATORS.includes(operator as BuiltInFilterOperator) && !owner.operators?.includes(operator as BuiltInFilterOperator)) return undefined; // custom operators are plain strings; this is the built-in subset check
+  const { match } = owner;
+  // reports on the grid or on `match` itself, since this wrapper is new for each view build
+  return (value, filter) => {
+    try {
+      return match(value, filter, column.options);
+    } catch (error) {
+      reportColumnOnce(errorScope, match, column.id, "filter.match", error);
+      return false;
+    }
+  };
 }
 
 /** The custom operators a column registers in `filter.operators` (or its cell type does), by id; a built-in id never shadows. */
@@ -108,7 +124,7 @@ export function resolveFilterValueInput<TData = unknown, TValue = unknown, TOpti
   return "text";
 }
 
-const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSource: unknown; bound: CellValidate }>();
+const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSource: unknown; labels: DataGridLabels | undefined; bound: CellValidate }>();
 
 /**
  * The validator every validation path uses: a function-form type `validate` runs first, then the
@@ -120,27 +136,35 @@ const boundTypeValidates = new WeakMap<AnyColumnDef, { source: unknown; columnSo
 export function resolveColumnValidate<TData = unknown, TValue = unknown, TOptions = unknown>(
   column: AnyColumnDef,
   cellType?: CellType<TData, TValue, TOptions>,
+  labels?: DataGridLabels,
 ): CellValidate {
-  const base = resolveBaseValidate(column, cellType);
+  const base = labels ? withIssueJoin(resolveBaseValidate(column, cellType, labels), labels.grid.validationIssues) : resolveBaseValidate(column, cellType);
   const many = column.validateMany;
   if (!many) return base;
   const cached = manyValidates.get(column);
   if (cached && cached.base === base && cached.many === many) return cached.bound;
-  const bound = withValidateMany(base, many as ValidateMany);
+  const bound = withValidateMany(base, many);
   manyValidates.set(column, { base, many, bound });
   return bound;
 }
 
 const manyValidates = new WeakMap<AnyColumnDef, { base: CellValidate; many: unknown; bound: CellValidate }>();
 
-function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cellType?: CellType<TData, TValue, TOptions>): CellValidate {
+function resolveBaseValidate<TData, TValue, TOptions>(column: AnyColumnDef, cellType?: CellType<TData, TValue, TOptions>, labels?: DataGridLabels): CellValidate {
   const typeValidate = cellType?.validate;
-  if (typeof typeValidate !== "function") return column.validate ?? (typeValidate as CellValidate);
+  if (typeof typeValidate !== "function") return column.validate ?? typeValidate;
   const cached = boundTypeValidates.get(column);
-  if (cached?.source === typeValidate && cached.columnSource === column.validate) return cached.bound;
+  if (cached?.source === typeValidate && cached.columnSource === column.validate && cached.labels === labels) return cached.bound;
   // validation always receives the cell's own value, so the TValue-narrowed function takes the unknown-input form
-  const typeBound = (value: unknown, row: unknown) => (typeValidate as (value: unknown, row: unknown, options: unknown) => string | null)(value, row, column.options);
+  const run = typeValidate as (value: unknown, row: unknown, ctx: TypeValidateContext) => string | null;
+  // one extended ctx per write and column, as the plain ctx is
+  const typeContexts = new WeakMap<CellValidateContext, TypeValidateContext>();
+  const typeBound = (value: unknown, row: unknown, ctx: CellValidateContext = lonelyContext(row, value)) => {
+    let typeCtx = typeContexts.get(ctx);
+    if (!typeCtx) typeContexts.set(ctx, (typeCtx = { ...ctx, options: column.options, labels: labels ?? DEFAULT_LABELS }));
+    return run(value, row, typeCtx);
+  };
   const bound = column.validate ? composeValidate(typeBound, column.validate) : typeBound;
-  boundTypeValidates.set(column, { source: typeValidate, columnSource: column.validate, bound });
+  boundTypeValidates.set(column, { source: typeValidate, columnSource: column.validate, labels, bound });
   return bound;
 }

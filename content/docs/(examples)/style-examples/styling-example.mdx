@@ -28,9 +28,9 @@ import {
 
 type Deal = { id: string; region: string; stage: string };
 
-const getRowClassName: GetRowClassName<Deal> = (row) =>
+const getRowClassName: GetRowClassName<Deal> = ({ row }) =>
   row.stage === "at-risk"
-    ? "border-s-2 border-s-destructive bg-destructive/5 text-destructive"
+    ? "border-s-2 border-s-destructive bg-destructive/5"
     : undefined;
 
 const columns = defineColumns<Deal>()([
@@ -47,6 +47,7 @@ const columns = defineColumns<Deal>()([
 export function Deals({ rows }: { rows: Deal[] }) {
   return (
     <DataGrid
+      aria-label="Rows"
       className="h-80"
       defaultData={rows}
       columns={columns}
@@ -60,7 +61,7 @@ export function Deals({ rows }: { rows: Deal[] }) {
 
 ## Row height [#row-height]
 
-`density` is `"compact"`, `"default"`, or `"comfortable"`, which set the row height to 28, 36, or 44 pixels. If you also pass `rowHeight`, `rowHeight` wins. Neither changes the header height.
+`density` is `"compact"`, `"default"`, or `"comfortable"`, which set the row height to 28, 36, or 44 pixels. If you also pass `rowHeight`, `rowHeight` wins. Without `headerHeight`, `density` also sets the height of one header row to 32, 36, or 40 pixels. `rowHeight` does not change the header height.
 
 `getRowClassName` can be an inline function. Rows re-render only when the function returns different classes for the rendered rows. The grid merges the class names after its built-in classes, so a conflicting utility wins.
 

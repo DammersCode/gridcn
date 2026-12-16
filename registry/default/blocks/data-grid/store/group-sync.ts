@@ -1,6 +1,13 @@
-import type { ExpandedState, PivotSpec } from "../group-types";
-import { NO_GROUPS, normalizeExpanded, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
+import type { ExpandedRule, ExpandedState, PivotSpec } from "../group-types";
+import { warnDev } from "../is-dev";
+import { isPromise } from "./async-gate";
+import { plainSeed } from "./function-seed";
+import { NO_GROUPS, RULE, normalizeExpanded, recordingRule, normalizeGroupBy, sameExpanded, sameGroupBy } from "./group-state";
+import { reportCallbackErrorOnce } from "./write-ack";
 import type { AnyColumnDef, DataGridStoreState, InternalSyncProps } from "./types";
+
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_ECHOES = 32;
 
@@ -14,11 +21,40 @@ export type GroupSyncMemory = {
   expandedEcho: ExpandedState[];
   pivotProp: PivotSpec | undefined;
   pivotEcho: PivotSpec[];
+  /** The `isExpandedByDefault` of the latest sync. */
+  rule: ExpandedRule | undefined;
 };
 
-export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot">): GroupSyncMemory {
-  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [] };
+export function initGroupMemory(init: Pick<InternalSyncProps, "groupBy" | "expanded" | "pivot" | "isExpandedByDefault">): GroupSyncMemory {
+  // consumer props are stored row-erased at the row-generic boundary
+  return { groupByProp: init.groupBy, expandedProp: init.expanded, groupByEcho: [], expandedEcho: [], pivotProp: init.pivot, pivotEcho: [], rule: init.isExpandedByDefault };
 }
+
+/**
+ * One rule function for the life of a grid or hook: it calls the rule that `read` returns, and only `true` opens. A throw goes to
+ * `reportError` once per `scope`, and a promise keeps the row closed and calls `warn` once. The answers of the last layout stay for `laidRuleOf`.
+ */
+export function isolatedExpandedRule(read: () => ExpandedRule | undefined, scope: object, warn: (message: string) => void): ExpandedRule {
+  let warned = false;
+  return recordingRule((ctx) => {
+    const rule = read();
+    if (!rule) return false;
+    try {
+      const open = rule(ctx) as unknown; // the consumer's rule can return anything, so the runtime checks it
+      if (process.env.NODE_ENV !== "production" && !warned && isPromise(open)) {
+        warned = true;
+        warn("isExpandedByDefault returned a promise, so the row stays closed. Return true or false directly.");
+      }
+      return open === true;
+    } catch (error) {
+      reportCallbackErrorOnce(scope, "isExpandedByDefault", "isExpandedByDefault threw, so the row stays closed:", error);
+      return false;
+    }
+  });
+}
+
+/** The rule function of a grid: it calls the `isExpandedByDefault` of the latest sync. */
+export const createExpandedRule = (memory: GroupSyncMemory, scope: object): ExpandedRule => isolatedExpandedRule(() => memory.rule, scope, warnDev);
 
 /** The group columns the grid asked for: under a controlled server layout the ones a gesture emitted, until the `groupBy` prop changes; else `groupBy`. */
 export function requestedGroupByOf(s: Pick<DataGridStoreState, "groupBy" | "requestedGroupBy">): readonly string[] {
@@ -26,42 +62,49 @@ export function requestedGroupByOf(s: Pick<DataGridStoreState, "groupBy" | "requ
 }
 
 /** The pivot column of an untrusted spec: its first id when that is a string, else none. */
-export function normalizePivot(spec: PivotSpec | undefined): readonly string[] {
+export function normalizePivot(spec: PivotSpec | undefined, warn?: (key: string, message: string) => void): readonly string[] {
   const id: unknown = Array.isArray(spec?.columnIds) ? spec.columnIds[0] : undefined;
+  if (process.env.NODE_ENV !== "production" && warn && Array.isArray(spec?.columnIds) && spec.columnIds.length > 1) warn("pivot ids", "pivot reads only the first column id of columnIds: pass one id");
   return typeof id === "string" ? [id] : NO_GROUPS;
 }
 
 /** The pivot column after a sync, with the echo and equality rules of {@link syncGroupState}. */
-export function syncPivotState(current: readonly string[], prop: PivotSpec | undefined, memory: GroupSyncMemory): readonly string[] {
-  let next = current;
-  if (prop === undefined) memory.pivotEcho.length = 0;
-  else if (prop !== memory.pivotProp) {
-    const echoed = memory.pivotEcho.indexOf(prop);
-    if (echoed !== -1) memory.pivotEcho.splice(0, echoed + 1);
-    else {
-      memory.pivotEcho.length = 0;
-      const given = normalizePivot(prop);
-      if (!sameGroupBy(given, current)) next = given;
-    }
-  }
+export function syncPivotState(current: readonly string[], prop: PivotSpec | undefined, memory: GroupSyncMemory, warn?: (key: string, message: string) => void): readonly string[] {
+  const next = syncControlled(current, prop, memory.pivotProp, memory.pivotEcho, (given) => normalizePivot(given, warn), sameGroupBy);
   memory.pivotProp = prop;
   return next;
 }
 
-/** Records a value the grid emitted so its echo from the controlled prop changes nothing. */
-export function rememberEmitted<T>(queue: T[], value: T): void {
+/** The value after a sync of the controlled `prop`: its echo (and every older echo) leaves `echoes` and changes nothing, an unchanged prop changes nothing, and a new prop applies when its normalized form differs from `current`. */
+function syncControlled<P, V>(current: V, prop: P | undefined, previous: P | undefined, echoes: P[], normalize: (prop: P) => V, same: (a: V, b: V) => boolean): V {
+  if (prop === undefined) echoes.length = 0;
+  else if (prop !== previous) {
+    const echoed = echoes.indexOf(prop);
+    if (echoed !== -1) echoes.splice(0, echoed + 1);
+    else {
+      echoes.length = 0;
+      const next = normalize(prop);
+      if (!same(next, current)) return next;
+    }
+  }
+  return current;
+}
+
+/** Records a value the grid emitted so its echo from the controlled prop changes nothing; the oldest of more than `cap` values goes. */
+export function rememberEmitted<T>(queue: T[], value: T, cap = MAX_ECHOES): void {
   queue.push(value);
-  if (queue.length > MAX_ECHOES) queue.shift();
+  if (queue.length > cap) queue.shift();
 }
 
 /** The first group columns: the prop, else the seed, normalized. */
-export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaultGroupBy">, columns: readonly AnyColumnDef[]): readonly string[] {
+export function initialGroupBy(init: Pick<InternalSyncProps, "groupBy" | "defaultGroupBy">, columns: readonly AnyColumnDef[], warn?: (key: string, message: string) => void): readonly string[] {
   const seed = typeof init.defaultGroupBy === "function" ? undefined : init.defaultGroupBy;
-  return normalizeGroupBy(init.groupBy ?? seed, columns);
+  return normalizeGroupBy(init.groupBy ?? seed, columns, warn);
 }
 
-export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded">, onCut: () => void): ExpandedState {
-  return normalizeExpanded(init.expanded ?? init.defaultExpanded, onCut);
+export function initialExpanded(init: Pick<InternalSyncProps, "expanded" | "defaultExpanded" | "isExpandedByDefault">, onCut: () => void, onBadDepth?: (depth: unknown) => void): ExpandedState {
+  const seed = init.expanded ?? plainSeed(init.defaultExpanded);
+  return seed === undefined && init.isExpandedByDefault ? RULE : normalizeExpanded(seed, onCut, onBadDepth);
 }
 
 /**
@@ -75,35 +118,16 @@ export function syncGroupState(
   columns: readonly AnyColumnDef[],
   memory: GroupSyncMemory,
   onCut: () => void,
+  warn?: (key: string, message: string) => void,
+  onBadDepth?: (depth: unknown) => void,
 ): GroupSyncInputsResult {
-  let groupBy = s.groupBy;
-  let requestedGroupBy = s.requestedGroupBy;
-  if (props.groupBy === undefined) memory.groupByEcho.length = 0;
-  else if (props.groupBy !== memory.groupByProp) {
-    requestedGroupBy = null;
-    const echoed = memory.groupByEcho.indexOf(props.groupBy);
-    if (echoed !== -1) memory.groupByEcho.splice(0, echoed + 1);
-    else {
-      memory.groupByEcho.length = 0;
-      const next = normalizeGroupBy(props.groupBy, columns);
-      if (!sameGroupBy(next, groupBy)) groupBy = next;
-    }
-  }
+  const requestedGroupBy = props.groupBy !== undefined && props.groupBy !== memory.groupByProp ? null : s.requestedGroupBy;
+  let groupBy = syncControlled(s.groupBy, props.groupBy, memory.groupByProp, memory.groupByEcho, (given) => normalizeGroupBy(given, columns, warn), sameGroupBy);
   memory.groupByProp = props.groupBy;
   const kept = normalizeGroupBy(groupBy, columns);
   if (!sameGroupBy(kept, groupBy)) groupBy = kept;
 
-  let expanded = s.expanded;
-  if (props.expanded === undefined) memory.expandedEcho.length = 0;
-  else if (props.expanded !== memory.expandedProp) {
-    const echoed = memory.expandedEcho.indexOf(props.expanded);
-    if (echoed !== -1) memory.expandedEcho.splice(0, echoed + 1);
-    else {
-      memory.expandedEcho.length = 0;
-      const next = normalizeExpanded(props.expanded, onCut);
-      if (!sameExpanded(next, expanded)) expanded = next;
-    }
-  }
+  const expanded = syncControlled(s.expanded, props.expanded, memory.expandedProp, memory.expandedEcho, (given) => normalizeExpanded(given, onCut, onBadDepth), sameExpanded);
   memory.expandedProp = props.expanded;
   return { groupBy, requestedGroupBy, expanded, groupByControlled: props.groupBy !== undefined, expandedControlled: props.expanded !== undefined };
 }

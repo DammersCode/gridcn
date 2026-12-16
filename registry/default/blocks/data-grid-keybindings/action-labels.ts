@@ -7,6 +7,6 @@ function humanizeActionName(action: string): string {
 }
 
 /** Human label for `action` from {@link DataGridLabels.keybindings.actions}, falling back to a humanized form of its name for consumer-added actions. */
-export function labelForAction(action: GridAction, labels: DataGridLabels): string {
+export function labelForAction(action: GridAction | (string & {}), labels: DataGridLabels): string {
   return labels.keybindings.actions[action] ?? humanizeActionName(action);
 }

@@ -5,16 +5,14 @@ import { cn } from "@/lib/utils";
 import { COLUMN_BORDER } from "../columns/column-border";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
-import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT } from "../cell";
+import { keepsFocusOutsideGrid, SEARCH_MATCH_PAINT, useControlFocus } from "../cell";
 import { GRID_ATTR, GRID_ROLE_SELECTOR } from "../data-attributes";
 import type { GroupLabelCtx, GroupNode } from "../group-types";
 import { cellLayer, GRID_LAYER } from "../layers";
-import { useDataGridRootContext, type GridColumnLayout, type GroupLabelRenderer, type RenderedColumn } from "../layout-context";
+import { useDataGridCellContext, type GroupLabelRenderer, type RenderedColumn } from "../layout-context";
 import { colRangesContain } from "../selection/selected-col-ranges-for-row";
 import {
-  useDataGridCellTypes,
   useDataGridGroupRow,
-  useDataGridLabels,
   useDataGridRowCellState,
   useDataGridSelector,
   useDataGridVisibleColumns,
@@ -25,12 +23,13 @@ import { aggregateText, isPivotColumn, pivotCellOf } from "../store/pivot-view";
 import type { RowMarkersMode } from "../types";
 import { DataGridGroupToggle } from "./group-toggle";
 import { DataGridGroupMarkerCell } from "./marker-cell";
+import { RenderBoundary, RenderFunction } from "./render-boundary";
 
 /** Props for {@link DataGridGroupRow}. */
 export type DataGridGroupRowProps = {
   viewRowIndex: number;
   renderedColumns: readonly RenderedColumn[];
-  layout: GridColumnLayout;
+  markerWidth: number;
   rowMarkers: RowMarkersMode;
   /** Forwarded to the row's own root div; body.tsx writes `gridRowStart` through it. */
   rowRef: Ref<HTMLDivElement>;
@@ -38,7 +37,7 @@ export type DataGridGroupRowProps = {
   /** Rows above the data rows beyond the first header row; shifts `aria-rowindex`. */
   ariaRowIndexOffset: number;
   /** Replaces the default label content. */
-  renderGroupLabel?: GroupLabelRenderer;
+  renderGroupLabel?: GroupLabelRenderer | undefined;
 };
 
 
@@ -59,31 +58,37 @@ type GroupCellProps = {
   col: number;
   columnId: string;
   startTrack: number;
-  span?: number;
+  span?: number | undefined;
   isActive: boolean;
   isSelected: boolean;
-  isSearchMatch?: boolean;
-  pin?: AnyColumnDef["pin"];
-  className?: string;
-  children?: ReactNode;
+  isSearchMatch?: boolean | undefined;
+  pin?: AnyColumnDef["pin"] | undefined;
+  className?: string | undefined;
+  children?: ReactNode | undefined;
 };
+
+/** How far the label follows the horizontal scroll: never so far that less than 4rem of it stays inside its cells. */
+const LABEL_SCROLL_OFFSET = "max(0px, min(var(--grid-scroll-left, 0px), 100cqi - 4rem))";
 
 /** A group row cell: navigable and selectable, never editable. */
 function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, isSelected, isSearchMatch, pin, className, children }: GroupCellProps): ReactNode {
-  const { interaction } = useDataGridRootContext();
+  const { interaction } = useDataGridCellContext();
   const ref = useRef<HTMLDivElement>(null);
   const coord = useMemo(() => ({ col, row: viewRowIndex }), [col, viewRowIndex]);
+  const onControlFocus = useControlFocus(coord);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!isActive || !el) return;
     if (el.closest(GRID_ROLE_SELECTOR)?.hasAttribute(GRID_ATTR.settled) === false) return;
-    if (!keepsFocusOutsideGrid(el.ownerDocument)) el.focus({ preventScroll: true });
+    if (!el.contains(el.ownerDocument.activeElement) && !keepsFocusOutsideGrid(el)) el.focus({ preventScroll: true });
   }, [isActive]);
   const style: CSSProperties = {
     gridColumn: span === undefined ? startTrack : `${startTrack} / span ${span}`,
     // The label ranks with pinned cells, never above them, so a pinned column scrolled over it covers it and its ring.
     zIndex: span === undefined ? cellLayer(pin !== undefined, isActive) : GRID_LAYER.pinnedCell,
     ...pinnedInsetStyle(pin, col),
+    // the label reads its own width in cqi, so it follows the scroll only inside its cells
+    ...(span === undefined ? null : { containerType: "inline-size" }),
   };
   return (
     <div
@@ -103,6 +108,7 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
       style={style}
       onPointerDown={(event) => interaction.onCellPointerDown(coord, event)}
       onClick={(event) => interaction.onCellClick(coord, event)}
+      onFocus={onControlFocus}
     >
       {children}
     </div>
@@ -116,7 +122,7 @@ function GroupCell({ viewRowIndex, col, columnId, startTrack, span, isActive, is
 export const DataGridGroupRow = memo(function DataGridGroupRow({
   viewRowIndex,
   renderedColumns,
-  layout,
+  markerWidth,
   rowMarkers,
   rowRef,
   getGridLine,
@@ -126,9 +132,8 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   const [initialGridLine] = useState(() => getGridLine(viewRowIndex));
   const meta = useDataGridGroupRow(viewRowIndex);
   const cellState = useDataGridRowCellState(viewRowIndex);
-  const labels = useDataGridLabels();
+  const { cellErrorScope, cellTypes, labels } = useDataGridCellContext();
   const locale = useDataGridSelector((s) => s.locale);
-  const cellTypes = useDataGridCellTypes();
   const visibleColumns = useDataGridVisibleColumns();
   const pivot = useDataGridSelector((s) => s.pivot !== null);
   const columnHeader = useDataGridSelector((s) => {
@@ -137,13 +142,14 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
   });
   if (!meta) return null;
   const { node, expanded, expandable } = meta;
-  const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
+  const markerColOffset = markerWidth > 0 ? 2 : 1;
   const span = Math.min(groupLabelSpan(visibleColumns), visibleColumns.length);
   const labelText = node.label || labels.grouping.empty;
   const ctx: GroupLabelCtx = { groupId: node.id, columnId: node.columnId, key: node.key, label: labelText, count: node.count, depth: node.depth, expanded };
   const labelActive = cellState.activeCol !== null && cellState.activeCol < span;
   const labelRangeSelected = cellState.selectedColRanges.some(([start]) => start < span);
   const labelSelected = labelActive || labelRangeSelected;
+  const defaultLabel = labels.grouping.rowLabel(columnHeader, labelText, node.count);
   return (
     <div
       ref={rowRef}
@@ -171,12 +177,18 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
       >
         <span
           data-grid-group-label=""
-          style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${node.depth})`, insetInlineStart: "var(--grid-scroll-left, 0px)" }}
+          style={{ paddingInlineStart: `calc(var(--grid-group-indent, 1rem) * ${node.depth})`, insetInlineStart: LABEL_SCROLL_OFFSET, maxWidth: `calc(100cqi - ${LABEL_SCROLL_OFFSET})` }}
           className={cn("relative flex min-w-0 items-center gap-1", GROUP_TINT, labelRangeSelected && GROUP_SELECTED_TINT)}
         >
           {expandable && <DataGridGroupToggle groupId={node.id} label={labelText} expanded={expanded} />}
           <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-            {renderGroupLabel ? renderGroupLabel(ctx) : labels.grouping.rowLabel(columnHeader, labelText, node.count)}
+            {renderGroupLabel ? (
+              <RenderBoundary scope={cellErrorScope} slot="renderGroupLabel" row={node} value={expanded} fallback={defaultLabel}>
+                <RenderFunction render={renderGroupLabel} ctx={ctx} />
+              </RenderBoundary>
+            ) : (
+              defaultLabel
+            )}
           </span>
         </span>
       </GroupCell>
@@ -185,6 +197,7 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
         const isActive = cellState.activeCol === index;
         const inRange = colRangesContain(cellState.selectedColRanges, index);
         const pinned = column.pin !== undefined;
+        const isSearchMatch = pivot && !pinned && (cellState.searchMatchCols?.has(index) ?? false);
         return (
           <GroupCell
             key={column.id}
@@ -194,11 +207,11 @@ export const DataGridGroupRow = memo(function DataGridGroupRow({
             startTrack={index + markerColOffset}
             isActive={isActive}
             isSelected={isActive || inRange}
-            isSearchMatch={pivot && !pinned && (cellState.searchMatchCols?.has(index) ?? false)}
+            isSearchMatch={isSearchMatch}
             pin={column.pin}
             className={cn(
               cellTypes[column.type ?? "text"]?.numeric === true && "justify-end tabular-nums",
-              pinned ? cn(GROUP_TINT, isActive && inRange && GROUP_SELECTED_TINT) : pivot && SEARCH_MATCH_PAINT,
+              pinned ? cn(GROUP_TINT, isActive && inRange && GROUP_SELECTED_TINT) : isSearchMatch && SEARCH_MATCH_PAINT,
             )}
           >
             <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{column.aggregate === undefined ? null : aggregateText(column, aggregateOf(node, column), cellTypes, locale)}</span>

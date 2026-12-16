@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { buildExportRows, exportDataIndices } from "./export-grid";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 /**
  * Dedicated unit perf test for the print row pipeline: proves the display-text row build
@@ -14,11 +14,6 @@ import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.t
 
 const ROW_COUNT = 10_000;
 const COL_COUNT = 20;
-
-// Shared GitHub Actions runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
-const BUDGET_MS = 1_000 * CI_FACTOR;
 
 type Row = Record<string, unknown>;
 
@@ -60,7 +55,7 @@ function measure(fn: () => void, iterations: number, warmup = 3): number {
 }
 
 describe("print row pipeline performance", () => {
-  it(`builds display-text rows for ${ROW_COUNT} rows x ${COL_COUNT} columns in under ${BUDGET_MS} ms`, () => {
+  it(`builds display-text rows for ${ROW_COUNT} rows x ${COL_COUNT} columns inside the calibrated budget`, () => {
     const state = makeState();
 
     const elapsed = measure(
@@ -74,6 +69,15 @@ describe("print row pipeline performance", () => {
       5,
     );
 
-    expect(elapsed).toBeLessThan(BUDGET_MS);
+    const plainBuildMs = bestMs(() => {
+      const rows: string[][] = [];
+      for (let i = 0; i < ROW_COUNT; i++) {
+        const row: string[] = [];
+        for (let c = 0; c < COL_COUNT; c++) row.push(`value ${i}-${c}`);
+        rows.push(row);
+      }
+      return rows;
+    });
+    expect(elapsed).toBeLessThan(budget({ floor: 400, cap: 1_000, k: 60, reference: plainBuildMs }));
   });
 });

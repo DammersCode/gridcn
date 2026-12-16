@@ -70,7 +70,7 @@ const columns = defineColumns<DemoRow>()([
 /**
  * `ColumnDef.header` takes a component, not just a string: the header subscribes to live grid
  * state and re-renders when it changes. In `sort` header-click mode a custom header owns its
- * display (the built-in arrow is only appended to string headers, like Email's).
+ * display (a node header gets the built-in arrow too unless it sets `sortIndicator: false`, as these do).
  */
 export default function DataGridCustomHeadersDemo(): ReactNode {
   const rows = useMemo(() => generateDemoRows(10), []);
@@ -81,8 +81,8 @@ export default function DataGridCustomHeadersDemo(): ReactNode {
         Click the Name or Logins header to sort: a minus means unsorted, an up icon ascending, a down icon descending.
       </span>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGridProvider defaultData={rows} columns={columns} headerClickBehavior="sort">
-          <DataGridRoot className="h-full rounded-none border-none">
+        <DataGridProvider defaultData={rows} columns={columns}>
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

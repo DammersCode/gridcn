@@ -1,17 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { measureColumnAutosizeWidth, measureTextWidths } from "./measure-column-text";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
-// jsdom has no real canvas 2d context (would need the native `canvas` package); stub `measureText`
-// with a simple char-count-based width so the width comparisons below still exercise real logic.
-beforeAll(() => {
-  HTMLCanvasElement.prototype.getContext = ((contextId: string) => {
-    if (contextId !== "2d") return null;
-    return {
-      set font(_value: string) {},
-      measureText: (text: string) => ({ width: text.length * 7 }),
-    };
-  }) as typeof HTMLCanvasElement.prototype.getContext;
-});
+beforeAll(() => stubCanvasMeasure());
 
 describe("measureTextWidths", () => {
   it("returns the widest of several strings", () => {

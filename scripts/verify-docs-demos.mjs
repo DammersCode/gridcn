@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { capped, frontField, lineOf, readLf, rel, splitFrontmatter, walk } from "./docs-verify-lib.mjs";
 
-const NO_DEMO_TYPES = new Set(["reference", "concept", "step", "cheatsheet", "landing"]);
+const NO_DEMO_TYPES = new Set(["reference", "concept", "cheatsheet", "landing"]);
 const readList = (file) => (existsSync(file) ? readLf(file).split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : []);
 
 export function run({ root = process.cwd(), strictRules = false } = {}) {

@@ -41,8 +41,16 @@ export type DataGridRowCellState = {
   /** This row's currently-flashing columns (transient write-pulse keys), or null when none — same zero-render contract as `searchMatchCols`. */
   flashingCols: ReadonlySet<number> | null;
   selectedColRanges: readonly ColRange[];
+  /** The rows channel holds this row: the marker checkbox is checked. */
+  checked: boolean;
+  /** A tree parent under `checkSubtree` with some checked and some unchecked kept descendants. */
+  mixed: boolean;
+  /** The active range or a stacked range covers this row. */
+  inCellRange: boolean;
+  /** A cell range or a selected column covers at least one cell of this row; the rows channel does not count. */
+  cellSelected: boolean;
   /** The save status of this row (`"saving"` or `"failed"`), or undefined; read from the row's one subscription, not a per-row hook. */
   saveStatus: RowSaveStatus | undefined;
-  /** A push changed this row in a column the server spec reads, so it may sit at the wrong place until the server delivers it again. */
+  /** A push changed this row in a column the server spec reads, so it can sit at the wrong place until the server delivers it again. */
   stale: boolean;
 };

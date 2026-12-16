@@ -7,6 +7,8 @@ type: step
 
 Before you start, [handle failures](/docs/server-path/handle-failures). Your server can push new values while the user watches the grid. `updateCells` writes them into the rows that the grid holds. It needs no refetch.
 
+<ComponentPreview name="data-grid-learn-streaming-demo" />
+
 ## Write pushed values [#write-pushed-values]
 
 1. Keep a `ref` to the grid. A socket handler runs after the grid mounted, so it reaches the actions through the ref.
@@ -74,7 +76,7 @@ export function QuotesGrid() {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Quotes"
         ref={gridRef}
         {...server.gridProps}
         columns={columns}
@@ -90,11 +92,11 @@ One call is one batch. The grid applies all patches together and calls `onDataCh
 
 ## What the grid skips [#what-the-grid-skips]
 
-`updateCells` returns a verdict. `applied` counts the cells it wrote. `skipped` lists a patch that the grid checked and left out, with a reason. A patch for a row that the grid has not loaded gets the reason `"unknown-row"`. A push to a row whose save is in flight gets `"saving"`: the grid holds it and applies it once the save settles. A call with more than 100,000 patches skips the extra patches with `"limit"`.
+`updateCells` returns a verdict. `applied` counts the cells it wrote. `skipped` lists a patch that the grid checked and left out, with a reason. A patch for a row that the grid has not loaded gets the reason `"unknown-row"`. A push to a row whose save is in flight gets `"saving"`: the grid holds it and applies it once the save settles. A `source: "stream"` call with more than 100,000 patches skips the extra patches with `"limit"`.
 
 With async validation, `pending` is `true` and the verdict reports no outcome. See [Read the push verdict](/docs/rows-live-data/read-push-verdict) for every reason.
 
-A push with `source: "stream"` writes into a `readOnly` grid. A push without `source` is refused there. A push skips a column that has no write path (an `accessorFn` without `setValue`) with the reason `"readonly"`. A call with another source, such as `{ source: "edit" }`, skips every patch for a read-only grid, column, or row with `"readonly"`.
+A push with `source: "stream"` writes into a `readOnly` grid. Every grid refuses a call without `source`. A push skips a column that has no write path (an `accessorFn` without `setValue`) with the reason `"readOnly"`. A call with another source, such as `{ source: "edit" }`, skips every patch for a read-only grid, column, or row with `"readOnly"`.
 
 A batch has the source `"stream"`. `onSave` never receives that source, so a pushed value does not go back to your server. Pass `{ source: "edit" }` to a call to send it to `onSave`.
 

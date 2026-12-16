@@ -6,7 +6,7 @@ type: reference
 aliases: ["nuqs", "share a link"]
 ---
 
-`DataGridUrlState` syncs the sort, filter, search, and column layout of the grid with the URL through nuqs. `useDataGridUrlPagination` syncs the page and the page size. Both need a nuqs adapter above them in the tree.
+`DataGridUrlState` syncs the sort, group, and column layout of the grid with the URL through nuqs. With [`spec`](#spec), it also syncs filters and search text. `useDataGridUrlPagination` syncs the page and the page size. Both need a nuqs adapter above them in the tree.
 
 | Symbol | Purpose | Guide |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ export function PeopleGrid() {
           prefix="people"
           layout={["order", "hidden", "widths"]}
         />
-        <DataGridRoot>
+        <DataGridRoot aria-label="Rows">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -73,8 +73,8 @@ The option picks which parts of the view spec go into the URL. The default is `[
 | Part | Keys |
 | --- | --- |
 | `sort` | `sort` |
-| `group` | `group`, the `groupBy` column ids, at most 4. An unknown column, a `groupable: false` column, and a repeated column drop out. The open groups stay out. |
-| `filter` | `filter`, and `join`, which the add-on reads once and removes |
+| `group` | `group`, the `groupBy` column ids, at most 4, and `pivot`, the pivot column. An unknown column, a `groupable: false` column, and a repeated column drop out. A pivot column that is a `groupBy` column drops out. The open groups stay out. |
+| `filter` | `filter`, and `join`: `join=or` when the top level joins with "or", absent for "and" |
 | `search` | `q` |
 
 A part that is not listed is neither read on mount, written on change, nor reset by `applyFromUrl()`.
@@ -109,16 +109,16 @@ The result spreads into `DataGridProvider`, `useDataGridServerPager`, or `useDat
 A hand-edited URL cannot grow the view state without bound. Every write uses `history: "replace"`.
 
 - `filter`: 64 rows, 16 groups, 256 segments.
-- `filter` list values: A column with `choices` allows the larger of its choice count and 64. Other columns allow 1,000. A longer `isAnyOf` list keeps its first entries. A longer `isNoneOf` list drops the segment.
+- `filter` list values: A column with `choices` allows the larger of its choice count and 64. Other columns allow 1,000, and so does a column whose values the server lists. A longer `isAnyOf` list keeps its first entries. A longer `isNoneOf` list drops the segment.
 - `filter` value length: A value, a choice, or a range bound over 1,000 characters drops the segment.
 - `q`: The grid cuts the search text to 500 characters.
 - `sort`: 64 sorts, 256 segments, one direction for each column.
-- `group`: 4 segments, one for each column.
+- `group`: 4 segments, one for each column. `pivot`: one column.
 - `cols`, `hide`, `widths`, `pins`: 1,024 entries. The grid ignores a key over 16,384 characters.
 - `pageSize`: a value outside `pageSizeOptions` reads as `defaultPageSize`.
 - `page`: An integer from 1 to 1,000,000. Anything else reads as 1.
 
-A sort row for a missing, hidden, or unsortable column drops from the URL state. A group column that is missing, hidden, or `groupable: false` does the same. A filter row for a missing, hidden, or unfilterable column does the same. Ids that match no column drop from the layout.
+A sort row for a missing or unsortable column drops from the URL state. A group column that is missing or `groupable: false` does the same. A filter row for a missing or unfilterable column does the same. A hidden column keeps its sort, group, and filter. Ids that match no column drop from the layout.
 
 ## Server mode
 

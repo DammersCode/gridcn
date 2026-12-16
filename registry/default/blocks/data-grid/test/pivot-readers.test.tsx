@@ -3,22 +3,18 @@ import { buildCsv, buildExportHeaders, buildExportRows, buildXlsx } from "@/regi
 import { listZip } from "@/registry/default/blocks/data-grid-io/xlsx-fixtures.test-helper";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { serializeCells } from "../clipboard/serialize-cells";
-import { copyScopeCellIds, serializeCopyScope } from "../clipboard/use-grid-clipboard";
+import { copyScopeCellIds, serializeCopyScope } from "../clipboard/copy-scope";
 import type { GroupKey, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout } from "../group-types";
 import type { ServerAggregate } from "../server-spec";
-import { computeSearchMatches } from "../store/compute";
 import { createDataGridStore } from "../store/create-store";
+import { getInternalActions } from "../store/internal-actions";
 import { pivotCellText } from "../store/pivot-view";
 import type { InternalSyncProps } from "../store/types";
 import type { ColumnDef } from "../types";
 import { viewIndex } from "../types";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
 type Row = { id: string; region: string; year: number; amount: number };
-
-const CI_FACTOR = process.env["CI"] === "true" ? 2 : 1;
-const REFERENCE_CELLS = 200_000;
-/** The scan budget in same-run references (Intl formatting plus a grouped build, the scan's mix), which load and coverage slow alike. */
-const SCAN_BUDGET_REFERENCES = 1.6;
 
 const columns: ColumnDef<Row, unknown>[] = [
   { id: "region", header: "Region", accessorKey: "region" },
@@ -141,12 +137,12 @@ describe("export and print", () => {
   });
 
   it.each([true, false])("selectRow and checkRowRange put no pivot row in the rows channel (range selection %s)", (enableRangeSelection) => {
-    const { state } = make(twoRows(), { enableRangeSelection, enableMultiRange: true });
-    state().actions.selectRow(0);
-    state().actions.selectRow(1, { additive: true });
-    state().actions.selectRow(1, { extendFromLast: true, from: 0 });
-    state().actions.checkRowRange(1);
-    state().actions.checkRowRange(0, { commit: true });
+    const { state, store } = make(twoRows(), { enableRangeSelection, enableMultiRange: true });
+    state().actions.selectRowAt(0);
+    state().actions.selectRowAt(1, { additive: true });
+    state().actions.selectRowAt(1, { extendFromLast: true, from: 0 });
+    getInternalActions(store)._checkRowRangeAt(1);
+    getInternalActions(store)._checkRowRangeAt(0, { commit: true });
     expect(state().selection.rows.length).toBe(0);
   });
 });
@@ -154,7 +150,7 @@ describe("export and print", () => {
 describe("find and replace", () => {
   it("finds pivot cells by their shown text, and replace plans no write", () => {
     const { state } = make(twoRows());
-    state().actions.setSearch("1,234.57");
+    state().actions.setSearchText("1,234.57");
     expect(state().searchMatches).toEqual([{ row: 0, columnId: state().visibleColumns[1]!.id }]);
     const plan = planReplace(state(), "3", "9");
     expect(plan.patches).toEqual([]);
@@ -162,37 +158,8 @@ describe("find and replace", () => {
 
   it("finds pivot cells in the grid locale", () => {
     const { state } = make(twoRows(), { locale: "de-DE" });
-    state().actions.setSearch("1.234,57");
+    state().actions.setSearchText("1.234,57");
     expect(state().searchMatches).toEqual([{ row: 0, columnId: state().visibleColumns[1]!.id }]);
-  });
-
-  it("scans 1,000 × 200 pivot cells within 100 ms or 1.6 same-run reference workloads, never over 300 ms", async ({ annotate }) => {
-    const keys = Array.from({ length: 200 }, (_, i) => 2000 + i);
-    const rows = Array.from({ length: 1_000 }, (_, row) => slot(row, `g${row}`, keys.map((_, col) => (row === 999 && col === 199 ? 987_654.25 : row * 7 + col))));
-    const { state } = make({ rows, leafCount: 2_000, pivot: held(keys) });
-    const s = state();
-    expect(s.visibleColumns).toHaveLength(201);
-    const groupRows: Row[] = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, region: `a${i % 40}`, year: 2000 + (i % 25), amount: i % 100 }));
-    const format = new Intl.NumberFormat("en-US");
-    let scanMs = Infinity;
-    let formatMs = Infinity;
-    let buildMs = Infinity;
-    let found: ReturnType<typeof computeSearchMatches> | undefined;
-    for (let i = 0; i < 5; i++) {
-      let start = performance.now();
-      found = computeSearchMatches(s.data, s.columns, s.viewIndex, s.visibleColumns, "987,654.25", s.cellTypes, s.searchOptions, s.locale);
-      scanMs = Math.min(scanMs, performance.now() - start);
-      start = performance.now();
-      for (let n = 0; n < REFERENCE_CELLS; n++) format.format(n * 1.25);
-      formatMs = Math.min(formatMs, performance.now() - start);
-      start = performance.now();
-      createDataGridStore({ defaultData: groupRows, columns, getRowId: (r: Row) => r.id, defaultGroupBy: ["region", "year"] } as unknown as InternalSyncProps);
-      buildMs = Math.min(buildMs, performance.now() - start);
-    }
-    expect(found!.searchMatches).toEqual([{ row: 999, columnId: s.visibleColumns[200]!.id }]);
-    const budget = Math.min(CI_FACTOR * 300, Math.max(CI_FACTOR * 100, SCAN_BUDGET_REFERENCES * (formatMs + buildMs)));
-    await annotate(`pivot search scan: ${scanMs.toFixed(1)} ms, budget ${budget.toFixed(0)} ms; reference ${formatMs.toFixed(1)} + ${buildMs.toFixed(1)} ms`);
-    expect(scanMs).toBeLessThan(budget);
   });
 });
 
@@ -204,7 +171,7 @@ describe("writes", () => {
     expect(state().editing).toBeNull();
     state().actions.commitCellValueAt({ col: 1, row: 0 }, 9);
     state().actions.commitCellValueAt({ col: 0, row: 0 }, "XX");
-    state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: generated, value: 9 }, { viewRowIndex: 1, columnId: "region", value: "XX" }], "paste");
+    state().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: generated, value: 9 }, { viewRowIndex: 1, columnId: "region", value: "XX" }], { source: "paste" });
     state().actions.updateCells([{ rowId: "slot-0", columnId: generated, value: 9 }, { rowId: "slot-1", columnId: "region", value: "XX" }], { source: "replace" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(state().data.every((row) => row === undefined)).toBe(true);
@@ -212,10 +179,7 @@ describe("writes", () => {
 });
 
 describe("autosize", () => {
-  beforeAll(() => {
-    HTMLCanvasElement.prototype.getContext = ((contextId: string) =>
-      contextId === "2d" ? { set font(_value: string) {}, measureText: (text: string) => ({ width: text.length * 7 }) } : null) as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  beforeAll(() => stubCanvasMeasure());
 
   it("measures the pivot cell text, not only the header", () => {
     const widthOf = (cell: number) => {

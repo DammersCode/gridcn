@@ -28,8 +28,8 @@ function cellNodeToText(cell: Element): string {
   for (const node of Array.from(cell.childNodes)) {
     if (node.nodeType === Node.TEXT_NODE) {
       out += node.textContent ?? "";
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as Element;
+    } else if (node instanceof Element) {
+      const el = node;
       if (el.tagName === "BR") {
         out += "\n";
       } else if (BLOCK_TAGS.has(el.tagName) && out !== "") {
@@ -63,23 +63,21 @@ export function parseClipboardHtml(html: string, maxCells?: number): string[][] 
   if (!table) return null;
 
   const rows: string[][] = [];
-  const rowsStillCovered: number[] = [];
+  // the last table row each column is covered through by a rowspan above
+  const coveredThrough: number[] = [];
   let cellCount = 0;
-  for (const tableRow of Array.from(table.rows)) {
+  for (const [rowIndex, tableRow] of Array.from(table.rows).entries()) {
     const cells: string[] = [];
     const overCap = () => maxCells !== undefined && cellCount + cells.length > maxCells;
     const skipCovered = () => {
-      while (rowsStillCovered[cells.length]! > 0 && !overCap()) {
-        rowsStillCovered[cells.length]!--;
-        cells.push("");
-      }
+      while ((coveredThrough[cells.length] ?? -1) >= rowIndex && !overCap()) cells.push("");
     };
     for (const cell of Array.from(tableRow.cells)) {
       skipCovered();
       const colSpan = readSpan(cell, "colspan", MAX_COL_SPAN);
       const rowSpan = readSpan(cell, "rowspan", MAX_ROW_SPAN);
       for (let offset = 0; offset < colSpan && !overCap(); offset++) {
-        if (rowSpan > 1) rowsStillCovered[cells.length] = rowSpan - 1;
+        if (rowSpan > 1) coveredThrough[cells.length] = rowIndex + rowSpan - 1;
         cells.push(offset === 0 ? cellNodeToText(cell) : "");
       }
       if (overCap()) break;
@@ -199,19 +197,27 @@ const HTML_CHARS_PER_CELL = 80;
 /** Upper bound for the text one cell takes; a plain-text payload above the total is not parsed. */
 const TEXT_CHARS_PER_CELL = 256;
 const MIN_TEXT_CHARS = 1024 * 1024;
+/** Character ceilings that hold when `maxWriteCells` raises the cell cap. */
+const MAX_HTML_CHARS = 16_000_000;
+const MAX_TEXT_CHARS = 51_200_000;
+
+/** Whether plain text is too long to paste into `maxCells` cells; such a text yields no cells. */
+export function clipboardTextTooLarge(text: string, maxCells: number): boolean {
+  return text.length > Math.min(Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS), MAX_TEXT_CHARS);
+}
 
 /**
  * Produces a 2D string grid from clipboard data, preferring the HTML table representation
  * and falling back to TSV plain text. With `maxCells`, an HTML payload too large for that many cells
  * is skipped, a text payload too large for them yields no cells, and the text parse stops early. Returns an empty array when neither is usable.
  */
-export function parseClipboard(data: { html?: string; text?: string }, maxCells?: number): string[][] {
-  if (data.html && (maxCells === undefined || data.html.length <= maxCells * HTML_CHARS_PER_CELL)) {
+export function parseClipboard(data: { html?: string | undefined; text?: string | undefined }, maxCells?: number): string[][] {
+  if (data.html && (maxCells === undefined || data.html.length <= Math.min(maxCells * HTML_CHARS_PER_CELL, MAX_HTML_CHARS))) {
     const fromHtml = parseClipboardHtml(data.html, maxCells);
     if (fromHtml && fromHtml.length > 0) return fromHtml;
   }
   if (data.text !== undefined) {
-    if (maxCells !== undefined && data.text.length > Math.max(maxCells * TEXT_CHARS_PER_CELL, MIN_TEXT_CHARS)) return [];
+    if (maxCells !== undefined && clipboardTextTooLarge(data.text, maxCells)) return [];
     return parseClipboardText(data.text, maxCells);
   }
   return [];

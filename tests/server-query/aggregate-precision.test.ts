@@ -35,12 +35,12 @@ let pg: PGlite;
 let sqlite: Database.Database;
 type FetchRows = (input: unknown) => Promise<unknown>;
 const pgAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "big", dialect: "pg", columns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "big", dialect: "pg", columns }).fetchRows],
 ];
 const sqliteAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteBig, columns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }) as never, table: "big", dialect: "sqlite", columns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteBig, columns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }), table: "big", dialect: "sqlite", columns }).fetchRows],
 ];
 
 beforeAll(async () => {
@@ -78,5 +78,24 @@ describe.each(sqliteAdapters)("SQLite %s: number aggregates", (_name, make) => {
     const realSum = 123456789012345.6 + 0.07;
     expect(groupOf("a")).toEqual({ n: "9007199254740995", d: realSum, dAvg: realSum / 2, f: 0.1 + 0.2 });
     expect(groupOf("b")).toEqual({ n: 5, d: 10.5, dAvg: 10.5, f: 1.5 });
+  });
+});
+
+const keyColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, d: { type: "number", numeric: "decimal" } });
+const pgKeyAdapters: [string, () => FetchRows][] = [
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgBig, columns: keyColumns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "big", dialect: "pg", columns: keyColumns }).fetchRows],
+];
+
+describe.each(pgKeyAdapters)("PGlite %s: a decimal group key beyond 15 digits", (_name, make) => {
+  beforeAll(() => pg.exec("insert into big (id, d) values (4, 12345678901234567.25)"));
+  afterAll(() => pg.exec("delete from big where id = 4"));
+
+  it("answers the key digit for digit, so its group opens to its rows", async () => {
+    const spec = { sorts: [], filters: [], searchText: "", groupBy: ["d"] };
+    const answer = (await make()({ spec, groupPath: [], childKind: "groups", start: 0, end: 10 })) as GroupsAnswer;
+    expect(answer.groups.map((group) => group.key)).toContain("12345678901234567.25");
+    const opened = (await make()({ spec, groupPath: [{ columnId: "d", key: "12345678901234567.25" }], childKind: "rows", start: 0, end: 10 })) as { rows: unknown[] };
+    expect(opened.rows).toEqual([{ id: 4, d: "12345678901234567.25" }]);
   });
 });

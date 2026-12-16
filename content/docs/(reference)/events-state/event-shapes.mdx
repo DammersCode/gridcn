@@ -6,7 +6,7 @@ type: reference
 aliases: ["event list", "which callback", "controlled props"]
 ---
 
-Every callback on these pages except `processFill` and `processReplace` is a prop of `DataGrid` or `DataGridProvider`. `processFill` is an option of `useDataGridFill`, and `processReplace` is an option of `useDataGridFindReplace`. Other add-ons document their own callbacks on their option pages. A callback belongs to a controlled prop, reports an event, or is a gate. The tables below name the callback for each need and link its payload.
+Every callback on these pages except `processFill` and `processReplace` is a prop of `DataGrid` or `DataGridProvider`. `processFill` is an option of `useDataGridFill`, and `processReplace` is an option of `useDataGridFindReplace`. Other add-ons document their own callbacks on their option pages. A callback belongs to a controlled prop, reports an event, or is a gate.
 
 ## Find the callback [#find-the-callback]
 
@@ -17,8 +17,8 @@ Every callback on these pages except `processFill` and `processReplace` is a pro
 | Read a save that the server refused | `onSaveRejected` | [Data change events](/docs/events-state/data-change-events#onsaverejected) |
 | Cancel a paste | `processPaste` | [Clipboard](/docs/clipboard-undo/clipboard) |
 | Cancel a row delete | `onBeforeDeleteRows` | [Data change events](/docs/events-state/data-change-events#onbeforedeleterows) |
-| Read or control the sort | `onSortChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsortchange) |
-| Read or control the filters | `onFilterChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
+| Read or control the sort | `onSortStateChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsortchange) |
+| Read or control the filters | `onFilterStateChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
 | Read or control the quick search text | `onSearchTextChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsearchtextchange) |
 | Veto an edit before it opens | `onBeforeEditStart` | [Edit and validation events](/docs/events-state/edit-validation-events#onbeforeeditstart) |
 | Know how an edit ended | `onEditEnd` | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
@@ -34,6 +34,7 @@ Every callback on these pages except `processFill` and `processReplace` is a pro
 | Know why a row insert, duplicate, or delete did nothing | `onRowActionSkipped` | [Handle row action results](/docs/rows-live-data/handle-row-action-results#action-results) |
 | Know that the grid stopped waiting for a gate | `onGateAborted` | [Cancel async gates](/docs/editing-cells/cancel-async-gates#gate-timeout) |
 | Pick the row that wins a save conflict | `resolveSaveConflict` | [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict) |
+| Show a toast for a failed load, save, or add-on request | `onError` | [Operational errors](#operational-errors) |
 | Load the values of a header filter from a server | `fetchFilterValues` | [Header filter](/docs/sort-filter-search/header-filter#server-values) |
 
 The grid has no copy event and no scroll-position callback. A paste reports through `onDataChange` with `source: "paste"`. `onRenderedRowsChange` reports the rendered rows. A new function identity for `onCellClick`, `onCellDoubleClick`, or `onCellContextMenu` re-renders no cell.
@@ -49,11 +50,13 @@ A controlled prop and its callback follow the React rule for `value` and `defaul
 | State | Value prop | Callback | Seed prop |
 |---|---|---|---|
 | Rows | `data` | `onDataChange` | `defaultData` |
-| Sort | `sortState` | `onSortChange` | `defaultSortState` |
-| Filters | `filterState` | `onFilterChange` | `defaultFilterState` |
+| Sort | `sortState` | `onSortStateChange` | `defaultSortState` |
+| Filters | `filterState` | `onFilterStateChange` | `defaultFilterState` |
 | Quick search | `searchText` | `onSearchTextChange` | `defaultSearchText` |
 | Selection | `selection` | `onSelectionChange` | `defaultSelection` |
 | Column layout | `columnLayout` | `onColumnLayoutChange` | `defaultColumnLayout` |
+| Open groups and tree parents | `expanded` | `onExpandedChange` | `defaultExpanded` |
+| Open detail rows | `detailExpanded` | `onDetailExpandedChange` | `defaultDetailExpanded` |
 
 Omit the value prop and the grid owns the state. The callback still fires.
 
@@ -61,47 +64,88 @@ Three update rules apply:
 
 - Controlled, you write first: `sortState`, `filterState`, and `searchText`. With the value prop, the grid writes nothing, and the callback receives the next value. When you pass the new value, the view changes. Without the value prop, the grid writes the change, then fires the callback.
 - `data`: the grid applies the change at once and reports it. The next time the grid reads your `data`, it replaces its rows with that array, so pass `next` back.
-- Controlled, the grid writes first: `selection` and `columnLayout`. The grid applies the gesture and fires the callback at once. A value you pass back that equals the fired value changes nothing. Any other value applies without firing the callback.
+- Controlled, the grid writes first: `selection`, `columnLayout`, `expanded`, and `detailExpanded`. The grid applies the gesture and fires the callback at once. A value you pass back that equals the fired value changes nothing. Any other value applies without firing the callback. If you never store the value that `onExpandedChange` or `onDetailExpandedChange` fires, a toggle holds only until your next render passes a new object.
 
 For `columnLayout`, you control each part (`widths`, `order`, `pins`, `hidden`) on its own. An omitted part stays with the grid.
 
 ### Callbacks that report [#notifications]
 
-These callbacks say what happened and change nothing. `onCellClick`, `onCellDoubleClick`, `onCellContextMenu`, `onActiveCellChange`, `onColumnResizing`, `onRenderedRowsChange`, `onEditEnd`, `onValidationError`, and `onSaveRejected` only report.
+These callbacks say what happened and change nothing. `onCellClick`, `onCellDoubleClick`, `onCellContextMenu`, `onActiveCellChange`, `onColumnResizing`, `onRenderedRowsChange`, `onEditEnd`, `onEditRejected`, `onValidationError`, and `onSaveRejected` report.
 
 ### Gates [#gates]
 
-A gate runs before the grid acts and can stop the action:
+A gate runs before the grid acts and can stop the action. `false` stops it. For `onBeforeEditStart` and `onBeforeDeleteRows`, any other answer lets it go on.
 
 - `onBeforeEditStart` returns `false` to stop an edit.
 - `onBeforeDeleteRows` returns `false` to stop a row delete.
-- `processFill` returns `false` to stop a fill. It can also return a rewritten text grid. It is synchronous.
+- `processFill` returns `false` to stop a fill. It can also return a rewritten text grid.
 - `processPaste` returns `false` to stop a paste.
 - `processReplace` returns `false` to stop a find and replace. It can also return a rewritten plan.
 - `createRow` returns the row for an insert. A rejected promise cancels the insert.
 - `duplicateRow` returns the row for a duplicate. A rejected promise cancels the duplicate.
-- `processCellFromClipboard` returns the value of a pasted cell. A rejected promise cancels the paste.
+- `processCellFromClipboard` returns the value of a pasted cell. A throw or a rejected promise rejects that cell, and the paste goes on.
 
 `onSave` is a save acknowledgement. It is neither a reporting callback nor a gate: see [onSave](/docs/events-state/data-change-events#onsave).
 
-`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. `processFill` alone is synchronous. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection cancels the action. `validateRow` also accepts a promise. When it rejects, the row gets no verdict.
+`onBeforeEditStart`, `onBeforeDeleteRows`, `processPaste`, `processFill`, `processReplace`, `processCellFromClipboard`, `createRow`, and `duplicateRow` accept a promise. A newer request aborts the pending run of the same gate and runs instead, and `onGateAborted` reports the reason `"superseded"`. A rejection goes to `reportError`. It cancels the action, except for `processCellFromClipboard`, where it rejects only that cell.
+
+A throw of a gate acts like a rejection, so no throw leaves the event handler or the API call.
+
+`validateRow` also accepts a promise. When it rejects, the row gets no verdict.
 
 ## Callback timing and errors [#callback-errors]
 
-A callback runs synchronously, after the grid writes the change. Inside the callback, the store holds the new state. One exception: when a filter prop resets a paged grid to page 1, `onPageChange(1)` runs in a microtask after the sync. With a controlled value prop, the grid writes nothing, and the callback receives the next value.
+A callback runs synchronously, after the grid writes the change. Inside the callback, the store holds the new state. One exception: a prop change of the sort, filters, client search, `groupBy`, or `pivot` that resets the page calls `onPageChange(1)` in a microtask. With a controlled value prop, the grid writes nothing, and the callback receives the next value.
 
-Every callback runs isolated. If one throws, these rules apply:
+Every callback except a gate and `onSave` runs isolated. If one throws, these rules apply:
 
 - The change stays written.
-- The other callbacks of the change still run. For example, a filter change resets a paged grid to page 1. A throwing `onFilterChange` still lets that `onPageChange` fire.
+- The other callbacks of the change still run. For example, a filter change resets a paged grid to page 1. A throwing `onFilterStateChange` still lets that `onPageChange` fire.
 - The grid does not rethrow. It hands the error to `reportError`, so the page sees it as an uncaught error. Where the platform has no `reportError`, the grid prints `[data-grid] <callback> threw:` and the error as a console error.
 
-This covers `onDataChange`, `onSave`, `onSaveRejected`, the plugin observers, and every callback of this page. `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).
+This covers `onDataChange`, `onSaveRejected`, the plugin observers, and every callback of this page except the gates. A throw of `onSave` refuses the change instead: see [onSave](/docs/events-state/data-change-events#onsave). `onDataChange` and `onSave` follow the order of [Data change events](/docs/events-state/data-change-events#ondatachange).
+
+A function that the grid calls for each row, cell, or render reports only its first throw per grid and goes on. [Per-cell errors](/docs/events-state/per-cell-errors) lists these functions and what the grid shows after a throw.
+
+## Operational errors [#operational-errors]
+
+`onError` receives one `GridErrorEvent` for each failed load, save, or add-on request. A throw in your own callback is no operational error: it goes to `reportError`, also with `onError` set. A throw of `onSave`, `checkImport`, or `onImport` fails its operation instead.
+
+- An add-on `onError` gets the same `GridErrorEvent` in place of the grid's, so one handler fits all. The export button sends an `ExportErrorEvent`, which adds `format`.
+- Each failure has one receiver, and the callback of the operation wins. For example, with `onSaveRejected`, a refused save and the final refusal of a conflict do not reach `onError`.
+- A block of the grid setup, such as an import into a server grid without `onImport`, is no operational error. The dialog shows it, and `onError` does not get it.
+- `onError` replaces the development warning that the grid writes for a failure without a handler. Without `onSaveRejected` and `onError`, a throw or a rejection of `onSave` goes to `reportError` instead, also in a production build. The same holds for `onCommentSave` without `onCommentRejected` and `onError`. The grid still shows the failure: the error state, the failed mark of a row, and the message of a dialog.
+- The grid calls `onError` in a microtask after the failure, never during a render and never on the server. A throw or a rejection of `onError` goes to `reportError`.
+
+| `code` | Sent when | Callback that wins | `retry` | `message` label |
+|---|---|---|---|---|
+| `load-failed` | A request of `useDataGridServerRows` fails | The `onError` option of the hook | Yes | `grid.errorState` |
+| `save-refused` | The server refuses a save, and no merge saves the rows again | `onSaveRejected` | No | `grid.saveRejected` |
+| `save-timeout` | A save outlives `saveTimeoutMs` | `onSaveRejected` | No | `grid.saveRejected` |
+| `save-conflict-limit` | The server refuses a merged row of `resolveSaveConflict` for the third time | `onSaveRejected` | No | `grid.saveRejected` |
+| `views-load-failed`, `views-save-failed` | The storage of `useDataGridViews` fails | The `onError` option of the hook | Yes | `views.loadFailed`, `views.saveFailed` |
+| `comments-load-failed` | `fetchComments` fails | `onCommentFetchError`, then `onError` | Yes | `comments.loadFailed` |
+| `comments-save-failed` | `onCommentSave` throws, rejects, answers `{ rejected }`, or gives an answer that the add-on cannot read | `onCommentRejected`, then `onError` | No | `comments.saveFailed` |
+| `lookup-load-failed` | `fetchOptions` of a lookup column fails | The column `onError` | No | `lookup.loadFailed`, or the column `labels.loadFailed` |
+| `import-failed` | The import's `onImport`, default append, or `checkImport` fails | The add-on `onError` | No | `io.importMergeFailed`, `io.checkFailed` |
+| `export-failed` | An export of `DataGridExportButton` fails | The `onError` prop of the button | Yes | `io.exportFailed` |
+| `print-failed` | A print of `DataGridPrintButton` fails | The `onError` prop of the button | Yes | `io.printFailed` |
+| `aggregate-failed` | `fetchAggregates` of `useDataGridServerAggregate` or of a `serverAggregateRow` fails | The `onError` option of the hook or the row | Yes | `grid.aggregateFailed` |
+| `filter-values-load-failed` | `fetchFilterValues` rejects or answers without a `values` array | The add-on `onError` | No | `toolbar.headerFilterError` |
+| `paste-resolve-failed` | The `resolveTexts` of a cell type rejects, such as the `resolveLabels` of a lookup column, and the paste stops | None | No | `grid.pasteResolveFailed` |
+
+A `GridErrorEvent` holds these fields:
+
+- `code`: one of the codes above. A plugin can send a code of its own through `emitGridError`.
+- `message`: the display text from the label of the table, such as `labels.grid.errorState` for `load-failed`. A lookup column takes `labels.lookup.loadFailed`, and its own `options.labels` wins. A plugin passes its own text.
+- `error`: the rejection or the thrown value. It is `null` when the server answered with `{ rejected }`.
+- `rowIds`: the rows of a save or a comments request. `columnId`: the column of a lookup or a header filter.
+- `retry`: runs the failed operation again. It is absent where the table says No.
 
 ## Related
 
 - [Data change events](/docs/events-state/data-change-events)
 - [Selection and cell events](/docs/events-state/selection-cell-events)
-- [DataGridProvider](/docs/components-props/data-grid-provider)
+- [Per-cell errors](/docs/events-state/per-cell-errors): the functions that report their first throw
 - [Events A to Z](/docs/cheatsheets-messages/events-z)
 - [Event log example](/docs/basic-examples/event-log-example): a live log of every callback payload

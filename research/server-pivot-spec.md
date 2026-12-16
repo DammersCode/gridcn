@@ -420,7 +420,7 @@ Paths are relative to `registry/default/blocks/`. Behavior codes:
 | `data-grid/rows/group-row.tsx:194` | T | `DataGridGroupToggle` on a pivot row above the innermost level; none on an innermost row. |
 | `data-grid/rows/group-toggle.tsx:30` | T | Rendered only where `expandable` is true. |
 | `data-grid/interaction/dispatch-grid-action.ts:410` | S | Opens and closes a pivot row above the innermost level. On an innermost row `toggleGroup` does nothing (`data-grid/store/group-actions.ts:99`). |
-| `data-grid/interaction/use-grid-interaction.ts:42` | T | `GROUP_ROW_ACTIONS` are offered on an expandable pivot row only. |
+| `data-grid/interaction/event-ownership.ts:5` | T | `GROUP_ROW_ACTIONS` are offered on an expandable pivot row only. |
 | `data-grid/interaction/use-grid-interaction.ts:445` | T | On an innermost pivot row Enter falls to `edit`, which the row refuses, and the arrows move. |
 | `data-grid/interaction/dispatch-grid-action.ts:70` | S | A command gets no data row on a pivot row. |
 | `data-grid/interaction/dispatch-grid-action.ts:436` | S | Open link needs a data row. Generated columns have no `href`. |
@@ -534,8 +534,8 @@ Paths are relative to `registry/default/blocks/`. Behavior codes:
 | `data-grid/store/group-view.ts:143` | S | Layout patch check. |
 | `data-grid/store/server-group-view.ts:52` | S | Count checks. A pivot row carries `childCount: 0`. |
 | `data-grid/store/server-group-view.ts:66` | S | Copies `childCount`. Also copies `pivotCells`. |
-| `data-grid/store/group-pages.ts:7` | S | Page starts of a grouped view. |
-| `data-grid/store/group-pages.ts:14` | S | The same. |
+| `data-grid/store/group-positions.ts` (`topGroupStarts`) | S | Page starts of a grouped view. |
+| `data-grid/store/view-shape.ts` (`groupedPageSpan`) | S | The same. |
 | `data-grid/store/group-patch.ts:19` | S | Status patch. |
 | `data-grid/store/group-readers.ts:9` | S | `leafViewOf`. |
 | `data-grid/store/group-readers.ts:10` | S | Client tree only. |

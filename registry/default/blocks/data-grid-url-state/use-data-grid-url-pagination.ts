@@ -9,11 +9,11 @@ import { prefixedKey, useWarnSharedPrefix } from "./prefixed-key";
 /** Options for {@link useDataGridUrlPagination}. */
 export type UseDataGridUrlPaginationOptions = {
   /** Namespaces the `page`/`pageSize` URL keys as `<prefix>_<key>`, so multiple grids can coexist on one page. */
-  prefix?: string;
+  prefix?: string | undefined;
   /** `pageSize` this many is omitted from the URL. Also the fallback for an invalid URL value. Default: the first of `pageSizeOptions` (10 with the default list). */
-  defaultPageSize?: number;
+  defaultPageSize?: number | undefined;
   /** A `pageSize` URL value outside this list (default: the pager sizes 10, 25, 50, 100) falls back to `defaultPageSize`. */
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
 };
 
 /** The controlled pair: spread it onto `DataGridProvider` (a grid that pages its view) or into `useDataGridServerPager`. */
@@ -49,7 +49,7 @@ export function useDataGridUrlPagination(options: UseDataGridUrlPaginationOption
   const { prefix, pageSizeOptions } = options;
   useWarnSharedPrefix("useDataGridUrlPagination", prefix);
   const resolvedPageSizeOptions: readonly number[] = pageSizeOptions ?? DEFAULT_PAGE_SIZES;
-  const defaultPageSize = options.defaultPageSize ?? resolvedPageSizeOptions[0]!;
+  const defaultPageSize = options.defaultPageSize ?? resolvedPageSizeOptions[0] ?? DEFAULT_PAGE_SIZES[0];
 
   const [pageParam, setPageParam] = useQueryState(prefixedKey(prefix, "page"), {
     defaultValue: "",

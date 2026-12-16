@@ -19,22 +19,21 @@ const columns = defineColumns<DemoRow>()([
  * The footer sits inside the provider and reads the pager from it.
  */
 export default function DataGridPaginationDemo(): ReactNode {
-  const [rows, setRows] = useState(() => generateDemoRows(240));
+  const [rows, setRows] = useState<readonly DemoRow[]>(() => generateDemoRows(240));
 
   return (
     <div className="w-full flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
       <DataGridProvider
         data={rows}
         columns={columns}
-        onDataChange={(next) => setRows(next as DemoRow[])}
+        onDataChange={(next) => setRows(next)}
         defaultPageSize={25}
-        headerClickBehavior="sort"
       >
         <DataGridToolbar>
           <DataGridSearch />
           <DataGridFilterMenu />
         </DataGridToolbar>
-        <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+        <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

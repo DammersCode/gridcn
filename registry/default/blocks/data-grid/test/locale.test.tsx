@@ -22,7 +22,7 @@ let allColumns: readonly ColumnDef<Row, unknown>[] = [];
 let labels: ReturnType<typeof useDataGridLabels> | null = null;
 let actions: ReturnType<typeof useDataGridActions> | null = null;
 function Probe() {
-  allColumns = useDataGridAllColumns<Row>() as readonly ColumnDef<Row, unknown>[];
+  allColumns = useDataGridAllColumns<Row>();
   labels = useDataGridLabels();
   actions = useDataGridActions();
   return null;
@@ -31,7 +31,7 @@ function Probe() {
 const display = (id: string, value: unknown): string => {
   const column = allColumns.find((c) => c.id === id)!;
   const type = column.type === "date" ? dateCellType : numberCellType;
-  return type.toDisplayText!(value as never, column.options as never) as string;
+  return type.toDisplayText!(value as never, column.options as never);
 };
 
 const mount = (locale?: string, children: ReactNode = null) =>

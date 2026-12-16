@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cellTypes, type AnyColumnDef, type FilterNode, type FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { DISTINCT_VALUES_CAP, distinctColumnValues, isOwnSetFilter, type DistinctValuesInput } from "./distinct-values";
+import { DISTINCT_VALUES_CAP, distinctColumnValues, isOwnSetFilter, narrowingFilters, type DistinctValuesInput } from "./distinct-values";
 
 type Row = { city?: unknown; age?: unknown; status?: unknown; day?: unknown };
 
@@ -16,6 +16,24 @@ function input(data: readonly unknown[], filterState: FilterNode[] = []): Distin
 }
 
 const summary = (r: ReturnType<typeof distinctColumnValues>) => r.values.map((v) => [v.key, v.label, v.count]);
+
+describe("distinctColumnValues with a throwing app function", () => {
+  it("counts a row whose setValues throws as a blank and reports once", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const setValues = (value: unknown) => {
+      if (value === "x") throw boom;
+      return [{ value: String(value), label: String(value) }];
+    };
+    const own = [{ id: "city", accessorKey: "city", header: "City", filter: { setValues } }] as unknown as AnyColumnDef[];
+    const result = distinctColumnValues({ data: [{ city: "x" }, { city: "a" }, { city: "x" }], columns: own, cellTypes: cellTypes as DistinctValuesInput["cellTypes"], filterState: [] }, "city");
+    expect(result.values.map((v) => [v.key, v.count])).toEqual([["", 2], ["a", 1]]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+});
 
 describe("distinctColumnValues", () => {
   it("merges values that differ only by case and sums the counts", () => {
@@ -180,6 +198,71 @@ describe("distinctColumnValues with a custom list row", () => {
   });
 });
 
+describe("distinctColumnValues with filter.setValues", () => {
+  const LABELS: Record<string, string> = { a: "Alpha", b: "Beta", c: "Gamma" };
+  const RANK: Record<string, number> = { c: 0, b: 1, a: 2 };
+  const tags = (filter: object) => ({
+    ...cellTypes.text,
+    toText: (value: unknown) => (Array.isArray(value) ? value.join(", ") : ""),
+    filter: { setValues: (value: unknown) => (value as string[]).map((tag) => ({ value: tag, label: LABELS[tag.toLowerCase()] })), ...filter },
+  });
+  const tagInput = (data: readonly unknown[], filter: object = {}, column: Partial<AnyColumnDef> = {}): DistinctValuesInput => ({
+    ...input(data),
+    columns: [{ id: "tags", accessorKey: "tags", header: "Tags", type: "tags", ...column }] as AnyColumnDef[],
+    cellTypes: { ...cellTypes, tags: tags(filter) } as DistinctValuesInput["cellTypes"],
+  });
+
+  it("labels a value whose toText throws with its raw text, and reports the first throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const throwing = { ...cellTypes.text, toText: () => { throw boom; } };
+    const columns = [{ id: "city", accessorKey: "city", header: "City", type: "text" }] as AnyColumnDef[];
+    const values = distinctColumnValues({ ...input([{ city: "Bonn" }, { city: "Rome" }]), columns, cellTypes: { ...cellTypes, text: throwing } as DistinctValuesInput["cellTypes"] }, "city");
+    expect(summary(values)).toEqual([["bonn", "Bonn", 1], ["rome", "Rome", 1]]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+
+  it("counts each entry once per row, lowercases keys, and counts an empty list as a blank", () => {
+    const data = [{ tags: ["b", "a"] }, { tags: ["a", "a"] }, { tags: [] }, { tags: ["C"] }, { tags: ["c"] }];
+    expect(summary(distinctColumnValues(tagInput(data), "tags"))).toEqual([["", "", 1], ["a", "Alpha", 2], ["b", "Beta", 1], ["c", "Gamma", 2]]);
+  });
+
+  it("sorts the entries by filter.compare over their value", () => {
+    const compare = (a: string, b: string) => RANK[a.toLowerCase()]! - RANK[b.toLowerCase()]!;
+    const data = [{ tags: ["a", "b"] }, { tags: ["c"] }];
+    expect(distinctColumnValues(tagInput(data, { compare }), "tags").values.map((v) => v.text)).toEqual(["c", "b", "a"]);
+  });
+
+  it("counts a row whose setValues throws as one blank", () => {
+    const setValues = (value: unknown) => {
+      if (value === null) throw new Error("boom");
+      return (value as string[]).map((tag) => ({ value: tag }));
+    };
+    expect(summary(distinctColumnValues(tagInput([{ tags: null }, { tags: ["a"] }], { setValues }), "tags"))).toEqual([["", "", 1], ["a", "a", 1]]);
+  });
+
+  it("reads a null entry as a blank instead of throwing", () => {
+    const setValues = () => [null, { value: "a" }] as never;
+    expect(summary(distinctColumnValues(tagInput([{ tags: ["a"] }], { setValues }), "tags"))).toEqual([["", "", 1], ["a", "a", 1]]);
+  });
+
+  it("prefers the column's setValues over the cell type's", () => {
+    const column = { filter: { setValues: () => [{ value: "own", label: "Own" }] } };
+    expect(summary(distinctColumnValues(tagInput([{ tags: ["a"] }], {}, column), "tags"))).toEqual([["own", "Own", 1]]);
+  });
+
+  it("stops adding entry keys at the cap and keeps counting known ones", () => {
+    const many = Array.from({ length: DISTINCT_VALUES_CAP + 5 }, (_, i) => `t${i}`);
+    const result = distinctColumnValues(tagInput([{ tags: many }, { tags: ["t0"] }]), "tags");
+    expect(result.capped).toBe(true);
+    expect(result.values).toHaveLength(DISTINCT_VALUES_CAP);
+    expect(result.values.find((v) => v.key === "t0")?.count).toBe(2);
+  });
+});
+
 describe("distinctColumnValues under a root or join", () => {
   const data: Row[] = [{ city: "Berlin", age: 10 }, { city: "Bonn", age: 99 }, { city: "Koeln", age: 5 }];
   const ageEntry: FilterNode = { columnId: "age", operator: "gt", value: "50" };
@@ -188,5 +271,12 @@ describe("distinctColumnValues under a root or join", () => {
     const keys = (join: "and" | "or") => distinctColumnValues({ ...input(data, [ageEntry]), filterJoin: join }, "city").values.map((v) => v.key);
     expect(keys("and")).toEqual(["bonn"]);
     expect(keys("or")).toEqual(["berlin", "bonn", "koeln"]);
+  });
+});
+
+describe("narrowingFilters", () => {
+  it("leaves out a blank filter row, so fetchFilterValues never gets one", () => {
+    const kept: FilterSpec = { columnId: "city", operator: "contains", value: "a" };
+    expect(narrowingFilters({ filterState: [kept, { columnId: "age", operator: "gt", value: "" }] }, "name")).toEqual([kept]);
   });
 });

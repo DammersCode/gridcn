@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import * as dataGrid from "@/registry/default/blocks/data-grid/data-grid";
 import * as dataGridSdk from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import * as dataGridShared from "@/registry/default/blocks/data-grid/data-grid-shared";
 import * as dataGridKeybindings from "@/registry/default/blocks/data-grid-keybindings/data-grid-keybindings";
 import * as serverQuerySdk from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
@@ -77,6 +78,13 @@ it("lists the runtime names of the `data-grid` barrel so an addition is a visibl
 
 it("lists the runtime names of the `data-grid-sdk` module, a public add-on surface, so an addition is a visible diff", () => {
   expect(Object.keys(dataGridSdk).sort()).toMatchSnapshot();
+});
+
+// Removing a name from the server-safe entry is Breaking, so the list is pinned exactly.
+it("exports from `data-grid-shared` the same functions as the `data-grid` barrel", () => {
+  expect(Object.keys(dataGridShared).sort()).toEqual(["defineColumns", "isFilterGroup"]);
+  // oxlint-disable-next-line import/namespace -- the test walks every export by name
+  for (const [name, value] of Object.entries(dataGridShared)) expect(dataGrid[name as keyof typeof dataGrid], name).toBe(value);
 });
 
 it("lists the runtime names of the `data-grid-server-query-sdk` module so an addition is a visible diff", () => {

@@ -29,9 +29,11 @@ All gates must be green before you commit. Run them in order:
 pnpm types:check && pnpm types:check:ts5                       # repo TypeScript, then consumer TypeScript 5.9
 pnpm lint                                                      # oxlint + the repo check scripts
 pnpm lint:typed                                                # type-checked no-unsafe-* on registry source (slow)
-npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --coverage
+npx vitest run registry tests --exclude "**/*.browser.test.*" --project unit --project unit-perf --coverage
 npx vitest run --project browser --bail=1                      # real-Chromium tests, about 2 minutes
 ```
+
+`BROWSER_ENGINE=firefox` or `BROWSER_ENGINE=webkit` runs the `browser` and `browser-compiled` projects in that engine. Firefox runs one file at a time, so a full run takes much longer than Chromium. CI runs both engines.
 
 Before you push, also mirror the rest of `.github/workflows/ci.yml`: `pnpm test:compiler`,
 `pnpm build`, `pnpm registry:build`, `node scripts/normalize-payload-eol.mjs`, `git add public/r`,

@@ -7,6 +7,8 @@ type: step
 
 Before you start, [keep edits in state](/docs/learning-path/keep-edits-state). This step needs no code. The grid you have already supports it.
 
+<ComponentPreview name="data-grid-learn-state-demo" />
+
 ## Select cells [#select-cells]
 
 A range is a rectangle of selected cells. Try these gestures on the grid:
@@ -15,7 +17,7 @@ A range is a rectangle of selected cells. Try these gestures on the grid:
 - <kbd>Shift</kbd>+click extends the range from the anchor cell, the cell where the selection started.
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+click adds a second range.
 - <kbd>Shift</kbd>+an arrow key extends the range from the active cell, the cell that has focus.
-- A click on a column header selects the whole column.
+- <kbd>Ctrl</kbd>+<kbd>Space</kbd> selects the whole column. A header click sorts it.
 
 ## Copy and cut [#copy-and-cut]
 
@@ -25,9 +27,9 @@ While a cell editor is open, the editor handles copy, cut, and paste.
 
 ## Paste [#paste]
 
-Select one cell, then press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd>. The pasted block lands with its top-left corner on the top-left cell of the selection. It stops at the last row and the last column of the grid. A paste adds no rows.
+Select one cell, then press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd>. The pasted block lands with its top-left corner on the top-left cell of the selection. It stops at the last row and the last column of the grid. A paste adds no rows unless [`createRow`](/docs/clipboard-undo/change-copy-paste#add-rows-with-a-paste) is set.
 
-- One pasted row repeats down a taller selection.
+- One pasted row repeats down a taller selection. A pasted block repeats on both axes when the selection is a whole multiple of it.
 - A read-only cell keeps its value.
 - A paste calls `onDataChange` once, with the source `"paste"`.
 

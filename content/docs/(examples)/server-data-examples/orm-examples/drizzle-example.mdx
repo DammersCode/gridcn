@@ -5,7 +5,11 @@ icon: Droplet
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Drizzle. This route serves a `users` table with a serial `id` and the text columns `name`, `email`, and `role`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with Drizzle. This route serves a `users` table with a serial `id` and the text columns `name`, `email`, and `role`.
+
+This demo answers from an in-memory table with the same route shape. Your ORM replaces the table.
+
+<ComponentPreview name="data-grid-server-query-demo" />
 
 <InstallCommand item="data-grid-server-query-drizzle" />
 
@@ -28,7 +32,7 @@ export const usersQuery = createDrizzleGridQuery({ db, table: users, columns });
 
 ```ts title="app/api/grid/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { usersQuery } from "./users-query";
+import { usersQuery } from "../../../lib/users-query";
 
 export const POST = (req: Request) =>
   handleGridRequest(req, usersQuery.fetchRows);
@@ -47,6 +51,7 @@ The grid posts the spec and the range to the route. `fetchRows` returns the JSON
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   useDataGridServerRows,
 } from "@/components/data-grid-server/data-grid-server";
@@ -64,11 +69,21 @@ export function UsersGrid() {
       const body = JSON.stringify(request);
       const init = { method: "POST", body, signal };
       const response = await fetch("/api/grid", init);
-      if (!response.ok) throw new Error("Request failed");
+      if (!response.ok) throw Error((await response.json()).error);
       return response.json();
     },
   });
-  return <DataGrid {...server.gridProps} columns={columns} />;
+  return (
+    <>
+      <DataGrid
+        aria-label="Rows"
+        className="h-80"
+        {...server.gridProps}
+        columns={columns}
+      />
+      <DataGridPaginationBar {...server.pager} />
+    </>
+  );
 }
 ```
 
@@ -76,7 +91,7 @@ Save edits from `onSave`. See [Handle refused saves](/docs/save-server/handle-re
 
 ## Shareable state [#shareable-state]
 
-To restore the sort, the filters, the search text, the page, and the page size from the URL, spread `useDataGridUrlPagination()` into the hook options. Mount `DataGridUrlState` in the provider and spread `server.providerProps` and `server.rootProps`. The first request carries the restored spec, so the route stays as it is:
+To restore the sort, the filters, the search text, the page, and the page size from the URL, spread `useDataGridUrlPagination()` into the hook options. Spread `server.providerProps` and `server.rootProps`. Mount `DataGridUrlState` in the provider with `spec={["sort", "filter", "search"]}`, because its default leaves out filters and search text. The first request carries the restored spec, so the route stays as it is:
 
 ```tsx fragment="inside a component under NuqsAdapter"
 import {
@@ -85,6 +100,7 @@ import {
   DataGridProvider,
   DataGridRoot,
 } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import {
   DataGridUrlState,
   useDataGridUrlPagination,
@@ -99,10 +115,11 @@ const server = useDataGridServerRows<User>({
 
 return (
   <DataGridProvider columns={columns} {...server.providerProps}>
-    <DataGridUrlState />
-    <DataGridRoot {...server.rootProps} className="h-96">
+    <DataGridUrlState spec={["sort", "filter", "search"]} />
+    <DataGridRoot aria-label="Rows" {...server.rootProps} className="h-96">
       <DataGridHeader />
       <DataGridBody />
+      <DataGridPaginationBar {...server.pager} />
     </DataGridRoot>
   </DataGridProvider>
 );
@@ -110,9 +127,37 @@ return (
 
 [URL state](/docs/sort-filter-search/url-state) lists the keys and the adapter setup.
 
+## Custom operator [#custom-operators]
+
+Declare the operator in the column map, and give `customOperators` a handler with the same id. The handler binds the value through `sql`:
+
+```ts
+import { sql } from "drizzle-orm";
+import { db } from "./db";
+import { sites } from "./schema";
+import { defineColumnMap } from "@/components/data-grid-server-query/data-grid-server-query";
+import { createDrizzleGridQuery } from "@/components/data-grid-server-query-drizzle/data-grid-server-query-drizzle";
+
+const columns = defineColumnMap({
+  id: { type: "number", numeric: "int8", primaryKey: true },
+  region: {
+    type: "select",
+    operators: [{ id: "inRegion", label: "In region", input: "single" }],
+  },
+});
+
+const query = createDrizzleGridQuery({
+  db, table: sites, columns,
+  customOperators: {
+    inRegion: ({ value }) => sql`${sites.region} = ${String(value)}`,
+  },
+});
+```
+
 ## Related
 
 - [Server rows example](/docs/server-data-examples/server-rows-example): the grid side of this route
 - [Server rows contract](/docs/contracts/server-rows-contract): the request and the answer
+- [Kysely example](/docs/server-data-examples/orm-examples/kysely-example)
 - [Prisma example](/docs/server-data-examples/orm-examples/prisma-example)
 - [Supabase example](/docs/server-data-examples/orm-examples/supabase-example)

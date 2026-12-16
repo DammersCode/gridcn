@@ -17,6 +17,7 @@ import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import { createPresenceStore, MAX_PRESENCE_ENTRIES } from "../presence-store";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
+import { useOnCommit } from "@/registry/default/blocks/data-grid/test/commit-count.test-helper";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -93,7 +94,7 @@ describe("multiplayer presence: setPresenceHighlights renders ONLY the highlight
     let cellRenderCount = 0;
     function CountingCell({ col, row: rowIndex }: { col: number; row: number }) {
       useDataGridCellState({ col, row: rowIndex });
-      cellRenderCount += 1;
+      useOnCommit(() => (cellRenderCount += 1));
       return null;
     }
     const MemoCountingCell = memo(CountingCell);
@@ -128,7 +129,7 @@ describe("multiplayer presence: setPresenceHighlights renders ONLY the highlight
     // storeApi down as a prop — no render-time mutation for a later render to observe.
     function HighlightsProbe({ storeApi }: { storeApi: PresenceStoreApi }) {
       lastHighlights = [...useDataGridPresenceHighlights(storeApi)];
-      highlightsRenderCount += 1;
+      useOnCommit(() => (highlightsRenderCount += 1));
       return null;
     }
     const MemoHighlightsProbe = memo(HighlightsProbe);
@@ -289,7 +290,7 @@ describe("multiplayer presence: rowId-native highlight resolution", () => {
     render(<Harness />);
     act(() => {
       // row "3" (name "Row 3") is filtered out by this "name equals Row 0" filter.
-      actionsRef!.setFilters([{ columnId: "name", operator: "equals", value: "Row 0" }]);
+      actionsRef!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 0" }]);
     });
     act(() => {
       setPresenceHighlights!([{ id: "user-1", color: "rgb(1,2,3)", rowId: "3", columnId: "qty" }]);
@@ -401,7 +402,7 @@ describe("multiplayer presence: rowId-native range highlight resolution", () => 
     render(<Harness />);
     act(() => {
       // every row except "Row 0" is filtered out; the range's rows "1" and "2" are both gone
-      actionsRef!.setFilters([{ columnId: "name", operator: "equals", value: "Row 0" }]);
+      actionsRef!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 0" }]);
     });
     act(() => {
       setPresenceHighlights!([{ id: "user-1", color: "rgb(1,2,3)", rowIds: ["1", "2"], columnIds: ["name"] }]);
@@ -864,6 +865,32 @@ describe("multiplayer presence: rect budget (maxRects / onExcessRects)", () => {
     expect(onExcess).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("sends a rejecting onExcessRects to console.error, like its throw", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    let setPresenceHighlights: ReturnType<typeof useDataGridPresence>["setPresenceHighlights"] | null = null;
+    function Harness() {
+      const { plugin, setPresenceHighlights: setHighlights } = useDataGridPresence({ maxRects: 1, onExcessRects: () => Promise.reject(new Error("consumer bug")) });
+      setPresenceHighlights = setHighlights;
+      return (
+        <DataGridProvider data={makeRows(5)} columns={columns} getRowId={(r) => r.id} plugins={[plugin]}>
+          <DataGridRoot aria-label="Test">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    act(() => {
+      setPresenceHighlights!([{ id: "big", color: "#f00", rowIds: ["0", "2"], columnIds: ["name", "qty"] }]);
+    });
+    await act(async () => {});
+    expect(error).toHaveBeenCalledWith("[data-grid-presence] useDataGridPresence onExcessRects threw:", expect.objectContaining({ message: "consumer bug" }));
+    warn.mockRestore();
+    error.mockRestore();
+  });
 });
 
 /** Captures `actions` from inside the provider tree — used to drive filter changes for the rowId-filtered-out test. */
@@ -906,7 +933,7 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     act(() => {
       setPresenceHighlights!([rowIdEntry]);
     });
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     act(() => actions!.updateCells([{ rowId: "1", columnId: "qty", value: 31 }], { source: "stream" }));
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -918,8 +945,8 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     act(() => {
       setPresenceHighlights!([viewEntry]);
     });
-    act(() => actions!.reorderRows(0, 2));
-    act(() => actions!.reorderRows(2, 0));
+    act(() => actions!.moveRowsAt(0, 2));
+    act(() => actions!.moveRowsAt(2, 0));
     act(() => actions!.updateCells([{ rowId: "1", columnId: "qty", value: 31 }], { source: "stream" }));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain(STALE);
@@ -936,19 +963,19 @@ describe("stale view-space entry warning (plugin Mount)", () => {
 
     const second = render(<Harness data={REVERSED} />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.setFilters([{ columnId: "name", operator: "equals", value: "Row 1" }]));
+    act(() => actions!.setFilterState([{ columnId: "name", operator: "equals", value: "Row 1" }]));
     expect(warn).toHaveBeenCalledTimes(2);
     second.unmount();
 
     render(<Harness data={REVERSED} />);
     act(() =>
-      actions!.setFilters([
+      actions!.setFilterState([
         { columnId: "name", operator: "equals", value: "Row 1" },
         { columnId: "qty", operator: "gt", value: "0" },
       ]),
     );
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.setFilters([{ join: "or", filters: [{ columnId: "name", operator: "equals", value: "Row 1" }, { columnId: "qty", operator: "gt", value: "0" }] }]));
+    act(() => actions!.setFilterState([{ join: "or", filters: [{ columnId: "name", operator: "equals", value: "Row 1" }, { columnId: "qty", operator: "gt", value: "0" }] }]));
     expect(warn).toHaveBeenCalledTimes(3);
     warn.mockRestore();
   });
@@ -960,7 +987,7 @@ describe("stale view-space entry warning (plugin Mount)", () => {
       const presence = useDataGridPresence();
       setPresenceHighlights = presence.setPresenceHighlights;
       return (
-        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId as never} plugins={[presence.plugin]}>
+        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId} plugins={[presence.plugin]}>
           <DataGridRoot aria-label="Test">
             <DataGridHeader />
             <DataGridBody />
@@ -983,13 +1010,13 @@ describe("stale view-space entry warning (plugin Mount)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const first = render(<Harness />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     expect(warn).toHaveBeenCalledTimes(1); // dev sanity: the watcher works
     first.unmount();
     vi.stubEnv("NODE_ENV", "production");
     render(<Harness />);
     act(() => setPresenceHighlights!([viewEntry]));
-    act(() => actions!.reorderRows(0, 2));
+    act(() => actions!.moveRowsAt(0, 2));
     expect(warn).toHaveBeenCalledTimes(1); // production: watcher never installed
     vi.unstubAllEnvs();
     warn.mockRestore();
@@ -1153,5 +1180,34 @@ describe("presence store — untrusted peer entries", () => {
     const [entry] = load([{ id: "a", color: "red", range, extra: { evil: 1 } }]);
     expect(entry).not.toHaveProperty("extra");
     expect(load(Array.from({ length: MAX_PRESENCE_ENTRIES + 5 }, (_, i) => ({ id: String(i), color: "red", range })))).toHaveLength(MAX_PRESENCE_ENTRIES);
+  });
+});
+
+describe("multiplayer presence: dev warnings for peer data", () => {
+  it("caps the once-warnings when peers send many distinct ids on an unknown column", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let setPresenceHighlights: ReturnType<typeof useDataGridPresence>["setPresenceHighlights"] | null = null;
+    function Harness() {
+      const presence = useDataGridPresence();
+      setPresenceHighlights = presence.setPresenceHighlights;
+      return (
+        <DataGridProvider data={makeRows(3)} columns={columns} getRowId={(r) => r.id} plugins={[presence.plugin]}>
+          <DataGridRoot aria-label="Test">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      );
+    }
+    render(<Harness />);
+    for (let batch = 0; batch < 3; batch++) {
+      act(() => {
+        setPresenceHighlights!(Array.from({ length: MAX_PRESENCE_ENTRIES }, (_, i) => ({ id: `peer-${batch}-${i}`, color: "#f00", rowId: "1", columnId: "missing" })));
+      });
+    }
+    const dropped = warn.mock.calls.filter(([text]) => String(text).includes("not in the visible columns"));
+    expect(dropped.length).toBeGreaterThan(0);
+    expect(dropped.length).toBeLessThanOrEqual(100);
+    warn.mockRestore();
   });
 });

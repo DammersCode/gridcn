@@ -5,7 +5,11 @@ icon: Boxes
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with the Prisma Client object API on PostgreSQL or SQLite. This route serves a `User` model with an integer `id`, a nullable `name`, and a `tenantId`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and runs it with the Prisma Client object API on PostgreSQL or SQLite. This route serves a `User` model with an integer `id`, a nullable `name`, and a `tenantId`.
+
+This demo answers from an in-memory table with the same route shape. Your ORM replaces the table.
+
+<ComponentPreview name="data-grid-server-query-demo" />
 
 <InstallCommand item="data-grid-server-query-prisma" />
 
@@ -35,7 +39,7 @@ export const usersQuery = createPrismaGridQuery<User, { tenantId: number }>({
 ```ts title="app/api/grid/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
 import { getSession } from "./session";
-import { usersQuery } from "./users-query";
+import { usersQuery } from "../../../lib/users-query";
 
 export const POST = async (req: Request) => {
   const session = await getSession(req);
@@ -71,9 +75,9 @@ This `apply` writes the updates and the deletes of a change:
 ```ts title="app/api/grid/save/route.ts" fragment="db is your Prisma client, which types tx"
 import { handleGridRequest, type ApplyChange } from "@/components/data-grid-server-query/data-grid-server-query";
 import type { PrismaWhere } from "@/components/data-grid-server-query-prisma/data-grid-server-query-prisma";
-import { prisma } from "./db";
+import { prisma } from "../../../../lib/db";
 import { getSession } from "./session";
-import { usersQuery } from "./users-query";
+import { usersQuery } from "../../../../lib/users-query";
 
 const apply: ApplyChange<PrismaWhere, { tenantId: number }> = (change) =>
   prisma.$transaction(async (tx) => {
@@ -105,4 +109,6 @@ A count of 0 answers `not-found` for that row. The written values are native: an
 
 - [Query layer](/docs/data-modes/query-layer): the column map, the route, and `rowScope`
 - [Query layer reference](/docs/contracts/query-layer-reference): every option, limit, and error code
+- [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example)
+- [Kysely example](/docs/server-data-examples/orm-examples/kysely-example)
 - [Supabase example](/docs/server-data-examples/orm-examples/supabase-example)

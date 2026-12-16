@@ -284,6 +284,13 @@ describe("scroll mode, sequential: errors and retry", () => {
     await settled(result);
     expect(result.current.gridProps.data[3]).toEqual({ id: "r3" });
   });
+
+  it("a rejecting onLoaded goes to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = mount(keyset(25), { onLoaded: () => Promise.reject(new Error("consumer bug")) });
+    await settled(result);
+    await waitFor(() => expect(error).toHaveBeenCalledWith("[data-grid-server] useDataGridServerRows onLoaded threw:", expect.objectContaining({ message: "consumer bug" })));
+  });
 });
 
 describe("scroll mode, sequential: spec, aborts, and races", () => {
@@ -336,7 +343,7 @@ describe("scroll mode, sequential: spec, aborts, and races", () => {
     await settled(result);
     report(result, view(10));
     await settled(result);
-    act(() => result.current.gridProps.onSortChange([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.gridProps.onSortStateChange([{ columnId: "name", direction: "asc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.some(([request]) => request.spec.sorts.length === 1)).toBe(true));
     expect(fetchRows.mock.calls.find(([request]) => request.spec.sorts.length === 1)![0]).toMatchObject({ start: 0, cursor: undefined });
     expect(result.current.gridProps).toMatchObject({ sortMode: "server", filterMode: "server", checkedRowsLifetime: "across-filters" });

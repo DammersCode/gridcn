@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGridProvider } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 
 type Row = { id: string; name: string; age: number };
 
@@ -23,7 +23,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (
@@ -52,6 +52,7 @@ describe("default seeds", () => {
     const { state } = mount({
       defaultFilterState: [{ columnId: "name", operator: "equals", value: "Alice" }],
       defaultSearchText: "bo",
+      searchMode: "highlight",
     });
     expect(viewIds(state())).toEqual(["2"]);
     expect(state().searchText).toBe("bo");
@@ -78,6 +79,6 @@ describe("getRowId default", () => {
 
   it("throws for a row without an id", () => {
     const { state } = mount({});
-    expect(() => state().getRowId({ name: "x" }, 0)).toThrow(/getRowId/);
+    expect(() => state().getRowId({ name: "x" }, 4)).toThrow(/data index 4.*keys: name.*getRowId/);
   });
 });

@@ -8,6 +8,8 @@ aliases: ["processpaste", "processcellforclipboard", "processcellfromclipboard",
 
 Three props replace one step of copy or paste. Use them to write a cell in your own format. Use them to read a pasted value your way, or to check a pasted block before it lands. [Clipboard](/docs/clipboard-undo/clipboard) describes the default behavior.
 
+<ComponentPreview name="data-grid-clipboard-process-demo" />
+
 ## Before you start
 
 Mount a grid with `columns` and data. Then pass `processCellForClipboard` for the copied text, `processCellFromClipboard` for the pasted values, and `processPaste` for the whole block.
@@ -34,8 +36,8 @@ const columns = defineColumns<Row>()([
   { id: "price", header: "Price", accessorKey: "price", type: "number" },
 ]);
 
-function copyText(value: unknown, { column, text }: ClipboardCopyCtx<Row>) {
-  return column.id === "price" ? `$${value}` : text;
+function copyText(_value: unknown, { column, text }: ClipboardCopyCtx<Row>) {
+  return column.id === "price" && text !== "" ? `$${text}` : text;
 }
 
 function pasteValue(text: string, ctx: ClipboardPasteCtx<Row>) {
@@ -45,7 +47,7 @@ function pasteValue(text: string, ctx: ClipboardPasteCtx<Row>) {
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       processCellForClipboard={copyText}
@@ -56,13 +58,13 @@ function MyGrid() {
 ```
 
 - `processCellForClipboard(value, { row, column, text })` returns the text of one copied cell. `text` is the `toText` of the cell type. Without the prop, `text` is copied.
-- `processCellFromClipboard(text, { row, column, fromText })` returns the value of one pasted cell. `fromText` parses `text` with the parser of the column. Without the prop, that parser decides.
+- `processCellFromClipboard(text, { row, column, fromText })` returns the value of one pasted cell. `fromText` parses `text` with the parser of the column. Without the prop, that parser decides. If `processCellFromClipboard` throws or rejects, the grid rejects that cell only, and the rest of the paste goes on.
 
 ## Change the whole paste
 
-`processPaste({ cells, target, signal })` receives the text grid after the parse and the single-row tiling. `target` is the top-left cell of the paste. Return the grid to write, or `false` to veto the whole paste.
+`processPaste({ cells, target, columnIds, rowIds }, { signal })` receives the text grid after the parse and the [tiling](/docs/clipboard-undo/clipboard#paste). So a 2 by 2 block that you paste into a 4 by 4 range arrives as 4 by 4. `target` is the top-left cell of the paste, in view coordinates. `columnIds` and `rowIds` name the columns and rows that the block covers, in order, and stop where the grid ends. `rowIds` ends at the first row that is not loaded, and a group row shows its group id. Return the grid to write, or `false` to veto the whole paste.
 
-`signal` is an `AbortSignal`. It aborts when the grid turns `readOnly`, an edit starts, `gateTimeoutMs` runs out, or the grid unmounts. See [Async gates](/docs/editing-cells/cancel-async-gates#cancel-a-request-with-the-signal).
+The `signal` of the second argument is an `AbortSignal`. It aborts when the grid turns `readOnly`, an edit starts, `gateTimeoutMs` runs out, or the grid unmounts. See [Async gates](/docs/editing-cells/cancel-async-gates#cancel-a-request-with-the-signal).
 
 `processPaste` and `processCellFromClipboard` also accept a promise. `ctx.signal` is the same signal. This function sends the pasted block to your server:
 
@@ -76,13 +78,10 @@ const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name" },
 ]);
 
-async function processPaste({
-  cells,
-  signal,
-}: {
-  cells: string[][];
-  signal: AbortSignal;
-}) {
+async function processPaste(
+  { cells }: { cells: string[][] },
+  { signal }: { signal: AbortSignal },
+) {
   const response = await fetch("/api/normalize-paste", {
     method: "POST",
     body: JSON.stringify(cells),
@@ -93,7 +92,7 @@ async function processPaste({
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       processPaste={processPaste}
@@ -102,9 +101,9 @@ function MyGrid() {
 }
 ```
 
-The grid caps the returned grid at 200,000 cells, so a bad answer cannot grow the paste.
+The grid caps the returned grid at `maxWriteCells` cells, so a bad answer cannot grow the paste.
 
-The grid holds the paste until the promise settles, then writes one change. A newer paste replaces the pending one. A rejection cancels the paste.
+The grid holds the paste until the promise settles, then writes one change. A newer paste replaces the pending one. A rejection of `processPaste` cancels the paste.
 
 The grid drops a late result when one of these happens:
 
@@ -116,6 +115,17 @@ The grid drops a late result when one of these happens:
 - A sort or a filter changed.
 
 If a row operation moved the target row, the paste follows it. The [Async gates example](/docs/validation-examples/async-gates-example) shows the gate.
+
+## Add rows with a paste
+
+Set `createRow` to let a paste grow the grid. When a paste starts at one cell and runs past the last row, the grid calls `createRow` once for each missing row. Then it writes the pasted values into those rows. `ctx.source` is `"paste"` in these calls. An async `createRow`, `resolveTexts`, `fromText`, `processCellFromClipboard`, or `validate` holds the paste, and the rows land with the values when it ends. If `createRow` throws or rejects, the grid reports it and the paste does nothing. The grid checks the rows still fit after a wait, and drops the paste when the data changed.
+
+The new rows land after the last row. The paste is one change, so one undo removes the rows and the values. Set `enablePasteNewRows={false}` to drop the rows past the end.
+
+The grid adds no rows in these cases:
+
+- A sort, a filter, groups, a tree, pages, or `totalRowCount` order the view.
+- The grid is `readOnly`, or the server hook holds the rows.
 
 ## Result
 

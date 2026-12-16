@@ -1,5 +1,5 @@
 import { userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import DataGridCustomHeadersDemo from "./data-grid-custom-headers-demo";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -30,7 +30,7 @@ function nameOrder(grid: HTMLElement): string[] {
 describe("data-grid-custom-headers-demo", () => {
   it("clicking a header sorts, and the custom header icons cycle minus -> asc -> desc", { timeout: 30_000 }, async () => {
     await render(<DataGridCustomHeadersDemo />);
-    await new Promise((r) => setTimeout(r, 400));
+    await vi.waitFor(() => expect(headerByLabel(demoGrid(), "Name").querySelector("svg.lucide-minus")).not.toBeNull(), { timeout: 5_000 });
 
     const grid = demoGrid();
     const name = headerByLabel(grid, "Name");
@@ -48,8 +48,7 @@ describe("data-grid-custom-headers-demo", () => {
 
     // asc: the up arrow icon appears and the rows reorder to name order.
     await userEvent.click(name);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(name).toHaveAttribute("aria-sort", "ascending");
+    await vi.waitFor(() => expect(name).toHaveAttribute("aria-sort", "ascending"));
     expect(name.querySelector("svg.lucide-arrow-up")).not.toBeNull();
     expect(name.querySelector("svg.lucide-arrow-down")).toBeNull();
     expect(name.querySelector("svg.lucide-minus")).toBeNull();
@@ -58,8 +57,7 @@ describe("data-grid-custom-headers-demo", () => {
 
     // desc: the down arrow icon appears, the visible rows are in descending name order.
     await userEvent.click(name);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(name).toHaveAttribute("aria-sort", "descending");
+    await vi.waitFor(() => expect(name).toHaveAttribute("aria-sort", "descending"));
     expect(name.querySelector("svg.lucide-arrow-down")).not.toBeNull();
     expect(name.querySelector("svg.lucide-arrow-up")).toBeNull();
     const descOrder = nameOrder(grid);
@@ -68,8 +66,7 @@ describe("data-grid-custom-headers-demo", () => {
 
     // none: the minus returns and the original data order is restored.
     await userEvent.click(name);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(name).toHaveAttribute("aria-sort", "none");
+    await vi.waitFor(() => expect(name).toHaveAttribute("aria-sort", "none"));
     expect(name.querySelector("svg.lucide-minus")).not.toBeNull();
     expect(name.querySelector("svg.lucide-arrow-up")).toBeNull();
     expect(name.querySelector("svg.lucide-arrow-down")).toBeNull();
@@ -77,18 +74,15 @@ describe("data-grid-custom-headers-demo", () => {
 
     // the Logins column cycles its own trending icons (up, down).
     await userEvent.click(score);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(score.querySelector("svg.lucide-trending-up")).not.toBeNull();
+    await vi.waitFor(() => expect(score.querySelector("svg.lucide-trending-up")).not.toBeNull());
     expect(score.querySelector("svg.lucide-trending-down")).toBeNull();
     await userEvent.click(score);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(score.querySelector("svg.lucide-trending-down")).not.toBeNull();
+    await vi.waitFor(() => expect(score.querySelector("svg.lucide-trending-down")).not.toBeNull());
     expect(score.querySelector("svg.lucide-trending-up")).toBeNull();
 
     // the plain string header keeps the built-in indicator (the rule's other side).
     const email = headerByLabel(grid, "Email");
     await userEvent.click(email);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(email.querySelector(gridAttrSelector("sortIndicator"))).not.toBeNull();
+    await vi.waitFor(() => expect(email.querySelector(gridAttrSelector("sortIndicator"))).not.toBeNull());
   });
 });

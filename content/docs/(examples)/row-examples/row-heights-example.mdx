@@ -1,0 +1,65 @@
+---
+title: "Row heights example"
+description: Give each of 10,000 tickets the height of its note, and watch the grid keep the scroll still while a row changes.
+icon: StretchVertical
+type: example
+---
+
+A ticket with a note needs more room than a ticket without one. `getRowHeight` returns the height of each row in px. For the rules, see [Variable row heights](/docs/theme-style-language/variable-row-heights#set-heights).
+
+<ComponentPreview name="data-grid-variable-heights-demo" />
+
+<InstallCommand item="data-grid-variable-heights-demo" />
+
+## What the demo shows [#whats-in-the-demo]
+
+- Every third ticket has a note of one to three lines. Each row is as tall as its note.
+- The First line only button shows one line of each note. The rows shrink, and the grid scrolls to the same place.
+- The All note lines button brings the full height back.
+- The Measure the notes button returns `"auto"` for a row with a note. The grid measures the rendered note and sizes the row to it.
+- The Add a line button changes the note of the first row. That row grows by one line.
+- The grid scrolls and selects at the exact height of each row, also with 10,000 rows.
+
+## Set the heights [#set-heights]
+
+```tsx
+"use client";
+
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string; note: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+  {
+    id: "note",
+    header: "Note",
+    accessorKey: "note",
+    renderCell: ({ value }) => (
+      <div className="line-clamp-3 whitespace-normal">{value}</div>
+    ),
+  },
+]);
+
+const getRowId = (task: Task) => task.id;
+const getRowHeight = (task: Task, _index: number, ctx: { rowHeight: number }) =>
+  task.note ? ctx.rowHeight + 40 : ctx.rowHeight;
+
+export function Tasks({ tasks }: { tasks: Task[] }) {
+  return (
+    <DataGrid
+      aria-label="Tasks"
+      className="h-80"
+      defaultData={tasks}
+      columns={columns}
+      getRowId={getRowId}
+      getRowHeight={getRowHeight}
+    />
+  );
+}
+```
+
+## Related
+
+- [Variable row heights](/docs/theme-style-language/variable-row-heights): `refreshRowHeights`, paging, and the identity rules
+- [Detail rows](/docs/rows-pages-menus/master-detail): a full-width row under a data row

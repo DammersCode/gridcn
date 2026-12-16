@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toSafeText } from "../cell-types/safe-text";
+import { isThenable } from "../store/async-gate";
 import type { AnyColumnDef, DataGridInternalActions } from "../store";
 
 type AsyncValidateActions = Pick<DataGridInternalActions, "_commitCellEdit" | "_setEditingError">;
@@ -7,21 +8,20 @@ import type { StandardSchemaV1Result } from "../types";
 import { formatIssues, isStandardSchema, type CellValidate } from "../validation/validate-cell";
 
 /**
- * Intercepts a cell-type editor's `commit(movement)` to support an async Standard Schema
- * `validate` — the ONLY place this repo awaits validation: the async branch lives at the
- * editor-commit layer, never inside a store action. `commitCellEdit`/`computeCommit` stay fully
- * synchronous; a schema whose `~standard.validate` resolves synchronously (the function form, or a
- * sync schema) is forwarded to `commitCellEdit` immediately with ZERO behavior change.
+ * Intercepts a cell-type editor's `commit(movement)` to show an async Standard Schema `validate` as
+ * pending in the editor, and hands the awaited answer to `_commitCellEdit`, so the store does not run
+ * the schema again. A schema whose `~standard.validate` resolves synchronously (the function form, or a
+ * sync schema) is forwarded to `commitEditing` immediately with ZERO behavior change.
  *
  * When the schema returns a Promise, editing STAYS OPEN: `pending` flips true (the editor sets its
  * input `readOnly` — minimal, reduced-motion-safe treatment that still allows Escape to cancel),
  * and only on resolution does this either call
- * `_commitCellEdit(result.value, movement)` (success — the schema's own transformed value, per spec)
+ * `_commitCellEdit(result.value, movement, verdict)` (success — the schema's own transformed value, per spec)
  * or, on issues, `actions._setEditingError(message)` (blocking default — editing continues, same as
  * the sync rejection UX, and the store bumps `editingRejectionCount` — the editors' commit-guard
  * re-arm nonce, single source of truth for sync AND async rejections; the editors re-arm off it,
  * never off "pending cleared", which also happens on Escape/cancel right before unmount) or
- * `_commitCellEdit(value, movement, message)` (`validationMode: "warn"` — the raw value commits and the
+ * `_commitCellEdit(value, movement, { error: message })` (`validationMode: "warn"` — the raw value commits and the
  * cell is flagged in `cellErrors`).
  *
  * Race guard: a generation counter bumped on every `commit()` call, on unmount/cancel, and when
@@ -50,20 +50,20 @@ export function useAsyncValidate(actions: AsyncValidateActions, column: AnyColum
     // Peek: a sync-resolving schema (even one that never returns a Promise) takes the sync path — computeCommit re-runs it
     let probe: StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>;
     try {
-      probe = validator["~standard"].validate(value) as StandardSchemaV1Result<unknown> | Promise<StandardSchemaV1Result<unknown>>;
+      probe = validator["~standard"].validate(value);
     } catch (error) {
       // a validator that throws is a rejection for this edit
       actions._setEditingError(errorMessage(error));
       return;
     }
-    if (!(probe instanceof Promise)) {
+    if (!isThenable<StandardSchemaV1Result<unknown>>(probe)) {
       actions._commitCellEdit(value, movement);
       return;
     }
 
     const generation = ++generationRef.current;
     setPending(true);
-    probe.then(
+    Promise.resolve(probe).then(
       (result) => {
         if (generationRef.current !== generation) return; // stale: cancelled/superseded/unmounted
         setPending(false);
@@ -71,13 +71,13 @@ export function useAsyncValidate(actions: AsyncValidateActions, column: AnyColum
           const message = formatIssues(result.issues);
           // validationMode "warn": commit the raw value and flag the cell — computeCommit's sync re-run cannot see a Promise's issues
           if (column.validationMode === "warn") {
-            actions._commitCellEdit(value, movement, message);
+            actions._commitCellEdit(value, movement, { error: message });
             return;
           }
           actions._setEditingError(message);
           return;
         }
-        actions._commitCellEdit(result.value, movement);
+        actions._commitCellEdit(result.value, movement, { value: result.value });
       },
       (error: unknown) => {
         if (generationRef.current !== generation) return; // stale: cancelled/superseded/unmounted

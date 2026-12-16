@@ -1,62 +1,125 @@
-import { aggregateRows } from "../aggregate";
-import type { AggregateReducer, ExpandedState, GroupKey, GroupLayout, GroupNode, GroupPathSegment, ServerPivotLayout } from "../group-types";
-import { expandedTest, groupIdOf, groupKeyOf, groupKeyText } from "../store/group-state";
+import { aggregateNumber, aggregateNumbers, aggregateRows } from "../aggregate";
+import type { AggregateReducer, GroupKey, GroupLayout, GroupNode, GroupPathSegment, ServerPivotLayout } from "../group-types";
+import { groupIdOf, groupKeyOf, groupKeyText, type OpenTest } from "../store/group-state";
 import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
+import { at } from "../lib/typed";
 
+/** A column and the reducer that aggregates its values in each group. */
 export type GroupAggregateSpec = { columnId: string; reducer: AggregateReducer<unknown> };
 
+/** The input of a group view build: the leaf rows, the group columns and the aggregates. */
 export type GroupBuildInput = {
   /** Data indices after the filters and the sorts that are not on a group column, in leaf order. */
   leaves: readonly number[];
   accessor: CellAccessor;
   groupBy: readonly string[];
   /** The direction of an active sort on a group column; a column without one orders ascending. */
-  directions?: ReadonlyMap<string, "asc" | "desc">;
-  aggregates?: readonly GroupAggregateSpec[];
+  directions?: ReadonlyMap<string, "asc" | "desc"> | undefined;
+  aggregates?: readonly GroupAggregateSpec[] | undefined;
   /** The data row at an index, for function reducers; `undefined` marks an unloaded row, which makes the build give up. */
-  rowAt?: (rowIndex: number) => unknown;
-  labelOf?: (columnId: string, key: GroupKey, rowIndex: number) => string;
-  onReducerError?: (columnId: string, error: unknown) => void;
+  rowAt?: ((rowIndex: number) => unknown) | undefined;
+  labelOf?: ((columnId: string, key: GroupKey, rowIndex: number) => string) | undefined;
+  onReducerError?: ((columnId: string, error: unknown) => void) | undefined;
 };
 
 /** One group with its children; the innermost level holds `leaves`, the others `groups`. */
 export type GroupBucket = { node: GroupNode; parent: GroupBucket | null; groups: GroupBucket[] | null; leaves: number[] | null };
 
 /** `pivot` holds the held set of a client pivot: its innermost groups never lay out their rows. */
-export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket>; leavesInOrder?: number[]; pivot?: ServerPivotLayout };
+export type GroupTree = { roots: GroupBucket[]; leafCount: number; owners?: Map<number, GroupBucket> | undefined; leavesInOrder?: number[] | undefined; pivot?: ServerPivotLayout | undefined };
 
+/** A built group view: the view index and its group layout. */
 export type GroupedView = { viewIndex: number[]; layout: GroupLayout };
 
 /** Gives the reader of one column: a function from a data index to the raw value. */
 type Source = (columnId: string) => (rowIndex: number) => unknown;
 
-const rawSource = (accessor: CellAccessor): Source => (columnId) => (accessor.getValue ? (rowIndex) => accessor.getValue!(rowIndex, columnId) : (rowIndex) => accessor.getText(rowIndex, columnId));
+const rawSource = (accessor: CellAccessor): Source => {
+  const { getValue } = accessor;
+  return (columnId) => (getValue ? (rowIndex) => getValue(rowIndex, columnId) : (rowIndex) => accessor.getText(rowIndex, columnId));
+};
 
-/** A source that gets each column of `rows` through the accessor once, then answers from a dense array. */
-function denseSource(accessor: CellAccessor, rows: readonly number[]): Source {
+/** Each row's group key text at one column as a small id: `texts[ids[row]]`. */
+type KeyIds = { ids: Int32Array; texts: string[] };
+
+type NamedReducer = Extract<AggregateReducer, string>;
+
+/** Gives the number a named reducer reads from each row of one column, by data index. */
+type NumbersOf = (columnId: string, reducer: NamedReducer) => Float64Array;
+
+/** The columns of a build: `source` reads a value, `keyIdsOf` gives every row's group key id, `numbersOf` the numbers a reducer reads. */
+type DenseColumns = { source: Source; keyIdsOf: (columnId: string) => KeyIds; numbersOf: NumbersOf };
+
+/** Gets each column of `rows` through the accessor once, in data order, then answers from dense arrays. */
+function denseColumns(accessor: CellAccessor, rows: readonly number[]): DenseColumns {
   const raw = rawSource(accessor);
   let size = 0;
   for (const row of rows) if (row >= size) size = row + 1;
-  const readers = new Map<string, (rowIndex: number) => unknown>();
-  return (columnId) => {
-    let reader = readers.get(columnId);
-    if (!reader) {
+  const member = new Uint8Array(size);
+  for (const row of rows) member[row] = 1;
+  const valuesByColumn = new Map<string, unknown[]>();
+  const valuesOf = (columnId: string): unknown[] => {
+    let values = valuesByColumn.get(columnId);
+    if (!values) {
       const get = raw(columnId);
-      const values = new Array<unknown>(size);
-      for (const row of rows) values[row] = get(row);
-      reader = (rowIndex) => values[rowIndex];
-      readers.set(columnId, reader);
+      values = new Array<unknown>(size).fill(undefined);
+      // data order, not leaf order: rows sit in memory in data order, so the reads stay cache friendly at 1M rows
+      for (let row = 0; row < size; row++) if (member[row] === 1) values[row] = get(row);
+      valuesByColumn.set(columnId, values);
     }
-    return reader;
+    return values;
+  };
+  const keyIdsByColumn = new Map<string, KeyIds>();
+  const numbersByReducer = new Map<string, Float64Array>();
+  return {
+    numbersOf: (columnId, reducer) => {
+      const key = `${reducer} ${columnId}`;
+      let numbers = numbersByReducer.get(key);
+      if (!numbers) {
+        const values = valuesOf(columnId);
+        numbers = new Float64Array(size).fill(Number.NaN);
+        for (let row = 0; row < size; row++) if (member[row] === 1) numbers[row] = aggregateNumber(reducer, values[row]);
+        numbersByReducer.set(key, numbers);
+      }
+      return numbers;
+    },
+    source: (columnId) => {
+      const values = valuesOf(columnId);
+      return (rowIndex) => values[rowIndex];
+    },
+    keyIdsOf: (columnId) => {
+      let keyIds = keyIdsByColumn.get(columnId);
+      if (!keyIds) {
+        const values = valuesOf(columnId);
+        const ids = new Int32Array(size);
+        const texts: string[] = [];
+        const idOfText = new Map<string, number>();
+        for (let row = 0; row < size; row++) {
+          if (member[row] !== 1) continue;
+          const key = groupKeyOf(values[row]);
+          const text = typeof key === "string" ? key : groupKeyText(key);
+          let id = idOfText.get(text);
+          if (id === undefined) {
+            id = texts.length;
+            idOfText.set(text, id);
+            texts.push(text);
+          }
+          ids[row] = id;
+        }
+        keyIds = { ids, texts };
+        keyIdsByColumn.set(columnId, keyIds);
+      }
+      return keyIds;
+    },
   };
 }
 
-function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source): Record<string, unknown> {
-  const out = Object.create(null) as Record<string, unknown>;
+function aggregatesOf(rows: readonly number[], input: Pick<GroupBuildInput, "aggregates" | "rowAt" | "onReducerError">, source: Source, numbersOf?: NumbersOf): Record<string, unknown> {
+  const out = Object.create(null) as Record<string, unknown>; // Object.create(null) is typed any; the record has no prototype keys
   for (const { columnId, reducer } of input.aggregates ?? []) {
     try {
-      out[columnId] = aggregateRows(reducer, rows, source(columnId), input.rowAt);
+      out[columnId] = numbersOf && typeof reducer === "string" ? aggregateNumbers(reducer, rows, numbersOf(columnId, reducer), source(columnId)) : aggregateRows(reducer, rows, source(columnId), input.rowAt);
     } catch (error) {
       input.onReducerError?.(columnId, error);
       out[columnId] = null;
@@ -72,7 +135,7 @@ function orderedGroups(groups: Map<string, { key: GroupKey; rows: number[] }>, c
   const compare = input.accessor.compare?.(columnId);
   const collator = sortCollator();
   rest.sort(([textA, a], [textB, b]) => {
-    const raw = compare ? compare(a.rows[0]!, b.rows[0]!) : collator.compare(textA, textB);
+    const raw = compare ? compare(at(a.rows, 0), at(b.rows, 0)) : collator.compare(textA, textB);
     const result = Number.isFinite(raw) ? raw : 0;
     if (result !== 0) return direction * result;
     return textA < textB ? -1 : textA > textB ? 1 : 0;
@@ -81,30 +144,32 @@ function orderedGroups(groups: Map<string, { key: GroupKey; rows: number[] }>, c
   return empty ? [...ordered, empty] : ordered;
 }
 
-function bucketLevel(rows: readonly number[], level: number, path: readonly GroupPathSegment[], input: GroupBuildInput, source: Source): GroupBucket[] {
-  const columnId = input.groupBy[level]!;
-  const value = source(columnId);
-  const groups = new Map<string, { key: GroupKey; rows: number[] }>();
+function bucketLevel(rows: readonly number[], level: number, path: readonly GroupPathSegment[], input: GroupBuildInput, columns: DenseColumns): GroupBucket[] {
+  const columnId = at(input.groupBy, level);
+  const value = columns.source(columnId);
+  const { ids, texts } = columns.keyIdsOf(columnId);
+  const byId = new Map<number, { key: GroupKey; rows: number[] }>();
   for (const row of rows) {
-    const key = groupKeyOf(value(row));
-    const text = typeof key === "string" ? key : groupKeyText(key);
-    const group = groups.get(text);
+    const id = ids[row] ?? 0;
+    const group = byId.get(id);
     if (group) group.rows.push(row);
-    else groups.set(text, { key, rows: [row] });
+    // the first row in leaf order gives the key, so 1 and "1" in one group keep the key they had
+    else byId.set(id, { key: groupKeyOf(value(row)), rows: [row] });
   }
+  const groups = new Map(Array.from(byId, ([id, group]) => [texts[id] ?? "", group] as const));
   const innermost = level === input.groupBy.length - 1;
   return orderedGroups(groups, columnId, input).map(({ key, rows: members }) => {
     const here = [...path, { columnId, key }];
-    const children = innermost ? null : bucketLevel(members, level + 1, here, input, source);
+    const children = innermost ? null : bucketLevel(members, level + 1, here, input, columns);
     const node: GroupNode = {
       id: groupIdOf(here),
       depth: level,
       columnId,
       key,
-      label: key === null ? "" : (input.labelOf?.(columnId, key, members[0]!) ?? groupKeyText(key)),
+      label: key === null ? "" : (input.labelOf?.(columnId, key, at(members, 0)) ?? groupKeyText(key)),
       count: members.length,
       childCount: children ? children.length : members.length,
-      aggregates: aggregatesOf(members, input, source),
+      aggregates: aggregatesOf(members, input, columns.source, columns.numbersOf),
     };
     const bucket: GroupBucket = { node, parent: null, groups: children, leaves: innermost ? members : null };
     if (children) for (const child of children) child.parent = bucket;
@@ -115,21 +180,20 @@ function bucketLevel(rows: readonly number[], level: number, path: readonly Grou
 /** Buckets `input.leaves` by `input.groupBy`, level by level, keeping each group's rows in leaf order. `null` when a leaf is an unloaded row. */
 export function buildGroupTree(input: GroupBuildInput): GroupTree | null {
   if (input.rowAt) for (const row of input.leaves) if (input.rowAt(row) === undefined) return null;
-  return { roots: bucketLevel(input.leaves, 0, [], input, denseSource(input.accessor, input.leaves)), leafCount: input.leaves.length };
+  return { roots: bucketLevel(input.leaves, 0, [], input, denseColumns(input.accessor, input.leaves)), leafCount: input.leaves.length };
 }
 
 /** Lays the tree out as view entries: a group entry (below 0) per group, and its rows only while it is open. */
-export function flattenGroupTree(tree: GroupTree, expanded: ExpandedState): GroupedView {
-  const isOpen = expandedTest(expanded);
+export function flattenGroupTree(tree: GroupTree, isOpen: OpenTest): GroupedView {
   const viewIndex: number[] = [];
   const rows: GroupNode[] = [];
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       rows.push(bucket.node);
       viewIndex.push(-rows.length);
-      if (!isOpen(bucket.node.id)) continue;
+      if (!isOpen(bucket.node.id, bucket.node.depth + 1)) continue;
       if (bucket.groups) visit(bucket.groups);
-      else if (!tree.pivot) for (const row of bucket.leaves!) viewIndex.push(row);
+      else if (!tree.pivot && bucket.leaves) for (const row of bucket.leaves) viewIndex.push(row);
     }
   };
   visit(tree.roots);
@@ -137,9 +201,9 @@ export function flattenGroupTree(tree: GroupTree, expanded: ExpandedState): Grou
 }
 
 /** The grouped view of `input.leaves`, or `null` when a leaf is an unloaded row. */
-export function buildGroupView(input: GroupBuildInput, expanded: ExpandedState): GroupedView | null {
+export function buildGroupView(input: GroupBuildInput, isOpen: OpenTest): GroupedView | null {
   const tree = buildGroupTree(input);
-  return tree ? flattenGroupTree(tree, expanded) : null;
+  return tree ? flattenGroupTree(tree, isOpen) : null;
 }
 
 /** Every row of the result in view order, collapsed groups included. */
@@ -149,7 +213,7 @@ export function leavesOfTree(tree: GroupTree): number[] {
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       if (bucket.groups) visit(bucket.groups);
-      else for (const row of bucket.leaves!) out.push(row);
+      else if (bucket.leaves) for (const row of bucket.leaves) out.push(row);
     }
   };
   visit(tree.roots);
@@ -164,7 +228,7 @@ export function ownersOf(tree: GroupTree): Map<number, GroupBucket> {
   const visit = (buckets: readonly GroupBucket[]): void => {
     for (const bucket of buckets) {
       if (bucket.groups) visit(bucket.groups);
-      else for (const row of bucket.leaves!) owners.set(row, bucket);
+      else if (bucket.leaves) for (const row of bucket.leaves) owners.set(row, bucket);
     }
   };
   visit(tree.roots);
@@ -199,7 +263,7 @@ export function refreshGroupAggregates(tree: GroupTree, touchedRows: readonly nu
     for (const row of touchedRows) for (let bucket = owners.get(row) ?? null; bucket && !stale.has(bucket); bucket = bucket.parent) stale.add(bucket);
   }
   const replaced = new Map<string, GroupNode>();
-  const leavesOf = (bucket: GroupBucket): number[] => (bucket.leaves ? bucket.leaves : bucket.groups!.flatMap(leavesOf));
+  const leavesOf = (bucket: GroupBucket): number[] => bucket.leaves ?? bucket.groups?.flatMap(leavesOf) ?? [];
   for (const bucket of stale) {
     bucket.node = { ...bucket.node, aggregates: aggregatesOf(leavesOf(bucket), input, source) };
     replaced.set(bucket.node.id, bucket.node);

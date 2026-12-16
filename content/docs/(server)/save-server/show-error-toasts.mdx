@@ -1,0 +1,77 @@
+---
+title: Show error toasts
+description: Show one toast for each failed load, refused save, and failed add-on request with the grid's onError, and offer Retry where the grid can repeat the request.
+icon: BellRing
+type: task
+aliases: ["toast", "notify on error", "error callback", "onError"]
+---
+
+A load, a save, or a request of an add-on can fail. The grid's `onError` receives each failure once, with a ready `message` and, where the grid can repeat the request, `retry`. One callback shows all of them as toasts.
+
+<ComponentPreview name="data-grid-error-toasts-demo" />
+
+## Show a toast per failure [#toast-per-failure]
+
+Pass `onError` to `DataGrid` or `DataGridProvider`. This grid shows each failure with [sonner](https://sonner.emilkowal.ski) and offers Retry:
+
+```tsx
+"use client";
+
+import { toast } from "sonner";
+import { DataGrid, type GridErrorEvent } from "@/components/data-grid/data-grid";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
+import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
+import { Toaster } from "@/components/ui/sonner";
+import { columns, type Order } from "./orders";
+import { loadPage, sendChange } from "./api";
+
+function showErrorToast({ code, message, retry }: GridErrorEvent) {
+  toast.error(message, {
+    id: code,
+    action: retry ? { label: "Retry", onClick: retry } : undefined,
+  });
+}
+
+export function OrdersGrid() {
+  const server = useDataGridServerRows<Order>({
+    fetchRows: loadPage,
+    onSave: sendChange,
+  });
+  return (
+    <>
+      <DataGrid aria-label="Rows"
+        {...server.gridProps}
+        className="h-96"
+        columns={columns}
+        onError={showErrorToast}
+      />
+      <DataGridPaginationBar {...server.pager} />
+      <Toaster />
+    </>
+  );
+}
+```
+
+The toast id is the `code`, so a second failure of the same kind replaces the first toast. `onError` receives an event object, not the error. To log the error with its stack, pass `event.error` to your logger.
+
+## What reaches onError [#what-reaches-onerror]
+
+- A failed request of `useDataGridServerRows` arrives as `load-failed`, with `retry`.
+- A refused save arrives as `save-refused`, a save past `saveTimeoutMs` as `save-timeout`, and a conflict that `resolveSaveConflict` cannot settle in 3 rounds as `save-conflict-limit`. A save event lists its rows in `rowIds`.
+- The add-ons send their own codes, such as `views-load-failed` or `export-failed`. [Operational errors](/docs/events-state/event-shapes#operational-errors) lists every code.
+
+The grid still shows each failure in its own UI. It shows the error state with Retry, the failed mark of a row, and the message of a dialog. The toast comes on top.
+
+A callback of the operation itself wins over `onError`. With `onSaveRejected` on the grid, a refused save goes there. A throw in your own code, such as in `onCellClick`, is no operational error. It goes to `reportError`, never to `onError`.
+
+`message` comes from `labels`, so a translated grid shows translated toasts. The [code table](/docs/events-state/event-shapes#operational-errors) names the label of each code. A lookup column takes `labels.lookup.loadFailed`, and its own `options.labels` wins. The Retry text of the toast is your own. For your own text, switch on `code`. To log a failure, pass `event.error`: the event itself is a plain object without a stack.
+
+## Log failures on the server [#server-log]
+
+On the server, `handleGridRequest` takes its own `onRequestError` for each answer other than 200. See [Query layer errors](/docs/contracts/query-layer-errors#on-request-error).
+
+## Related
+
+- [Handle failures](/docs/server-path/handle-failures)
+- [Handle refused saves](/docs/save-server/handle-refused-saves)
+- [Event shapes](/docs/events-state/event-shapes#operational-errors)

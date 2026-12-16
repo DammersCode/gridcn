@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import type { CellPatch, ColumnDef, DataChange, FilterSpec, SortSpec } from "../data-grid";
+import type { CellPatch, ColumnDef, DataChange, FilterSpec, SearchMode, SortSpec } from "../data-grid";
 import {
   DataGridProvider,
   useDataGridInternalActions,
@@ -11,15 +11,16 @@ import {
   useDataGridSearchMatches,
   useDataGridSelection,
   useDataGridStore,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridViewIndex,
   useDataGridViewStale,
 } from "../store";
 import { INCREMENTAL_PATCH_LIMIT } from "../sort-filter";
 import { cellTypes } from "../cell-types/cell-types";
-import { INCREMENTAL_VIEW_ASSERT_RATE, setIncrementalAssertRate } from "./compute";
+import { INCREMENTAL_VIEW_ASSERT_RATE } from "./compute";
 import * as compute from "./compute";
-import { createRowIndexCache, diffRowIndex, resolveReorder, touchesViewInputs, viewRowOfDataIndex } from "./row-index";
+import { createRowIndexCache, viewRowOfDataIndex } from "./row-index";
+import { diffRowIndex } from "../test/row-index-diff.test-helper";
 import * as sortFilter from "../sort-filter";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -42,7 +43,7 @@ function rows(): Row[] {
 
 const getRowId = (r: Row) => r.id;
 
-type HarnessProps = {
+type HarnessProps = { searchMode?: SearchMode } & {
   data?: Row[];
   defaultData?: Row[];
   sortState?: SortSpec[];
@@ -61,7 +62,7 @@ function useHarness() {
     viewIndex: useDataGridViewIndex(),
     viewStale: useDataGridViewStale(),
     searchMatches: useDataGridSearchMatches(),
-    firstRow: useDataGridRow(0) as Row | undefined,
+    firstRow: useDataGridRow<Row>(0),
   };
 }
 
@@ -489,13 +490,13 @@ describe("updateCells — sort/filter reconciliation", () => {
   });
 
   it("a sort change reconciles the stale view naturally", () => {
-    // uncontrolled sort, so setSorts writes the store itself (a controlled sortState waits for the prop).
+    // uncontrolled sort, so setSortState writes the store itself (a controlled sortState waits for the prop).
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     expect(result.current.viewStale).toBe(true);
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     expect(result.current.viewIndex).toEqual([0, 1, 2]);
     expect(result.current.viewStale).toBe(false);
   });
@@ -540,7 +541,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("reconcileView replays every deferred batch, not just the last one", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     act(() => result.current.actions.updateCells([{ rowId: "c", columnId: "name", value: "Zeta" }], { source: "stream" }));
@@ -552,7 +553,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("an immediate batch after a deferred one lands both rows correctly", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
     act(() =>
       result.current.actions.updateCells([{ rowId: "c", columnId: "name", value: "Zeta" }], { source: "stream", reorder: "immediate" }),
@@ -565,9 +566,9 @@ describe("updateCells — incremental view maintenance", () => {
       defaultData: rows(),
       createRow: (index: number) => ({ id: `new-${index}`, name: "Aaa", price: 0 }),
     });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Yankee" }], { source: "stream" }));
-    act(() => result.current.actions.insertRow(0, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
     act(() => result.current.actions.reconcileView());
     // The insert landed at data index 1 (view row 0 still points there while the view is stale), so
     // data is [a(Yankee), new(Aaa), b(Alice), c(Bob)] -> Aaa, Alice, Bob, Yankee.
@@ -576,7 +577,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("stays correct after a user edit between two streaming ticks", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Yankee" }], { source: "stream" }));
     // commitCellValue writes a value outside updateCells, so the pending set can no longer be trusted.
     act(() => result.current.actions.commitCellValueAt({ col: 0, row: 0 }, "Xray"));
@@ -587,7 +588,7 @@ describe("updateCells — incremental view maintenance", () => {
 
   it("a later immediate batch still places rows a wrong `never` assertion moved", () => {
     const { result } = renderHarness({ defaultData: rows() });
-    act(() => result.current.actions.setSorts(sortByName));
+    act(() => result.current.actions.setSortState(sortByName));
     // The caller asserts nothing view-relevant changed, but `name` IS the sort column.
     act(() =>
       result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream", reorder: "never" }),
@@ -601,11 +602,11 @@ describe("updateCells — incremental view maintenance", () => {
   });
 
   it("the dev assertion re-derives the full index and agrees with it on every tick", () => {
-    setIncrementalAssertRate(1);
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0);
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { result } = renderHarness({ defaultData: rows() });
-      act(() => result.current.actions.setSorts(sortByName));
+      act(() => result.current.actions.setSortState(sortByName));
       for (const value of ["Aaron", "Mike", "Zeta", "Bravo"]) {
         act(() =>
           result.current.actions.updateCells([{ rowId: "a", columnId: "name", value }], { source: "stream", reorder: "immediate" }),
@@ -616,22 +617,18 @@ describe("updateCells — incremental view maintenance", () => {
       expect(result.current.viewIndex).toEqual([1, 2, 0]);
     } finally {
       spy.mockRestore();
-      setIncrementalAssertRate(0);
+      randomSpy.mockRestore();
     }
   });
 
   it("at the real default rate, the dev assertion samples rather than firing always or never", () => {
-    // exercises the module's own default (0.05), not a test-forced 0/1 — a stubbed RNG makes the sample deterministic.
-    // buildViewIndex is the reference rebuild the valve calls only when it samples, so counting its
-    // calls is the real signal for "did sampling fire this tick" (Math.random's call count is not,
-    // since the condition calls it unconditionally every tick regardless of outcome).
-    setIncrementalAssertRate(INCREMENTAL_VIEW_ASSERT_RATE);
+    // A stubbed RNG picks the sample; buildViewIndex runs only on a sampled tick, so its call count shows the sample.
     const buildSpy = vi.spyOn(sortFilter, "buildViewIndex");
     const randomSpy = vi.spyOn(Math, "random");
     try {
       const { result } = renderHarness({ defaultData: rows() });
-      act(() => result.current.actions.setSorts(sortByName));
-      buildSpy.mockClear(); // drop the setSorts rebuild — only the patch ticks below are under test
+      act(() => result.current.actions.setSortState(sortByName));
+      buildSpy.mockClear(); // drop the setSortState rebuild — only the patch ticks below are under test
 
       // below the rate: this tick samples, so the reference rebuild runs once more.
       randomSpy.mockReturnValueOnce(INCREMENTAL_VIEW_ASSERT_RATE - 0.01);
@@ -645,7 +642,6 @@ describe("updateCells — incremental view maintenance", () => {
     } finally {
       randomSpy.mockRestore();
       buildSpy.mockRestore();
-      setIncrementalAssertRate(0);
     }
   });
 
@@ -656,7 +652,7 @@ describe("updateCells — incremental view maintenance", () => {
       price: i,
     }));
     const { result } = renderHarness({ defaultData: many });
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "desc" }]));
     const patches: CellPatch[] = many.map((r, i) => ({ rowId: r.id, columnId: "price", value: many.length - i }));
     act(() => result.current.actions.updateCells(patches, { source: "stream", reorder: "immediate" }));
     // every price inverted, so desc-by-price is now ascending data order
@@ -704,7 +700,7 @@ describe("updateCells — interaction state is never moved", () => {
   it("contrasts with applyCellUpdates, which moves the selection to the touched rect by design", () => {
     const { result } = renderInteraction();
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "price", value: 2 }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "price", value: 2 }], { source: "paste" }));
     expect(result.current.activeCell).toEqual({ col: 1, row: 2 });
   });
 });
@@ -808,7 +804,7 @@ describe("rowId index maintenance — one case per mutation path", () => {
     const onDataChange = vi.fn();
     const { result } = renderHarness({ onDataChange, defaultData: rows() });
     warm(result);
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "Pasted" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 2, columnId: "name", value: "Pasted" }], { source: "paste" }));
     act(() => result.current.actions.updateCells([{ rowId: "c", columnId: "price", value: 100 }], { source: "stream" }));
     const next = lastData(onDataChange);
     expect(next.find((r) => r.id === "c")).toMatchObject({ name: "Pasted", price: 100 });
@@ -1011,13 +1007,13 @@ describe("controlled echo detection", () => {
           getRowId={getRowId}
           onDataChange={onDataChange}
           sortState={stableSort}
-          cellTypes={{ note: noteType } as never}
+          cellTypes={{ note: noteType }}
         >
           {children}
         </DataGridProvider>
       );
     }
-    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     const registry = result.current.store.getState().cellTypes;
     const before = result.current.viewIndex;
     act(() => result.current.actions.updateCells([{ rowId: "a", columnId: "name", value: "Aaron" }], { source: "stream" }));
@@ -1033,7 +1029,7 @@ describe("controlled echo detection", () => {
     const stableSort: SortSpec[] = [{ columnId: "price", direction: "asc" }];
     const priceColumns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name" },
-      { id: "price", header: "Price", accessorKey: "price", type: "price" as never },
+      { id: "price", header: "Price", accessorKey: "price", type: "price" },
     ];
     const data = rows();
     function Wrapper({ children }: { children: ReactNode }) {
@@ -1043,7 +1039,7 @@ describe("controlled echo detection", () => {
         </DataGridProvider>
       );
     }
-    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    const { result, rerender } = renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
     expect(result.current.viewIndex).toEqual([1, 0, 2]);
     const registry = result.current.store.getState().cellTypes;
     registryProp = { price: byPriceDesc };
@@ -1119,19 +1115,19 @@ describe("row-index helpers", () => {
     expect(cache.resolve(data, getRowId as (row: unknown, i: number) => string)).not.toBe(first);
   });
 
-  it("rebase carries the map onto a value-only rebuild of the array", () => {
+  it("rebaseUpdated with no written rows carries the map onto a value-only rebuild of the array", () => {
     const cache = createRowIndexCache();
     const data = rows();
     const first = cache.resolve(data, getRowId as (row: unknown, i: number) => string);
     const next = data.slice();
     next[1] = { ...next[1]!, price: 999 };
-    cache.rebase(next);
+    cache.rebaseUpdated(data, next, getRowId as (row: unknown, i: number) => string, []);
     expect(cache.resolve(next, getRowId as (row: unknown, i: number) => string)).toBe(first);
   });
 
-  it("rebase on a cold cache stays cold", () => {
+  it("rebaseUpdated on a cold cache stays cold", () => {
     const cache = createRowIndexCache();
-    cache.rebase(rows());
+    cache.rebaseUpdated(rows(), rows(), getRowId as (row: unknown, i: number) => string, []);
     const map = cache.resolve(rows(), getRowId as (row: unknown, i: number) => string);
     expect(map.size).toBe(3);
   });
@@ -1177,39 +1173,6 @@ describe("row-index helpers", () => {
       diffRowIndex(cached, reordered, getRowId as (row: unknown, i: number) => string).sort(),
     ).toEqual(["a", "c", "gone"]);
   });
-
-  const patches: CellPatch[] = [{ rowId: "a", columnId: "price", value: 1 }];
-
-  it("touchesViewInputs is false with no sort or filter", () => {
-    expect(touchesViewInputs(patches, [], [])).toBe(false);
-  });
-
-  it("touchesViewInputs is true for a patched sort column", () => {
-    expect(touchesViewInputs(patches, [{ columnId: "price", direction: "asc" }], [])).toBe(true);
-  });
-
-  it("touchesViewInputs is true for a patched filter column", () => {
-    expect(touchesViewInputs(patches, [], [{ columnId: "price", operator: "contains", value: "1" }])).toBe(true);
-  });
-
-  it("touchesViewInputs is true for a patched column used only inside a group", () => {
-    const tree = [{ join: "or" as const, filters: [{ columnId: "name", operator: "contains" as const, value: "a" }, { join: "and" as const, filters: [{ columnId: "price", operator: "gt" as const, value: "1" }] }] }];
-    expect(touchesViewInputs(patches, [], tree)).toBe(true);
-  });
-
-  it("touchesViewInputs is false for a sort on another column", () => {
-    expect(touchesViewInputs(patches, [{ columnId: "name", direction: "asc" }], [])).toBe(false);
-  });
-
-  it("resolveReorder downgrades defer to never when nothing view-relevant was touched", () => {
-    expect(resolveReorder(undefined, patches, [{ columnId: "name", direction: "asc" }], [])).toBe("never");
-    expect(resolveReorder("defer", patches, [{ columnId: "price", direction: "asc" }], [])).toBe("defer");
-  });
-
-  it("resolveReorder passes immediate and never through unchanged", () => {
-    expect(resolveReorder("immediate", patches, [], [])).toBe("immediate");
-    expect(resolveReorder("never", patches, [{ columnId: "price", direction: "asc" }], [])).toBe("never");
-  });
 });
 
 
@@ -1223,14 +1186,14 @@ describe("direct write paths — viewStale and searchMatches", () => {
     const { result } = renderHarness({ sortState: sortByName });
     expect(result.current.viewStale).toBe(false);
     // view order under name-asc is [Alice(b), Bob(c), Charlie(a)]; viewRow 0 is row "b".
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     expect(result.current.viewStale).toBe(true);
     expect(result.current.viewIndex).toEqual([1, 2, 0]);
   });
 
   it("reconcileView recovers the order applyCellUpdates deferred", () => {
     const { result } = renderHarness({ sortState: sortByName });
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     act(() => result.current.actions.reconcileView());
     expect(result.current.viewIndex).toEqual([2, 0, 1]);
     expect(result.current.viewStale).toBe(false);
@@ -1251,25 +1214,25 @@ describe("direct write paths — viewStale and searchMatches", () => {
     expect(result.current.viewStale).toBe(true);
   });
 
-  it("commitCellEdit flips viewStale when it writes a sort column", () => {
+  it("commitEditing flips viewStale when it writes a sort column", () => {
     const { result } = renderHarness({ sortState: sortByName });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("Zulu"));
+    act(() => result.current.actions.commitEditing("Zulu"));
     expect(result.current.viewStale).toBe(true);
   });
 
   it("leaves viewStale false when the written column feeds neither sort nor filter", () => {
     const { result } = renderHarness({ sortState: sortByName });
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: 999 }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "price", value: 999 }], { source: "paste" }));
     expect(result.current.viewStale).toBe(false);
   });
 
   it("applyCellUpdates recomputes searchMatches for the value it just wrote", () => {
-    const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Zulu"));
+    const { result } = renderHarness({ searchMode: "highlight" });
+    act(() => result.current.actions.setSearchText("Zulu"));
     expect(result.current.searchMatches).toHaveLength(0);
 
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
 
     expect(result.current.searchMatches).toHaveLength(1);
     expect(result.current.searchMatches[0]).toMatchObject({ row: 0, columnId: "name" });
@@ -1277,41 +1240,41 @@ describe("direct write paths — viewStale and searchMatches", () => {
 
   it("applyCellUpdates drops a searchMatch whose cell no longer matches", () => {
     const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Charlie"));
+    act(() => result.current.actions.setSearchText("Charlie"));
     expect(result.current.searchMatches).toHaveLength(1);
 
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
 
     expect(result.current.searchMatches).toHaveLength(0);
   });
 
   it("deleteSelection drops the searchMatch on the cleared cell", () => {
     const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Charlie"));
+    act(() => result.current.actions.setSearchText("Charlie"));
     act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
     act(() => result.current.actions.deleteSelection());
     expect(result.current.searchMatches).toHaveLength(0);
   });
 
   it("commitCellValue recomputes searchMatches", () => {
-    const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Zulu"));
+    const { result } = renderHarness({ searchMode: "highlight" });
+    act(() => result.current.actions.setSearchText("Zulu"));
     act(() => result.current.actions.commitCellValueAt({ col: 0, row: 0 }, "Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
-  it("commitCellEdit recomputes searchMatches", () => {
-    const { result } = renderHarness();
-    act(() => result.current.actions.setSearch("Zulu"));
+  it("commitEditing recomputes searchMatches", () => {
+    const { result } = renderHarness({ searchMode: "highlight" });
+    act(() => result.current.actions.setSearchText("Zulu"));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("Zulu"));
+    act(() => result.current.actions.commitEditing("Zulu"));
     expect(result.current.searchMatches).toHaveLength(1);
   });
 
   it("allocates no new search state when no search is active", () => {
     const { result } = renderHarness();
     const before = result.current.searchMatches;
-    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], "paste"));
+    act(() => result.current.actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Zulu" }], { source: "paste" }));
     expect(result.current.searchMatches).toBe(before);
   });
 });
@@ -1348,7 +1311,7 @@ describe("updateCells — verdict", () => {
         { patchIndex: 1, reason: "unknown-row" },
         { patchIndex: 2, reason: "unknown-column" },
         { patchIndex: 3, reason: "invalid" },
-        { patchIndex: 4, reason: "readonly" },
+        { patchIndex: 4, reason: "readOnly" },
         { patchIndex: 5, reason: "no-op" },
       ],
     });
@@ -1370,11 +1333,11 @@ describe("updateCells — verdict", () => {
     warn.mockRestore();
   });
 
-  it('skips each patch with reason "readonly" on a grid-level readOnly for source "edit"', () => {
+  it('skips each patch with reason "readOnly" on a grid-level readOnly for source "edit"', () => {
     const { result } = renderHarness({ readOnly: true });
     expect(result.current.actions.updateCells([{ rowId: "a", columnId: "price", value: 1 }], { source: "edit" })).toEqual({
       applied: 0,
-      skipped: [{ patchIndex: 0, reason: "readonly" }],
+      skipped: [{ patchIndex: 0, reason: "readOnly" }],
       pending: false,
     });
   });
@@ -1492,13 +1455,13 @@ describe("row operations under sortMode server", () => {
         </DataGridProvider>
       );
     }
-    return renderHook(() => ({ ...useHarness(), store: useDataGridStoreApi() }), { wrapper: Wrapper });
+    return renderHook(() => ({ ...useHarness(), store: useDataGridRawStore() }), { wrapper: Wrapper });
   }
 
   it("insertRow moves the active cell like an unsorted grid", () => {
     const { result } = renderServer();
     act(() => result.current.store.getState().actions.setActiveCellAt({ col: 0, row: 2 }));
-    act(() => result.current.actions.insertRow(0, "above"));
+    act(() => result.current.actions.insertRowsAt(0, 1, "above"));
     expect(result.current.store.getState().activeCell?.row).toBe(3);
   });
 
@@ -1509,9 +1472,9 @@ describe("row operations under sortMode server", () => {
     expect(result.current.store.getState().activeCell?.row).toBe(3);
   });
 
-  it("reorderRows is a no-op while the server sort owns the order", () => {
+  it("moveRowsAt is a no-op while the server sort owns the order", () => {
     const { result } = (vi.spyOn(console, "warn").mockImplementation(() => {}), renderServer());
-    expect(result.current.actions.reorderRows(0, 2)).toBe(false);
+    expect(result.current.actions.moveRowsAt(0, 2)).toMatchObject({ ok: false });
   });
 });
 

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { IS_CI, budget, ciFactor } from "./perf-budget.test-helper";
+import { describe, expect, it, vi } from "vitest";
+import { IS_CI, budget, ciFactor, fastestRatio } from "./perf-budget.test-helper";
 
 describe("perf budget", () => {
   it("detects CI only for the string true", () => {
@@ -28,5 +28,21 @@ describe("perf budget", () => {
     expect(budget({ floor: 50, cap: 200, k: 3, reference: 120, ci: true })).toBe(360);
     expect(budget({ floor: 50, cap: 200, k: 3, reference: 1_000, ci: true })).toBe(400);
     expect(budget({ floor: 50, cap: 200, ci: true, ciFactor: 3 })).toBe(150);
+  });
+
+  it("times a fixed number of rounds after the warmup and keeps the fastest run of each side", () => {
+    let clock = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const run = (durations: number[]) => () => void (clock += durations.shift() ?? 1);
+    try {
+      // warmup 50/10 is dropped; the ratio is 1.2 after the first round, and the rounds still run to the fastest 9/10
+      let rounds = 0;
+      const subject = run([50, 12, 30, 9, 30]);
+      const reference = run([10, 10, 10, 10, 10]);
+      expect(fastestRatio(() => (rounds++, subject()), reference, { rounds: 4 })).toEqual({ ratio: 0.9, subjectMs: 9, referenceMs: 10 });
+      expect(rounds).toBe(5);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

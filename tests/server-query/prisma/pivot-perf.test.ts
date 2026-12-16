@@ -51,7 +51,7 @@ async function make(name: "sqlite" | "pg", db: PrismaDatabase): Promise<void> {
     tenantId: { type: "number", numeric: "int4", serverOnly: true },
   });
   // 10,001 groups: the group count reads past the default `maxGroupRows` of 10,000.
-  queries.set(name, createPrismaGridQuery<Record<string, unknown>, { tenantId: number }>({ model: db.client.item, provider: PROVIDER[name], columns, rowScope: (context) => ({ tenantId: context.tenantId }), maxGroupRows: 20_000 }) as Query);
+  queries.set(name, createPrismaGridQuery<Record<string, unknown>, { tenantId: number }>({ model: db.client.item, provider: PROVIDER[name], columns, rowScope: (context) => ({ tenantId: context.tenantId }), maxGroupRows: 20_000 }));
 }
 
 beforeAll(async () => {

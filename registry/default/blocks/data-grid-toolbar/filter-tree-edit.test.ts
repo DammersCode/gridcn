@@ -13,14 +13,14 @@ describe("withNot", () => {
     expect("not" in withNot({ ...group, not: true }, false)).toBe(false);
   });
   it("is kept by updateNode edits of a child", () => {
-    const next = updateNode([{ ...group, not: true, filters: [leaf("b")] }], "b", (node) => ({ ...node, filterId: "b" }) as FilterNode);
+    const next = updateNode([{ ...group, not: true, filters: [leaf("b")] }], "b", (node) => ({ ...node, filterId: "b" }));
     expect(next[0]).toMatchObject({ not: true });
   });
 });
 
 describe("filter tree edits", () => {
   it("updateNode edits a nested row", () => {
-    const next = updateNode(tree(), "c", (node) => ({ ...node, filterId: "c", columnId: "city", operator: "equals" }) as FilterNode);
+    const next = updateNode(tree(), "c", (node) => ({ ...node, filterId: "c", columnId: "city", operator: "equals" }));
     expect(JSON.stringify(next)).toContain('"columnId":"city"');
   });
 

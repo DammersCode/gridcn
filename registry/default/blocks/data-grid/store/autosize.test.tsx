@@ -2,22 +2,15 @@ import { act, render } from "@testing-library/react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, getInternalActions, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { DataGridRoot } from "../root";
 import { DataGridHeader } from "../header";
 import { DataGridBody } from "../body";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
-// jsdom has no real canvas 2d context; stub `measureText` with a char-count-based width
-// (7px/char) so the committed widths below are deterministic.
-beforeAll(() => {
-  HTMLCanvasElement.prototype.getContext = ((contextId: string) => {
-    if (contextId !== "2d") return null;
-    return {
-      set font(_value: string) {},
-      measureText: (text: string) => ({ width: text.length * 7 }),
-    };
-  }) as typeof HTMLCanvasElement.prototype.getContext;
-});
+beforeAll(() => stubCanvasMeasure());
 
 type Row = { id: string; a: string; b: string };
 
@@ -43,7 +36,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (
@@ -194,6 +187,40 @@ describe("autosizeOnMount", () => {
     render(compose({ autosizeOnMount: { columnIds: ["b"] }, onColumnLayoutChange }));
     const snapshot = onColumnLayoutChange.mock.calls[0]![0] as { widths: Record<string, number> };
     expect(snapshot.widths).toEqual({ b: MEASURED.b }); // a untouched → not in the saved widths
+  });
+
+  it("warns once for all unknown column ids of one call", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(compose({ autosizeOnMount: { columnIds: ["b", "nope", "ghost"] } }));
+    const unknown = warn.mock.calls.filter(([text]) => String(text).includes("unknown column id"));
+    warn.mockRestore();
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]![0]).toContain('"nope", "ghost"');
+  });
+});
+
+describe("the lead in front of the cell text", () => {
+  // rows 1 > 2 > 3 at levels 1, 2, 3: a level adds the 16 px indent, the tree toggle 28 px, the detail toggle 24 px
+  const getParentId = (row: Row) => ({ "2": "1", "3": "2" })[row.id] ?? null;
+  const tree: Props = { tree: treeData, getParentId, defaultExpanded: { mode: "expanded", ids: [] } };
+  const measure = (props: Props) => {
+    const { store } = mount(props);
+    registerFonts(store());
+    let returned: Record<string, number> = {};
+    act(() => {
+      returned = store().getState().actions.autosizeColumns({ includeHeader: false });
+    });
+    return returned;
+  };
+
+  it("adds the indent and the toggle of each tree row in the tree column only", () => {
+    expect(measure(tree)).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: MEASURED.b });
+  });
+
+  it("adds the detail toggle in the toggle column, also next to the tree lead", () => {
+    expect(measure({ detail: detailRows, renderDetail: () => null })).toEqual({ a: 24 + 35 + 20, b: MEASURED.b });
+    expect(measure({ ...tree, detail: detailRows, renderDetail: () => null, detailToggleColumn: "b" })).toEqual({ a: 2 * 16 + 28 + 7 + 20, b: 24 + 7 + 20 });
+    expect(measure({ ...tree, detail: detailRows, renderDetail: () => null })).toEqual({ a: 2 * 16 + 28 + 24 + 7 + 20, b: MEASURED.b });
   });
 });
 

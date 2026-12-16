@@ -1,0 +1,175 @@
+---
+title: Multi-select column
+description: Add a cell type that holds several choices per cell, shows them as chips, and edits them in a checklist.
+icon: ListChecks
+type: feature
+aliases: ["tags", "multi select", "labels column", "tag column", "multiple choices"]
+---
+
+A `select` cell holds one choice. A tags or labels column holds several. The `multiSelect` cell type stores a list of choice values and shows each value as a chip. Its editor is a checklist with a search box.
+
+<ComponentPreview name="data-grid-multi-select-demo" />
+
+<InstallCommand item="data-grid-multi-select" manual manualSlot={<ManualInstall item="data-grid-multi-select" />} />
+
+Register the type and give the column its choices:
+
+```tsx
+import {
+  multiSelectCellType,
+  type MultiSelectValue,
+} from "@/components/data-grid-multi-select/data-grid-multi-select";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Ticket = { id: string; title: string; labels: MultiSelectValue };
+
+const columns = defineColumns<Ticket>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+  {
+    id: "labels",
+    header: "Labels",
+    accessorKey: "labels",
+    type: "multiSelect",
+    options: {
+      choices: [
+        { value: "bug", label: "Bug", color: "var(--chart-1)" },
+        { value: "docs", label: "Docs" },
+        "UI",
+      ],
+    },
+  },
+]);
+
+export function Tickets({ tickets }: { tickets: Ticket[] }) {
+  return (
+    <DataGrid aria-label="Rows"
+      defaultData={tickets}
+      cellTypes={{ multiSelect: multiSelectCellType }}
+      columns={columns}
+    />
+  );
+}
+```
+
+`choices` takes the same entries as the `choices` of `select`. A string is its own value and label. A `color` tints the chip of that choice. Pass a new array to change the choices.
+
+## The stored value
+
+A cell holds a `readonly string[]` of choice values in the order of `choices`, for example `["bug", "docs"]`. An empty cell holds `[]`. The grid reads `null` and `undefined` as empty, and it never writes them.
+
+A stored value that is not in `choices` stays in the cell. The cell shows its raw text, the editor lists it after the choices, and the user can uncheck it.
+
+The cell shows chips on one line at their full width. It shows each chip that fits the column whole, then `+N` for the rest, and the count follows a column resize. Only a single chip that does not fit is shortened. Hover `+N`, or focus the cell, to see a tooltip with the hidden labels. Escape closes the tooltip. Assistive technology reads every label. Autosize fits the column to the chips.
+
+## Editing
+
+Press <kbd>Enter</kbd>, <kbd>F2</kbd>, or <kbd>Space</kbd>, or double-click the cell, to open the editor. Typing a character opens it with that character in the search box.
+
+| Key | Action |
+| --- | --- |
+| Type | Show the choices whose label holds the text or whose value is the text. Highlight the exact match, or else the first one. |
+| <kbd>ArrowDown</kbd>, <kbd>ArrowUp</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move the highlight. |
+| <kbd>Enter</kbd> on a highlighted choice | Check or uncheck the choice. Then clear the search and the highlight. |
+| <kbd>Enter</kbd> with no highlight | Save the list and move down one row. |
+| <kbd>Backspace</kbd> in an empty search box | Uncheck the last value. A live region reads "Removed" and its label. |
+| <kbd>Tab</kbd>, <kbd>Shift+Tab</kbd> | Save the list. The focus returns to the cell. |
+| <kbd>Escape</kbd> | Close the editor and keep the old list. |
+| <kbd>Delete</kbd> (cell not in edit) | Clear the cell. |
+
+A click on a choice checks or unchecks it, and the editor stays open. A click outside the editor saves the list. During an IME composition, <kbd>Enter</kbd>, <kbd>Escape</kbd>, and <kbd>Backspace</kbd> act on the composition, not on the cell. The editor adds or removes only the values that you change, and the other values keep their stored order. A list that did not change writes nothing.
+
+### Create a choice [#create]
+
+With `onCreateChoice`, search text that equals no label or value, in any letter case, adds a "Create" option at the end of the list. <kbd>Enter</kbd> on that option, or a click on it, calls your function. Return the new choice, or `null`. The editor checks the choice. Add it to `choices`, which your app owns:
+
+```tsx
+import { useMemo, useState } from "react";
+import { defineColumns } from "@/components/data-grid/data-grid";
+import type { MultiSelectChoice } from "@/components/data-grid-multi-select/data-grid-multi-select";
+
+type Ticket = { labels: string[] };
+
+function useTicketColumns() {
+  const [choices, setChoices] = useState<MultiSelectChoice[]>(["Bug"]);
+  return useMemo(
+    () =>
+      defineColumns<Ticket>()([
+        {
+          id: "labels",
+          header: "Labels",
+          accessorKey: "labels",
+          type: "multiSelect",
+          options: {
+            choices,
+            onCreateChoice: ({ text }) => {
+              setChoices((current) => [...current, text]);
+              return text;
+            },
+          },
+        },
+      ]),
+    [choices],
+  );
+}
+```
+
+A promise marks the search box busy, and `signal` aborts when the editor closes. Paste, fill, and import never create a choice.
+
+## Options
+
+{/* props: MultiSelectOptions */}
+
+| Option | Effect | Default |
+| --- | --- | --- |
+| `choices` | The choices, as strings or `{ value, label, color }` objects. | required |
+| `maxChips` | Most chips, also in a wide column. | 20 (the most a cell renders) |
+| `labels` | Text for `search`, `noResults`, `selectedCount`, `moreCount`, `create`, and `removed`. | English |
+| `onCreateChoice` | Creates a choice from the search text. | none |
+
+[Multi-select options](/docs/add-options/cell-types/multi-select-options) lists every option and the label defaults.
+
+## Clipboard, fill, import, and export
+
+- Copy, export, and print write the labels in stored order, joined by `", "`. Print writes the plain labels, so the next two rules do not apply to it.
+- If a label is empty, or reads back as another choice, the text holds the choice value in its place. For example, the second of two choices with the label "Open" copies as its value.
+- If an entry is empty, holds a comma or a quote, or starts or ends with a space, it is in double quotes. A quote in it becomes `""`.
+- Paste, fill, import, and find and replace read that text. Each entry matches a choice value, or else a label in any letter case. The grid drops repeated entries and stores the list in the order of `choices`.
+- If one entry matches no choice, the cell keeps its value, and the grid reports the text to `onValidationError`. As a result, a value outside `choices` pastes only if its text matches a choice, and then as that choice.
+- The grid rejects a text over 10,000 characters or with more than 1,000 entries, also the copy of a cell with more text.
+- XLSX export writes the text, not a list.
+
+## Sort, search, filter, and group
+
+- Sort compares the lists entry by entry in the order of the `select` labels. Values outside `choices` sort after the choices. If one list starts with the other, the shorter list comes first.
+- Quick search reads the copy text.
+- The filter operators are `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. `isAnyOf` keeps a row that holds any of the values. `isNoneOf` keeps a row that holds none of them. To keep rows that hold all of the values, add one `isAnyOf` row for each value in an `and` group.
+- The header filter lists each value once with the number of rows that hold it, plus a Blanks entry.
+- Group-by puts rows with the same list in one group. A row joins one group only, and an empty list joins the empty group. The `count` aggregate skips empty lists.
+
+## Server mode
+
+Local data, client pagination, and controlled `filterState` and `sortState` work on the client. With your own server, a filter sends `{ columnId, operator, value }` with `isAnyOf`, `isNoneOf`, `empty`, or `notEmpty`, and `value` holds choice values. Your server evaluates "the cell holds any of these values". A sort sends the column id. `onDataChange` carries the new array.
+
+`data-grid-server-query` maps no list column. Leave a `multiSelect` column out of `defineColumnMap`, and load and save it in your own handler.
+
+## Types [#types]
+
+- `MultiSelectValue` is `readonly string[]`.
+- `MultiSelectOptions` holds `choices`, `maxChips`, `labels`, and `onCreateChoice`.
+- `MultiSelectChoice` is one entry of `choices`. `MultiSelectCreateContext` is the first argument of `onCreateChoice`.
+- `MultiSelectLabels` holds the strings of the editor and the `+N` indicator: `search`, `noResults`, `selectedCount`, `moreCount`, `create`, and `removed`.
+
+Type the column with `defineColumns`. `accessorKey` takes a `MultiSelectValue` field, and `options` takes `MultiSelectOptions`.
+
+### Chips in your own cell type [#own-chip-type]
+
+If your `Cell` draws `ChoiceChip`s of `data-grid-sdk` on one line, declare `chips(value, options, grid)`. It returns `{ labels, overflow? }`, and autosize fits these chips. It returns `null` to measure the value as text. `overflow` is the widest `+N` text that the cell can show. `grid` holds the `locale` and `labels` of the grid, so `overflow` can use the same label as the cell.
+
+Autosize measures the styles of two classes of `data-grid-sdk`. Give the chip row `CHOICE_CHIP_ROW_CLASS` and the `+N` text `CHOICE_CHIP_OVERFLOW_CLASS`. If you copy a type that has `chips` and draw no chips, remove `chips`.
+
+## Related
+
+- [Multi-select options](/docs/add-options/cell-types/multi-select-options): the full option list and the label defaults.
+- [Select and checkbox](/docs/cell-types/select-checkbox): the `select` type and its choice colors.
+- [Lookup cell](/docs/cell-types/lookup-cell): one choice from a server search.
+- [Header filter](/docs/sort-filter-search/header-filter): the set filter of a column.

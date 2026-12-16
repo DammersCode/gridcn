@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { highlight } from "fumadocs-core/highlight";
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
-import { getRegistryExample, type RegistryExampleName } from "@/components/registry-examples";
+import { RegistryExample, type RegistryExampleName } from "@/components/registry-examples";
 import { CODE_THEMES } from "@/lib/code-themes";
 import { PreviewTabs } from "@/components/preview-tabs";
 import { readExampleSource } from "@/lib/read-example-source";
@@ -17,7 +17,6 @@ type ComponentPreviewProps = {
  * the diceui-style tab shell is the client component {@link PreviewTabs}.
  */
 export async function ComponentPreview({ name }: ComponentPreviewProps): Promise<ReactNode> {
-  const Example = getRegistryExample(name);
   const source = readExampleSource(name);
   // CodeBlock (not bare Pre) supplies the scroll viewport, padding, and copy button.
   const highlighted = await highlight(source, {
@@ -25,7 +24,7 @@ export async function ComponentPreview({ name }: ComponentPreviewProps): Promise
     themes: CODE_THEMES,
     defaultColor: false,
     components: {
-      pre: (props) => (
+      pre: (props: ComponentProps<"pre">) => (
         <CodeBlock {...props}>
           <Pre>{props.children}</Pre>
         </CodeBlock>
@@ -33,5 +32,5 @@ export async function ComponentPreview({ name }: ComponentPreviewProps): Promise
     },
   });
 
-  return <PreviewTabs preview={<Example />} code={highlighted} />;
+  return <PreviewTabs preview={<RegistryExample name={name} />} code={highlighted} />;
 }

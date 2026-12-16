@@ -32,7 +32,7 @@ describe("data-grid-row-grouping-demo", () => {
   it("shows the average discount with at most two fraction digits", async () => {
     await render(<DataGridRowGroupingDemo />);
     await vi.waitFor(() => expect(groupRows()).toHaveLength(4));
-    const discounts = groupRows().map((row) => row.querySelector('[data-column-id="discount"]')!.textContent!);
+    const discounts = groupRows().map((row) => row.querySelector('[data-column-id="discount"]')!.textContent);
     expect(discounts.every((text) => /^[\d,]+(\.\d{1,2})?$/.test(text))).toBe(true);
   });
 });

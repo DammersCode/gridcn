@@ -213,6 +213,11 @@ describe("rows", () => {
     expect(answer.rows[0]).toMatchObject({ id: 1, price: 1.5, big: "9007199254740993", born: "2024-02-29", name: "" });
   });
 
+  it("throws a TypeError when findMany answers a value that is not an array", async () => {
+    const { query } = make("postgresql", { findMany: () => ({ rows: [] }), count: () => 1 });
+    await expect(query.fetchRows(rowsRequest({}), CONTEXT)).rejects.toThrow(new TypeError("createPrismaGridQuery: `findMany` answered a value that is not an array, so the page has no rows. Pass the Prisma model delegate, such as `prisma.order`."));
+  });
+
   it("pads a Decimal to the column's scale, as PostgreSQL returns numeric(p, s), and never rounds", async () => {
     const decimal = (text: string) => ({ toFixed: () => text });
     const { model } = fake({ findMany: () => [{ id: 1, amount: decimal("12.5") }, { id: 2, amount: decimal("3") }, { id: 3, amount: decimal("1.234") }], count: () => 3 });
@@ -309,12 +314,20 @@ describe("declines the core refuses from the capabilities, before any call", () 
   });
 });
 
+describe("selection modes", () => {
+  it("selection() rejects mode tree with `unsupported`", async () => {
+    const { query, calls } = make();
+    await expect(query.selection({ selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } }, CONTEXT)).rejects.toMatchObject({ code: "unsupported", path: ["selection", "mode"] });
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("constants, groups, and not", () => {
   it("never emits {} under OR, and renders FALSE as { OR: [] }", async () => {
     expect(await whereOf({ filters: [{ filters: [] }, filter("name", "contains", "")] })).toStrictEqual(SCOPE);
-    expect(await whereOf({ filterJoin: "or", filters: [filter("name", "contains", ""), filter("qty", "gt", "1")] })).toStrictEqual(SCOPE);
+    expect(await whereOf({ filterJoin: "or", filters: [filter("name", "contains", ""), filter("qty", "gt", "1")] })).toStrictEqual(scoped({ qty: { gt: 1 } }));
     expect(await whereOf({ filterJoin: "or", filters: [filter("name", "isAnyOf", []), filter("qty", "gt", "1")] })).toStrictEqual(scoped({ qty: { gt: 1 } }));
-    expect(await whereOf({ filters: [filter("name", "isAnyOf", [])] })).toStrictEqual({ OR: [] });
+    expect(await whereOf({ filters: [{ not: true, filters: [{ filters: [] }] }] })).toStrictEqual({ OR: [] });
   });
 
   it("not: makes each nullable leaf two-valued, keeps leaves with a NULL branch, and wraps in NOT", async () => {
@@ -373,6 +386,7 @@ describe("id lists and the bound-parameter budget", () => {
     expect(calls).toHaveLength(1);
     expect(await codeOf(query.selection(selectionOf("ids", ids(997)), CONTEXT))).toBe("limit-exceeded");
     expect(calls).toHaveLength(1);
+    await expect(query.selection(selectionOf("ids", ids(997)), CONTEXT)).rejects.toThrow(/binds more values than sqlite takes/);
   });
 
   it("PostgreSQL holds 32,000 ids", async () => {
@@ -402,7 +416,7 @@ describe("keyset cursor", () => {
   });
 
   async function resume(sorts: { columnId: string; direction: "asc" | "desc" }[], last: Record<string, unknown>) {
-    const { model, calls } = fake({ findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 0 }, last, { id: 99 }]) });
+    const { model, calls } = fake({ findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 0 }, last, { id: 99 }]) });
     const query = createPrismaGridQuery({ model, provider: "postgresql", columns: cursorColumns, paging: "cursor" });
     const first = await query.fetchRows({ spec: { sorts }, start: 0, end: 2 });
     expect(calls[0]!.args).toMatchObject({ skip: 0, take: 3 });
@@ -448,7 +462,7 @@ describe("keyset cursor", () => {
     });
     const at = 1_704_067_200_123n;
     const { model, calls } = fake({
-      findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 1, at }, { id: 2, at }]),
+      findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 1, at }, { id: 2, at }]),
       groupBy: (args) => (args["skip"] === undefined ? [{ at }] : [{ at, _count: { _all: 2 } }]),
     });
     const spec = { sorts: [{ columnId: "at", direction: "asc" }] };
@@ -463,7 +477,7 @@ describe("keyset cursor", () => {
 
   it("on SQLite carries a DateTime key as the ISO text of its Date and resumes after it", async () => {
     const stamp = new Date("2024-01-01T00:00:00.123Z");
-    const { model, calls } = fake({ findMany: (args) => (args["where"] && "OR" in (args["where"] as object) ? [] : [{ id: 1, stamp }, { id: 2, stamp }]) });
+    const { model, calls } = fake({ findMany: (args) => (typeof args["where"] === "object" && args["where"] !== null && "OR" in args["where"] ? [] : [{ id: 1, stamp }, { id: 2, stamp }]) });
     const query = createPrismaGridQuery({ model, provider: "sqlite", columns: cursorColumns, paging: "cursor" });
     const spec = { sorts: [{ columnId: "stamp", direction: "asc" }] };
     const first = (await query.fetchRows({ spec, start: 0, end: 1 })) as { nextCursor: string };
@@ -685,6 +699,12 @@ describe("hostile keys and creation", () => {
 
   it("refuses at creation a cursor factory that could sort by a native enum, whose Prisma filter has no gt or lt", () => {
     expect(() => createPrismaGridQuery({ model: fake().model, provider: "postgresql", columns, paging: "cursor" })).toThrow(/"kind".*native enum.*sortable: false/);
+  });
+
+  it("refuses at creation a maxGroupRows that is not a positive integer", () => {
+    for (const maxGroupRows of [Number.NaN, -1, 0, 2.5, Infinity]) {
+      expect(() => createPrismaGridQuery({ model: fake().model, provider: "sqlite", columns, maxGroupRows })).toThrow(/maxGroupRows/);
+    }
   });
 
   it("declines custom operators at creation", () => {

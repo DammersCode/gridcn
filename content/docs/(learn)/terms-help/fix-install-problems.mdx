@@ -43,7 +43,7 @@ Run the CLI for the app that renders the grid. Pass its folder with `-c`, for ex
 
 The CLI rewrites the imports of gridcn files with the `aliases` of your `components.json`. If your project does not map those aliases, the imports stay unresolved. To fix them:
 
-1. If `components.json` is missing, run `npx shadcn init`.
+1. If `components.json` is missing, run `npx shadcn init -b base`. The grid needs the Base UI components.
 2. Set `aliases.components`, `aliases.ui`, and `aliases.utils` in `components.json`.
 3. Map the same prefix in the path settings of your project, as the next sections show.
 4. Edit the remaining wrong import lines by hand. The installed files belong to you.
@@ -116,7 +116,7 @@ Render the grid from [Render your first grid](/docs/learning-path/render-your-fi
 If the grid renders nothing, shows no rows, or has no styles, check these causes:
 
 - The grid shows "No rows" although your rows exist. `defaultData` seeds the grid once, so rows that arrive later never show, and the grid warns in development. Pass them in `data` with `onDataChange` instead.
-- The page throws "a row has no string or number `id` field". Add an `id` to each row, or pass `getRowId`.
+- The page throws "row at data index n has no string or number `id` field". Add an `id` to each row, or pass `getRowId`.
 - The grid has no styles. Check that your global CSS imports Tailwind and that the base tokens of shadcn/ui exist. The grid reads tokens such as `--background` and `--border`. The CLI adds `--grid-pin-shadow` and `--search-highlight` for light and dark mode.
 - The grid fails or loses its styles on an older stack. gridcn needs React 19 and Tailwind v4. See [Framework floors](/docs/support-upgrades/browser-framework-support#framework-floors).
 - The grid draws 200 rows and, in a development build, warns in the console when the viewport covers more than 200 rows. Give it a fixed height, for example `className="h-96"`.

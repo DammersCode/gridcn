@@ -14,7 +14,7 @@ When your server returns one page of rows per request, use `useDataGridServerRow
 
 ## Fetch a page [#fetch-a-page]
 
-1. Send `start`, `end`, and `spec` (the sort, the filters, and the search text) from `fetchRows` to your API.
+1. Send `start`, `end`, and `spec` (the sort, the filters, the join, and the search text) from `fetchRows` to your API.
 2. Answer with the rows of that page and the row count of the whole result.
 3. Spread `server.gridProps` onto the grid and `server.pager` onto `DataGridPaginationBar`.
 
@@ -50,7 +50,8 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );
@@ -79,9 +80,9 @@ When the last pending insert or delete settles, the hook loads the page again, u
 
 ## Fetch the pages yourself [#own-fetch]
 
-If you fetch with your own code, call `useDataGridServerPager` for the footer. It keeps no page state, so you control `page` and `pageSize`. Spread `gridProps` onto the grid: its `totalRowCount` sets `sortMode` and `filterMode` to `"server"`. Control `sortState`, `filterState`, and `searchText`, and send them with each request.
+If you fetch yourself, call `useDataGridServerPager` for the footer. It keeps no page state, so you control `page` and `pageSize`. Spread `gridProps` onto the grid: its `totalRowCount` sets `sortMode` and `filterMode` to `"server"`. Control `sortState`, `filterState`, `filterJoin`, and `searchText`, and send them with each request.
 
-If the page, the page size, the sort, the filters, or the search text change, this grid fetches again:
+This grid fetches again when the page, page size, or spec changes:
 
 ```tsx
 "use client";
@@ -90,8 +91,7 @@ import { useEffect, useState } from "react";
 import {
   DataGrid,
   defineColumns,
-  type FilterNode,
-  type SortSpec,
+  type ServerSpec,
 } from "@/components/data-grid/data-grid";
 import {
   DataGridPaginationBar,
@@ -99,7 +99,7 @@ import {
 } from "@/components/data-grid-pagination/data-grid-pagination";
 
 type Order = { id: string; customer: string };
-type Spec = { sorts: SortSpec[]; filters: FilterNode[]; searchText: string };
+type Spec = Omit<ServerSpec, "filterJoin"> & { filterJoin?: "and" | "or" };
 const NO_SPEC: Spec = { sorts: [], filters: [], searchText: "" };
 
 const PAGE_SIZE = 25;
@@ -135,7 +135,7 @@ export function OrdersGrid() {
     setPage(1);
   }
 
-  const { gridProps } = useDataGridServerPager({
+  const { pager, gridProps } = useDataGridServerPager({
     page,
     pageSize: PAGE_SIZE,
     totalRowCount: total,
@@ -144,20 +144,22 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={rows}
         columns={columns}
         getRowId={(row) => row.id}
         sortState={spec.sorts}
-        onSortChange={(sorts) => changeSpec({ sorts })}
+        onSortStateChange={(sorts) => changeSpec({ sorts })}
         filterState={spec.filters}
-        onFilterChange={(filters) => changeSpec({ filters })}
+        onFilterStateChange={(filters) => changeSpec({ filters })}
+        filterJoin={spec.filterJoin}
+        onFilterJoinChange={(filterJoin) => changeSpec({ filterJoin })}
         searchText={spec.searchText}
         onSearchTextChange={(searchText) => changeSpec({ searchText })}
         {...gridProps}
         className="h-96"
       />
-      <DataGridPaginationBar />
+      <DataGridPaginationBar {...pager} />
     </>
   );
 }

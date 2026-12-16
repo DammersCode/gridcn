@@ -36,7 +36,7 @@ const columns = defineColumns<Row>()([
 function Grid({ initial }: { initial: Row[] }) {
   const [rows, setRows] = useState<readonly Row[]>(initial);
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={rows}
       columns={columns}
       onDataChange={(next, change) => {
@@ -48,7 +48,44 @@ function Grid({ initial }: { initial: Row[] }) {
 }
 ```
 
-With `data`, you own the array and pass `next` back. Store `next` as it is: a copy makes the grid rebuild its row id map and its view on every change. With `defaultData`, the grid has already applied the change and the callback only reports. Pass one of the two. If you pass both, `data` wins and development mode warns once. The grid ignores later changes to `defaultData`.
+With `data`, you own the array and pass `next` back. Store `next` as it is. The grid takes a copy as new data. It rebuilds its row id map and its view on every change, and a write before the copy renders can lose the change before it. To refuse a change, set a new array, such as a copy of your current rows. If you skip the setter, the grid can keep the change and pass it on with the next one.
+
+With `defaultData`, the grid has already applied the change and the callback only reports. Pass one of the two. If you pass both at mount, `data` wins. A `data` after a `defaultData` seed has no effect. Development mode warns once. The grid ignores later changes to `defaultData`.
+
+### Read-only rows [#read-only-rows]
+
+The rows that the grid gives you are read-only. This covers `next` and the `DataChange` operations of `onDataChange`, and the `data` of `useDataGridSelector`. It also covers the `row` of every callback and context, such as `accessorFn`, `getRowId`, and `renderCell`. Their type is `ReadonlyRow<TData>`, so TypeScript refuses a write to a field of such a row. A callback that you type with your own row type still compiles.
+
+Never change a row object or the `data` array in place. The grid keeps the sort keys of each `data` array and uses them again while the array stays the same. In development, it checks them on each reuse and warns once per column when a row changed in place. A field that you change in place keeps its old sort position, and `reconcileView()` does not read it again. Change values in one of these two ways:
+
+- Call a write action, such as `updateCells`, `updateRows`, or `commitChange`. The grid writes a new array, records the change for undo, and calls `onDataChange`.
+- Pass a new `data` array with a new object for each changed row.
+
+```tsx
+import type { DataGridApi } from "@/components/data-grid/data-grid";
+
+type Row = { id: string; name: string };
+type SetRows = (update: (rows: readonly Row[]) => Row[]) => void;
+
+export function rename(api: DataGridApi<Row>, rows: Row[], setRows: SetRows) {
+  // Wrong: same array, same object. The sort keeps the old row position.
+  const row = rows.find((r) => r.id === "r5");
+  if (row) row.name = "Zoe";
+
+  // Right: a write action.
+  api.actions.updateCells(
+    [{ rowId: "r5", columnId: "name", value: "Zoe" }],
+    { source: "edit" },
+  );
+
+  // Right: a new array and a new row object.
+  setRows((current) =>
+    current.map((r) => (r.id === "r5" ? { ...r, name: "Zoe" } : r)),
+  );
+}
+```
+
+To read rows, use `api.getRow(rowId)`, `useDataGridRow`, or a selector of `useDataGridSelector`. TypeScript checks only the rows that the grid gives you. Type your own array as `readonly Readonly<Row>[]` to get the same check on it. An `accessorFn` must read only its row. A value from outside the row, such as a `Map` or a ref, keeps its old sort position. It moves when you pass a new `data` array.
 
 ### DataChange [#datachange]
 
@@ -72,7 +109,7 @@ Each operation addresses a row by `rowId`, because row ids survive sorts and fil
 
 An `update` carries `cells` (`columnId`, `value`, `prev`) for an edit, a paste, or a fill. A whole-row update has no `cells`. The `index` of a `delete` and the `from` of a `move` are positions before the whole change. The `index` of an `insert` and the `to` of a `move` are positions in the result. `beforeRowId` and `afterRowId` name the rows that follow and precede the moved row in the result. A move that `commitChange` applies without neighbor ids, such as an undo or a redo, gets both ids from the rows after the batch.
 
-An insert `index` past the end puts the row last. Apply the operations of one change together, for example with `applyChange`. The [operation engine contract](/docs/contracts/operation-engine-contract) has the rules.
+An insert `index` past the end puts the row last, and a negative or `NaN` index puts it first. Apply the operations of one change together, for example with `applyChange`. The [operation engine contract](/docs/contracts/operation-engine-contract) has the rules.
 
 ### Sources [#sources]
 
@@ -121,7 +158,7 @@ async function save(change: DataChange<Row>) {
 - The second argument is `{ actions, signal }`. `signal` aborts when the grid unmounts or `saveTimeoutMs` runs out.
 - A promise that resolves with nothing accepts the change.
 - A promise that resolves with `{ rejected }` refuses the listed rows or cells. Each entry holds `rowId` and can hold `columnId`, `message`, and `current`. `current` is the row as the server holds it. The revert puts it in place of the refused row. While a newer write to the row is pending, the grid ignores `current`. A refused delete restores the row. A refused insert removes it.
-- A promise that rejects refuses the whole change. A save that outlives `saveTimeoutMs` is refused with `reason: "timeout"`. A throw inside `onSave` refuses the whole change too.
+- A promise that rejects refuses the whole change. A save that outlives `saveTimeoutMs` is refused with `reason: "timeout"`. A throw inside `onSave` refuses the whole change too. Without `onSaveRejected` and the grid's `onError`, the grid hands the rejection or the throw to `reportError`.
 - The revert of a refused save runs on a `readOnly` grid too. A rejection with `keep: true` leaves the value and marks its cells with `message` instead.
 
 `useDataGridRowSaveStatus(rowId)` reads the `RowSaveStatus` of one row. The row carries `data-save-status="saving"` while the promise is pending. The grid reverts each refused entry through `onDataChange` with `source: "rollback"`. A refused row shows `data-save-status="failed"`.
@@ -132,11 +169,11 @@ async function save(change: DataChange<Row>) {
 
 ### onSaveRejected [#onsaverejected]
 
-The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error }`. When the promise resolved with `{ rejected }`, `error` is `null`. The grid logs a throw inside the callback and isolates it.
+The callback fires once per refused change, after the revert. It receives a `SaveRejectedContext`: `{ change, rejected, error, reverted, conflictLimitRowIds }`. `reverted` is `true` when the grid wrote a revert. `conflictLimitRowIds` lists the rows that reached the merge round limit, and is absent without such a row. When the promise resolved with `{ rejected }`, `error` is `null`. A throw inside the callback goes to `reportError` and stops nothing else.
 
 ## onBeforeDeleteRows [#onbeforedeleterows]
 
-The callback runs before every row delete that the grid starts: the delete shortcut, the context menu item, `deleteRows`, and `deleteRowsAt`. It does not run for `deleteRows` with `source: "stream"`. It receives `{ rowIds, hiddenCount, signal }`. `rowIds` are the rows that go. `hiddenCount` counts the hidden checked rows that stay. Return `false`, or a promise of `false`, to cancel.
+The callback runs before every row delete that the grid starts: the delete shortcut, the context menu item, `deleteRows`, and `deleteRowsAt`. It does not run for `deleteRows` with `source: "stream"`. It receives `({ rowIds, hiddenCount }, { signal })`. `rowIds` are the rows that go. `hiddenCount` counts the hidden checked rows that stay. Return `false`, or a promise of `false`, to cancel. Any other result, `undefined` too, deletes.
 
 A second delete aborts the pending one, and `onGateAborted` reports `"superseded"`. A throw or a rejection cancels the delete, and `onRowActionSkipped` reports `"gate-threw"`. A promise that resolves with `false` reports `"gate-declined"`. If the grid became `readOnly`, or the rows or the checked rows changed while the promise was pending, the grid drops a confirmed delete.
 

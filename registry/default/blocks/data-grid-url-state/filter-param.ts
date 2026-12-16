@@ -23,7 +23,7 @@ const MAX_URL_FILTER_SEGMENTS = MAX_URL_FILTERS * 4;
 
 const GROUP_CLOSE = "]";
 
-/** Longest decoded filter value (or choice, or range bound) a URL may carry; a segment above it is dropped, never cut, so a link cannot mean another filter. */
+/** Longest decoded filter value (or choice, or range bound) a URL can carry; a segment above it is dropped, never cut, so a link cannot mean another filter. */
 const MAX_URL_FILTER_VALUE_LENGTH = 1000;
 
 /** Bound for one `isAnyOf` or `isNoneOf` list parsed from a URL when the caller names no per-column limit. */
@@ -31,14 +31,14 @@ const DEFAULT_MAX_ANYOF_CHOICES = 1000;
 
 /** Options for {@link parseFilterState}. */
 export type ParseFilterStateOptions = {
-  /** Most entries an `isAnyOf` or `isNoneOf` list of this column may hold, usually its number of `choices`. Returns `undefined` for the 1000 default. */
-  maxChoices?: (columnId: string) => number | undefined;
+  /** Most entries an `isAnyOf` or `isNoneOf` list of this column can hold, usually its number of `choices`. Returns `undefined` for the 1000 default. */
+  maxChoices?: ((columnId: string) => number | undefined) | undefined;
   /** The value shape of a custom operator registered on the column, or `undefined` when the column does not register it; a segment with an unregistered operator is dropped. */
-  operatorInput?: (columnId: string, operator: string) => FilterOperatorInput | undefined;
-  /** The lowercased values an `isAnyOf` or `isNoneOf` list of the column may keep, or `undefined` to check nothing. An entry whose lowercased text is outside the set is dropped; the blank entry stays. */
-  choiceValues?: (columnId: string) => ReadonlySet<string> | undefined;
+  operatorInput?: ((columnId: string, operator: string) => FilterOperatorInput | undefined) | undefined;
+  /** The lowercased values an `isAnyOf` or `isNoneOf` list of the column can keep, or `undefined` to check nothing. An entry whose lowercased text is outside the set is dropped; the blank entry stays. */
+  choiceValues?: ((columnId: string) => ReadonlySet<string> | undefined) | undefined;
   /** Receives the number of list entries dropped for falling outside {@link ParseFilterStateOptions.choiceValues}. */
-  onUnknownChoices?: (columnId: string, count: number) => void;
+  onUnknownChoices?: ((columnId: string, count: number) => void) | undefined;
 };
 
 /** Options for {@link serializeFilterState}. */
@@ -199,14 +199,17 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
   let leaves = 0;
   let groups = 0;
   const loseChild = () => stack.forEach((frame) => (frame.lostChild = true));
+  // root is never popped, so the fallback is never taken
+  const top = () => stack[stack.length - 1] ?? root;
   const closeTop = (closed: boolean) => {
-    const frame = stack.pop()!;
+    const frame = stack.pop();
+    if (frame === undefined) return;
     // a negated group missing a term would match different rows, so it goes whole
     if (frame.dropped || frame.filters.length === 0 || (frame.not && (frame.lostChild || !closed))) return loseChild();
-    stack[stack.length - 1]!.filters.push(frame.not ? { join: frame.join, not: true, filters: frame.filters } : { join: frame.join, filters: frame.filters });
+    top().filters.push(frame.not ? { join: frame.join, not: true, filters: frame.filters } : { join: frame.join, filters: frame.filters });
   };
   let start = 0;
-  for (let read = 0; read < MAX_URL_FILTER_SEGMENTS && start <= raw.length && leaves < MAX_URL_FILTERS; read++) {
+  for (let read = 0; read < MAX_URL_FILTER_SEGMENTS && start <= raw.length; read++) {
     const comma = raw.indexOf(",", start);
     const end = comma === -1 ? raw.length : comma;
     const segment = raw.slice(start, end);
@@ -217,12 +220,14 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
     }
     if (segment.startsWith("[")) {
       const join = segment === "[or" || segment === "[notor" ? "or" : segment === "[and" || segment === "[notand" ? "and" : undefined;
-      const parent = stack[stack.length - 1]!;
+      const parent = top();
       const dropped = parent.dropped || join === undefined || stack.length > MAX_FILTER_GROUP_DEPTH || groups >= MAX_URL_FILTER_GROUPS;
       if (!dropped) groups++;
       stack.push({ join: join ?? "and", not: segment.startsWith("[not"), filters: [], dropped, lostChild: false });
       continue;
     }
+    // past the cap, keep reading so the closing `]` of an open group still counts
+    if (leaves >= MAX_URL_FILTERS) { loseChild(); continue; }
     const parts = segment.split(":");
     if (parts.length !== 3) { loseChild(); continue; }
     const [columnId, operator, rawValue] = parts;
@@ -234,7 +239,7 @@ export function parseFilterState(raw: string, options: ParseFilterStateOptions =
     if (input === undefined) { loseChild(); continue; }
     const value = decodeFilterValue(decodedOperator, input, rawValue, options.maxChoices?.(decodedId) ?? DEFAULT_MAX_ANYOF_CHOICES, stack.some((open) => open.not));
     if (value === DECODE_FAILED) { loseChild(); continue; }
-    const frame = stack[stack.length - 1]!;
+    const frame = top();
     if (frame.dropped) { loseChild(); continue; }
     const known = knownChoices(decodedId, decodedOperator, value, options);
     if (known === null) { loseChild(); continue; }

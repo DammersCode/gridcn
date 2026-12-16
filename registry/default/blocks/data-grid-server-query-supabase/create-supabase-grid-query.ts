@@ -1,6 +1,6 @@
 import {
   type AdapterCapabilities,
-  type AggregateReducer,
+  type ServerAggregateReducer,
   type ColumnMap,
   type GridQuery,
   QueryError,
@@ -8,45 +8,45 @@ import {
   type RowCountMode,
   type RowScope,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type PlanColumn, createGridQuery, likePattern, mapOf, resolveLimits, toSafeText, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 import { type Filter, isTextual, renderFilter, treeText } from "./render-postgrest";
 
-type Method = (...args: never[]) => unknown;
 
 /** The caller's Supabase client, such as the one `createClient` returns, typed by shape so the adapter imports no client. */
-export type SupabaseClientLike = { from: Method; rpc: Method };
+export type SupabaseClientLike = { from: (...args: never[]) => unknown; rpc: (...args: never[]) => unknown };
 
 /** The order of a plan as `.order(column, { ascending, nullsFirst })` calls take it. */
 export type SupabaseOrder = { column: string; ascending: boolean; nullsFirst: false }[];
 
+/** The options of `createSupabaseGridQuery`. */
 export type SupabaseGridQueryOptions<TContext = never> = {
   client: SupabaseClientLike;
   /** The table or view PostgREST exposes. */
   table: string;
   columns: ColumnMap;
   /** Equalities on mapped columns that every query ANDs in. Needs `context` on every call. */
-  rowScope?: RowScope<TContext>;
+  rowScope?: RowScope<TContext> | undefined;
   /** When a rows request also counts the result. Default `"firstBlock"`. */
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** `"cursor"` pages `fetchRows` by keyset cursors and never counts; every sortable text column then needs `maxLength`. Default `"offset"`. */
-  paging?: "offset" | "cursor";
+  paging?: "offset" | "cursor" | undefined;
   /**
    * The table's grid function from `grid-query.sql`, such as `"items_grid"`. It answers set values, aggregates, groups,
    * requests whose URL is over `maxUrlLength`, and reads of more rows than `maxRows`. Without it those are `unsupported`,
-   * and a long URL is `limit-exceeded`.
+   * and a long URL is `limit-exceeded`. The function's `max_limit` (default 1,001) bounds a page; raise it in your wrapper with `limits.maxPageSize`.
    */
-  rpc?: string;
+  rpc?: string | undefined;
   /** The longest request URL the client sends, in characters; a longer request goes to `rpc`. Default 8,000. */
-  maxUrlLength?: number;
+  maxUrlLength?: number | undefined;
   /**
    * PostgREST's `max-rows` setting, which cuts every REST answer without an error. Default 1,000, Supabase's default.
    * A read of more rows, the look-ahead row included, goes to `rpc`. Without `rpc`, creation throws when
-   * `limits.maxPageSize + 1` exceeds it.
+   * `limits.maxPageSize + 1` exceeds it; an unset `limits.maxPageSize` then defaults to the smaller of 1,000 and `maxRows - 1`.
    */
-  maxRows?: number;
+  maxRows?: number | undefined;
 };
 
 /** One request of the grid function: the plan as one JSON argument. Columns are physical names; the function checks each. */
@@ -56,42 +56,48 @@ export type GridFunctionPlan =
   | { kind: "values"; where: Filter; c: string; form: "plain" | "text" | "folded" | "day"; zone: string; pattern: string | null; limit: number }
   | { kind: "aggregates"; where: Filter; columns: GridFunctionAggregate[] }
   /** Under `pivot`, each group also answers `cells`: per key, one value per aggregate. Each key is the filter that keeps its rows. */
-  | { kind: "groups"; where: Filter; level: GridFunctionKey; next: GridFunctionKey | null; desc: boolean; offset: number; limit: number; aggregates: GridFunctionAggregate[]; pivot?: { keys: Filter[] } }
+  | { kind: "groups"; where: Filter; level: GridFunctionKey; next: GridFunctionKey | null; desc: boolean; offset: number; limit: number; aggregates: GridFunctionAggregate[]; pivot?: { keys: Filter[] } | undefined }
   /** The first `limit` keys of `level` in key order, each with the count of all keys as `total`; `values` generated columns per key. */
   | { kind: "pivotKeys"; where: Filter; level: GridFunctionKey; desc: boolean; limit: number; values: number }
   | { kind: "groupCount"; where: Filter; level: GridFunctionKey };
-type GridFunctionAggregate = { c: string; reducer: AggregateReducer; blank: boolean };
+type GridFunctionAggregate = { c: string; reducer: ServerAggregateReducer; blank: boolean };
 type GridFunctionKey = { c: string; blank: boolean };
 
-type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null; status?: number };
+type Result = { data: unknown; error: { message?: unknown } | null; count?: number | null | undefined; status?: number | undefined };
 type Builder = PromiseLike<Result> & {
   or(filters: string): Builder;
   order(column: string, options: { ascending: boolean; nullsFirst: boolean }): Builder;
   range(from: number, to: number): Builder;
   abortSignal(signal: AbortSignal): Builder;
 };
-type Client = {
-  from(relation: string): { select(columns: string, options?: { count?: "exact"; head?: boolean }): Builder };
-  rpc(fn: string, args: { plan: GridFunctionPlan }): PromiseLike<Result> & { abortSignal(signal: AbortSignal): PromiseLike<Result> };
+type Sendable = PromiseLike<Result> & { abortSignal(signal: AbortSignal): PromiseLike<Result> };
+
+/** The calls the adapter makes on a Supabase or postgrest-js client. */
+export type SupabaseClientCalls = {
+  from(relation: string): { select(columns: string, options?: { count?: "exact" | undefined; head?: boolean | undefined }): Builder };
+  rpc(fn: string, args: { plan: GridFunctionPlan }): Sendable;
 };
 type Row = Record<string, unknown>;
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const DEFAULT_MAX_URL_LENGTH = 8000;
+const RPC_FIX = "set `rpc` to the table's grid function";
 const DEFAULT_MAX_ROWS = 1000;
 
-const get = (row: unknown, key: string): unknown => (typeof row === "object" && row !== null && Object.hasOwn(row, key) ? (row as Row)[key] : null);
+const get = (row: unknown, key: string): unknown => (isRecord(row) && Object.hasOwn(row, key) ? row[key] : null);
 const rowsOf = (data: unknown): unknown[] => (Array.isArray(data) ? data : []);
+// not `rowsOf`: a missing list must reach the core's pivot cell count check
+const cellsOf = (cells: unknown): unknown[] | undefined => (Array.isArray(cells) ? cells : undefined);
 /** JSON numbers lose int8 and decimal digits, so those columns travel as text. */
 const asText = (column: PlanColumn): boolean => column.kind === "number" && (column.numeric === "int8" || column.numeric === "decimal");
 const blankText = (column: PlanColumn): boolean => isTextual(column) && !column.keepBlankText;
 /** The request URL's length; postgrest-js keeps the URL in its builder's `url`, which its types mark protected. */
 function urlLength(builder: Builder): number {
-  const url = (builder as { url?: unknown }).url;
-  if (typeof url !== "object" || url === null || typeof (url as { href?: unknown }).href !== "string") {
+  const url = "url" in builder ? builder.url : undefined;
+  if (typeof url !== "object" || url === null || !("href" in url) || typeof url.href !== "string") {
     throw new Error("createSupabaseGridQuery: the client's query builder has no `url`, so the URL length cannot be checked");
   }
-  return (url as { href: string }).href.length;
+  return url.href.length;
 }
 
 async function read(request: PromiseLike<Result>): Promise<Result> {
@@ -132,12 +138,13 @@ async function read(request: PromiseLike<Result>): Promise<Result> {
  * export const itemsQuery = createSupabaseGridQuery<Item, Session>({ client: supabase, table: "items", columns, rpc: "items_grid", rowScope: (s) => ({ tenantId: s.tenantId }) });
  */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
-export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging?: "offset" }): GridQuery<TRow, TContext, string, SupabaseOrder>;
-/** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
+export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, string, SupabaseOrder>;
+/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
 export function createSupabaseGridQuery<TRow = Record<string, unknown>, TContext = never>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string>;
 export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQueryOptions<TContext>): GridQuery<TRow, TContext, string, SupabaseOrder, string> {
   const { table, columns, rpc } = options;
-  const client = options.client as unknown as Client;
+  // SupabaseClientLike stays wide so test doubles assign; postgrest-js clients have this shape
+  const client = options.client as SupabaseClientCalls;
   const maxUrlLength = options.maxUrlLength ?? DEFAULT_MAX_URL_LENGTH;
   const timeZone = options.timeZone ?? "UTC";
   if (!Number.isSafeInteger(maxUrlLength) || maxUrlLength <= 0) throw new Error("createSupabaseGridQuery: `maxUrlLength` must be a positive integer");
@@ -147,29 +154,33 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
   }
   for (const column of mapOf(columns).byId.values()) {
     if (!IDENTIFIER.test(column.field)) throw new Error(`createSupabaseGridQuery: column "${column.id}" has the field "${column.field}", which is not a plain identifier (letters, digits, _)`);
-    if (column.operators.size > 0) throw new Error(`createSupabaseGridQuery: column "${column.id}" declares a custom operator, which the Supabase adapter does not render`);
+    if (column.operators.size > 0) throw new Error(`createSupabaseGridQuery: column "${column.id}" declares a custom operator, which the Supabase adapter does not render. Remove it from the column, or use Drizzle or Kysely`);
   }
   const maxRows = options.maxRows ?? DEFAULT_MAX_ROWS;
   if (!Number.isSafeInteger(maxRows) || maxRows <= 0) throw new Error("createSupabaseGridQuery: `maxRows` must be a positive integer");
-  const maxPageSize = resolveLimits(options.limits).maxPageSize;
+  const wantedPageSize: unknown = options.limits?.maxPageSize;
+  if (wantedPageSize !== undefined && !(typeof wantedPageSize === "number" && wantedPageSize > 0)) throw new Error("createSupabaseGridQuery: `limits.maxPageSize` must be a number above 0");
+  if (rpc === undefined && maxRows < 2) throw new Error("createSupabaseGridQuery: without `rpc`, `maxRows` must be 2 or more, so a page and its look-ahead row fit");
+  const defaultsToRestCap = rpc === undefined && options.limits?.maxPageSize === undefined;
+  const limits = defaultsToRestCap ? { ...options.limits, maxPageSize: Math.min(resolveLimits(options.limits).maxPageSize, maxRows - 1) } : options.limits;
+  const maxPageSize = resolveLimits(limits).maxPageSize;
   if (rpc === undefined && maxPageSize + 1 > maxRows) throw new Error(`createSupabaseGridQuery: a page of \`limits.maxPageSize\` (${maxPageSize}) rows plus the look-ahead row exceeds \`maxRows\` (${maxRows}), PostgREST's max-rows, which drops rows without an error. Set \`rpc\` to the table's grid function, or set \`limits.maxPageSize\` to ${maxRows - 1} or less.`);
-  const anchor = mapOf(columns).tieBreaker[0]!.field;
+  const anchor = mapOf(columns).tieBreaker[0].field;
 
-  const withSignal = <B extends { abortSignal(signal: AbortSignal): unknown }>(builder: B, signal: AbortSignal | undefined): PromiseLike<Result> =>
-    (signal ? builder.abortSignal(signal) : builder) as PromiseLike<Result>;
+  const withSignal = (builder: Sendable, signal: AbortSignal | undefined): PromiseLike<Result> => (signal ? builder.abortSignal(signal) : builder);
   const callFunction = async (plan: GridFunctionPlan, signal: AbortSignal | undefined, path: readonly (string | number)[]): Promise<unknown> => {
-    if (rpc === undefined) throw new QueryError("unsupported", path);
+    if (rpc === undefined) throw new QueryError("unsupported", path, RPC_FIX);
     return (await read(withSignal(client.rpc(rpc, { plan }), signal))).data;
   };
   const filtered = (builder: Builder, filter: Filter): Builder => (filter === true ? builder : builder.or(treeText(filter, anchor)));
   /** Sends the builder when its URL and its row `limit` fit, else the same plan to the grid function. */
   const send = async (builder: Builder, signal: AbortSignal | undefined, plan: () => GridFunctionPlan, limit = 0): Promise<{ rest: Result } | { data: unknown }> => {
     if (urlLength(builder) <= maxUrlLength && limit <= maxRows) return { rest: await read(withSignal(builder, signal)) };
-    if (rpc === undefined) throw new QueryError("limit-exceeded", []);
+    if (rpc === undefined) throw new QueryError("limit-exceeded", [], `the request is longer than maxUrlLength or asks more rows than maxRows; ${RPC_FIX}`);
     return { data: await callFunction(plan(), signal, []) };
   };
   const key = (column: PlanColumn): GridFunctionKey => ({ c: column.field, blank: isTextual(column) });
-  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: AggregateReducer }[]): GridFunctionAggregate[] =>
+  const aggregatesOf = (list: readonly { column: PlanColumn; reducer: ServerAggregateReducer }[]): GridFunctionAggregate[] =>
     list.map(({ column, reducer }) => ({ c: column.field, reducer, blank: blankText(column) }));
   const byIndex = (list: readonly { column: PlanColumn }[], values: unknown): Row => Object.fromEntries(list.map(({ column }, index) => [column.id, rowsOf(values)[index] ?? null]));
 
@@ -192,7 +203,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
     columns,
     rowScope: options.rowScope,
     rowCount: options.rowCount,
-    limits: options.limits,
+    limits,
     timeZone: options.timeZone,
     paging: options.paging,
     executor: {
@@ -221,7 +232,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
       },
       selectValues: async (plan, { limit, signal }) => {
         const { column } = plan;
-        if (column.time && (column.storage !== "native" || /^[+-]/.test(timeZone))) throw new QueryError("unsupported", ["columnId"]);
+        if (column.time && (column.storage !== "native" || /^[+-]/.test(timeZone))) throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native", and pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column');
         const form = column.time ? "day" : !isTextual(column) ? "plain" : column.caseSensitive ? "text" : "folded";
         const pattern = plan.query === "" ? null : likePattern("contains", plan.query, "\\");
         const data = await callFunction({ kind: "values", where: renderFilter(plan.where), c: column.field, form, zone: timeZone, pattern, limit }, signal, ["columnId"]);
@@ -249,7 +260,7 @@ export function createSupabaseGridQuery<TRow, TContext>(options: SupabaseGridQue
           count: get(group, "count"),
           childCount: get(group, "childCount"),
           aggregates: byIndex(plan.aggregates, get(group, "aggregates")),
-          ...(plan.pivot ? { pivotCells: get(group, "cells") as unknown[] } : {}),
+          ...(plan.pivot ? { pivotCells: cellsOf(get(group, "cells")) } : {}),
         }));
       },
       selectPivotKeys: async (plan, { limit, signal }) => {

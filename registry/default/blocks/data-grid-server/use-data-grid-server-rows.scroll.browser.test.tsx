@@ -7,7 +7,8 @@ import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineCol
 import { StoreProbe } from "@/registry/default/blocks/data-grid/test/store-probe.test-helper";
 import { readSelectedRows } from "@/registry/default/blocks/data-grid/store/selected-rows";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
-import { firstRowHeight, gridElement, mountedRows, originRebased, scrollByTicks } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
+import { budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { firstRowHeight, gridElement, mountedRows, originRebased, scrollByTicks, settle as settleLayout } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 // real stylesheet — layout/scroll must be real for skeleton/scroll assertions to mean anything
 import "@/app/global.css";
@@ -59,7 +60,7 @@ function deferredServer(count = 10_000) {
   return { fetchRows, pending, resolveAll };
 }
 
-function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (server: UseDataGridServerRowsScrollResult<Row>) => void; onReady?: (api: StoreApi<DataGridStoreState>) => void; defaultFilters?: FilterNode[]; rowClassName?: (row: Row) => string }) {
+function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (server: UseDataGridServerRowsScrollResult<Row>) => void; onReady?: (api: StoreApi<DataGridStoreState>) => void; defaultFilters?: FilterNode[]; rowClassName?: (ctx: { row: Row }) => string }) {
   const server = useDataGridServerRows<Row>({ mode: "scroll", loadDelayMs: 0, maxConcurrentFetches: 16, getRowId: (row) => row.id, fetchRows: props.fetchRows, blockSize: 20, overscan: 5, defaultSpec: props.defaultFilters ? { filters: props.defaultFilters } : undefined });
   useEffect(() => {
     props.onServer?.(server);
@@ -80,6 +81,8 @@ function ServerGrid(props: { fetchRows: Fetch; count?: number; onServer?: (serve
 const skeletonCells = () => document.querySelectorAll('[role="gridcell"][data-skeleton]').length;
 const scrollGridTo = async (row: number) => {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+  // The row count arrives with block 0; a scroll before it commits clamps to the short grid.
+  await expect.poll(() => grid.scrollHeight - grid.clientHeight).toBeGreaterThanOrEqual(row * ROW_HEIGHT);
   grid.scrollTop = row * ROW_HEIGHT;
   grid.dispatchEvent(new Event("scroll"));
   await settle();
@@ -217,7 +220,7 @@ describe("scroll mode: function-form callbacks on skeleton rows", () => {
   it("scrolling into an unloaded window renders skeletons without throwing, and loaded rows keep the callback classes", async () => {
     const server = deferredServer();
     // the callback reads a row field on purpose: an invocation with an undefined (hole) row crashes loudly
-    await render(<ServerGrid fetchRows={server.fetchRows} rowClassName={(row) => `row-${row.id}`} />);
+    await render(<ServerGrid fetchRows={server.fetchRows} rowClassName={({ row }) => `row-${row.id}`} />);
     await vi.waitFor(() => expect(server.pending).toHaveLength(1));
     await server.resolveAll();
     await expect.element(page.getByText("Person 0")).toBeInTheDocument();
@@ -248,7 +251,7 @@ describe("scroll mode: server filter", () => {
     let api!: StoreApi<DataGridStoreState>;
     await render(<ServerGrid fetchRows={fetchRows} onReady={(a) => (api = a)} />);
     await vi.waitFor(() => expect(document.body.textContent).toContain("Person 0"));
-    api.getState().actions.setFilters(spec);
+    api.getState().actions.setFilterState(spec);
     await vi.waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.filters).toHaveLength(1));
     await vi.waitFor(() => expect(api.getState().viewIndex).toHaveLength(10_000));
     document.querySelector<HTMLElement>('[role="grid"]')!.scrollTop = 500 * ROW_HEIGHT;
@@ -289,17 +292,15 @@ describe("scroll mode: checked rows across windows", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("Person 500"));
     expect(readSelectedRows(api.getState())).toMatchObject({ mode: "ids", ids: ["row-1", "row-2"] });
 
-    api.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]);
+    api.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]);
     await vi.waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.sorts).toHaveLength(1));
     await vi.waitFor(() => expect((api.getState().data as (Row | undefined)[]).some((row) => row?.id.startsWith("sorted-"))).toBe(true));
-    const after = readSelectedRows(api.getState());
-    expect(after.mode).toBe("ids");
-    expect(after.ids).toEqual(expect.arrayContaining(["row-1", "row-2"]));
+    expect(readSelectedRows(api.getState())).toMatchObject({ mode: "ids", ids: expect.arrayContaining(["row-1", "row-2"]) });
   });
 });
 
 describe("scroll mode: 100k rows", () => {
-  it("a thumb drag commits the rows at most once per frame and loads the rows it lands on", async () => {
+  it("a thumb drag commits the rows at most once per frame and loads the rows it lands on", { retry: 0 }, async () => {
     const total = 100_000;
     // Each answer lands in its own macrotask, so one commit per answer would show up as several commits per frame.
     let answered = 0;
@@ -343,6 +344,9 @@ describe("scroll mode: 100k rows", () => {
     }
     await render(<Grid />);
     await expect.element(page.getByText("Person 0")).toBeInTheDocument();
+    const idleLoopStart = performance.now();
+    for (let i = 0; i < 90; i++) await nextFrame();
+    const idleLoopMs = performance.now() - idleLoopStart;
     commitFrames.length = 0;
 
     const started = performance.now();
@@ -363,7 +367,7 @@ describe("scroll mode: 100k rows", () => {
     const worstWindow = Math.max(0, ...commitFrames.map((f) => commitFrames.filter((g) => g >= f && g < f + 4).length));
     expect(worstWindow).toBeLessThanOrEqual(5);
     expect(commitFrames.length).toBeGreaterThan(0);
-    expect(elapsed).toBeLessThan(8000);
+    expect(elapsed).toBeLessThan(budget({ floor: 5000, cap: 8000, k: 4, reference: idleLoopMs, ciFactor: 1 }));
     expect(fetchRows.mock.calls.length).toBeLessThanOrEqual(8);
   });
 
@@ -424,6 +428,7 @@ describe("scroll mode: after a scroll beyond the origin rebase", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     await vi.waitFor(() => expect(server.pending).toHaveLength(1));
     await server.resolveAll();
+    await expect.element(page.getByText("Person 0")).toBeInTheDocument();
     const headerOffset = offsetsFromScroll()[0]!;
     expect(firstRowHeight()).toBe(ROW_HEIGHT);
 
@@ -433,14 +438,14 @@ describe("scroll mode: after a scroll beyond the origin rebase", () => {
     expectAllRowsAt(headerOffset);
 
     await server.resolveAll();
-    await new Promise((r) => setTimeout(r, 100));
+    await settleLayout();
     await expect.element(page.getByText(/Person 6\d\d/).first()).toBeInTheDocument();
     expect(skeletonCells()).toBe(0);
     expectAllRowsAt(headerOffset);
 
     await scrollByTicks(0, ROW_HEIGHT);
     await server.resolveAll();
-    await new Promise((r) => setTimeout(r, 100));
+    await settleLayout();
     expectAllRowsAt(headerOffset);
   });
 });

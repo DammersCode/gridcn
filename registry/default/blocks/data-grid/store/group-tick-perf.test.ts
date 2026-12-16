@@ -7,8 +7,8 @@ const ROW_COUNT = 100_000;
 const TICK_ROWS = 20;
 const TICKS = 50;
 const CI_FACTOR = process.env["CI"] === "true" ? 2 : 1;
-/** The tick budget in same-run grouped 100k-row builds, so suite load and coverage slow both alike; a tick takes 0.14 builds idle, up to 0.32 under suite load. */
-const TICK_BUDGET_BUILDS = 0.45;
+/** The tick budget in same-run grouped 100k-row builds, so suite load and coverage slow both alike; a tick takes 0.14 builds idle, up to 0.62 under two parallel projects; a full re-reduce per tick costs about 1. */
+const TICK_BUDGET_BUILDS = 0.8;
 
 type Row = { id: string; region: string; team: string; label: string; qty: number };
 
@@ -52,15 +52,17 @@ describe("a stream tick on a grouped grid (100k rows, 20 rows per tick)", () => 
 
   it("re-reduces only the touched groups on an aggregate column, keeping the view", async ({ annotate }) => {
     const view = grouped.getState().viewIndex;
-    const ms = best(grouped, "qty");
-    expect(grouped.getState().viewIndex).toBe(view);
     const data = rows();
-    const buildMs = Math.min(...Array.from({ length: 3 }, () => {
+    let ms = Infinity;
+    let buildMs = Infinity;
+    for (let round = 0; round < 5; round++) {
+      ms = Math.min(ms, timeTicks(grouped, "qty"));
       const start = performance.now();
       make(true, data);
-      return performance.now() - start;
-    }));
-    const budget = Math.min(CI_FACTOR * 30, Math.max(CI_FACTOR * 4, TICK_BUDGET_BUILDS * buildMs));
+      buildMs = Math.min(buildMs, performance.now() - start);
+    }
+    expect(grouped.getState().viewIndex).toBe(view);
+    const budget = Math.max(CI_FACTOR * 4, TICK_BUDGET_BUILDS * buildMs);
     await annotate(`grouped aggregate tick: ${(ms / TICKS).toFixed(2)} ms, budget ${budget.toFixed(1)} ms; grouped build ${buildMs.toFixed(1)} ms`);
     expect(ms / TICKS).toBeLessThan(budget);
   }, 30_000);

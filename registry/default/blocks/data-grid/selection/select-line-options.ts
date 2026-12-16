@@ -7,15 +7,15 @@ import type { CompactSelectionLike } from "../types";
  */
 export type SelectLineOptions = {
   /** Ctrl-click: additive toggle of this index, keeping the rest of the channel. */
-  additive?: boolean;
+  additive?: boolean | undefined;
   /** Shift-click: range from the last-selected index (falls back to `index` when there is none). */
-  extendFromLast?: boolean;
+  extendFromLast?: boolean | undefined;
   /**
    * Explicit last-highlighted index for `extendFromLast` (insertion order, not
    * the channel's max member — an RLE set can't represent insertion order, so the caller/reducer
    * must track it). Falls back to the channel's max index, then `index`, when absent.
    */
-  from?: number;
+  from?: number | undefined;
 };
 
 /** Shared by selectRow/selectColumn: applies a plain/additive/extendFromLast toggle to one selection channel. */

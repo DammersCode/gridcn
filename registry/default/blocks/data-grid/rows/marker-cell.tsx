@@ -8,15 +8,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { RowMarkersMode } from "../types";
 import { GRID_LAYER } from "../layers";
 import { gridAttrSelector } from "../data-attributes";
-import type { MarkerCellRenderCtx, MarkerCellRenderer } from "../layout-context";
+import { useDataGridCellContext, type MarkerCellRenderCtx, type MarkerCellRenderer } from "../layout-context";
 import { isReorderMarkerMode, markerContent } from "./marker-width";
-import {
-  useDataGridActions,
-  useDataGridIsRowCellSelected,
-  useDataGridIsRowChannelSelected,
-  useDataGridIsRowSelected,
-  useDataGridLabels,
-} from "../store";
+import { useDataGridRawStore } from "../store";
+import { RenderBoundary } from "./render-boundary";
 
 /** Props for {@link DataGridMarkerCell}. */
 const REORDER_HANDLE_PROPS = { "data-grid-reorder-handle": "", style: { touchAction: "none" } } as const;
@@ -26,19 +21,55 @@ export type DataGridMarkerCellProps = {
   viewRowIndex: number;
   /** The row's stable id; a placeholder id on an unloaded (lazy) hole. */
   rowId: string;
-  /** Number/rest zone of the cell: resolves the plain/shift/ctrl click-select gesture and starts a row-range drag (see use-grid-interaction.ts' onMarkerPointerDown). */
+  /** Number/rest zone of the cell: resolves the plain/shift/ctrl click-select gesture and starts a row-range drag. */
   onPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLDivElement>) => void;
-  /** Arms the same row-range drag from a press on the checkbox glyph itself, without pre-empting its own click->toggle (see use-grid-interaction.ts' onMarkerCheckboxPointerDown). */
+  /** Arms the same row-range drag from a press on the checkbox glyph itself, without pre-empting its own click->toggle. */
   onCheckboxPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Arms the row-reorder drag from a press on the drag handle zone; a stable callback from the body's useRowReorder instance. */
   onReorderPointerDown: (viewRowIndex: number, event: ReactPointerEvent<HTMLElement>) => void;
   /** Custom marker renderer from the root; replaces the built-in number, checkbox, and drag handle content. */
-  renderMarker?: MarkerCellRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
   /** True while this row is the reorder-drag source (dims the marker, like the column reorder does to its header cell). */
   isReorderDragging: boolean;
-  /** The number the row shows and names itself with; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group. */
-  rowNumber?: number;
+  /** The report scope of a `renderMarker` throw; undefined lets it reach the app. */
+  cellErrorScope?: object | undefined;
+  /** The number the row shows; default `viewRowIndex + 1`. A grouped grid passes the position inside the innermost group, and a tree the position among the siblings. The checkbox name always uses `viewRowIndex + 1`. */
+  rowNumber?: number | undefined;
+  /** The row accepts a check; the built-in checkbox is disabled otherwise. */
+  selectable: boolean;
+  /** The rows channel holds this row. */
+  checked: boolean;
+  /** A tree parent under `checkSubtree` with a partly checked subtree. */
+  mixed: boolean;
+  /** A cell range covers this row. */
+  inCellRange: boolean;
+  /** A cell range or a selected column covers a cell of this row. */
+  cellSelected: boolean;
 };
+
+type CustomMarkerProps = { renderMarker: MarkerCellRenderer; ctx: Omit<MarkerCellRenderCtx, "reorderHandleProps">; ownHandle: ReactNode };
+
+/** The `renderMarker` content as its own component, after the built-in drag handle unless the renderer reads `reorderHandleProps`. */
+function CustomMarker({ renderMarker, ctx, ownHandle }: CustomMarkerProps): ReactNode {
+  // the compiler would cache the renderMarker call on its inputs and skip the hooks inside it on a state change
+  "use no memo";
+  const handleRead = { current: false };
+  const markerCtx = { ...ctx } as MarkerCellRenderCtx; // reorderHandleProps is defined on the copy next, completing the marker context
+  Object.defineProperty(markerCtx, "reorderHandleProps", {
+    enumerable: true,
+    get() {
+      handleRead.current = true;
+      return ownHandle ? REORDER_HANDLE_PROPS : undefined;
+    },
+  });
+  const content = renderMarker(markerCtx);
+  return (
+    <>
+      {!handleRead.current && ownHandle}
+      {content}
+    </>
+  );
+}
 
 /**
  * The marker column's per-row cell: row number (modes whose content includes number), a row-select
@@ -55,15 +86,12 @@ export type DataGridMarkerCellProps = {
  * the plain row-select surface.
  */
 export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGridMarkerCellProps): ReactNode {
-  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging } = props;
+  const { mode, viewRowIndex, rowId, onPointerDown, onCheckboxPointerDown, onReorderPointerDown, renderMarker, isReorderDragging, cellErrorScope, selectable, checked: isRowChannelSelected, mixed: isMixed, inCellRange, cellSelected: isCellSelected } = props;
   const rowNumber = props.rowNumber === undefined ? viewRowIndex + 1 : props.rowNumber;
-  const actions = useDataGridActions();
+  const storeApi = useDataGridRawStore();
+  const { labels } = useDataGridCellContext();
   // chrome (wrapper tint/data-row-selected) keeps the rows-or-range union; the built-in checkbox shows the checked rows only
-  const isSelected = useDataGridIsRowSelected(viewRowIndex);
-  // the renderer gets the channels apart: row selection vs cell selection (see MarkerCellRenderCtx)
-  const isRowChannelSelected = useDataGridIsRowChannelSelected(viewRowIndex);
-  const isCellSelected = useDataGridIsRowCellSelected(viewRowIndex);
-  const labels = useDataGridLabels();
+  const isSelected = isRowChannelSelected || inCellRange;
 
   const style: CSSProperties = {
     gridColumnStart: 1,
@@ -82,16 +110,6 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
   const showGrip = isReorderMarkerMode(mode);
   const swapOnHover = content === "both";
 
-  const handleRead = { current: false };
-  const markerCtx: MarkerCellRenderCtx = { rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isCellSelected };
-  Object.defineProperty(markerCtx, "reorderHandleProps", {
-    enumerable: true,
-    get() {
-      handleRead.current = true;
-      return showGrip ? REORDER_HANDLE_PROPS : undefined;
-    },
-  });
-  const customContent = renderMarker?.(markerCtx);
   const ownHandle = (
     <span
       data-grid-reorder-handle=""
@@ -103,6 +121,50 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       )}
     >
       <GripVertical className="size-3.5" />
+    </span>
+  );
+
+  const builtIn = (showNumber || showCheckbox) && (
+    <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
+      {showCheckbox && (
+        <Checkbox
+          data-grid-marker-checkbox=""
+          className={cn(
+            // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
+            "after:inset-x-0",
+            showGrip && "cursor-pointer",
+            // the checkbox is a span, so the `disabled:` variant of the base style never matches
+            "data-disabled:cursor-not-allowed data-disabled:opacity-50",
+            swapOnHover && "hidden group-hover:flex data-checked:flex",
+            (isRowChannelSelected || isMixed) && "flex",
+          )}
+          checked={isRowChannelSelected}
+          disabled={!selectable}
+          indeterminate={isMixed}
+          tabIndex={-1}
+          onCheckedChange={(checked, details) => {
+            // a pointer Shift press already extended the range in onCheckboxPointerDown
+            if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
+            storeApi.getState().actions.setRowChecked(rowId, checked === true);
+          }}
+          // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed.
+          onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
+          aria-label={labels.markers.selectRow(viewRowIndex + 1)}
+        />
+      )}
+      {showNumber && (
+        <span
+          data-grid-marker-number=""
+          className={cn(
+            "select-none text-xs tabular-nums text-muted-foreground",
+            showGrip && "cursor-default",
+            swapOnHover && "group-hover:hidden",
+            swapOnHover && (isRowChannelSelected || isMixed) && "hidden",
+          )}
+        >
+          {labels.grid.number(rowNumber)}
+        </span>
+      )}
     </span>
   );
 
@@ -143,52 +205,25 @@ export const DataGridMarkerCell = memo(function DataGridMarkerCell(props: DataGr
       }}
     >
       {renderMarker ? (
-        <>
-          {showGrip && !handleRead.current && ownHandle}
-          {customContent}
-        </>
+        <RenderBoundary
+          scope={cellErrorScope}
+          slot="renderMarker"
+          row={rowId}
+          value={isRowChannelSelected}
+          column={isCellSelected}
+          fallback={
+            <>
+              {showGrip && ownHandle}
+              {builtIn}
+            </>
+          }
+        >
+          <CustomMarker renderMarker={renderMarker} ctx={{ rowId, viewRowIndex, isChecked: isRowChannelSelected, isRowChannelSelected, isMixed, isCellSelected, isSelectable: selectable }} ownHandle={showGrip ? ownHandle : null} />
+        </RenderBoundary>
       ) : (
         <>
           {showGrip && ownHandle}
-          {(showNumber || showCheckbox) && (
-            <span className={cn("flex h-full items-center justify-center", showGrip ? "min-w-0 flex-1" : "flex-1")}>
-              {showCheckbox && (
-                <Checkbox
-                  data-grid-marker-checkbox=""
-                  className={cn(
-                    // the default 12px-wide ::after hit extension would overlap the neighbouring drag handle zone
-                    "after:inset-x-0",
-                    showGrip && "cursor-pointer",
-                    swapOnHover && "hidden group-hover:flex data-checked:flex",
-                    isRowChannelSelected && "flex",
-                  )}
-                  checked={isRowChannelSelected}
-                  tabIndex={-1}
-                  onCheckedChange={(checked, details) => {
-                    // a pointer Shift press already extended the range in onCheckboxPointerDown
-                    if (details.event instanceof MouseEvent && details.event.shiftKey && details.event.detail > 0) return;
-                    actions.setRowChecked(rowId, checked === true);
-                  }}
-                  // a stationary press toggles via onCheckedChange; a press that drags to another row selects a range and its click is swallowed (see use-grid-interaction.ts).
-                  onPointerDown={(event) => onCheckboxPointerDown(viewRowIndex, event)}
-                  aria-label={labels.markers.selectRow(rowNumber)}
-                />
-              )}
-              {showNumber && (
-                <span
-                  data-grid-marker-number=""
-                  className={cn(
-                    "select-none text-xs tabular-nums text-muted-foreground",
-                    showGrip && "cursor-default",
-                    swapOnHover && "group-hover:hidden",
-                    swapOnHover && isRowChannelSelected && "hidden",
-                  )}
-                >
-                  {rowNumber}
-                </span>
-              )}
-            </span>
-          )}
+          {builtIn}
         </>
       )}
     </div>

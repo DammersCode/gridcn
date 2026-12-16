@@ -6,7 +6,7 @@ type: feature
 aliases: ["checkbox selection", "select rows", "tick rows", "remembered checks", "selected rows", "checked row ids"]
 ---
 
-A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records. Row operations such as Delete rows act on them. For a server grid, see [Select server rows](/docs/rows-live-data/select-server-rows).
+A checked row is a row whose marker checkbox is on. Users check rows with the marker checkbox, the row number, the header checkbox, or keys. A sort or a new `data` array rebuilds the view, and checked rows follow their records.
 
 <ComponentPreview name="data-grid-checked-rows-demo" />
 
@@ -24,11 +24,14 @@ const cols = defineColumns<Person>()([
 ]);
 
 export function People({ rows }: { rows: Person[] }) {
-  return <DataGrid defaultData={rows} columns={cols} rowMarkers="checkbox" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={cols}
+      rowMarkers="checkbox" />
+  );
 }
 ```
 
-A click on the header checkbox checks every row of the view, which is the shown page on a paged grid. On a server grid with unloaded rows, it selects all matching ([Select server rows](/docs/rows-live-data/select-server-rows)). A second click unchecks them all.
+A click on the header checkbox checks every row of the view, which is the shown page on a paged grid. In a [tree](/docs/rows-pages-menus/tree-subtree-checks), it also checks closed rows. On a server grid with unloaded rows, it selects all matching ([Select server rows](/docs/rows-live-data/select-server-rows)). A second click unchecks them all.
 
 ## Check a span of rows [#checking-a-range-of-rows]
 
@@ -46,8 +49,6 @@ The row that you checked or unchecked last is the anchor. A <kbd>Shift</kbd> ste
 | <kbd>Shift</kbd>+click without an anchor | Starts at the active row. Without an active row, it checks only the clicked row. |
 
 A sort or a filter ends the span. The next <kbd>Shift</kbd>+click then starts from the anchor row. The header checkbox and <kbd>Esc</kbd> clear the anchor. The next <kbd>Shift</kbd>+click then starts at the active row.
-
-Click row 1, <kbd>Shift</kbd>+click row 5, and <kbd>Shift</kbd>+click row 3. The grid checks rows 1 to 3.
 
 ## Check rows by keyboard [#checking-rows-by-keyboard]
 
@@ -78,25 +79,21 @@ A check or uncheck reads the checked-row count in the live region. <kbd>Esc</kbd
 | `'until-cleared'` | <kbd>Esc</kbd>, <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>A</kbd>, a click on a row number, a marker checkbox, the header checkbox, `clearSelection()`, or a row delete changes them. |
 | `'across-filters'` | Same as `'until-cleared'`. A filter or a page change that hides a checked row keeps its check, and the grid checks the row again when it shows again. |
 
-A click outside the grid, or in its empty space, clears the cell range and the column selection but never the checked rows.
+A click outside the grid, or in its empty space, clears the cell range and the column selection but never the checked rows. An outside element with `data-grid-keep-selection` keeps the cell range.
 
-Set `'until-cleared'` to keep the checks across cell selections.
+With `'until-cleared'` and `'across-filters'`, row operations act on the checked rows when any row is checked. This covers Delete rows, Duplicate row, Move rows, and the row menu items. Without a checked row, they act on the cell range, then on the active row. Copy and cut read the cell range when one exists, and the checked rows when it does not.
 
-With `'until-cleared'` and `'across-filters'`, row operations act on the checked rows when any row is checked. This covers Delete rows, Duplicate row, Move rows, and the row items of the cell context menu. Without a checked row, they act on the cell range, then on the active row. Copy and cut read the cell range when one exists, and the checked rows when it does not.
+### Read and set the checked rows [#read-the-checked-rows]
 
-### Read the checked rows [#read-the-checked-rows]
+`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, hidden checked rows included. `onSelectionChange` receives the same `rowIds`.
 
-`getSelection().rowIds` on the grid API returns the ids of the checked rows that the view shows. `getSelectedRows()` returns what `useDataGridSelectedRows()` returns, the hidden checked rows included. `onSelectionChange` receives the same `rowIds` on each change. This sample reads the ids on a button click:
+`checkedRowIds` controls the checked rows by row id, and `defaultCheckedRowIds` seeds them once. `onCheckedRowIdsChange` receives every checked id after a change, hidden checks included. It waits after select all matching. A hidden id stays checked only with `checkedRowsLifetime="across-filters"`. The `setCheckedRowIds` action sets the ids from code. Set the checks in `checkedRowIds` or in `selection`, not in both. This sample keeps the checked ids in state:
 
 ```tsx
 "use client";
 
-import { useRef } from "react";
-import {
-  DataGrid,
-  defineColumns,
-  type DataGridApi,
-} from "@/components/data-grid/data-grid";
+import { useState } from "react";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 
 type Order = { id: string; customer: string };
 
@@ -105,27 +102,26 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {
-  const gridRef = useRef<DataGridApi<Order> | null>(null);
-  const logChecked = () =>
-    console.log(gridRef.current?.getSelection().rowIds ?? []);
+  const [checked, setChecked] = useState<readonly string[]>([]);
   return (
     <>
-      <button type="button" onClick={logChecked}>Log checked ids</button>
-      <DataGrid
-        ref={gridRef}
-        data={orders}
+      <p>{checked.length} checked</p>
+      <DataGrid aria-label="Orders"
+        defaultData={orders}
         columns={columns}
         rowMarkers="checkbox"
-        checkedRowsLifetime="until-cleared"
+        checkedRowsLifetime="across-filters"
+        checkedRowIds={checked}
+        onCheckedRowIdsChange={setChecked}
       />
     </>
   );
 }
 ```
 
-`onSelectionChange` fires for each step of a drag with `details.phase: "drag"`, then once with `"end"` on release. Check `details.phase === "end"` to act on settled selections only. See [Selection and cell events](/docs/events-state/selection-cell-events).
+`onSelectionChange` also fires during a drag. See [Selection and cell events](/docs/events-state/selection-cell-events).
 
-To act on checks that a filter hides, read `useDataGridSelectedRows()` inside the grid. It returns `{ mode: "ids", ids, excludedIds: [], count }` with the visible and the remembered ids. After select all matching, it returns `{ mode: "allMatching", excludedIds, count, spec }`. The remembered ids need `checkedRowsLifetime="across-filters"`. Select all matching needs that and `totalRowCount`. This component sits inside `DataGridProvider` and shows the count:
+To act on checks that a filter hides, read `useDataGridSelectedRows()` inside the grid. It returns mode `"ids"` with the visible and remembered ids, mode `"allMatching"` after select all matching, or mode [`"tree"`](/docs/rows-live-data/query-selected-rows) on a server tree with `checkSubtree`. Remembered ids need `checkedRowsLifetime="across-filters"`, and select all matching also needs `totalRowCount`. This component inside `DataGridProvider` shows the count:
 
 ```tsx
 import { useDataGridSelectedRows } from "@/components/data-grid/data-grid";
@@ -146,9 +142,9 @@ Hidden checked rows stay out of the controlled `selection` and select all. Row o
 
 <kbd>Esc</kbd>, <kbd>Ctrl/Cmd</kbd>+<kbd>A</kbd>, the header checkbox, `clearSelection()`, `setSelection(null)`, and an empty controlled `selection` also remove the hidden checks. A click on a row number and a non-empty `setSelection` value keep them. Switching to `sortMode="server"` or `filterMode="server"` without `totalRowCount` clears them.
 
-`useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(+3 hidden)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
+`useDataGridHiddenCheckedCount()` returns their number. [`DataGridStatusBar`](/docs/selection-shortcuts/status-bar) shows it as `(plus 3 hidden checked rows)` beside the selection stats. With fewer than two non-`undefined` cells selected, it shows `3 hidden checked rows`.
 
-The grid remembers at most 100,000 hidden checked rows. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. In development, the grid warns once about the cap and once about the fallback. `useDataGridSelectionConfig()` returns the lifetime that applies.
+The grid remembers at most 100,000 hidden checked rows, with no cap on a tree without `checkSubtree`. Without `totalRowCount`, a grid that sorts or filters on the server behaves like `'until-cleared'`, and so does a grid with unloaded rows. Development warns once about each. `useDataGridSelectionConfig().checkedRowsLifetime` holds the lifetime that applies.
 
 ## Server mode
 
@@ -164,7 +160,7 @@ A server grid defaults to `checkedRowsLifetime="across-filters"` when it sets `t
 | `checkedRowsLifetime` | `CheckedRowsLifetime` | `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`. Without `totalRowCount`, a server-sorted or server-filtered grid treats `'across-filters'` as `'until-cleared'`. |
 | `totalRowCount` | `number \| null` | none |
 | `announceResults` | `boolean` | `false` |
-| `onBeforeDeleteRows` | `(ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
+| `onBeforeDeleteRows` | `(payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean \| void \| Promise<boolean \| void>` | none |
 
 - `announceResults` reads the row count of the view after a filter or sort change. See [Screen reader support](/docs/accessibility/screen-reader-support).
 - `onBeforeDeleteRows` runs before every row delete, except a `source: "stream"` delete. A `false` result cancels the delete. See [Row operations](/docs/rows-pages-menus/row-operations).

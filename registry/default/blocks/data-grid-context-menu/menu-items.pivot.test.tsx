@@ -14,7 +14,10 @@ afterEach(() => {
 
 type ItemSpec = Exclude<GridMenuItemSpec, { separator: true }>;
 const item = (specs: GridMenuItemSpec[], id: string) => specs.find((s): s is ItemSpec => !("separator" in s) && s.id === id);
-const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+const frames = (count = 3) =>
+  act(async () => {
+    for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 type Probe = { specs: (columnId: string) => GridMenuItemSpec[]; state: () => DataGridReadState };
 
@@ -76,7 +79,7 @@ describe("the pivot items on a server grid", () => {
     const server = fakeServer(rowsOf({ A: 2, B: 2 }));
     const probe: Partial<Probe> = {};
     function Grid() {
-      const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, overscan: 0, loadDelayMs: 0, defaultSpec });
+      const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, overscan: 0, loadDelayMs: 0, defaultSpec });
       return (
         <DataGridProvider {...rows.providerProps} columns={columns}>
           <DataGridRoot>
@@ -112,10 +115,11 @@ describe("the pivot items on a server grid", () => {
   ])("sends exactly one request with spec.pivot after a Pivot by click%s", async (_, wrapper) => {
     const { server, probe } = mount({ groupBy: ["region"], aggregates: [SUM] }, wrapper);
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
-    await settle();
+    await frames();
     const before = server.calls.length;
     act(() => item(probe.specs("city"), "pivot-by")!.onClick!());
-    await settle();
+    await waitFor(() => expect(server.calls.length).toBeGreaterThan(before));
+    await frames();
     expect(server.calls.slice(before).map((call) => call.spec.pivot)).toEqual([{ columnIds: ["city"] }]);
     expect(probe.state().pivotColumnIds).toEqual(["city"]);
   });
@@ -125,7 +129,8 @@ describe("the pivot items on a server grid", () => {
     const { server, probe } = mount({ groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } });
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     act(() => item(probe.specs("region"), "ungroup")!.onClick!());
-    await settle();
+    await waitFor(() => expect(probe.state().groupBy).toEqual([]));
+    await frames();
     // An ungrouped server grid sorts on the server, so its menu offers no Group by; the group panel calls the same action.
     act(() => probe.state().actions.toggleGroupBy("region"));
     await waitFor(() => expect(server.calls.at(-1)!.spec.groupBy).toEqual(["region"]));

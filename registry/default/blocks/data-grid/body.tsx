@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CellBoundaryGate } from "./rows/render-boundary";
+import { AUTO_HEIGHT_ATTR } from "./rows/auto-row-height";
+import { getInternalActions } from "./store/internal-actions";
 import {
   useDataGridActions,
   useDataGridInternalActions,
@@ -10,18 +13,23 @@ import {
   useDataGridRowIds,
   useDataGridRowMarkers,
   useDataGridSelector,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type AnyColumnDef,
 } from "./store";
+import { selectRowIdToViewRow } from "./store/hooks";
+import { useDataGridInstanceId, useDataGridStore } from "./store/provider";
 import { useRowWindow } from "./virtualization/use-row-window";
+import { GRID_ORIGIN_MARGIN_ROWS, rowTrackTemplate } from "./virtualization/row-tracks";
 import { useCanvasOffset } from "./virtualization/use-scroll-snapshot";
 import { useDataGridRootContext, type RenderedColumn } from "./layout-context";
-import { DataGridRow } from "./row";
+import { DataGridDetailToggleRow, DataGridDetailToggleTreeRow, DataGridRow, DataGridTreeRow } from "./row";
 import { DataGridGroupRow } from "./rows/group-row";
-import { groupPositionAt } from "./store/group-positions";
+import type { RowGeometry } from "./virtualization/row-geometry";
+import { viewPositionAt, viewShapeOf } from "./store/view-shape";
 import { groupIndexAt } from "./store/view-rows";
 import { DataGridOverlays } from "./overlays";
-import { predictBlockTarget, useRowReorder } from "./rows/use-row-reorder";
+import { useRowReorder } from "./rows/use-row-reorder";
+import { predictBlockTarget } from "./rows/plan-row-moves";
 import { CompactSelection } from "./selection";
 import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
@@ -29,8 +37,13 @@ import { FLASH_KEYFRAMES } from "./cell";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
-import { isDev } from "./is-dev";
+import { DropLine, type DropEdge } from "./drop-line";
+import { emitFromListener } from "./store/data-write-core";
 import { LiveRegion } from "./live-region";
+import { at } from "./lib/typed";
+import type { DataGridStoreState } from "./store/types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Real-index `[min, max+1)` bounds of the currently rendered UNPINNED columns.
  * Overlay segmentation clamps its unpinned segment to this, so it never reaches off-screen track
@@ -49,33 +62,34 @@ function unpinnedWindowRange(
   return Number.isFinite(min) ? { start: min, end: max + 1 } : { start: 0, end: 0 };
 }
 
-let warnedRowCountMismatch = false;
+const NO_ROWS: ReadonlyMap<string, number> = /* @__PURE__ */ new Map();
+const warnedRowCountMismatch = /* @__PURE__ */ new WeakSet<object>();
 
-/** Dev-only: warn once when the rendered row set is not exactly the virtualized range plus the off-window active row. */
-function warnRowCountMismatch(indicesLength: number, expected: number, start: number, end: number, activeRowOffWindow: boolean): void {
-  if (indicesLength === expected || warnedRowCountMismatch) return;
-  warnedRowCountMismatch = true;
+/** Dev-only: warn once per grid when the rendered row set is not exactly the virtualized range plus the off-window active row. */
+function warnRowCountMismatch(grid: object, counts: { indicesLength: number; expected: number; start: number; end: number; activeRowOffWindow: boolean }): void {
+  const { indicesLength, expected, start, end, activeRowOffWindow } = counts;
+  if (indicesLength === expected || warnedRowCountMismatch.has(grid)) return;
+  warnedRowCountMismatch.add(grid);
   console.warn(
-    `[data-grid] rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
+    `[data-grid] Internal check failed (a gridcn bug): rendered row count (${indicesLength}) does not match the expected window size (${expected}) — start=${start} end=${end} activeRowOffWindow=${activeRowOffWindow}.`,
   );
 }
 
-// Firefox gives an element taller than about 17.9 million px a height of 0; Chromium clamps at 33.5 million.
-const BROWSER_HEIGHT_LIMIT_WARN_PX = 17_800_000;
-const CHROMIUM_HEIGHT_LIMIT_PX = 33_554_400;
-
-function warnHeightLimit(rowCount: number, rowHeight: number): void {
-  // Two significant digits, so a large row height still names a nonzero row count.
-  const roundDown = (px: number) => {
-    const rows = Math.floor(px / rowHeight);
-    const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(rows, 1))) - 1);
-    return Math.floor(rows / step) * step;
-  };
-  const firefoxRows = roundDown(BROWSER_HEIGHT_LIMIT_WARN_PX);
-  const chromiumRows = roundDown(CHROMIUM_HEIGHT_LIMIT_PX);
-  console.warn(
-    `[data-grid] ${rowCount} rows at ${rowHeight}px need ${rowCount * rowHeight}px of scroll height, which is above the browser height limit (about 17.9 million px in Firefox, 33.5 million px in Chromium). Firefox shows no scroll range above about ${firefoxRows.toLocaleString("en-US")} rows at this row height. Chromium cannot reach the rows past about ${chromiumRows.toLocaleString("en-US")}. The Row limits page (https://gridcn.vercel.app/docs/performance/row-limits) lists the limits.`,
-  );
+/**
+ * Gives a data row with an open detail row the data part of its shared track, and every row its `aria-rowindex` among
+ * the data rows and the open detail rows.
+ */
+function placeDataPart(el: HTMLElement, geometry: RowGeometry | null, viewRowIndex: number, ariaRowIndexOffset: number): void {
+  const detail = geometry?.detailOf(viewRowIndex) ?? 0;
+  // An explicit height, not a bottom margin: a parked row with a margin collapses to 0 px.
+  const height = geometry && detail > 0 ? `${geometry.heightOf(viewRowIndex) - detail}px` : "";
+  if (el.style.height !== height) {
+    el.style.height = height;
+    // a measured "auto" row stays at its content height when its detail closes
+    el.style.alignSelf = height || el.hasAttribute(AUTO_HEIGHT_ATTR) ? "start" : "";
+  }
+  const ariaRowIndex = String((geometry ? geometry.ariaIndexOf(viewRowIndex) : viewRowIndex + 1) + 1 + ariaRowIndexOffset);
+  if (el.getAttribute("aria-rowindex") !== ariaRowIndex) el.setAttribute("aria-rowindex", ariaRowIndex);
 }
 
 /** First child of the rows canvas: its layout effect runs before the row cells', so child effects and measurements see the canvas at its final offset. */
@@ -89,80 +103,33 @@ function CanvasOffsetAnchor({ scrollElement, baseOffset }: { scrollElement: HTML
 /** Props for {@link DataGridBody}. */
 export type DataGridBodyProps = {
   /** Merged onto the rows-canvas element (the transformed canvas holding the virtualized rows and overlays, not the scroll root). */
-  className?: string;
+  className?: string | undefined;
 };
 
-const GRID_ORIGIN_MARGIN_ROWS = 96;
+/** A data row under its own {@link CellBoundaryGate}; without a report scope a throw goes on to the app. */
+const gated = (scope: object | undefined, row: ReactNode): ReactNode => (scope ? <CellBoundaryGate>{row}</CellBoundaryGate> : row);
 
-/** Renders only the virtualized rows for the current scroll position, plus the active row so focus survives scrolling it out of view. */
-export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
-  const {
-    scrollRef,
-    renderedColumns,
-    rowHeight,
-    headerHeight,
-    headerRowCount,
-    pinnedTopHeight,
-    pinnedBottomHeight,
-    pinnedTopCount,
-    template,
-    layout,
-    interaction,
-    getRowClassName,
-    getCellClassName,
-    classNameRevision,
-    renderedRowsRef,
-    renderMarker,
-    renderGroupLabel,
-  } = useDataGridRootContext();
-  const readOnly = useDataGridReadOnly();
-  const storeApi = useDataGridStoreApi();
-  const rowMarkers = useDataGridRowMarkers();
-  const rowCount = useDataGridRowCount();
-  const activeCell = useDataGridActiveCell();
-  const groupLayout = useDataGridSelector((s) => s.groupLayout);
-  // Data row 0 starts below the header AND any pinned-top band (shrunken effective viewport);
-  // the pinned-bottom band shrinks the window's bottom edge the same way.
-  const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
-  const { start, end, windowTop, measured, element: scrollElement } = useRowWindow(scrollRef, {
-    rowCount,
-    rowHeight,
-    dataRowTop: effectiveHeaderHeight,
-    bottomInset: pinnedBottomHeight,
-  });
+type StoreApiOf = ReturnType<typeof useDataGridRawStore>;
 
-  const warnedHeightLimitRef = useRef(false);
-  useEffect(() => {
-    if (warnedHeightLimitRef.current || !isDev() || rowCount * rowHeight <= BROWSER_HEIGHT_LIMIT_WARN_PX) return;
-    warnedHeightLimitRef.current = true;
-    warnHeightLimit(rowCount, rowHeight);
-  }, [rowCount, rowHeight]);
-
-  // Fires post-commit, never during render — DataGridBody already re-renders every window tick
-  // regardless (it calls useRowWindow directly), so this adds no extra subscription and can't
-  // affect the single-flushSync-per-tick scroll commit (the effect runs after that commit, on its
-  // own microtask-free schedule). Gated on [start, end] identity so it fires once on mount and
-  // again only when the committed range actually moved, never on a same-window scroll tick.
-  //
-  // `!measured` skips the pre-heal render: useRowWindow heals the no-element fallback to the real
-  // window in a pre-paint layout-effect flush, so the fallback range and the
-  // real window are two distinct committed ranges; without this guard this fired on both on every
-  // mount — the fallback is never a range a consumer (e.g. scroll mode's fetch-on-window)
-  // should act on in the first place.
-  // The callback is read off the store at fire time (not a dep), so an identity change never re-fires it — only a range change does.
+/** Fires `onRenderedRowsChange` after the commit, only when the committed range moved; `measured` skips the fallback range useRowWindow replaces before paint. */
+function useRenderedRowsChange(start: number, end: number, measured: boolean, storeApi: StoreApiOf): void {
+  // The callback is read at fire time, so a new callback identity never fires it.
   const lastFiredRangeRef = useRef<{ start: number; end: number } | null>(null);
   useEffect(() => {
     if (!measured) return;
     const last = lastFiredRangeRef.current;
     if (last && last.start === start && last.end === end) return;
     lastFiredRangeRef.current = { start, end };
-    storeApi.getState().onRenderedRowsChange?.({ start, end });
+    const onRenderedRowsChange = storeApi.getState().onRenderedRowsChange;
+    if (onRenderedRowsChange) emitFromListener("onRenderedRowsChange", () => onRenderedRowsChange({ start, end }));
   }, [start, end, measured, storeApi]);
+}
 
-  // autosizeOnMount: one autosize pass once the grid is measured, so the rows it samples are mounted, and the view has rows (a lazy grid waits for its
-  // first page). Runs once per mount. A saved layout wins: columns with a saved width
-  // (`columnWidths`, e.g. from `defaultColumnLayout`) keep it and are left out of the pass. The
-  // one-shot store subscription avoids re-rendering this tree per view change.
+/**
+ * One autosize pass per mount, once the grid is measured and the view has rows (a lazy grid waits for its first page).
+ * Columns with a saved width keep it; a one-shot store subscription avoids a re-render per view change.
+ */
+function useAutosizeOnMount(measured: boolean, storeApi: StoreApiOf): void {
   const autosizeOnMount = useDataGridSelector((s) => s.autosizeOnMount);
   const autoSizedOnMount = useRef(false);
   useEffect(() => {
@@ -183,83 +150,85 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     run();
     return unsubscribe;
   }, [autosizeOnMount, measured, storeApi]);
+}
 
-  // A naive "clear then repopulate" would blank the body for a frame on every window shift.
-  // Rows are keyed by getRowId and mapped straight from viewRowIndices, so keyed reconciliation
-  // unmounts only the rows that left the range and mounts only the rows that entered it; the
-  // rows common to both windows never unmount.
-  const viewRowIndices = useMemo(() => {
-    const indices: number[] = [];
-    for (let i = start; i < end; i++) indices.push(i);
-    // the active row always renders, even off-window, so focus survives scroll
-    const activeRowOffWindow = activeCell !== null && (activeCell.row < start || activeCell.row >= end) && activeCell.row < rowCount;
-    if (activeRowOffWindow) indices.push(activeCell.row);
+/** The window's rows plus the active row and the focused detail row when they sit off-window, so focus survives scrolling them out of view. */
+function windowRowIndices(storeApi: StoreApiOf, window: { start: number; end: number; rowCount: number; activeRow: number | undefined; focusedDetailRow: number }): number[] {
+  const { start, end, rowCount, activeRow, focusedDetailRow } = window;
+  const indices: number[] = [];
+  for (let i = start; i < end; i++) indices.push(i);
+  const activeRowOffWindow = activeRow !== undefined && (activeRow < start || activeRow >= end) && activeRow < rowCount;
+  if (activeRowOffWindow) indices.push(activeRow);
+  const detailRowOffWindow = focusedDetailRow !== -1 && (focusedDetailRow < start || focusedDetailRow >= end) && focusedDetailRow !== activeRow && focusedDetailRow < rowCount;
+  if (detailRowOffWindow) indices.push(focusedDetailRow);
+  // Dev-only invariant: the rendered set must be exactly computeWindow's [start,end) plus the
+  // off-window active row and focused detail row, never more/fewer — catches a regression that
+  // silently drops or duplicates rows.
+  if (process.env.NODE_ENV !== "production") {
+    const expected = end - start + (activeRowOffWindow ? 1 : 0) + (detailRowOffWindow ? 1 : 0);
+    warnRowCountMismatch(storeApi, { indicesLength: indices.length, expected, start, end, activeRowOffWindow });
+  }
+  return indices;
+}
 
-    // Dev-only invariant: the rendered set must be exactly computeWindow's [start,end) plus the
-    // off-window active row, never more/fewer — catches a regression that silently drops or
-    // duplicates rows.
-    if (isDev()) {
-      const expected = end - start + (activeRowOffWindow ? 1 : 0);
-      warnRowCountMismatch(indices.length, expected, start, end, activeRowOffWindow);
-    }
-    return indices;
-  }, [start, end, activeCell, rowCount]);
-
-  // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
-  const rowIds = useDataGridRowIds(viewRowIndices);
-  useLayoutEffect(() => {
-    renderedRowsRef.current = { viewRowIndices, rowIds, columns: renderedColumns.map((rendered) => rendered.column) };
-  });
-
-  // Keyed by getRowId (the row's own React key), so a row kept across a shift is found by
-  // identity, not array position. Separate module: the render-time callback lookup reads Maps —
-  // a ref read in render bails the React Compiler (see row-element-registry.ts).
-  const rowRegistry = useMemo(() => createRowElementRegistry(), []);
-
-  // Rows place at gridRowStart = viewRowIndex - gridOrigin + 1. The origin trails the window and
-  // only rebases once the window drifts out of its band, so a small window shift leaves surviving
-  // rows untouched (an inline-style write restyles the whole row). The canvas translate absorbs the offset.
+/**
+ * Rows place at gridRowStart = viewRowIndex - gridOrigin + 1. The origin trails the window and
+ * only rebases once the window drifts out of its band, so a small window shift leaves surviving
+ * rows untouched (an inline-style write restyles the whole row). The canvas translate absorbs the offset.
+ */
+function useGridOrigin(start: number, parkedRows: { activeRow: number | undefined; focusedDetailRow: number }): number {
   const [originBase, setOriginBase] = useState(0);
   const rebaseOrigin = start < originBase || start - originBase > 2 * GRID_ORIGIN_MARGIN_ROWS;
   const rebasedOrigin = Math.max(0, start - GRID_ORIGIN_MARGIN_ROWS);
   if (rebaseOrigin) setOriginBase(rebasedOrigin);
   const trailingOrigin = rebaseOrigin ? rebasedOrigin : originBase;
+  // An active or focused detail row just above the origin extends the origin down to it; the canvas translate absorbs that.
+  const parkedRow = Math.min(parkedRows.activeRow ?? Infinity, parkedRows.focusedDetailRow === -1 ? Infinity : parkedRows.focusedDetailRow);
+  return parkedRow !== Infinity ? Math.max(Math.min(trailingOrigin, parkedRow), trailingOrigin - GRID_ORIGIN_MARGIN_ROWS) : trailingOrigin;
+}
 
-  // An active row just above the origin extends the origin down to it; the canvas translate absorbs that.
-  const gridOrigin = activeCell ? Math.max(Math.min(trailingOrigin, activeCell.row), trailingOrigin - GRID_ORIGIN_MARGIN_ROWS) : trailingOrigin;
-  const effectiveWindowTop = windowTop - (start - gridOrigin) * rowHeight;
-  // Firefox clamps grid lines to 10,000, so a far off-window active row parks at an off-screen line
-  // at least a margin away from the window instead of its true one.
-  const lastGridLine = end - gridOrigin + GRID_ORIGIN_MARGIN_ROWS;
-  const gridLine = (viewRowIndex: number) => Math.min(Math.max(viewRowIndex - gridOrigin + 1, 1), lastGridLine);
-  rowRegistry.setLineBounds(gridOrigin, lastGridLine);
+/** Resolves the data row (and its above/below half) under a client point, for the reorder drag's live drop target. */
+function hitTestRowAt(instanceId: string, clientX: number, clientY: number): { row: number; position: "before" | "after"; atEnd: boolean } | null {
+  const target = document.elementFromPoint(clientX, clientY);
+  // An open detail row renders right after its data row and drops below it, like range and fill drags.
+  const detail = target?.closest(gridAttrSelector("detail", instanceId));
+  const el = (detail ? detail.previousElementSibling : target)?.closest<HTMLElement>(`[role="row"]${gridAttrSelector("rowIndex")}`);
+  if (!el) return null;
+  const row = Number(el.dataset["gridRowIndex"]);
+  if (!Number.isFinite(row)) return null;
+  const rect = el.getBoundingClientRect();
+  const position = detail || clientY >= rect.top + rect.height / 2 ? "after" : "before";
+  // "after" lands below the open detail of the row
+  const below = el.nextElementSibling?.matches(gridAttrSelector("detail", instanceId)) ? el.nextElementSibling.getBoundingClientRect().bottom : rect.bottom;
+  // no row below the boundary (the end of the rows, a pinned-bottom band) would hide a line drawn below it
+  const past = position === "after" ? document.elementFromPoint(clientX, below + 2) : null;
+  return { row, position, atEnd: position === "after" && !past?.closest(`[role="row"]${gridAttrSelector("rowIndex")}, ${gridAttrSelector("detail", instanceId)}`) };
+}
 
-  // Drag-to-reorder rows: one shared instance for the whole body (one indicator, one gesture),
-  // mirroring how DataGridHeader owns useColumnReorder for its headers.
+/**
+ * Drag-to-reorder rows: one shared instance for the whole body (one indicator, one gesture), mirroring how DataGridHeader owns
+ * useColumnReorder for its headers. The drop indicator is grid-placed on the boundary row's track in the canvas.
+ */
+function useBodyRowReorder(scrollRef: { current: HTMLElement | null }, storeApi: StoreApiOf, rowMarkers: ReturnType<typeof useDataGridRowMarkers>, gridOrigin: number) {
   const actions = useDataGridActions();
-  const internalActions = useDataGridInternalActions();
-  // the gesture lives on the marker's reorder family only — plain number/checkbox/both markers
-  // stay pure row-select surfaces (see RowMarkersMode), so a selection drag never reorders.
-  const rowReorderArmed = isReorderMarkerMode(rowMarkers);
-  /** Resolves the data row (and its above/below half) under a client point, for the reorder drag's live drop target. */
-  const hitTestRow = useCallback((clientX: number, clientY: number) => {
-    const el = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>(`[role="row"]${gridAttrSelector("rowIndex")}`);
-    if (!el) return null;
-    const row = Number(el.dataset["gridRowIndex"]);
-    if (!Number.isFinite(row)) return null;
-    const rect = el.getBoundingClientRect();
-    const position: "before" | "after" = clientY < rect.top + rect.height / 2 ? "before" : "after";
-    return { row, position };
-  }, []);
-
+  const instanceId = useDataGridInstanceId();
+  // set at hit-test time, in the same batch as the drag state
+  const [atEnd, setAtEnd] = useState(false);
+  const hitTestRow = useCallback(
+    (clientX: number, clientY: number) => {
+      const hit = hitTestRowAt(instanceId, clientX, clientY);
+      setAtEnd(hit?.atEnd ?? false);
+      return hit;
+    },
+    [instanceId],
+  );
   const onRowReorder = useCallback(
     (dragged: CompactSelectionLike, over: number, position: "before" | "after") => {
       const rows = dragged.toArray();
-      actions.reorderRows(rows, predictBlockTarget(rows, over, position));
+      actions.moveRowsAt(rows, predictBlockTarget(rows, over, position));
     },
     [actions],
   );
-
   const getDragRows = useCallback(
     (pressedRow: number) => {
       const checked = storeApi.getState().selection.rows;
@@ -267,120 +236,253 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
     },
     [storeApi],
   );
-
   const rowReorder = useRowReorder({
-    enabled: rowReorderArmed,
+    // the gesture lives on the marker's reorder family only, so a selection drag never reorders
+    enabled: isReorderMarkerMode(rowMarkers),
     hitTestRow,
     onReorder: onRowReorder,
     getDragRows,
     getScrollElement: () => scrollRef.current,
+    viewVersion: () => storeApi.getState().viewIndex,
   });
-
-  // The single row-reorder drop-indicator line, grid-placed on the boundary row's track in the
-  // canvas (same coordinate math as the rows' own imperative gridRowStart writes).
-  const rowDropIndicator = useMemo<CSSProperties | null>(() => {
+  // A zero-height anchor on the boundary row's track; the drop line starts on it.
+  const rowDropIndicator = useMemo<{ edge: DropEdge; place: "inside" | "outside"; style: CSSProperties } | null>(() => {
     const drag = rowReorder.dragState;
     if (!drag || drag.overRow === null) return null;
     const boundary = drag.position === "before" ? drag.overRow : drag.overRow + 1;
-    return {
-      gridRowStart: boundary - gridOrigin + 1,
-      gridColumn: "1 / -1",
-      position: "relative",
-      alignSelf: "start",
-      height: 2,
-      zIndex: GRID_LAYER.overlay,
-      pointerEvents: "none",
-      backgroundColor: "var(--color-primary)",
-    };
-  }, [rowReorder.dragState, gridOrigin]);
+    // the 2.1 bar starts at the boundary and runs down; at the end of the rows it stays above it
+    return { edge: drag.position, place: drag.position === "before" || atEnd ? "inside" : "outside", style: { gridRowStart: boundary - gridOrigin + 1, gridColumn: "1 / -1", position: "relative", alignSelf: "start", height: 0, zIndex: GRID_LAYER.overlay, pointerEvents: "none" } };
+  }, [rowReorder.dragState, gridOrigin, atEnd]);
+  return { rowReorder, rowDropIndicator };
+}
 
-  // Writes gridRowStart straight into each row's DOM node, bypassing React for this value.
-  // The body re-renders every window tick anyway, so the write costs nothing extra, and
-  // DataGridRow stays memoized without windowStart in its props.
-  useLayoutEffect(() => {
-    for (let i = 0; i < viewRowIndices.length; i++) {
-      // i < viewRowIndices.length by loop condition
-      const viewRowIndex = viewRowIndices[i]!;
-      const key = rowIds[i] ?? viewRowIndex;
-      const el = rowRegistry.elements.get(key);
-      const value = String(gridLine(viewRowIndex));
-      if (el && el.style.gridRowStart !== value) el.style.gridRowStart = value;
-    }
-  });
+type RowPlacement = {
+  rowRegistry: ReturnType<typeof createRowElementRegistry>;
+  viewRowIndices: readonly number[];
+  rowIds: readonly (string | undefined)[];
+  gridLine: (viewRowIndex: number) => number;
+  variableGeometry: RowGeometry | null;
+  placeParts: boolean;
+  ariaRowIndexOffset: number;
+};
 
-  // Drop flash keys whose rows left the rendered window — a remounted cell would otherwise replay
-  // its one-shot pulse on scroll-back while the key is still live (the pulse is viewport-scoped by design).
-  useEffect(() => {
-    if (!measured) return;
-    internalActions._pruneFlashingCells(viewRowIndices);
-  }, [measured, viewRowIndices, internalActions]);
+/** Writes gridRowStart, and for variable rows the data part and aria-rowindex, straight into each rendered row's DOM node. */
+function placeRows({ rowRegistry, viewRowIndices, rowIds, gridLine, variableGeometry, placeParts, ariaRowIndexOffset }: RowPlacement): void {
+  for (let i = 0; i < viewRowIndices.length; i++) {
+    const viewRowIndex = at(viewRowIndices, i);
+    const el = rowRegistry.elements.get(rowIds[i] ?? viewRowIndex);
+    if (!el) continue;
+    const value = String(gridLine(viewRowIndex));
+    if (el.style.gridRowStart !== value) el.style.gridRowStart = value;
+    if (placeParts) placeDataPart(el, variableGeometry, viewRowIndex, ariaRowIndexOffset);
+  }
+}
 
-  const canvasBaseOffset = effectiveWindowTop + effectiveHeaderHeight;
-
-  const canvasStyle: CSSProperties = {
+function canvasStyleOf(template: string, rowTracks: string | undefined, rowHeight: number, baseOffset: number): CSSProperties {
+  return {
     position: "absolute",
     insetBlockStart: 0,
     insetInlineStart: 0,
     display: "grid",
     gridTemplateColumns: template,
+    ...(rowTracks !== undefined && { gridTemplateRows: rowTracks }),
     gridAutoRows: `${rowHeight}px`,
     // Horizontal only: the vertical offset is the imperative `translate`,
     // because a per-tick change of an inherited custom property restyles every cell.
-    translate: `0 ${canvasBaseOffset}px`,
+    translate: `0 ${baseOffset}px`,
     // --grid-dir signs the X term: transforms are physical while RTL tracks mirror.
     transform: "translate3d(calc(var(--grid-dir, -1) * var(--grid-scroll-left, 0px)), 0, 0)",
   };
+}
 
+type RootContext = ReturnType<typeof useDataGridRootContext>;
+type DetailFeature = NonNullable<DataGridStoreState["detail"]>;
+
+/** What every rendered body row reads: the window, the shared row props, and the detail feature. */
+type BodyRowContext = Pick<RootContext, "renderedColumns" | "layout" | "interaction" | "getRowClassName" | "getCellClassName" | "classNameRevision" | "renderMarker" | "renderGroupLabel" | "cellErrorScope"> & {
+  storeApi: StoreApiOf;
+  shapeKey: unknown;
+  rowIds: readonly (string | undefined)[];
+  readOnly: boolean;
+  rowMarkers: ReturnType<typeof useDataGridRowMarkers>;
+  rowRegistry: ReturnType<typeof createRowElementRegistry>;
+  ariaRowIndexOffset: number;
+  rowReorder: ReturnType<typeof useBodyRowReorder>["rowReorder"];
+  autoMinHeight: number | undefined;
+  renderDetail: DataGridStoreState["renderDetail"];
+  DetailRow: DetailFeature["Row"] | undefined;
+  variableGeometry: RowGeometry | null;
+  kept: ReturnType<DetailFeature["keepDetails"]> | null;
+  gridOrigin: number;
+  lastGridLine: number;
+  gridLine: (viewRowIndex: number) => number;
+  onDetailFocusWithin: (rowId: string, focused: boolean) => void;
+};
+
+type ViewPosition = ReturnType<typeof viewPositionAt>;
+
+function detailRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { rowId: string | undefined; position: ViewPosition | null; detailHeight: number; keptHidden: boolean }): ReactNode {
+  const { DetailRow, renderDetail, variableGeometry, kept } = ctx;
+  const { rowId, position, detailHeight, keptHidden } = row;
+  if (!((detailHeight > 0 || keptHidden) && DetailRow && rowId !== undefined && renderDetail)) return false;
+  return (
+    <DetailRow
+      viewRowIndex={viewRowIndex}
+      rowId={rowId}
+      gridLine={ctx.gridLine(viewRowIndex)}
+      height={detailHeight}
+      belowDataHeight={variableGeometry && viewRowIndex - ctx.gridOrigin + 1 > ctx.lastGridLine ? variableGeometry.heightOf(viewRowIndex) - detailHeight : undefined}
+      level={position?.level === undefined ? undefined : position.level + 1}
+      ariaRowIndex={(variableGeometry?.ariaIndexOf(viewRowIndex) ?? viewRowIndex + 1) + 2 + ctx.ariaRowIndexOffset}
+      colSpan={ctx.layout.pins.length}
+      renderDetail={renderDetail}
+      onFocusWithin={ctx.onDetailFocusWithin}
+      hidden={kept ? keptHidden : undefined}
+    />
+  );
+}
+
+function dataRowOf(ctx: BodyRowContext, viewRowIndex: number, row: { key: string | number; rowId: string | undefined; state: DataGridStoreState | null }): ReactNode {
+  const { renderDetail, variableGeometry, kept, rowRegistry } = ctx;
+  const { key, rowId, state } = row;
+  const position = state === null ? null : viewPositionAt(state, viewRowIndex);
+  const tree = state !== null && state.groupLayout === null;
+  const Row = renderDetail ? (tree ? DataGridDetailToggleTreeRow : DataGridDetailToggleRow) : tree ? DataGridTreeRow : DataGridRow;
+  const detailHeight = renderDetail && rowId !== undefined ? (variableGeometry?.detailOf(viewRowIndex) ?? 0) : 0;
+  const keptHidden = rowId !== undefined && kept?.hidden.has(rowId) === true;
+  return (
+    <Fragment key={key}>
+    {kept?.parked.has(viewRowIndex) ? null : gated(ctx.cellErrorScope, <Row
+      viewRowIndex={viewRowIndex}
+      rowId={rowId}
+      renderedColumns={ctx.renderedColumns}
+      markerWidth={ctx.layout.markerWidth}
+      readOnly={ctx.readOnly}
+      rowMarkers={ctx.rowMarkers}
+      onMarkerPointerDown={ctx.interaction.onMarkerPointerDown}
+      onMarkerCheckboxPointerDown={ctx.interaction.onMarkerCheckboxPointerDown}
+      onMarkerReorderPointerDown={ctx.rowReorder.onMarkerDragPointerDown}
+      renderMarker={ctx.renderMarker}
+      cellErrorScope={ctx.cellErrorScope}
+      isRowReorderDragging={ctx.rowReorder.dragState?.rows.hasIndex(viewRowIndex) ?? false}
+      rowRef={rowRegistry.getCallback(key)}
+      getGridLine={rowRegistry.gridLine}
+      ariaRowIndexOffset={ctx.ariaRowIndexOffset}
+      getRowClassName={ctx.getRowClassName}
+      getCellClassName={ctx.getCellClassName}
+      classNameRevision={ctx.classNameRevision}
+      groupLevel={position?.level}
+      groupPosInSet={position?.posInSet}
+      groupSetSize={position?.setSize}
+      autoMinHeight={ctx.autoMinHeight}
+    />)}
+    {detailRowOf(ctx, viewRowIndex, { rowId, position, detailHeight, keptHidden })}
+    </Fragment>
+  );
+}
+
+/** The group row, or the data row with its detail row, at one rendered position; a plain function so the row tree stays as it was. */
+function renderBodyRow(ctx: BodyRowContext, viewRowIndex: number, i: number): ReactNode {
+  const { rowIds, rowRegistry } = ctx;
+  const key = rowIds[i] ?? viewRowIndex;
+  const rowId = rowIds[i];
+  const state = ctx.shapeKey === null ? null : ctx.storeApi.getState();
+  if (state === null || rowId === undefined || groupIndexAt(state.viewIndex, viewRowIndex) === undefined) return dataRowOf(ctx, viewRowIndex, { key, rowId, state });
+  return (
+    <DataGridGroupRow
+      key={key}
+      viewRowIndex={viewRowIndex}
+      renderedColumns={ctx.renderedColumns}
+      markerWidth={ctx.layout.markerWidth}
+      rowMarkers={ctx.rowMarkers}
+      rowRef={rowRegistry.getCallback(key)}
+      getGridLine={rowRegistry.gridLine}
+      ariaRowIndexOffset={ctx.ariaRowIndexOffset}
+      renderGroupLabel={ctx.renderGroupLabel}
+    />
+  );
+}
+
+/** Renders the rows of the row window (every row with virtualization off), plus the active row so focus survives scrolling it out of view. */
+export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
+  const root = useDataGridRootContext();
+  const { scrollRef, viewportRef, renderedColumns, rowHeight, headerHeight, headerRowCount, pinnedTopHeight, pinnedBottomHeight, pinnedTopCount, template, layout, renderedRowsRef, virtualized = true } = root;
+  const readOnly = useDataGridReadOnly();
+  const storeApi = useDataGridRawStore();
+  const rowMarkers = useDataGridRowMarkers();
+  const rowCount = useDataGridRowCount();
+  const activeCell = useDataGridActiveCell();
+  // Changes with the hierarchy, not only with its presence: the compiled build reuses the rows while no render input changes.
+  const shapeKey = useDataGridSelector((s) => (viewShapeOf(s) === null ? null : (s.groupLayout ?? s.viewIndex)));
+  // A uniform geometry changes identity only with the row count or row height, which re-render the body anyway.
+  const rowGeometry = useDataGridSelector((s) => s.rowGeometry);
+  // Null while the rows are uniform (no getRowHeight, no open detail row in view).
+  const variableGeometry = rowGeometry.uniform === null ? rowGeometry : null;
+  // the body renders again with each geometry, which a new getRowHeight lays out
+  const autoMinHeight = variableGeometry && getInternalActions(storeApi)._usesGetRowHeight() ? rowHeight : undefined;
+  // Data row 0 starts below the header AND any pinned-top band; the pinned-bottom band shrinks the window's bottom edge the same way.
+  const effectiveHeaderHeight = headerHeight + pinnedTopHeight;
+  // The uniform geometry goes in too, so the scroll anchor holds when the rows turn variable or uniform.
+  const { start, end, windowTop, measured, element: scrollElement, inView } = useRowWindow(scrollRef, { rowCount, rowHeight, dataRowTop: effectiveHeaderHeight, bottomInset: pinnedBottomHeight, rowGeometry, overscan: virtualized ? undefined : Infinity });
+  const renderDetail = useDataGridSelector((s) => s.renderDetail);
+  const { detail: detailFeature } = storeApi.getState();
+  const DetailShadowMask = detailFeature?.ShadowMask;
+  // A detail that holds focus renders off-window like the active row, by row id so a view rebuild keeps it.
+  const [focusedDetailId, setFocusedDetailId] = useState<string | null>(null);
+  const onDetailFocusWithin = useCallback((rowId: string, focused: boolean) => setFocusedDetailId((held) => (focused ? rowId : held === rowId ? null : held)), []);
+  const focusedDetailRow = useDataGridStore((s) => {
+    const viewRow = focusedDetailId === null ? undefined : selectRowIdToViewRow(s).get(focusedDetailId);
+    return viewRow !== undefined && s.rowGeometry.detailOf(viewRow) > 0 ? viewRow : -1;
+  });
+  useRenderedRowsChange(inView?.start ?? start, inView?.end ?? end, measured, storeApi);
+  useAutosizeOnMount(measured, storeApi);
+  // Rows keyed by getRowId: a window shift mounts only the entered rows and unmounts only the left ones, so the body never blanks.
+  const baseRowIndices = useMemo(() => windowRowIndices(storeApi, { start, end, rowCount, activeRow: activeCell?.row, focusedDetailRow }), [start, end, activeCell, rowCount, focusedDetailRow, storeApi]);
+  // Rows are memoized by getRowId, not viewRowIndex, so sort/filter/insert/delete reuses the right DOM row.
+  const baseRowIds = useDataGridRowIds(baseRowIndices);
+  const rowOfId = useDataGridStore((s) => (s.keepDetailsMounted ? selectRowIdToViewRow(s) : NO_ROWS));
+  const kept = detailFeature?.keepDetails(storeApi, baseRowIndices, baseRowIds, variableGeometry, rowOfId) ?? null;
+  const viewRowIndices = kept?.indices ?? baseRowIndices;
+  const rowIds = kept?.ids ?? baseRowIds;
+  useLayoutEffect(() => {
+    renderedRowsRef.current = { viewRowIndices, rowIds, columns: renderedColumns.map((rendered) => rendered.column) };
+  });
+  // Keyed by getRowId, so a row kept across a shift is found by identity. Separate module: the render-time callback lookup reads Maps —
+  // a ref read in render bails the React Compiler.
+  const rowRegistry = useMemo(() => createRowElementRegistry(), []);
+  const gridOrigin = useGridOrigin(start, { activeRow: activeCell?.row, focusedDetailRow });
+  const effectiveWindowTop = variableGeometry ? variableGeometry.offsetOf(gridOrigin) : windowTop - (start - gridOrigin) * rowHeight;
+  // A parked active row borrows the off-screen track of its clamped line.
+  const rowTracks = useMemo(() => (variableGeometry ? rowTrackTemplate(variableGeometry, gridOrigin, virtualized ? undefined : rowCount) : undefined), [variableGeometry, gridOrigin, virtualized, rowCount]);
+  // Firefox clamps grid lines to 10,000, so a far off-window active row parks at an off-screen line at least a margin away from the window.
+  const lastGridLine = end - gridOrigin + GRID_ORIGIN_MARGIN_ROWS;
+  const gridLine = (viewRowIndex: number) => Math.min(Math.max(viewRowIndex - gridOrigin + 1, 1), lastGridLine);
+  rowRegistry.setLineBounds(gridOrigin, lastGridLine);
+  const internalActions = useDataGridInternalActions();
+  const { rowReorder, rowDropIndicator } = useBodyRowReorder(scrollRef, storeApi, rowMarkers, gridOrigin);
+  const ariaRowIndexOffset = pinnedTopCount + headerRowCount - 1;
+  // The body re-renders every window tick anyway, so the writes cost nothing extra, and DataGridRow stays memoized
+  // without windowStart in its props; a detail toggle re-renders no row below it.
+  const placedVariableRef = useRef(false);
+  useLayoutEffect(() => {
+    // One more pass after the rows turn uniform clears what the variable passes wrote.
+    const placeParts = variableGeometry !== null || placedVariableRef.current;
+    placedVariableRef.current = variableGeometry !== null;
+    placeRows({ rowRegistry, viewRowIndices, rowIds, gridLine, variableGeometry, placeParts, ariaRowIndexOffset });
+  });
+  // Drop flash keys whose rows left the rendered window — a remounted cell would otherwise replay its one-shot pulse on scroll-back.
+  useEffect(() => {
+    if (!measured) return;
+    internalActions._pruneFlashingCells(viewRowIndices);
+  }, [measured, viewRowIndices, internalActions]);
+  const canvasBaseOffset = effectiveWindowTop + effectiveHeaderHeight;
+  const { interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope } = root;
+  const rowContext: BodyRowContext = { renderedColumns, layout, interaction, getRowClassName, getCellClassName, classNameRevision, renderMarker, renderGroupLabel, cellErrorScope, storeApi, shapeKey, rowIds, readOnly, rowMarkers, rowRegistry, ariaRowIndexOffset, rowReorder, autoMinHeight, renderDetail, DetailRow: detailFeature?.Row, variableGeometry, kept, gridOrigin, lastGridLine, gridLine, onDetailFocusWithin };
   return (
     <>
-      <div style={canvasStyle} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
+      <div style={canvasStyleOf(template, rowTracks, rowHeight, canvasBaseOffset)} className={className} data-grid-rows-canvas="" data-grid-window-start={start} data-grid-window-end={end}>
         <CanvasOffsetAnchor scrollElement={scrollElement} baseOffset={canvasBaseOffset} />
-        {viewRowIndices.map((viewRowIndex, i) => {
-          const key = rowIds[i] ?? viewRowIndex;
-          const rowId = rowIds[i];
-          const state = groupLayout === null ? null : storeApi.getState();
-          if (state !== null && rowId !== undefined && groupIndexAt(state.viewIndex, viewRowIndex) !== undefined) {
-            return (
-              <DataGridGroupRow
-                key={key}
-                viewRowIndex={viewRowIndex}
-                renderedColumns={renderedColumns}
-                layout={layout}
-                rowMarkers={rowMarkers}
-                rowRef={rowRegistry.getCallback(key)}
-                getGridLine={rowRegistry.gridLine}
-                ariaRowIndexOffset={pinnedTopCount + headerRowCount - 1}
-                renderGroupLabel={renderGroupLabel}
-              />
-            );
-          }
-          const position = state === null ? null : groupPositionAt(state, viewRowIndex);
-          return (
-            <DataGridRow
-              key={key}
-              viewRowIndex={viewRowIndex}
-              rowId={rowId}
-              renderedColumns={renderedColumns}
-              layout={layout}
-              readOnly={readOnly}
-              rowMarkers={rowMarkers}
-              onMarkerPointerDown={interaction.onMarkerPointerDown}
-              onMarkerCheckboxPointerDown={interaction.onMarkerCheckboxPointerDown}
-              onMarkerReorderPointerDown={rowReorder.onMarkerDragPointerDown}
-              renderMarker={renderMarker}
-              isRowReorderDragging={rowReorder.dragState?.rows.hasIndex(viewRowIndex) ?? false}
-              rowRef={rowRegistry.getCallback(key)}
-              getGridLine={rowRegistry.gridLine}
-              ariaRowIndexOffset={pinnedTopCount + headerRowCount - 1}
-              getRowClassName={getRowClassName}
-              getCellClassName={getCellClassName}
-              classNameRevision={classNameRevision}
-              groupLevel={position?.level}
-              groupPosInSet={position?.posInSet}
-              groupSetSize={position?.setSize}
-            />
-          );
-        })}
+        {viewRowIndices.map((viewRowIndex, i) => renderBodyRow(rowContext, viewRowIndex, i))}
         <DataGridOverlays
           windowStart={gridOrigin}
           rowCount={viewRowIndices.length}
@@ -391,16 +493,16 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
           // pin-zone segmentation must span the FULL grid width
           colCount={layout.pins.length}
           colOffset={layout.markerWidth > 0 ? 2 : 1}
-          pinTrack={{
-            pins: layout.pins,
-            trackLefts: layout.trackLefts,
-            trackRights: layout.trackRights,
-            renderedUnpinnedRange: unpinnedWindowRange(renderedColumns, layout.pins),
-          }}
+          pinTrack={{ pins: layout.pins, trackLefts: layout.trackLefts, trackRights: layout.trackRights, renderedUnpinnedRange: unpinnedWindowRange(renderedColumns, layout.pins) }}
         />
-        {rowDropIndicator && <div data-grid-drop-indicator="" aria-hidden="true" style={rowDropIndicator} />}
+        {rowDropIndicator && (
+          <div style={rowDropIndicator.style}>
+            <DropLine edge={rowDropIndicator.edge} place={rowDropIndicator.place} />
+          </div>
+        )}
       </div>
       <LiveRegion />
+      {renderDetail && DetailShadowMask && <DetailShadowMask scrollElement={scrollElement} viewportRef={viewportRef} geometry={variableGeometry} dataRowTop={effectiveHeaderHeight} />}
     </>
   );
 }

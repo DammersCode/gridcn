@@ -42,7 +42,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (typeof globalThis.gc !== "function") throw new Error("run with node --expose-gc");
 
-const cacheDir = path.join(process.cwd(), "node_modules/.cache/bench-sort");
+const cacheDir = path.join(process.cwd(), ".next/cache/bench-sort");
 await mkdir(cacheDir, { recursive: true });
 
 async function loadImpl(root, name) {
@@ -112,7 +112,7 @@ function makeColumns(count, seed) {
   return { name, free, digits, int, float, dirty };
 }
 
-/** Rows shaped like app/dev/benchmark's dataset: 25 distinct names, ages 18-67, scores 0-99. */
+/** Rows with 25 distinct names, ages 18-67 and scores 0-99. */
 function makeDatasetColumns(count) {
   const ADJECTIVES = ["Eager", "Quick", "Silent", "Bold", "Swift"];
   const NOUNS = ["Eagle", "Lion", "Tiger", "Bear", "Wolf"];
@@ -205,7 +205,8 @@ const CASES = [
 /** Reorders the rows so the case's column is already sorted (or reversed) in the input. */
 function orderRows(rows, orderKind, column, direction) {
   if (!orderKind) return rows;
-  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => rows[i]);
+  // copies are allocated in sorted order: data that arrives sorted sits contiguously, strings included; a reordered pointer list would walk memory at random
+  const sorted = computeViewIndex(rows, columnDefs, [{ columnId: column, direction }], [], undefined, cellTypes).map((i) => structuredClone(rows[i]));
   return orderKind === "sorted" ? sorted : sorted.reverse();
 }
 
@@ -227,7 +228,7 @@ function startRssSampler() {
     stop: () =>
       new Promise((resolve) => {
         worker.once("message", (peak) => {
-          worker.terminate();
+          void worker.terminate();
           resolve(peak);
         });
         worker.postMessage("stop");
@@ -236,7 +237,7 @@ function startRssSampler() {
 }
 
 async function measureOnce(impl, rows, sorts, filters) {
-  gc();
+  globalThis.gc();
   const gcEntries = [];
   const observer = new PerformanceObserver((list) => gcEntries.push(...list.getEntries()));
   observer.observe({ entryTypes: ["gc"] });
@@ -276,12 +277,49 @@ function sameOrder(a, b) {
 }
 
 const fmt = (x) => x.toFixed(1).padStart(8);
+const caseColumn = (testCase) => testCase.column ?? testCase.sorts[0]?.columnId ?? testCase.filters?.[0]?.columnId;
+const isTextColumn = (columnId) => ["text", undefined].includes(columnDefs.find((column) => column.id === columnId)?.type);
+
+// The amended scalability rule's reference: a bare pass reading every row string of the case's column, same rows, same run.
+let scanSink = 0;
+function scanMs(rows, columnId) {
+  const scan = () => {
+    let h = 0;
+    for (const row of rows) {
+      const s = row[columnId];
+      if (typeof s === "string") h = (h + s.length + (s.charCodeAt(0) | 0)) | 0;
+    }
+    scanSink ^= h;
+  };
+  for (let i = 0; i < 2; i++) scan();
+  const probe = performance.now();
+  scan();
+  const passes = Math.max(1, Math.ceil(20 / (performance.now() - probe))); // each sample spans at least 20 ms
+  const times = [];
+  for (let i = 0; i < Math.max(opts.runs, 5); i++) {
+    globalThis.gc();
+    const start = performance.now();
+    for (let p = 0; p < passes; p++) scan();
+    times.push((performance.now() - start) / passes);
+  }
+  return median(times);
+}
 const results = [];
 let profiled = false;
-for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
-  const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
-  const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
-  for (const testCase of CASES) {
+const bases = new Map();
+const baseFor = (rowCount) => {
+  if (!bases.has(rowCount)) {
+    const columns = { ...makeColumns(rowCount, 42), ...makeDatasetColumns(rowCount), ...makeTypedColumns(rowCount) };
+    const base = Array.from({ length: rowCount }, (_, i) => ({ dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i], name: columns.name[i], free: columns.free[i], digits: columns.digits[i], int: columns.int[i], float: columns.float[i], dirty: columns.dirty[i], date: columns.date[i], status: columns.status[i], flag: columns.flag[i], url: columns.url[i], note: columns.note[i] }));
+    bases.set(rowCount, base);
+  }
+  return bases.get(rowCount);
+};
+// per case, every row count runs back to back, so the growth between sizes sees the same machine load;
+// the size order alternates per case, so no size always runs with the copies of the other in the heap
+for (const [caseIndex, testCase] of (opts.live || opts.grouped ? [] : CASES).entries()) {
+  for (const rowCount of caseIndex % 2 === 0 ? opts.rows : [...opts.rows].reverse()) {
+    const base = baseFor(rowCount);
     if (opts.filter && !testCase.name.includes(opts.filter)) continue;
     const rows = orderRows(base, testCase.order, testCase.column, testCase.direction);
     const impls = baseline ? [baseline, current] : [current];
@@ -312,8 +350,8 @@ for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
       profiled = true;
     }
     const current_ = summarize(runs[impls.length - 1]);
-    const row = { rows: rowCount, case: testCase.name, ...current_ };
-    let line = `${String(rowCount).padStart(8)}  ${testCase.name.padEnd(34)} median ${fmt(current_.medianMs)} ms ±${current_.madMs.toFixed(1).padStart(6)} [${current_.minMs.toFixed(0)}-${current_.maxMs.toFixed(0)}]  peak +${current_.peakMb.toFixed(0)} MB  gc ${current_.gcPauseMs.toFixed(0)}ms/${current_.gcCount}`;
+    const row = { rows: rowCount, case: testCase.name, ...current_, scanMs: scanMs(rows, caseColumn(testCase)) };
+    let line = `${String(rowCount).padStart(8)}  ${testCase.name.padEnd(34)} median ${fmt(current_.medianMs)} ms ±${current_.madMs.toFixed(1).padStart(6)} [${current_.minMs.toFixed(0)}-${current_.maxMs.toFixed(0)}]  peak +${current_.peakMb.toFixed(0)} MB  gc ${current_.gcPauseMs.toFixed(0)}ms/${current_.gcCount}  scan ${row.scanMs.toFixed(1)} ms`;
     if (baseline) {
       const before = summarize(runs[0]);
       row.baseline = before;
@@ -323,6 +361,25 @@ for (const rowCount of opts.live || opts.grouped ? [] : opts.rows) {
     }
     results.push(row);
     console.log(line);
+  }
+}
+
+// Growth per 10x rows between the smallest and largest count. Limit: 1.15; a text case gets max(1.15, scan e + 0.05).
+if (!opts.live && !opts.grouped && opts.rows.length > 1) {
+  const [small, large] = [Math.min(...opts.rows), Math.max(...opts.rows)];
+  const growth = (a, b) => Math.log10(b / a) / Math.log10(large / small);
+  console.log(`
+growth e per 10x rows, ${small} to ${large}:`);
+  for (const testCase of CASES) {
+    const [a, b] = [small, large].map((n) => results.find((r) => r.rows === n && r.case === testCase.name));
+    if (!a || !b) continue;
+    const e = growth(a.medianMs, b.medianMs);
+    const scanE = growth(a.scanMs, b.scanMs);
+    const text = isTextColumn(caseColumn(testCase));
+    const limit = text ? Math.max(1.15, scanE + 0.05) : 1.15;
+    const ok = e <= limit && b.medianMs <= 1000;
+    Object.assign(b, { e, scanE, limit, ok });
+    console.log(`  ${testCase.name.padEnd(34)} ${fmt(a.medianMs)} -> ${fmt(b.medianMs)} ms  e ${e.toFixed(2)}  scan e ${scanE.toFixed(2)}  limit ${limit.toFixed(2)}${text ? " (text)" : ""}  ${ok ? "ok" : "OVER"}`);
   }
 }
 
@@ -340,13 +397,13 @@ if (opts.grouped) {
     const sorts = [asc("dscore")];
     const collapsed = { mode: "collapsed", ids: [] };
     const owner = {};
-    const grouping = (expanded) => current.groupingOf({ groupBy: ["g1", "g2"], expanded, totalRowCount: undefined, sortMode: "client", dataWrite: owner });
+    const grouping = (expanded) => current.groupingOf({ groupBy: ["g1", "g2"], expanded, totalRowCount: undefined, sortMode: "client", groupMode: "client", pivotColumnIds: [], columns: groupedColumns, dataWrite: owner });
     const run = (grouped) => current.computeViewIndex(rows, groupedColumns, sorts, [], undefined, current.cellTypes, null, undefined, grouped ? grouping(collapsed) : null);
     const timeOf = (fn) => {
       const times = [];
       for (let i = 0; i < 2; i++) fn();
       for (let i = 0; i < opts.runs; i++) {
-        gc();
+        globalThis.gc();
         const start = performance.now();
         fn();
         times.push(performance.now() - start);
@@ -357,8 +414,8 @@ if (opts.grouped) {
     const grouped = timeOf(() => run(true));
     const tree = current.groupLayoutOfView(run(true)).tree;
     const firstGroup = current.groupLayoutOfView(run(true)).rows[0].id;
-    const toggle = timeOf(() => current.flattenGroupTree(tree, { mode: "collapsed", ids: [firstGroup] }));
-    const expandAll = timeOf(() => current.flattenGroupTree(tree, { mode: "expanded", ids: [] }));
+    const toggle = timeOf(() => current.flattenGroupTree(tree, (id) => id === firstGroup));
+    const expandAll = timeOf(() => current.flattenGroupTree(tree, () => true));
     const budget = flat.medianMs * 1.5 + 20;
     const row = { rows: rowCount, case: "group build: 40 x 25 groups, 3 aggregates, sort on dscore", flat, grouped, toggle, expandAll, budgetMs: budget, ok: grouped.medianMs <= budget && toggle.medianMs <= 8 };
     results.push(row);
@@ -388,8 +445,8 @@ function liveStore(impl, rowCount, scenario) {
   const columns = makeDatasetColumns(rowCount);
   const data = Array.from({ length: rowCount }, (_, i) => ({ id: `r${i}`, dname: columns.dname[i], dage: columns.dage[i], dscore: columns.dscore[i] }));
   const store = impl.createDataGridStore({ data, columns: liveColumns, getRowId: (row) => row.id, cellTypes: impl.cellTypes });
-  store.getState().actions.setSorts([{ columnId: "dscore", direction: "asc" }]);
-  if (scenario.filter) store.getState().actions.setFilters([{ columnId: "dage", operator: "gte", value: "30" }]);
+  store.getState().actions.setSortState([{ columnId: "dscore", direction: "asc" }]);
+  if (scenario.filter) store.getState().actions.setFilterState([{ columnId: "dage", operator: "gte", value: "30" }]);
   return store;
 }
 
@@ -406,7 +463,7 @@ function liveRound(store, scenario, rowCount, seed, options) {
     batches.push(patches);
   }
   const { actions } = store.getState();
-  gc();
+  globalThis.gc();
   const start = performance.now();
   for (const patches of batches) actions.updateCells(patches, { source: "stream", ...options });
   // a frame scenario pays its one re-place inside the timed window, as the next animation frame would

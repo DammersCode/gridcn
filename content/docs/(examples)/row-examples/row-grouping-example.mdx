@@ -16,7 +16,7 @@ One grid groups 200 car sales by region. Each group row shows the row count, the
 - `defaultGroupBy={["region"]}` groups the rows. Every group starts closed.
 - `aggregate: "avg"` on Discount and `aggregate: "sum"` on Price set the reduced values of the group rows.
 - `groupable: false` on Customer keeps it out of the Group by items.
-- The buttons call `expandAll`, `collapseAll`, and `setGroupBy` from `useDataGridActions`.
+- The buttons call `expandAll`, `collapseAll`, `expandToDepth`, and `setGroupBy` from `useDataGridActions`.
 - The header menu has Group by and Ungroup items. The cell menu has a menu for each group row.
 
 ## Wire the groups
@@ -24,6 +24,8 @@ One grid groups 200 car sales by region. Each group row shows the row count, the
 Set `defaultGroupBy` on the provider and call the actions inside it:
 
 ```tsx
+"use client";
+
 import {
   DataGrid,
   defineColumns,
@@ -52,9 +54,14 @@ function OpenAll() {
 
 function GroupedGrid() {
   return (
-    <DataGrid defaultData={rows} columns={columns} defaultGroupBy={["region"]}>
-      <OpenAll />
-    </DataGrid>
+    <DataGrid
+      aria-label="Rows"
+      className="h-80"
+      defaultData={rows}
+      columns={columns}
+      defaultGroupBy={["region"]}
+      toolbar={<OpenAll />}
+    />
   );
 }
 ```

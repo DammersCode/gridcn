@@ -15,7 +15,7 @@ A `ColumnDef` describes one column. It names the column, says how to read and wr
 | Cell type | `type`, `options` | [Fields](#fields) |
 | Validation | `validate`, `validationMode` | [Validation](#validation) |
 | Size | `width`, `minWidth`, `maxWidth`, `flex`, `resizable` | [Width and flex](#width) |
-| Sort and filter | `sortable`, `sortCompare`, `filterable`, `filter` | [Sort and filter](#sort-and-filter) |
+| Sort and filter | `sortable`, `sortingOrder`, `sortCompare`, `filterable`, `filter`, `searchable` | [Sort and filter](#sort-and-filter) |
 | Layout | `pin`, `pinnable`, `reorderable`, `hidden`, `hideable` | [Fields](#fields) |
 
 `defineColumns<TData>()` returns the column array unchanged. The `type` key of each column sets its value type and `options` type. A column without `type` is a `text` column. This sample defines three columns:
@@ -62,15 +62,16 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `id` | `string` | Required | Stable identity of the column. Duplicate ids trigger a development warning. |
-| `header` | `string \| ReactNode` | Required | A string header shows a sort arrow while the column is sorted, also on a `sortable: false` column. A node renders as given, with no sort arrow. |
+| `header` | `string \| ReactNode` | Required | A string or node header shows a sort arrow while the column is sorted, also on a `sortable: false` column. Set `sortIndicator: false` when a node header draws its own arrow. |
 | `headerText` | `string` | text of a node `header` | Plain-text name for a node header. The screen reader label, the menus, export, import matching, and autosize read it. Without it, they read the text of the elements in the node. When the node has no text, the screen reader label, the menus, export, and import matching read the column id, and autosize measures no header. |
 | `accessorKey` | `keyof TData` (string keys) | none | Row field that holds the value. |
 | `accessorFn` | `(row) => TValue` | none | Computes the value from the row. |
 | `setValue` | `(row, value) => TData` | spread of `accessorKey` | Returns a new row with the value written. |
 | `type` | `string` | `"text"` | Key of the cell type. A column without a `type` renders and edits as `text`. Its sort ignores case and accents and reads digit runs as numbers. See [Sort order](/docs/sort-filter-search/sorting#sort-order). A key that names no registered cell type renders as text and drops edits, pastes, and deletes. A development build warns once. |
 | `options` | `unknown` | none | Settings for the cell type, such as the choices of a select. |
-| `readOnly` | `boolean \| (row) => boolean` | none | Blocks edits. The function form decides per row. |
+| `readOnly` | `boolean \| (row) => boolean` | none | Blocks edits. The function form decides per row. If it throws, the cell is read-only. |
 | `validate` | `(value, row, ctx) => string \| null` or a schema | none | Rejects a value. |
+| `validateMany` | `(cells) => (string \| null)[]` | none | Validates the cells of the column that one write sets, in one call, after `validate`. See [Validation](/docs/editing-cells/validation#validatemany). |
 | `validationMode` | `"block" \| "warn"` | `"block"` | What a rejection does to a commit: a single-cell edit, a paste, a fill, `updateCells`, an import, Delete, and Cut. |
 | `width` | `number` | `150` | Width in px. |
 | `minWidth` | `number` | none | Smallest width in px. |
@@ -78,7 +79,12 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `flex` | `number` | none | Share of the free width of the grid. |
 | `pin` | `"start" \| "end"` | none | Starting pin side, applied when the column id first appears. `"start"` and `"end"` follow the inline axis, so both flip in a right-to-left page. |
 | `sortable` | `boolean` | `true` | `false` removes the column from header-click sorting, the sort list, and the sort items of the header menu. |
+| `sortingOrder` | `("asc" \| "desc" \| null)[]` | `["asc", "desc", null]` | The directions a header click cycles through. `null` is no sort. A click moves to the entry after the current one. Without `null` in the list, an unsorted column starts at the first entry. `toggleSort` and `addSort` follow it. An empty list keeps the default. |
+| `sortIndicator` | `boolean` | `true` | `false` hides the built-in sort arrow of the header. |
+| `groupable` | `boolean` | `true` | `false` stops the grid from grouping by this column. See [Row grouping](/docs/rows-pages-menus/row-grouping). |
+| `aggregate` | `AggregateReducer<TData>` | none | Reduces the column over each row group, and the group row shows the result. |
 | `filterable` | `boolean` | `true` | `false` removes the column from the filter column picker and the header filter. |
+| `searchable` | `boolean` | `true` | `false` keeps the column out of the client quick search, its highlight, and find and replace. A server grid follows the server's column map. See [Quick search](/docs/sort-filter-search/quick-search#search). |
 | `filter` | `ColumnFilter` | from `type` | Sets the filter capabilities of this column. Each member beats the same member of the cell type. See [Sort and filter](#sort-and-filter). |
 | `sortCompare` | `(a, b) => number` | none | Compares two rows for sorting. |
 | `hidden` | `boolean` | none | `true` hides the column when its id first appears. `setColumnHidden` and the columns menu change it later. |
@@ -87,6 +93,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 | `pinnable` | `boolean` | `true` | `false` turns off pin and unpin. `setColumnPin` and the pins of a layout leave the column alone. It keeps its `pin`. |
 | `hideable` | `boolean` | `true` | `false` turns off the column row in the columns menu while the column is visible and removes "Hide column" from the header menu. `setColumnHidden` still hides the column. |
 | `renderCell` | `(props) => ReactNode` | none | Replaces how the cell looks. |
+| `onCellKeyDown` | `(ctx) => boolean \| void` | none | Runs before the grid handles a key in the cells and header of this column. `false` stops the grid. See [Veto grid keys](/docs/selection-shortcuts/veto-grid-keys). |
 | `cellClassName` | `string \| (ctx) => string` | none | Adds classes to every cell of the column. A text alignment class aligns the cells. See [Align a column](/docs/theme-style-language/style-overrides#align-a-column). |
 | `headerClassName` | `string` | none | Adds classes to the header cell. |
 
@@ -96,7 +103,7 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 
 `readOnly: true` blocks edits. A function receives the row. The grid-wide `readOnly` prop overrides every column.
 
-`renderCell` changes the display only. The cell type still handles editing, copy, and sorting. It receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`.
+`renderCell` changes the display only. The cell type still handles editing, copy, and sorting. It receives `value`, `row`, `rowId`, `columnId`, `viewRowIndex`, `column`, `options`, and `isActive`. `renderCell` and a function `aggregate` must be synchronous. An async `renderCell` crashes the grid, and an async `aggregate` shows `[object Promise]` in each group row.
 
 ## Validation [#validation]
 
@@ -115,22 +122,23 @@ Keep the `columns` array stable: define it outside the component or memoize it. 
 
 ## Sort and filter [#sort-and-filter]
 
-- `sortable: false` removes header-click sorting. `setSorts` and `toggleSort` still sort the column. URL state drops a sort for a `sortable: false` column, and a filter for a `filterable: false` column.
+- `sortable: false` removes header-click sorting. `setSortState` and `toggleSort` still sort the column. URL state drops a sort for a `sortable: false` column, and a filter for a `filterable: false` column.
 - `sortCompare` receives two whole rows. A result of zero, a non-finite number such as `NaN`, or a thrown error defers that pair to the default text compare. The `SortSpec` direction still applies, and empty cells still sort last.
 - `filterable: false` hides the column from the filter column picker. Filters that already target the column keep applying.
-- `filter.match` receives the raw cell value and the filter. A thrown error fails the row for that filter.
+- `filter.match(value, filter, options)` receives the raw cell value, the filter, and the column `options`. A thrown error fails the row for that filter.
 - `filter.operators` wins over the `filter.operators` of the cell type and the defaults.
 - `isAnyOf` and `isNoneOf` use the built-in set match on the cell text. Your `filter.match` receives them only when the same `filter` lists them in `operators`.
 - `filter.matchCase` (default `false`) makes the built-in text and set operators and the header filter list respect letter case.
 - `filter.compare` orders cell text against a filter bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. A `NaN` result or a throw falls back to the default order. See [Filtering](/docs/sort-filter-search/filtering).
 - `filter.valueInput` picks the value widget of the filter row. It takes a built-in name or a component.
+- `filter.setValues(value, options)` lists the set values of a cell that holds several values. The header filter and the `isAnyOf` value list count each entry once per row. See [CellType contract](/docs/contracts/cell-type-contract#filter).
 - With `sortMode="server"`, the server orders the rows and `sortCompare` does not run. With `filterMode="server"`, the server filters and `filter.match` does not run. `filter.operators` sets the operators of the filter menu in both modes.
 
 ## Types [#types]
 
 `ColumnDef<TData, TValue, TValidate>` has `TValidate` set to `TValue` by default. `AnyColumnDef` is `ColumnDef<unknown, unknown, any>`: a column of any row type. `useDataGridVisibleColumns()` and `useDataGridAllColumns()` return arrays of it. Pass a row type, such as `useDataGridVisibleColumns<Order>()`, to get `ColumnDefOf<Order>` instead. With `defineColumns`, you never set `TValidate` yourself.
 
-`ColumnDefOf<TData>` is `ColumnDef<TData, unknown, any>`, the column type of the `columns` prop. Import `StandardSchemaV1` from `@/components/data-grid/data-grid`. `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` give the input and output types of a schema.
+`ColumnDefOf<TData, TValue>` is `ColumnDef<TData, TValue, any>`, and `TValue` defaults to `unknown`. `ColumnDefOf<TData>` is the column type of the `columns` prop. Import `StandardSchemaV1` from `@/components/data-grid/data-grid`. `StandardSchemaV1.InferInput<S>` and `StandardSchemaV1.InferOutput<S>` give the input and output types of a schema.
 
 `TypedColumnDef<TData, K>` is the column type for cell type `K`. `AnyTypedColumn<TData>` is the union of these types. It is the element type that `defineColumns` takes. `TypedTextColumnDef<TData>` is its `text` branch, where `type` is optional.
 

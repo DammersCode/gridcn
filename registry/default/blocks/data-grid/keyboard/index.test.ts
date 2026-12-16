@@ -4,7 +4,7 @@ import { FILL_KEYMAP } from "../../data-grid-fill/fill-keymap";
 import { HISTORY_KEYMAP } from "../../data-grid-history/history-keymap";
 import { DEFAULT_KEYMAP as CORE_KEYMAP, keymapContentEqual, matchKeymap as matchKeymapFor, parseBinding, isPrintableKey, sharedKeymapBindings, validateSharedBindings, type KeymapEvent } from ".";
 
-const GROUP_ROW_ACTIONS: readonly GridAction[] = ["toggleGroupRow", "expandGroupRow", "collapseGroupRow"];
+const GROUP_ROW_ACTIONS: readonly (keyof Keymap)[] = ["toggleGroupRow", "expandGroupRow", "collapseGroupRow"];
 // the grid offers the group row actions on a group row only
 const matchKeymap = (...[event, keymap, isMac, include = (action) => !GROUP_ROW_ACTIONS.includes(action)]: Parameters<typeof matchKeymapFor>) => matchKeymapFor(event, keymap, isMac, include);
 import type { GridAction, Keymap } from "../types";
@@ -70,6 +70,30 @@ describe("parseBinding", () => {
       alt: false,
       key: " ",
     });
+  });
+});
+
+describe("matchKeymap - non-ASCII letters", () => {
+  it("fires mod+a on a Cyrillic layout, where Ctrl+A reports the letter ф", () => {
+    expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("selectAll");
+  });
+
+  it("does not fall back on AZERTY, where the key is a Latin letter", () => {
+    expect(matchKeymap(makeEvent({ key: "q", code: "KeyA", ctrlKey: true }), DEFAULT_KEYMAP, false)).not.toBe("selectAll");
+  });
+
+  it("falls back on a Latin layout key that types a non-ASCII letter, such as é on BÉPO", () => {
+    expect(matchKeymap(makeEvent({ key: "é", code: "KeyW", ctrlKey: true }), { selectAll: ["mod+w"] }, false)).toBe("selectAll");
+  });
+
+  it("does not fall back without Ctrl or Cmd, so typing ф stays typing", () => {
+    expect(matchKeymap(makeEvent({ key: "ф", code: "KeyA" }), { selectAll: ["a"] }, false)).toBeNull();
+  });
+
+  it("does not fall back for an AltGr character, which Windows reports as Ctrl+Alt", () => {
+    const keymap = { selectAll: ["mod+alt+s"], undo: ["mod+alt+e"] };
+    expect(matchKeymap(makeEvent({ key: "ś", code: "KeyS", ctrlKey: true, altKey: true }), keymap, false)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "€", code: "KeyE", ctrlKey: true, altKey: true }), keymap, false)).toBeNull();
   });
 });
 
@@ -282,8 +306,36 @@ describe("matchKeymap - other actions", () => {
     expect(matchKeymap(makeEvent({ key: "ArrowDown", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveDownKeepSelection");
     expect(matchKeymap(makeEvent({ key: "ArrowLeft", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveLeftKeepSelection");
     expect(matchKeymap(makeEvent({ key: "ArrowRight", altKey: true }), DEFAULT_KEYMAP, false)).toBe("moveRightKeepSelection");
-    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("scrollActiveIntoView");
-    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("scrollActiveIntoView");
+    expect(matchKeymap(makeEvent({ key: "Backspace", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("scrollActiveIntoView");
+    expect(matchKeymap(makeEvent({ key: "Backspace", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("scrollActiveIntoView");
+  });
+
+  it("keeps Mod+Enter for scrollActiveIntoView under the 3.0 migration keymap; freeing toggleDetail only drops the shared-binding warning", () => {
+    const migrated: Keymap = { ...DEFAULT_KEYMAP, scrollActiveIntoView: ["mod+Enter"], toggleDetail: [] };
+    const shared: Keymap = { ...DEFAULT_KEYMAP, scrollActiveIntoView: ["mod+Enter"] };
+    for (const keymap of [migrated, shared]) {
+      expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), keymap, false)).toBe("scrollActiveIntoView");
+      expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), keymap, true)).toBe("scrollActiveIntoView");
+    }
+    expect(sharedKeymapBindings(migrated, false).filter((entry) => entry.consumerInvolved)).toEqual([]);
+    expect(sharedKeymapBindings(shared, false)).toContainEqual(expect.objectContaining({ actions: expect.arrayContaining(["scrollActiveIntoView", "toggleDetail"]), consumerInvolved: true }));
+  });
+
+  it("binds toggleDetail to Mod+Enter, apart from openLink, toggleAllRows, and the Backspace actions", () => {
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBe("toggleDetail");
+    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true }), DEFAULT_KEYMAP, true)).toBe("toggleDetail");
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true }), DEFAULT_KEYMAP, true)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "Enter", altKey: true }), DEFAULT_KEYMAP, false)).toBe("openLink");
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true, shiftKey: true }), DEFAULT_KEYMAP, false)).toBe("toggleAllRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace" }), DEFAULT_KEYMAP, false)).toBe("clearContents");
+    expect(matchKeymap(makeEvent({ key: "Delete" }), DEFAULT_KEYMAP, false)).toBe("clearContents");
+    expect(matchKeymap(makeEvent({ key: "Delete", ctrlKey: true }), DEFAULT_KEYMAP, false)).toBeNull();
+    expect(matchKeymap(makeEvent({ key: "Backspace", ctrlKey: true, shiftKey: true }), DEFAULT_KEYMAP, false)).toBe("deleteRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace", metaKey: true, shiftKey: true }), DEFAULT_KEYMAP, true)).toBe("deleteRows");
+    expect(matchKeymap(makeEvent({ key: "Backspace", altKey: true, ctrlKey: true }), DEFAULT_KEYMAP, false)).toBeNull();
+    for (const isMac of [false, true]) {
+      expect(sharedKeymapBindings(DEFAULT_KEYMAP, isMac).filter((s) => s.actions.includes("toggleDetail") || s.actions.includes("scrollActiveIntoView"))).toEqual([]);
+    }
   });
 
   it("returns null for an unbound key", () => {
@@ -305,6 +357,15 @@ describe("matchKeymap - alt-modifier exactness", () => {
     const event = makeEvent({ key: "@", ctrlKey: true, altKey: true });
     expect(matchKeymap(event, keymap, false)).toBe(null);
     expect(matchKeymap({ ...event, altGraph: true }, keymap, false)).toBe(null);
+  });
+
+  it("does not fire a Ctrl+Alt binding while AltGr is held, and still fires it for a real Ctrl+Alt", () => {
+    const keymap = { fillSeriesDown: ["mod+alt+Enter"], addSort: ["mod+shift+alt+PageDown"] };
+    const altGr = { ctrlKey: true, altKey: true, altGraph: true };
+    expect(matchKeymap(makeEvent({ key: "Enter", ...altGr }), keymap, false)).toBe(null);
+    expect(matchKeymap(makeEvent({ key: "PageDown", shiftKey: true, ...altGr }), keymap, false)).toBe(null);
+    expect(matchKeymap(makeEvent({ key: "Enter", ctrlKey: true, altKey: true }), keymap, false)).toBe("fillSeriesDown");
+    expect(matchKeymap(makeEvent({ key: "Enter", metaKey: true, altKey: true, altGraph: true }), keymap, true)).toBe("fillSeriesDown");
   });
 
   it("does not match an alt+key binding when mod is also held", () => {
@@ -391,7 +452,7 @@ describe("isPrintableKey", () => {
 
 describe("group row actions", () => {
   it("take Enter, Space, and the plain arrows before edit and the moves when offered", () => {
-    const only = (action: GridAction) => (a: GridAction) => a === action || a === "edit" || a === "moveRight" || a === "moveLeft";
+    const only = (action: GridAction) => (a: keyof Keymap) => a === action || a === "edit" || a === "moveRight" || a === "moveLeft";
     expect(matchKeymapFor(makeEvent({ key: "Enter" }), DEFAULT_KEYMAP, false, only("toggleGroupRow"))).toBe("toggleGroupRow");
     expect(matchKeymapFor(makeEvent({ key: "ArrowRight" }), DEFAULT_KEYMAP, false, only("expandGroupRow"))).toBe("expandGroupRow");
     expect(matchKeymapFor(makeEvent({ key: "ArrowLeft" }), DEFAULT_KEYMAP, false, only("collapseGroupRow"))).toBe("collapseGroupRow");
@@ -399,10 +460,8 @@ describe("group row actions", () => {
 });
 
 describe("GridAction coverage", () => {
-  // GridAction members that are intentionally never bound/dispatched via the keymap — an explicit
-  // allowlist so a genuinely un-wired action (like insertRowBelow/duplicateRow used to be) can't
-  // hide behind this exemption.
-  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = ["moveColumnTowardStart", "moveColumnTowardEnd", "widenColumn", "narrowColumn", "openCellMenu"];
+  // Explicit allowlist, so an un-wired action cannot hide behind this exemption.
+  const CONSUMER_ONLY_ACTIONS: readonly GridAction[] = [];
 
   // Actions with a dispatch handler but no DEFAULT_KEYMAP binding: triggered through the implicit
   // printable-key fallback in use-grid-interaction unless the consumer's keymap defines the action
@@ -426,17 +485,18 @@ describe("GridAction coverage", () => {
     extendJumpUp: true, extendJumpDown: true, extendJumpLeft: true, extendJumpRight: true,
     extendFirstCell: true, extendLastCell: true,
     extendRowsToStart: true, extendRowsToEnd: true, extendRowsPageUp: true, extendRowsPageDown: true,
-    selectRow: true, selectColumn: true, selectAll: true, toggleRow: true, toggleAllRows: true, openColumnMenu: true, openColumnFilter: true,
+    selectRow: true, selectColumn: true, selectAll: true, toggleRow: true, toggleAllRows: true, openColumnMenu: true, openColumnFilter: true, addSort: true,
     edit: true, typeToReplace: true,
     cancel: true, clearContents: true,
     undo: true, redo: true,
-    fillDown: true, fillRight: true,
+    fillDown: true, fillRight: true, fillSeriesDown: true, fillSeriesRight: true,
     insertRowBelow: true, insertRowAbove: true, duplicateRow: true, deleteRows: true,
     moveRowsUp: true, moveRowsDown: true,
     moveColumnTowardStart: true, moveColumnTowardEnd: true, widenColumn: true, narrowColumn: true,
     openLink: true,
     openCellMenu: true,
     toggleGroupRow: true, expandGroupRow: true, collapseGroupRow: true,
+    toggleDetail: true,
     openFindReplace: true,
     openFind: true,
     openKeybindings: true,
@@ -455,6 +515,19 @@ describe("GridAction coverage", () => {
         `"${action}" is neither bound in DEFAULT_KEYMAP, an implicit fallback, nor in CONSUMER_ONLY_ACTIONS`,
       ).toBe(true);
     }
+  });
+});
+
+describe("default column and menu keys", () => {
+  it.each([
+    ["moveColumnTowardStart", { key: "ArrowLeft", shiftKey: true, altKey: true }],
+    ["moveColumnTowardEnd", { key: "ArrowRight", shiftKey: true, altKey: true }],
+    ["widenColumn", { key: "End", shiftKey: true, altKey: true }],
+    ["narrowColumn", { key: "Home", shiftKey: true, altKey: true }],
+    ["openCellMenu", { key: "F10", shiftKey: true }],
+    ["addSort", { key: "PageDown", shiftKey: true, altKey: true, ctrlKey: true }],
+  ] as const)("binds %s by default", (action, event) => {
+    expect(matchKeymap(makeEvent(event), DEFAULT_KEYMAP, false)).toBe(action);
   });
 });
 
@@ -497,11 +570,11 @@ describe("sharedKeymapBindings", () => {
   });
 
   it("the same action repeating a combo is not shared", () => {
-    expect(sharedKeymapBindings({ moveUp: ["ArrowUp", "mod+ArrowUp"] } as Keymap)).toEqual([]);
+    expect(sharedKeymapBindings({ moveUp: ["ArrowUp", "mod+ArrowUp"] })).toEqual([]);
   });
 
   it("modifier order in the binding string does not matter", () => {
-    expect(sharedKeymapBindings({ undo: ["shift+mod+z"], saveAll: ["mod+shift+z"] } as Keymap)).toHaveLength(1);
+    expect(sharedKeymapBindings({ undo: ["shift+mod+z"], saveAll: ["mod+shift+z"] })).toHaveLength(1);
   });
 
   it("treats ctrl and mod as one combo off macOS and as two combos on macOS", () => {
@@ -514,8 +587,8 @@ describe("sharedKeymapBindings", () => {
 describe("validateSharedBindings", () => {
   it("dev-warns once per shared combo, naming the combo and both actions", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] } as Keymap);
-    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] } as Keymap);
+    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] });
+    validateSharedBindings({ undo: ["mod+z"], saveAll: ["mod+z"] });
     const shared = warn.mock.calls.filter((c) => String(c[0]).includes("mod+z"));
     expect(shared.length).toBe(1);
     expect(String(shared[0]![0])).toContain("undo");
@@ -539,7 +612,7 @@ describe("validateSharedBindings", () => {
 
   it("names the tie rule in the warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    validateSharedBindings({ undo: ["mod+x"], saveAll: ["mod+x"] } as Keymap);
+    validateSharedBindings({ undo: ["mod+x"], saveAll: ["mod+x"] });
     const message = warn.mock.calls.map((c) => String(c[0])).find((m) => m.includes("mod+x"));
     expect(message).toContain("the most specific binding wins; on a tie a keymap binding beats a default");
     warn.mockRestore();
@@ -597,6 +670,22 @@ describe("matchKeymap - bare punctuation ignores Shift", () => {
   });
 
   it("keeps Shift exact for a letter binding", () => {
-    expect(matchKeymap({ key: "a", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }, { openFind: ["a"] } as Keymap, false)).toBeNull();
+    expect(matchKeymap({ key: "a", ctrlKey: false, metaKey: false, shiftKey: true, altKey: false }, { openFind: ["a"] }, false)).toBeNull();
+  });
+});
+describe("matchKeymap - parse cost", () => {
+  it("reads a keymap once per keymap object, not on every keydown", () => {
+    let reads = 0;
+    const keymap = new Proxy<Keymap>({ ...DEFAULT_KEYMAP }, {
+      get(target, key, receiver) {
+        reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const event = makeEvent({ key: "ArrowDown" });
+    expect(matchKeymap(event, keymap, false)).toBe("moveDown");
+    reads = 0;
+    expect(matchKeymap(event, keymap, false)).toBe("moveDown");
+    expect(reads).toBe(0);
   });
 });

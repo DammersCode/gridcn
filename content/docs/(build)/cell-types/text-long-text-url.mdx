@@ -1,0 +1,70 @@
+---
+title: Text, long text, and URL
+icon: TextInitial
+description: Show and edit one-line text, multi-line text in a textarea, and URLs that render as safe links.
+type: feature
+aliases: ["textarea", "multiline text", "link column", "hyperlink"]
+---
+
+Most columns hold text. A `text` cell holds one line, a `longText` cell holds text with line breaks, and a `url` cell shows its text as a link. A column without `type` is a `text` column. [Built-in cell types](/docs/cell-types/built-cell-types) lists every type and its options.
+
+The Title, Site, and Notes columns of the demo are `text`, `url`, and `longText` columns. Press <kbd>Enter</kbd> on a Notes cell to open the textarea:
+
+<ComponentPreview name="data-grid-text-url-demo" />
+
+## Text [#text]
+
+A `text` cell stores a string and shows it on one line. The editor is an input over the cell. Copy and paste keep the text as it is, and a cleared cell holds an empty string. The sort is numeric-aware, so `item2` sorts before `item10`.
+
+## URL links [#url-links]
+
+A `url` cell stores the URL as text and shows it as a link. The link opens in a new tab without a referrer and is not a tab stop. A click on the link selects the cell. <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) opens the link, and a middle-click opens it through the browser. <kbd>Alt</kbd>+<kbd>Enter</kbd> (the `openLink` action) opens the link of the active cell, also in a read-only grid.
+
+`options.label` maps the stored URL to the link text. Copy and export keep the URL.
+
+<Callout type="warn" title="Only http, https, and mailto render as links">
+  No setting widens the allow-list. A `javascript:` or `data:` value, a relative value, and a URL longer
+  than 2,048 characters render as plain text, and `openLink` does not open them.
+</Callout>
+
+## Long text [#long-text]
+
+A `longText` cell stores multi-line text as it is. The cell shows one line: the first 500 characters, with line breaks as spaces. The editor is a popover with a textarea that opens over the cell.
+
+The built-in cell types do not wrap text. When the text is too long, the cell shows one line that ends with an ellipsis. To show more, raise the height with `rowHeight` or per row with `getRowHeight`, and return an element with `whitespace-normal` and `line-clamp-2` from `renderCell`. See [Variable row heights](/docs/theme-style-language/variable-row-heights) and [Display override](/docs/editing-cells/display-override).
+
+<kbd>Enter</kbd> commits and moves down. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> insert a line break. <kbd>Escape</kbd> cancels, and a click outside commits the draft.
+
+`maxLength` defaults to 100,000. The textarea enforces it while typing. Paste, fill, and import reject text over `maxLength` with the message `labels.grid.longTextTooLong`. A column `validate` runs after this check.
+
+These columns set the link text and a placeholder for the textarea:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Page = { id: string; site: string | null; notes: string };
+
+const columns = defineColumns<Page>()([
+  {
+    id: "site",
+    header: "Site",
+    accessorKey: "site",
+    type: "url",
+    options: { label: (url) => url.replace(/^https?:\/\//, "") },
+  },
+  {
+    id: "notes",
+    header: "Notes",
+    accessorKey: "notes",
+    type: "longText",
+    options: { maxLength: 2000, placeholder: "Add a note" },
+  },
+]);
+```
+
+## Related
+
+- [Built-in cell types](/docs/cell-types/built-cell-types): every type and its options.
+- [Display override](/docs/editing-cells/display-override): draw a cell with `renderCell`.
+- [Variable row heights](/docs/theme-style-language/variable-row-heights): taller rows for wrapped text.
+- [Cell type model](/docs/concepts/cell-type-model): the value pipeline behind every type.

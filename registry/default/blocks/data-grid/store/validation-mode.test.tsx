@@ -6,7 +6,7 @@ import {
   DataGridProvider,
   useDataGridActions,
   useDataGridCellErrors,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type DataGridSyncProps,
 } from "../store";
 
@@ -41,7 +41,7 @@ function makeWrapper(
 function useHarness() {
   const actions = useDataGridActions();
   const cellErrors = useDataGridCellErrors();
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   return { actions, cellErrors, store };
 }
 
@@ -69,7 +69,7 @@ describe("validationMode: 'warn' — commit + flag instead of block", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("way too long");
+      result.current.actions.commitEditing("way too long");
     });
 
     // the invalid value committed (unlike a blocking rejection)
@@ -87,7 +87,7 @@ describe("validationMode: 'warn' — commit + flag instead of block", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
-      result.current.actions.commitCellEdit("x".repeat(10));
+      result.current.actions.commitEditing("x".repeat(10));
     });
 
     expect(onDataChange).not.toHaveBeenCalled();
@@ -112,13 +112,13 @@ describe("validationMode: 'warn' — commit + flag instead of block", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("way too long");
+      result.current.actions.commitEditing("way too long");
     });
     expect(result.current.cellErrors.get("1:note")).toBe("Too long");
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("fine");
+      result.current.actions.commitEditing("fine");
     });
     expect(result.current.cellErrors.size).toBe(0);
     expect(result.current.store.getState().data[0]).toEqual(expect.objectContaining({ note: "fine" }));
@@ -129,12 +129,12 @@ describe("validationMode: 'warn' — commit + flag instead of block", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("way too long");
+      result.current.actions.commitEditing("way too long");
     });
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("way too long"); // same value: no data change, deliberate keep
+      result.current.actions.commitEditing("way too long"); // same value: no data change, deliberate keep
     });
 
     expect(result.current.cellErrors.get("1:note")).toBe("Too long");
@@ -148,7 +148,7 @@ describe("validationMode: 'warn' — commit + flag instead of block", () => {
     });
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit("way too long");
+      result.current.actions.commitEditing("way too long");
     });
 
     expect(result.current.cellErrors.get("1:note")).toBe("Too long");

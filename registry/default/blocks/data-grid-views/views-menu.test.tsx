@@ -34,12 +34,6 @@ async function open(storage = createMemoryViewsStorage(doc())) {
   return storage;
 }
 
-function OverLimitSearch() {
-  const actions = useDataGridActions();
-  useEffect(() => actions.setSearch("s".repeat(501)), [actions]);
-  return null;
-}
-
 function OverLimitWidth() {
   const actions = useDataGridActions();
   useEffect(() => actions.setColumnLayout({ widths: { name: 12_000 }, order: [], pins: {}, hidden: [] }), [actions]);
@@ -61,8 +55,7 @@ describe("DataGridViews", () => {
 
   it("disables Save and Update and says why while the grid is over a view limit", async () => {
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
-        <OverLimitSearch />
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} searchText={"s".repeat(501)}>
         <DataGridViews storage={createMemoryViewsStorage(doc())} />
       </DataGridProvider>,
     );

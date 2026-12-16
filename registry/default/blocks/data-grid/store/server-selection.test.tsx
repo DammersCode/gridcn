@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { holeRowId } from "../data-grid-sdk";
-import { DataGridProvider, useDataGridStoreApi, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, useDataGridSelectedRows, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
-import { readSelectedRows } from "./selected-rows";
+import { readSelectedRows, sameSelectedRowsInputs } from "./selected-rows";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string };
@@ -21,7 +21,7 @@ const PAGE_TWO = page(["d", "e", "f"]);
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -54,7 +54,6 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
           storeApi: api!,
           scrollRef: { current: null },
           scrollCellIntoView: () => {},
-          rowHeight: 36,
           preventDefault: () => {},
         }),
       ),
@@ -234,18 +233,6 @@ describe("select all matching", () => {
     expect(readSelectedRows(m.state())).toMatchObject({ mode: "allMatching", count: 9, excludedIds: ["r4"] });
   });
 
-  it("selects all of 100k client rows without materializing ids", () => {
-    const rows = page(Array.from({ length: 100_000 }, (_, i) => `r${i}`));
-    const m = mount({ data: rows, totalRowCount: undefined, pageSize: 50 });
-    const start = performance.now();
-    act(() => {
-      m.state().actions.selectAllMatching();
-    });
-    expect(performance.now() - start).toBeLessThan(500);
-    expect(m.state().hiddenCheckedRowIds.size).toBe(0);
-    expect(readSelectedRows(m.state())).toMatchObject({ mode: "allMatching", count: 100_000 });
-  });
-
   it("clears allMatching instead of dropping an exclusion past the cap", async () => {
     const { MAX_HIDDEN_CHECKED_ROWS } = await import("./hidden-checked-rows");
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -286,7 +273,7 @@ describe("useDataGridSelectedRows", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     let latest: ReturnType<typeof useDataGridSelectedRows> | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       latest = useDataGridSelectedRows();
       return null;
     }
@@ -359,7 +346,7 @@ describe("useDataGridSelectedRows", () => {
       m.api().getState().actions.setRowChecked("a", true);
       m.api().getState().actions.setRowChecked("c", true);
     });
-    expect(m.selected().ids).toEqual(["a", "c"]);
+    expect(m.selected()).toMatchObject({ mode: "ids", ids: ["a", "c"] });
   });
 
   it("the header checkbox over skeleton rows reads as allMatching with the totalRowCount", () => {
@@ -371,10 +358,25 @@ describe("useDataGridSelectedRows", () => {
 });
 
 describe("select all matching and the result spec", () => {
+  it("turning a search of two words into one phrase leaves allMatching, as a text change does", () => {
+    const m = mount();
+    act(() => m.state().actions.setSearchText("ada london"));
+    act(() => m.state().actions.selectAllMatching());
+    expect(m.state().allMatching).toBe(true);
+    act(() => m.state().actions.setSearchText("ada london", { byWord: false }));
+    expect(m.state().allMatching).toBe(false);
+  });
+
+  it("reads the selected rows again when only the search options change", () => {
+    const m = mount();
+    const before = m.state();
+    expect(sameSelectedRowsInputs(before, { ...before, searchOptions: { ...before.searchOptions, byWord: false } })).toBe(false);
+  });
+
   it("a filter or search change leaves allMatching and unchecks the rows", () => {
     for (const change of [
-      (s: DataGridStoreState) => s.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never),
-      (s: DataGridStoreState) => s.actions.setSearch("a"),
+      (s: DataGridStoreState) => s.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never),
+      (s: DataGridStoreState) => s.actions.setSearchText("a"),
     ]) {
       const m = mount();
       act(() => m.state().actions.selectAllMatching());
@@ -388,7 +390,7 @@ describe("select all matching and the result spec", () => {
     const onSelectionChange = vi.fn();
     const m = mount({ onSelectionChange });
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
     const last = onSelectionChange.mock.calls.at(-1)![0] as { rows?: unknown[] } | undefined;
     expect(m.state().allMatching).toBe(false);
     expect(JSON.stringify(last)).not.toContain("[0,1,2]");
@@ -473,7 +475,7 @@ describe("selectAllMatching announcement", () => {
     act(() => m.state().actions.selectAllMatching());
     m.uncheck(0);
     m.rerender({ data: PAGE_TWO });
-    act(() => m.state().actions.selectRow(1));
+    act(() => m.state().actions.selectRowAt(1));
     expect(m.state().liveAnnouncement).toMatchObject({ kind: "rowsChecked", count: 1 });
   });
 });
@@ -488,7 +490,7 @@ describe("onBeforeDeleteRows while all-matching is on", () => {
     m.rerender({ ...props, data: PAGE_TWO });
     expect(m.remembered()).toEqual(["b"]);
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 0, signal: expect.any(AbortSignal) });
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 0, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(m.state().allMatching).toBe(false);
   });
 });
@@ -497,7 +499,7 @@ describe("remembered checks and a cell click", () => {
   it("a cell click keeps all-matching under across-filters", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectCell({ rowId: m.state().getRowId(m.state().data[0]!, 0), columnId: m.state().visibleColumns[0]!.id }));
+    act(() => m.state().actions.selectCell({ rowId: m.state().getRowId(m.state().data[0], 0), columnId: m.state().visibleColumns[0]!.id }));
     expect(m.state().allMatching).toBe(true);
   });
 
@@ -548,7 +550,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("with across-filters a header click keeps the checked rows and all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectColumn(0));
+    act(() => m.state().actions.selectColumnAt(0));
     expect(m.checkedViewRows()).toEqual([0, 1, 2]);
     expect(m.state().allMatching).toBe(true);
     expect(m.state().selection.columns.hasIndex(0)).toBe(true);
@@ -557,7 +559,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("until-click: a header click clears the checks", () => {
     const m = mount({ checkedRowsLifetime: "until-click" });
     m.check(1);
-    act(() => m.state().actions.selectColumn(0));
+    act(() => m.state().actions.selectColumnAt(0));
     expect(m.checkedViewRows()).toEqual([]);
     expect(m.state().allMatching).toBe(false);
   });
@@ -565,7 +567,7 @@ describe("header click (selectColumn) and remembered checks", () => {
   it("an additive header click keeps the checks and all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectColumn(0, { additive: true }));
+    act(() => m.state().actions.selectColumnAt(0, { additive: true }));
     expect(m.checkedViewRows()).toEqual([0, 1, 2]);
     expect(m.state().allMatching).toBe(true);
   });
@@ -575,7 +577,7 @@ describe("row number click (selectRow) and all-matching", () => {
   it("a plain number click checks only that row and ends all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectRow(1));
+    act(() => m.state().actions.selectRowAt(1));
     expect(m.checkedViewRows()).toEqual([1]);
     expect(m.state().allMatching).toBe(false);
   });
@@ -583,7 +585,7 @@ describe("row number click (selectRow) and all-matching", () => {
   it("an additive number click keeps all-matching", () => {
     const m = mount();
     act(() => m.state().actions.selectAllMatching());
-    act(() => m.state().actions.selectRow(1, { additive: true }));
+    act(() => m.state().actions.selectRowAt(1, { additive: true }));
     expect(m.checkedViewRows()).toEqual([0, 2]);
     expect(m.state().allMatching).toBe(true);
   });

@@ -25,6 +25,8 @@ A live ticker receives new values with `updateCells`, four batches a second. The
 Render both components inside the provider. The feed patches by row id and column id. The bar reads `useDataGridViewStale`:
 
 ```tsx
+"use client";
+
 import { useEffect } from "react";
 import {
   DataGridBody,
@@ -88,11 +90,10 @@ function TickerGrid({ autoSort }: { autoSort: boolean }) {
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}
-      headerClickBehavior="sort"
     >
       <TickerFeed autoSort={autoSort} />
       <ReSortBar />
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -118,6 +119,8 @@ A feed of 1,000 updates a second must not make 1,000 grid calls a second. This d
 Flush the buffer from an animation frame:
 
 ```tsx
+"use client";
+
 import { useEffect } from "react";
 import {
   useDataGridActions,

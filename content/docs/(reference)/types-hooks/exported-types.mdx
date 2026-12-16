@@ -6,46 +6,37 @@ type: reference
 aliases: ["typescript types", "type definitions", "cell ref", "view coord", "grid rect"]
 ---
 
-The `data-grid` module exports these types next to the components and hooks. Import them from `@/components/data-grid/data-grid`. Each table gives the shape and the meaning of a type, and most link the page that uses it. The types of columns, cell types, and cell callbacks live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
+Import these types from `@/components/data-grid/data-grid`. Column, cell type, and cell callback types live on [ColumnDef](/docs/components-props/column-def), the [CellType contract](/docs/contracts/cell-type-contract), and [Event shapes](/docs/events-state/event-shapes). [Layout and display types](/docs/types-hooks/layout-display-types) covers `ColumnLayout`, the marker modes, and the display states.
 
 ## Addresses [#addresses]
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `CellRef` | `{ rowId, columnId }` | The stable identity of a cell: the row id from `getRowId` plus the column id. A sort, a filter, or a reorder never changes it. Cell actions such as `selectCell` and `startEditing` take a `CellRef`. Each has an `*At` variant, such as `selectCellAt`, that takes a `ViewCoord`. A ref whose row or column is not in the view does nothing, and development mode warns once. |
-| `ViewCoord` | `{ col, row }` | A cell position in view index. `row` is the position in the sorted and filtered list. `col` is the position among the visible columns, without the marker column. When the view changes, the position moves. Store a `CellRef` instead. |
-| `ViewCellRef` | `CellRef & { viewRowIndex, viewColumnIndex }` | A `CellRef` plus the view position of the cell at the time of the event. `onActiveCellChange`, `onBeforeEditStart`, and `onEditEnd` deliver it. |
+| `CellRef` | `{ rowId, columnId }` | The stable identity of a cell. A sort, filter, or reorder keeps it. Cell actions such as `selectCell` take a `CellRef`. Each has an `*At` variant that takes a `ViewCoord`. A ref whose row or column is not in the view does nothing, and development mode warns once. |
+| `ViewCoord` | `{ col, row }` | A cell position in view index: the sorted, filtered rows and the visible columns, without the marker column. When the view changes, the position moves. Store a `CellRef` instead. |
+| `ViewCellRef` | `CellRef & { viewRowIndex, viewColumnIndex }` | A `CellRef` plus the view position of the cell at the time of the event. `onActiveCellChange`, `onBeforeEditStart`, `onEditEnd`, and `onEditRejected` deliver it. |
 | `GridRect` | `{ x, y, width, height }` | A rectangle of cells. It covers the columns `x` to `x + width - 1` and the rows `y` to `y + height - 1`. |
-| `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` mark a number as a view row position, so that your code shows which address it holds. The `At` actions also take plain numbers. A number passed to an id action, such as `deleteRows([4])`, warns in development and does nothing. |
+| `ViewIndex` | A branded `number` | A row position in the current view. `viewIndex(index)` and `viewIndexes(list)` mark a number as a view row position. The `At` actions also take plain numbers. A number passed to an id action warns in development and does nothing. |
 | `CellErrorTarget` | `{ rowId, columnId }` | A cell that `clearCellErrors` names. |
 | `CellErrorEntry` | `CellErrorTarget & { message }` | A cell and its error message for `setCellErrors`. |
+| `AccessorKeyOf<TData>` | `keyof TData & string` | The keys an `accessorKey` takes. It is `string` when the row type is `unknown`. |
+| `ColRange` | `readonly [start, end]` | A half-open range of view column indexes. `selectedColRanges` lists them for one row. |
+| `CompactSelectionSlice` | `readonly [start, end]` | A half-open range of indexes that a `CompactSelection` holds. |
 
-[Data grid props](/docs/components-props/data-grid-props#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`. This sample keeps a `CellRef` across a sort and deletes the top two view rows through `viewIndexes`:
-
-```ts
-import {
-  viewIndexes,
-  type CellRef,
-  type DataGridActions,
-} from "@/components/data-grid/data-grid";
-
-export function restoreCell(actions: DataGridActions, saved: CellRef) {
-  actions.selectCell(saved);
-}
-
-export function deleteTopTwo(actions: DataGridActions) {
-  return actions.deleteRowsAt(viewIndexes([0, 1]));
-}
-```
+[DataGrid ref handle](/docs/components-props/data-grid-ref#imperative-handle) lists the handle members that take a `CellRef`, such as `scrollTo`.
 
 ## Selection [#selection]
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `EMPTY_SELECTION_STATE` | A frozen `SelectionState` | The selection with nothing selected. |
 | `CellRange` | `{ start, end }` | Two `CellRef` corners of a rectangle, in either diagonal order. |
 | `SelectionState` | `{ anchor, range, rangeStack, rowIds, columnIds }` | The selection in stable terms. It is the payload of `onSelectionChange`. The active cell is not part of it. The `selection` and `defaultSelection` props, `getSelection`, and `setSelection` use it too. |
 | `GridSelection` | `{ current, rows, columns }` | The selection in view index. `current` holds `cell`, `range`, and `rangeStack`. |
-| `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRow` and `selectColumn`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
+| `SelectLineActionOptions` | `{ additive?, extendFromLast?, from? }` | The options of `selectRowAt` and `selectColumnAt`. `additive` toggles the line and keeps the rest. `extendFromLast` selects from the last line. `from` names that line. |
+| `SelectLineOptions` | `{ additive?, extendFromLast?, from? }` | The options of one row or column selection step, with the same fields as `SelectLineActionOptions`. |
+| `ExtendDirection` | `"up" \| "down" \| "left" \| "right"` | The direction that `extendSelection` grows the range in. |
+| `SelectAllMatchingResult` | `{ ok: true } \| { ok: false, reason }` | What `selectAllMatching` returns. `reason` says why it checked no rows. |
 
 [Selection and cell events](/docs/events-state/selection-cell-events) lists the callbacks.
 
@@ -53,10 +44,17 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `SaveContext` | `{ actions, signal }` | The second argument of `onSave`. `signal` aborts on unmount or after `saveTimeoutMs`. |
+| `ClipboardCopyCtx` | `{ row, column, text }` | The ctx of `processCellForClipboard`. `text` is the copy text of the cell type. |
+| `ClipboardPasteCtx` | `{ row, column, fromText, signal }` | The ctx of `processCellFromClipboard`. `fromText` is the parser of the column. |
 | `DataOp<TData>` | An `update`, `insert`, `delete`, or `move` operation | One row operation, addressed by row id. |
 | `RowPatch` | `{ rowId, changes }` | One whole-row update for `actions.updateRows`. `changes` maps column ids to new values. |
 | `CellPatch` | `{ rowId, columnId, value }` | One cell write for `actions.updateCells`, addressed by row id and column id. The grid skips an unknown id. |
 | `DataChange<TData>` | `{ ops, source, label?, reverts?, serverRowIds? }` | One batch of operations with its origin. |
+| `ApplyCellUpdatesOptions<TData>` | `{ source, rejected?, warnings?, appended? }` | The options of `applyCellUpdates`. `onValidationError` reports `rejected` with the same `source`. `appended` holds new rows of the grid's row type. |
+| `DeleteRowsOptions` | `{ source? }` | The options of `deleteRows`. `"stream"` marks a push from the server, so the delete gate does not run. |
+| `MoveRowsTarget` | `{ beforeRowId } \| { afterRowId }` | The target of `moveRows`: the row id the moved rows land before or after. |
+| `StandardSchemaV1Props`, `StandardSchemaV1Result`, `StandardSchemaV1SuccessResult`, `StandardSchemaV1FailureResult`, `StandardSchemaV1Issue`, `StandardSchemaV1PathSegment`, `StandardSchemaV1Types` | The Standard Schema v1 parts | The members of `StandardSchemaV1`, as the `@standard-schema/spec` package names them, such as `vendor`, `types`, and `issues`. |
 
 [Operation engine contract](/docs/contracts/operation-engine-contract) covers `applyChange` and `invertChange`. [Data change events](/docs/events-state/data-change-events) covers `source`.
 
@@ -66,9 +64,10 @@ export function deleteTopTwo(actions: DataGridActions) {
 | --- | --- | --- |
 | `GateName` | A union of the gate names | `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, `import`, `mapColumn`, `processReplace`, `validate`, `processFill`, and `resolveTexts`. |
 | `GateContext` | `{ signal }` | The argument of an async gate. `signal` aborts when the grid stops waiting. |
+| `GateAbortReason` | `"timeout" \| "changed" \| "superseded" \| "cancelled" \| "reset"` | Why the grid stopped waiting for an async gate: the `reason` of `onGateAborted`. |
 | `RowActionSkipReason` | A union of the skip reasons | Why a row action did nothing: `readOnly`, `unloaded-rows`, `server-held`, `no-factory`, `gate-declined`, `gate-threw`, `nothing-to-do`, `view-ordered`, `group-row`, `server-groups`, `disabled`, `all-matching`, or `hidden-rows-only`. |
-| `RowActionResult` | `{ ok: true } \| { ok: false, reason }` | What the insert, duplicate, and delete actions return: `ok` once the action ran or an async gate started, else the `RowActionSkipReason`. |
-| `ColumnOrderSkipReason` | A union of the skip reasons | Why `setColumnOrder` did not move: `disabled`, `unknown-column`, `not-reorderable`, `pin-zone`, or `nothing-to-do`. `pin-zone` means the target sits in another pin zone, or a group's members span two zones. |
+| `RowActionResult` | `{ ok: true } \| { ok: false, reason }` | What the insert, duplicate, delete, and move actions return: `ok` once the action ran or an async gate started, else the `RowActionSkipReason`. |
+| `ColumnOrderSkipReason` | A union of the skip reasons | Why `setColumnOrder` did not move: `disabled`, `unknown-column`, `not-reorderable`, `pin-zone`, or `nothing-to-do`. `pin-zone` means the move crosses pin zones. |
 | `ColumnOrderResult` | `{ ok: true } \| { ok: false, reason }` | What `setColumnOrder` and `canSetColumnOrder` return: `ok` when the move changes the order, else the `ColumnOrderSkipReason`. |
 | `CellValidateContext` | `{ rows, batch, valueOf }` | The third argument of a function `validate`. It holds the rows before the write, the cells of the column that the write sets, and the value reader of the column. |
 | `UniqueOptions` | `{ message?, ignoreCase? }` | The options of `unique()`. |
@@ -78,21 +77,24 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
+| `FetchFilterValues` | `(ctx) => Promise<{ values }>` | Loads the values of a column for the header filter and the `isAnyOf` input. |
 | `SortSpec` | `{ columnId, direction }` | One sort. `direction` is `"asc"` or `"desc"`. |
-| `FilterSpec` | `{ filterId?, columnId, operator, value? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
+| `FilterSpec` | `{ filterId?, columnId, operator, value?, matchCase?, requiresValue? }` | One filter row. `value` is a string, a pair, or a list, by operator. |
 | `FilterOperator` | `BuiltInFilterOperator \| string` | A built-in operator, or the `id` of a custom operator. |
 | `BuiltInFilterOperator` | A union of 15 operator names | The built-in operators, for example `contains`, `gt`, `isBetween`, and `isAnyOf`. |
 | `FilterNode` | `FilterSpec \| FilterGroup` | One entry of `filterState`. |
-| `FilterGroup` | `{ filterId?, join, filters }` | Filters that match together. `join` is a `FilterJoinOperator`, `"and"` or `"or"`. |
+| `FilterGroup` | `{ filterId?, join, filters, not? }` | Filters that match together. `join` is a `FilterJoinOperator`, `"and"` or `"or"`. |
 | `FilterOperatorInput` | `"none" \| "single" \| "range" \| "list"` | The value shape that a filter operator takes. |
 | `FilterValue` | `{ value, label?, count? }` | One value that `fetchFilterValues` offers to a set filter. |
-| `SearchOptions` | `{ matchCase?, wholeCell? }` | The options of the quick search. |
-| `SearchMatch` | `{ row, columnId }` | One quick-search hit. `row` is the position in the whole sorted and filtered view, also on a paged grid. |
-| `CellTypeFilter` | `{ operators?, match?, compare?, valueInput?, matchCase? }` | The filter capabilities of a cell type. `compare(text, bound)` orders cell text against a bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. |
+| `SearchOptions` | `{ matchCase?, wholeCell?, byWord? }` | The options of the quick search. |
+| `SearchMatch` | `{ row, columnId, rowId? }` | One quick-search hit. `row` is the position in the whole sorted and filtered view, also on a paged grid. A hit on a data row has its `rowId`. A hit under a closed tree parent has `row: -1`. |
+| `CellTypeFilter<TOptions>` | `{ operators?, match?, compare?, valueInput?, matchCase?, setValues? }` | The filter capabilities of a cell type. `compare(text, bound)` orders cell text against a bound for `gt`, `gte`, `lt`, `lte`, and `isBetween`. `setValues(value, options)` lists the set values of one cell. `TOptions` types the `options` of `match` and `setValues`. |
 | `CellTypeValueInput` | `"text" \| "number" \| "date" \| "boolean" \| "choices"` | The built-in widget of a filter value. |
 | `FilterValueInputProps` | `{ column, operator, value, onValueChange }` | The props of a custom `valueInput` component. |
 
-`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once. It returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound. `options.custom` evaluates a custom operator. The grid's built-in text filter uses the same matcher. A column or a cell type with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
+`createFilterMatcher(filter, options?)` parses the bounds of a `FilterSpec` once and returns a `(text: string) => boolean` matcher. `options.compare` orders text against a bound, `options.custom` runs a custom operator, `matchCase` sets case, and `ignoreDiacritics` drops the marks U+0300 to U+036F. A column with `filter.match` filters with that function instead. [CellType contract](/docs/contracts/cell-type-contract) covers the filter members.
+
+`createFilterTreeMatcher(filters, { getText, optionsOf })` (`FilterTreeMatcherOptions`) tests a `FilterNode[]` tree. `getText(row, columnId)` gives the cell text, and `optionsOf(columnId)` gives `FilterMatcherOptions`. The roots combine with `and`. Wrap a `filterJoin` of `or` in one `{ join: "or", filters }` group.
 
 ## Commands and keys [#commands-and-keys]
 
@@ -100,7 +102,7 @@ export function deleteTopTwo(actions: DataGridActions) {
 | --- | --- | --- |
 | `GridActions` | An interface of the named keyboard actions | Extend it by declaration merging. |
 | `GridAction` | `keyof GridActions` | Every named action, built in or merged. |
-| `Keymap` | `Partial<Record<GridAction, KeyBinding[]>>` | Key bindings by action. |
+| `Keymap` | `Partial<Record<GridAction \| (string & {}), KeyBinding[]>>` | Key bindings by action or by `commands` name. |
 | `GridCommand<TData>` | `{ run, when?, scope?, label?, group? }` | A custom command. `scope` is `"grid"`, `"editing"`, or `"always"`. |
 | `GridCommandCtx<TData>` | `{ api, cell, viewRowIndex, viewColumnIndex, row, readOnly }` | The context of `run` and `when`. |
 | `CommandGroup` | `"navigation" \| "selection" \| "editing" \| "clipboardFill" \| "history" \| "other"` | The sections of the keybindings dialog. |
@@ -111,45 +113,28 @@ export function deleteTopTwo(actions: DataGridActions) {
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `DataGridApi<TData>` | `{ actions, store, scrollTo, focus, runShortcut, getSelection, getRow, getViewRowIds }` | The handle that `ref` and `useDataGridApi` give. |
-| `DataGridActions` | The mutations of one grid | The `actions` member of `DataGridApi`. `useDataGridActions` returns the same object. [Actions A to Z](/docs/cheatsheets-messages/actions-z) lists its methods. |
+| `DataGridApi<TData>` | `{ actions, store, scrollTo, focus, runShortcut, getSelection, getSelectedRows, getRow, getRowAt, getColumnLayout, getViewRowIds }` | The handle that `ref` and `useDataGridApi` give. |
+| `DataGridActions<TData>` | The mutations of one grid | The `actions` member of `DataGridApi<TData>`. Its row parameters, as in `commitChange` and `replaceRowId`, take `TData` rows. `useDataGridActions` returns the same object. See [Actions A to Z](/docs/cheatsheets-messages/actions-z). |
 | `DataGridStoreWrapper` | `{ getState, getInitialState, subscribe }` | The `store` member of `DataGridApi`. |
 | `DataGridStore` | The state of one grid | The full state of one grid, callbacks included, as the store of `useDataGridStoreProps` holds it. `data` is typed as `readonly unknown[]`. |
+| `ExternalStoreProps`, `OwnedStoreProps<TData>` | The two forms of the provider props | `{ store }` from `useDataGridStoreProps`, or the sync props without `store`. |
 | `DataGridStoreStateOf<TData>` | `DataGridStore` without its engine fields, with `data: readonly TData[]` | The state view that a selector reads, with `data` typed to your row type. |
 | `DataGridReadState` | The state that `store.getState()` returns | The argument of `exportGrid` and `printGrid`. |
+| `DataGridTreeFeature` | The type of `treeData` | The value of the `tree` prop. |
+| `DataGridDetailFeature` | The type of `detailRows` | The value of the `detail` prop. |
+| `DataGridFeatureProps<TData>`, `DataGridKeyProps<TData>`, `DataGridScrollProps` | Prop groups | The feature, key, and scroll props that `DataGridProviderProps` and `DataGridRootProps` take. |
+| `GroupLabelRenderer` | `(ctx) => ReactNode` | The `renderGroupLabel` prop: it renders the label of a group row. |
+| `GroupLabelCtx` | `{ groupId, columnId, key, label, count, depth, expanded }` | The argument of `renderGroupLabel`. `key` is a `GroupKey`. |
+| `AggregateReducer<TData>` | `"sum"`, `"avg"`, `"min"`, `"max"`, `"count"`, or a function | The `aggregate` of a column. |
+| `ExpandedRuleCtx<TData>` | `{ rowId, row, level }` | The argument of `isExpandedByDefault`. |
+| `GroupActionResult` | `{ ok: true } \| { ok: false, reason }` | What `expandAll`, `collapseAll`, and `expandToDepth` return. |
+| `RejectExcessColumnKeys` | A tuple type | The check of `defineColumns` that rejects a column field that no column type knows. |
 
-[Data grid props](/docs/components-props/data-grid-props#imperative-handle) lists the members of the handle.
-
-## Plugins [#plugins]
-
-| Type | Shape | Meaning |
-| --- | --- | --- |
-| `DataGridPlugin<TData>` | `{ name, Overlay?, rowBands?, onDataChange?, commands?, keymap?, Mount? }` | One entry of the `plugins` prop. |
-| `PluginRowBands` | `{ top?, bottom?, render }` | The rows a plugin adds above and below the data. |
-| `RowBandRenderCtx` | The layout of one band | The argument of `render`. |
-| `DataGridPluginCtx<TData>` | `{ api }` | The context of the `onDataChange` observer. |
-| `OverlayPluginCtx` | The window and pin helpers | The props of an `Overlay` component. |
-| `OverlayRectProps` | `{ ctx, rect, className?, style? }` | The props of `OverlayRect`, which paints one `GridRect` of an `Overlay`. `data-grid-sdk` exports both. |
-| `PinTrackData` | `{ pins, trackLefts, trackRights, renderedUnpinnedRange }` | The pin and track data per column that an overlay segment needs to sit over a pinned cell. |
-| `RectSegment` | `{ rect, pin?, pinStyle? }` | One pin zone of a `GridRect`, with the style of a pinned zone. The unpinned middle segment has no `pin`. |
-
-[Plugin API](/docs/plugins/plugin-contract) covers the members.
-
-## Events [#events]
-
-| Type | Shape | Meaning |
-| --- | --- | --- |
-| `GridEditEndEvent` | `ViewCellRef & { result }` | The argument of `onEditEnd`. `result` is `"commit"`, `"cancel"`, or `"rejected"`. |
-| `GridBulkValidationError` | `{ rowId, columnId, viewRowIndex, value, message }` | One cell that a bulk write refused. |
-| `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. |
-| `ClipboardProcessCtx<TData>` | `{ row, column }` | The row and the column that `processCellForClipboard` and `processCellFromClipboard` share. |
-| `UseDataGridClipboardOptions` | `{ sanitizeFormulas? }` | The options of `useDataGridClipboard`. `sanitizeFormulas` prefixes formula-like cells with `'` in the copied text. |
-
-[Edit and validation events](/docs/events-state/edit-validation-events) lists the moment each one fires.
+See [Plugin and event types](/docs/types-hooks/plugin-event-types) for the plugin, event, detail, and clipboard types.
 
 ## Related
 
-- [DataGrid props](/docs/components-props/data-grid-props): the props that take these types.
-- [Event shapes](/docs/events-state/event-shapes): the callback for each event.
-- [Store hooks](/docs/types-hooks/store-hooks): the hooks that return them.
-- [TypeScript generics](/docs/types-hooks/typescript-generics): type arguments and augmentation.
+- [DataGrid props](/docs/components-props/data-grid-props)
+- [Event shapes](/docs/events-state/event-shapes)
+- [Store hooks](/docs/types-hooks/store-hooks)
+- [TypeScript generics](/docs/types-hooks/typescript-generics)

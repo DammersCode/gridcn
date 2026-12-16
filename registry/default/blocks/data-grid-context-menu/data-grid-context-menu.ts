@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
 export { DataGridContextMenu, type DataGridContextMenuProps } from "./context-menu";
 export { DataGridHeaderDropdown, type DataGridHeaderDropdownProps } from "./header-dropdown";
@@ -10,4 +10,5 @@ export type {
   GridMenuItemSpec,
   HeaderMenuItemsCtx,
   HeaderMenuItemsResolver,
+  MenuItemId,
 } from "./menu-items";

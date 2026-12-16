@@ -45,7 +45,8 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );
@@ -57,7 +58,7 @@ export function OrdersGrid() {
 Where `onSave` goes:
 
 - Pass `onSave` to the hook. The hook runs it and then refreshes the rows by the `refreshAfterSave` policy.
-- An `onSave` on `DataGrid` after `{...server.gridProps}` replaces the one of the hook. Then `refreshAfterSave` stops, and the hook warns in development.
+- An `onSave` on `DataGrid` after `{...server.gridProps}` runs in place of the one of the hook. The hook still tracks its saves, so `refreshAfterSave` applies to them.
 
 The save status of a row:
 

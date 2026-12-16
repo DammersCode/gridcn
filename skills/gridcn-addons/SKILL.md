@@ -2,7 +2,7 @@
 name: gridcn-addons
 description: "gridcn add-ons (fill, undo/redo, pinned rows, presence, comments, toolbar, header filter, find & replace, context menu, keybindings, sort list, saved views, URL state, import/export): install and wiring. Use when adding an add-on, combining several in one grid, or when an installed add-on renders nothing."
 metadata:
-  gridcn-version: "2.1.0"
+  gridcn-version: "2.2.0"
 ---
 
 Each gridcn add-on is a separate registry item that installs into your own project paths (default
@@ -34,7 +34,7 @@ npx shadcn add @gridcn/<item>
 | Sort list | `data-grid-sort-list` | `@dnd-kit/react`, `@dnd-kit/dom` |
 | URL state | `data-grid-url-state` | `nuqs` |
 | Saved views | `data-grid-views` | none |
-| Import / export | `data-grid-io` (installs `dropzone` too) | `hucre` (lazy-loaded), `papaparse`; dev: `@types/papaparse` |
+| Import / export | `data-grid-io` (installs `dropzone` too) | `hucre` (lazy-loaded), `papaparse` (lazy-loaded); dev: `@types/papaparse` |
 | Server rows (pages or scroll) | `data-grid-server` (installs `data-grid-pagination` too) | none |
 | Server query layer for Drizzle, Kysely, Prisma, or Supabase | `data-grid-server-query-drizzle`, `-kysely`, `-prisma`, or `-supabase` (install `data-grid-server-query`) | the ORM or client package |
 | Pagination | `data-grid-pagination` | none |
@@ -58,7 +58,7 @@ must run in the component that renders `<DataGridProvider>`, above it, not insid
 |---|---|---|---|
 | Fill | `useDataGridFill()` | `{ plugin }` | `plugin` → `plugins` on the provider (the `Mount` member runs the drag engine inside the root) |
 | Presence | `useDataGridPresence()` | `{ plugin, setPresenceHighlights, ... }` | `plugin` → `plugins` on the provider |
-| Comments | `useDataGridComments({ currentUser?, readOnly?, enableResolve?, enableEdit?, enableDelete?, onCommentSave?, onLocalChange?, fetchComments? })` | `{ plugin, applyRemote, openComments, getCommentMenuItems, ... }` | `plugin` → `plugins` on the provider (with `useDataGridServerRows`, its `plugins` option); `getCommentMenuItems` → `getCellMenuItems` of `DataGridContextMenu`; `Shift+F2` opens the popover |
+| Comments | `useDataGridComments({ currentUser?, readOnly?, enableResolve?, enableEdit?, enableDelete?, onCommentSave?, onCommentLocalChange?, fetchComments? })` | `{ plugin, applyRemote, openComments, getCommentMenuItems, ... }` | `plugin` → `plugins` on the provider (with `useDataGridServerRows`, its `plugins` option); `getCommentMenuItems` → `getCellMenuItems` of `DataGridContextMenu`; `Shift+F2` opens the popover |
 | Pinned rows | `useDataGridPinnedRows({ topRows?, bottomRows?, status? })`; a totals row is `aggregateRow(specs, { cells?, scope? })` or `serverAggregateRow({ fetchAggregates, cells?, refreshAfterSave? })` in `topRows`/`bottomRows` | `{ plugin }` | `plugin` → `plugins` on the provider |
 | Keybindings | `useDataGridKeybindings({ className? })` | `{ plugin, open, close }` | `plugin` → `plugins` on the provider (`?` opens the dialog; rebind with `keymap={{ openKeybindings: [...] }}`) |
 | Find & replace | `useDataGridFindReplace({ scope?, replaceAllLimit?, processReplace?, className? })` | `{ plugin, open, close }` | `plugin` → `plugins` on the provider (`Mod+F` opens the panel with Find only, `Shift+Alt+Enter` with Replace; `open("find" \| "replace")` opens it from code) |
@@ -70,11 +70,11 @@ Everything else mounts as a plain child component, inside the provider:
 | Add-on | Component(s) | Mounts |
 |---|---|---|
 | Toolbar | `DataGridToolbar` + children | sibling of `DataGridRoot`, inside the provider |
-| Header filter | `DataGridHeaderFilter` (passed to `DataGridRoot`'s `renderHeaderFilter`: `renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}`) | inside the provider; part of `data-grid-toolbar`, no `DataGridToolbar` needed |
+| Header filter | `DataGridHeaderFilter` (passed to `DataGridRoot`'s `renderHeaderFilter`: `renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}`) | inside the provider; part of `data-grid-toolbar`, no `DataGridToolbar` needed; `onError` gets a failed `fetchFilterValues` as a `filter-values-load-failed` event |
 | Context menu | `DataGridContextMenu` (wraps `DataGridRoot`), `DataGridHeaderDropdown` (passed to `DataGridRoot`'s `renderHeaderMenu`) | inside the provider; `DataGridContextMenu` throws if mounted outside it |
 | Keybindings dialog (custom placement) | `DataGridKeybindingsDialog` (controlled `open`, own trigger) | inside the provider; `useDataGridKeybindings` is the default wiring |
 | Sort list | `DataGridSortList` | inside `DataGridToolbar` |
-| URL state | `DataGridUrlState` (option `spec` lists the synced parts `"sort"`, `"filter"`, and `"search"`; the default is `["sort"]`, and `[]` turns it off) | inside the provider, under an app-level `NuqsAdapter` |
+| URL state | `DataGridUrlState` (option `spec` lists the synced parts `"sort"`, `"filter"`, `"search"`, and `"group"`; the default is `["sort", "group"]`, and `[]` turns it off) | inside the provider, under an app-level `NuqsAdapter` |
 | URL state, column layout | `DataGridUrlState` option `layout` | syncs column order and hidden columns; `"widths"` and `"pins"` add more |
 | Saved views | `DataGridViews`, or `useDataGridViews()` for your own UI | inside the provider, e.g. in `DataGridToolbar` |
 | Saved views, options | `storage` (a `localStorage` key or a storage object), `value`/`onValueChange` | mount `DataGridUrlState` beside it, and a URL with params wins over the default view |
@@ -110,6 +110,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
     return <DataGrid defaultData={rows} columns={columns} plugins={[fill.plugin, pinnedRows.plugin]} />;
   }
   ```
+  `defaultColumn` sets column fields once for every column, such as `width` or `sortable`; a field on a column replaces the default whole.
   An inline array literal is fine: the grid compares the list entry-wise (same length, same `name`,
   every member identity-equal), so a fresh array with stable members re-resolves nothing.
   `useDataGridState` takes a `plugins` option, and its returned `plugins` holds them, then the
@@ -117,6 +118,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
 - **Toolbar child order** (the gridcn convention — matters for consistency, not correctness):
   `DataGridSearch` → `DataGridFilterMenu` → `DataGridSortList` → `DataGridColumnsMenu` →
   `DataGridImportButton` → `DataGridExportButton` → your own utility buttons, in that order.
+  `DataGridFilterMenu` takes `onError`: a failed `fetchFilterValues` of a value list arrives there as a `filter-values-load-failed` event.
 - **Find & replace + toolbar search**: with both mounted, `Mod+F` in the grid opens the find panel and the toolbar search yields to it; the Find field and the toolbar search show the same text.
 - **URL state**: exactly one `NuqsAdapter` for the whole app — never nest a second one closer to the
   grid. `DataGridUrlState` brings its own `<Suspense>`; wrap the component that calls
@@ -134,24 +136,25 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
   anonymous and stay on the client. For a server pass `currentUser: { id }` and `onCommentSave`; use
   `readOnly: !session` while a session loads. To keep comments in the browser use controlled
   `comments` + `onCommentsChange` (load stored data in an effect, never from `defaultComments`). `onCommentSave` answers nothing (stored as sent), `{ comment }`, `{ rejected: { reason: "stale", current } }`,
-  or throws. Forward `onLocalChange` to your channel and feed arriving changes to `applyRemote`; the add-on drops
+  or throws. Forward `onCommentLocalChange` to your channel and feed arriving changes to `applyRemote`; the add-on drops
   its own echo by `writeId`. Comments are keyed by row id and column id, so keep `getRowId` stable.
+  Pass `onError` for a failed fetch (`comments-load-failed`) or a reverted save (`comments-save-failed`) without `onCommentFetchError` or `onCommentRejected`; without it, the grid's `onError` gets the event.
 - **Pinned rows**: the hook compares a plain row object by its own values and an `aggregateRow` or `serverAggregateRow` by content, so an inline `[aggregateRow(...)]` keeps the plugin. A reducer function with a new identity reduces again; define it at module scope to skip that work.
-- **Server totals**: on a pages, scroll, or own-API grid put `serverAggregateRow({ fetchAggregates: ({ spec, signal }) => … })` in `bottomRows`. The band sets its own `status`, requests again on a filter or quick-search change, and fetches again after the pending saves settle (`refreshAfterSave: false` opts out). Pin one `serverAggregateRow` in one place only. To read the result outside the band, render `<DataGridServerAggregateReporter … onChange={setTotals} />` (start the state from `PENDING_SERVER_AGGREGATE`; it refreshes after saves like the band, `refreshAfterSave: false` opts out).
-- **Lookup cell**: register `cellTypes={{ lookup: lookupCellType }}`, set `type: "lookup"` and `options: { fetchOptions }` on the column. No `declare module` block is needed; type `fetchOptions` with `LookupOptions<Row>`.
-- **Totals row**: put `aggregateRow({ price: "sum" }, { cells: { id: "total", item: "Total" } })` in `bottomRows`. The band reads each value by column id, so no `accessorKey` has to match. `DataGridAggregateReporter` stays for a read outside the band.
+- **Server totals**: on a pages, scroll, or own-API grid put `serverAggregateRow({ fetchAggregates: ({ spec, signal }) => … })` in `bottomRows`. The band sets its own `status`, requests again on a filter or quick-search change, and fetches again after the pending saves settle (`refreshAfterSave: false` opts out). Pin one `serverAggregateRow` in one place only. To read the result outside the band, read `serverAggregates` of `useDataGridPinnedRows`, or call `useDataGridServerAggregate` in a component under the provider (`DataGridServerAggregateReporter` is deprecated).
+- **Lookup cell**: register `cellTypes={{ lookup: lookupCellType }}`, set `type: "lookup"` and `options: { fetchOptions }` on the column. No `declare module` block is needed; type `fetchOptions` with `LookupOptions<Row>`. `options.onError` gets a failed `fetchOptions` as a `lookup-load-failed` event, in place of the grid's `onError`.
+- **Totals row**: put `aggregateRow({ price: "sum" }, { cells: { id: "total", item: "Total" } })` in `bottomRows`. The band reads each value by column id, so no `accessorKey` has to match. `DataGridAggregateReporter` is deprecated; `useDataGridAggregate` under the provider serves a read outside the band.
 - **Undo/redo choice**: reach for `useDataGridState` only when you actually want history — it
   replaces the core's uncontrolled `defaultData` with a controlled echo loop. If nothing needs undo,
   skip the add-on. Own the array via your own state, or let the grid own it with `defaultData`? Use `useDataGridHistory` — its
   plugin observes the grid's changes (your `onDataChange` echo stays the single write target) and
   `undo`/`redo` apply the inverted batch through the grid's `commitChange`; an update with `cells` writes only those cells onto the current row.
-- **Undo over missing rows**: an undo or redo that needs a row missing from `data` applies nothing. Rows not loaded yet (holes, or rows of another server page) keep the entry and report `"rows-not-loaded"` to `onSkip`. Rows that are gone drop the entry and report `"rows-gone"`. An `onSave` refusal of an undo puts the entry back. Pass `datasetKey` to clear the stacks on a dataset swap.
+- **Undo over missing rows**: an undo or redo that needs a row missing from `data` applies nothing. Rows not loaded yet (holes, or rows of another server page) keep the entry and report `"unloaded-rows"` to `onSkip`. Rows that are gone drop the entry and report `"rows-gone"`. An `onSave` refusal of an undo puts the entry back. Pass `datasetKey` to clear the stacks on a dataset swap.
 
 ## Async gates
 
 - `processPaste`, `processCellFromClipboard`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`, and the import `mapColumn` and `createRow` accept a promise. The grid holds the gesture until it settles, then writes once. A newer gesture of the same kind aborts the pending gate and runs instead, and the grid drops a result for a row that left `data`.
 - `actions.commitChange` runs `validateRow` for the rows it inserts or updates (every source except `"stream"`), so an import applied through it needs no extra validation.
-- Every gate gets an `AbortSignal` as its last argument (`processPaste({ cells, target, signal })`, `validateRow(row, rowId, { signal })`, `onBeforeEditStart(cell, { signal })`, `createRow(index, { signal })`, `duplicateRow(row, index, { signal })`, `onBeforeDeleteRows({ rowIds, hiddenCount, signal })`). Pass it to `fetch`. It aborts when a newer run replaces the gate, when the result cannot apply, and on unmount.
+- A gate takes its data first and a last `ctx` argument, and reads the signal as `ctx.signal`: `(payload, ctx)` for `processPaste`, `processFill`, `processReplace`, `onBeforeDeleteRows`, `processImportRows`, `canCreate`, `canEdit`, `canDelete`, `canResolve`, `resolveLabels`, and `onCreateChoice`; positional data for `validateRow(row, rowId, ctx)`, `onBeforeEditStart(cell, ctx)`, `createRow(index, ctx)`, and `duplicateRow(row, index, ctx)`. A loader, such as `fetchComments`, `fetchAggregates`, `fetchValues`, views `load`, export `formatCell`, or `resolveSaveConflict`, takes one object that holds `signal`. `payload.signal` still works in 2.2 and goes in 3.0. Pass the signal to `fetch`. It aborts when a newer run replaces the gate, when the result cannot apply, and on unmount.
 - `useDataGridGatePending()` returns the names of the gates that wait for a promise. The grid root carries `data-gate-pending` meanwhile.
 - `gateTimeoutMs` on `DataGridProvider` (one number, or one per gate name; off by default) aborts a gate whose promise never settles. `onGateAborted({ gate, reason })` reports each stop (`"timeout"`, `"changed"`, `"superseded"`, `"cancelled"`, `"reset"`).
 - Row actions return `{ ok: true }` or `{ ok: false, reason }`; `onRowActionSkipped({ action, reason })` on the provider reports every skip of an insert, duplicate, delete, or move (`action: "moveRows"`), from a shortcut, a drag, a menu item, or a call.
@@ -163,10 +166,11 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
 - A grid that holds one page or some loaded blocks exports only those rows. For the whole server result pass `options={{ source }}` to `DataGridExportButton` (or `source` to `exportGrid`): `source({ spec, signal })` returns an array or an async iterable of batches, and your server applies `spec`. Bound it with `maxRows` and `maxBytes`. A `DataGridProvider` with `pageSize` holds every row, so its export, print, and totals cover every page; pass `scope: "page"` to `exportGrid`, `printGrid`, or `aggregateRow` for the shown page only.
 - Without `onImport`, an import confirm appends the rows as one undoable `"import"` change. On a server or counted grid, `onImport(rows, { signal })` must send the rows to the server and then call `server.refresh()`. Never append imported rows to `data` of a grid that has a `totalRowCount`.
 - To send an export somewhere else, pass `output(file, { fileName, format, signal })` (it replaces the download); shape the file with `columns` (ids, hidden allowed) and a sync `formatCell` that may return a number, boolean, or `Date` for typed xlsx cells. `exportRows` is the building block for custom formats.
-- Import hooks, in order: `parseFile`, `importDefaults.defaultHeaderRow` (a number is the header row index), `processImportRows`, `processCellFromText`, `onImport(rows, { signal, rejected, fileName, sheetName, mapping })`, `onImportError`. Hook results are re-checked against `importLimits`; `csvEncoding` takes only labels from `IMPORT_CSV_ENCODINGS`.
+- Import hooks, in order: `parseFile`, `importDefaults.defaultHeaderRow` (a number is the header row index), `processImportRows`, the column mapping, `processCellFromText`, column `validate`, `checkImport`, `onAddColumns` (the columns marked "Add as new column"), `onImport(rows, { signal, rejected, fileName, sheetName, mapping })`, `onError(event)` (an `import-failed` event; `onImportError` is deprecated). Without `processImportRows`, `processCellFromText` and `validate` also run on file load and on each mapping change, to count the failing values; that review skips `createRow`, `validateRow` and `checkImport`. Hook results are re-checked against `importLimits`; `csvEncoding` takes only labels from `IMPORT_CSV_ENCODINGS`.
 - `useDataGridFindReplace({ processReplace })` can edit or veto (`false`) the plan before it is written.
 - Find & replace searches loaded rows only; on a counted or server-mode grid the panel says so.
-- Pass `onError` to `DataGridExportButton`. A throwing export is reported there. Without it, only a dev warning appears.
+- Pass `onError` to `useDataGridImportPreview`. A failed `checkImport` is reported there as an `import-failed` event, in place of the grid's `onError`.
+- Pass `onError` to `DataGridExportButton`. A throwing export is reported there as an `export-failed` event with `format` and `retry`. Without it, the grid's `onError` gets the event, else a dev warning appears.
 - History `rollback(change)` is cell-level. It reverts only the cells that still hold the change's value and skips cells edited since.
 
 ## Grouping with add-ons
@@ -192,7 +196,7 @@ the `DataGrid` wrapper), never of `DataGridRoot`.
     for a sparse (scroll mode) `data` array, rather than throwing.
 - **Fill/keyboard fill does nothing**: without `data-grid-fill`, the grid binds no `Mod+D` or
   `Mod+R`. Install the add-on and add `useDataGridFill().plugin` to `plugins`. A `readOnly` grid also
-  disables fill entirely, regardless of `disabled`.
+  disables fill entirely, regardless of `enableFill`.
 - **Toolbar piece invisible**: each toolbar child is independent — confirm it's actually rendered as
   a child of `<DataGridToolbar>`, not just imported.
 - **Context menu right-click does nothing**: `DataGridContextMenu` must wrap content that is inside

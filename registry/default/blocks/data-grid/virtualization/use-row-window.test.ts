@@ -6,6 +6,7 @@ import { useRowWindow } from "./use-row-window";
 import { getElementStore } from "./use-scroll-snapshot";
 import { VELOCITY_OVERSCAN_CAP_PX } from "./velocity-estimator";
 import { useColumnWindow } from "./use-column-window";
+import { useOnCommit } from "@/registry/default/blocks/data-grid/test/commit-count.test-helper";
 
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 36;
@@ -357,10 +358,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     return el;
   }
 
-  // Reproduces the bug scenario directly: a diagonal scroll tick changes scrollTop AND scrollLeft
-  // in the same event, so both useRowWindow's and useColumnWindow's windows change in the same
-  // notify() cycle. Before the fix, each hook's own flushSync committed separately (two renders
-  // inside one scroll event); after the fix, the store drains both into one flushSync (one render).
+  // A diagonal scroll changes both windows in one notify() cycle; the store must drain them into one flushSync (one render).
   it("a diagonal scroll tick that moves both windows commits the host component exactly once", () => {
     const el = makeScrollElement2D(0, 0, 360, 1000);
     const ref = { current: el };
@@ -369,7 +367,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     let renders = 0;
 
     const { result } = renderHook(() => {
-      renders++;
+      useOnCommit(() => renders++);
       const rowWindow = useRowWindow(ref, { rowCount: 10000, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT });
       const columnWindow = useColumnWindow(ref, { widths, pins, overscan: 0 });
       return { rowWindow, columnWindow };
@@ -398,7 +396,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
     let renders = 0;
 
     const { result } = renderHook(() => {
-      renders++;
+      useOnCommit(() => renders++);
       const rowWindow = useRowWindow(ref, { rowCount: 10000, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT });
       const columnWindow = useColumnWindow(ref, { widths, pins, overscan: 0 });
       return { rowWindow, columnWindow };
@@ -415,7 +413,7 @@ describe("useRowWindow + useColumnWindow single-commit-per-tick", () => {
   });
 });
 
-describe("useRowWindow velocity-aware overscan (Phase 4)", () => {
+describe("useRowWindow velocity-aware overscan", () => {
   it("widens the leading (downward) edge after a fast downward tick, without widening the trailing edge", () => {
     const el = makeScrollElement(HEADER_HEIGHT + 500 * ROW_HEIGHT, VIEWPORT_PX);
     const ref = { current: el };
@@ -635,6 +633,30 @@ describe("useRowWindow velocity-aware overscan (Phase 4)", () => {
     // the leading edge widened well past the settled baseline — proves the estimator ramped fresh.
     expect(result.current.end).toBeGreaterThan(settledEnd + 20);
     vi.useRealTimers();
+  });
+});
+
+describe("useRowWindow settle retry across an effect re-run", () => {
+  it("shrinks the window when rowCount changes between the scrollend and the settle retry", () => {
+    vi.useFakeTimers();
+    try {
+      const el = makeScrollElement(HEADER_HEIGHT + 500 * ROW_HEIGHT, VIEWPORT_PX);
+      const ref = { current: el };
+      const { result, rerender } = renderHook(({ rows }) => useRowWindow(ref, { rowCount: rows, rowHeight: ROW_HEIGHT, dataRowTop: HEADER_HEIGHT }), { initialProps: { rows: 10000 } });
+      act(() => {
+        Object.defineProperty(el, "scrollTop", { value: HEADER_HEIGHT + 522 * ROW_HEIGHT, writable: true, configurable: true });
+        el.dispatchEvent(new Event("scroll"));
+        el.dispatchEvent(new Event("scrollend"));
+      });
+      const widenedEnd = result.current.end;
+      act(() => vi.advanceTimersByTime(100));
+      rerender({ rows: 10001 });
+      expect(result.current.end).toBe(widenedEnd);
+      act(() => vi.advanceTimersByTime(50));
+      expect(result.current.end).toBeLessThan(widenedEnd);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

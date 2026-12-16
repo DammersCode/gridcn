@@ -1,0 +1,208 @@
+---
+title: Lookup cell
+description: Add a cell type whose options come from a server and are searched as the user types.
+icon: Search
+type: feature
+aliases: ["async select", "foreign key column", "autocomplete cell", "server options"]
+---
+
+Unlike a `select` column, a foreign-key column can have thousands of options, so it needs a search. The `lookup` cell type calls your `fetchOptions` function while the user types. It stores the picked key together with its label.
+
+<ComponentPreview name="data-grid-lookup-demo" />
+
+<InstallCommand item="data-grid-lookup" manual manualSlot={<ManualInstall item="data-grid-lookup" />} />
+
+Register the type and give the column its options:
+
+```tsx
+import {
+  lookupCellType,
+  type LookupOption,
+  type LookupOptions,
+  type LookupValue,
+} from "@/components/data-grid-lookup/data-grid-lookup";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; customer: LookupValue };
+type Customer = { id: string; name: string };
+
+const isCustomer = (value: unknown): value is Customer =>
+  typeof value === "object" && value !== null &&
+  "id" in value && typeof value.id === "string" &&
+  "name" in value && typeof value.name === "string";
+
+const customerOptions: LookupOptions<Order> = {
+  fetchOptions: async ({ query, signal }) => {
+    const url = `/api/customers?q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, { signal });
+    const body: unknown = await res.json();
+    const customers = Array.isArray(body) ? body.filter(isCustomer) : [];
+    return customers.map((c): LookupOption => ({ value: c.id, label: c.name }));
+  },
+};
+
+const columns = defineColumns<Order>()([
+  {
+    id: "customer",
+    header: "Customer",
+    accessorKey: "customer",
+    type: "lookup",
+    options: customerOptions,
+  },
+]);
+
+export function Orders({ orders }: { orders: Order[] }) {
+  return (
+    <DataGrid aria-label="Rows"
+      defaultData={orders}
+      cellTypes={{ lookup: lookupCellType }}
+      columns={columns}
+    />
+  );
+}
+```
+
+Each lookup column of a grid remembers the labels that its editor listed and its cells showed. An inline `fetchOptions` keeps them. To drop them, for example after `fetchOptions` switches to another source, change `labelCacheKey`.
+
+## The stored value
+
+A cell holds `{ value, label }` or `null`. `value` is the key your server uses. `label` is the text the grid shows, copies, sorts, searches, and filters.
+
+A row can also hold a bare key, for example `"c9"`. The cell shows a bare key in muted text with a `data-unresolved` attribute until the user picks an option. A stored value with an empty `label`, for example from `unresolvedPaste: "keep"`, shows the same way. A fetched option with an empty `label` shows its key.
+
+A row often holds only the key, such as `customerId` with `customerName` beside it. Build the value with `accessorFn` and write a pick back with `setValue`:
+
+```tsx
+import type { LookupOption } from "@/components/data-grid-lookup/data-grid-lookup";
+
+type Row = { customerId: string; customerName: string };
+
+const customerColumn = {
+  id: "customer",
+  type: "lookup",
+  accessorFn: (r: Row) => ({ value: r.customerId, label: r.customerName }),
+  setValue: (r: Row, p: LookupOption | null) => ({
+    ...r,
+    customerId: p?.value ?? "",
+    customerName: p?.label ?? "",
+  }),
+};
+```
+
+The cell then shows the name at once.
+
+## Editing
+
+Press <kbd>Enter</kbd>, <kbd>F2</kbd>, or <kbd>Space</kbd>, or double-click the cell, to open the editor. Typing a character opens it with that character in the search box.
+
+| Key | Action |
+| --- | --- |
+| Type | Search after the pause set by `debounceMs`. |
+| <kbd>ArrowDown</kbd>, <kbd>ArrowUp</kbd> | Move through the options. |
+| <kbd>Enter</kbd> | Pick the active option. While typing is pending, <kbd>Enter</kbd> searches first. |
+| <kbd>Escape</kbd> | Close the editor and keep the old value. |
+| <kbd>Delete</kbd> (cell not in edit) | Clear the cell. |
+
+A click on an option picks it. If `minQueryLength` is `0`, the editor opens with the default list. An IME composition searches when it ends. <kbd>Enter</kbd> and <kbd>Escape</kbd> during a composition act on the composition, not on the cell.
+
+A new request aborts the one before it through `signal`. The editor drops a late answer of an older query. A failed request shows an error line with a Retry button. A grid with `readOnly` opens no editor.
+
+## Options
+
+{/* props: LookupOptions */}
+
+| Option | Effect | Default |
+| --- | --- | --- |
+| `fetchOptions` | Resolves `{ value, label }[]` for `{ query, signal, row, rowId, columnId }`. | required |
+| `debounceMs` | Wait after the last keystroke before a request starts. | the `inputDebounceMs` of the grid |
+| `minQueryLength` | Fewest typed characters that start a request. | `0` |
+| `maxResults` | Most options shown. The limit is `200`. | `50` |
+| `unresolvedPaste` | A pasted text that matches no known option keeps the cell value and reaches `onValidationError`. With `"clear"`, it empties the cell. With `"keep"`, the grid stores `{ value: text, label: "" }` with the pasted text trimmed, and shows it as unresolved. | `"reject"` |
+| `resolveLabels` | Resolves the pasted labels that no option, cell, or copy has shown. A paste calls it once with the distinct unknown labels and holds the paste until it answers. | none |
+| `labelCacheKey` | The grid forgets the remembered labels of the column when this value changes. | none |
+| `labels` | Text for `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`. | English |
+
+[Lookup options](/docs/add-options/cell-types/lookup-options) lists every option, the request fields, and the label defaults.
+
+The answer is untrusted. The editor keeps only entries with a non-empty `value` (text or a finite number, stored as text) and a text `label`. It drops a repeated `value`, cuts both at 256 characters, and keeps the first `maxResults`. It renders labels as text.
+
+### Dependent lookups
+
+`fetchOptions` receives the row that the user edits. Type the options with your row type and read the row to narrow the options, such as the cities of the country in that row:
+
+```tsx
+import type {
+  LookupOption,
+  LookupOptions,
+  LookupValue,
+} from "@/components/data-grid-lookup/data-grid-lookup";
+
+type Address = { id: string; country: string; city: LookupValue };
+
+const isOption = (value: unknown): value is LookupOption =>
+  typeof value === "object" && value !== null &&
+  "value" in value && typeof value.value === "string" &&
+  "label" in value && typeof value.label === "string";
+
+async function searchCities(
+  query: string,
+  country: string,
+  signal: AbortSignal,
+): Promise<LookupOption[]> {
+  const params = new URLSearchParams({ q: query, country });
+  const res = await fetch(`/api/cities?${params}`, { signal });
+  const body: unknown = await res.json();
+  return Array.isArray(body) ? body.filter(isOption) : [];
+}
+
+export const cityOptions: LookupOptions<Address> = {
+  fetchOptions: ({ query, row, signal }) =>
+    searchCities(query, row.country, signal),
+};
+```
+
+## Clipboard, fill, import, and export
+
+- Copy and export write the label.
+- A pasted or imported label resolves when the grid showed it. The grid shows labels in the editor list and in cells. It also writes them for copy, export, print, a fill source, autosize, and the filter value list. The grid remembers up to 5,000 labels for each lookup column, and the oldest leave first.
+- With `resolveLabels`, a paste first asks it for the labels that the grid does not know. The paste is held as the `resolveTexts` gate, so `useDataGridGatePending` and `gateTimeoutMs` cover it. The call gets the `signal` of the paste. A rejected call cancels the paste.
+- Other text follows `unresolvedPaste`. By default, it keeps the cell value and reaches `onValidationError`. A label that no cell, editor, or copy has shown follows `unresolvedPaste` too, so a paste from another spreadsheet keeps the cell value by default.
+- A fill inside the lookup column follows this table:
+
+| Fill | Result |
+| --- | --- |
+| Plain fill | Copies the stored `{ value, label }`, also a bare key and a label that two options share. |
+| Series of labels that all resolve | Resolves each label like a paste. |
+| Vertical series with a label that resolves to no option | Copies the stored values. |
+| Horizontal series with a label that resolves to no option | Repeats the source text of that row. |
+
+With `unresolvedPaste: "keep"`, every label resolves. A series then stores each new label as `{ value: "Store 3", label: "" }`. A fill into another lookup column resolves each label like a paste into that column.
+
+Clear and <kbd>Delete</kbd> store `null`.
+
+## Sort, search, and filter
+
+Sort, quick search, and the text filter operators use the label. The set operators `isAnyOf` and `isNoneOf` match the stored key or the label.
+
+## Server mode
+
+The cell calls your `fetchOptions` in every data mode, because the options live on your server and not in the grid rows. It receives `{ query, signal, row, rowId, columnId }` and resolves `{ value, label }[]`. A text operator on a lookup column sends the label text, so the server compares labels. A set filter sends the entries of its list. Fill the list with `fetchFilterValues` and return the key as `value`, so the server compares keys. Local data, pagination, scroll mode, and a server-sorted grid all use the same column definition.
+
+## Types [#types]
+
+- `LookupOption` is `{ value, label }`.
+- `LookupValue` is the stored value: a `LookupOption`, a bare key string without a label, or `null`.
+- `LookupFetchRequest<TData>` is the argument of `fetchOptions`: `query`, `signal`, and the edited `row`, `rowId`, and `columnId`.
+- `LookupOptions<TData>` takes the same row type, `TData`, which defaults to `unknown`.
+- `LookupResolveRequest` is the first argument of `resolveLabels`: `labels`. The second argument is `{ signal }`.
+- `LookupLabels` holds the strings of the editor: `searching`, `noResults`, `loadFailed`, `retry`, and `typeMore`.
+
+Type the column with `defineColumns`. `accessorKey` takes `LookupValue`, and `options` takes `LookupOptions<Row>`. Untyped inline `options` read `row` as `never`.
+
+## Related
+
+- [Lookup options](/docs/add-options/cell-types/lookup-options): the full option list and the label defaults.
+- [Built-in cell types](/docs/cell-types/built-cell-types): the seven cell types that ship in the core.
+- [Add-on cell types example](/docs/basic-examples/add-on-cell-types-example): the lookup, multi-select, and date-time demos on one page.
+- [Cell type model](/docs/concepts/cell-type-model): the pipeline every cell type follows.
+- [Header filter](/docs/sort-filter-search/header-filter): `fetchFilterValues` fills a set filter from a server.

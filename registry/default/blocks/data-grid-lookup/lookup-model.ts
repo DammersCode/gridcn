@@ -1,4 +1,6 @@
-import { toSafeText } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { mergeLabelLayers, toSafeText, type DataGridLookupLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GateContext, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One choice a server offers: `value` is the stored key, `label` the text the user sees. */
 export type LookupOption = { value: string; label: string };
@@ -24,40 +26,36 @@ export type LookupFetchRequest<TData = unknown> = {
 export type LookupResolveRequest = {
   /** The distinct pasted texts that no remembered option matches, trimmed. */
   labels: readonly string[];
-  /** Aborted when a newer paste supersedes this one. */
+  /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
   signal: AbortSignal;
 };
 
 /** Text the editor shows; each field falls back to English. */
-export type LookupLabels = {
-  searching: string;
-  noResults: string;
-  error: string;
-  retry: string;
-  /** Receives the missing character count. */
-  typeMore: (missing: number) => string;
-};
+export type LookupLabels = DataGridLookupLabels;
 
 /** Column `options` of the `lookup` cell type. `TData` is the row type of the grid; it types `request.row`. */
 export type LookupOptions<TData = unknown> = {
   /** Resolves the options that match `query`. The labels it lists, and the labels the cells show, paste back to their keys. */
-  fetchOptions: (request: LookupFetchRequest<TData>) => Promise<readonly LookupOption[]>;
+  fetchOptions: (request: LookupFetchRequest<TData>) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>;
   /**
    * Resolves pasted labels that no option listed, cell showed, or copy wrote yet: answer the options that match `labels` (exact label, case-insensitive; or key).
    * A paste calls it once with the distinct unknown labels, held as the `resolveTexts` gate. Labels it does not answer follow `unresolvedPaste`.
+   * `ctx.signal` aborts when a newer paste supersedes this one.
    */
-  resolveLabels?: (request: LookupResolveRequest) => Promise<readonly LookupOption[]>;
+  resolveLabels?: ((request: LookupResolveRequest, ctx: GateContext) => readonly LookupOption[] | PromiseLike<readonly LookupOption[]>) | undefined;
   /** Wait after the last keystroke before a request starts. Default: the grid's `inputDebounceMs`. */
-  debounceMs?: number;
+  debounceMs?: number | undefined;
   /** Fewest typed characters that start a request. Default `0`: the default list loads on open. */
-  minQueryLength?: number;
+  minQueryLength?: number | undefined;
   /** Most options shown; extra options are dropped. Default `50`, at most `200`. */
-  maxResults?: number;
+  maxResults?: number | undefined;
   /** A pasted or imported text that matches no known option: `"reject"` keeps the cell value and reports the text to `onValidationError`, `"clear"` empties the cell, `"keep"` stores the trimmed text as `{ value: text, label: "" }`, shown as unresolved. Default `"reject"`. */
-  unresolvedPaste?: "reject" | "clear" | "keep";
+  unresolvedPaste?: "reject" | "clear" | "keep" | undefined;
   /** Remembered labels drop when this value changes (a new tenant, a renamed record set). Default: labels stay for the life of the grid. */
-  labelCacheKey?: string | number;
-  labels?: Partial<LookupLabels>;
+  labelCacheKey?: string | number | undefined;
+  /** Receives a failed `fetchOptions` request as a `lookup-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
+  labels?: { [K in keyof LookupLabels]?: LookupLabels[K] | undefined } | undefined;
 };
 
 export const DEFAULT_MAX_RESULTS = 50;
@@ -68,42 +66,52 @@ export const MAX_KNOWN_LABELS = 5000;
 export const DEFAULT_LABELS: LookupLabels = {
   searching: "Searching…",
   noResults: "No results",
-  error: "Could not load options",
+  loadFailed: "Could not load options.",
   retry: "Retry",
   typeMore: (missing) => `Type ${missing} more character${missing === 1 ? "" : "s"}`,
 };
+
+/** The defaults, then the grid's `labels.lookup`, then the column's `options.labels`; the count reads in the grid locale. */
+export function resolveLookupLabels(grid: { locale: string; labels: { lookup?: Partial<LookupLabels> | undefined } }, column: LookupOptions["labels"]): LookupLabels {
+  const typeMore = (missing: number) => `Type ${missing.toLocaleString(grid.locale)} more character${missing === 1 ? "" : "s"}`;
+  return mergeLabelLayers<LookupLabels>(DEFAULT_LABELS, { typeMore }, grid.labels.lookup, column);
+}
 
 function clip(text: string): string {
   return text.length > MAX_LOOKUP_TEXT ? text.slice(0, MAX_LOOKUP_TEXT) : text;
 }
 
+/** A stored `{ value, label }` within the text cap, kept as is. */
+function isStoredOption(value: unknown): value is LookupOption {
+  if (!isRecord(value)) return false;
+  const key = value["value"];
+  const label = value["label"];
+  return typeof key === "string" && key !== "" && typeof label === "string" && label !== "" && key.length <= MAX_LOOKUP_TEXT && label.length <= MAX_LOOKUP_TEXT;
+}
+
 /** Reads any stored value as an option: a bare key stays visible as its own label (an unresolved value). */
 export function readLookup(value: unknown): LookupOption | null {
   if (value == null) return null;
-  if (typeof value === "object" && value !== null) {
-    const raw = value as { value?: unknown; label?: unknown };
-    if (typeof raw.value === "string" && raw.value !== "" && typeof raw.label === "string" && raw.label !== "" && raw.value.length <= MAX_LOOKUP_TEXT && raw.label.length <= MAX_LOOKUP_TEXT) {
-      return value as LookupOption;
-    }
-  }
+  if (isStoredOption(value)) return value;
   if (typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) {
     const text = clip(toSafeText(value));
     return text === "" ? null : { value: text, label: text };
   }
-  if (typeof value !== "object") return null;
-  const raw = value as { value?: unknown; label?: unknown };
-  if (typeof raw.value !== "string" && !(typeof raw.value === "number" && Number.isFinite(raw.value))) return null;
-  const key = clip(toSafeText(raw.value));
+  if (!isRecord(value)) return null;
+  const rawValue = value["value"];
+  const rawLabel = value["label"];
+  if (typeof rawValue !== "string" && !(typeof rawValue === "number" && Number.isFinite(rawValue))) return null;
+  const key = clip(toSafeText(rawValue));
   if (key === "") return null;
-  const label = typeof raw.label === "string" && raw.label !== "" ? clip(raw.label) : key;
+  const label = typeof rawLabel === "string" && rawLabel !== "" ? clip(rawLabel) : key;
   return { value: key, label };
 }
 
 /** True when the stored value carries no label of its own. */
 export function isUnresolved(value: unknown): boolean {
   if (readLookup(value) === null) return false;
-  if (typeof value !== "object" || value === null) return true;
-  const label = (value as { label?: unknown }).label;
+  if (!isRecord(value)) return true;
+  const label = value["label"];
   return typeof label !== "string" || label === "";
 }
 
@@ -115,8 +123,9 @@ export function sanitizeOptions(answer: unknown, limit: number | undefined, ceil
   const out: LookupOption[] = [];
   for (const item of answer) {
     if (out.length >= max) break;
-    if (typeof item !== "object" || item === null) continue;
-    const { value, label } = item as { value?: unknown; label?: unknown };
+    if (!isRecord(item)) continue;
+    const value = item["value"];
+    const label = item["label"];
     if ((typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) || typeof label !== "string") continue;
     const key = clip(toSafeText(value));
     if (key === "") continue;
@@ -131,7 +140,9 @@ type KnownOptions = { byLabel: Map<string, LookupOption | null>; byValue: Map<st
 const known = new WeakMap<object, KnownOptions>();
 
 function dropOldest<T>(map: Map<string, T>): void {
-  if (map.size > MAX_KNOWN_LABELS) map.delete(map.keys().next().value as string);
+  if (map.size <= MAX_KNOWN_LABELS) return;
+  const oldest = map.keys().next();
+  if (!oldest.done) map.delete(oldest.value);
 }
 
 /** Remembers an option so a copied label pastes back to its key. Bounded: the oldest entry leaves first. */
@@ -179,9 +190,9 @@ export function adoptOwner(grid: object, columnId: string, owner: object, cacheK
   else if (own !== inherited) for (const option of inherited.byValue.values()) if (!own.byValue.has(option.value)) rememberOption(owner, option);
 }
 
-/** The remembered option whose label (case-insensitive) or key equals `text`. */
+/** The remembered option whose label (case-insensitive) or key equals `text`, with the label last remembered for that key. */
 export function recallOption(owner: object, text: string): LookupOption | undefined {
   const index = known.get(owner);
   const byLabel = index?.byLabel.get(text.toLowerCase());
-  return byLabel === null ? index?.byValue.get(text) : (byLabel ?? index?.byValue.get(text));
+  return byLabel ? (index?.byValue.get(byLabel.value) ?? byLabel) : index?.byValue.get(text);
 }

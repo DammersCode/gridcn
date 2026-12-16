@@ -19,6 +19,7 @@ import type { ServerRowsRequest } from "@/registry/default/blocks/data-grid-serv
 import { useDataGridViews, type UseDataGridViewsOptions, type UseDataGridViewsResult } from "./use-data-grid-views";
 import { createMemoryViewsStorage, type DataGridViewsStorage } from "./view-storage";
 import { emptyViewState, type DataGridViewState, type DataGridViewsDocument } from "./view-state";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
 
 afterEach(cleanup);
 
@@ -37,8 +38,8 @@ const choiceColumns = defineColumns<Row>()([
 
 type Probe = {
   views: UseDataGridViewsResult;
-  sort: SortSpec[];
-  filter: FilterNode[];
+  sort: readonly SortSpec[];
+  filter: readonly FilterNode[];
   search: string;
   actions: ReturnType<typeof useDataGridActions>;
   joinOf: () => string;
@@ -115,7 +116,7 @@ describe("useDataGridViews", () => {
     const storage = createMemoryViewsStorage();
     const { probe } = setup({ storage });
     await ready(probe);
-    act(() => probe.current!.actions.setFilters([{ columnId: "name", operator: "equals", value: "Alice" }, { columnId: "age", operator: "gt", value: "35" }]));
+    act(() => probe.current!.actions.setFilterState([{ columnId: "name", operator: "equals", value: "Alice" }, { columnId: "age", operator: "gt", value: "35" }]));
     act(() => probe.current!.actions.setFilterJoin("or"));
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
     act(() => {
@@ -140,7 +141,7 @@ describe("useDataGridViews", () => {
     const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) });
     await ready(probe);
     act(() => probe.current!.views.selectView("a"));
-    act(() => probe.current!.actions.setSearch("al"));
+    act(() => probe.current!.actions.setSearchText("al"));
     expect(probe.current!.views.modified).toBe(true);
     act(() => void probe.current!.views.updateView());
     expect(probe.current!.views.modified).toBe(false);
@@ -151,7 +152,7 @@ describe("useDataGridViews", () => {
     const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) });
     await ready(probe);
     act(() => probe.current!.views.selectView("a"));
-    act(() => probe.current!.actions.setSearch("zzz"));
+    act(() => probe.current!.actions.setSearchText("zzz"));
     act(() => probe.current!.views.selectView("a"));
     expect(probe.current!.search).toBe("bo");
     expect(probe.current!.views.modified).toBe(false);
@@ -162,8 +163,8 @@ describe("useDataGridViews", () => {
     const save = vi.spyOn(storage, "save");
     const { probe } = setup({ storage });
     await ready(probe);
-    act(() => probe.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
-    act(() => probe.current!.actions.setSearch("ali"));
+    act(() => probe.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
+    act(() => probe.current!.actions.setSearchText("ali"));
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
     act(() => {
       saved = probe.current!.views.saveView("  Mine  ");
@@ -219,7 +220,7 @@ describe("useDataGridViews", () => {
 
   it("skips the default view when something else changed the grid first", async () => {
     const doc = { ...seeded(), defaultViewId: "a" };
-    const { probe } = setup({ storage: createMemoryViewsStorage(doc) }, {}, (actions) => actions.setSearch("url"));
+    const { probe } = setup({ storage: createMemoryViewsStorage(doc) }, {}, (actions) => actions.setSearchText("url"));
     await ready(probe);
     expect(probe.current!.views.activeViewId).toBeNull();
     expect(probe.current!.search).toBe("url");
@@ -259,17 +260,17 @@ describe("useDataGridViews", () => {
   it("calls the change callbacks of controlled sort and filter state, client and server mode", async () => {
     for (const mode of ["client", "server"] as const) {
       cleanup();
-      const onSortChange = vi.fn();
-      const onFilterChange = vi.fn();
+      const onSortStateChange = vi.fn();
+      const onFilterStateChange = vi.fn();
       const { probe } = setup(
         { storage: createMemoryViewsStorage(seeded()) },
-        { sortState: [], filterState: [], onSortChange, onFilterChange, sortMode: mode, filterMode: mode },
+        { sortState: [], filterState: [], onSortStateChange, onFilterStateChange, sortMode: mode, filterMode: mode },
       );
       await ready(probe);
       act(() => probe.current!.views.selectView("a"));
-      expect(onSortChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
+      expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
       act(() => probe.current!.views.selectView("b"));
-      expect(onFilterChange).toHaveBeenCalled();
+      expect(onFilterStateChange).toHaveBeenCalled();
     }
   });
 
@@ -296,6 +297,26 @@ describe("useDataGridViews", () => {
     expect(result).toMatchObject({ ok: true, dropped: 0 });
     expect(probe.current!.views.views).toHaveLength(3);
     expect(probe.current!.views.activeView!.name).toBe("By age");
+  });
+
+  it("names a nameless imported view with the grid's importedName label", async () => {
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) }, { labels: { views: { importedName: "Importierte Ansicht" } } });
+    await ready(probe);
+    const { name: _name, ...nameless } = JSON.parse(probe.current!.views.exportView("a")!);
+    act(() => {
+      probe.current!.views.importView(JSON.stringify(nameless));
+    });
+    expect(probe.current!.views.activeView!.name).toBe("Importierte Ansicht");
+  });
+
+  it("still names a nameless imported view when the grid's importedName label is blank", async () => {
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) }, { labels: { views: { importedName: " " } } });
+    await ready(probe);
+    const { name: _name, ...nameless } = JSON.parse(probe.current!.views.exportView("a")!);
+    act(() => {
+      probe.current!.views.importView(JSON.stringify(nameless));
+    });
+    expect(probe.current!.views.activeView!.name).toBe("View");
   });
 
   it("rejects hostile imports and reports dropped entries", async () => {
@@ -401,6 +422,7 @@ describe("useDataGridViews", () => {
     };
     const onError = vi.fn();
     const { view } = setup({ storage, onError });
+    await act(async () => {});
     view.unmount();
     expect(signal?.aborted).toBe(true);
     resolve(seeded());
@@ -419,13 +441,13 @@ describe("useDataGridViews", () => {
   });
 
   it("opening a view calls only the callbacks of the parts that differ", async () => {
-    const onSortChange = vi.fn();
-    const onFilterChange = vi.fn();
-    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) }, { sortState: [], filterState: [], onSortChange, onFilterChange });
+    const onSortStateChange = vi.fn();
+    const onFilterStateChange = vi.fn();
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) }, { sortState: [], filterState: [], onSortStateChange, onFilterStateChange });
     await ready(probe);
     act(() => probe.current!.views.selectView("b"));
-    expect(onFilterChange).toHaveBeenCalledTimes(1);
-    expect(onSortChange).not.toHaveBeenCalled();
+    expect(onFilterStateChange).toHaveBeenCalledTimes(1);
+    expect(onSortStateChange).not.toHaveBeenCalled();
   });
 
   it("with an async controlled value, a save keeps the grid until the parent accepts the id", async () => {
@@ -439,7 +461,7 @@ describe("useDataGridViews", () => {
     const view = render(tree("a"));
     await ready(probe);
     await waitFor(() => expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]));
-    act(() => probe.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => probe.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
     act(() => {
       saved = probe.current!.views.saveView("Name sort");
@@ -457,6 +479,16 @@ describe("useDataGridViews", () => {
     act(() => probe.current!.views.selectView("a"));
     expect(onValueChange).toHaveBeenCalledWith("a");
     expect(probe.current!.sort).toEqual([]);
+  });
+
+  it("sends a rejecting onValueChange to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { probe } = setup({ storage: createMemoryViewsStorage(seeded()), value: null, onValueChange: () => Promise.reject(new Error("consumer bug")) });
+    await ready(probe);
+    act(() => probe.current!.views.selectView("a"));
+    await act(async () => {});
+    expect(error).toHaveBeenCalledWith("[data-grid-views] a useDataGridViews callback threw:", expect.objectContaining({ message: "consumer bug" }));
+    error.mockRestore();
   });
 
   it("does not load a document in an unknown format and keeps it from being overwritten", async () => {
@@ -559,7 +591,7 @@ describe("useDataGridViews", () => {
   it("stores a search text at its limit unchanged", async () => {
     const { probe } = setup({ storage: createMemoryViewsStorage() });
     await ready(probe);
-    act(() => probe.current!.actions.setSearch("x".repeat(500)));
+    act(() => probe.current!.actions.setSearchText("x".repeat(500)));
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
     act(() => {
       saved = probe.current!.views.saveView("Long search");
@@ -609,7 +641,7 @@ describe("useDataGridViews", () => {
   it("is not modified right after saving a grid that holds an empty-value filter", async () => {
     const { probe } = setup({ storage: createMemoryViewsStorage() });
     await ready(probe);
-    act(() => probe.current!.actions.setFilters([{ columnId: "name", operator: "notEmpty", value: "" }]));
+    act(() => probe.current!.actions.setFilterState([{ columnId: "name", operator: "notEmpty", value: "" }]));
     act(() => void probe.current!.views.saveView("Filled"));
     expect(probe.current!.views.modified).toBe(false);
   });
@@ -627,11 +659,11 @@ describe("useDataGridViews", () => {
     const { probe } = setup({ storage: createMemoryViewsStorage(seeded()) });
     await ready(probe);
     act(() => probe.current!.views.selectView("a"));
-    act(() => probe.current!.actions.setFilters([{ columnId: "name", operator: "contains", value: "x".repeat(1001) }]));
+    act(() => probe.current!.actions.setFilterState([{ columnId: "name", operator: "contains", value: "x".repeat(1001) }]));
     expect(probe.current!.views.modified).toBe(true);
     act(() => probe.current!.views.selectView("a"));
     expect(probe.current!.filter).toEqual([]);
-    act(() => probe.current!.actions.setFilters([{ columnId: "name", operator: "isNoneOf", value: Array.from({ length: 1001 }, (_, i) => String(i)) }]));
+    act(() => probe.current!.actions.setFilterState([{ columnId: "name", operator: "isNoneOf", value: Array.from({ length: 1001 }, (_, i) => String(i)) }]));
     act(() => probe.current!.views.selectView("a"));
     expect(probe.current!.filter).toEqual([]);
   });
@@ -676,6 +708,72 @@ describe("useDataGridViews", () => {
     });
     expect(result).toMatchObject({ ok: true, dropped: 1 });
     expect(probe.current!.views.views.at(-1)!.state.filters).toEqual([{ columnId: "name", operator: "isAnyOf", value: ["Bob"] }]);
+  });
+});
+
+describe("saved views on a grid without grouping props", () => {
+  const grouped = (): DataGridViewsDocument => ({ version: 1, defaultViewId: null, views: [{ id: "g", name: "By name", state: { ...emptyViewState(), groupBy: ["name"], sorts: [{ columnId: "age", direction: "desc" }] } }] });
+
+  function StoreProbe({ onStore }: { onStore: (store: ReturnType<typeof useDataGridStoreApi>) => void }) {
+    onStore(useDataGridStoreApi());
+    return null;
+  }
+
+  function gridSetup(providerProps: Record<string, unknown>) {
+    const probe: { current: Probe | null } = { current: null };
+    let store!: ReturnType<typeof useDataGridStoreApi>;
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...providerProps}>
+        <Harness options={{ storage: createMemoryViewsStorage(grouped()) }} onProbe={(p) => (probe.current = p)} />
+        <StoreProbe onStore={(s) => (store = s)} />
+      </DataGridProvider>,
+    );
+    return { probe, groupBy: () => store.getState().groupBy };
+  }
+
+  it.each([
+    ["a tree grid", { tree: treeData, getParentId: (r: Row) => (r.id === "r1" ? "r0" : null) }],
+    ["a flat grid", {}],
+  ])("selecting or importing a view with groupBy keeps %s ungrouped and unmodified, and warns once", async (_, providerProps) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup(providerProps);
+    await ready(probe);
+    act(() => probe.current!.views.selectView("g"));
+    expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
+    expect(groupBy()).toEqual([]);
+    expect(probe.current!.views.modified).toBe(false);
+    const text = probe.current!.views.exportView("g")!;
+    act(() => probe.current!.actions.setSortState([]));
+    act(() => {
+      probe.current!.views.importView(text);
+    });
+    expect(probe.current!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
+    expect(groupBy()).toEqual([]);
+    expect(probe.current!.views.modified).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toContain("defaultGroupBy={[]}");
+    warn.mockRestore();
+  });
+
+  it("keeps the grouping of an app button when a view with another groupBy opens, and warns", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup({});
+    await ready(probe);
+    act(() => probe.current!.actions.setGroupBy(["age"]));
+    act(() => probe.current!.views.selectView("g"));
+    expect(groupBy()).toEqual(["age"]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("groups by the view without a warning when the grid passes defaultGroupBy", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { probe, groupBy } = gridSetup({ defaultGroupBy: [] });
+    await ready(probe);
+    act(() => probe.current!.views.selectView("g"));
+    expect(groupBy()).toEqual(["name"]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 
@@ -769,8 +867,8 @@ describe("useDataGridViews limits", () => {
     const { probe } = setup({ storage: createMemoryViewsStorage() });
     await ready(probe);
     act(() => {
-      probe.current!.actions.setSorts([{ columnId: "age", direction: "desc" }, { columnId: "name", direction: "asc" }]);
-      probe.current!.actions.setFilters([
+      probe.current!.actions.setSortState([{ columnId: "age", direction: "desc" }, { columnId: "name", direction: "asc" }]);
+      probe.current!.actions.setFilterState([
         { columnId: "name", operator: "contains", value: "a" },
         { columnId: "age", operator: "isBetween", value: ["1", "99"] },
         { columnId: "name", operator: "isAnyOf", value: ["Alice", ""] },
@@ -778,7 +876,7 @@ describe("useDataGridViews limits", () => {
         { columnId: "name", operator: "empty" },
         { join: "or", filters: [{ columnId: "age", operator: "gt", value: "3" }, { columnId: "age", operator: "lte", value: "9" }] },
       ]);
-      probe.current!.actions.setSearch("ali", { matchCase: true, wholeCell: false });
+      probe.current!.actions.setSearchText("ali", { matchCase: true, wholeCell: false });
       probe.current!.actions.setColumnLayout({ widths: { name: 150 }, order: ["age", "name"], pins: { age: "start" }, hidden: [] });
     });
     expect(probe.current!.views.overLimit).toBe(false);
@@ -795,7 +893,6 @@ describe("useDataGridViews limits", () => {
     ["an isAnyOf list of 1,001 entries", "filters", () => ({ filters: [{ columnId: "name", operator: "isAnyOf", value: Array.from({ length: 1001 }, (_, i) => `v${i}`) }] as FilterNode[] })],
     ["an isNoneOf list of 1,001 entries", "filters", () => ({ filters: [{ columnId: "name", operator: "isNoneOf", value: Array.from({ length: 1001 }, (_, i) => `v${i}`) }] as FilterNode[] })],
     ["65 short filters", "filters", () => ({ filters: Array.from({ length: 65 }, (_, i) => ({ columnId: "name", operator: "contains", value: `v${i}` })) as FilterNode[] })],
-    ["a search text of 501 characters", "search", () => ({ search: "s".repeat(501) })],
     ["a column width of 12,000 px", "layout", () => ({ layout: { widths: { name: 12_000 }, order: [], pins: {}, hidden: [] } })],
   ])("%s is refused: overLimit names %s, saveView returns null, updateView returns false", async (_name, part, make) => {
     const { probe } = setup({ storage: createMemoryViewsStorage() });
@@ -805,10 +902,9 @@ describe("useDataGridViews limits", () => {
       first = probe.current!.views.saveView("Fine");
     });
     expect(first).not.toBeNull();
-    const change = make() as { filters?: FilterNode[]; search?: string; layout?: DataGridViewState["columnLayout"] };
+    const change = make() as { filters?: FilterNode[]; layout?: DataGridViewState["columnLayout"] };
     act(() => {
-      if (change.filters) probe.current!.actions.setFilters(change.filters);
-      if (change.search) probe.current!.actions.setSearch(change.search);
+      if (change.filters) probe.current!.actions.setFilterState(change.filters);
       if (change.layout) probe.current!.actions.setColumnLayout(change.layout);
     });
     expect(probe.current!.views.overLimit).toBe(part);
@@ -822,6 +918,17 @@ describe("useDataGridViews limits", () => {
     expect(updated).toBe(false);
     expect(probe.current!.views.views).toHaveLength(1);
     expect(probe.current!.views.activeView!.name).toBe("Fine");
+  });
+
+  it("a controlled search text of 501 characters is refused: overLimit names search, saveView returns null", async () => {
+    const { probe } = setup({ storage: createMemoryViewsStorage() }, { searchText: "s".repeat(501) });
+    await ready(probe);
+    expect(probe.current!.views.overLimit).toBe("search");
+    let result: unknown = "unset";
+    act(() => {
+      result = probe.current!.views.saveView("Too much");
+    });
+    expect(result).toBeNull();
   });
 
   it("a grid with a 300-character column id can save, sort on it, and reads as not modified", async () => {
@@ -838,7 +945,7 @@ describe("useDataGridViews limits", () => {
     );
     await ready(probe);
     expect(probe.current!.views.overLimit).toBe(false);
-    act(() => probe.current!.actions.setSorts([{ columnId: longId, direction: "desc" }]));
+    act(() => probe.current!.actions.setSortState([{ columnId: longId, direction: "desc" }]));
     expect(probe.current!.views.overLimit).toBe(false);
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
     act(() => {
@@ -876,43 +983,43 @@ describe("useDataGridViews limits", () => {
 
     it("a sort on an unknown column", async () => {
       const { probe } = await mountSwappable(both);
-      act(() => probe.current!.actions.setSorts([{ columnId: "ghost", direction: "asc" }]));
+      act(() => probe.current!.actions.setSortState([{ columnId: "ghost", direction: "asc" }]));
       expectSavable(probe);
     });
     it("a server filter on a field that is not a column", async () => {
       const { probe } = await mountSwappable(both, { filterMode: "server" });
-      act(() => probe.current!.actions.setFilters([{ columnId: "ghost", operator: "contains", value: "x" }]));
+      act(() => probe.current!.actions.setFilterState([{ columnId: "ghost", operator: "contains", value: "x" }]));
       expectSavable(probe);
     });
     it("a server filter with an operator the column does not register", async () => {
       const { probe } = await mountSwappable(both, { filterMode: "server" });
-      act(() => probe.current!.actions.setFilters([{ columnId: "name", operator: "fuzzy" as never, value: "x" }]));
+      act(() => probe.current!.actions.setFilterState([{ columnId: "name", operator: "fuzzy" as never, value: "x" }]));
       expectSavable(probe);
     });
     it("a width of a removed column", async () => {
       const { probe, swap } = await mountSwappable(both);
-      act(() => probe.current!.actions.setColumnLayout({ widths: { name: 150, age: 222 } } as never));
+      act(() => probe.current!.actions.setColumnLayout({ widths: { name: 150, age: 222 } }));
       swap(nameOnly);
       expectSavable(probe);
     });
     it("a hidden removed column", async () => {
       const { probe, swap } = await mountSwappable(both);
-      act(() => probe.current!.actions.setColumnLayout({ hidden: ["age"] } as never));
+      act(() => probe.current!.actions.setColumnLayout({ hidden: ["age"] }));
       swap(nameOnly);
       expectSavable(probe);
     });
     it("a sort and a filter on a removed column", async () => {
       const { probe, swap } = await mountSwappable(both);
       act(() => {
-        probe.current!.actions.setSorts([{ columnId: "age", direction: "asc" }]);
-        probe.current!.actions.setFilters([{ columnId: "age", operator: "equals", value: "30" }]);
+        probe.current!.actions.setSortState([{ columnId: "age", direction: "asc" }]);
+        probe.current!.actions.setFilterState([{ columnId: "age", operator: "equals", value: "30" }]);
       });
       swap(nameOnly);
       expectSavable(probe);
     });
     it("a column added after a reorder", async () => {
       const { probe, swap } = await mountSwappable(nameOnly);
-      act(() => probe.current!.actions.setColumnLayout({ order: ["name"] } as never));
+      act(() => probe.current!.actions.setColumnLayout({ order: ["name"] }));
       swap(both);
       expectSavable(probe);
     });
@@ -920,14 +1027,14 @@ describe("useDataGridViews limits", () => {
 
   it("65 sorts are refused and 64 are saved", async () => {
     const probe = await setupWide();
-    act(() => probe.current!.actions.setSorts(Array.from({ length: 64 }, (_, i) => ({ columnId: `c${i}`, direction: "asc" as const }))));
+    act(() => probe.current!.actions.setSortState(Array.from({ length: 64 }, (_, i) => ({ columnId: `c${i}`, direction: "asc" as const }))));
     expect(probe.current!.views.overLimit).toBe(false);
     let saved: unknown = null;
     act(() => {
       saved = probe.current!.views.saveView("Max sorts");
     });
     expect(saved).not.toBeNull();
-    act(() => probe.current!.actions.setSorts(Array.from({ length: 65 }, (_, i) => ({ columnId: `c${i}`, direction: "asc" as const }))));
+    act(() => probe.current!.actions.setSortState(Array.from({ length: 65 }, (_, i) => ({ columnId: `c${i}`, direction: "asc" as const }))));
     expect(probe.current!.views.overLimit).toBe("sorts");
     let result: unknown = "unset";
     act(() => {
@@ -966,7 +1073,7 @@ describe("saved views on a server grid that holds its rows", () => {
     open = false;
     act(() => {
       probe.current!.actions.setGroupBy(["age"]);
-      probe.current!.actions.setSorts([{ columnId: "age", direction: "desc" }]);
+      probe.current!.actions.setSortState([{ columnId: "age", direction: "desc" }]);
     });
     expect(shownGroupBy()).toEqual(["name"]);
     let saved: ReturnType<UseDataGridViewsResult["saveView"]> = null;
@@ -1007,7 +1114,8 @@ describe("saved views under pivot", () => {
     }
     const storage = createMemoryViewsStorage(doc);
     const tree = (props: Record<string, unknown>, mounted = true) => (
-      <DataGridProvider data={pivotRows} columns={pivotColumns} getRowId={(r) => r.id} {...props}>
+      // A view applies groupBy only on a grid with grouping props.
+      <DataGridProvider data={pivotRows} columns={pivotColumns} getRowId={(r) => r.id} defaultGroupBy={[]} {...props}>
         {mounted ? <Harness options={{ storage, enableDefaultView: false }} onProbe={(p) => (probe.current = p)} /> : null}
         <Store />
       </DataGridProvider>
@@ -1105,7 +1213,7 @@ describe("saved views under pivot", () => {
   ])("restore a stored view with %s without a throw or a warning, and never pivot where the grid would ignore it", async (_name, change) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const stored = JSON.parse(JSON.stringify(docOf(pivoted(change as Partial<DataGridViewState>))));
+    const stored = JSON.parse(JSON.stringify(docOf(pivoted(change))));
     const t = pivotSetup(stored, { defaultGroupBy: ["region"], defaultPivot: { columnIds: ["make"] } });
     await ready(t.probe);
     act(() => t.probe.current!.views.selectView("v0"));
@@ -1131,7 +1239,7 @@ describe("saved views under pivot", () => {
     function ServerGrid() {
       const [spec, setSpec] = useState<ServerSpec>({ sorts: [], filters: [], searchText: "", groupBy: [], aggregates: [sum] });
       sent = spec;
-      const server = useDataGridServerRows<PivotRow>({ mode: "scroll", getRowId: (r) => r.id, fetchRows: fake.fetchRows as never, spec, onSpecChange: setSpec, loadDelayMs: 0 });
+      const server = useDataGridServerRows<PivotRow>({ mode: "scroll", getRowId: (r) => r.id, fetchRows: fake.fetchRows, spec, onSpecChange: setSpec, loadDelayMs: 0 });
       return (
         <DataGridProvider columns={pivotColumns} {...server.providerProps}>
           <Harness options={{ storage, enableDefaultView: false }} onProbe={(p) => (probe.current = p)} />
@@ -1143,7 +1251,7 @@ describe("saved views under pivot", () => {
     act(() => probe.current!.views.selectView("v0"));
     await waitFor(() => expect(sent).toMatchObject({ groupBy: ["region"], pivot: { columnIds: ["make"] } }));
     act(() => probe.current!.views.selectView("v1"));
-    act(() => probe.current!.actions.setSorts([{ columnId: "qty", direction: "desc" }]));
+    act(() => probe.current!.actions.setSortState([{ columnId: "qty", direction: "desc" }]));
     await waitFor(() => expect(sent).toMatchObject({ sorts: [{ columnId: "qty", direction: "desc" }] }));
     expect(sent["pivot"]).toBeUndefined();
     expect(warn.mock.calls.concat(error.mock.calls).map(String).filter((call) => call.includes("pivot"))).toEqual([]);

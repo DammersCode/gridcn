@@ -61,7 +61,7 @@ function rebuild(rows: readonly Row[], state: State): number[] {
 }
 
 /** Applies `patch` to a copy of `rows` and returns both the new rows and the incremental view. */
-function step(rows: Row[], view: readonly number[], state: State, touched: number[], apply: (rows: Row[]) => void) {
+function step(rows: Row[], view: number[], state: State, touched: number[], apply: (rows: Row[]) => void) {
   const next = rows.map((r) => ({ ...r }));
   apply(next);
   const result = updateViewIndex(view, touched, accessorFor(next), {
@@ -287,10 +287,7 @@ describe("lowerBound", () => {
   });
 });
 
-// --- The equivalence fuzz suite -----------------------------------------------------------------
-// The user's one hard condition ("do not break the sorting") in executable form: hundreds of
-// randomized patch sequences over every sort/filter shape, each asserting element-identical
-// equality against a from-scratch rebuild after EVERY step.
+// Equivalence fuzz: randomized patch sequences must equal a from-scratch rebuild after every step.
 
 /** xorshift32 — a seeded PRNG, so a failure reproduces exactly from the printed seed. */
 function makeRandom(seed: number): () => number {
@@ -372,7 +369,7 @@ describe.each(ACCESSOR_KINDS)("updateViewIndex — equivalence fuzz (%s)", (_lab
       const random = makeRandom(seed >>> 0);
       const state = randomState(random);
       let rows = randomRows(random, 4 + Math.floor(random() * 20));
-      let view: readonly number[] = rebuildWith(rows, state);
+      let view: number[] = rebuildWith(rows, state);
 
       for (let s = 0; s < STEPS; s++) {
         const touchedCount = 1 + Math.floor(random() * 4);
@@ -415,7 +412,7 @@ describe.each(ACCESSOR_KINDS)("updateViewIndex — equivalence fuzz (%s)", (_lab
         const random = makeRandom(seed);
         const state = randomState(random);
         let rows = randomRows(random, 70);
-        let view: readonly number[] = rebuildWith(rows, state);
+        let view: number[] = rebuildWith(rows, state);
         for (let s = 0; s < 4; s++) {
           const nextRows = rows.map((r) => ({ ...r }));
           const touched: number[] = [];

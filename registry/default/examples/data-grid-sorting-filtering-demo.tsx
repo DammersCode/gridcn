@@ -67,12 +67,12 @@ export default function DataGridSortingFilteringDemo(): ReactNode {
         header to add it as a secondary sort. Use Filter in the toolbar for per-column filters; the preset shows a group of two Role rows. Switch the "Or" between them to "And" to change the whole group.
       </p>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider defaultData={rows} columns={columns} headerClickBehavior="sort" defaultFilterState={presetFilters}>
+        <DataGridProvider defaultData={rows} columns={columns} defaultFilterState={presetFilters}>
           <DataGridToolbar>
             <DataGridSearch />
             <DataGridFilterMenu />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

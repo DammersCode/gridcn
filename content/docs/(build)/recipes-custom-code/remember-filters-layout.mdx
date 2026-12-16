@@ -6,7 +6,9 @@ type: task
 aliases: ["remember column layout", "restore view", "after reload", "keep layout", "persist layout"]
 ---
 
-Four default props seed the view once: `defaultSortState`, `defaultFilterState`, `defaultSearchText`, and `defaultColumnLayout`. Each one has a change callback. Save from the callbacks and seed from the saved value.
+Five default props seed the view once: `defaultSortState`, `defaultFilterState`, `defaultFilterJoin`, `defaultSearchText`, and `defaultColumnLayout`. Each one has a change callback. Save from the callbacks and seed from the saved value.
+
+<ComponentPreview name="data-grid-remember-view-demo" />
 
 ## Before you start
 
@@ -15,8 +17,8 @@ Four default props seed the view once: `defaultSortState`, `defaultFilterState`,
 
 ## Steps
 
-1. Pass a function to each of the four default props. It reads the saved part.
-2. Save the new value in each of the four callbacks.
+1. Pass a function to each of the five default props. It reads the saved part.
+2. Save the new value in each of the five callbacks.
 
 ## Save and restore the view
 
@@ -28,6 +30,7 @@ The sample merges every callback into one stored object. `./orders` stands for y
 import {
   DataGrid,
   type ColumnLayout,
+  type FilterJoinOperator,
   type FilterNode,
   type SortSpec,
 } from "@/components/data-grid/data-grid";
@@ -36,6 +39,7 @@ import { columns, orders } from "./orders";
 type SavedView = {
   sort: SortSpec[];
   filters: FilterNode[];
+  filterJoin: FilterJoinOperator;
   search: string;
   layout: ColumnLayout;
 };
@@ -57,16 +61,18 @@ function saveView(patch: Partial<SavedView>) {
 
 export function OrdersGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-96"
       defaultData={orders}
       columns={columns}
       defaultSortState={() => readView().sort}
       defaultFilterState={() => readView().filters}
+      defaultFilterJoin={() => readView().filterJoin}
       defaultSearchText={() => readView().search}
       defaultColumnLayout={() => readView().layout}
-      onSortChange={(sort) => saveView({ sort })}
-      onFilterChange={(filters) => saveView({ filters })}
+      onSortStateChange={(sort) => saveView({ sort })}
+      onFilterStateChange={(filters) => saveView({ filters })}
+      onFilterJoinChange={(filterJoin) => saveView({ filterJoin })}
       onSearchTextChange={(search) => saveView({ search })}
       onColumnLayoutChange={(layout) => saveView({ layout })}
     />
@@ -76,7 +82,7 @@ export function OrdersGrid() {
 
 ## Result
 
-A reload restores the sort, the filters, the search text, and the width, order, pins, and hidden state of the columns. An `undefined` result leaves that part at its normal start. The grid reads each default once at mount and ignores later changes. A function seed runs once on the client after mount, so the server render and the first client render match.
+A reload restores the sort, the filters, their top-level join, the search text, and the width, order, pins, and hidden state of the columns. An `undefined` result leaves that part at its normal start. The grid reads each default once at mount and ignores later changes. A function seed runs once on the client after mount, so the server render and the first client render match. `defaultPage`, `defaultPageSize`, and `defaultSelection` take a function too.
 
 The grid drops a saved layout id that names no column. It drops a saved sort or filter that names no column too, and warns once in development. A new column joins at the end, in the order of `columns`.
 

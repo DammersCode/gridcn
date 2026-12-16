@@ -123,13 +123,15 @@ A write shows at once as an optimistic write, and the comment reads "Saving" unt
 | `{ rejected }` | The add-on reverts the write and calls `onCommentRejected`. |
 | A thrown error | The add-on reverts the write and offers Retry. The outcome is unknown. |
 
+Without `onCommentRejected`, `onError` receives each reverted save as `comments-save-failed`. Without a handler, a thrown error goes to `reportError`.
+
 Accept a write only when its `baseVersion` equals the stored version. If your server stamps `createdAt`, `updatedAt`, `author`, or the version, answer `{ comment }`. Set `author` from the session on the server. A server can add an author to an anonymous comment once. The author never changes or goes away after that.
 
 If another client changed the comment first, answer `{ rejected: { reason: "stale", current } }`. The popover keeps the text as a comment conflict and offers Save my version and Discard.
 
 ## Share changes with other clients [#share-changes]
 
-`onLocalChange` fires once for each confirmed local write. Forward its change to your channel, and pass each change that arrives to `applyRemote`. The add-on matches the echo of its own write by the write id, so a write never shows twice. To load comments on demand, pass `fetchComments`.
+`onCommentLocalChange` fires once for each local write. Forward it to your channel, and pass the changes that arrive to `applyRemote` as an array. The add-on matches the echo of its own write by the write id. To load comments on demand, pass `fetchComments({ rowIds, signal })`.
 
 ## Limits and privacy [#limits]
 

@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_WARNED_TEXTS, resetWarnDevOnce } from "@/registry/default/blocks/data-grid/is-dev";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridViews, type UseDataGridViewsOptions } from "./use-data-grid-views";
 
@@ -24,6 +25,7 @@ const sharedKeyWarnings = (warn: { mock: { calls: unknown[][] } }) => warn.mock.
 
 afterEach(() => {
   cleanup();
+  resetWarnDevOnce();
   vi.restoreAllMocks();
 });
 
@@ -51,5 +53,21 @@ describe("views storage key shared by two grids", () => {
       </>,
     );
     expect(sharedKeyWarnings(warn)).toHaveLength(0);
+  });
+
+  it("stops warning after the shared cap when keys keep coming", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const keys = Array.from({ length: MAX_WARNED_TEXTS + 20 }, (_, i) => `key-${i}`);
+    render(
+      <>
+        {keys.map((key) => (
+          <Grid key={`${key}-a`} columns={nameColumns} storage={key} />
+        ))}
+        {keys.map((key) => (
+          <Grid key={`${key}-b`} columns={cityColumns} storage={key} />
+        ))}
+      </>,
+    );
+    expect(sharedKeyWarnings(warn)).toHaveLength(MAX_WARNED_TEXTS);
   });
 });

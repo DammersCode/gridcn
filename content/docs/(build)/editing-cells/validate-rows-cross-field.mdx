@@ -40,7 +40,8 @@ const checkLine = (row: Line) =>
 
 export function Lines({ lines }: { lines: Line[] }) {
   return (
-    <DataGrid defaultData={lines} columns={columns} validateRow={checkLine} />
+    <DataGrid aria-label="Rows" defaultData={lines} columns={columns}
+      validateRow={checkLine} />
   );
 }
 ```
@@ -55,7 +56,7 @@ export function Lines({ lines }: { lines: Line[] }) {
 
 A newer change that touches the row cancels its pending verdict.
 
-`validateRow` can return a promise. The write commits first. The verdict merges after the promise settles. A newer verdict for the same row replaces a pending one. The grid drops a verdict for a row that is gone. A rejected promise or a thrown error adds no error and keeps the write.
+`validateRow` can return a promise. The write commits first. The verdict merges after the promise settles. A newer verdict for the same row replaces a pending one. The grid drops a verdict for a row that is gone. A rejected promise or a thrown error adds no cell error and keeps the write.
 
 `validateRow` receives `{ signal }` as its third argument. The signal aborts when a newer verdict replaces this one, the row is gone, `gateTimeoutMs` runs out, or the grid unmounts. The grid drops an aborted verdict.
 
@@ -103,11 +104,13 @@ const columns = defineColumns<Account>()([
 ]);
 
 export function Accounts({ accounts }: { accounts: Account[] }) {
-  return <DataGrid defaultData={accounts} columns={columns} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={accounts} columns={columns} />
+  );
 }
 ```
 
-`unique()` compares the value with the other rows and with the other cells of the same paste or fill. Blank values pass. An import compares with the grid rows on the default append, and with `existingRows` in `buildImportedRows`. A chunked import of more than 5,000 rows compares each chunk on its own. `unique()` takes `message` (default `"Must be unique"`) and `ignoreCase` (default `false`).
+`unique()` compares the value with the other rows and with the other cells of the same paste or fill. Blank values pass. An import compares with the grid rows on the default append, and with `existingRows` in `buildImportedRows`. `unique()` takes `message` (default `labels.grid.notUnique`, `"Must be unique"` in English) and `ignoreCase` (default `false`).
 
 ## Server mode
 
@@ -121,6 +124,7 @@ A Standard Schema can return a promise, for example for a uniqueness check. The 
 import { z } from "zod";
 import { defineColumns } from "@/components/data-grid/data-grid";
 
+// The endpoint answers 200 when the SKU is free and 409 when it is taken.
 async function isSkuFree(sku: string) {
   const res = await fetch(`/api/sku/${encodeURIComponent(sku)}`);
   return res.ok;
@@ -138,9 +142,13 @@ const columns = defineColumns<Item>()([
 ]);
 ```
 
-In a single-cell edit, the editor stays open while the schema resolves. The built-in text and number inputs turn `readOnly`, never `disabled`, so <kbd>Escape</kbd> still cancels. If the schema resolves with issues, the message shows like a sync rejection and editing continues. If it succeeds, the grid commits `result.value` and then applies the pending move from <kbd>Enter</kbd>, unless the user selected another cell in the meantime.
+In a single-cell edit, the editor stays open while the schema resolves. The built-in text and number inputs turn `readOnly`, never `disabled`, so <kbd>Escape</kbd> still cancels.
+
+<kbd>Escape</kbd> also cancels in the `date`, `dateTime`, `multiSelect`, and lookup editors. A click outside does not cancel the pending check. The `date` and `dateTime` popups close, and only the commit waits. The other two editors stay open. If the schema resolves with issues, the message shows like a sync rejection and editing continues. If it succeeds, the grid commits `result.value` and then applies the pending move from <kbd>Enter</kbd>, unless the user selected another cell in the meantime.
 
 <kbd>Escape</kbd>, a newer commit, an unmounted cell, or a restarted edit on the same cell invalidates the pending check. The grid drops its result silently.
+
+A schema that throws, or whose promise rejects, refuses the value like a rejection, also with `validationMode: "warn"`. `commitEditing`, `commitCellValue`, and a checkbox toggle also wait for an async schema before they write. If the grid turns `readOnly`, or a newer write to the same cell starts, the grid drops the late answer.
 
 ### On bulk paths [#on-bulk-paths]
 
@@ -160,7 +168,7 @@ Import validates each cell the same way. It writes an empty value for a rejected
   aborts a slow fill like any async `validate`. A large fill against a remote check runs one call for each cell.
 </Callout>
 
-`actions.updateCells(patches, { skipValidation: true })` skips `validate` for a trusted feed.
+`actions.updateCells(patches, { source: "stream", skipValidation: true })` skips `validate` for a trusted feed.
 
 ## Props [#props]
 

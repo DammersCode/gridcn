@@ -6,13 +6,14 @@ type: reference
 aliases: ["onvalidationerror", "oneditstart", "onbeforeeditstart", "oneditend", "oninvalid", "validation error", "veto edit"]
 ---
 
-Three callbacks cover the edit lifecycle. `onBeforeEditStart` runs before an editor opens. `onEditEnd` reports how a session ended. `onValidationError` reports the cells that a paste, a fill, a delete, a cut, or a batch update refused.
+Four callbacks cover the edit lifecycle. `onBeforeEditStart` runs before an editor opens. `onEditEnd` reports how a session ended. `onEditRejected` reports a refused commit. `onValidationError` reports the cells that a paste, a fill, a delete, a cut, or a batch update refused.
 
 {/* props: DataGridSyncProps */}
 | Prop | Fires when | Default |
 |---|---|---|
 | `onBeforeEditStart` | An editor is about to open | none |
-| `onEditEnd` | A session ends, or validation refuses a commit attempt | none |
+| `onEditEnd` | A session ends | none |
+| `onEditRejected` | Validation refuses a commit attempt, and the session stays open | none |
 | `onValidationError` | A bulk write settles with at least one refused cell | none |
 
 ## onBeforeEditStart [#onbeforeeditstart]
@@ -32,7 +33,7 @@ const lockedIds = new Set(["r1"]);
 
 function Grid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       onBeforeEditStart={({ rowId }) =>
@@ -57,9 +58,8 @@ The payload is a `ViewCellRef` plus `result`. The committed value is not in the 
 |---|---|
 | `commit` | The session closed and the grid wrote the value, or the value equaled the old value |
 | `cancel` | The grid discarded the draft |
-| `rejected` | Validation refused a commit and the session stays open |
 
-Each session ends with exactly one `commit` or `cancel`. `rejected` fires once per refused attempt, so a session can report it many times before it ends.
+Each session ends with exactly one `commit` or `cancel`. A toggle of an `activate` cell, such as a checkbox, opens no session. It reports `commit` when the value lands.
 
 These causes end a session with `cancel`:
 
@@ -75,13 +75,19 @@ If the edited cell leaves the view, the grid also clears the active cell. Other 
 
 A commit that moves the active cell fires `onActiveCellChange` and `onSelectionChange`, then `onDataChange`, then `onEditEnd`. With an async Standard Schema, the editor stays open, and its `pending` prop is `true` until the schema settles ([Editor](/docs/contracts/cell-type-contract#editor)).
 
-The callback runs after the grid writes the change. If it throws, the commit or the cancel stays, and the grid rethrows the error after the other callbacks ran. When a view change ends the edit, a throw goes to the console as `[data-grid] onEditEnd threw:` instead. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+The callback runs after the grid writes the change. If it throws, the commit or the cancel stays, the other callbacks still run, and the error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+
+## onEditRejected [#oneditrejected]
+
+The callback fires once per refused commit attempt, with the `ViewCellRef` of the cell. The editor stays open, so a session can report it many times before `onEditEnd` fires. A sync `validate`, a Standard Schema, and an async schema that settles with issues all report it. A refused toggle of an `activate` cell, such as a checkbox, reports it too.
 
 ## onValidationError [#onvalidationerror]
 
 The callback fires after a paste, a fill, a delete, a cut, an `updateCells` call, or a toggle of an `activate` cell settles. If validation refused no cell, it does not fire. The grid applies the accepted cells first, so their `onDataChange` fires before this event.
 
-The payload is `{ source, rejected }`. `source` is `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. `updateCells` and `updateRows` report the `source` of the call. A find and replace batch reports `"replace"`. The Delete key reports `"delete"`, and Cut reports `"cut"`. A validator that refuses the toggle of an `activate` cell, such as a checkbox, reports `"edit"`. Each entry of `rejected` has these fields:
+The payload is `{ source, rejected }`. `source` has the type of `DataChange["source"]`. The writes of the grid report `"paste"`, `"fill"`, `"stream"`, `"replace"`, `"delete"`, `"cut"`, or `"edit"`. An `applyCellUpdates` call reports its own `source`.
+
+`updateCells` and `updateRows` report `"edit"` or `"replace"` for a call with that `source`, and `"stream"` for every other `source`. A find and replace batch reports `"replace"`. The Delete key reports `"delete"`, and Cut reports `"cut"`. A validator that refuses the toggle of an `activate` cell, such as a checkbox, reports `"edit"`. Each entry of `rejected` has these fields:
 
 {/* props: GridBulkValidationError */}
 | Field | Meaning |
@@ -92,7 +98,7 @@ The payload is `{ source, rejected }`. `source` is `"paste"`, `"fill"`, `"stream
 | `value` | The value that failed |
 | `message` | The message of the validator |
 
-A single cell edit does not use this event. `onEditEnd` with `result: "rejected"` covers that case.
+A single cell edit does not use this event. `onEditRejected` covers that case.
 
 ### Soft columns [#soft-columns]
 

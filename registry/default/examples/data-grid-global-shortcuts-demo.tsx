@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DataGrid, DataGridBody, DataGridGlobalShortcuts, DataGridHeader, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,7 @@ export default function DataGridGlobalShortcutsDemo(): ReactNode {
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGrid {...grid} columns={columns} className="h-full rounded-none border-none">
+        <DataGrid {...grid} aria-label="Global shortcuts demo" columns={columns} className="h-full rounded-none border-none">
           <>
             <DataGridGlobalShortcuts />
             <DataGridHeader />

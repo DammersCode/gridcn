@@ -1,5 +1,16 @@
 # Spec: tree data (W6-12, FEAT-9)
 
+## Revision after 2.1 (supersedes the lines it contradicts)
+
+- **Names.** Tree rows reuse the group names: `expanded`, `defaultExpanded`, `onExpandedChange`, `setExpanded`, `expandAll`, `collapseAll`, `toggleGroup`, and the `ExpandedState` type (`group-types.ts`). `getParentId` and `groupBy` exclude each other, with one development warning. `GLOSSARY.md` defines `expanded state` for both.
+- **Already built for groups.** The root is `role="treegrid"` while grouped (`root.tsx`), rows render `aria-level`, `aria-posinset`, and `aria-setsize` (`row.tsx`, `body.tsx`), ArrowRight and ArrowLeft expand and collapse a group row (`default-keymap.ts`, `dispatch-grid-action.ts`), and `GRID_ROLE_SELECTOR` replaces the `role="grid"` lookups. The selector switch in this spec is not needed. `viewIndex` entries below 0 are group rows; tree rows are data rows and stay at 0 or above.
+- **Moved code.** `computeViewIndex` sits in `store/compute.ts`; the incremental path is `sort-filter/incremental-view-index.ts` and groups skip it at `store/data-write.ts`; the reorder no-op and `remapEditing` moved too. Client pagination pages by top-level groups (`store/view-shape.ts`, `pageStarts`); a tree pages by root subtrees. The W6-15 prerequisite is reversed: grouping already landed.
+- **Seam.** Tree runs through a small internal "view shape" registered on the view array, as `registerGroupLayout` does (`store/view-rows.ts`): level, position, set size, expandable, expanded, parent view row, page starts. The public `plugins` prop cannot carry it: a plugin cannot write the store, take ArrowLeft or ArrowRight, or change the view build. Issue 108 keeps the public plugin system.
+- **Focus model.** Cells only (the APG cell-focus variant). `aria-expanded` sits on the tree cell. A `getParentId` result of `null`, `undefined`, or `""` is a root. A parent id that matches no row is a root without a warning: it is normal after a delete or a streamed child. A self-parent and a cycle make their rows roots and warn once per grid. An unloaded row is a root and `getParentId` never reads it. `buildTreeIndex` takes the row index cache (`idToIndex`) and returns flat `Int32Array`s (`parentIndex`, `depth`, `roots`, `childStart`, `childList`).
+- **Server children are in scope.** The out-of-scope lines for server pagination and scroll mode are replaced by a server section (step 3b of the plan). The server group store (`data-grid-server/group-lists.ts`) lacks five things for it: a list that holds group rows or data rows but not both, a parent that is a placeholder and not an editable data row, a path of column and key segments capped at depth 4, no `childCount` or `hasChildren` on row answers, and no parent-id predicate in the query layer. The ORM adapters answer tree children in a later issue.
+- **Breaking changes** land in 2.2, with their own breaking changes page.
+- **Built in step 3 (client).** While a filter is active, ArrowLeft and ArrowRight move the cursor: the filter holds every kept parent open, so a toggle would change `expanded` and nothing on screen. Export, aggregates, "all matching", and the results announcement count the rows under closed parents, as they count the rows of closed groups. A parent that closes over the cursor, or loses its last shown child, takes the cursor; a row that only left keeps the clamp. `reveal(rowId)` opens every parent of a row and emits once. The view shape (`store/tree-shape.ts`) carries the tree; `store/tree-view-dispatch.ts` builds it through `groupingOf`. Under `totalRowCount` the rows show flat with a development warning until step 3c.
+
 ## Goal
 
 Rows form a hierarchy through `getParentId(row)`. The grid shows parents with an indent and an
@@ -50,7 +61,9 @@ sync (W5-12), commands and plugins.
    collapsed parent expands it; ArrowLeft on an expanded parent collapses it; ArrowLeft on any other
    row moves to its parent row (same column). Everywhere else the arrows move the cursor. The rule
    runs on the logical `moveRight`/`moveLeft` actions, so RTL mirrors it. Rejected: new bindings
-   such as `alt+Arrow` — those are the retain-move defaults.
+   such as `alt+Arrow` — those are the retain-move defaults. Enter (`toggleGroupRow`) opens or
+   closes a parent whose tree cell cannot be edited, as the APG treegrid asks; an editable tree cell
+   keeps Enter for the edit, and Space never toggles a tree row.
 
 ## API
 
@@ -60,14 +73,14 @@ export type ExpandedState = { mode: "collapsed" | "expanded"; ids: readonly stri
 
 // DataGridSyncProps
 getParentId?: (row: TData, dataRowIndex: number) => string | null | undefined; // recompute phase; null/undefined/"" = root
-treeColumn?: string;                    // column id with indent + toggle; default: first visible column (config phase)
+treeToggleColumn?: string;                    // column id with indent + toggle; default: first visible column (config phase)
 expanded?: ExpandedState;               // recompute phase
 defaultExpanded?: ExpandedState;        // seed; default { mode: "collapsed", ids: [] }
 onExpandedChange?: (next: ExpandedState) => void;
 
 // DataGridActions
 setExpanded(next: ExpandedState): void;
-toggleExpanded(rowId: string): void;
+toggleGroup(rowId: string): void;
 expandAll(): void;                      // { mode: "expanded", ids: [] }
 collapseAll(): void;
 reveal(rowId: string): void;            // expands every ancestor so the row enters the view
@@ -92,8 +105,10 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   unrelated row. `api.scrollTo(ref)` on a hidden row no-ops with the existing dev warning; `reveal`
   is the documented way in.
 - **Sort.** Sorts order siblings; the hierarchy holds. Header sort and `setSorts` work unchanged.
-- **Filter and search.** Decision 4. Quick search never filters, so it finds only visible rows;
-  `reveal` brings a match into view.
+- **Filter and search.** Decision 4. Quick search never filters. On a client tree it scans every kept
+  row in the order of the fully open tree; a hit under a closed parent has `row: -1` and its `rowId`,
+  and Next or Previous in the toolbar search and the find panel `reveal` it, which keeps the index of
+  every hit. A server tree searches the loaded rows in the view.
 - **Editing.** An edit whose row collapses away cancels (W4-01 rule). A write to the column that
   feeds `getParentId` moves the row to its new parent on the next view rebuild, exactly when a write
   to a sort column re-sorts today.
@@ -105,7 +120,7 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   `deleteRows` deletes exactly the selected records; their children become roots (decision 5).
 - **Clipboard, fill, readOnly.** Unchanged: they work on view rows in view order. Collapsed rows are
   not copied or filled.
-- **Commands and plugins.** `toggleExpanded`, `expandAll`, `collapseAll`, `reveal` are plain actions;
+- **Commands and plugins.** `toggleGroup`, `expandAll`, `collapseAll`, `reveal` are plain actions;
   a consumer binds them through `commands`. Plugins read `viewTree` through `DataGridReadState`.
 - **Lazy loading.** Tree mode with lazy holes is not supported: holes render as roots with a dev
   error. Server-side child loading is out of scope.
@@ -121,8 +136,10 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
 ## Performance
 
 - `treeIndex` build: `n` `getParentId` calls plus id lookups through the row-index cache, O(n).
-- View build: sort per sibling list, O(n log n) total; flatten O(n). Sorted child lists are cached on
-  `(data, sortState, filterState, treeIndex)` identity, so a toggle only re-flattens.
+- View build: sort per sibling list, O(n log n) total; flatten O(n). The sibling lists are cached on the
+  view, so a toggle and a controlled `expanded` change only re-flatten. The tree index is cached per `data`
+  array and carries over a write that keeps every parent id, so a sort, a filter, and an `"immediate"`
+  stream patch that changes no parent id skip the `n` `getParentId` calls.
 - Budgets at 100k rows, 10k parents (new `sort-filter/tree-view-perf.test.ts`, measured baseline +
   20 %): full build with one sort ≤ flat `buildViewIndex` × 1.3; expand or collapse ≤ 8 ms;
   `expandAll` ≤ 12 ms.
@@ -136,8 +153,8 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   (`gridAttrSelector("instance")`), so both roles match.
 - Each row: `aria-level`, `aria-setsize`, `aria-posinset` (required because only the window is in
   the DOM), and `aria-expanded` on parents.
-- The toggle is a `button` with `tabIndex={-1}` and a label from `labels.tree.expand` /
-  `labels.tree.collapse`, so a screen reader's virtual cursor can activate it.
+- The toggle is a `button` with `tabIndex={-1}` and a label from `labels.grouping.expand` /
+  `labels.grouping.collapse`, so a screen reader's virtual cursor can activate it.
 - Keys per decision 6 are listed in the keybindings dialog under navigation.
 
 ## Files to add or change
@@ -180,6 +197,80 @@ when `data`, `getRowId`, or `getParentId` change) and `viewTree` (view space: `l
   identity remap), W5-12 (sync phases).
 - W6-14 reuses the expanded-state plumbing; W6-15 reuses `viewTree`, the treegrid ARIA, the keys,
   and the toggle.
+
+## Tree children from a server (3b)
+
+Question 3 below is answered: server children are in scope. The prior art agrees on the shape:
+AG Grid sends the group keys of the path with each request and the app marks groups through
+`isServerSideGroup` and `getServerSideGroupKey` ([SSRM tree data](https://www.ag-grid.com/vue-data-grid/server-side-model-tree-data/));
+MUI X has the data source return the rows of one nested level for the `groupKeys` it was sent and
+asks for a child count, `-1` when it is unknown ([server-side tree data](https://mui.com/x/react-data-grid/server-side-data/tree-data/));
+Kendo and Ignite UI render the toggle from a `hasChildren` field that the server computes. None of
+the pages read says how a filter keeps ancestors or how paging counts children; this section decides both.
+
+Decisions:
+
+1. **The hook lays the view out; the core builds no client tree under server children.** As for server
+   groups (`buildServerGroupView`, `layoutView`), the hook hands the core a flat `data` array in view
+   order plus a `ServerTreeLayout`: per view row its parent view row, level, position in set, set size,
+   and child count. The core turns it into the same view shape that the client tree uses and runs no
+   tree build, so an unloaded row inside a child list keeps its place in that list and never becomes a
+   root. A request asks for the children of one parent, and the grid files every row of the answer under
+   that parent. A row whose `getParentId` names another parent gets one development warning; the list wins.
+2. **Request.** `useDataGridServerRows` adds `tree: { parentId: string | null }` to the request that
+   it already sends (`null` asks for the roots). The spec fields (`sort`, `filter`, `search`) apply
+   to every level. `parentId` is bounded to 1,024 characters and is untrusted input on the server.
+   There is no depth limit in the request. The set of open parents is capped by `normalizeExpanded`
+   (10,000), as for groups.
+3. **Answer.** The answer to a tree request is a rows answer, as today: `rows`, the row count of
+   that list, and no new field. Whether a row can open comes from the consumer's `hasChildren(row)`
+   option of the hook: `false` or `undefined` is a leaf, `true` opens with one placeholder row until the
+   list lands, and a number is the child count that sizes the placeholder rows (as `childCount` sizes
+   an unloaded group list today). The flag must reflect the current spec; a list that a filter empties
+   turns its parent into a leaf (decision 5).
+4. **Lists.** The group store (`data-grid-server/group-lists.ts`, `GroupStore.lists`) keys each list by
+   a string id, but its lists carry a `path` of column and key segments, and `listFor` derives the
+   list kind from the path length against `groupBy` and the child id from `groupBy[path.length]`. A
+   tree list uses the id `tree:<parentId>` (roots: `""`, the id of the top group list) and a parent id in place of the path, so
+   step 3c generalizes those three places (`listFor`, the child id in `layoutView`, the kind) rather
+   than reusing them untouched; the blocks, held blocks, and block budget do not depend on the path.
+   Tree and `groupBy` exclude each other, so no list holds both. A parent is a data row (editable),
+   never a placeholder.
+5. **Filter and search.** The server returns, at every level, the rows that match or have a matching
+   descendant. The grid keeps every row that it holds and opens the path: the rule of the client
+   tree under `filterMode="server"`. A list that the filter empties collapses its parent to a leaf.
+   A parent that the server returns because of a matching descendant opens, and its list loads only
+   under decision 12.
+6. **Sorting.** The server orders each list. `sortMode="server"` keeps the answer order; the client
+   never re-sorts a server list.
+7. **Paging.** Scroll mode: the roots load in blocks as the roots of a groups answer do, and each open
+   parent loads its children as blocks of its own list. Server pagination: a page is N roots; the
+   open children of those roots load beside them and do not count toward the page size, and a child
+   list loads in blocks of `pageSize` rows, bounded by the held-block budget of the groups store. The
+   row count and `aria-setsize` come from each list's count.
+8. **Writes.** A row inserted, edited, or deleted in a child list refreshes that list. Moving a row to
+   another parent is a write of the consumer's parent field and refreshes both lists. A parent that is
+   deleted drops its list and refreshes the list above it; the server decides where the children go,
+   because a server grid cannot turn children into roots on its own.
+9. **Errors.** A failed child request keeps the parent collapsed with a retry in its row, and keeps the
+   held rows on screen. It never blanks the grid (AGENTS.md, "Visual stability").
+10. **Query layer.** The ORM adapters do not answer `tree` requests in this series: the column map has
+    no parent-id predicate. A follow-up issue adds `tree` to the query layer and its four adapters.
+    Step 3c adds the refusal with its test: a request with a `tree` key to `parseQuery` answers
+    `unsupported`, so that no child request silently answers the roots.
+11. **Cycles on a server.** A row whose id is already on the ancestor path of its list is refused with
+    one development warning and a test; `tree-index.ts` breaks cycles only for client rows. Lists keyed
+    by parent id and `expanded` by id would otherwise let two lists hold each other and the layout never end.
+12. **Request bound.** `expandAll`, `mode: "expanded"`, a restored view, and decision 5 all open many
+    parents. A child list loads only while its parent is open and its placeholder rows fall inside the
+    rendered rows plus the overscan; every other open parent shows its placeholder rows sized by the
+    count. This is how an open group list loads today (to verify in step 3c before building: read how
+    `expandAll` behaves in the server group hook).
+
+Parity: the `tree-data` matrix row is `supported` in client and in server modes, with the server
+evidence paths named in the matrix. Tests: hook unit tests for the request and the list keys,
+`tests/parity/tree.parity.test.tsx` with a fake server, and a browser frame-timeline test for an
+expand that loads children (no empty body, no header without rows).
 
 ## Open product questions
 

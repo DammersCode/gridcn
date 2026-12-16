@@ -8,6 +8,8 @@ aliases: ["share selection", "send selection"]
 
 The receiving side is the `data-grid-presence` add-on, which [Show presence](/docs/rows-live-data/show-presence) covers. This page covers the other direction. You send the local selection to a websocket, and the server relays a snapshot of all peers.
 
+<ComponentPreview name="data-grid-broadcast-selection-demo" />
+
 ## Wire the websocket and send the selection [#wiring-a-real-websocket]
 
 `onSelectionChange` on the grid fires on every committed change: a click, a drag-extend step, a row, column, or all selection, and a clear. Its first argument is the stable `SelectionState`. It holds row ids and column ids and no view positions. The second argument has `getRowIds()`, which lists every selected row in view order.
@@ -76,7 +78,7 @@ export function SharedGrid({ rows, roomId, userId, color }: Props) {
   const columnIds: string[] = columns.map((column) => column.id);
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={rows}
       columns={columns}
       getRowId={(row) => row.id}
@@ -102,7 +104,7 @@ The sample takes `columnIds` from the order of `columns`. If users reorder or hi
 
 ## Relay a snapshot [#sending-your-selection]
 
-`setPresenceHighlights` replaces the whole list. So your server answers every `selection` or `leave` message with the full list of peers. Each entry is a row-id range entry with the `id`, `color`, `rowIds`, and `columnIds` that the peer sent. The sample above filters out the entry of the local user. This relay keeps the last message of each peer:
+`setPresenceHighlights` replaces the whole list. So your server answers every `selection` or `leave` message with the full list of peers. Each entry is a row-id range entry with the `id`, `color`, `rowIds`, `columnIds`, and optional `label` that the peer sent. The sample above filters out the entry of the local user. This relay keeps the last message of each peer:
 
 ```ts fragment="server side; socket is one client of a ws server"
 const peers = new Map<WebSocket, unknown>();
@@ -116,9 +118,9 @@ socket.on("message", (data) => {
   }
   if (message?.type === "leave") peers.delete(socket);
   else {
-    const { id, color, rowIds, columnIds } = message ?? {};
-    // Cap the list lengths here as well.
-    peers.set(socket, { id, color, rowIds, columnIds });
+    const { id, color, rowIds, columnIds, label } = message ?? {};
+    // Cap the list lengths and the label length here as well.
+    peers.set(socket, { id, color, rowIds, columnIds, label });
   }
   const snapshot = JSON.stringify([...peers.values()]);
   for (const client of server.clients) client.send(snapshot);
@@ -129,8 +131,7 @@ The receiver resolves the ids against its own view. The receiver drops a row tha
 
 `getRowIds()` lists every selected row, and checked rows count too. A select-all of 100,000 rows sends 100,000 ids. Cap the list on the sender or on the server.
 
-- In scroll mode, `getRowIds()` skips unloaded rows. A peer paints only the loaded rows of the range. `getViewRowIds({ loaded: true })` on the grid ref lists the same loaded rows of the whole view.
-- The sample sends the columns of the main range only. A selection of checked rows or whole columns has no `range`, so the sample reports it as a leave.
+- In scroll mode, `getRowIds()` skips unloaded rows. A peer paints only the loaded rows of the range. `getViewRowIds({ loaded: true })` on the grid ref lists the loaded rows of the whole view, with the group ids of a grouped view. `isGroupRowId(id)` from `data-grid-sdk` tells a group id from a row id.
 - `getRowIds()` lists the rows of every range and the checked rows together. For several ranges, build the row ids of each range from its corners and the view order, and send one entry per range.
 - The sample waits 100 ms after the last change before it sends, because a drag fires one change for each step.
 

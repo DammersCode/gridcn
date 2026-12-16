@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-text-url-demo",
+  "title": "Data Grid Text URL Demo",
+  "author": "gridcn",
+  "description": "A text column, a url column with short link text and one unsafe value, and a longText column with a textarea editor.",
+  "registryDependencies": [
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-text-url-demo.tsx",
+      "content": "\"use client\";\r\n\r\nimport { useState, type ReactNode } from \"react\";\r\nimport { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\r\n\r\ntype Page = { id: string; title: string; site: string | null; notes: string };\r\n\r\nexport const textUrlDemoColumns = defineColumns<Page>()([\r\n  { id: \"title\", header: \"Title\", accessorKey: \"title\", type: \"text\", width: 140, flex: 1 },\r\n  {\r\n    id: \"site\",\r\n    header: \"Site\",\r\n    accessorKey: \"site\",\r\n    type: \"url\",\r\n    options: { label: (url) => url.replace(/^https?:\\/\\//, \"\") },\r\n    width: 170,\r\n  },\r\n  {\r\n    id: \"notes\",\r\n    header: \"Notes\",\r\n    accessorKey: \"notes\",\r\n    type: \"longText\",\r\n    options: { maxLength: 2000, placeholder: \"Add a note\" },\r\n    width: 200,\r\n    flex: 1,\r\n  },\r\n]);\r\n\r\nconst INITIAL: Page[] = [\r\n  { id: \"p1\", title: \"Home\", site: \"https://example.com\", notes: \"Hero text\\nNew photo\\nCheck the footer links\" },\r\n  { id: \"p2\", title: \"Pricing\", site: \"https://example.com/pricing\", notes: \"Add the yearly plan\" },\r\n  { id: \"p3\", title: \"Contact\", site: \"mailto:hello@example.com\", notes: \"\" },\r\n  { id: \"p4\", title: \"Old campaign\", site: \"javascript:alert(1)\", notes: \"This value is not a safe link\" },\r\n];\r\n\r\n/**\r\n * Press Enter on a Notes cell to open the textarea, and Shift+Enter in it for a line break. Press Alt+Enter on a Site cell to open the link. The javascript: value of Old campaign shows as plain text.\r\n */\r\nexport default function DataGridTextUrlDemo(): ReactNode {\r\n  const [data, setData] = useState<readonly Page[]>(INITIAL);\r\n  return (\r\n    <div className=\"h-[220px] w-full overflow-hidden rounded-md border border-border\">\r\n      <DataGridProvider data={data} onDataChange={setData} columns={textUrlDemoColumns} getRowId={(row) => row.id}>\r\n        <DataGridRoot aria-label=\"Pages\" className=\"h-full rounded-none border-none\">\r\n          <DataGridHeader />\r\n          <DataGridBody />\r\n        </DataGridRoot>\r\n      </DataGridProvider>\r\n    </div>\r\n  );\r\n}\r\n",
+      "type": "registry:example",
+      "target": "components/data-grid-text-url-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

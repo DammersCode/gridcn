@@ -13,7 +13,7 @@ A row has three addresses, and the grid APIs mix them. A call that takes the wro
 | Address | Meaning | Where you meet it |
 | --- | --- | --- |
 | Data index | The position in your `data` array. | The second argument of `getRowId`. |
-| View index | The position in the sorted and filtered list that the user sees. On a paged grid, the position on the shown page. | `ViewCoord`, `insertRow`, `insertRows`, and the `At` actions `deleteRowsAt`, `duplicateRowsAt`, and `setRowCheckedAt`. The `At` actions take view row numbers. `viewIndex(n)` and `viewIndexes([…])` brand them. |
+| View index | The position in the sorted and filtered list that the user sees. On a paged grid, the position on the shown page. | `ViewCoord`, `moveRowsBy`, and the `At` actions `deleteRowsAt`, `duplicateRowsAt`, and `setRowCheckedAt`. The `At` actions take view row numbers. `viewIndex(n)` and `viewIndexes([…])` brand them. |
 | Row id | The stable id that `getRowId` returns. | `CellRef`, `deleteRows`, `duplicateRows`, `setRowChecked`, and the operations of a `DataChange`. |
 
 [Data grid props](/docs/components-props/data-grid-props#rows-and-ids) covers the default of `getRowId`.
@@ -54,7 +54,7 @@ The grid keeps a `viewIndex` array. Its entry at a view index is the data index 
 - A call to `actions.reconcileView()`.
 - A page or page-size change of a paged grid.
 
-A mode set to `"server"` skips its own step, because your backend applies the sort or the filter. A search never narrows the view. It highlights matches and moves between them.
+A mode set to `"server"` skips its own step, because your backend applies the sort or the filter. A client search narrows the view like a filter, unless `searchMode="highlight"`. It also highlights matches and moves between them.
 
 A rebuild changes the view index of rows. It never changes a row id.
 

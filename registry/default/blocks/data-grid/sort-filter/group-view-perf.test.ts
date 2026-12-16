@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildGroupTree, flattenGroupTree } from "./build-group-view";
 import { buildViewIndex, type CellAccessor } from "./build-view-index";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { ciFactor, pairedMedian } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
+import { expandedTest } from "../store/group-state";
 
 /** The group build at 100k rows: 2 levels, 1,000 inner groups, 3 aggregates. Ceilings guard the order of magnitude, not machine jitter. */
 
@@ -38,20 +39,29 @@ describe("group view perf (100k rows, 2 levels, 1,000 groups, 3 aggregates)", ()
   const leaves = buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters: [] });
   const input = { leaves, accessor, groupBy: ["g1", "g2"], aggregates, rowAt: (i: number) => rows[i] };
   const tree = buildGroupTree(input)!;
+  const flatBuild = () => buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters: [] });
 
   it("builds the buckets and the aggregates within a few times the flat build", () => {
-    const flat = fastest(() => buildViewIndex(ROW_COUNT, accessor, { sorts: [], filters: [] }));
+    const flat = fastest(flatBuild);
     const grouped = fastest(() => buildGroupTree(input));
     expect(grouped).toBeLessThan(Math.max(150, flat * 12) * CI_FACTOR);
   });
 
-  it("toggles one group in at most 8 ms by flattening the kept buckets", () => {
+  // Idle: a 100-toggle batch 0.2 ms, expand all 0.9 ms, the 100k-row flat build 0.9 ms.
+  it("toggles one group by flattening the kept buckets, a fraction of a flat build", () => {
     const first = tree.roots[0]!.node.id;
-    expect(fastest(() => flattenGroupTree(tree, { mode: "collapsed", ids: [first] }))).toBeLessThan(8 * CI_FACTOR);
+    const toggles = () => {
+      for (let i = 0; i < 100; i++) flattenGroupTree(tree, expandedTest({ mode: "collapsed", ids: [first] }));
+    };
+    const ratio = pairedMedian(flatBuild, toggles, (flatMs, togglesMs) => togglesMs / 100 / flatMs, 7);
+    // Idle runs measured 0.002; a walk of every leaf per toggle measured 1.
+    expect(ratio, "toggle / flat build").toBeLessThan(0.2);
   });
 
-  it("expands every group within 30 ms", () => {
-    expect(fastest(() => flattenGroupTree(tree, { mode: "expanded", ids: [] }))).toBeLessThan(30 * CI_FACTOR);
+  it("expands every group within a few flat builds", () => {
+    const ratio = pairedMedian(flatBuild, () => flattenGroupTree(tree, expandedTest({ mode: "expanded", ids: [] })), (flatMs, expandMs) => expandMs / flatMs, 7);
+    // Idle runs measured 1.2; a group lookup by scan per leaf measured 14.
+    expect(ratio, "expand all / flat build").toBeLessThan(5);
   });
 
   it("builds 1,000 inner groups under 40 outer groups", () => {

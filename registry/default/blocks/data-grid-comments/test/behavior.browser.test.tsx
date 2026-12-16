@@ -1,12 +1,13 @@
 import axe from "axe-core";
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridContextMenu } from "@/registry/default/blocks/data-grid-context-menu/data-grid-context-menu";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { clickFocusesButton, focusScrollRevealsTextarea, hasCdp, pressWithoutFocus } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
@@ -61,10 +62,6 @@ function Harness({ options = {}, withMenu = false, pinned = false, tag = "" }: {
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
 
-afterEach(async () => {
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-});
-
 describe("comments: accessibility and focus", () => {
   it("has no axe violations with the grid, a marker, the announcer, and an open popover", async () => {
     await render(
@@ -77,6 +74,69 @@ describe("comments: accessibility and focus", () => {
     await expect.poll(() => popup()).not.toBeNull();
     const result = await axe.run({ include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] }, { rules: { region: { enabled: false } } });
     expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.failureSummary).join(" | ")}`)).toEqual([]);
+  });
+
+  it("a read-only thread taller than the popover scrolls from the keyboard and passes axe", async () => {
+    const text = "A long note that wraps over several lines of the popover. ".repeat(4);
+    const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob, text }));
+    await render(
+      <main>
+        <Harness options={{ readOnly: true, defaultComments }} />
+      </main>,
+    );
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell", { name: "Item 1" }).click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    // A popup mid open animation fails color-contrast; the scroll-driven fade never finishes.
+    await Promise.allSettled(document.getAnimations().filter((animation) => animation.timeline === document.timeline).map((animation) => animation.finished));
+    const result = await axe.run({ include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] }, { rules: { region: { enabled: false } } });
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    const thread = page.getByRole("region", { name: "Comments" }).element();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(thread);
+    expect(getComputedStyle(popup()!).outlineStyle).toBe("solid");
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
+  });
+
+  it("a writable thread whose comments have no buttons takes Tab, so the keyboard scrolls it", async ({ skip }) => {
+    skip(!focusScrollRevealsTextarea(), "the focus scroll leaves the end of a textarea under the edge here, as in WebKit");
+    const text = "A long note that wraps over several lines of the popover. ".repeat(4);
+    const defaultComments = Array.from({ length: 8 }, (_, i) => comment({ id: `c${i}`, author: bob, text }));
+    await render(
+      <main>
+        <Harness options={{ enableResolve: false, defaultComments }} />
+      </main>,
+    );
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell", { name: "Item 1" }).click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    await userEvent.keyboard("{Tab}");
+    const thread = page.getByRole("region", { name: "Comments" }).element();
+    expect(document.activeElement).toBe(thread);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => thread.scrollTop).toBeGreaterThan(0);
+    await userEvent.keyboard("{Tab}");
+    const composer = page.getByRole("textbox").element();
+    expect(document.activeElement).toBe(composer);
+    const shown = popup()!.getBoundingClientRect();
+    await expect.poll(() => composer.getBoundingClientRect().bottom <= shown.bottom && composer.getBoundingClientRect().top >= shown.top).toBe(true);
+  });
+
+  // reduced-motion emulation goes through CDP, which only Chromium has
+  it.skipIf(!hasCdp)("opens the popover without its zoom animation under reduced motion", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    try {
+      await render(<Harness options={{ defaultComments: [comment()] }} />);
+      await expect.poll(() => markers().length).toBe(1);
+      markers()[0]?.click();
+      await expect.poll(() => popup()).not.toBeNull();
+      expect(getComputedStyle(popup()!).animationName).toBe("none");
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    }
   });
 
   it("the popover is a non-modal dialog labelled with the column title and the cell text", async () => {
@@ -151,10 +211,46 @@ describe("comments: accessibility and focus", () => {
     await expect.element(page.getByRole("button", { name: "before" })).toHaveFocus();
   });
 
+  it("a press on a button outside closes the popover and leaves the focus off the grid", async () => {
+    const clickFocuses = await clickFocusesButton();
+    await render(
+      <div>
+        <Harness />
+        <button type="button">outside</button>
+      </div>,
+    );
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    const outside = page.getByRole("button", { name: "outside" }).element();
+    await userEvent.click(outside);
+    await expect.poll(() => popup()).toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(document.activeElement).toBe(clickFocuses ? outside : document.body);
+  });
+
+  it("a press that leaves the focus on the page (Safari) on a button in another grid keeps the focus off this grid", async () => {
+    await render(<Harness />);
+    const other = document.body.appendChild(Object.assign(document.createElement("div"), { role: "grid", innerHTML: '<button type="button">other grid</button>' }));
+    try {
+      await page.getByRole("gridcell").first().click();
+      await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+      await expect.poll(() => popup()).not.toBeNull();
+      pressWithoutFocus(other.querySelector("button")!);
+      await expect.poll(() => popup()).toBeNull();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      expect(document.activeElement).toBe(document.body);
+    } finally {
+      other.remove();
+    }
+  });
+
   it("an outside press closes the popover and the typed draft survives", async () => {
     await render(<Harness />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("keep me");
     await page.getByRole("gridcell").nth(6).click();
     await expect.poll(() => popup()).toBeNull();
@@ -298,7 +394,9 @@ describe("comments: conflicts and retries", () => {
     await expect.element(page.getByText("Changed by someone else")).not.toBeInTheDocument();
   });
 
-  it("a thrown save keeps the draft and Retry resubmits", async () => {
+  it("a thrown save keeps the draft, goes to reportError, and Retry resubmits", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     let calls = 0;
     await render(
       <Harness
@@ -320,12 +418,16 @@ describe("comments: conflicts and retries", () => {
     await page.getByRole("button", { name: "Retry" }).click();
     await expect.poll(() => handle?.getComments()[0]?.text).toBe("Retry me");
     expect(calls).toBe(2);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: offline"]);
+    vi.unstubAllGlobals();
   });
 
   it("a gate refusal shows an inline message", async () => {
     await render(<Harness options={{ canCreate: () => false }} />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("nope{Control>}{Enter}{/Control}");
     await expect.element(page.getByText("You cannot do this.")).toBeInTheDocument();
     expect(handle?.getComments()).toHaveLength(0);
@@ -336,10 +438,9 @@ describe("comments: imperative API", () => {
   it("openComments returns false for an unknown row and a hidden column, true for a rendered cell", async () => {
     await render(<Harness />);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    await new Promise((r) => setTimeout(r, 50));
-    expect(handle?.openComments({ rowId: "nope", columnId: "name" })).toBe(false);
-    expect(handle?.openComments({ rowId: "r1", columnId: "nope" })).toBe(false);
-    expect(handle?.openComments({ rowId: "r1", columnId: "name" })).toBe(true);
+    await expect.poll(() => handle?.openComments({ rowId: "nope", columnId: "name" })).toBe(false);
+    await expect.poll(() => handle?.openComments({ rowId: "r1", columnId: "nope" })).toBe(false);
+    await expect.poll(() => handle?.openComments({ rowId: "r1", columnId: "name" })).toBe(true);
     await expect.poll(() => popup()).not.toBeNull();
     handle?.closeComments();
     await expect.poll(() => popup()).toBeNull();
@@ -384,18 +485,5 @@ describe("comments: imperative API", () => {
     release([comment({ rowId: "r0", id: "f0", writeId: "wf" })]);
     await expect.poll(() => markers().length).toBe(1);
     await expect.element(page.getByText("Loading comments…")).not.toBeInTheDocument();
-  });
-});
-
-describe("comments: touch", () => {
-  it("grows the marker hit area to 24 px under a coarse pointer without growing the drawn corner", async () => {
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-    await render(<Harness options={{ defaultComments: [comment()] }} />);
-    await expect.poll(() => markers().length).toBe(1);
-    const marker = markers()[0] as HTMLElement;
-    expect(matchMedia("(pointer: coarse)").matches).toBe(true);
-    expect(marker.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
-    const drawn = marker.firstElementChild as HTMLElement;
-    expect(drawn.getBoundingClientRect().width).toBeLessThanOrEqual(9);
   });
 });

@@ -6,7 +6,7 @@ aliases: ["add a row", "delete rows", "new row", "remove rows", "copy row", "pro
 icon: ListPlus
 ---
 
-Users add, copy, and remove rows while they work. The grid inserts, duplicates, and deletes rows through two factory props, keyboard shortcuts, the [context menu](/docs/rows-pages-menus/context-menu), and `useDataGridActions`. Each operation writes one change with `source: "row-operation"`, or `source: "stream"` for a stream delete.
+The grid inserts, duplicates, and deletes rows through two factory props, keyboard shortcuts, the [context menu](/docs/rows-pages-menus/context-menu), and `useDataGridActions`. Each operation writes one change with `source: "row-operation"`, or `source: "stream"` for a stream delete.
 
 <ComponentPreview name="data-grid-row-ops-demo" />
 
@@ -27,7 +27,7 @@ const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       createRow={() => ({ id: crypto.randomUUID(), name: "" })}
@@ -41,22 +41,22 @@ function MyGrid() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `createRow` | `(index: number, ctx: { signal: AbortSignal }) => TData \| Promise<TData>` | none |
-| `duplicateRow` | `(row: TData, index: number, ctx: { signal: AbortSignal }) => TData \| Promise<TData>` | none |
+| `createRow` | `(index: number, ctx: { signal: AbortSignal; anchorRowId: string \| null; position: "above" \| "below"; parentId: string \| null; source: "insert" \| "paste" }) => TData \| Promise<TData>` | none |
+| `duplicateRow` | `(row: TData, index: number, ctx: { signal: AbortSignal; parentId?: string \| null }) => TData \| Promise<TData>` | none |
 | `enableRowDelete` | `boolean` | `true` |
-| `onBeforeDeleteRows` | `(ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
+| `onBeforeDeleteRows` | `(payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean \| Promise<boolean>` | none |
 
 Without a factory, the operation does nothing, the context menu hides its item, and a programmatic call warns in development. `useDataGridRowOps()` from `data-grid-context-menu` returns `canCreateRow` and `canDuplicateRow`.
 
-`createRow` receives the data index of the new row. `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id.
+`createRow` receives the data index of the new row. A tree places the row under its [parent](/docs/rows-pages-menus/tree-data#filter-sort). `duplicateRow` receives the source row and the data index of the copy. Give the copy a new id. A tree also passes [`ctx.parentId`](/docs/rows-pages-menus/tree-subtree-checks#copies).
 
-Both factories can return a promise. The grid waits until every row settles and then writes one change. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
+Both factories can return a promise. The grid writes one change after every row settles. A newer insert or duplicate aborts the pending one and runs instead. A rejection cancels the operation. The grid drops a late result when it became `readOnly` or the anchor or source row is gone. `ctx.signal` aborts in those cases, when `gateTimeoutMs` runs out, and when the grid unmounts.
 
-If a cell editor is open during an operation, the editor follows its row. An operation that removes the edited row cancels the edit and calls `onEditEnd` with `result: "cancel"`.
+During an operation, an open cell editor follows its row. An operation that removes the edited row cancels the edit and calls `onEditEnd` with `result: "cancel"`.
 
 ## Run from code [#programmatic-actions]
 
-`useDataGridActions` returns the same operations that the shortcuts and the menu run. Call it below `DataGridProvider`:
+`useDataGridActions` returns the shortcut and menu operations. Call it below `DataGridProvider`:
 
 ```tsx
 import { useDataGridActions } from "@/components/data-grid/data-grid";
@@ -64,28 +64,27 @@ import { useDataGridActions } from "@/components/data-grid/data-grid";
 function AddRowButton() {
   const actions = useDataGridActions();
   return (
-    <button type="button" onClick={() => actions.insertRow(2, "below")}>
+    <button type="button" onClick={() => actions.insertRowsAt(2)}>
       Add row
     </button>
   );
 }
 ```
 
-`insertRow` and `insertRows` address view indexes, the positions the user sees. `duplicateRows` and `deleteRows` take row ids, and their `At` forms take view indexes.
+`insertRowsAt` addresses view indexes, the positions the user sees. `duplicateRows` and `deleteRows` take row ids, and their `At` forms take view indexes.
 
-- `insertRow(viewRowIndex, position)` inserts one row that `createRow` builds. `position` is `"above"` or `"below"`.
-- `insertRows(viewRowIndex, count, position)` inserts `count` rows as one change. `createRow` runs once per row. A `count` of 0 or less does nothing.
-- `duplicateRows(rowIds)` puts each copy directly after its own source row. `duplicateRowsAt(viewIndexes)` takes view row numbers.
+- `insertRowsAt(viewRowIndex, count?, position?)` inserts `count` rows that `createRow` builds, as one change. `count` defaults to 1. `position` is `"above"` or `"below"`, the default. `createRow` runs once per row. A `count` of 0 or less does nothing.
+- `duplicateRows(rowIds)` puts each copy directly after its source row. `duplicateRowsAt(viewIndexes)` takes view row numbers.
 - `deleteRowsAt(viewIndexes)` deletes the rows at these view row numbers as one change.
 - `deleteRows(rowIds, options?)` deletes the rows with these ids as one change. The grid skips an id that matches no row. `{ source: "stream" }` deletes rows that the server removed. See [Push into a server-ordered view](/docs/rows-live-data/push-server-ordered-view).
 
-`api.runShortcut(action)` from `useDataGridApi` runs what the key of a keymap action runs, on the same rows as the key.
+`api.runShortcut(action)` from `useDataGridApi` runs a keymap action on the rows its key acts on.
 
 What the operations do to the view:
 
 - Insert and duplicate shift the selection around the new rows.
 - Under a client sort, a new row lands in its sorted position. Under `sortMode="server"`, it lands next to the row you inserted it beside.
-- Under a sort, a filter, or paging, the range collapses onto the active cell.
+- Under a sort, a filter, paging, or a tree, the range collapses onto the active cell.
 - Delete clears the selection, the active cell, and ["all matching"](/docs/rows-live-data/select-server-rows#what-ends-all-matching). Remembered checks of hidden rows stay, unless "all matching" was on.
 
 ## Shortcuts [#default-shortcuts]
@@ -97,13 +96,13 @@ What the operations do to the view:
 | Duplicate rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> | `duplicateRow` |
 | Delete rows | <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | `deleteRows` |
 
-Insert works at the active cell. Duplicate and delete work on every row that the selection covers. With no selection, they work on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys, and `enableRowDelete={false}` turns off the delete key and the Delete rows menu item. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
+Insert works at the active cell. Duplicate and delete work on the selected rows, else on the active row. With `'until-cleared'` or `'across-filters'` and at least one checked row, they work on the checked rows only. A `readOnly` grid ignores all four keys and turns the menu items off, as the Read-only switch of the demo shows. `enableRowDelete={false}` turns off the delete key and the Delete rows menu item. [`onRowActionSkipped`](/docs/rows-live-data/handle-row-action-results#action-results) tells why a key did nothing. The <kbd>Delete</kbd> key clears cell contents and never deletes rows.
 
-Remap or remove these `DEFAULT_KEYMAP` keys through the `keymap` prop, as [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) shows.
+Remap or remove these keys in `keymap`, as [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) shows.
 
 ## Confirm a delete
 
-`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. It also receives `signal`. The `signal` aborts when the grid becomes `readOnly`, the rows or the checked rows change, `gateTimeoutMs` runs out, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
+`onBeforeDeleteRows` runs before every delete the grid starts: the shortcut, the context menu item, `deleteRows` without `source: "stream"`, and `deleteRowsAt`. It receives `rowIds`, the ids that go, and `hiddenCount`, the number of hidden checked rows that stay. Its second argument holds a `signal` that aborts when the grid turns `readOnly`, the rows change, or the grid unmounts. Return `false` or a promise of `false` to cancel. Without the prop, a delete runs at once.
 
 A bulk delete button calls `deleteRows`, so this check runs too. [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) builds the bar.
 
@@ -145,7 +144,7 @@ function GridWithConfirm() {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
         onBeforeDeleteRows={confirmDelete}
@@ -173,7 +172,7 @@ function GridWithConfirm() {
 }
 ```
 
-A newer delete aborts the pending one and runs instead. After the promise resolves, the grid reads its state again. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and warns in development.
+A newer delete aborts the pending one and runs instead. If the grid became `readOnly`, it drops a `true` result. It also drops the result after a change of the row set or the checks. A callback that throws or rejects cancels the delete and calls `reportError`.
 
 Settle the promise on every path, also when the user dismisses the dialog. A promise that never settles waits until a newer delete replaces it. `gateTimeoutMs` aborts it. Without that prop, the grid warns once in development after 30 seconds.
 
@@ -181,14 +180,14 @@ Clearing cell contents with <kbd>Delete</kbd> skips `onBeforeDeleteRows`. With t
 
 ## Server mode
 
-Row operations change the rows in memory and never ask a server for rows. Each operation calls `onDataChange` and then `onSave` with the same change. `change.ops` holds one `insert` or `delete` operation per row, keyed by row id. A moved row has a `move` operation.
+Row operations change the rows in memory and never fetch rows. Each operation calls `onDataChange` and then `onSave` with the same change. `change.ops` holds one `insert` or `delete` operation per row, keyed by row id. A moved row has a `move` operation.
 
 If the promise from `onSave` rejects, or resolves with a `rejected` entry for a row, the grid reverts that row. A refused insert removes the row. A refused delete restores it. [Handle refused saves](/docs/save-server/handle-refused-saves) shows the full contract.
 
-Two data modes change the scope of an operation:
+Two data modes change the scope:
 
 - **Client pagination.** `data` stays the whole array, and view indexes address the shown page. `onDataChange` receives the whole array. Store it as it is. See [Client pagination](/docs/rows-pages-menus/client-pagination).
-- **Scroll mode.** Unloaded rows are holes. If the target of a delete, duplicate, or insert touches a hole, the operation does nothing and returns `{ ok: false, reason: "unloaded-rows" }`. One hole cancels the whole request, so leave placeholder ids out. The grid calls no `onDataChange` and warns once in development. To delete rows that you know, pass their ids to `deleteRows`.
+- **Scroll mode.** Unloaded rows are holes. A duplicate or an insert whose target touches a hole does nothing, returns `{ ok: false, reason: "unloaded-rows" }`, and warns once in development. A delete skips the holes, reports them to `onRowActionSkipped`, and fails only when no target row is loaded.
 
 ## Related
 

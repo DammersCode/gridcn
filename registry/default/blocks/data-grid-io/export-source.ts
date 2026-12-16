@@ -1,7 +1,8 @@
 import { getCellValue, type AnyColumnDef, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { computeVisibleColumns, serverSpecOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { warnDevOnce, callIsolated, computeVisibleColumns, serverSpecOf, displayText, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { normalizeLimit } from "./normalize-limit";
-import { displayText, isDev, isThenable, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Longest cell text an Excel worksheet holds; XLSX export and print cut longer text to it, CSV only a `formatCell` string. */
 export const MAX_CELL_TEXT = 32_767;
@@ -69,18 +70,18 @@ export type ExportResult = {
 export type ExportRowsOptions<TData = unknown> = {
   source: ExportSource;
   /** Column ids to write, in order; default the visible columns, or the source columns under pivot. An unknown id throws before the source runs. */
-  columns?: readonly string[];
-  formatCell?: FormatExportCell<TData>;
+  columns?: readonly string[] | undefined;
+  formatCell?: FormatExportCell<TData> | undefined;
   /** Cell text source: `"export"` uses the cell type's `toText` (default), `"display"` its display text (print). */
-  text?: "export" | "display";
+  text?: "export" | "display" | undefined;
   /** Keep numbers, booleans and Dates typed (XLSX). Default: every cell becomes a string (CSV). */
-  typed?: boolean;
+  typed?: boolean | undefined;
   /** Most data rows to write. Default `1_000_000`; a negative or fractional value rounds to a non-negative integer. */
-  maxRows?: number;
+  maxRows?: number | undefined;
   /** Most bytes to write (xlsx: characters). Default 256 MiB. */
-  maxBytes?: number;
-  signal?: AbortSignal;
-  onProgress?: (progress: ExportProgress) => void;
+  maxBytes?: number | undefined;
+  signal?: AbortSignal | undefined;
+  onProgress?: ((progress: ExportProgress) => void) | undefined;
 };
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<readonly unknown[]> {
@@ -88,7 +89,7 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<readonly unknow
 }
 
 /** A message-channel hop: unlike `setTimeout`, a hidden tab does not throttle it. */
-function yieldToEventLoop(): Promise<void> {
+export function yieldToEventLoop(): Promise<void> {
   if (typeof MessageChannel === "undefined") return new Promise((resolve) => setTimeout(resolve, 0));
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
@@ -147,7 +148,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
       };
       promise.then(
         (value) => settle(() => resolve(value))(),
-        (error) => settle(() => reject(error))(),
+        (error: unknown) => settle(() => reject(error))(),
       );
     });
   };
@@ -170,12 +171,13 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
       if (present.length > room) truncated = true;
       else if (skippedRows > maxSkippedRows) throw new RangeError("[data-grid-io] an export source returned too many empty rows");
       const pending: PendingCell[] = [];
+      // source rows are the caller's TData; TCell is string unless the caller set typed
       const rows = present.slice(0, room).map((row) => mapExportRow(state, columns, row as TData, options.text ?? "export", formatCell, typed, inner.signal, pending) as TCell[]);
       if (pending.length > 0) await settlePending(pending, typed, inner.signal);
       rowCount += rows.length;
       const batchBytes = onBatch(rows);
       if (Number.isFinite(batchBytes)) byteCount += batchBytes;
-      else if (!warnedBatchBytes && isDev()) {
+      else if (!warnedBatchBytes && process.env.NODE_ENV !== "production") {
         warnedBatchBytes = true;
         console.warn("[data-grid-io] onBatch must return the byte size it kept as a finite number; this batch counts as 0 bytes");
       }
@@ -186,11 +188,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
         sliceStarted = performance.now();
       }
     }
-    try {
-      onProgress?.({ rowCount, byteCount });
-    } catch (error) {
-      if (isDev()) console.warn("[data-grid-io] onProgress threw", error);
-    }
+    if (onProgress) callIsolated("onProgress threw:", () => onProgress({ rowCount, byteCount }), "[data-grid-io]");
   };
 
   try {
@@ -214,7 +212,7 @@ export async function exportRows<TData = unknown, TCell extends ExportCell = str
     void Promise.resolve(iterator?.return?.()).catch(() => {});
   }
 
-  if (truncated && isDev()) console.warn(`[data-grid-io] export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`);
+  if (truncated && process.env.NODE_ENV !== "production") warnDevOnce(`export stopped at ${rowCount} rows (maxRows ${maxRows}, maxBytes ${maxBytes})`, "[data-grid-io]");
   return { rowCount, truncated };
 }
 
@@ -236,7 +234,8 @@ export function resolveExportColumns(state: DataGridReadState, ids: readonly str
   });
 }
 
-function cutText(text: string): string {
+/** Cuts a cell text at the cell limit of a spreadsheet. */
+export function cutText(text: string): string {
   return text.length > MAX_CELL_TEXT ? text.slice(0, MAX_CELL_TEXT) : text;
 }
 
@@ -258,11 +257,25 @@ function toTypedCell(value: ExportCellValue): ExportCell {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** Excel's precision: a number cell keeps 15 significant digits. */
+const EXCEL_DIGITS = 15;
+
+function significantDigits(numberText: string): number {
+  const digits = numberText.replace(/[eE].*$/, "").replace(/\D/g, "");
+  let start = 0;
+  let end = digits.length;
+  while (start < end && digits[start] === "0") start++;
+  while (end > start && digits[end - 1] === "0") end--;
+  return end - start;
+}
+
 /** The typed XLSX cell of a built-in `number`, `date`, or `checkbox` column; any other column keeps its text. */
 function builtInTypedCell(type: string | undefined, value: unknown, text: string): ExportCell {
   if (type === "number") {
     const number = text === "" ? Number.NaN : Number(text);
-    return Number.isFinite(number) ? number : text;
+    // a decimal string keeps its digits only as text
+    const tooPrecise = typeof value === "string" && significantDigits(text) > EXCEL_DIGITS;
+    return Number.isFinite(number) && !tooPrecise ? number : text;
   }
   if (type === "checkbox") return typeof value === "boolean" ? value : text;
   if (type === "date") {
@@ -313,8 +326,7 @@ export function mapExportRow<TData>(
   pending?: PendingCell[],
 ): ExportCell[] {
   const cells = new Array<ExportCell>(columns.length);
-  for (let index = 0; index < columns.length; index++) {
-    const column = columns[index]!;
+  for (const [index, column] of columns.entries()) {
     const cellType = state.cellTypes[column.type ?? "text"];
     const value = getCellValue<unknown, AnyColumnDef>(row, column);
     const cellText = cellType ? (text === "display" ? displayText(cellType, value, column.options) : cellType.toText(value, column.options)) : "";
@@ -324,7 +336,7 @@ export function mapExportRow<TData>(
     }
     const formatted = formatCell({ value, text: cellText, row, column, signal });
     if (isThenable<ExportCellValue>(formatted)) {
-      if (!pending) throw new TypeError("[data-grid-io] formatCell returned a promise; use exportGrid or buildXlsx, which await it");
+      if (!pending) throw new TypeError("[data-grid-io] formatCell returned a promise; use exportGrid, which awaits it");
       pending.push({ row: cells, index, value: formatted });
       cells[index] = null;
       continue;

@@ -43,8 +43,12 @@ export default function DataGridIdSwapDemo(): ReactNode {
   const [createOnServer] = useState(createMockServer);
   const clientId = useRef(0);
   const latest = useRef<readonly Contact[]>(initialRows);
-  const [log, setLog] = useState<string[]>([]);
-  const record = (line: string) => setLog((prev) => [line, ...prev].slice(0, 6));
+  const [log, setLog] = useState<{ id: number; line: string }[]>([]);
+  const nextLogId = useRef(0);
+  const record = (line: string) => {
+    const id = nextLogId.current++;
+    setLog((prev) => [{ id, line }, ...prev].slice(0, 6));
+  };
 
   const onDataChange = (next: readonly Contact[], change: DataChange<Contact>) => {
     latest.current = next;
@@ -68,7 +72,7 @@ export default function DataGridIdSwapDemo(): ReactNode {
     <div className="flex w-full flex-col gap-2">
       <p className="m-0 text-sm text-muted-foreground">Add a row. It starts with a client id. When the server answers, the grid swaps in the server id and keeps the row in place.</p>
       <div className="flex items-center gap-2">
-        <Button type="button" size="xs" variant="outline" onClick={() => grid.current?.actions.insertRow(Math.max(0, latest.current.length - 1), "below")}>
+        <Button type="button" size="xs" variant="outline" onClick={() => grid.current?.actions.insertRowsAt(Math.max(0, latest.current.length - 1))}>
           Add row
         </Button>
       </div>
@@ -81,15 +85,17 @@ export default function DataGridIdSwapDemo(): ReactNode {
         onSave={onSave}
       >
         <div className="[&_[data-save-status=saving]]:opacity-60">
-          <DataGridRoot className="h-[260px]">
+          <DataGridRoot aria-label="Contacts" className="h-[260px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
         </div>
       </DataGridProvider>
-      <ul role="log" aria-label="Data changes" className="m-0 flex min-h-16 list-none flex-col gap-1 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-        {log.length === 0 ? <li>No change yet.</li> : log.map((line, i) => <li key={i}>{line}</li>)}
-      </ul>
+      <div role="log" aria-label="Data changes" className="min-h-16 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {log.length === 0 ? <li>No change yet.</li> : log.map(({ id, line }) => <li key={id}>{line}</li>)}
+        </ul>
+      </div>
     </div>
   );
 }

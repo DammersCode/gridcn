@@ -40,7 +40,7 @@ The hook takes no arguments and returns `SelectionStats`:
 | Settle delay | 150 ms | A larger selection computes after the selection stops changing. |
 | `MAX_STATUS_CELLS` | 200,000 cells | The walk stops here. `approximate` is `true`. |
 
-When `approximate` is `true`, the bar sets a `title` that names the cap.
+When `approximate` is `true`, the bar shows `≈` before each value. A tooltip names the cap, and screen readers get the same note.
 
 ## Server mode [#server-mode]
 
@@ -75,7 +75,7 @@ const columns = defineColumns<Row>()([
 export function PricesGrid() {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

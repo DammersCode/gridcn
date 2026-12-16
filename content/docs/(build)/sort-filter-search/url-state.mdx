@@ -6,7 +6,7 @@ type: feature
 aliases: ["query string", "bookmark view", "share view", "persist sort and filter"]
 ---
 
-`data-grid-url-state` syncs the sort, filter, search, column layout, and page of the grid with the URL through [nuqs](https://nuqs.dev). A reload or a shared link then restores the view. Install it, put a `NuqsAdapter` above the grid, and mount `<DataGridUrlState>` inside `<DataGridProvider>`.
+`data-grid-url-state` syncs the sort, group, column layout, and page of the grid with the URL through [nuqs](https://nuqs.dev). A reload or a shared link then restores the view. Install it, put a `NuqsAdapter` above the grid, and mount `<DataGridUrlState>` inside `<DataGridProvider>`.
 
 <ComponentPreview name="data-grid-url-state-demo" />
 
@@ -14,7 +14,7 @@ aliases: ["query string", "bookmark view", "share view", "persist sort and filte
 
 ## Usage
 
-Mount `<DataGridUrlState>` once inside `<DataGridProvider>`. It syncs only the sort and the group columns until you list `filter` and `search` in `spec`. The sample uses the [toolbar add-on](/docs/sort-filter-search/toolbar) for the search box and the filter menu:
+Mount `<DataGridUrlState>` once inside `<DataGridProvider>`. It keeps filters and search text out of the URL until you list `filter` and `search` in `spec`. The sample uses the [toolbar add-on](/docs/sort-filter-search/toolbar) for the search box and the filter menu:
 
 ```tsx
 "use client";
@@ -53,7 +53,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
         <DataGridSearch />
         <DataGridFilterMenu />
       </DataGridToolbar>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -73,7 +73,7 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for other routers.
+The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for other routers. A Vite app takes `nuqs/adapters/react`, also in the two URL demos.
 
 <Callout type="warn" title="Suspense for the hooks when prerendering">
   `useDataGridUrlState` and `useDataGridUrlPagination` read the URL in the component that calls them. On a page that prerenders, wrap that component in `<Suspense>`. `<DataGridUrlState>` has its own boundary.
@@ -81,7 +81,7 @@ The [nuqs adapter docs](https://nuqs.dev/docs/adapters) list the adapters for ot
 
 ## Keys and prefix [#prefix]
 
-The add-on writes the keys `sort`, `group`, `filter`, `q`, `cols`, `hide`, `widths`, and `pins`. `prefix` namespaces them, so several grids can share one page. `<DataGridUrlState prefix="orders" />` writes `orders_sort`, `orders_filter`, and `orders_q`.
+The add-on writes the keys `sort`, `group`, `pivot`, `filter`, `join`, `q`, `cols`, `hide`, `widths`, and `pins`. `prefix` namespaces them, so several grids can share one page. `<DataGridUrlState prefix="orders" spec={["sort", "filter", "search"]} />` writes `orders_sort`, `orders_filter`, and `orders_q`.
 
 A filter group is a segment `[or` or `[and` (`[notor` or `[notand` when negated), then its rows, then a `]` segment:
 
@@ -97,10 +97,10 @@ The characters `[` and `]` are always percent-encoded inside ids and values, so 
 
 - URL params apply to the store on mount and on back and forward navigation. `enableNavigationSync` (default `true`) controls the navigation apply. A missing param keeps the initial state on mount. After navigation it clears the sort, filter, or search, and resets the layout part.
 - `useDataGridUrlState()` returns `applyFromUrl()`, the manual form of the navigation apply. Call it when the URL changed in another way, such as a framework `setSearchParams`. It reads the params of the current render, so call it after your router has updated them.
-- `spec` lists the synced parts: `"sort"`, `"group"`, `"filter"`, and `"search"`. The default is `["sort", "group"]`, which keeps filter values and search text out of the URL. `group` holds the `groupBy` column ids, such as `?group=region,team`.
+- `spec` lists the synced parts: `"sort"`, `"group"`, `"filter"`, and `"search"`. The default is `["sort", "group"]`, which keeps filter values and search text out of the URL. `group` holds the `groupBy` column ids, such as `?group=region,team`, and the `pivot` key holds the pivot column, such as `?pivot=year`.
 - Writes use `history: "replace"` and add no history entries.
 - Sort and filter writes are immediate. The search input waits for the typing to pause (`inputDebounceMs`) before the store changes.
-- The grid drops a sort, group column, or filter for a removed or hidden column. It also drops one for a column that set `sortable`, `groupable`, or `filterable` to `false`. In development, a warning names each dropped column.
+- The grid drops a sort, group column, or filter for a removed column. It also drops one for a column that set `sortable`, `groupable`, or `filterable` to `false`. In development, a warning names each dropped column.
 
 A hand-edited URL cannot express an unbounded view. [URL state options](/docs/add-options/sort-filter-search/url-state-options#limits) lists every bound. The main ones:
 
@@ -110,7 +110,7 @@ A hand-edited URL cannot express an unbounded view. [URL state options](/docs/ad
 - The `q` param is cut to 500 characters.
 - The `sort` param reads at most 256 segments and keeps at most 64 sorts, one per column, so the first segment of a column wins.
 
-A sort from the URL (`?sort=name:asc`) shows its arrow in a string header. Set `headerClickBehavior="sort"` to let a header click change it, or add the sort list.
+A sort from the URL (`?sort=name:asc`) shows its arrow in the header. A header click or the sort list changes it.
 
 A column with `choices` keeps the blank entry and the set filter values that match a choice or a loaded value, ignoring case. With `filterMode="server"` or `fetchFilterValues`, every value stays.
 
@@ -155,7 +155,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
   return (
     <DataGridProvider data={rows} columns={columns} {...pagination}>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -171,15 +171,15 @@ For a server grid, pass the same result into `useDataGridServerRows` or `useData
 
 ## Server mode
 
-The add-on restores sorts, filters, and search text through the store actions. Those actions call `onSortChange`, `onFilterChange`, and `onSearchTextChange` as any change does. With `sortMode="server"` and `filterMode="server"`, a link restores the spec and the grid never reorders or hides the rows you load. `useDataGridServerRows` sets both modes. A grid that declares a `totalRowCount` holds the restored spec and never sorts or filters the partial `data`. Without `totalRowCount` and without the hook, set both modes on a scroll-mode grid. Otherwise the add-on sorts and filters the partial `data` on the client.
+The add-on restores sorts, filters, and search text through the store actions. Those actions call `onSortStateChange`, `onFilterStateChange`, and `onSearchTextChange` as any change does. With `sortMode="server"` and `filterMode="server"`, a link restores the spec and the grid never reorders or hides the rows you load. `useDataGridServerRows` sets both modes. A grid that declares a `totalRowCount` holds the restored spec and never sorts or filters the partial `data`. Without `totalRowCount` and without the hook, set both modes on a scroll-mode grid. Otherwise the add-on sorts and filters the partial `data` on the client.
 
-A grid that declares a `totalRowCount` holds the restored spec and never sorts or filters the partial `data`. Fetch the rows for the restored spec on mount. For page numbers in the URL, see [Keep pages in URL](/docs/server-pagination/keep-pages-url).
+Fetch the rows for the restored spec on mount. For page numbers in the URL, see [Keep pages in URL](/docs/server-pagination/keep-pages-url).
 
 A link holds up to 64 sorts. The default `parseServerSpec` limits accept them. In server filter mode, every set filter value stays, and your server checks the values.
 
 ## With saved views
 
-Mount `<DataGridUrlState>` beside the saved views add-on (`data-grid-views`). The URL sets the first state, and a link with a sort, filter, search, or column layout param wins over the default view. Opening a view writes its state to the URL. After back or forward, the active view stays active and shows as modified.
+Mount `<DataGridUrlState>` beside the saved views add-on (`data-grid-views`). The URL sets the first state: a link with a sort, group, pivot, filter, search, or column layout param wins over the default view. Opening a view writes its state to the URL. After back or forward, the active view stays active and shows as modified.
 
 ## Related
 

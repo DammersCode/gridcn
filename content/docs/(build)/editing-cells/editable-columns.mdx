@@ -3,11 +3,12 @@ title: Editable columns
 icon: PenLine
 description: Choose which cells users can edit, how an edit starts, and which keys commit or cancel it.
 type: feature
-demos: none
 aliases: ["cell editor", "custom editor", "edit activation", "make a column editable", "read only column", "read-only grid", "double click to edit", "disable editing"]
 ---
 
 A column with `accessorKey` or `setValue` is editable until you lock it. The column's cell type supplies the editor, and `readOnly` locks a column, single cells, or the whole grid. An edit starts only through a deliberate gesture, so a drag to select never opens an editor.
+
+<ComponentPreview name="data-grid-editable-columns-demo" />
 
 ## Start an edit [#edit-activation]
 
@@ -23,14 +24,16 @@ Checkbox cells have no editor. A click on the box toggles the value. A click els
 
 ## Commit or cancel an edit [#commit-cancel]
 
-While an editor is open, the editor owns the built-in keys. Built-in grid shortcuts do not run, so <kbd>Shift</kbd>+<kbd>Enter</kbd> never moves up and <kbd>Tab</kbd> keeps its native focus move. A custom command with `scope: "editing"` or `"always"` still runs. See [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands).
+While an editor is open, the editor owns the built-in keys. Built-in grid shortcuts do not run, so <kbd>Shift</kbd>+<kbd>Enter</kbd> never moves up and <kbd>Tab</kbd> keeps its native focus move. In the `date` and `dateTime` popovers, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> wrap and keep the focus inside. The lookup popover wraps only while it shows Retry. Otherwise, <kbd>Tab</kbd> closes it. A custom command with `scope: "editing"` or `"always"` still runs. See [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands).
 
 | Editor | Commits | Cancels |
 |---|---|---|
 | `text`, `number`, `url` | <kbd>Enter</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> moves down. <kbd>Tab</kbd> or a click away commits without moving the active cell | <kbd>Escape</kbd> |
 | `select` | Picking a choice stays in place | <kbd>Escape</kbd>, or closing the list without a pick |
-| `date` | <kbd>Enter</kbd> on the typed date moves down. Picking a day stays in place | <kbd>Escape</kbd>, or closing the popover |
+| `date` | <kbd>Enter</kbd> on the typed date moves down. Picking a day, or a click away with a typed day, stays in place | <kbd>Escape</kbd>, or closing the popover without a typed day |
 | `longText` | <kbd>Enter</kbd> moves down. A click away stays in place | <kbd>Escape</kbd> |
+
+While an async check of a `date` edit is pending, closing the popover does not cancel the edit, and <kbd>Escape</kbd> does.
 
 In a `longText` editor, <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> insert a line break. A rejected value keeps the editor open. See [Validation](/docs/editing-cells/validation).
 
@@ -57,7 +60,7 @@ const columns = defineColumns<Order>()([
 ]);
 
 export function Orders({ orders }: { orders: Order[] }) {
-  return <DataGrid defaultData={orders} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={orders} columns={columns} />;
 }
 ```
 
@@ -71,7 +74,7 @@ A locked cell rejects typed edits, paste, fill, and clear. Cells in pinned rows 
 
 `onBeforeEditStart` runs before an editor opens on an editable cell, and before a checkbox toggle. Return `false` to refuse the edit or the toggle. A returned promise holds the editor until it settles, and a promise that rejects cancels the edit. While the promise is pending, a newer edit start aborts it and runs instead. `gateTimeoutMs` ends a wait that takes too long: see [Cancel async gates](/docs/editing-cells/cancel-async-gates).
 
-A checkbox toggle opens no editor, so `onEditEnd` does not fire for it. Read toggles from `onDataChange` with `source: "edit"`. Use `readOnly` to lock a checkbox.
+A checkbox toggle opens no editor. After the toggle, `onEditEnd` reports `commit`, `onEditRejected` reports a refused toggle, and nothing reports `cancel`. Read the new value from `onDataChange` with `source: "edit"`. Use `readOnly` to lock a checkbox.
 
 `ctx.signal` aborts when the active cell moves, the edit is cancelled with Escape, `gateTimeoutMs` runs out, the grid turns `readOnly`, or the grid unmounts. This sample refuses the edit of a fixed set of rows:
 
@@ -87,7 +90,7 @@ const frozenIds = new Set(["task-1"]);
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={tasks}
       columns={columns}
       onBeforeEditStart={({ rowId }) => !frozenIds.has(rowId)}
@@ -109,7 +112,7 @@ const columns = defineColumns<Task>()([
 
 export function LockedTasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={tasks}
       columns={columns}
       onBeforeEditStart={async ({ rowId }, { signal }) => {
@@ -122,7 +125,13 @@ export function LockedTasks({ tasks }: { tasks: Task[] }) {
 }
 ```
 
-When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused commit, it reports `rejected`, and the editor stays open. See [Edit and validation events](/docs/events-state/edit-validation-events).
+When an edit ends, `onEditEnd` reports `commit` or `cancel`. For each refused commit, `onEditRejected` fires, and the editor stays open. See [Edit and validation events](/docs/events-state/edit-validation-events).
+
+## Edit the row id [#row-id-edits]
+
+An edit, a paste, a fill, a Delete, or a cut can write the field that `getRowId` reads. That gives the row a new id. The grid refuses a write that gives the row an id that another row holds, as `replaceRowId` does.
+
+An edit keeps the editor open and shows `labels.grid.rowIdTaken`. A paste, a fill, a Delete, or a cut reports the cell to `onValidationError`. An `updateCells` patch skips with the reason `"id-taken"`. `commitChange` skips such an update, and an undo or redo keeps its entry. To swap the ids of two rows, go through a temporary id.
 
 ## Server mode [#server-mode]
 
@@ -147,13 +156,14 @@ An edit reaches `onDataChange` and `onSave` with `source: "edit"`. `readOnly` an
 | `readOnly` | `boolean` | `false` |
 | `onBeforeEditStart` | `(cell, ctx: { signal: AbortSignal }) => boolean \| void \| Promise<boolean \| void>` | none |
 | `onEditEnd` | `(event) => void` | none |
+| `onEditRejected` | `(cell) => void` | none |
 | `keymap` | `Keymap` | none |
 
 [Column definition](/docs/components-props/column-def) and [DataGrid props](/docs/components-props/data-grid-props) list every prop.
 
 ## Related
 
-- [Built-in cell types](/docs/editing-cells/built-cell-types): the editor each type opens.
+- [Built-in cell types](/docs/cell-types/built-cell-types): the editor each type opens.
 - [Validation](/docs/editing-cells/validation): reject a value before it commits.
 - [Cell type model](/docs/concepts/cell-type-model): how a type turns text into a value.
 - [Column definition](/docs/components-props/column-def): every column prop.

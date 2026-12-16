@@ -421,7 +421,7 @@ describe("a long column id", () => {
     ["a list on contains", { columnId: "a", operator: "contains", value: ["x"] }],
     ["a list on startsWith", { columnId: "a", operator: "startsWith", value: ["x"] }],
   ])("reports %s as over the filters limit", (_name, filter) => {
-    expect(overLimitPart({ ...empty, filters: [filter] } as DataGridViewState)).toBe("filters");
+    expect(overLimitPart({ ...empty, filters: [filter] })).toBe("filters");
   });
   it("is still reported for a part over a real limit", () => {
     const sorts = Array.from({ length: 65 }, (_, i) => ({ columnId: `c${i}`, direction: "asc" as const }));

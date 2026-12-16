@@ -13,7 +13,9 @@ This step copies the gridcn source into your project. gridcn has no npm package.
 Your project needs these before you install:
 
 - React 19 and Tailwind CSS 4.
-- shadcn/ui, set up with `npx shadcn init`. If `components.json` is missing, run that command first. The CLI reads the file to place the gridcn files.
+- shadcn/ui on Base UI, set up with `npx shadcn init -b base`. If `components.json` is missing, run that command first. The CLI reads the file to place the gridcn files.
+- The grid passes Base UI props, such as `render`, to the shadcn/ui components. A project on Radix gets Radix components, which do not take these props, so it does not type-check.
+- The global stylesheet imports `shadcn/tailwind.css`. `npx shadcn init` adds this import. It holds the `scroll-fade` classes that fade the hidden edges of the lists, popovers, and dialogs of gridcn. The file also holds the `data-open`, `data-checked` and other state variants of the shadcn/ui components.
 - In the Next.js App Router, a client component that renders the grid. The next steps do this, because `data-grid.tsx` starts with `"use client"`.
 - In a Vite app, the `@` alias in `vite.config.ts` and `tsconfig.app.json` matches `components.json`. See [Fix imports that do not resolve](/docs/terms-help/fix-install-problems#non-default-aliases).
 - Node.js and TypeScript versions that meet the [framework floors](/docs/support-upgrades/browser-framework-support#framework-floors).
@@ -36,7 +38,7 @@ Result: `components/data-grid/data-grid.tsx` exists in your project.
 
 ## Add optional pieces [#add-optional-pieces]
 
-An add-on is an optional item with its own folder, such as `components/data-grid-history/`. Every add-on installs the core with it. Check the add-ons you want and the command joins them:
+An add-on is an optional item with its own folder, such as `components/data-grid-history/`. Every add-on installs the core with it, except the `data-grid-server-query` items, which run on your server. Check the add-ons you want and the command joins them:
 
 <InstallCommand
   items={[
@@ -57,6 +59,13 @@ An add-on is an optional item with its own folder, such as `components/data-grid
     { value: "data-grid-lookup", label: "Lookup cell" },
     { value: "data-grid-views", label: "Saved views" },
     { value: "data-grid-comments", label: "Comments" },
+    { value: "data-grid-multi-select", label: "Multi-select cell" },
+    { value: "data-grid-date-time", label: "Date-time cell" },
+    { value: "data-grid-server-query", label: "Server query layer" },
+    { value: "data-grid-server-query-drizzle", label: "Query layer: Drizzle" },
+    { value: "data-grid-server-query-kysely", label: "Query layer: Kysely" },
+    { value: "data-grid-server-query-prisma", label: "Query layer: Prisma" },
+    { value: "data-grid-server-query-supabase", label: "Query layer: Supabase" },
   ]}
 />
 
@@ -70,17 +79,19 @@ The table lists the npm packages and the items that each add-on installs:
 | `data-grid-sort-list` | `@dnd-kit/dom`, `@dnd-kit/react`, `lucide-react` | None |
 | `data-grid-context-menu` | `lucide-react`, `@base-ui/react`, `zustand` | None |
 | `data-grid-comments` | `@base-ui/react`, `zustand` | None |
-| `data-grid-find-replace` | `lucide-react` | `use-debounce` |
+| `data-grid-find-replace` | `lucide-react` | `use-debounce`, `data-grid-pagination` |
 | `data-grid-io` | `hucre`, `papaparse`, `lucide-react`, and the dev package `@types/papaparse` | `dropzone` |
 | `data-grid-url-state` | `nuqs` | `data-grid-pagination` |
 | `data-grid-server` | None | `data-grid-pagination` |
 | `data-grid-pagination` | `lucide-react` | None |
 | `data-grid-lookup` | None | `use-debounce` |
-| `data-grid-comments` | `zustand`, `@base-ui/react` | None |
-| `data-grid-views` | `lucide-react` | None |
-| `data-grid-comments` | `zustand`, `@base-ui/react` | None |
+| `data-grid-views`, `data-grid-multi-select` | `lucide-react` | None |
 | `data-grid-fill`, `data-grid-presence`, `data-grid-pinned-rows` | `zustand` | None |
-| `data-grid-history`, `data-grid-keybindings`, `data-grid-status-bar` | None | None |
+| `data-grid-history`, `data-grid-keybindings`, `data-grid-status-bar`, `data-grid-date-time` | None | None |
+| `data-grid-server-query` | None | None |
+| `data-grid-server-query-drizzle` | `drizzle-orm` | `data-grid-server-query` |
+| `data-grid-server-query-kysely` | `kysely` | `data-grid-server-query` |
+| `data-grid-server-query-prisma`, `data-grid-server-query-supabase` | None | `data-grid-server-query` |
 
 To pin a release, see [Pin a release](/docs/support-upgrades/version-policy-changelog#pinned-installs). If an install fails or the grid renders without styles, see [Fix install problems](/docs/terms-help/fix-install-problems).
 

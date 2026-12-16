@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef } from "../types";
-import { DataGrid, DataGridProvider, useDataGridActions, type DataGridSyncProps } from "../data-grid";
-import { useDataGridInternalActions, useDataGridSelector, useDataGridStoreApi } from "../store";
+import { DataGrid, DataGridProvider, useDataGridActions, type CellMouseCtx, type DataGridSyncProps } from "../data-grid";
+import { useDataGridInternalActions, useDataGridSelector, useDataGridRawStore } from "../store";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -88,25 +88,24 @@ describe("onBeforeEditStart", () => {
 });
 
 describe("onEditEnd", () => {
-  it("fires commit after a checkbox toggle and rejected when validate refuses it", () => {
+  it("fires commit after a checkbox toggle, and onEditRejected when validate refuses it", () => {
     type Flag = { id: string; done: boolean };
     const onEditEnd = vi.fn();
+    const onEditRejected = vi.fn();
     const flagColumns: readonly ColumnDef<Flag, unknown>[] = [
       { id: "done", header: "Done", accessorKey: "done", type: "checkbox", validate: (v, row) => (v === false && row.id === "2" ? "locked" : null) },
     ];
     const { result } = renderHook(useDataGridInternalActions, {
       wrapper: ({ children }: { children: ReactNode }) => (
-        <DataGridProvider data={[{ id: "1", done: false }, { id: "2", done: true }]} columns={flagColumns} onEditEnd={onEditEnd}>
+        <DataGridProvider data={[{ id: "1", done: false }, { id: "2", done: true }]} columns={flagColumns} onEditEnd={onEditEnd} onEditRejected={onEditRejected}>
           {children}
         </DataGridProvider>
       ),
     });
     act(() => result.current._activateCellAt({ col: 0, row: 0 }));
     act(() => result.current._activateCellAt({ col: 0, row: 1 }));
-    expect(onEditEnd.mock.calls).toEqual([
-      [{ rowId: "1", columnId: "done", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }],
-      [{ rowId: "2", columnId: "done", viewRowIndex: 1, viewColumnIndex: 0, result: "rejected" }],
-    ]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "done", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }]]);
+    expect(onEditRejected.mock.calls).toEqual([[{ rowId: "2", columnId: "done", viewRowIndex: 1, viewColumnIndex: 0 }]]);
   });
 
   it("fires commit when the commit succeeds", () => {
@@ -116,22 +115,37 @@ describe("onEditEnd", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("x");
+      result.current.actions.commitEditing("x");
     });
     expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" });
     expect(result.current.editing).toBeNull();
   });
 
-  it("fires rejected and keeps the session open when validate refuses", () => {
+  it("still commits through the deprecated commitCellEdit, which warns once", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onEditEnd = vi.fn();
-    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, columns: validatingColumns }) });
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
+    act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.commitCellEdit("y"));
+    expect(onEditEnd).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("commitCellEdit"))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("fires onEditRejected, not onEditEnd, and keeps the session open when validate refuses", () => {
+    const onEditEnd = vi.fn();
+    const onEditRejected = vi.fn();
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, onEditRejected, columns: validatingColumns }) });
     act(() => {
       result.current.actions.startEditingAt({ col: 1, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit(-1);
+      result.current.actions.commitEditing(-1);
     });
-    expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1, result: "rejected" });
+    expect(onEditRejected).toHaveBeenCalledWith({ rowId: "1", columnId: "qty", viewRowIndex: 0, viewColumnIndex: 1 });
+    expect(onEditEnd).not.toHaveBeenCalled();
     expect(result.current.editing).not.toBeNull();
   });
 
@@ -142,7 +156,7 @@ describe("onEditEnd", () => {
       result.current.actions.startEditingAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.actions.commitCellEdit("Row 0");
+      result.current.actions.commitEditing("Row 0");
     });
     expect(onEditEnd).toHaveBeenCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" });
   });
@@ -164,7 +178,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.commitEditing("x"));
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "commit" }]]);
   });
 
@@ -172,7 +186,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]));
     expect(result.current.editing).toBeNull();
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
@@ -181,7 +195,7 @@ describe("onEditEnd", () => {
     const onEditEnd = vi.fn();
     const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
-    act(() => result.current.actions.setSorts([{ columnId: "qty", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "qty", direction: "desc" }]));
     expect(result.current.editing).toMatchObject({ rowId: "1", coord: { col: 0, row: 2 } });
     expect(onEditEnd).not.toHaveBeenCalled();
   });
@@ -232,30 +246,29 @@ describe("onEditEnd", () => {
     expect(onEditEnd).not.toHaveBeenCalled();
   });
 
-  it("fires rejected per async rejection, then exactly one cancel when the session ends", () => {
+  it("fires onEditRejected per async rejection, then exactly one cancel when the session ends", () => {
     const onEditEnd = vi.fn();
-    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd }) });
+    const onEditRejected = vi.fn();
+    const { result } = renderHook(useActionsAndEditing, { wrapper: makeWrapper({ onEditEnd, onEditRejected }) });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     act(() => result.current.actions._setEditingError("taken"));
     expect(result.current.editing).not.toBeNull();
     act(() => result.current.actions.cancelEditing());
     act(() => result.current.actions.cancelEditing());
-    expect(onEditEnd.mock.calls).toEqual([
-      [{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "rejected" }],
-      [{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }],
-    ]);
+    expect(onEditRejected.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0 }]]);
+    expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
 
   it("fires cancel once when a commit discards a draft whose anchor went stale", () => {
     const onEditEnd = vi.fn();
     const onDataChange = vi.fn();
-    const { result } = renderHook(() => ({ ...useActionsAndEditing(), store: useDataGridStoreApi() }), {
+    const { result } = renderHook(() => ({ ...useActionsAndEditing(), store: useDataGridRawStore() }), {
       wrapper: makeWrapper({ onEditEnd, onDataChange }),
     });
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
     // a view rebuild that bypassed the remap
     act(() => result.current.store.setState({ viewIndex: [2, 1, 0] }));
-    act(() => result.current.actions.commitCellEdit("x"));
+    act(() => result.current.actions.commitEditing("x"));
     expect(onDataChange).not.toHaveBeenCalled();
     expect(onEditEnd.mock.calls).toEqual([[{ rowId: "1", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0, result: "cancel" }]]);
   });
@@ -273,7 +286,7 @@ describe("onEditEnd", () => {
     });
     order.length = 0; // startEditing's own cursor move is a separate gesture
     act(() => {
-      result.current.actions.commitCellEdit("x", { dx: 0, dy: 1 });
+      result.current.actions.commitEditing("x", { dx: 0, dy: 1 });
     });
     expect(order).toEqual(["active", "data", "editend"]);
   });
@@ -308,7 +321,7 @@ describe("onActiveCellChange", () => {
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(1);
     act(() => {
-      result.current.setSorts([{ columnId: "qty", direction: "desc" }]);
+      result.current.setSortState([{ columnId: "qty", direction: "desc" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "1", columnId: "name", viewRowIndex: 2, viewColumnIndex: 0 });
@@ -321,7 +334,7 @@ describe("onActiveCellChange", () => {
       result.current.selectCellAt({ col: 0, row: 2 });
     });
     act(() => {
-      result.current.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]);
+      result.current.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Row 2" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "3", columnId: "name", viewRowIndex: 0, viewColumnIndex: 0 });
@@ -334,7 +347,7 @@ describe("onActiveCellChange", () => {
       result.current.selectCellAt({ col: 0, row: 0 });
     });
     act(() => {
-      result.current.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]);
+      result.current.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]);
     });
     expect(onActiveCellChange).toHaveBeenCalledTimes(2);
     expect(onActiveCellChange).toHaveBeenLastCalledWith(null);
@@ -343,7 +356,7 @@ describe("onActiveCellChange", () => {
 
 describe("onActiveCellChange — columns, writes, and clamps", () => {
   function useActionsAndStore() {
-    return { actions: useDataGridActions(), store: useDataGridStoreApi() };
+    return { actions: useDataGridActions(), store: useDataGridRawStore() };
   }
 
   it("fires when hiding a column moves another column under the cursor", () => {
@@ -382,7 +395,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
     const { result } = renderHook(() => useDataGridActions(), { wrapper: makeWrapper({ onActiveCellChange }) });
     act(() => result.current.selectCellAt({ col: 0, row: 0 }));
     act(() => result.current.setColumnHidden("qty", true));
-    act(() => result.current.setSorts([{ columnId: "qty", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "qty", direction: "asc" }]));
     expect(onActiveCellChange).toHaveBeenCalledTimes(1);
   });
 
@@ -460,7 +473,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
   it("clears the selection's current range when a filter empties the view", () => {
     const { result } = renderHook(() => useActionsAndStore(), { wrapper: makeWrapper() });
     act(() => result.current.actions.selectCellAt({ col: 0, row: 1 }));
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "missing" }]));
     const s = result.current.store.getState();
     expect(s.activeCell).toBeNull();
     expect(s.selection.current).toBeNull();
@@ -479,7 +492,7 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
   it("clamps the cursor when an immediate updateCells drops its row out of a filtered view", () => {
     const onActiveCellChange = vi.fn();
     const { result } = renderHook(() => useActionsAndStore(), { wrapper: makeWrapper({ onActiveCellChange }) });
-    act(() => result.current.actions.setFilters([{ filterId: "f", columnId: "qty", operator: "gt", value: "0" }]));
+    act(() => result.current.actions.setFilterState([{ filterId: "f", columnId: "qty", operator: "gt", value: "0" }]));
     act(() => result.current.actions.selectCellAt({ col: 0, row: 1 }));
     expect(onActiveCellChange).toHaveBeenLastCalledWith({ rowId: "3", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
     act(() => {
@@ -494,19 +507,18 @@ describe("onActiveCellChange — columns, writes, and clamps", () => {
 });
 
 describe("DOM cell events", () => {
-  it("onCellDoubleClick fires with the cell context and the native event", () => {
+  it("onCellDoubleClick fires with one cell ctx that holds the native event", () => {
     const onCellDoubleClick = vi.fn();
     const data = rows();
     render(<DataGrid data={data} columns={columns} getRowId={(r) => r.id} onCellDoubleClick={onCellDoubleClick} />);
     fireEvent.doubleClick(screen.getByRole("gridcell", { name: "Row 1" }));
     expect(onCellDoubleClick).toHaveBeenCalledTimes(1);
-    const [ctx, event] = onCellDoubleClick.mock.calls[0]! as [{ row: unknown; rowId: string; columnId: string; viewRowIndex: number; viewColumnIndex: number }, MouseEvent];
+    const args = onCellDoubleClick.mock.calls[0]!;
+    expect(args).toHaveLength(1);
+    const ctx = args[0] as CellMouseCtx<Row>;
+    expect(ctx).toMatchObject({ value: "Row 1", rowId: "2", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
     expect(ctx.row).toBe(data[1]);
-    expect(ctx.rowId).toBe("2");
-    expect(ctx.columnId).toBe("name");
-    expect(ctx.viewRowIndex).toBe(1);
-    expect(ctx.viewColumnIndex).toBe(0);
-    expect(event).toBeInstanceOf(MouseEvent);
+    expect(ctx.event).toBeInstanceOf(MouseEvent);
   });
 
   it("onCellDoubleClick fires even on a readOnly grid", () => {
@@ -516,15 +528,25 @@ describe("DOM cell events", () => {
     expect(onCellDoubleClick).toHaveBeenCalledTimes(1);
   });
 
-  it("onCellContextMenu fires with the cell context and the native event", () => {
+  it("onCellContextMenu fires with one cell ctx that holds the native event", () => {
     const onCellContextMenu = vi.fn();
     render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellContextMenu={onCellContextMenu} />);
     fireEvent.contextMenu(screen.getByRole("gridcell", { name: "Row 1" }));
     expect(onCellContextMenu).toHaveBeenCalledTimes(1);
-    const [ctx, event] = onCellContextMenu.mock.calls[0]! as [{ row: unknown; rowId: string; viewRowIndex: number }, MouseEvent];
-    expect(ctx.rowId).toBe("2");
-    expect(ctx.viewRowIndex).toBe(1);
-    expect(event).toBeInstanceOf(MouseEvent);
+    const args = onCellContextMenu.mock.calls[0]!;
+    expect(args).toHaveLength(1);
+    expect(args[0]).toMatchObject({ rowId: "2", viewRowIndex: 1, event: expect.any(MouseEvent) });
+  });
+
+  it("warns once in development when a mouse handler declares the event as a second parameter", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // a 2.1 handler `(ctx, event) => ...` that slipped past the types, as in plain JS
+    const legacy = Object.defineProperty(() => {}, "length", { value: 2 });
+    const { rerender } = render(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellClick={legacy} />);
+    rerender(<DataGrid data={rows()} columns={columns} getRowId={(r) => r.id} onCellClick={legacy} onCellContextMenu={() => {}} />);
+    const messages = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("ctx.event"));
+    warn.mockRestore();
+    expect(messages).toEqual([expect.stringContaining("onCellClick")]);
   });
 
   it("onCellDoubleClick and onCellContextMenu ignore events the open editor owns", () => {

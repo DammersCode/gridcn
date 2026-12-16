@@ -34,12 +34,14 @@ const columns = defineColumns<DemoRow>()([
   { id: "score", header: "Logins (30 days)", accessorKey: "score", type: "number", width: 90, flex: 1 },
 ] as const);
 
+const seedRows = generateDemoRows(6);
+
 /**
  * `useDataGridState` quick start: wires data + operation-based history + `onDataChange` together.
  * Edit a cell, then use the buttons (or Ctrl+Z / Ctrl+Y) to undo/redo.
  */
 export default function DataGridHistoryDemo(): ReactNode {
-  const grid = useDataGridState(generateDemoRows(6), { getRowId: (row) => row.id });
+  const grid = useDataGridState(seedRows, { getRowId: (row) => row.id });
 
   return (
     <div className="w-full flex h-[300px] flex-col gap-2">
@@ -56,7 +58,7 @@ export default function DataGridHistoryDemo(): ReactNode {
       </div>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider {...grid} columns={columns}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

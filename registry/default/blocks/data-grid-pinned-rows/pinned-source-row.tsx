@@ -11,7 +11,7 @@ type SourceRowProps = Omit<DataGridPinnedRowProps, "row" | "byColumnId"> & {
   /** Reports the source's server status to the band; clears it on unmount. */
   onStatus: (bandIndex: number, status: ServerAggregateStatus | undefined) => void;
   /** Reports the full server result to `useDataGridPinnedRows`; clears it on unmount. */
-  onResult?: (source: PinnedRowSource, result: ServerAggregateResult | undefined) => void;
+  onResult?: ((source: PinnedRowSource, result: ServerAggregateResult | undefined) => void) | undefined;
 };
 
 function withCells(cells: Readonly<Record<string, unknown>> | undefined, values: Record<string, unknown>): Record<string, unknown> {

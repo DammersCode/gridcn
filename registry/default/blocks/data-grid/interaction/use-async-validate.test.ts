@@ -8,7 +8,7 @@ import type { StandardSchemaV1 } from "../types";
 function mockAsyncSchema<TValue>(
   resolve: (value: unknown) => Promise<{ value: TValue } | { issues: { message: string }[] }>,
 ): StandardSchemaV1<TValue, TValue> {
-  return { "~standard": { version: 1, vendor: "mock", validate: resolve as never } };
+  return { "~standard": { version: 1, vendor: "mock", validate: resolve } };
 }
 
 function mockActions(overrides: Partial<DataGridInternalActions> = {}): DataGridInternalActions {
@@ -50,6 +50,20 @@ describe("useAsyncValidate", () => {
     expect(result.current.pending).toBe(false);
   });
 
+  it("waits for a schema that returns a thenable that is not a native Promise", async () => {
+    const actions = mockActions();
+    // oxlint-disable-next-line unicorn/no-thenable -- a schema library's own promise type
+    const thenable = { then: (resolve: (r: { issues: { message: string }[] }) => void) => resolve({ issues: [{ message: "taken" }] }) };
+    const schema = mockAsyncSchema<number>(() => thenable as never);
+    const column = { id: "c", header: "C", validate: schema } as unknown as AnyColumnDef;
+    const { result } = renderHook(() => useAsyncValidate(actions, column));
+
+    await act(async () => result.current.commit(5));
+
+    expect(actions._commitCellEdit).not.toHaveBeenCalled();
+    expect(actions._setEditingError).toHaveBeenCalledWith("taken");
+  });
+
   it("async schema: sets pending true, then commits result.value on success and clears pending", async () => {
     const actions = mockActions();
     let resolveFn: (r: { value: number }) => void = () => {};
@@ -69,11 +83,11 @@ describe("useAsyncValidate", () => {
     });
 
     expect(result.current.pending).toBe(false);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(10, { dx: 0, dy: 1 });
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(10, { dx: 0, dy: 1 }, { value: 10 });
     expect(actions._setEditingError).not.toHaveBeenCalled();
   });
 
-  it("async schema: sets editingError on issues, leaves commitCellEdit uncalled, and clears pending", async () => {
+  it("async schema: sets editingError on issues, leaves commitEditing uncalled, and clears pending", async () => {
     const actions = mockActions();
     let resolveFn: (r: { issues: { message: string }[] }) => void = () => {};
     const schema = mockAsyncSchema<number>(
@@ -114,7 +128,7 @@ describe("useAsyncValidate", () => {
 
     // the raw value (NOT a schema-transformed one — a rejection carries none) commits, flagged
     expect(result.current.pending).toBe(false);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(5, { dx: 0, dy: 1 }, "soft fail");
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(5, { dx: 0, dy: 1 }, { error: "soft fail" });
     expect(actions._setEditingError).not.toHaveBeenCalled();
   });
 
@@ -149,7 +163,7 @@ describe("useAsyncValidate", () => {
     const actions = mockActions();
     const resolvers: ((r: { value: number }) => void)[] = [];
     const schema = mockAsyncSchema<number>(
-      () => new Promise((resolve) => resolvers.push(resolve as (r: { value: number }) => void)),
+      () => new Promise((resolve) => resolvers.push(resolve)),
     );
     const column = { id: "c", header: "C", validate: schema } as unknown as AnyColumnDef;
     const { result } = renderHook(() => useAsyncValidate(actions, column));
@@ -169,7 +183,7 @@ describe("useAsyncValidate", () => {
       await Promise.resolve();
     });
     expect(actions._commitCellEdit).toHaveBeenCalledTimes(1);
-    expect(actions._commitCellEdit).toHaveBeenCalledWith(222, { dx: 1, dy: 0 });
+    expect(actions._commitCellEdit).toHaveBeenCalledWith(222, { dx: 1, dy: 0 }, { value: 222 });
   });
 
   it("a synchronously throwing validator rejects the edit with its message, never commits", () => {

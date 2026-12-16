@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hasBlankOperand } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { defineColumnMap } from "./column-map";
 import { QueryError } from "./errors";
 import { parseQuery } from "./parse-query";
@@ -41,27 +42,64 @@ const code = (run: () => unknown): string | undefined => {
 
 describe("blank operands", () => {
   it.each([
-    ["equals", "", { t: "leaf" }],
-    ["notEquals", "", { t: "leaf" }],
-    ["contains", "", { t: "true" }],
-    ["startsWith", "", { t: "true" }],
-    ["endsWith", "", { t: "true" }],
-    ["notContains", "", { t: "false" }],
-    ["gt", "", { t: "false" }],
-    ["gte", "", { t: "false" }],
-    ["lt", "", { t: "leaf" }],
-    ["lte", "", { t: "leaf" }],
-    ["isBetween", ["", ""], { t: "leaf" }],
-    ["isAnyOf", [], { t: "false" }],
-    ["isNoneOf", [], { t: "true" }],
-  ])("%s with a blank operand", (operator, value, expected) => {
-    expect(only([leaf("name", operator as string, value)])).toMatchObject(expected);
+    ["equals", ""],
+    ["notEquals", ""],
+    ["contains", ""],
+    ["startsWith", ""],
+    ["endsWith", ""],
+    ["notContains", ""],
+    ["gt", ""],
+    ["gte", ""],
+    ["lt", ""],
+    ["lte", ""],
+    ["equals", undefined],
+    ["isBetween", ["", ""]],
+    ["isAnyOf", []],
+    ["isNoneOf", []],
+  ])("%s %j is left out, also before the kind check", (operator, value) => {
+    expect(only([leaf("name", operator, value)])).toEqual({ t: "true" });
+    expect(only([leaf("qty", operator, value)])).toEqual({ t: "true" });
   });
 
-  it("maps the blank operand before the kind check", () => {
-    expect(only([leaf("qty", "contains", "")]).t).toBe("true");
-    expect(test([leaf("qty", "equals", "")])).toEqual({ k: "blank", negate: false });
-    expect(test([leaf("qty", "lt", "")])).toEqual({ k: "blank", negate: true });
+  it.each(["", "\u0301", "\u0301\u0300", "e\u0301", "\u00e9", "a", " "])("leaves a text value %j out exactly when the grid's hasBlankOperand does", (value) => {
+    for (const operator of ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "gt", "lte"]) {
+      expect(only([leaf("name", operator, value)]).t === "true", operator).toBe(hasBlankOperand({ columnId: "name", operator, value }));
+    }
+  });
+
+  it.each([
+    ["inRegion", "́"],
+    ["inAny", []],
+  ])("leaves a custom %s %j out unless the grid stamped requiresValue: false", (operator, value) => {
+    expect(only([leaf("region", operator, value)])).toEqual({ t: "true" });
+    expect(test([{ ...leaf("region", operator, value), requiresValue: false }])).toEqual({ k: "custom", id: operator, value });
+    expect(hasBlankOperand({ columnId: "region", operator, value })).toBe(true);
+  });
+
+  it("leaves the filter out of an or group and a not group", () => {
+    const or = only([{ join: "or", filters: [leaf("name", "equals", "a"), leaf("name", "gt", "")] }]);
+    expect(or).toEqual(only([leaf("name", "equals", "a")]));
+    expect(only([{ join: "and", not: true, filters: [leaf("name", "isAnyOf", [])] }])).toEqual({ t: "true" });
+    expect(only([{ join: "or", filters: [leaf("name", "equals", "a"), { join: "and", filters: [leaf("name", "gt", "")] }] }])).toEqual(only([leaf("name", "equals", "a")]));
+  });
+
+  it("keeps empty, notEmpty, and a blank list entry", () => {
+    expect(test([leaf("name", "empty")])).toMatchObject({ k: "blank", negate: false });
+    expect(test([leaf("name", "notEmpty")])).toMatchObject({ k: "blank", negate: true });
+    expect(test([leaf("name", "isAnyOf", [""])])).toMatchObject({ k: "blank", negate: false });
+  });
+
+  it.each([
+    ["equals", 5],
+    ["contains", { a: 1 }],
+    ["gt", true],
+    ["isAnyOf", [101, 102]],
+    ["isAnyOf", "101"],
+    ["isNoneOf", ["a", 1]],
+    ["isBetween", [1, 2]],
+    ["isBetween", "1..2"],
+  ])("refuses %s with a wrong-typed value %j instead of leaving the filter out", (operator, value) => {
+    expect(code(() => only([leaf("id", operator, value)]))).toBe("invalid-value");
   });
 
   it("keeps an open side of isBetween", () => {
@@ -294,6 +332,29 @@ describe("tree, sorts, ranges, search", () => {
     expect(code(() => rows([], {}, { searchText: "x".repeat(501) }))).toBe("invalid-value");
   });
 
+  it("needs every search word in some searchable column, with a quoted phrase as one word", () => {
+    const shape = (p: Predicate): unknown => (p.t === "and" || p.t === "or" ? { [p.t]: p.items.map(shape) } : p.t === "leaf" && p.test.k === "text" ? `${p.column.id}~${p.test.text}` : p.t);
+    expect(shape(rows([], {}, { searchText: 'ada “new york”' }).where)).toEqual({
+      and: [{ or: ["name~ada", "tag~ada"] }, { or: ["name~new york", "tag~new york"] }],
+    });
+  });
+
+  it("searches the whole text as one phrase with searchByWord false", () => {
+    const where = rows([], {}, { searchText: " ada london ", searchByWord: false }).where;
+    expect(where.t === "or" && where.items.map((item) => (item.t === "leaf" && item.test.k === "text" ? item.test.text : item.t))).toEqual(["ada london", "ada london"]);
+  });
+
+  it("keeps the first 32 distinct search words, as the grid does", () => {
+    const words = Array.from({ length: 40 }, (_, i) => `w${i}`);
+    const where = rows([], {}, { searchText: ["w0", ...words].join(" ") }).where;
+    expect(where.t === "and" && where.items.length).toBe(32);
+  });
+
+  it("keeps the first maxSearchWords search words", () => {
+    const plan = parseQuery({ spec: { sorts: [], filters: [], searchText: "a b c" }, start: 0, end: 10 }, { columns, request: "rows", limits: { maxSearchWords: 2 } });
+    expect(plan.where.t === "and" && plan.where.items.length).toBe(2);
+  });
+
   it("answers a pivot with unsupported and ignores unknown top-level keys", () => {
     expect(code(() => rows([], {}, { pivot: { columnId: "name" } }))).toBe("unsupported");
     expect(code(() => rows([], { signal: {}, extra: 1 }))).toBeUndefined();
@@ -324,6 +385,11 @@ describe("values and aggregates requests", () => {
     const plan = parseQuery({ spec: {}, columnIds: ["qty", "qty", "hid", "nope", "id"] }, { columns: withAggregate, request: "aggregates" });
     expect(plan.columns.map((entry) => entry.column.id)).toEqual(["qty"]);
     expect(parseQuery({ spec: {} }, { columns: withAggregate, request: "aggregates" }).columns).toHaveLength(1);
+  });
+
+  it("rejects a flat filters or searchText body instead of totalling every row", () => {
+    const withAggregate = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, qty: { type: "number", numeric: "int4", aggregate: "sum" } });
+    for (const body of [{ filters: [leaf("qty", "equals", 1)] }, { searchText: "a" }, { spec: null, filters: [] }]) expect(code(() => parseQuery(body, { columns: withAggregate, request: "aggregates" }))).toBe("invalid-request");
   });
 });
 

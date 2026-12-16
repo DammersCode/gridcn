@@ -12,7 +12,7 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridPinnedRows, type UseDataGridPinnedRowsOptions } from "../use-data-grid-pinned-rows";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { cellAt, firstRowHeight, originRebased, rowAt, scrollByTicks } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
+import { cellAt, firstRowHeight, originRebased, rowAt, scrollByTicks, settle } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 // real stylesheet — pin/sticky geometry is unverifiable without real layout
 import "@/app/global.css";
 
@@ -42,7 +42,19 @@ const columns = [
 function scrollAndSettle(grid: HTMLElement, top: number) {
   grid.scrollTop = top;
   grid.dispatchEvent(new Event("scroll"));
-  return new Promise((r) => setTimeout(r, 100));
+  return settle();
+}
+
+/** Resolves once `read` returns the same value for several consecutive frames, i.e. a hover transition has finished. */
+async function settleValue(read: () => string, stableFrames = 6, maxFrames = 300) {
+  let last = "";
+  let stable = 0;
+  for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const value = read();
+    stable = value === last ? stable + 1 : 0;
+    last = value;
+  }
 }
 
 /** Renders inside a `DataGridProvider` to hand the surrounding test its imperative `actions` object (same pattern as pinned.browser.test.tsx). */
@@ -279,7 +291,7 @@ describe("pinned rows — selection overlay never bleeds into bands", () => {
 
     actions.selectCellAt({ col: 0, row: 0 });
     actions.extendToAt({ col: 4, row: 9 });
-    await new Promise((r) => setTimeout(r, 50));
+    await settle();
 
     const pinnedCells = [...document.querySelectorAll(gridAttrSelector("pinnedRow"))];
     expect(pinnedCells.length).toBeGreaterThan(0);
@@ -303,7 +315,7 @@ describe("pinned rows — compose with resize and pinned columns", () => {
     document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: rect.right + 40, clientY: rect.top + 5 }));
     await new Promise((r) => requestAnimationFrame(r));
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
-    await new Promise((r) => setTimeout(r, 50));
+    await settle();
 
     const canvas = document.querySelector<HTMLElement>(gridAttrSelector("rowsCanvas"))!;
     const band = document.querySelector<HTMLElement>(gridAttrSelector("pinnedRowBand", "top"))!;
@@ -325,7 +337,7 @@ describe("pinned rows — compose with resize and pinned columns", () => {
 
     grid.scrollLeft = 300;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 100));
+    await settle();
 
     const pinnedCellAfter = document.querySelector<HTMLElement>(`${gridAttrSelector("pinnedRowBand", "top")} ${gridAttrSelector("pinned", "start")}`)!;
     expect(pinnedCellAfter.getBoundingClientRect().left).toBeCloseTo(leftBefore, 0);
@@ -378,12 +390,6 @@ describe("bug fix — pinned-row band opacity", () => {
     { id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 100 },
   ];
 
-  function scrollAndSettle(grid: HTMLElement, top: number) {
-    grid.scrollTop = top;
-    grid.dispatchEvent(new Event("scroll"));
-    return new Promise((r) => setTimeout(r, 50));
-  }
-
   it("a pinned-top-row cell's background has no alpha while data scrolls beneath it, unlike the translucent unpinned tint", async () => {
     await render(
       <div style={{ height: 300, width: 300 }}>
@@ -413,7 +419,7 @@ describe("bug fix — pinned-row band opacity", () => {
     const pinnedCell = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinnedRow")}`)!;
 
     await userEvent.hover(pinnedCell);
-    await new Promise((r) => setTimeout(r, 50));
+    await settleValue(() => getComputedStyle(pinnedCell).backgroundColor);
 
     expect(getComputedStyle(pinnedCell).backgroundColor).not.toMatch(/\/\s*0(\.\d+)?\s*\)|,\s*0(\.\d+)?\s*\)$/);
   });
@@ -426,16 +432,17 @@ describe("bug fix — pinned-row band opacity", () => {
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const pinnedCell = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinnedRow")}`)!;
+    const pinnedColor = () => getComputedStyle(pinnedCell).backgroundColor;
     await userEvent.hover(document.body);
-    await new Promise((r) => setTimeout(r, 200));
+    await settleValue(pinnedColor);
     const resting = getComputedStyle(pinnedCell).backgroundColor;
 
     await userEvent.hover(pinnedCell);
-    await new Promise((r) => setTimeout(r, 200));
+    await settleValue(pinnedColor);
     expect(getComputedStyle(pinnedCell).backgroundColor).not.toBe(resting);
 
     await userEvent.hover(document.body);
-    await new Promise((r) => setTimeout(r, 200));
+    await settleValue(pinnedColor);
     expect(getComputedStyle(pinnedCell).backgroundColor).toBe(resting);
   });
 });
@@ -443,7 +450,7 @@ describe("bug fix — pinned-row band opacity", () => {
 describe("pinned rows — after a scroll beyond the origin rebase", () => {
   const band = (edge: "top" | "bottom") => document.querySelector<HTMLElement>(gridAttrSelector("pinnedRowBand", edge))!;
   const pinnedCell = (edge: "top" | "bottom") => band(edge).querySelector<HTMLElement>('[role="gridcell"]')!;
-  const settle = (ms = 200) => new Promise((r) => setTimeout(r, ms));
+  const settleHover = () => settleValue(() => [pinnedCell("top"), pinnedCell("bottom"), rowAt(603)].map((el) => getComputedStyle(el).backgroundColor).join());
   const expectBandsAt = (top: DOMRect, bottom: DOMRect) => {
     expect(Math.abs(band("top").getBoundingClientRect().top - top.top)).toBeLessThanOrEqual(1);
     expect(Math.abs(band("top").getBoundingClientRect().bottom - top.bottom)).toBeLessThanOrEqual(1);
@@ -467,18 +474,18 @@ describe("pinned rows — after a scroll beyond the origin rebase", () => {
     expectBandsAt(topAtRest, bottomAtRest);
 
     await userEvent.hover(document.body);
-    await settle();
+    await settleHover();
     const restingTop = getComputedStyle(pinnedCell("top")).backgroundColor;
     const restingBottom = getComputedStyle(pinnedCell("bottom")).backgroundColor;
     const restingData = getComputedStyle(rowAt(603)).backgroundColor;
     await userEvent.hover(pinnedCell("top"));
-    await settle();
+    await settleHover();
     expect(getComputedStyle(pinnedCell("top")).backgroundColor).not.toBe(restingTop);
     await userEvent.hover(pinnedCell("bottom"));
-    await settle();
+    await settleHover();
     expect(getComputedStyle(pinnedCell("bottom")).backgroundColor).not.toBe(restingBottom);
     await userEvent.hover(cellAt(603, "name"));
-    await settle();
+    await settleHover();
     expect(getComputedStyle(rowAt(603)).backgroundColor).not.toBe(restingData);
     expect(getComputedStyle(pinnedCell("top")).backgroundColor).toBe(restingTop);
 

@@ -1,8 +1,9 @@
-import type { GridAction, Keymap } from "../types";
+import type { Keymap } from "../types";
 import type { DataGridPlugin, GridCommand } from "../types";
 import type { PluginCellMenuCtx, PluginMenuItem } from "../plugin-menu-types";
-import { BUILTIN_ACTIONS, DEFAULT_KEYMAP } from "../keyboard";
+import { DEFAULT_KEYMAP } from "../keyboard";
 import { bindingSignature } from "../keyboard/match-keymap";
+import { reportCallbackErrorOnce } from "./write-ack";
 import type {
   ResolvedBandSegment,
   ResolvedPluginMount,
@@ -10,6 +11,10 @@ import type {
   ResolvedPlugins,
   PluginDataChangeObserver,
 } from "./types";
+import { at } from "../lib/typed";
+import { isBuiltInAction } from "../keyboard/default-keymap";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The shared empty identity: a grid with no plugins never allocates a fresh resolved object per config sync. */
 export const EMPTY_PLUGINS: ResolvedPlugins = {
@@ -34,8 +39,8 @@ export function pluginsListEqual(a: readonly DataGridPlugin[] | undefined, b: re
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const pa = a[i]!;
-    const pb = b[i]!;
+    const pa = at(a, i);
+    const pb = at(b, i);
     if (pa.name !== pb.name || pa.Overlay !== pb.Overlay || pa.rowBands !== pb.rowBands || pa.onDataChange !== pb.onDataChange) {
       return false;
     }
@@ -64,7 +69,7 @@ export function claimPluginAttachments(
   const kept: DataGridPlugin[] = [];
   for (const plugin of list) {
     if (ownedByAnotherStore(plugin, store)) {
-      warn(
+      if (process.env.NODE_ENV !== "production") warn(
         `attach:${plugin.name}`,
         `plugin "${plugin.name}" is already attached to another grid; a plugin instance attaches to one grid — pass a fresh plugin object (the add-on hook's result) to each grid`,
       );
@@ -94,10 +99,10 @@ export function warnPluginComponentRemounts(
     const prev = oldList.find((p) => p.name === next.name);
     if (!prev) continue;
     if (prev.Overlay !== undefined && prev.Overlay !== next.Overlay) {
-      warn(`remount-overlay:${next.name}`, `plugin "${next.name}"'s Overlay component identity changed; the overlay remounts and loses its state`);
+      if (process.env.NODE_ENV !== "production") warn(`remount-overlay:${next.name}`, `plugin "${next.name}"'s Overlay component identity changed; the overlay remounts and loses its state`);
     }
     if (prev.Mount !== undefined && prev.Mount !== next.Mount) {
-      warn(`remount-mount:${next.name}`, `plugin "${next.name}"'s Mount component identity changed; the mount remounts and loses its state`);
+      if (process.env.NODE_ENV !== "production") warn(`remount-mount:${next.name}`, `plugin "${next.name}"'s Mount component identity changed; the mount remounts and loses its state`);
     }
   }
 }
@@ -114,7 +119,7 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const unique: DataGridPlugin[] = [];
   for (const plugin of list) {
     if (seen.has(plugin.name)) {
-      warn(
+      if (process.env.NODE_ENV !== "production") warn(
         `name:${plugin.name}`,
         `two plugins named "${plugin.name}"; the later one is ignored — the name is the plugin's React key and its identity`,
       );
@@ -127,12 +132,13 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   const mounts: ResolvedPluginMount[] = [];
   const observers: PluginDataChangeObserver[] = [];
   const cellMenuItems: ResolvedPlugins["cellMenuItems"][number][] = [];
-  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] };
+  const bands = { top: [] as ResolvedBandSegment[], bottom: [] as ResolvedBandSegment[] }; // empty-array literals need their element type
   for (const plugin of unique) {
     if (plugin.Overlay) overlays.push({ name: plugin.name, Overlay: plugin.Overlay });
     if (plugin.Mount) mounts.push({ name: plugin.name, Mount: plugin.Mount });
     if (plugin.onDataChange) observers.push(plugin.onDataChange);
-    if (plugin.cellMenuItems) cellMenuItems.push((ctx) => plugin.cellMenuItems!(ctx));
+    const items = plugin.cellMenuItems;
+    if (items) cellMenuItems.push((ctx) => items(ctx));
     if (plugin.rowBands) {
       const { top, bottom, render } = plugin.rowBands;
       if (top && top.length > 0) bands.top.push({ name: plugin.name, rows: top, render });
@@ -142,13 +148,13 @@ export function resolvePlugins(list: readonly DataGridPlugin[], warn: PluginWarn
   return { list: unique.length === list.length ? list : unique, overlays, bands, mounts, observers, cellMenuItems };
 }
 
-/** The plugins' cell menu items in plugin order; a throwing plugin adds none and logs a console error. */
+/** The plugins' cell menu items in plugin order; a throwing plugin adds none, and its first throw goes to `reportError` after the render. */
 export function pluginCellMenuItems(plugins: ResolvedPlugins, ctx: PluginCellMenuCtx): PluginMenuItem[] {
   return plugins.cellMenuItems.flatMap((items) => {
     try {
       return [...items(ctx)];
     } catch (error) {
-      console.error("[data-grid] plugin cellMenuItems threw:", error);
+      reportCallbackErrorOnce(items, "cellMenuItems", "plugin cellMenuItems threw:", error);
       return [];
     }
   });
@@ -170,8 +176,8 @@ export function mergePluginCommands(
   for (const plugin of plugins) {
     if (!plugin.commands) continue;
     for (const [name, command] of Object.entries(plugin.commands)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
-        warn(
+      if (isBuiltInAction(name)) {
+        if (process.env.NODE_ENV !== "production") warn(
           `cmd-builtin:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s command "${name}" names a built-in action and is dropped — plugins cannot replace core behavior`,
         );
@@ -179,7 +185,7 @@ export function mergePluginCommands(
       }
       const prior = sourceOf[name];
       if (prior !== undefined) {
-        warn(`cmd-conflict:${name}:${prior}:${plugin.name}`, `plugins "${prior}" and "${plugin.name}" both define command "${name}"; the first plugin keeps it and the later command is dropped`);
+        if (process.env.NODE_ENV !== "production") warn(`cmd-conflict:${name}:${prior}:${plugin.name}`, `plugins "${prior}" and "${plugin.name}" both define command "${name}"; the first plugin keeps it and the later command is dropped`);
         continue;
       }
       merged[name] = command;
@@ -223,15 +229,15 @@ export function mergePluginKeymaps(
   for (const plugin of plugins) {
     const entries = { ...commandKeys(plugin.commands), ...plugin.keymap };
     for (const [name, bindings] of Object.entries(entries)) {
-      if ((BUILTIN_ACTIONS as readonly string[]).includes(name)) {
-        warn(
+      if (isBuiltInAction(name)) {
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-unpluggable:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}", which is a built-in action; the entry is dropped — a plugin keymap binds the plugin's own commands`,
         );
         continue;
       }
       if (!plugin.commands || !(name in plugin.commands)) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-unknown:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s keymap binds "${name}" but the plugin defines no such command; the entry is dropped — a plugin keymap binds the plugin's own commands only`,
         );
@@ -247,16 +253,16 @@ export function mergePluginKeymaps(
       }
       const kept = given.filter((binding) => !taken.has(bindingSignature(binding)));
       if (kept.length < given.length) {
-        warn(
+        if (process.env.NODE_ENV !== "production") warn(
           `keymap-collide:${plugin.name}:${name}`,
           `plugin "${plugin.name}"'s binding for "${name}" repeats a key that another action, the default keymap, or the consumer's keymap already binds; the colliding binding is dropped`,
         );
       }
-      if (kept.length > 0 || given.length === 0) merged[name as GridAction] = kept;
+      if (kept.length > 0 || given.length === 0) merged[name] = kept;
       if (takesSearchKey && merged.focusSearch) {
         const keptSignatures = new Set(kept.map((binding) => bindingSignature(binding)));
         const searchKeys = merged.focusSearch.filter((binding) => !keptSignatures.has(bindingSignature(binding)));
-        if (searchKeys.length < merged.focusSearch.length && plugin.name !== FIND_REPLACE_PLUGIN) {
+        if (process.env.NODE_ENV !== "production" && searchKeys.length < merged.focusSearch.length && plugin.name !== FIND_REPLACE_PLUGIN) {
           warn(
             `keymap-search:${plugin.name}:${name}`,
             `plugin "${plugin.name}"'s binding for "${name}" takes the focusSearch key, so the key no longer focuses the toolbar search; set keymap.focusSearch to keep a search key or to [] to hand the key over`,

@@ -9,9 +9,10 @@ import { createDataGridStore } from "../store/create-store";
 import { groupRowMetaAt } from "../store/group-positions";
 import { groupIdOf } from "../store/group-state";
 import { pivotCellText } from "../store/pivot-view";
-import { useDataGridStoreApi } from "../store/provider";
+import { useDataGridRawStore } from "../store/provider";
 import type { InternalSyncProps } from "../store/types";
 import { viewIndex } from "../types";
+import { stubCanvasMeasure } from "@/registry/default/blocks/data-grid/test/canvas-measure.test-helper";
 
 type Row = { id: string; region: string; country: string; year: number; amount: number };
 
@@ -169,9 +170,9 @@ describe("the store on nested pivot rows", () => {
     const { state } = make();
     const key = state().visibleColumns[0];
     expect([0, 1, 2].map((row) => pivotCellText(state(), row, key))).toEqual(["EU", "DE", "FR"]);
-    state().actions.setSearch("FR");
+    state().actions.setSearchText("FR");
     expect(state().searchMatches).toEqual([{ row: 2, columnId: "region" }]);
-    state().actions.setSearch("9");
+    state().actions.setSearchText("9");
     expect(state().searchMatches).toEqual([{ row: 2, columnId: state().visibleColumns[1]!.id }]);
   });
 
@@ -184,7 +185,7 @@ describe("the store on nested pivot rows", () => {
       state().actions.commitCellValueAt({ col: 0, row }, "XX");
       state().actions.setRowCheckedAt(viewIndex(row), true);
     }
-    state().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: generated, value: 9 }], "paste");
+    state().actions.applyCellUpdates([{ viewRowIndex: 1, columnId: generated, value: 9 }], { source: "paste" });
     expect(onDataChange).not.toHaveBeenCalled();
     expect(state().selection.rows.length).toBe(0);
   });
@@ -201,10 +202,7 @@ describe("the store on nested pivot rows", () => {
 });
 
 describe("autosize of the groupBy column on nested pivot rows", () => {
-  beforeAll(() => {
-    HTMLCanvasElement.prototype.getContext = ((contextId: string) =>
-      contextId === "2d" ? { set font(_value: string) {}, measureText: (text: string) => ({ width: text.length * 7 }) } : null) as typeof HTMLCanvasElement.prototype.getContext;
-  });
+  beforeAll(() => stubCanvasMeasure());
 
   const keyWidth = (rows: ServerGroupSlot[], metrics: Record<string, number> = {}) => {
     const { store, state } = make({ groupLayout: { rows, leafCount: 8, pivot: held } });
@@ -229,7 +227,7 @@ describe("autosize of the groupBy column on nested pivot rows", () => {
 describe("the group-row menu on nested pivot rows", () => {
   const specsAt = (row: number) => {
     const wrapper = ({ children }: { children: ReactNode }) => <DataGridProvider {...providerProps(openLayout, {})}>{children}</DataGridProvider>;
-    const { result } = renderHook(() => ({ specs: useDefaultGroupRowMenuItems(row), store: useDataGridStoreApi() }), { wrapper });
+    const { result } = renderHook(() => ({ specs: useDefaultGroupRowMenuItems(row), store: useDataGridRawStore() }), { wrapper });
     return result.current.specs.map((spec) => spec.id);
   };
 

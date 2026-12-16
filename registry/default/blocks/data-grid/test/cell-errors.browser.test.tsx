@@ -12,12 +12,14 @@ import {
   type ColumnDef,
 } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { frame } from "./frame-wait.test-helper";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 // real stylesheet so Tailwind's ring/tint utilities actually apply
 import "@/app/global.css";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string; age: number };
+const TOOLTIP_DELAY_FRAMES = 60;
 
 function makeRows(count: number): Row[] {
   return Array.from({ length: count }, (_, i) => ({ id: `row-${i}`, name: `Person ${i}`, age: 20 + i }));
@@ -31,7 +33,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 
 /** Grabs the live store API from inside the provider (setCellErrors isn't wired to any UI gesture, so tests drive it directly, exactly like a real onDataChange `.catch()` handler would). */
 function StoreCapture({ onReady }: { onReady: (store: StoreApi<DataGridStoreState>) => void }) {
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   const firedRef = useRef(false);
   if (!firedRef.current) {
     firedRef.current = true;
@@ -113,8 +115,10 @@ describe("cell-errors: display", () => {
 
     const nameCell = document.querySelectorAll<HTMLElement>('[role="gridcell"][data-column-id="name"]')[0]!;
     await userEvent.hover(nameCell);
-    await new Promise((r) => setTimeout(r, 800)); // past the tooltip's open delay
-    expect(tooltipText()).toBeNull();
+    for (let i = 0; i < TOOLTIP_DELAY_FRAMES; i++) {
+      await frame();
+      expect(tooltipText()).toBeNull();
+    }
     expect(nameCell).not.toHaveAttribute("aria-invalid");
   });
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid, useDataGridActions, type ColumnDef, type DataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { resetWarnDevOnce } from "@/registry/default/blocks/data-grid/is-dev";
 import {
   DataGridAggregateReporter,
   useDataGridAggregate,
@@ -231,7 +232,7 @@ describe("useDataGridAggregate — filter-awareness", () => {
     expect(results.at(-1)).toEqual({ qty: 15 });
 
     act(() => {
-      actions.setFilters([{ columnId: "qty", operator: "gt", value: "2" }]);
+      actions.setFilterState([{ columnId: "qty", operator: "gt", value: "2" }]);
     });
     // qty 3 + 4 + 5 = 12, not the unfiltered 15.
     expect(results.at(-1)).toEqual({ qty: 12 });
@@ -252,7 +253,7 @@ describe("useDataGridAggregate — filter-awareness", () => {
     expect(results.at(-1)).toEqual({ qty: 15 });
 
     act(() => {
-      actions.setFilters([{ columnId: "qty", operator: "gt", value: "2" }]);
+      actions.setFilterState([{ columnId: "qty", operator: "gt", value: "2" }]);
     });
     expect(results.at(-1)).toEqual({ qty: 15 });
   });
@@ -284,6 +285,56 @@ describe("DataGridAggregateReporter — effect stability", () => {
     const { getByTestId } = render(<Parent />);
     expect(getByTestId("totals").textContent).toBe("6");
     expect(onTotalsChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns once in development that the reporter is deprecated", () => {
+    resetWarnDevOnce();
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    render(
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter specs={{ qty: "sum" }} onChange={() => {}} />
+        <DataGridAggregateReporter specs={{ qty: "avg" }} onChange={() => {}} />
+      </DataGrid>,
+    );
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridAggregateReporter` is deprecated"))).toHaveLength(1);
+  });
+
+  it("warns once per grid that the reporter is deprecated", () => {
+    const warn = console.warn;
+    const texts: string[] = [];
+    console.warn = (text: unknown) => void texts.push(String(text));
+    const grid = () => (
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter specs={{ qty: "sum" }} onChange={() => {}} />
+        <DataGridAggregateReporter specs={{ qty: "avg" }} onChange={() => {}} />
+      </DataGrid>
+    );
+    render(grid());
+    render(grid());
+    console.warn = warn;
+    expect(texts.filter((text) => text.includes("`DataGridAggregateReporter` is deprecated"))).toHaveLength(2);
+  });
+
+  it("sends a throw of onChange to reportError and keeps the grid mounted", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("totals failed");
+    const { getByRole } = render(
+      <DataGrid aria-label="Test" data={makeRows([1, 2])} columns={columns} getRowId={(r) => r.id}>
+        <DataGridAggregateReporter
+          specs={{ qty: "sum" }}
+          onChange={() => {
+            throw failure;
+          }}
+        />
+      </DataGrid>,
+    );
+    expect(getByRole("grid")).toBeTruthy();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -389,7 +440,7 @@ describe("useDataGridAggregate with a __proto__ column id", () => {
     const rows = [1, 2].map((qty, i) => JSON.parse(`{"id":"${i}","__proto__":${qty}}`) as ProtoRow);
     let result: Record<string, unknown> = {};
     function Probe() {
-      result = useDataGridAggregate({ ["__proto__"]: "sum" } as AggregateSpecs);
+      result = useDataGridAggregate({ ["__proto__"]: "sum" });
       return null;
     }
     render(

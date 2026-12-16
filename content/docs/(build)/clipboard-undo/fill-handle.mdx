@@ -30,30 +30,29 @@ const columns = defineColumns<Row>()([
 function MyGrid() {
   const { plugin } = useDataGridFill();
 
-  return <DataGrid defaultData={data} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={data} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
 ## Copy and series [#tiling-vs-series-inference]
 
-The drag snaps to the axis that you move further on. Press <kbd>Escape</kbd> during a drag to cancel it. If the window loses focus or the browser cancels the pointer, the drag ends and fills nothing. By default, the fill repeats the source cells over the target. A single cell repeats, and a two-row source repeats every two rows.
+The drag snaps to the axis that you move further on. Press <kbd>Escape</kbd> during a drag to cancel it. By default, the fill repeats the source cells over the target. A single cell repeats, and a two-row source repeats every two rows.
 
 If the source cells form a series, the fill continues the series instead:
 
-- **Arithmetic runs.** `1, 2, 3` continues as `4, 5, 6`. `10, 20, 30` continues as `40, 50, 60`. Decimal steps work too: `0.5, 1` continues as `1.5, 2.0`.
+- **Arithmetic runs.** `1, 2, 3` continues as `4, 5, 6`. `10, 20, 30` continues as `40, 50, 60`.
 - **Zero-padded numbers.** `001, 002` continues as `003, 004` and keeps the width.
 - **Text with a trailing number.** `Item 1, Item 2` continues as `Item 3, Item 4`.
 
-A series needs two source cells, because one value has no step. An integer with more than 15 digits is an identifier, so the fill copies it. Dates have no series of their own: the fill copies ISO dates such as `2026-01-30, 2026-01-31`. A custom detector below continues real dates.
+A series needs two source cells, because one value has no step. An integer with more than 15 digits is an identifier, so the fill copies it. Dates and times have no series of their own: the fill copies `2026-01-30, 2026-01-31`, `2026/01/31`, `10:59`, and ISO date-times such as `2026-11-27T13:30:00.000Z`. A custom detector below continues dates.
 
 A vertical fill checks the series per column. A horizontal fill checks it per row. The series applies to a column or row only when the `fromText` of each target cell reads every generated value. A `select` column reads a value that names a choice. A `date` column reads a valid date inside `min` and `max`, so it rejects a date after `max`. If `fromText` rejects one generated value, the fill repeats the source in that column or row instead. A value that `validate` rejects is reported and not copied:
 
 - A vertical fill repeats the stored source values of the column. With the choices `Tier 1` to `Tier 3`, the source `Tier 1, Tier 2` fills three cells with `Tier 1, Tier 2, Tier 1`, because `Tier 4` is no choice.
 - A horizontal fill reads the text of each source cell with the `fromText` of the target column. A row that fails repeats the source text. A target column that lacks the label keeps the cell value and reports it to `onValidationError` with source `"fill"`, as a paste does.
-
-After a fill commits, the written cells play a short fade pulse. The pulse plays only for cells in the viewport.
-
-### Forcing a plain copy [#forcing-a-plain-copy]
 
 To force a plain copy, even over a series, hold <kbd>Alt</kbd> (<kbd>Option</kbd> on Mac) at the release of the drag.
 
@@ -64,9 +63,7 @@ The handle is pointer-only and hidden from screen readers. These keys fill from 
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> fills down. It copies the top row of the selection into every row below it.
 - <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd> fills right. It copies the left column into every column to its right.
 
-Both keys use the same copy and series logic as a drag. The source of each key is one row or one column, so the built-in detector always copies. The add-on binds both keys. In a writable grid, outside an edit, <kbd>Ctrl</kbd>+<kbd>R</kbd> fills right and the page does not reload. The `fillDown` and `fillRight` flags of the [global shortcuts](/docs/selection-shortcuts/global-shortcuts) extend them to the whole window. Without this add-on, the grid leaves both keys to the browser. See [Add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions).
-
-### Touch [#touch]
+The source of each key is one row or one column, so these keys copy. `fillSeriesDown` (<kbd>Mod</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd>) and `fillSeriesRight` (<kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd>) seed a series from two rows or columns. Outside an edit, <kbd>Ctrl</kbd>+<kbd>R</kbd> fills right over two or more columns. Over one column, the browser keeps the key. The `fillDown` and `fillRight` flags of the [global shortcuts](/docs/selection-shortcuts/global-shortcuts) extend them to the whole window. Without this add-on, the grid leaves both keys to the browser. See [Add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions).
 
 After a touch selection, the handle is hidden because the selection handle uses the same corner. With the [context menu](/docs/rows-pages-menus/context-menu) add-on, the cell menu shows **Fill down** and **Fill right** instead. They run the same commands.
 
@@ -74,45 +71,41 @@ After a touch selection, the handle is hidden because the selection handle uses 
 
 A fill writes only to cells that accept a write:
 
-- A read-only grid never fills. The handle is hidden and both commands do nothing.
+- A read-only grid never fills. The handle is hidden, and both keys do nothing.
 - In a writable grid, a fill skips the read-only cells and fills the others. A column or a row function can mark a cell read-only. It shows no error, like a paste over a read-only cell.
 - A fill commits as one change. When a column validator rejects a value, the grid reports the rejected cells through `onValidationError` with source `"fill"` and writes the rest.
 
 ## Server mode
 
-A fill works on the rows that the grid holds in memory. It never asks the server for rows. Fill follows the displayed order, so a sorted grid fills in the order that you see.
+A fill works on the rows in memory and never fetches rows. Fill follows the displayed order, so a sorted grid fills in the order that you see.
 
-A fill is one change. The grid applies it, then calls `onDataChange` and `onSave` with the same change. `change.source` is `"fill"`. `change.ops` holds one `update` operation per written row, and each operation lists the changed `cells`. Your `onSave` sends these updates to the server.
-
-A refused fill reverts through `onDataChange` with source `"rollback"`. [Handle refused saves](/docs/save-server/handle-refused-saves) owns the `onSave` contract.
+A fill is one change. The grid applies it, then calls `onDataChange` and `onSave` with the same change. `change.source` is `"fill"`. `change.ops` holds one `update` operation per written row, and each operation lists the changed `cells`. Your `onSave` sends these updates to the server. A refused fill reverts through `onDataChange` with source `"rollback"`. See [Handle refused saves](/docs/save-server/handle-refused-saves).
 
 In scroll mode, a fill target can cover rows that are not loaded. The grid fills the loaded rows, skips the others, and still expands the selection over the whole target. A development warning gives the number of skipped rows. When the fill must reach them, load the rows first. See [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling).
 
-[Data modes](/docs/data-modes) owns the detail for every mode.
-
 ## Options
 
-Pass these options to `useDataGridFill`. Every option is optional:
+Pass these options to `useDataGridFill`. Each is optional:
 
 {/* props: UseDataGridFillOptions */}
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `disabled` | `boolean` | `false` |
-| `processFill` | `(ctx: ProcessFillContext) => string[][] \| false` | none |
+| `enableFill` | `boolean` | `true` |
+| `processFill` | `(payload: ProcessFillContext, ctx: GateContext) => string[][] \| false \| Promise<string[][] \| false>` | none |
 | `detectSeries` | `(values: readonly string[]) => SeriesDescriptor \| null` | built-in detector |
 
-### disabled [#turning-fill-off]
+### enableFill [#turning-fill-off]
 
-`disabled` hides the handle and leaves <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd> to the browser.
+`enableFill: false` hides the handle and leaves <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>D</kbd> and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>R</kbd> to the browser.
 
 ### processFill
 
-`processFill` runs on drag release and on both keyboard commands, before the grid applies the fill. It returns the text grid to write, or `false` to cancel the fill. The grid parses the returned text with the `fromText` of each column and validates it, like a paste. After `false`, the grid writes nothing and the selection does not expand.
+`processFill` runs on drag release and on both keyboard commands, before the grid applies the fill. It returns the text grid to write, or `false` to cancel the fill. The grid parses the returned text with the `fromText` of each column and validates it, like a paste. After `false`, a throw, or a rejection, the grid writes nothing and the selection does not expand.
 
 A promise holds the fill as the `processFill` gate. When it resolves, the selection expands and the cells write. A newer fill, `readOnly`, or a changed row set drops the answer. `useDataGridGatePending` and `gateTimeoutMs` cover the gate.
 
-This option cancels large fills:
+This option cancels fills taller than 100 rows:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -134,7 +127,10 @@ function processFill({ target, cells }: ProcessFillContext) {
 
 function MyGrid() {
   const { plugin } = useDataGridFill({ processFill });
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
@@ -142,7 +138,7 @@ function MyGrid() {
 
 ### detectSeries [#custom-series-detection]
 
-`detectSeries` replaces the built-in detector. It receives the source cell texts along the fill axis, in source order. It returns a `SeriesDescriptor` with an `extrapolate(index)` function, or `null` to copy. `index` counts from the first source cell: `0` is the first source cell, and an up or left fill passes negative indexes. This detector adds date series:
+`detectSeries` replaces the built-in detector. It receives the source cell texts along the fill axis, in source order. It returns a `SeriesDescriptor` with an `extrapolate(index)` function, or `null` to copy. `index` counts from the first source cell: `0` is the first source cell, and an up or left fill passes negative indexes. This detector continues dates up to a week apart:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -165,9 +161,8 @@ const detectDates = (values: readonly string[]): SeriesDescriptor | null => {
   const times = values.map((v) => Date.parse(v));
   if (times.some(Number.isNaN)) return null;
   const step = times[1]! - times[0]!;
-  for (let i = 2; i < times.length; i += 1) {
-    if (times[i]! - times[i - 1]! !== step) return null;
-  }
+  const even = times.every((time, i) => time === times[0]! + step * i);
+  if (!even || !step || Math.abs(step) > 7 * 86_400_000) return null;
   return {
     extrapolate: (index) =>
       new Date(times[0]! + step * index).toISOString().slice(0, 10),
@@ -176,7 +171,10 @@ const detectDates = (values: readonly string[]): SeriesDescriptor | null => {
 
 function MyGrid() {
   const { plugin } = useDataGridFill({ detectSeries: detectDates });
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 

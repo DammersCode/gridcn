@@ -60,7 +60,9 @@ afterEach(cleanup);
 
 it("renders the orders", () => {
   const api = createRef<DataGridApi<Order>>();
-  render(<DataGrid ref={api} data={orders} columns={columns} />);
+  render(
+    <DataGrid aria-label="Rows" ref={api} data={orders} columns={columns} />,
+  );
 
   const grid = screen.getByRole("grid");
   expect(grid.getAttribute("aria-rowcount")).toBe("4");
@@ -68,7 +70,7 @@ it("renders the orders", () => {
   expect(api.current?.getViewRowIds()).toEqual(["1", "2", "3"]);
 
   act(() => {
-    api.current?.actions.setSorts([
+    api.current?.actions.setSortState([
       { columnId: "customer", direction: "desc" },
     ]);
   });
@@ -76,11 +78,11 @@ it("renders the orders", () => {
 });
 ```
 
-`aria-rowcount` counts the header row too. Each row carries `aria-rowindex`, and each cell carries `aria-colindex`, so a test can find a cell by its position. The grid renders only the rows near the viewport. Assert on `aria-rowcount` or on `getViewRowIds()` for the row count of the view, never on the number of `row` elements. With `pageSize`, both count the shown page only.
+`aria-rowcount` counts the header row too, and the error bar row while an error shows. Each row carries `aria-rowindex`, and each cell carries `aria-colindex`, so a test can find a cell by its position. The grid renders only the rows near the viewport. Assert on `aria-rowcount` or on `getViewRowIds()` for the row count of the view, never on the number of `row` elements. With `pageSize`, both count the shown page only.
 
 ## Test in a real browser
 
-Layout, scroll, column widths, and pointer gestures need a browser. The gridcn suite runs these tests in Vitest browser mode with the Playwright provider and Chromium. Each test renders the grid in a box with a fixed height and imports the app stylesheet:
+Layout, scroll, column widths, and pointer gestures need a browser. The gridcn suite runs these tests in Vitest browser mode with the Playwright provider in Chromium, Firefox, and WebKit. Each test renders the grid in a box with a fixed height and imports the app stylesheet:
 
 ```tsx
 import { expect, it } from "vitest";
@@ -97,7 +99,7 @@ const columns = defineColumns<Order>()([
 
 it("renders in a bounded box", async () => {
   await render(
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={[{ id: "1", customer: "Ada" }]}
       columns={columns}
       className="h-[400px]"

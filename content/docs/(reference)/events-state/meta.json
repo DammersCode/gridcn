@@ -3,6 +3,7 @@
   "icon": "Zap",
   "pages": [
     "event-shapes",
+    "per-cell-errors",
     "data-change-events",
     "sort-filter-events",
     "edit-validation-events",

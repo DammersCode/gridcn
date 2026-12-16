@@ -6,7 +6,7 @@ type: feature
 aliases: ["keybindings", "rebind keys", "remap shortcuts", "shortcuts dialog", "hotkey editor", "change keyboard shortcut"]
 ---
 
-The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out actions that do nothing on this grid, such as Undo without the history add-on. The `commands` prop binds keys to your own functions.
+The `keymap` prop on `DataGridProvider` changes the key bindings of the grid. The `data-grid-keybindings` add-on renders them. `useDataGridKeybindings` mounts a dialog that lists the effective keymap with your overrides. It leaves out actions the grid cannot run, such as add-on actions without their add-on. The `commands` prop binds keys to your own functions.
 
 <ComponentPreview name="data-grid-keybindings-demo" />
 
@@ -39,12 +39,12 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
   return (
     <DataGridProvider
-      data={orders}
+      defaultData={orders}
       columns={columns}
       plugins={[keys.plugin]}
     >
       <button type="button" onClick={keys.open}>Shortcuts</button>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Orders">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -77,7 +77,7 @@ export function RedoHint() {
 }
 ```
 
-The labels are `["⌘", "⇧", "Z"]` on macOS and `["Ctrl", "Shift", "Z"]` elsewhere. `ctrl` always renders as `Ctrl`. `BindingChips` follows the same rule. `formatShortcut(binding, isMac)` returns the labels for a platform that you choose, and `isMacPlatform()` reports the platform check.
+The labels are `["⌘", "⇧", "Z"]` on macOS and `["Ctrl", "Shift", "Z"]` elsewhere. `ctrl` always renders as `Ctrl`. `BindingChips` follows the same rule. Inside a grid, `labels.keybindings.keys` names the keys, such as `Strg` for `Ctrl`. `formatShortcut(binding, isMac, keys)` returns the labels for a platform and key names that you choose, and `isMacPlatform()` reports the platform check.
 
 ## Remapping [#remapping]
 
@@ -94,7 +94,7 @@ const columns = defineColumns<Task>()([
 
 export function Tasks({ tasks }: { tasks: Task[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={tasks}
       columns={columns}
       keymap={{
@@ -110,7 +110,7 @@ export function Tasks({ tasks }: { tasks: Task[] }) {
 
 A binding string is modifiers plus a key, joined with `+`. The modifiers are `mod`, `ctrl`, `shift`, and `alt`. `mod` is <kbd>Cmd</kbd> on macOS, iOS, and iPadOS, and <kbd>Ctrl</kbd> elsewhere. `ctrl` is the physical <kbd>Ctrl</kbd> key on every platform. Use it where the OS reserves <kbd>Cmd</kbd>, as `selectColumn` does with <kbd>Ctrl</kbd>+<kbd>Space</kbd>. The modifiers of the event must equal the modifiers of the binding, so the binding `"a"` does not match <kbd>Shift</kbd>+<kbd>A</kbd>.
 
-The key is a letter, a digit, a function key, a named key such as `ArrowUp` or `Enter`, or a printable character. A punctuation binding without `shift` matches with or without <kbd>Shift</kbd>, so `"?"` and `"mod+/"` work on every layout. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#binding-strings) lists the key names and the matching rules. In development, a binding with an unknown modifier or key name warns in the console.
+The key is a letter, a digit, a function key, a named key such as `ArrowUp` or `Enter`, or a printable character. A punctuation binding without `shift` matches with or without <kbd>Shift</kbd>, so `"?"` and `"mod+/"` work on every layout. On a Cyrillic, Greek, or Hebrew layout, `"mod+a"` also matches the physical <kbd>A</kbd> key. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#binding-strings) lists the key names and the matching rules. In development, a binding with an unknown modifier or key name warns in the console.
 
 When two actions share a key combination, the most specific binding wins. On a tie, a `keymap` binding beats a default binding. A `keymap` entry that repeats a default binding counts as the default. Development mode warns once per shared combination that includes a `keymap` binding.
 
@@ -120,7 +120,7 @@ The type-to-replace trigger (`typeToReplace`) has no default binding. Any unboun
 
 The OS or the browser owns some key combinations. A binding on one of them never fires, or the browser acts on the key too. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#reserved-chords) lists them.
 
-Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys while the grid has focus, and the grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
+Two default bindings meet a reserved chord. With the [fill add-on](/docs/clipboard-undo/fill-handle) mounted, `fillDown` (`mod+d`) and `fillRight` (`mod+r`) take their keys over a selection of two rows or two columns. The grid calls `preventDefault` on them. Without the add-on, the browser keeps the keys.
 
 ## Custom commands [#custom-commands]
 
@@ -153,17 +153,17 @@ const commands: Record<string, GridCommand<Order>> = {
 export function OrdersGrid({ orders }: { orders: Order[] }) {
   return (
     <DataGridProvider
-      data={orders}
+      defaultData={orders}
       columns={columns}
       commands={commands}
     >
-      <DataGridRoot />
+      <DataGridRoot aria-label="Orders" />
     </DataGridProvider>
   );
 }
 ```
 
-`keys` are the default keys of the command. An entry for the command name in the `keymap` prop replaces them, and an empty list unbinds the command. `run` receives a `GridCommandCtx` with `api`, `cell`, `viewRowIndex`, `viewColumnIndex`, `row`, and `readOnly`. The grid calls `preventDefault` before `run`, so `mod+s` opens no browser save dialog. When `when` returns `false`, the grid ignores the key and the browser runs its own action. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#custom-commands) lists every field of `GridCommand` and `GridCommandCtx`.
+`keys` are the default keys of the command. An entry for the command name in the `keymap` prop replaces them, and an empty list unbinds the command. `run` receives a `GridCommandCtx` with `api`, `cell`, `viewRowIndex`, `viewColumnIndex`, `row`, and `readOnly`. The grid calls `preventDefault` before `run`, so `mod+s` opens no browser save dialog. A `when` that returns `false` passes the key on, as [Plugin commands](/docs/plugins/plugin-commands-shortcuts) describes. [Shortcut remapping options](/docs/add-options/selection-shortcuts/shortcut-remapping-options#custom-commands) lists every field of `GridCommand`.
 
 On a hole of a scroll-mode grid, `cell` is a placeholder ref that `api` cannot resolve.
 
@@ -171,7 +171,7 @@ On a hole of a scroll-mode grid, `cell` is a placeholder ref that `api` cannot r
 
 Three more rules apply:
 
-- A name that shadows a built-in action wins over it. Development mode warns once. The names of the [add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions) are no built-in actions, so they do not warn.
+- A name that shadows a built-in action wins over it, except where its `when` returns `false`. Development mode warns once. The names of the [add-on actions](/docs/plugins/plugin-commands-shortcuts#add-on-actions) are no built-in actions, so they do not warn.
 - A bound name with neither a built-in handler nor a `commands` entry does nothing. Development mode warns once.
 - A key bound to two or more actions follows the tie rules in [Remapping](#remapping).
 

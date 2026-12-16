@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { computeRowEditsBatch } from "./commit";
+import { computeCellPatchBatch, computeRowEditsBatch } from "./commit";
+import { createRowIndexCache } from "./row-index";
+import { fastestRatio, plainRowWrites } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import type { DataGridStoreState } from "./types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 const ROW_COUNT = 100_000;
 const WRITE_COUNT = 200_000;
-
-// Shared GitHub Actions runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
 
 type WideRow = { [key: string]: number | string | undefined } & { id: string };
 
@@ -63,29 +60,65 @@ function makeMutatingRows(columnCount: number): WideRow[] {
 }
 
 describe("computeRowEditsBatch perf (100k rows)", () => {
-  it("keeps a 200k-write mutating batch below the allocation-heavy ceiling", () => {
+  it("keeps a 200k-write mutating batch within a few same-run row copies", () => {
     const columnCount = 20;
     const columns = makeMutatingColumns(columnCount);
     const rows = makeMutatingRows(columnCount);
     const writes = makeMutatingWrites(columnCount);
     const s = makeState(columns, rows);
 
-    const warmup = computeRowEditsBatch(s, writes);
-    void warmup;
+    let accepted = 0;
+    // The floor: one new row object per write, as the batch allocates.
+    const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
+    const copyRows = () => plainRowWrites(rows, plainWrites);
+    const ms = fastestRatio(() => (accepted = computeRowEditsBatch(s, writes)?.ops.length ?? 0), copyRows);
+    expect(accepted).toBe(ROW_COUNT);
+    // Under coverage, idle and next to 16 busy processes: 1.59-1.86, and a batch timed twice 3.11-4.57.
+    expect(ms.ratio, `commit ${ms.subjectMs.toFixed(0)} ms, row copies ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(2.4);
+  }, 60_000);
 
-    const iterations = 3;
-    const start = performance.now();
-    for (let i = 0; i < iterations; i++) {
-      computeRowEditsBatch(s, writes);
-    }
-    const ms = (performance.now() - start) / iterations;
-    console.log(`commit batch 100k rows / 200k mutating writes / 20 columns: ${ms.toFixed(2)}ms`);
-    // Allocation-bound (one new row object per accepted write); ~5× the ~370ms local mean (×CI_FACTOR on CI).
-    expect(ms).toBeLessThan(2000 * CI_FACTOR);
-    // Warmup + 3 measured iterations of a 100k-row / 200k-write batch exceeds the default 5s
-    // timeout on a slow CI runner (the assertion is a per-iteration mean, not a total), so give
-    // it the same generous wall budget as the no-op test below.
-  }, 30_000);
+  it("reads each written row id once in a patch batch, within a few same-run row copies", () => {
+    const columnCount = 20;
+    const columns = makeMutatingColumns(columnCount);
+    const rows = makeMutatingRows(columnCount);
+    const writes = makeMutatingWrites(columnCount);
+    let idReads = 0;
+    const s = { ...makeState(columns, rows), getRowId: (row: WideRow) => (idReads++, row.id), saveStatus: new Map(), readOnly: false } as unknown as DataGridStoreState;
+    const rowIndex = new Map(rows.map((row, i) => [row.id, i]));
+    const patches = writes.map((write) => ({ rowId: `row-${write.viewRowIndex}`, columnId: write.columnId, value: write.value }));
+    const plainWrites = writes.map((write) => ({ index: write.viewRowIndex, key: write.columnId, value: write.value }));
+    let opCount = 0;
+    const patchBatch = () => {
+      idReads = 0;
+      opCount = computeCellPatchBatch(s, patches, rowIndex, true, "edit").ops.length;
+    };
+    const ms = fastestRatio(patchBatch, () => plainRowWrites(rows, plainWrites));
+    expect(opCount).toBe(ROW_COUNT);
+    // one read per written row: the rename check runs per row, not per cell
+    expect(idReads).toBe(ROW_COUNT);
+    // Under coverage, idle and next to 16 busy processes: 2.11-2.38, and a batch timed twice 4.02-5.47.
+    expect(ms.ratio, `patches ${ms.subjectMs.toFixed(0)} ms, row copies ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(3.1);
+  }, 60_000);
+
+  it("refuses a patch batch that gives every row one id in linear time: a few reads of each patch, within a gross bound of an accepted batch", () => {
+    const count = 20_000;
+    const columns: readonly ColumnDef<WideRow, unknown>[] = [{ id: "id", header: "Id", accessorKey: "id" }, { id: "name", header: "Name", accessorKey: "name" }];
+    const rows = makeWideRows(count);
+    const s = { ...makeState(columns, rows), saveStatus: new Map(), readOnly: false, dataWrite: { rowIndexCache: createRowIndexCache() } } as unknown as DataGridStoreState;
+    const rowIndex = new Map(rows.map((row, i) => [row.id, i]));
+    let rowIdReads = 0;
+    const patches = rows.map((row) => ({ get rowId() { return (rowIdReads++, row.id); }, columnId: "id", value: "same" }));
+    const batch = computeCellPatchBatch(s, patches, rowIndex, true, "edit");
+    expect(batch.ops).toHaveLength(1);
+    expect(batch.skipped).toHaveLength(count - 1);
+    // three reads in the patch loop and one to index the refused cells; a scan per refused cell read count² ids
+    expect(rowIdReads).toBeLessThanOrEqual(4 * count);
+    const plain = rows.map((row) => ({ rowId: row.id, columnId: "id", value: "same" }));
+    const named = rows.map((row) => ({ rowId: row.id, columnId: "name", value: "same" }));
+    const ms = fastestRatio(() => computeCellPatchBatch(s, plain, rowIndex, true, "edit"), () => computeCellPatchBatch(s, named, rowIndex, true, "edit"));
+    // Bounds the skipped-patch bookkeeping, which reads no ids: clean 1.6-1.8 here and 6.6 on Linux, a quadratic skip check 72.
+    expect(ms.ratio, `refusals ${ms.subjectMs.toFixed(0)} ms, accepted ${ms.referenceMs.toFixed(0)} ms`).toBeLessThan(25);
+  }, 60_000);
 
   it("keeps 200k no-op writes column-count independent (Map lookup, not a per-write .find)", () => {
     const makeFixtures = (columnCount: number) => {

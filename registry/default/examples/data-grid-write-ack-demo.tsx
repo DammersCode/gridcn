@@ -40,7 +40,7 @@ function PendingCount(): ReactNode {
 
 /** `onSave` returns a promise: rows show `saving` while it is pending, and a refused cell reverts on its own. */
 export default function DataGridWriteAckDemo(): ReactNode {
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<{ id: string; message: string }[]>([]);
   return (
     <div className="flex w-full flex-col gap-2">
       <p className="m-0 text-sm text-muted-foreground">Edit a name. Type "Al" and press Enter: after the delay the server refuses it and the cell goes back.</p>
@@ -48,10 +48,13 @@ export default function DataGridWriteAckDemo(): ReactNode {
         defaultData={initialRows}
         columns={columns}
         onSave={save}
-        onSaveRejected={({ rejected }: SaveRejectedContext<Row>) => setErrors((prev) => [...rejected.map((r) => r.message ?? "Refused"), ...prev].slice(0, 3))}
+        onSaveRejected={({ rejected }: SaveRejectedContext<Row>) => {
+          const added = rejected.map((r) => ({ id: crypto.randomUUID(), message: r.message ?? "Refused" }));
+          setErrors((prev) => [...added, ...prev].slice(0, 3));
+        }}
       >
         <div className="[&_[data-save-status=failed]]:bg-destructive/10 [&_[data-save-status=saving]]:opacity-60">
-          <DataGridRoot className="h-[320px]">
+          <DataGridRoot aria-label="People" className="h-[320px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -59,11 +62,13 @@ export default function DataGridWriteAckDemo(): ReactNode {
         <PendingCount />
       </DataGridProvider>
       {errors.length > 0 && (
-        <ul role="status" className="m-0 list-none rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-          {errors.map((message, i) => (
-            <li key={i}>{message}</li>
-          ))}
-        </ul>
+        <div role="status" className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-foreground">
+          <ul className="m-0 list-none p-0">
+            {errors.map(({ id, message }) => (
+              <li key={id}>{message}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

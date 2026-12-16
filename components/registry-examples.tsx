@@ -1,19 +1,18 @@
-import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
+"use client";
 
-/**
- * Static import map for every `registry:example` item — dynamic() needs statically analyzable
- * paths (a computed `import(name)` isn't bundleable), so each entry is spelled out.
- * No "use client" here: next/dynamic is called from the server component ComponentPreview,
- * which is fine — each target module is already "use client", and dynamic() returns a component
- * reference, not a function ComponentPreview calls.
- */
+import dynamic from "next/dynamic";
+import type { ComponentType, ReactNode } from "react";
+
+/** Static paths for dynamic(); a Client Component, so Next splits each docs page's demos into their own chunks. */
 const EXAMPLES = {
   "data-grid-minimal-demo": dynamic(() => import("@/registry/default/examples/data-grid-minimal-demo")),
   "data-grid-streaming-demo": dynamic(() => import("@/registry/default/examples/data-grid-streaming-demo")),
   "data-grid-stream-rate-demo": dynamic(() => import("@/registry/default/examples/data-grid-stream-rate-demo")),
   "data-grid-demo": dynamic(() => import("@/registry/default/examples/data-grid-demo")),
   "data-grid-cell-types-demo": dynamic(() => import("@/registry/default/examples/data-grid-cell-types-demo")),
+  "data-grid-number-format-demo": dynamic(() => import("@/registry/default/examples/data-grid-number-format-demo")),
+  "data-grid-select-checkbox-demo": dynamic(() => import("@/registry/default/examples/data-grid-select-checkbox-demo")),
+  "data-grid-text-url-demo": dynamic(() => import("@/registry/default/examples/data-grid-text-url-demo")),
   "data-grid-date-picker-demo": dynamic(() => import("@/registry/default/examples/data-grid-date-picker-demo")),
   "data-grid-sorting-filtering-demo": dynamic(() => import("@/registry/default/examples/data-grid-sorting-filtering-demo")),
   "data-grid-filter-operators-demo": dynamic(() => import("@/registry/default/examples/data-grid-filter-operators-demo")),
@@ -23,6 +22,7 @@ const EXAMPLES = {
   "data-grid-keybindings-demo": dynamic(() => import("@/registry/default/examples/data-grid-keybindings-demo")),
   "data-grid-pointer-demo": dynamic(() => import("@/registry/default/examples/data-grid-pointer-demo")),
   "data-grid-density-demo": dynamic(() => import("@/registry/default/examples/data-grid-density-demo")),
+  "data-grid-scroll-scaling-off-demo": dynamic(() => import("@/registry/default/examples/data-grid-scroll-scaling-off-demo")),
   "data-grid-keyboard-demo": dynamic(() => import("@/registry/default/examples/data-grid-keyboard-demo")),
   "data-grid-toolbar-demo": dynamic(() => import("@/registry/default/examples/data-grid-toolbar-demo")),
   "data-grid-quick-search-demo": dynamic(() => import("@/registry/default/examples/data-grid-quick-search-demo")),
@@ -31,6 +31,7 @@ const EXAMPLES = {
   "data-grid-linked-grids-demo": dynamic(() => import("@/registry/default/examples/data-grid-linked-grids-demo")),
   "data-grid-io-demo": dynamic(() => import("@/registry/default/examples/data-grid-io-demo")),
   "data-grid-io-hooks-demo": dynamic(() => import("@/registry/default/examples/data-grid-io-hooks-demo")),
+  "data-grid-import-new-columns-demo": dynamic(() => import("@/registry/default/examples/data-grid-import-new-columns-demo")),
   "data-grid-export-all-demo": dynamic(() => import("@/registry/default/examples/data-grid-export-all-demo")),
   "data-grid-print-demo": dynamic(() => import("@/registry/default/examples/data-grid-print-demo")),
   "data-grid-url-state-demo": dynamic(() => import("@/registry/default/examples/data-grid-url-state-demo")),
@@ -49,6 +50,7 @@ const EXAMPLES = {
   "data-grid-pinned-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-pinned-rows-demo")),
   "data-grid-server-totals-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-totals-demo")),
   "data-grid-lookup-demo": dynamic(() => import("@/registry/default/examples/data-grid-lookup-demo")),
+  "data-grid-multi-select-demo": dynamic(() => import("@/registry/default/examples/data-grid-multi-select-demo")),
   "data-grid-conditional-styling-demo": dynamic(() => import("@/registry/default/examples/data-grid-conditional-styling-demo")),
   "data-grid-styling-patterns-demo": dynamic(() => import("@/registry/default/examples/data-grid-styling-patterns-demo")),
   "data-grid-lazy-demo": dynamic(() => import("@/registry/default/examples/data-grid-lazy-demo")),
@@ -68,6 +70,8 @@ const EXAMPLES = {
   "data-grid-events-demo": dynamic(() => import("@/registry/default/examples/data-grid-events-demo")),
   "data-grid-custom-cell-demo": dynamic(() => import("@/registry/default/examples/data-grid-custom-cell-demo")),
   "data-grid-validation-demo": dynamic(() => import("@/registry/default/examples/data-grid-validation-demo")),
+  "data-grid-async-validation-demo": dynamic(() => import("@/registry/default/examples/data-grid-async-validation-demo")),
+  "data-grid-error-toasts-demo": dynamic(() => import("@/registry/default/examples/data-grid-error-toasts-demo")),
   "data-grid-async-gates-demo": dynamic(() => import("@/registry/default/examples/data-grid-async-gates-demo")),
   "data-grid-cross-field-demo": dynamic(() => import("@/registry/default/examples/data-grid-cross-field-demo")),
   "data-grid-cell-errors-demo": dynamic(() => import("@/registry/default/examples/data-grid-cell-errors-demo")),
@@ -87,6 +91,11 @@ const EXAMPLES = {
   "data-grid-server-grouping-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-grouping-demo")),
   "data-grid-server-pivot-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-pivot-demo")),
   "data-grid-row-grouping-demo": dynamic(() => import("@/registry/default/examples/data-grid-row-grouping-demo")),
+  "data-grid-tree-data-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-data-demo")),
+  "data-grid-tree-search-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-search-demo")),
+  "data-grid-server-tree-demo": dynamic(() => import("@/registry/default/examples/data-grid-server-tree-demo")),
+  "data-grid-variable-heights-demo": dynamic(() => import("@/registry/default/examples/data-grid-variable-heights-demo")),
+  "data-grid-master-detail-demo": dynamic(() => import("@/registry/default/examples/data-grid-master-detail-demo")),
   "data-grid-pivot-demo": dynamic(() => import("@/registry/default/examples/data-grid-pivot-demo")),
   "data-grid-row-reorder-demo": dynamic(() => import("@/registry/default/examples/data-grid-row-reorder-demo")),
   "data-grid-find-replace-demo": dynamic(() => import("@/registry/default/examples/data-grid-find-replace-demo")),
@@ -97,10 +106,42 @@ const EXAMPLES = {
   "data-grid-views-demo": dynamic(() => import("@/registry/default/examples/data-grid-views-demo")),
   "data-grid-status-bar-demo": dynamic(() => import("@/registry/default/examples/data-grid-status-bar-demo")),
   "data-grid-detail-panel-demo": dynamic(() => import("@/registry/default/examples/data-grid-detail-panel-demo")),
+  "data-grid-date-time-demo": dynamic(() => import("@/registry/default/examples/data-grid-date-time-demo")),
+  "data-grid-veto-keys-demo": dynamic(() => import("@/registry/default/examples/data-grid-veto-keys-demo")),
+  "data-grid-clipboard-process-demo": dynamic(() => import("@/registry/default/examples/data-grid-clipboard-process-demo")),
+  "data-grid-record-undo-demo": dynamic(() => import("@/registry/default/examples/data-grid-record-undo-demo")),
+  "data-grid-gate-timeout-demo": dynamic(() => import("@/registry/default/examples/data-grid-gate-timeout-demo")),
+  "data-grid-render-cell-demo": dynamic(() => import("@/registry/default/examples/data-grid-render-cell-demo")),
+  "data-grid-row-form-demo": dynamic(() => import("@/registry/default/examples/data-grid-row-form-demo")),
+  "data-grid-editable-columns-demo": dynamic(() => import("@/registry/default/examples/data-grid-editable-columns-demo")),
+  "data-grid-role-lock-demo": dynamic(() => import("@/registry/default/examples/data-grid-role-lock-demo")),
+  "data-grid-detail-form-demo": dynamic(() => import("@/registry/default/examples/data-grid-detail-form-demo")),
+  "data-grid-remember-view-demo": dynamic(() => import("@/registry/default/examples/data-grid-remember-view-demo")),
+  "data-grid-bulk-actions-demo": dynamic(() => import("@/registry/default/examples/data-grid-bulk-actions-demo")),
+  "data-grid-plugin-demo": dynamic(() => import("@/registry/default/examples/data-grid-plugin-demo")),
+  "data-grid-tree-checks-demo": dynamic(() => import("@/registry/default/examples/data-grid-tree-checks-demo")),
+  "data-grid-learn-columns-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-columns-demo")),
+  "data-grid-learn-edit-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-edit-demo")),
+  "data-grid-learn-state-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-state-demo")),
+  "data-grid-learn-toolbar-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-toolbar-demo")),
+  "data-grid-learn-style-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-style-demo")),
+  "data-grid-learn-server-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-server-rows-demo")),
+  "data-grid-learn-failures-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-failures-demo")),
+  "data-grid-learn-streaming-demo": dynamic(() => import("@/registry/default/examples/data-grid-learn-streaming-demo")),
+  "data-grid-save-revert-demo": dynamic(() => import("@/registry/default/examples/data-grid-save-revert-demo")),
+  "data-grid-push-verdict-demo": dynamic(() => import("@/registry/default/examples/data-grid-push-verdict-demo")),
+  "data-grid-broadcast-selection-demo": dynamic(() => import("@/registry/default/examples/data-grid-broadcast-selection-demo")),
+  "data-grid-refresh-rows-demo": dynamic(() => import("@/registry/default/examples/data-grid-refresh-rows-demo")),
+  "data-grid-url-pages-demo": dynamic(() => import("@/registry/default/examples/data-grid-url-pages-demo")),
+  "data-grid-selection-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-selection-query-demo")),
+  "data-grid-save-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-save-query-demo")),
+  "data-grid-cursor-query-demo": dynamic(() => import("@/registry/default/examples/data-grid-cursor-query-demo")),
 } satisfies Record<string, ComponentType>;
 
 export type RegistryExampleName = keyof typeof EXAMPLES;
 
-export function getRegistryExample(name: RegistryExampleName): ComponentType {
-  return EXAMPLES[name];
+/** Renders one registry example; server-rendered, with only its own chunk sent to the client. */
+export function RegistryExample({ name }: { name: RegistryExampleName }): ReactNode {
+  const Example = EXAMPLES[name];
+  return <Example />;
 }

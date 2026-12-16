@@ -3,9 +3,9 @@
 import { CellSpan, type CellRenderProps, type CellType } from "@/registry/default/blocks/data-grid/data-grid";
 import { createFilterMatcher } from "@/registry/default/blocks/data-grid/data-grid";
 import type { FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS, sortCollator, UnparseableTextError, useOptionalDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { SET_FILTER_OPERATORS, TEXT_FILTER_OPERATORS, sortCollator, UnparseableTextError, useOptionalDataGridStoreApi, withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { LookupEditor } from "./lookup-editor";
-import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, MAX_KNOWN_LABELS, recallOption, rememberOption, sanitizeOptions, type LookupOptions, type LookupValue } from "./lookup-model";
+import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, MAX_KNOWN_LABELS, recallOption, rememberOption, sanitizeOptions, type LookupOption, type LookupOptions, type LookupValue } from "./lookup-model";
 
 function LookupCell({ value, options, columnId }: CellRenderProps<unknown, LookupValue, LookupOptions>) {
   const grid = useOptionalDataGridStoreApi();
@@ -72,13 +72,20 @@ export const lookupCellType: CellType<unknown, LookupValue, LookupOptions> = {
       if (label !== "" && !recallOption(fetchOptions, label) && unknown.size < MAX_KNOWN_LABELS) unknown.add(label);
     }
     if (unknown.size === 0) return;
-    return resolveLabels({ labels: [...unknown], signal }).then((answer) => {
+    const ctx = { signal };
+    return new Promise<readonly LookupOption[]>((resolve) => resolve(resolveLabels(withPayloadSignal({ labels: [...unknown] }, ctx), ctx))).then((answer) => {
       for (const option of sanitizeOptions(answer, unknown.size, MAX_KNOWN_LABELS)) rememberOption(fetchOptions, option);
     });
   },
   clearValue: () => null,
   isEmpty: (value) => readLookup(value) === null,
   compare: (a, b) => sortCollator().compare(labelOf(a), labelOf(b)),
+  isEqual: (a, b) => {
+    const left = readLookup(a);
+    const right = readLookup(b);
+    if (left === null || right === null) return left === right;
+    return left.value === right.value && left.label === right.label && isUnresolved(a) === isUnresolved(b);
+  },
   toSearchText: (value) => labelOf(value),
   filter: {
     operators: [...TEXT_FILTER_OPERATORS, ...SET_FILTER_OPERATORS],

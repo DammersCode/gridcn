@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, SelectionState } from "../types";
 import { DataGrid, DataGridProvider } from "../data-grid";
-import { getInternalActions, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { getInternalActions, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 import * as selectionStateModule from "../store/selection-state";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -35,7 +35,7 @@ type Props = Partial<DataGridSyncProps<Row>>;
 function mount(props: Props) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Props) => (
@@ -143,10 +143,10 @@ describe("the controlled selection prop", () => {
   it("a row range gesture stays live across a controlled round trip", () => {
     const onSelectionChange = vi.fn();
     const { store, actions, rerender } = mount({ onSelectionChange, checkedRowsLifetime: "until-cleared" });
-    act(() => actions().selectRow(0));
-    act(() => actions().checkRowRange(3));
+    act(() => actions().selectRowAt(0));
+    act(() => getInternalActions(store())._checkRowRangeAt(3));
     rerender({ onSelectionChange, checkedRowsLifetime: "until-cleared", selection: onSelectionChange.mock.lastCall![0] });
-    act(() => actions().checkRowRange(1));
+    act(() => getInternalActions(store())._checkRowRangeAt(1));
     expect(store().getState().selection.rows.toArray()).toEqual([0, 1]);
   });
 
@@ -266,16 +266,16 @@ describe("the controlled selection prop", () => {
     it("a sort keeps the checked records and fires nothing; deleteRows then deletes only them", () => {
       const onSelectionChange = vi.fn();
       const { store, derived } = mount({ onSelectionChange });
-      act(() => store().getState().actions.selectRow(0)); // checks id "1" (Charlie)
+      act(() => store().getState().actions.selectRowAt(0)); // checks id "1" (Charlie)
       expect(derived().rowIds).toEqual(["1"]);
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(derived().rowIds).toEqual(["1"]);
 
-      // Charlie now sits at view row 2: deleting it removes the checked record only.
+      // Charlie sits at view row 2: deleting it removes the checked record only.
       act(() => store().getState().actions.deleteRowsAt(viewIndexes([2])));
       expect(store().getState().data.map((row) => (row as Row).id)).toEqual(["2", "3", "4"]);
     });
@@ -283,10 +283,10 @@ describe("the controlled selection prop", () => {
     it("a filter that drops one checked row fires once, without it", () => {
       const onSelectionChange = vi.fn();
       const { store, derived } = mount({ onSelectionChange });
-      act(() => store().getState().actions.selectRow(0)); // checks id "1"
+      act(() => store().getState().actions.selectRowAt(0)); // checks id "1"
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setFilters([{ columnId: "name", operator: "equals", value: "Dana" }]));
+      act(() => store().getState().actions.setFilterState([{ columnId: "name", operator: "equals", value: "Dana" }]));
 
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
       expect(derived().rowIds).toEqual([]);
@@ -299,11 +299,10 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.extendToAt({ row: 1, col: 0 })); // records {1, 2}
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
-      // The rect no longer covers records {1, 2}: the range collapses onto the cursor's
-      // record (Charlie, now at view row 2).
+      // The rect no longer covers records {1, 2}: the range collapses onto the cursor's record (Charlie, view row 2).
       expect(derived().range).toEqual({
         start: { rowId: "1", columnId: "name" },
         end: { rowId: "1", columnId: "name" },
@@ -317,7 +316,7 @@ describe("the controlled selection prop", () => {
       act(() => store().getState().actions.extendToAt({ row: 3, col: 1 })); // the whole grid
       onSelectionChange.mockClear();
 
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
 
       // The rect still covers every record: the range survives; only its corner refs re-project.
       expect(derived().range!.start).toEqual({ rowId: "2", columnId: "name" });
@@ -325,7 +324,7 @@ describe("the controlled selection prop", () => {
 
       onSelectionChange.mockClear();
       const selectionBefore = store().getState().selection;
-      act(() => store().getState().actions.setSorts([{ columnId: "name", direction: "asc" }]));
+      act(() => store().getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(store().getState().selection).toBe(selectionBefore);
     });

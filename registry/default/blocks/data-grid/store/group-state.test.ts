@@ -6,6 +6,9 @@ import {
   EXPANDED,
   MAX_EXPANDED_IDS,
   expandedTest,
+  laidRuleOf,
+  recordingRule,
+  RULE,
   groupIdOf,
   groupKeyOf,
   isGroupRowId,
@@ -43,6 +46,11 @@ describe("group ids and keys", () => {
     expect(groupKeyOf(Object.create(null))).toBe("");
     expect(groupKeyOf({ toString: () => "obj" })).toBe("obj");
   });
+
+  it("puts an empty list into the empty group", () => {
+    expect(groupKeyOf([])).toBeNull();
+    expect(groupKeyOf(["a", "b"])).toBe("a,b");
+  });
 });
 
 describe("normalizeGroupBy", () => {
@@ -79,11 +87,12 @@ describe("expanded state", () => {
     expect(sameExpanded({ mode: "collapsed", ids: ["a", "b"] }, { mode: "collapsed", ids: ["b", "a"] })).toBe(true);
     expect(sameExpanded(COLLAPSED, EXPANDED)).toBe(false);
     const open = expandedTest({ mode: "collapsed", ids: ["a"] });
-    expect([open("a"), open("b")]).toEqual([true, false]);
+    expect([open("a", 1), open("b", 1)]).toEqual([true, false]);
     const closed = expandedTest({ mode: "expanded", ids: ["a"] });
-    expect([closed("a"), closed("b")]).toEqual([false, true]);
+    expect([closed("a", 1), closed("b", 1)]).toEqual([false, true]);
     expect(toggleExpanded(COLLAPSED, "a")).toEqual({ mode: "collapsed", ids: ["a"] });
     expect(toggleExpanded({ mode: "collapsed", ids: ["a"] }, "a")).toEqual(COLLAPSED);
+    expect(toggleExpanded({ mode: "collapsed", ids: ["b", "a"] }, "c")).toEqual({ mode: "collapsed", ids: ["b", "a", "c"] });
     const full = { mode: "collapsed" as const, ids: Array.from({ length: MAX_EXPANDED_IDS }, (_, i) => `g${i}`) };
     expect(toggleExpanded(full, "new")).toBe(full);
   });
@@ -92,6 +101,7 @@ describe("expanded state", () => {
 describe("aggregateValues", () => {
   it("counts values other than null, undefined, and the empty string", () => {
     expect(aggregateValues("count", [1, "", null, undefined, 0, "x"])).toBe(3);
+    expect(aggregateValues("count", [[], ["a"]])).toBe(1);
     expect(aggregateValues("count", [])).toBe(0);
   });
 
@@ -106,5 +116,22 @@ describe("aggregateValues", () => {
 
   it("passes every value and row to a function", () => {
     expect(aggregateValues((values, rows) => [values.length, rows.length], [1, null], [{}, {}])).toEqual([2, 2]);
+  });
+});
+
+describe("recordingRule", () => {
+  it("keeps the answers of the last layout only, so a long-lived grid does not grow them", () => {
+    const rule = vi.fn(({ rowId }: { rowId: string }) => rowId === "a");
+    const recording = recordingRule(rule);
+    const first = expandedTest(RULE, recording);
+    expect([first("a", 1), first("b", 1)]).toEqual([true, false]);
+    const second = expandedTest(RULE, recording);
+    expect(second("c", 1)).toBe(false);
+    rule.mockClear();
+    const laid = laidRuleOf(recording)!;
+    expect(laid({ rowId: "c", row: undefined, level: 1 })).toBe(false);
+    expect(rule).not.toHaveBeenCalled();
+    expect(laid({ rowId: "a", row: undefined, level: 1 })).toBe(true);
+    expect(rule).toHaveBeenCalledTimes(1);
   });
 });

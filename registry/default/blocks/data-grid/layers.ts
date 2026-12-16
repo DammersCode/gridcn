@@ -31,14 +31,14 @@ export const GRID_LAYER = {
   activePinnedCell: 12,
   /** Row-marker body cell — first in DOM order, so it needs to outrank every data cell. */
   markerCell: 16,
+  /** Pin-edge shadows — above the cells they mark, below the header and pinned bands so their 1px tuck hides under the band border. */
+  pinShadow: 18,
   /** Pinned top/bottom row band — spans the full width above the scrolling body. */
   pinnedRowBand: 20,
   /** Header row — above every body cell, including pinned ones. */
   header: 24,
   /** Pinned header cell, and the marker header, within the header row. */
   pinnedHeader: 28,
-  /** Pin-edge shadows — above the cells whose boundary they mark. */
-  pinShadow: 32,
   /** Selection / fill / presence overlays drawn over the whole grid. */
   overlay: 36,
   /** Loading skeleton — covers everything while the grid has no data to show. */
@@ -48,7 +48,7 @@ export const GRID_LAYER = {
 /** A value from {@link GRID_LAYER}. */
 export type GridLayer = (typeof GRID_LAYER)[keyof typeof GRID_LAYER];
 
-/** The stacking rank a body cell should carry, given its pinned and active state. */
+/** The stacking rank a body cell carries, given its pinned and active state. */
 export function cellLayer(pinned: boolean, active: boolean): number {
   if (pinned) return active ? GRID_LAYER.activePinnedCell : GRID_LAYER.pinnedCell;
   return active ? GRID_LAYER.activeCell : GRID_LAYER.cell;

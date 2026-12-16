@@ -174,7 +174,7 @@ describe("_moveActiveCell", () => {
 });
 
 describe("actions object referential stability with new editing/delete actions", () => {
-  it("keeps the same actions identity across startEditing/commitCellEdit/deleteSelection", () => {
+  it("keeps the same actions identity across startEditing/commitEditing/deleteSelection", () => {
     const onDataChange = vi.fn();
     const wrapper = makeEditWrapper(onDataChange);
     const { result, rerender } = renderHook(() => useDataGridInternalActions(), { wrapper });
@@ -187,7 +187,7 @@ describe("actions object referential stability with new editing/delete actions",
     expect(result.current).toBe(firstActions);
 
     act(() => {
-      result.current.commitCellEdit("X");
+      result.current.commitEditing("X");
     });
     rerender();
     expect(result.current).toBe(firstActions);
@@ -224,6 +224,7 @@ describe("selection config defaults and gating", () => {
       enableColumnSelection: true,
       enableRangeSelection: true,
       enableMultiRange: true,
+      enableMultiRowSelection: true,
       checkedRowsLifetime: "until-click",
     });
   });
@@ -232,7 +233,7 @@ describe("selection config defaults and gating", () => {
     const wrapper = makeConfigWrapper({ enableRowSelection: false });
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
-    act(() => result.current.actions.selectRow(1));
+    act(() => result.current.actions.selectRowAt(1));
 
     expect(result.current.selection.rows.length).toBe(0);
   });
@@ -241,7 +242,7 @@ describe("selection config defaults and gating", () => {
     const wrapper = makeConfigWrapper({ enableColumnSelection: false });
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
-    act(() => result.current.actions.selectColumn(1));
+    act(() => result.current.actions.selectColumnAt(1));
 
     expect(result.current.selection.columns.length).toBe(0);
   });
@@ -289,8 +290,8 @@ describe("selection config defaults and gating", () => {
     const { result } = renderHook(() => ({ actions: useDataGridInternalActions(), selection: useDataGridSelection() }), { wrapper });
 
     act(() => {
-      result.current.actions.selectRow(0);
-      result.current.actions.selectRow(1, { additive: true });
+      result.current.actions.selectRowAt(0);
+      result.current.actions.selectRowAt(1, { additive: true });
     });
 
     // additive demoted to plain: row 1 replaces row 0 rather than joining it.
@@ -496,10 +497,7 @@ describe("marker channel wiring: setRowCheckedAt / setAllRowsChecked / useDataGr
       { wrapper },
     );
 
-    // hasIndex was the old implementation's per-row primitive (one call per view row, in a loop);
-    // the rewrite never calls it at all, using hasAll's O(its own run count) coverage check
-    // instead — asserting zero calls is a direct regression guard against the O(rowCount) loop
-    // coming back, independent of timing.
+    // Zero hasIndex calls guards against the O(rowCount) per-row loop returning; hasAll checks coverage in O(run count).
     const hasIndexSpy = vi.spyOn(CompactSelection.prototype, "hasIndex");
     const hasAllSpy = vi.spyOn(CompactSelection.prototype, "hasAll");
 

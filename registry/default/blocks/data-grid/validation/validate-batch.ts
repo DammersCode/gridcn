@@ -1,12 +1,15 @@
 import type { CellErrorEntry } from "../store/types";
 import type { GridBulkValidationError, StandardSchemaV1Result } from "../types";
 import { toSafeText } from "../cell-types/safe-text";
-import { isDev } from "../is-dev";
 import { isStandardSchema, resolveSchemaResult, runValidatePending, type CellValidate, type ValidateResult } from "./validate-cell";
 import { validateContextsFor, type CellValidateContext } from "./validate-context";
+import type { DataGridLabels } from "../labels";
 import type { AnyColumnDef } from "../store/types";
+import { at } from "../lib/typed";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
-/** How many async cell validations may be in flight at once. A 10k-cell paste against a network-backed schema must not open 10k requests. */
+/** How many async cell validations can be in flight at once. A 10k-cell paste against a network-backed schema must not open 10k requests. */
 export const VALIDATE_CONCURRENCY = 32;
 
 /** A column's `validateMany`: one answer per cell of the write, in order; `null` accepts. */
@@ -18,7 +21,7 @@ const manyWarned = new WeakSet<ValidateMany>();
 /** Adds a once-per-write `validateMany` after `validate`. Beside a Standard Schema it is skipped, with one development warning. */
 export function withValidateMany(validate: CellValidate, many: ValidateMany): CellValidate {
   if (isStandardSchema(validate)) {
-    if (isDev() && !manyWarned.has(many)) {
+    if (process.env.NODE_ENV !== "production" && !manyWarned.has(many)) {
       manyWarned.add(many);
       console.warn("[data-grid] validateMany is ignored on a column whose validate is a Standard Schema; move the rule into the schema or use a function validate.");
     }
@@ -49,7 +52,7 @@ export type ValidateBatchItem = {
   value: unknown;
   row: unknown;
   /** The function form's third argument; without it the validator sees no other rows. */
-  ctx?: CellValidateContext;
+  ctx?: CellValidateContext | undefined;
 };
 
 /**
@@ -71,14 +74,15 @@ export type ValidateBatchItem = {
 export function runValidateBatch(
   items: readonly ValidateBatchItem[],
   concurrency: number = VALIDATE_CONCURRENCY,
+  signal?: AbortSignal,
 ): ValidateResult[] | Promise<ValidateResult[]> {
   const results = new Array<ValidateResult>(items.length);
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i]!; // i < items.length by loop condition
+    const item = at(items, i);
     const pending = runValidateOne(item);
     if (pending instanceof Promise) {
-      return finishAsync(items, results, i, pending, Math.max(1, concurrency));
+      return finishAsync(items, results, i, pending, Math.max(1, concurrency), signal);
     }
     results[i] = pending;
   }
@@ -92,6 +96,12 @@ function runValidateOne(item: ValidateBatchItem): ValidateResult | Promise<Stand
   } catch (error) {
     return { error: errorMessage(error), thrown: true };
   }
+}
+
+/** One cell's verdict, at once when its validator answers at once; a throw or a rejection is that cell's rejection. */
+export function runValidateSettled(item: ValidateBatchItem): ValidateResult | Promise<ValidateResult> {
+  const pending = runValidateOne(item);
+  return pending instanceof Promise ? settle(pending) : pending;
 }
 
 function errorMessage(error: unknown): string {
@@ -110,21 +120,26 @@ async function finishAsync(
   firstIndex: number,
   firstPending: Promise<StandardSchemaV1Result<unknown>>,
   concurrency: number,
+  signal: AbortSignal | undefined,
 ): Promise<ValidateResult[]> {
-  results[firstIndex] = await settle(firstPending);
-
   let next = firstIndex + 1;
   const slot = async (): Promise<void> => {
-    while (next < items.length) {
+    // an aborted batch starts no more validators; the caller drops its results
+    while (next < items.length && !signal?.aborted) {
       const index = next++;
-      const item = items[index]!; // index < items.length, guarded by the while condition
+      const item = at(items, index);
       const pending = runValidateOne(item);
       results[index] = pending instanceof Promise ? await settle(pending) : pending;
     }
   };
+  // The first validation already in flight holds one of the slots.
+  const firstSlot = async (): Promise<void> => {
+    results[firstIndex] = await settle(firstPending);
+    await slot();
+  };
 
-  const slots: Promise<void>[] = [];
-  for (let i = 0; i < concurrency; i++) slots.push(slot());
+  const slots: Promise<void>[] = [firstSlot()];
+  for (let i = 1; i < concurrency; i++) slots.push(slot());
   await Promise.all(slots);
   return results;
 }
@@ -149,11 +164,11 @@ export type BulkCandidate = {
   /** The target row's stable id, so a held batch can re-resolve its position after a reorder. */
   rowId: string;
   /** A `validationMode: "warn"` column: a rejected value still commits and lands in `warnings`. */
-  warn?: boolean;
+  warn?: boolean | undefined;
 };
 
 /** One accepted cell, in `applyCellUpdates`' write shape. `value` is the validator's OUTPUT, so a transforming schema's result is what commits. */
-export type BulkWrite = { viewRowIndex: number; columnId: string; value: unknown; rowId?: string };
+export type BulkWrite = { viewRowIndex: number; columnId: string; value: unknown; rowId?: string | undefined };
 
 /** The settled answer of {@link resolveBulkWrites}: the accepted writes plus every rejected cell (the `onValidationError` payload). */
 export type BulkResolution = { writes: BulkWrite[]; rejected: GridBulkValidationError[]; warnings: CellErrorEntry[] };
@@ -168,8 +183,8 @@ export type BulkResolution = { writes: BulkWrite[]; rejected: GridBulkValidation
  * straight-line behavior; returns a Promise for it when at least one column's schema was async,
  * and the caller holds the batch until it resolves.
  */
-export function resolveBulkWrites(candidates: readonly BulkCandidate[], grid?: { data: readonly unknown[]; columns: readonly AnyColumnDef[] }): BulkResolution | Promise<BulkResolution> {
-  const contexts = grid && candidates.some((candidate) => typeof candidate.validate === "function") ? validateContextsFor(grid.data, grid.columns, candidates) : null;
+export function resolveBulkWrites(candidates: readonly BulkCandidate[], grid?: { data: readonly unknown[]; columns: readonly AnyColumnDef[]; labels?: DataGridLabels | undefined }): BulkResolution | Promise<BulkResolution> {
+  const contexts = grid && candidates.some((candidate) => typeof candidate.validate === "function") ? validateContextsFor(grid.data, grid.columns, candidates, grid.labels) : null;
   const results = runValidateBatch(contexts ? candidates.map((candidate) => ({ ...candidate, ctx: contexts.get(candidate.columnId) })) : candidates);
   if (results instanceof Promise) return results.then((resolved) => toResolution(candidates, resolved, true));
   return toResolution(candidates, results, false);
@@ -186,7 +201,7 @@ function toResolution(candidates: readonly BulkCandidate[], results: readonly Va
   const warnings: CellErrorEntry[] = [];
   for (let i = 0; i < candidates.length; i++) {
     const result = results[i];
-    const candidate = candidates[i]!; // i < candidates.length by loop condition
+    const candidate = at(candidates, i);
     if (result && "error" in result && candidate.warn && !result.thrown) {
       warnings.push({ rowId: candidate.rowId, columnId: candidate.columnId, message: result.error });
       const write: BulkWrite = { viewRowIndex: candidate.viewRowIndex, columnId: candidate.columnId, value: candidate.value };

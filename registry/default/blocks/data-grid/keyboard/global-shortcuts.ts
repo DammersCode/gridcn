@@ -4,7 +4,7 @@ import { matchKeymap, parseBinding } from "./match-keymap";
 import { isMacPlatform } from "./platform";
 
 /**
- * An action the global-shortcut layer may resolve and dispatch while DOM focus is OUTSIDE the
+ * An action the global-shortcut layer can resolve and dispatch while DOM focus is OUTSIDE the
  * grid. The layer is action-generic (the gate + `matchKeymap` + the grid's own dispatch path);
  * the default is `undo`/`redo` only. Extension rule for anything added to
  * {@link DataGridGlobalShortcutActions}: every binding of the added action must be mod-prefixed
@@ -15,7 +15,7 @@ import { isMacPlatform } from "./platform";
 export type GlobalShortcutAction = GridAction;
 
 /**
- * Actions the global-shortcut window layer may enable, each a boolean flag. Core lists the
+ * Actions the global-shortcut window layer can enable, each a boolean flag. Core lists the
  * actions it ships; an add-on that owns a `GridAction` (undo/redo, fill) augments this
  * interface via `declare module` to offer its own flag — see `data-grid-history`'s and
  * `data-grid-fill`'s barrels for the augmentation.
@@ -45,16 +45,17 @@ const DEFAULT_GLOBAL_ACTIONS: readonly string[] = ["undo", "redo"];
 /** A stable content key of a config: every defined flag with its value, so `undo={false}` and `undo={true}` differ. */
 export function globalShortcutsConfigKey(config?: GlobalShortcutsConfig): string {
   if (!config) return "";
-  const flags = config as Record<string, boolean | undefined>;
+  const flags: Record<string, boolean | undefined> = config;
   return Object.keys(flags).filter((name) => flags[name] !== undefined).sort().map((name) => `${name}=${flags[name]}`).join("|");
 }
 
 /** The enabled actions of a config: the default set minus every `false` flag, plus every `true` flag. */
 export function enabledGlobalActions(config?: GlobalShortcutsConfig): readonly GlobalShortcutAction[] {
-  const flags = (config ?? {}) as Partial<Record<GlobalShortcutAction, boolean>>;
-  const kept = DEFAULT_GLOBAL_ACTIONS.filter((action) => flags[action as GlobalShortcutAction] !== false) as GlobalShortcutAction[];
-  const added = (Object.keys(flags) as GlobalShortcutAction[]).filter((action) => flags[action] === true && !kept.includes(action));
-  return [...kept, ...added];
+  const flags: Partial<Record<string, boolean>> = config ?? {};
+  const kept = DEFAULT_GLOBAL_ACTIONS.filter((action) => flags[action] !== false);
+  const added = Object.keys(flags).filter((action) => flags[action] === true && !kept.includes(action));
+  // undo and redo name actions only once the history add-on augments GridActions
+  return [...kept, ...added] as GlobalShortcutAction[];
 }
 
 /** Minimal event shape for {@link resolveGlobalShortcut} — the matcher's `KeymapEvent` plus `isComposing`, `keyCode`, and `defaultPrevented`. */
@@ -67,6 +68,7 @@ export type GlobalShortcutEvent = {
   isComposing: boolean;
   keyCode: number;
   defaultPrevented: boolean;
+  getModifierState?: ((key: string) => boolean) | undefined;
 };
 
 /** DOM-derived facts the hook computes per event; keeps the gate pure. */
@@ -79,13 +81,13 @@ export type GlobalShortcutContext = {
   /** The event target is inside ANY `role="grid"` element (including another grid). */
   targetInAnyGrid: boolean;
   /** The event target is inside a dialog, menu, or listbox; the popup owns its keys. */
-  targetInPopup?: boolean;
+  targetInPopup?: boolean | undefined;
   /** This grid is the last focused opted-in grid (the multi-grid tie-break). */
   ownsFocus: boolean;
   /** An edit session is open; its editor, including a portaled popup, owns the keys. */
-  editing?: boolean;
+  editing?: boolean | undefined;
   /** Limits the keymap match to the actions it accepts. */
-  include?: (action: GridAction) => boolean;
+  include?: ((action: keyof Keymap) => boolean) | undefined;
 };
 
 /**
@@ -112,9 +114,9 @@ export function resolveGlobalShortcut(
   if (ctx.targetInPopup) return null;
   if (!ctx.ownsFocus) return null;
   if (ctx.editing) return null;
-  const action = matchKeymap(event, ctx.keymap, ctx.isMac, ctx.include);
-  if (action === null) return null;
-  if (!ctx.actions.includes(action)) return null;
+  const matched = matchKeymap(event, ctx.keymap, ctx.isMac, ctx.include);
+  const action = ctx.actions.find((enabled) => enabled === matched);
+  if (action === undefined) return null;
   return event.ctrlKey || event.metaKey ? action : null;
 }
 

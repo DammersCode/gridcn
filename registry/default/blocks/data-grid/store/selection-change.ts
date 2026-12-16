@@ -1,6 +1,7 @@
 /** `"drag"` while a pointer drag still moves the selection; `"end"` for a settled selection. */
 export type SelectionChangePhase = "drag" | "end";
 
+/** The second argument of `onSelectionChange`. */
 export type SelectionChangeDetails = {
   /** Raw cell VALUES (not clipboard text) over the primary range, view-row-major: `values[0][0]` is the range's top-left cell. */
   getValues: () => unknown[][];

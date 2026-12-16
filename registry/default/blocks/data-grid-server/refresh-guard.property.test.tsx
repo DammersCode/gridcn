@@ -112,7 +112,7 @@ function createWorld(kind: SourceKind, rnd: ReturnType<typeof prng>, variant: Va
   const pusher = prng(0x51ed270b);
   const deleter = prng(0x2b7e1516);
   const streamDeleted = new Set<string>();
-  /** A push delete asked for a reshape that has not run yet: until it does, blocks outside the rendered rows may be unloaded. */
+  /** A push delete asked for a reshape that has not run yet: until it does, blocks outside the rendered rows can be unloaded. */
   let reshapeOwed = false;
   /** The requests held and the request count at the latest push delete: the reshape has evicted once the hook sent a newer request and these settled. */
   let owedAt: { calls: number; held: Request[] } | null = null;
@@ -402,9 +402,9 @@ function createWorld(kind: SourceKind, rnd: ReturnType<typeof prng>, variant: Va
       if (id && !variant.indexIds) {
         trace.push(`local ${op} ${id}`);
         const index = data().findIndex((row) => row?.id === id);
-        if (op === "insert") act(() => state().actions.insertRow(index, "below"));
+        if (op === "insert") act(() => state().actions.insertRowsAt(index, 1, "below"));
         else if (op === "delete") act(() => state().actions.deleteRows([id]));
-        else act(() => void state().actions.reorderRows(index, Math.max(0, index - 1 - rnd.int(3))));
+        else act(() => void state().actions.moveRowsAt(index, Math.max(0, index - 1 - rnd.int(3))));
         shifted = true;
         if (kind === "cursor" || kind === "offset") {
           dirty = true;
@@ -520,7 +520,7 @@ function createWorld(kind: SourceKind, rnd: ReturnType<typeof prng>, variant: Va
       const first = held[0];
       if (first) await land(first);
     },
-    /** Unmounts with requests and saves in flight, then lets them all settle: nothing may throw. */
+    /** Unmounts with requests and saves in flight, then lets them all settle: nothing can throw. */
     unmountThenSettle: async () => {
       trace.push("unmount");
       unmount?.();
@@ -553,7 +553,7 @@ describe.each<SourceKind>(["counted", "cursor", "offset", "pages"])("refresh gua
         else await world.drainAndCompare();
       } catch (error) {
         cleanup();
-        throw new Error(`seed ${seed} (${kind}) failed\ntrace: ${world.trace.join(" | ")}\n${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`seed ${seed} (${kind}) failed\ntrace: ${world.trace.join(" | ")}\n${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
       cleanup();
     }

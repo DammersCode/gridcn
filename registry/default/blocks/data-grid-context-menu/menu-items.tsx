@@ -4,6 +4,7 @@ import {
   createContext,
   Fragment,
   useCallback,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -32,29 +33,29 @@ import {
   Ungroup,
   X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   formatShortcut,
   type DataGridActions,
-  type GridAction,
   viewIndexes,
   useDataGridActions,
   useDataGridAllColumns,
   useDataGridApi,
   useDataGridClipboard,
   useDataGridKeymap,
-  useDataGridLabels,
   useDataGridReadOnly,
   useDataGridSelection,
   useDataGridColumnWidth,
   useDataGridSortState,
   useDataGridVisibleColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, columnStepMove, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
-import { COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useContextMenuLabels } from "./context-menu-labels";
+import { useTreeRowMenuItems } from "./tree-menu-items";
 
 /** Ids of the built-in menu items. */
 export type BuiltInMenuItemId =
@@ -69,6 +70,7 @@ export type BuiltInMenuItemId =
   | "duplicate-rows"
   | "delete-rows"
   | "toggle-group"
+  | "toggle-tree-row"
   | "expand-all"
   | "collapse-all"
   | "group-by"
@@ -92,6 +94,7 @@ export type BuiltInMenuItemId =
   | "sep-rows"
   | "sep-sort"
   | "sep-group"
+  | "sep-tree"
   | "sep-pivot"
   | "sep-autosize"
   | "sep-move";
@@ -110,17 +113,17 @@ export type GridMenuItemSpec =
       /** Display label; i18n is the caller's (the built-ins use `labels.contextMenu`). */
       label: string;
       /** Leading icon element (lucide convention: `size-4 text-muted-foreground`). */
-      icon?: ReactNode;
+      icon?: ReactNode | undefined;
       /** Keymap binding rendered as a keycap hint at the item's end. */
-      shortcut?: string;
+      shortcut?: string | undefined;
       /** Renders the item inert. With a `tooltip`, it renders aria-disabled (hover still reaches it) so the hint stays reachable. */
-      disabled?: boolean;
+      disabled?: boolean | undefined;
       /** Destructive (danger-red) item styling. */
-      destructive?: boolean;
+      destructive?: boolean | undefined;
       /** Hover hint shown while the item is disabled; the built-ins use it for a blocked paste, a failed clipboard write, and blocked row actions. */
-      tooltip?: string;
+      tooltip?: string | undefined;
       /** Click handler; omit for a display-only item. */
-      onClick?: () => void;
+      onClick?: (() => void) | undefined;
     }
   | {
       /** Stable identity; the built-in separators use ids like `sep-clipboard`. */
@@ -176,7 +179,16 @@ export function useRowOperationTargets(row: number) {
   const { checkedRowsLifetime } = useDataGridSelectionConfig();
   const hiddenCheckedRowIds = useDataGridSelector((s) => s.hiddenCheckedRowIds);
   const allMatching = useDataGridSelector((s) => s.allMatching);
-  return rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching }, row);
+  const treeChecks = useDataGridSelector((s) => s.treeChecks);
+  const data = useDataGridSelector((s) => s.data);
+  const viewIndex = useDataGridSelector((s) => s.viewIndex);
+  const getRowId = useDataGridSelector((s) => s.getRowId);
+  return { ...rowOperationTargets({ checkedRowsLifetime, selection, hiddenCheckedRowIds, allMatching, treeChecks, data, viewIndex, getRowId }, row), subtree: treeChecks !== null };
+}
+
+/** Whether a plugin registers the command `name`, as data-grid-fill does for `fillDown`. */
+function isRegisteredAction(name: string, commands: Readonly<Record<string, unknown>> | null): boolean {
+  return commands?.[name] !== undefined;
 }
 
 function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string): number {
@@ -188,7 +200,7 @@ function viewRowOfId(state: Parameters<typeof rowIdAtViewRow>[0], rowId: string)
 export function useDefaultGroupRowMenuItems(row: number): GridMenuItemSpec[] {
   const actions = useDataGridActions();
   const clipboard = useDataGridClipboard();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const meta = useDataGridGroupRow(row);
   const groupMode = useDataGridSelector((s) => s.groupMode);
   const specs: GridMenuItemSpec[] = [{ id: "copy", label: labels.contextMenu.copy, icon: <Copy className="size-4 text-muted-foreground" />, shortcut: "mod+c", onClick: () => void clipboard.copy() }];
@@ -206,31 +218,32 @@ export function useDefaultGroupRowMenuItems(row: number): GridMenuItemSpec[] {
 export function useDefaultCellMenuItems(args: {
   row: number;
   /** The row's stable id; Insert row follows it if the view rebuilds before the click. */
-  rowId?: string;
+  rowId?: string | undefined;
   canInsertRow: boolean;
   canDuplicateRow: boolean;
   pasteBlocked: boolean;
   onPasteBlocked: () => void;
-  clipboardFailed?: boolean;
-  onClipboardFailed?: () => void;
+  clipboardFailed?: boolean | undefined;
+  onClipboardFailed?: (() => void) | undefined;
 }): GridMenuItemSpec[] {
   const { row, rowId, canInsertRow, canDuplicateRow, pasteBlocked, onPasteBlocked, clipboardFailed = false, onClipboardFailed } = args;
   const actions = useDataGridActions();
   const targets = useRowOperationTargets(row);
   const clipboard = useDataGridClipboard();
   const readOnly = useDataGridReadOnly();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const keymap = useDataGridKeymap();
   const commands = useDataGridCommands();
   const selectionPointer = useDataGridSelectionPointer();
   const enableRowDelete = useDataGridSelector((s) => s.enableRowDelete);
   const serverGroups = useDataGridSelector((s) => s.groupMode === "server" && s.groupBy.length > 0);
+  const treeItems = useTreeRowMenuItems(row, rowId);
   const api = useDataGridApi();
   const storeApi = useDataGridStoreApi();
   const insertRow = (position: "above" | "below") => {
     const state = storeApi.getState();
     const anchor = rowId === undefined ? row : viewRowOfId(state, rowId);
-    if (anchor !== -1) actions.insertRow(anchor, position);
+    if (anchor !== -1) actions.insertRowsAt(anchor, 1, position);
   };
 
   // Row-op items act on every view row covered by the current selection, falling back to the
@@ -241,7 +254,7 @@ export function useDefaultCellMenuItems(args: {
 
   const onPaste = useCallback(() => {
     if (pasteBlocked || readOnly) return;
-    clipboard.pasteFromClipboard().then((result) => {
+    void clipboard.pasteFromClipboard().then((result) => {
       if (result === "permission-denied") onPasteBlocked();
     });
   }, [clipboard, onPasteBlocked, pasteBlocked, readOnly]);
@@ -254,7 +267,7 @@ export function useDefaultCellMenuItems(args: {
       () => onClipboardFailed?.(),
     );
   };
-  const modifier = formatShortcut("mod")[0]!;
+  const [modifier = ""] = formatShortcut("mod", undefined, labels.keybindings.keys);
   const hint = (label: string | ((modifier: string) => string)) => (typeof label === "function" ? label(modifier) : label);
   const clipboardTooltip = clipboardFailed ? hint(labels.contextMenu.clipboardFailed) : undefined;
 
@@ -274,12 +287,14 @@ export function useDefaultCellMenuItems(args: {
     { id: "clear-contents", label: labels.contextMenu.clearContents, icon: <Eraser className="size-4 text-muted-foreground" />, shortcut: keymap.clearContents?.[0], disabled: readOnly, onClick: () => actions.deleteSelection() },
     { id: "sep-rows", separator: true },
   ];
-  if (selectionPointer === "touch" && commands?.["fillDown"] && commands["fillRight"]) {
+  const fillDown = "fillDown";
+  const fillRight = "fillRight";
+  if (selectionPointer === "touch" && isRegisteredAction(fillDown, commands) && isRegisteredAction(fillRight, commands)) {
     specs.splice(
       specs.findIndex((spec) => spec.id === "clear-contents") + 1,
       0,
-      { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut("fillDown" as GridAction) },
-      { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut("fillRight" as GridAction) },
+      { id: "fill-down", label: labels.contextMenu.fillDown, disabled: readOnly, onClick: () => api.runShortcut(fillDown) },
+      { id: "fill-right", label: labels.contextMenu.fillRight, disabled: readOnly, onClick: () => api.runShortcut(fillRight) },
     );
   }
   if (canInsertRow && !serverGroups) {
@@ -289,9 +304,13 @@ export function useDefaultCellMenuItems(args: {
     );
   }
   if (canDuplicateRow && !serverGroups) {
-    specs.push({ id: "duplicate-rows", label: labels.contextMenu.duplicateRows(rows.length), icon: <CopyPlus className="size-4 text-muted-foreground" />, shortcut: keymap.duplicateRow?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, onClick: () => actions.duplicateRowsAt(viewIndexes(rows)) });
+    specs.push({ id: "duplicate-rows", label: labels.contextMenu.duplicateRows(targets.subtree ? (targets.rowIds?.length ?? 0) : rows.length), icon: <CopyPlus className="size-4 text-muted-foreground" />, shortcut: keymap.duplicateRow?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, onClick: () => (targets.subtree ? actions.duplicateRows(targets.rowIds ?? []) : actions.duplicateRowsAt(viewIndexes(rows))) });
   }
-  if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(rows.length), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => actions.deleteRowsAt(viewIndexes(rows)) });
+  if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(targets.subtree ? (targets.rowIds?.length ?? 0) : rows.length), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => (targets.subtree ? actions.deleteRows(targets.rowIds ?? []) : actions.deleteRowsAt(viewIndexes(rows))) });
+  const last = specs.at(-1);
+  // The tree items bring their own separator.
+  if (treeItems.length > 0 && last && "separator" in last) specs.pop();
+  specs.push(...treeItems);
   return specs;
 }
 
@@ -305,9 +324,10 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const sortState = useDataGridSortState();
   const columns = useDataGridAllColumns();
   const visibleColumns = useDataGridVisibleColumns();
+  const groupModel = useDataGridColumnGroupModel();
   const savedWidth = useDataGridColumnWidth(columnId);
   const { enableColumnPinning, enableColumnResize, enableColumnReorder } = useDataGridColumnFeatureFlags();
-  const labels = useDataGridLabels();
+  const labels = useContextMenuLabels();
   const groupBy = useDataGridSelector((s) => s.groupBy);
   const pivotColumnId = useDataGridSelector((s) => s.pivotColumnIds[0]);
   // A server pivots only with aggregates, and its layer refuses a pivot column that cannot sort.
@@ -320,19 +340,18 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
 
   const sortable = column.sortable !== false;
   const pinnable = enableColumnPinning && column.pinnable !== false;
-  // Mirrors the core double-click autosize's gate: with either flag off the action does not
-  // exist, so the item is hidden (not disabled) to match the absent resize handle.
+  // with either flag off the grid has no resize handle, so the item is hidden, not disabled
   const resizable = enableColumnResize && (column.resizable ?? true);
   const currentSort = sortState.find((s) => s.columnId === columnId)?.direction;
 
   const specs: GridMenuItemSpec[] = [];
   if (sortable) {
     specs.push(
-      { id: "sort-asc", label: labels.contextMenu.sortAsc, icon: <ArrowUp className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts([{ columnId, direction: "asc" }]) },
-      { id: "sort-desc", label: labels.contextMenu.sortDesc, icon: <ArrowDown className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts([{ columnId, direction: "desc" }]) },
+      { id: "sort-asc", label: labels.contextMenu.sortAsc, icon: <ArrowUp className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState([{ columnId, direction: "asc" }]) },
+      { id: "sort-desc", label: labels.contextMenu.sortDesc, icon: <ArrowDown className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState([{ columnId, direction: "desc" }]) },
     );
     if (currentSort) {
-      specs.push({ id: "clear-sort", label: labels.contextMenu.clearSort, icon: <X className="size-4 text-muted-foreground" />, onClick: () => actions.setSorts(sortState.filter((s) => s.columnId !== columnId)) });
+      specs.push({ id: "clear-sort", label: labels.contextMenu.clearSort, icon: <X className="size-4 text-muted-foreground" />, onClick: () => actions.setSortState(sortState.filter((s) => s.columnId !== columnId)) });
     }
     specs.push({ id: "sep-sort", separator: true });
   }
@@ -365,16 +384,16 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   // The drag-free path to reorder and resize, for the keyboard (Shift+Alt+ArrowDown opens this menu) and single pointers.
   const position = visibleColumns.findIndex((c) => c.id === columnId);
   const neighbor = (step: -1 | 1) => {
-    const other = position === -1 ? undefined : visibleColumns[position + step];
-    return other && actions.canSetColumnOrder(columnId, other.id, step === -1 ? "before" : "after").ok ? other : undefined;
+    const move = columnStepMove(visibleColumns, groupModel, columnId, step);
+    return move && actions.canSetColumnOrder(move.moving, move.targetId, move.place).ok ? move : undefined;
   };
   const before = neighbor(-1);
   const after = neighbor(1);
   if (enableColumnReorder && column.reorderable !== false && position !== -1) {
     specs.push(
       { id: "sep-move", separator: true },
-      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(columnId, before.id, "before") },
-      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(columnId, after.id, "after") },
+      { id: "move-toward-start", label: labels.contextMenu.moveTowardStart, icon: <ArrowLeftToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !before, onClick: () => before && actions.setColumnOrder(before.moving, before.targetId, before.place) },
+      { id: "move-toward-end", label: labels.contextMenu.moveTowardEnd, icon: <ArrowRightToLine className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: !after, onClick: () => after && actions.setColumnOrder(after.moving, after.targetId, after.place) },
     );
   }
   if (resizable) {
@@ -391,17 +410,17 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   return specs;
 }
 
+/** Shows the full label as a native title only while the menu width cuts it. */
+function titleWhenTruncated(event: PointerEvent<HTMLElement>): void {
+  const label = event.currentTarget;
+  if (label.scrollWidth > label.clientWidth) label.title = label.textContent ?? "";
+  else label.removeAttribute("title");
+}
+
 /** One spec entry as a `ContextMenuItem` (or `DropdownMenuItem`) node, with the disabled/tooltip gating the built-ins apply. */
 function surfaceItem(
   spec: Exclude<GridMenuItemSpec, { separator: true }>,
-  Item: (props: {
-    variant?: "default" | "destructive";
-    disabled?: boolean;
-    "aria-disabled"?: boolean;
-    className?: string;
-    onClick?: () => void;
-    children?: ReactNode;
-  }) => ReactNode,
+  Item: typeof ContextMenuItem | typeof DropdownMenuItem,
 ): ReactNode {
   // Not the `disabled` prop when a tooltip is present: it sets `pointer-events-none`, which would
   // also block the tooltip's own hover detection. Visually disabled + click-guarded instead.
@@ -410,12 +429,16 @@ function surfaceItem(
     <Item
       variant={spec.destructive ? "destructive" : "default"}
       disabled={tooltipDisabled ? undefined : spec.disabled || undefined}
-      aria-disabled={tooltipDisabled ? true : undefined}
-      className={tooltipDisabled ? "opacity-50" : undefined}
+      // spread only when set: an explicit undefined would drop the aria-disabled Base UI puts on a disabled item
+      {...(tooltipDisabled && { "aria-disabled": true })}
+      // red label text on the red highlight tint reads under 4.5:1, so the label turns foreground and the icon stays red
+      className={cn(tooltipDisabled && "opacity-50", spec.destructive && "data-[variant=destructive]:focus:text-foreground")}
       onClick={spec.disabled ? undefined : spec.onClick}
     >
       {spec.icon}
-      {spec.label}
+      <span className="min-w-0 truncate" onPointerEnter={tooltipDisabled ? undefined : titleWhenTruncated}>
+        {spec.label}
+      </span>
       {spec.shortcut && <MenuShortcut binding={spec.shortcut} />}
     </Item>
   );

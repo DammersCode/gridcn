@@ -1,13 +1,10 @@
-import { isTextual, type PlanColumn } from "./column-map";
+import { isTextual, type NumericType, type PlanColumn } from "./column-map";
+import { QueryError } from "./errors";
 import type { AdapterCapabilities } from "./create-grid-query";
 import { LIKE_ESCAPE, escapeLike } from "./like";
 import type { GroupsPlan, Operand, OrderTerm, Predicate, Test, ValuesPlan } from "./plan";
 import { toSafeText } from "./safe-text";
 
-/**
- * The few SQL pieces an ORM supplies, so one renderer holds every semantic decision. `raw` takes text from the closed tables
- * in this file only; `param` binds a value; `column` is a qualified identifier from the column map.
- */
 /** What a SQL adapter that renders through {@link createSqlRenderer} supports on `dialect`. */
 export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): AdapterCapabilities {
   return {
@@ -24,6 +21,11 @@ export function sqlCapabilities(dialect: SqlAlgebra<unknown>["dialect"]): Adapte
   };
 }
 
+/**
+ * The SQL parts that an adapter gives `createSqlRenderer`: raw text, bound values, joins, and column references, in its dialect.
+ * The renderer holds every semantic decision. `raw` takes text from the closed tables of the renderer only; `param` binds a
+ * value; `column` is a qualified identifier from the column map.
+ */
 export type SqlAlgebra<S> = {
   dialect: "pg" | "sqlite";
   raw(text: string): S;
@@ -35,19 +37,21 @@ export type SqlAlgebra<S> = {
   native(value: unknown): S;
 };
 
+/** The handler of a custom filter operator: it gets the column and the filter value. */
 export type CustomHandler = (ctx: { column: PlanColumn; value: unknown }) => unknown;
 
-const CMP_SQL = new Map<string, string>([["gt", " > "], ["gte", " >= "], ["lt", " < "], ["lte", " <= "]]);
-const KEY_SQL = new Map<string, string>([["gt", " > "], ["lt", " < "], ["eq", " = "]]);
+const CMP_SQL: Readonly<Record<"gt" | "gte" | "lt" | "lte", string>> = { gt: " > ", gte: " >= ", lt: " < ", lte: " <= " };
+const KEY_SQL: Readonly<Record<"gt" | "lt" | "eq", string>> = { gt: " > ", lt: " < ", eq: " = " };
 
-const PG_ARRAY_TYPES = new Map<string, string>([["int2", "int2[]"], ["int4", "int4[]"], ["int8", "int8[]"], ["float", "float8[]"], ["decimal", "numeric[]"]]);
+const PG_ARRAY_TYPES: Readonly<Record<NumericType, string>> = { int2: "int2[]", int4: "int4[]", int8: "int8[]", float: "float8[]", decimal: "numeric[]" };
 
 const idText = (value: Operand): string => (value.kind === "bigint" ? value.v.toString() : toSafeText(value.v));
 
 /** The CTE that holds the group keys of one pivot page, and its key column. */
 const pivotPage = { name: "gridcn_page", key: "k" } as const;
 
-export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+/** The algebra's joins, value operands, blank and LIKE tests, shared by every renderer part. */
+function sqlParts<S>(a: SqlAlgebra<S>) {
   const { raw, param, cat, column: ref } = a;
   const pg = a.dialect === "pg";
   const escapeClause = raw(` ESCAPE '${LIKE_ESCAPE}'`);
@@ -101,6 +105,13 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
   const withBlankGuard = (column: PlanColumn, body: S): S =>
     isTextual(column) && !column.keepBlankText && !column.native ? group(cat(body, raw(" AND "), ref(column), raw(" <> ''"))) : body;
 
+  return { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard };
+}
+
+type SqlParts<S> = ReturnType<typeof sqlParts<S>>;
+
+/** The membership tests: a set filter's value list and a bound id list. */
+function sqlLists<S>({ raw, param, cat, ref, pg, join, group, subject, operand, blank }: SqlParts<S>) {
   function inList(column: PlanColumn, test: Extract<Test, { k: "in" }>): S {
     const col = ref(column);
     const folded = !test.caseSensitive && isTextual(column);
@@ -124,11 +135,20 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
       const lhs = folded ? cat(raw("lower("), ref(column), raw(")")) : ref(column);
       return cat(lhs, raw(t.negate ? " NOT IN " : " IN "), raw("(SELECT value FROM json_each("), param(json), raw("))"));
     }
-    const type = column.kind === "number" ? PG_ARRAY_TYPES.get(column.numeric!)! : column.native === "uuid" ? "uuid[]" : "text[]";
+    // every number column has `numeric` (defineColumnMap); numeric[] would take any number
+    const type = column.kind === "number" ? PG_ARRAY_TYPES[column.numeric ?? "decimal"] : column.native === "uuid" ? "uuid[]" : "text[]";
     const lhs = column.native === "enum" ? subject(column) : ref(column);
     const member = cat(lhs, raw(" = ANY("), param(t.values.map(idText)), raw(`::${type})`));
     return t.negate ? cat(raw("NOT "), group(member)) : member;
   }
+
+  return { inList, idList };
+}
+
+/** The filter predicate of a plan over the algebra `a`. */
+function sqlPredicate<S>(parts: SqlParts<S>, a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+  const { raw, param, cat, ref, pg, join, group, subject, operand, blank, like, withBlankGuard } = parts;
+  const { inList, idList } = sqlLists(parts);
 
   function test(column: PlanColumn, t: Test): S {
     const col = ref(column);
@@ -145,12 +165,13 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
         return t.negate ? group(cat(col, raw(" IS NULL OR NOT ("), body, raw(")"))) : body;
       }
       case "cmp":
-        return withBlankGuard(column, cat(col, raw(CMP_SQL.get(t.op)!), operand(t.value, column)));
+        return withBlankGuard(column, cat(col, raw(CMP_SQL[t.op]), operand(t.value, column)));
       case "range": {
         const parts: S[] = [];
         if (t.lo) parts.push(cat(col, raw(" >= "), operand(t.lo, column)));
         if (t.hi) parts.push(cat(col, raw(t.hiExclusive ? " < " : " <= "), operand(t.hi, column)));
-        const body = parts.length === 1 ? parts[0]! : group(join(parts, " AND "));
+        const [only] = parts;
+        const body = parts.length === 1 && only !== undefined ? only : group(join(parts, " AND "));
         return withBlankGuard(column, body);
       }
       case "in":
@@ -161,8 +182,8 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
         // The bare column, no `::text` cast and no blank guard, so the comparison follows ORDER BY (a native enum sorts by declaration).
         if (t.op === "null" || !t.value) return cat(col, raw(" IS NULL"));
         // As in `idList`, a SQLite decimal binds as text, so the column's own affinity converts it, never a JS double.
-        if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL.get(t.op)!), param(t.value.v));
-        return cat(col, raw(KEY_SQL.get(t.op)!), operand(t.value, column));
+        if (!pg && column.numeric === "decimal") return cat(col, raw(KEY_SQL[t.op]), param(t.value.v));
+        return cat(col, raw(KEY_SQL[t.op]), operand(t.value, column));
       case "custom": {
         const handler = customHandlers.get(t.id);
         if (!handler) throw new Error(`customOperators: no handler for "${t.id}"`);
@@ -186,6 +207,11 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     }
   }
 
+  return predicate;
+}
+
+/** The value and group keys of a column, and the reducers over it. */
+function sqlKeys<S>({ raw, cat, ref, pg, join, subject }: SqlParts<S>, predicate: (p: Predicate) => S) {
   function orderBy(terms: readonly OrderTerm[]): S {
     return join(terms.map((term) => cat(ref(term.column), raw(term.direction === "asc" ? " ASC NULLS LAST" : " DESC NULLS LAST"))), ", ");
   }
@@ -203,11 +229,13 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
   function dayKey(column: PlanColumn, timeZone = "UTC"): S {
     const col = ref(column);
     if (pg) {
-      if (column.storage !== "native") throw new Error("Set values on a time column need native timestamps on PostgreSQL");
-      if (/^[+-]/.test(timeZone)) throw new Error("Set values on PostgreSQL need an IANA time zone, not a fixed offset");
-      if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error("timeZone holds characters a zone name never has");
-      return cat(raw("("), col, raw(` AT TIME ZONE '${timeZone}')::date::text`));
+      if (column.storage !== "native") throw new QueryError("unsupported", ["columnId"], 'map the column with storage: "native" to list its set values on PostgreSQL');
+      if (/^[+-]/.test(timeZone)) throw new QueryError("unsupported", ["columnId"], "pass an IANA zone, not a fixed offset, as timeZone to list set values of a time column on PostgreSQL");
+      if (!/^[A-Za-z0-9_+\-/:]+$/.test(timeZone)) throw new Error('gridcn query layer: timeZone holds characters a zone name never has; pass an IANA zone name such as "Europe/Berlin"');
+      // The cast reads a `timestamp` column as the day filter does; on `timestamptz` it does nothing.
+      return cat(raw("("), col, raw(`::timestamptz AT TIME ZONE '${timeZone}')::date::text`));
     }
+    if (timeZone !== "UTC") throw new QueryError("unsupported", ["columnId"], 'pass timeZone: "UTC" to list set values of a time column on SQLite');
     if (column.storage === "epoch-ms") return cat(raw("date("), col, raw(" / 1000, 'unixepoch')"));
     if (column.storage === "epoch-s") return cat(raw("date("), col, raw(", 'unixepoch')"));
     return cat(raw("date("), col, raw(")"));
@@ -252,6 +280,11 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     return (plan.pivot?.keys ?? []).flatMap(({ test }) => plan.aggregates.map(({ column, reducer }) => aggregate(column, reducer, test)));
   }
 
+  return { orderBy, textForm, valueKey, aggregate, pivotCells };
+}
+
+/** The group keys, their count, the pivot page bound, and the set-values filter. */
+function sqlGroups<S>({ raw, cat, ref, pg, group, subject, like }: SqlParts<S>, predicate: (p: Predicate) => S, textForm: (column: PlanColumn, timeZone?: string) => S) {
   /**
    * Keeps the rows whose group key is on the page CTE `pivotPage`. The page is contiguous in key order, so a range on the
    * key expression is exact; PostgreSQL has no MIN of a boolean, so a checkbox key tests membership. A range never matches NULL.
@@ -290,5 +323,14 @@ export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyM
     return cat(raw("to_char("), ref(column), raw(`::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`));
   }
 
-  return { predicate, orderBy, textForm, valueKey, aggregate, like, valuesFilter, groupKey, keyCount, keyText, pivotCells, pageBound, pivotPage };
+  return { valuesFilter, groupKey, keyCount, keyText, pageBound };
+}
+
+/** The SQL renderer of an adapter over the algebra `a`; `customHandlers` maps a custom operator id to its handler. */
+export function createSqlRenderer<S>(a: SqlAlgebra<S>, customHandlers: ReadonlyMap<string, CustomHandler>) {
+  const parts = sqlParts(a);
+  const predicate = sqlPredicate(parts, a, customHandlers);
+  const { orderBy, textForm, valueKey, aggregate, pivotCells } = sqlKeys(parts, predicate);
+  const { valuesFilter, groupKey, keyCount, keyText, pageBound } = sqlGroups(parts, predicate, textForm);
+  return { predicate, orderBy, textForm, valueKey, aggregate, like: parts.like, valuesFilter, groupKey, keyCount, keyText, pivotCells, pageBound, pivotPage };
 }

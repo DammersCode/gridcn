@@ -3,7 +3,7 @@
  * tsc gate typechecks this file (it is intentionally named so vitest's *.test.ts glob does not
  * pick it up).
  */
-import { getSelectedViewRows } from "./selected-view-rows";
+import type { getSelectedViewRows } from "./selected-view-rows";
 import type { GridSelection } from "../types";
 
 /** Compile-only check: `Actual` must be identical to `Expected` (both directions assignable). */

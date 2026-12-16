@@ -5,6 +5,7 @@ import { useCommitGuard } from "../interaction/use-commit-guard";
 import { columnLabelText } from "../columns/column-format-helpers";
 import { compareChecked } from "../sort-filter/builtin-compare";
 import { GRID_ATTR } from "../data-attributes";
+import { rejectText } from "./safe-from-text";
 
 function CheckboxCell({ value, column }: CellRenderProps<unknown, boolean>) {
   if (value == null) return null;
@@ -37,15 +38,18 @@ function CheckboxEditor({ cancel }: CellEditorProps<unknown, boolean>) {
   return null;
 }
 
-/** Truthy tokens accepted by the checkbox type's `fromText` (paste/import), case-insensitive. */
 const CHECKBOX_TRUE_TOKENS = new Set(["true", "1", "yes", "x", "on"]);
+const CHECKBOX_FALSE_TOKENS = new Set(["false", "0", "no", "off", ""]);
 
-/** `checkbox`: fromText accepts a small truthy-token set; clipboard round-trips as "true"/"false". */
+/** `checkbox`: fromText reads `true`, `1`, `yes`, `x`, `on` as true and `false`, `0`, `no`, `off`, blank as false (case-insensitive), and rejects the rest; clipboard round-trips as "true"/"false". */
 export const checkboxCellType: CellType<unknown, boolean, GridCellTypes["checkbox"]["options"]> = {
   Cell: CheckboxCell,
   Editor: CheckboxEditor,
   toText: (value) => (value ? "true" : "false"),
-  fromText: (text) => CHECKBOX_TRUE_TOKENS.has(text.trim().toLowerCase()),
+  fromText: (text) => {
+    const token = text.trim().toLowerCase();
+    return CHECKBOX_TRUE_TOKENS.has(token) || (CHECKBOX_FALSE_TOKENS.has(token) ? false : rejectText());
+  },
   clearValue: () => false,
   isEmpty: (value) => value == null,
   compare: compareChecked,

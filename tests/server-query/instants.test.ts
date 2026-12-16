@@ -49,11 +49,11 @@ let pg: PGlite;
 let sqlite: Database.Database;
 type FetchRows = (input: unknown) => Promise<RowsAnswer<Record<string, unknown>> | GroupsAnswer>;
 const adapters: [string, Engine, () => FetchRows][] = [
-  ["drizzle", "pg", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgStamps, columns: columnsOf("pg") }).fetchRows as FetchRows],
-  ["kysely", "pg", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "stamps", dialect: "pg", columns: columnsOf("pg") }).fetchRows as FetchRows],
-  ["supabase", "pg", () => createSupabaseGridQuery({ client: pgliteSupabase(pg), table: "stamps", columns: columnsOf("pg"), rpc: "stamps_grid", maxUrlLength: 1 }).fetchRows as FetchRows],
-  ["drizzle", "sqlite", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteStamps, columns: columnsOf("sqlite") }).fetchRows as FetchRows],
-  ["kysely", "sqlite", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }) as never, table: "stamps", dialect: "sqlite", columns: columnsOf("sqlite") }).fetchRows as FetchRows],
+  ["drizzle", "pg", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgStamps, columns: columnsOf("pg") }).fetchRows],
+  ["kysely", "pg", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "stamps", dialect: "pg", columns: columnsOf("pg") }).fetchRows],
+  ["supabase", "pg", () => createSupabaseGridQuery({ client: pgliteSupabase(pg), table: "stamps", columns: columnsOf("pg"), rpc: "stamps_grid", maxUrlLength: 1 }).fetchRows],
+  ["drizzle", "sqlite", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteStamps, columns: columnsOf("sqlite") }).fetchRows],
+  ["kysely", "sqlite", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }), table: "stamps", dialect: "sqlite", columns: columnsOf("sqlite") }).fetchRows],
 ];
 
 beforeAll(async () => {
@@ -94,9 +94,9 @@ const secondsWhere = (keep: (ms: number) => boolean) => STAMPS.filter(([, , secs
 const pgOld = pgTable("old_stamps", { id: integer("id").primaryKey(), at: timestamp("at", { withTimezone: true }) });
 const oldColumns = defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, at: { type: "date", time: true } });
 const oldAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgOld, columns: oldColumns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }) as never, table: "old_stamps", dialect: "pg", columns: oldColumns }).fetchRows as FetchRows],
-  ["supabase", () => createSupabaseGridQuery({ client: pgliteSupabase(pg), table: "old_stamps", columns: oldColumns, rpc: "old_stamps_grid", maxUrlLength: 1 }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzle(pg) as never, table: pgOld, columns: oldColumns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite: pg }) }), table: "old_stamps", dialect: "pg", columns: oldColumns }).fetchRows],
+  ["supabase", () => createSupabaseGridQuery({ client: pgliteSupabase(pg), table: "old_stamps", columns: oldColumns, rpc: "old_stamps_grid", maxUrlLength: 1 }).fetchRows],
 ];
 
 describe.each(oldAdapters)("PGlite %s: a domain over a timestamp, before 1970", (_name, make) => {
@@ -117,8 +117,8 @@ describe.each(adapters.filter(([, engine]) => engine === "pg"))("PGlite %s: micr
 });
 
 const zonedAdapters: [string, () => FetchRows][] = [
-  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteZoned, columns: zonedColumns }).fetchRows as FetchRows],
-  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }) as never, table: "zoned", dialect: "sqlite", columns: zonedColumns }).fetchRows as FetchRows],
+  ["drizzle", () => createDrizzleGridQuery({ db: drizzleSqlite(sqlite) as never, table: sqliteZoned, columns: zonedColumns }).fetchRows],
+  ["kysely", () => createKyselyGridQuery({ db: new Kysely({ dialect: new SqliteDialect({ database: sqlite }) }), table: "zoned", dialect: "sqlite", columns: zonedColumns }).fetchRows],
 ];
 
 describe.each(adapters.filter(([, engine]) => engine === "sqlite"))("SQLite %s: microsecond group keys", (_name, _engine, make) => {

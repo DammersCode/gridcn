@@ -1,8 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { DataGrid } from "../data-grid";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, getInternalActions, useDataGridActions, useDataGridStoreApi, type DataGridSyncProps } from "../store";
+import { DataGridProvider, getInternalActions, useDataGridActions, useDataGridRawStore, type DataGridSyncProps } from "../store";
 import { useDataGridClipboard } from "./use-data-grid-clipboard";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -28,7 +29,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
 }
 
 /**
- * Renders `useDataGridActions`/`useDataGridStoreApi`/`useDataGridClipboard` off ONE mounted
+ * Renders `useDataGridActions`/`useDataGridRawStore`/`useDataGridClipboard` off ONE mounted
  * `DataGridProvider` (a fresh `renderHook` per hook would each mount its own provider instance,
  * i.e. its own store — selecting a cell on one would never be visible to another). Selects the
  * whole first cell so `pasteFromClipboard`/`cut` have a resolvable target/scope, and optionally
@@ -36,7 +37,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
  */
 function setUpGrid(wrapper: ReturnType<typeof makeWrapper>, opts: { readOnly?: boolean } = {}) {
   const { result } = renderHook(
-    () => ({ actions: useDataGridActions(), storeApi: useDataGridStoreApi(), clipboard: useDataGridClipboard() }),
+    () => ({ actions: useDataGridActions(), storeApi: useDataGridRawStore(), clipboard: useDataGridClipboard() }),
     { wrapper },
   );
   act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
@@ -203,7 +204,7 @@ describe("useDataGridClipboard.pasteFromClipboard with an async schema", () => {
     const result = setUpGrid(wrapper);
 
     await act(() => result.current.clipboard.pasteFromClipboard());
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     await act(async () => {
       release("Z");
       await settled;
@@ -262,7 +263,7 @@ describe("useDataGridClipboard.pasteFromClipboard with an async schema", () => {
 describe("useDataGridClipboard.cut on a readOnly grid", () => {
   it("still writes to the clipboard but never clears the copied cells", async () => {
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockResolvedValue(undefined) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper, { readOnly: true });
@@ -278,7 +279,7 @@ describe("useDataGridClipboard.cut while a cell editor is open", () => {
   it("resolves 'refused', writes nothing to the clipboard, and clears no cell", async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const result = setUpGrid(makeWrapper({ onDataChange }));
     act(() => result.current.actions.startEditingAt({ col: 0, row: 0 }));
@@ -294,7 +295,7 @@ describe("useDataGridClipboard.cut while a cell editor is open", () => {
     let finishWrite = () => {};
     const write = vi.fn(() => new Promise<void>((resolve) => (finishWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const result = setUpGrid(makeWrapper({ onDataChange }));
 
@@ -365,7 +366,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
   it("resolves 'ok' when the async Clipboard API accepts the write", async () => {
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockResolvedValue(undefined) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const wrapper = makeWrapper();
     const result = setUpGrid(wrapper);
 
@@ -377,7 +378,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     const execCommand = vi.fn(() => true);
     document.execCommand = execCommand;
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const wrapper = makeWrapper();
     const result = setUpGrid(wrapper);
 
@@ -388,7 +389,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
   it("cut clears the copied cells and resolves 'ok' with a selection present", async () => {
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockResolvedValue(undefined) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -401,7 +402,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
   it("resolves 'no-selection' for copy and cut when nothing is selected", async () => {
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockResolvedValue(undefined) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const wrapper = makeWrapper();
     const { result } = renderHook(() => ({ clipboard: useDataGridClipboard() }), { wrapper });
 
@@ -412,7 +413,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
   it("copy resolves 'failed' when the async write rejects and execCommand also fails", async () => {
     document.execCommand = vi.fn(() => false);
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const wrapper = makeWrapper();
     const result = setUpGrid(wrapper);
 
@@ -425,7 +426,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
       throw new Error("blocked");
     });
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const wrapper = makeWrapper();
     const result = setUpGrid(wrapper);
 
@@ -437,7 +438,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
   it("cut resolves 'failed' when both write paths fail and never clears the copied cells", async () => {
     document.execCommand = vi.fn(() => false);
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -450,7 +451,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
   it("cut clears the copied cells on the legacy fallback when execCommand reports success", async () => {
     document.execCommand = vi.fn(() => true);
     vi.stubGlobal("navigator", { clipboard: { write: vi.fn().mockRejectedValue(new Error("denied")) } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -465,7 +466,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const data: Row[] = [
       { id: "1", name: "c" },
@@ -491,7 +492,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const data: Row[] = [
       { id: "1", name: "c" },
@@ -524,7 +525,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -532,7 +533,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
     await act(async () => {
       const pending = result.current.clipboard.cut();
-      act(() => result.current.actions.setFilters([{ columnId: "name", operator: "equals", value: "b" }]));
+      act(() => result.current.actions.setFilterState([{ columnId: "name", operator: "equals", value: "b" }]));
       resolveWrite();
       await pending;
     });
@@ -548,7 +549,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -567,7 +568,7 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
     let resolveWrite!: () => void;
     const write = vi.fn(() => new Promise<void>((resolve) => (resolveWrite = resolve)));
     vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal("ClipboardItem", class {} as unknown as typeof ClipboardItem);
+    vi.stubGlobal("ClipboardItem", class {});
     const onDataChange = vi.fn();
     const wrapper = makeWrapper({ onDataChange });
     const result = setUpGrid(wrapper);
@@ -582,5 +583,29 @@ describe("useDataGridClipboard.copy/cut outcomes", () => {
 
     expect(outcome).toBe("ok");
     expect(onDataChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("useDataGridClipboard.pasteFromClipboard from a surface that unmounts", () => {
+  it("lands a paste whose async schema settles after the calling component unmounts, as a context menu does on close", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { readText: vi.fn().mockResolvedValue("z") } });
+    const settle: (() => void)[] = [];
+    const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => new Promise((resolve) => settle.push(() => resolve({ value }))) } };
+    const asyncColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", validate: schema as never }];
+    const onDataChange = vi.fn();
+    let clip: ReturnType<typeof useDataGridClipboard> | null = null;
+    let store: ReturnType<typeof useDataGridRawStore> | null = null;
+    function Menu() {
+      clip = useDataGridClipboard();
+      store = useDataGridRawStore();
+      return null;
+    }
+    const grid = (menu: boolean) => <DataGrid data={rows()} columns={asyncColumns} getRowId={(r: Row) => r.id} onDataChange={onDataChange} toolbar={menu ? <Menu /> : null} />;
+    const view = render(grid(true));
+    act(() => store!.getState().actions.selectCellAt({ col: 0, row: 0 }));
+    expect(await act(() => clip!.pasteFromClipboard())).toBe("ok");
+    view.rerender(grid(false));
+    await act(async () => settle.forEach((resolve) => resolve()));
+    expect(onDataChange).toHaveBeenCalledTimes(1);
   });
 });

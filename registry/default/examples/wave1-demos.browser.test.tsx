@@ -31,7 +31,8 @@ describe("docs demos mount", () => {
   for (const [name, el] of DEMOS) {
     it(`${name} demo renders a grid with rows and no console errors`, async () => {
       await render(el);
-      await new Promise((r) => setTimeout(r, 300));
+      await expect.poll(() => document.querySelectorAll('[role="gridcell"]').length).toBeGreaterThan(0);
+      for (let i = 0; i < 5; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
       expect(document.querySelector('[role="grid"]')).not.toBeNull();
       expect(document.querySelectorAll('[role="gridcell"]').length).toBeGreaterThan(0);
       expect(errors).not.toHaveBeenCalled();

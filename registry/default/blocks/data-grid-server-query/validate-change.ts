@@ -2,11 +2,13 @@ import { type ColumnMap, type PlanColumn, mapOf } from "./column-map";
 import { QueryError } from "./errors";
 import { type QueryLimits, resolveLimits } from "./limits";
 import { decimalToString, holdsInstant, isIntType, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
-import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell } from "./parse-import-rows";
+import { type CellRead, IMPORT_REFUSAL_MESSAGES, type ImportRefusalCode, readCell, syncNativeValue } from "./parse-import-rows";
 import { type Operand, type Predicate, combine, leaf } from "./plan";
 import { toSafeText } from "./safe-text";
+import { isRecord } from "./typed";
 
-const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
+/** The English `message` of each `WriteRefusalCode`; a route maps the `code` to its own language. */
+export const WRITE_REFUSAL_MESSAGES = { ...IMPORT_REFUSAL_MESSAGES, "not-writable": "Not writable", "not-found": "Not found" } as const;
 // The grid refuses every row of a save answer that lists more rejections than this.
 const MAX_WRITE_REJECTIONS = 10_000;
 
@@ -14,7 +16,7 @@ const MAX_WRITE_REJECTIONS = 10_000;
 export type WriteRefusalCode = ImportRefusalCode | "not-writable" | "not-found";
 
 /** One refused row or cell of a {@link ValidatedChange}; it assigns to the grid's `SaveRejection`. Without `columnId` the whole operation is refused. */
-export type WriteRefusal = { rowId: string; columnId?: string; code: WriteRefusalCode; message: string };
+export type WriteRefusal = { rowId: string; columnId?: string | undefined; code: WriteRefusalCode; message: string };
 
 /**
  * The writes of a `DataChange` that passed the column map. `values` are keyed by the physical `field`, in the
@@ -26,7 +28,7 @@ export type ValidatedChange<TWhere> = {
   inserts: { rowId: string; values: Record<string, unknown> }[];
   deletes: { rowId: string; where: TWhere }[];
   /** `beforeWhere` and `afterWhere` match each neighbor id within `rowScope`, so a lookup cannot read another scope's row. */
-  moves: { rowId: string; where: TWhere; beforeRowId?: string; beforeWhere?: TWhere; afterRowId?: string; afterWhere?: TWhere }[];
+  moves: { rowId: string; where: TWhere; beforeRowId?: string | undefined; beforeWhere?: TWhere | undefined; afterRowId?: string | undefined; afterWhere?: TWhere | undefined }[];
   rejected: WriteRefusal[];
 };
 
@@ -53,7 +55,7 @@ export function saveAnswer(change: ValidatedChange<unknown>, counts: WriteCounts
     const writes = change[list];
     const matched: readonly unknown[] | undefined = counts?.[list];
     // Index each entry, since `every` skips the holes of a sparse array.
-    if (!Array.isArray(matched) || matched.length !== writes.length || writes.some((_, index) => !isCount(matched[index]))) throw new Error(`apply answered no row count for each of the ${list}`);
+    if (!Array.isArray(matched) || matched.length !== writes.length || writes.some((_, index) => !isCount(matched[index]))) throw new Error(`gridcn query layer: apply answered no row count for each of the ${list}; resolve \`{ updates, deletes, moves }\` with one count per write`);
     writes.forEach((write, index) => {
       if (Number(matched[index]) === 0) unmatched.add(write.rowId);
     });
@@ -66,17 +68,16 @@ export function saveAnswer(change: ValidatedChange<unknown>, counts: WriteCounts
 
 export type ValidateChangeOptions = {
   columns: ColumnMap;
-  limits?: QueryLimits;
+  limits?: QueryLimits | undefined;
   /** The `rowScope` predicate of the call: an AND of `exact` tests. */
-  scope?: Predicate;
+  scope?: Predicate | undefined;
   /** Turns each validated value of `values` into the driver's value. Default: the values stay as validated. */
-  nativeValue?: (column: PlanColumn, value: unknown) => unknown;
+  nativeValue?: ((column: PlanColumn, value: unknown) => unknown) | undefined;
 };
 
 type Raw = Record<string, unknown>;
 type Limits = ReturnType<typeof resolveLimits>;
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 const refusal = (rowId: string, code: WriteRefusalCode, columnId?: string): WriteRefusal =>
   columnId === undefined ? { rowId, code, message: WRITE_REFUSAL_MESSAGES[code] } : { rowId, columnId, code, message: WRITE_REFUSAL_MESSAGES[code] };
 // A plain assignment of `__proto__` sets the prototype instead of a key.
@@ -89,7 +90,7 @@ function writeCell(column: PlanColumn, value: unknown, limits: Limits, path: (st
   return readCell(column, value, limits, path);
 }
 
-/** Why a row id gives no key: `shape`, no value of the physical type looks like it; `declined`, the type could hold it but it exceeds a length or digit limit. */
+/** Why a row id gives no key: `shape`, no value of the physical type looks like it; `declined`, the type can hold it but it exceeds a length or digit limit. */
 export type KeyMiss = "shape" | "declined";
 
 /**
@@ -105,7 +106,9 @@ export function keyOperand(column: PlanColumn, rowId: string, limits: Limits): O
     if (cell.value === null) return "shape";
     // The float's shortest text; the canonical decimal of `1e-300` has 300 digits.
     if (column.numeric === "float") return { kind: "number", v: toSafeText(cell.value) };
-    const canonical = decimalToString(parseDecimal(rowId.trim())!);
+    const parsed = parseDecimal(rowId.trim());
+    if (parsed === null) return "shape";
+    const canonical = decimalToString(parsed);
     return column.numeric === "decimal" ? { kind: "number", v: canonical } : { kind: "bigint", v: BigInt(canonical) };
   }
   if (rowId.length > limits.maxValueLength) return column.kind === "checkbox" || column.kind === "date" || column.native === "uuid" ? "shape" : "declined";
@@ -130,10 +133,11 @@ function operandValue(column: PlanColumn, operand: Operand): unknown {
   return operand.v;
 }
 
-function scopeEqualities(scope: Predicate | undefined): { column: PlanColumn; value: Operand }[] {
+/** The `exact` tests of a `rowScope` predicate, each with the value an insert writes. */
+export function scopeWrites(scope: Predicate | undefined): { column: PlanColumn; value: unknown }[] {
   if (!scope) return [];
   const items = scope.t === "and" ? scope.items : [scope];
-  return items.flatMap((item) => (item.t === "leaf" && item.test.k === "exact" ? [{ column: item.column, value: item.test.value }] : []));
+  return items.flatMap((item) => (item.t === "leaf" && item.test.k === "exact" ? [{ column: item.column, value: operandValue(item.column, item.test.value) }] : []));
 }
 
 const optionalId = (op: Raw, key: string, path: (string | number)[]): string | undefined => {
@@ -157,14 +161,14 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
   const limits = resolveLimits(options.limits);
   const { byId } = mapOf(options.columns);
   const key = [...byId.values()].find((column) => column.primaryKey);
-  if (!key) throw new QueryError("unsupported", ["ops"]);
+  if (!key) throw new QueryError("unsupported", ["ops"], "a change names rows by key; mark one column primaryKey in the column map");
   if (!isRecord(input) || !Array.isArray(input["ops"])) throw new QueryError("invalid-request", ["ops"]);
   const ops: unknown[] = input["ops"];
   if (ops.length > limits.maxChangeOps) throw new QueryError("limit-exceeded", ["ops"]);
-  const scope = scopeEqualities(options.scope);
-  const { nativeValue } = options;
-  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, nativeValue ? nativeValue(column, value) : value);
-  // By field: two ids may share one physical column, and an alias must not write the key or the scope.
+  const scope = scopeWrites(options.scope);
+  const native = options.nativeValue && syncNativeValue(options.nativeValue);
+  const write = (values: Raw, column: PlanColumn, value: unknown) => put(values, column.field, native ? native(column, value) : value);
+  // By field: two ids can share one physical column, and an alias must not write the key or the scope.
   const fixedFields = new Set([key.field, ...scope.map((entry) => entry.column.field)]);
   const fixed = (column: PlanColumn) => fixedFields.has(column.field);
   const scopedWhere = (rowId: string): Predicate | null => {
@@ -203,7 +207,7 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       for (const column of byId.values()) {
         if (column.required && !column.serverOnly && !fixed(column) && !Object.hasOwn(row, column.id)) refused.push(refusal(rowId, "required", column.id));
       }
-      for (const { column, value } of scope) write(values, column, operandValue(column, value));
+      for (const { column, value } of scope) write(values, column, value);
       if (refused.length > 0) reject(refused);
       else result.inserts.push({ rowId, values });
       continue;
@@ -217,7 +221,8 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       if (!isRecord(row) || !isRecord(prev)) throw new QueryError("invalid-request", [...path, "row"]);
       if (cells !== undefined) {
         if (!Array.isArray(cells)) throw new QueryError("invalid-request", [...path, "cells"]);
-        for (const [at, entry] of (cells as unknown[]).entries()) {
+        const list: readonly unknown[] = cells;
+        for (const [at, entry] of list.entries()) {
           if (!isRecord(entry) || typeof entry["columnId"] !== "string") throw new QueryError("invalid-request", [...path, "cells", at]);
           changes.push([entry["columnId"], entry["value"]]);
         }
@@ -268,8 +273,8 @@ export function validateChange(input: unknown, options: ValidateChangeOptions): 
       const refusedIds = new Set(refused.map((entry) => entry.columnId));
       const refusedFields = new Map<string, WriteRefusal>();
       for (const entry of refused) {
-        const field = byId.get(entry.columnId!)!.field;
-        if (!refusedFields.has(field)) refusedFields.set(field, entry);
+        const column = entry.columnId === undefined ? undefined : byId.get(entry.columnId);
+        if (column && !refusedFields.has(column.field)) refusedFields.set(column.field, entry);
       }
       const values: Raw = {};
       for (const [columnId, [column, value]] of accepted) {

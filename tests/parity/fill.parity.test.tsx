@@ -30,7 +30,7 @@ describe.each(ALL_MODES)("fill in mode %s", (mode) => {
   it("fillDown copies the top cell of the range into the rows below, by displayed order", async () => {
     const { options, run } = withFill();
     const grid = await mountMode(mode, options);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     const [top, second, third] = grid.viewIds();
     const topValue = grid.cell(top!, "n");
     selectColumn(grid, 3);

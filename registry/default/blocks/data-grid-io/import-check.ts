@@ -1,5 +1,5 @@
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ImportColumnMapping, ImportRejectedCell } from "./build-imported-rows";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** Longest refusal message the import check keeps. */
 export const MAX_CHECK_MESSAGE_LENGTH = 200;
@@ -8,13 +8,13 @@ export const MAX_CHECK_MESSAGE_LENGTH = 200;
 export const MAX_CHECK_REFUSALS = 1_000;
 
 /** One row the server refuses. `rowIndex` is the 0-based index into the rows `checkImport` received. */
-export type ImportCheckRefusal = { rowIndex: number; columnId?: string; message?: string };
+export type ImportCheckRefusal = { rowIndex: number; columnId?: string | undefined; message?: string | undefined };
 
 /** Counts a server reports for the rows it checked. */
-export type ImportCheckSummary = { created?: number; updated?: number; skipped?: number };
+export type ImportCheckSummary = { created?: number | undefined; updated?: number | undefined; skipped?: number | undefined };
 
 /** What `checkImport` returns. An answer without refusals lets the import go on. */
-export type ImportCheckAnswer = { rejected?: ImportCheckRefusal[]; summary?: ImportCheckSummary };
+export type ImportCheckAnswer = { rejected?: ImportCheckRefusal[] | undefined; summary?: ImportCheckSummary | undefined };
 
 /** What `checkImport` receives besides the rows. */
 export type ImportCheckContext = {
@@ -24,7 +24,7 @@ export type ImportCheckContext = {
   mapping: readonly ImportColumnMapping[];
   fileName: string;
   /** The sheet the rows came from; undefined for CSV. */
-  sheetName?: string;
+  sheetName?: string | undefined;
   /** Cells whose value failed `column.validate`; each was cleared and its row is in the rows. */
   rejected: readonly ImportRejectedCell[];
 };
@@ -33,11 +33,10 @@ export type ImportCheckContext = {
 export type CheckImport<TData> = (rows: TData[], ctx: ImportCheckContext) => ImportCheckAnswer | void | Promise<ImportCheckAnswer | void>;
 
 /** The read answer: `failed` for a shape the check does not accept, else the bounded refusals. */
-export type ImportCheck = { status: "failed" } | { status: "checked"; refusals: ImportCheckRefusal[]; more: number; summary?: ImportCheckSummary };
+export type ImportCheck = { status: "failed" } | { status: "checked"; refusals: ImportCheckRefusal[]; more: number; summary?: ImportCheckSummary | undefined };
 
 const FAILED: ImportCheck = { status: "failed" };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
@@ -79,25 +78,25 @@ export function readImportCheckAnswer(answer: unknown, rowCount: number, columnI
     const rejected = answer["rejected"];
     if (rejected !== undefined && !Array.isArray(rejected)) return FAILED;
     const refusals: ImportCheckRefusal[] = [];
-    const read = Math.min(rejected?.length ?? 0, MAX_CHECK_REFUSALS);
-    for (let i = 0; i < read; i++) {
-      const refusal = readRefusal(rejected![i], rowCount, columnIds);
+    const entries: readonly unknown[] = rejected ?? [];
+    for (const entry of entries.slice(0, MAX_CHECK_REFUSALS)) {
+      const refusal = readRefusal(entry, rowCount, columnIds);
       if (!refusal) return FAILED;
       refusals.push(refusal);
     }
-    return { status: "checked", refusals, more: Math.max((rejected?.length ?? 0) - read, 0), ...(summary && { summary }) };
+    return { status: "checked", refusals, more: Math.max(entries.length - MAX_CHECK_REFUSALS, 0), ...(summary && { summary }) };
   } catch {
     return FAILED;
   }
 }
 
-/** Runs `checkImport` over built rows and reads the answer. A throw or a rejection is `failed`, except an abort, which rethrows. */
-export async function runImportCheck<TData>(checkImport: CheckImport<TData>, rows: TData[], ctx: ImportCheckContext, columnIds: ReadonlySet<string>): Promise<ImportCheck> {
+/** Runs `checkImport` over built rows and reads the answer. A throw or a rejection goes to `onFailed` and is `failed`, except an abort, which rethrows. */
+export async function runImportCheck<TData>(checkImport: CheckImport<TData>, rows: TData[], ctx: ImportCheckContext, columnIds: ReadonlySet<string>, onFailed: (error: unknown) => void): Promise<ImportCheck> {
   try {
     return readImportCheckAnswer(await checkImport(rows, ctx), rows.length, columnIds);
   } catch (error) {
     if (ctx.signal.aborted) throw error;
-    if (isDev()) console.warn("[data-grid-io] checkImport failed", error);
+    onFailed(error);
     return FAILED;
   }
 }

@@ -1,5 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import {
   DataGridProvider,
@@ -11,9 +11,14 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridUrlState, type UseDataGridUrlStateOptions, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 type Row = { id: string; name: string; age: number; city: string };
@@ -75,7 +80,7 @@ function renderGrid(options: {
 }
 
 const lastParam = (h: Harness, key: string) => h.updates.at(-1)?.searchParams.get(key);
-const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 80))));
+const flush = () => act(() => vi.advanceTimersByTimeAsync(80));
 
 describe("column layout URL sync", () => {
   it("applies cols and hide from the URL in one layout commit", async () => {
@@ -187,6 +192,18 @@ describe("column layout URL sync", () => {
     expect(h.visibleOrder()).toEqual(["name", "city", "age"]);
     expect(h.layoutEvents.length).toBe(eventsBefore);
     expect(h.updates.length).toBe(updatesBefore);
+  });
+
+  it("warns again when a re-apply drops another unknown id, and once for the same id", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const h = renderGrid({ searchParams: "?cols=ghost,city,name,age" });
+    await flush();
+    for (const params of ["?cols=phantom,city,name,age", "?cols=ghost,city,name,age"]) {
+      h.setSearchParams(params);
+      await act(async () => h.urlState().applyFromUrl());
+      await flush();
+    }
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("URL layout entries"))).toHaveLength(2);
   });
 
   it("applyFromUrl resets a part whose param is gone", async () => {

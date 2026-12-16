@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import axe from "axe-core";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
 import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/pagination-footer";
+import { settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; region: string; team: string; qty: number };
@@ -31,7 +32,6 @@ function Fixture({ props = {} }: { props?: Record<string, unknown> }) {
 }
 
 const groupRows = () => [...document.querySelectorAll<HTMLElement>("[data-grid-group-row]")];
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 const activeCell = () => document.querySelector<HTMLElement>('[role="gridcell"][data-active]');
 
 async function violations(): Promise<axe.Result[]> {
@@ -72,6 +72,7 @@ describe("keys on a group row", () => {
     toggle.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => groupRows()[0]!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(toggle);
   });
 
   it("mirrors the arrows under RTL", async () => {

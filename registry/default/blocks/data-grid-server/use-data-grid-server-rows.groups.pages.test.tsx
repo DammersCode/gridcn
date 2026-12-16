@@ -24,7 +24,10 @@ function mount(server: ReturnType<typeof fakeServer>, extra: Record<string, unkn
 type Grouped = { current: { gridProps: { groupLayout?: { rows: readonly { path: readonly { key: unknown }[] }[] } } } };
 const keysOf = (result: Grouped) => result.current.gridProps.groupLayout?.rows.map((slot) => slot.path.at(-1)!.key);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("grouped pages source", () => {
   it("fetches the top level as one page of groups and counts pages by groups", async () => {
@@ -126,7 +129,7 @@ describe("grouped pages source", () => {
     const grouped = fakeServer(rowsOf(regions));
     const fetchRows = vi.fn((request: Parameters<typeof grouped.fetchRows>[0]) => (request.spec.groupBy?.length ? grouped.fetchRows(request) : Promise.resolve({ rows: flat.slice(request.start, request.end), totalRowCount: flat.length })));
     const flatSpec = { sorts: [], filters: [], searchText: "", groupBy: [] as string[] };
-    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ fetchRows: fetchRows as never, defaultPageSize: 10, pageSizeOptions: [10], spec, onSpecChange: () => {} }), { initialProps: { spec: flatSpec } });
+    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ fetchRows: fetchRows, defaultPageSize: 10, pageSizeOptions: [10], spec, onSpecChange: () => {} }), { initialProps: { spec: flatSpec } });
     await waitFor(() => expect(result.current.gridProps.data).toHaveLength(10));
     rerender({ spec: { ...flatSpec, groupBy: ["region"] } });
     await waitFor(() => expect(keysOf(result)).toHaveLength(10));
@@ -147,25 +150,29 @@ describe("grouped pages source", () => {
   });
 
   it("shows an initialAnswer of groups without a request", async () => {
+    vi.useFakeTimers();
     const server = fakeServer(rowsOf(REGIONS));
     const initialAnswer = { groups: [{ key: "A", childCount: 7, totalRowCount: 7 }, { key: "B", childCount: 3, totalRowCount: 3 }], groupCount: 5, totalRowCount: 21 };
     const { result } = mount(server, { initialAnswer });
     expect(keysOf(result)).toEqual(["A", "B"]);
     expect(result.current.pager.totalRowCount).toBe(5);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(server.calls).toHaveLength(0);
+    vi.useRealTimers();
     act(() => result.current.pager.onPageChange(2));
     await waitFor(() => expect(keysOf(result)).toEqual(["C", "D"]));
   });
 
   it("shows an initialAnswer of groups in scroll mode without a request", async () => {
+    vi.useFakeTimers();
     const server = fakeServer(rowsOf(REGIONS));
     const initialAnswer = { groups: [{ key: "A", childCount: 7, totalRowCount: 7 }, { key: "B", childCount: 3, totalRowCount: 3 }], groupCount: 2, totalRowCount: 10 };
-    const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] }, initialAnswer }));
+    const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] }, initialAnswer }));
     expect(keysOf(result)).toEqual(["A", "B"]);
     expect(result.current.totalRowCount).toBe(10);
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(server.calls).toHaveLength(0);
+    vi.useRealTimers();
   });
 
   it("starts over on a search change and keeps the open groups", async () => {
@@ -182,7 +189,7 @@ describe("grouped pages source", () => {
 
   it("runs under StrictMode", async () => {
     const server = fakeServer(rowsOf(REGIONS));
-    const { result, unmount } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, defaultSpec: { groupBy: ["region"] } }), { wrapper: StrictMode });
+    const { result, unmount } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2, defaultSpec: { groupBy: ["region"] } }), { wrapper: StrictMode });
     await waitFor(() => expect(keysOf(result)).toEqual(["A", "B"]));
     unmount();
   });
@@ -190,7 +197,7 @@ describe("grouped pages source", () => {
   it("warns once in development that a sequential source cannot group, and loads by offset", async () => {
     const server = fakeServer(rowsOf(REGIONS));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", source: "sequential", fetchRows: server.fetchRows as never, blockSize: 20, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } }));
+    const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", source: "sequential", fetchRows: server.fetchRows, blockSize: 20, loadDelayMs: 0, defaultSpec: { groupBy: ["region"] } }));
     await waitFor(() => expect(keysOf(result)).toEqual(["A", "B", "C", "D", "E"]));
     const messages = warn.mock.calls.map(([message]) => String(message)).filter((message) => message.includes("sequential"));
     expect(messages).toHaveLength(1);
@@ -200,7 +207,7 @@ describe("grouped pages source", () => {
 
   it("sends nothing new without a group prop", async () => {
     const server = fakeServer(rowsOf(REGIONS));
-    const { result } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2 }));
+    const { result } = renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2 }));
     await waitFor(() => expect(result.current.gridProps.data).toHaveLength(2));
     expect("groupPath" in server.calls[0]! || "childKind" in server.calls[0]!).toBe(false);
     expect("groupBy" in result.current.gridProps).toBe(false);

@@ -1,5 +1,6 @@
 import { mapOf, type ColumnMap, type PlanColumn } from "./column-map";
 import { QueryError } from "./errors";
+import { isRecord } from "./typed";
 import { resolveLimits, type QueryLimits } from "./limits";
 import { decimalToString, exceedsDigits, holdsInstant, INT_RANGE, isIntType, isSubMillisecond, parseBoolean, parseDate, parseDecimal, parseInstant, parseUuid } from "./operands";
 
@@ -18,17 +19,18 @@ export const IMPORT_REFUSAL_MESSAGES = {
   required: "Required",
 } as const;
 
+/** Why `parseImportRows` refused a row or a cell. */
 export type ImportRefusalCode = keyof typeof IMPORT_REFUSAL_MESSAGES;
 
 /** One refusal of {@link parseImportRows}; `rowIndex` is the 0-based index into the request's `rows`, `code` names the reason. */
-export type ImportRowRefusal = { rowIndex: number; columnId?: string; code?: ImportRefusalCode; message?: string };
+export type ImportRowRefusal = { rowIndex: number; columnId?: string | undefined; code?: ImportRefusalCode | undefined; message?: string | undefined };
 
 /** Options for {@link parseImportRows}. */
 export type ParseImportRowsOptions = {
-  /** The column map that names the keys a row may carry. */
+  /** The column map that names the keys a row can carry. */
   columns: ColumnMap;
   /** Bounds; `maxImportRows`, `maxValueLength`, and `maxNumberLength` apply. */
-  limits?: QueryLimits;
+  limits?: QueryLimits | undefined;
 };
 
 /** The parsed import request. `rows` holds the rows without a refusal; `rejected` lists the others, one entry per refused cell. */
@@ -38,7 +40,6 @@ type Raw = Record<string, unknown>;
 type Limits = ReturnType<typeof resolveLimits>;
 export type CellRead = { ok: true; value: unknown } | { ok: false; code: ImportRefusalCode; message: string };
 
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 const ok = (value: unknown): CellRead => ({ ok: true, value });
 const refuse = (code: ImportRefusalCode): CellRead => ({ ok: false, code, message: IMPORT_REFUSAL_MESSAGES[code] });
 const isBlank = (value: unknown): boolean => value === null || value === undefined;
@@ -120,15 +121,44 @@ export function readCell(column: PlanColumn, value: unknown, limits: Limits, pat
   }
 }
 
+export type NativeValue = (column: PlanColumn, value: unknown) => unknown;
+
+/** `nativeValue` of an executor, refusing a promise: a driver's lazy thenable, such as a raw SQL fragment, is a valid value, and its `then` must not run. */
+export function syncNativeValue(nativeValue: NativeValue): NativeValue {
+  return (column, value) => {
+    const converted = nativeValue(column, value);
+    if (Object.prototype.toString.call(converted) !== "[object Promise]") return converted;
+    void Promise.prototype.then.call(converted, undefined, () => {});
+    throw new Error(`nativeValue: returned a promise for "${column.id}", so the change is refused; convert the value synchronously`);
+  };
+}
+
 /**
  * Reads the body of an import request, `{ rows: Record<string, unknown>[] }`, against the column map.
  * The bounds apply before any value is read: `maxImportRows` rows, only mapped columns that are not `serverOnly`,
  * values within `maxValueLength` and `maxNumberLength`. A request outside the bounds throws a `QueryError`.
  * A value that does not fit its column kind is a refusal, not an error: the row stays out of `rows` and `rejected` names the cell.
+ * `rows` keep the primary key the client sent, for a natural key or a client-made id; drop it before an insert into a key the database assigns.
+ * It applies no `rowScope`; an import route on a factory with `rowScope` calls the factory's `parseImportRows` with the call `context`.
  */
 export function parseImportRows(input: unknown, options: ParseImportRowsOptions): ParsedImportRows {
+  return readImportRows(input, options);
+}
+
+/** What the factory's `parseImportRows` writes: each value through the executor's `nativeValue`, and the `rowScope` values. */
+export type ImportWrite = { nativeValue?: NativeValue | undefined; scope: readonly { column: PlanColumn; value: unknown }[] };
+
+/** {@link parseImportRows}; with `write`, `rows` are keyed by field like the inserts of `validateChange`: the client's primary key is skipped, and a scoped field takes the scope value. */
+export function readImportRows(input: unknown, options: ParseImportRowsOptions, write?: ImportWrite): ParsedImportRows {
+  const native = write?.nativeValue && syncNativeValue(write.nativeValue);
   const limits = resolveLimits(options.limits);
   const { byId } = mapOf(options.columns);
+  const key = write && [...byId.values()].find((column) => column.primaryKey);
+  // By field: an alias id must not write the key or decide the scoped value.
+  const fixedFields = new Set([...(key ? [key.field] : []), ...(write?.scope.map((entry) => entry.column.field) ?? [])]);
+  // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
+  const put = (target: Raw, column: PlanColumn, value: unknown) =>
+    Object.defineProperty(target, write ? column.field : column.id, { value: native ? native(column, value) : value, enumerable: true, writable: true, configurable: true });
   if (!isRecord(input) || !Array.isArray(input["rows"])) throw new QueryError("invalid-request", ["rows"]);
   const source: unknown[] = input["rows"];
   if (source.length > limits.maxImportRows) throw new QueryError("limit-exceeded", ["rows"]);
@@ -142,20 +172,22 @@ export function parseImportRows(input: unknown, options: ParseImportRowsOptions)
     for (const key of Object.keys(row)) {
       const column = byId.get(key);
       if (!column || column.serverOnly) throw new QueryError("unknown-column", ["rows", rowIndex, key]);
+      if (fixedFields.has(column.field)) continue;
       const cell = readCell(column, row[key], limits, ["rows", rowIndex, key]);
-      // A plain assignment to `__proto__` sets the prototype instead of the mapped column's key.
-      if (cell.ok) Object.defineProperty(parsed, key, { value: cell.value, enumerable: true, writable: true, configurable: true });
+      if (cell.ok) put(parsed, column, cell.value);
       else {
         refused = true;
         rejected.push({ rowIndex, columnId: key, code: cell.code, message: cell.message });
       }
     }
     for (const column of byId.values()) {
-      if (!column.required || column.serverOnly || column.primaryKey || Object.hasOwn(row, column.id)) continue;
+      if (!column.required || column.serverOnly || column.primaryKey || fixedFields.has(column.field) || Object.hasOwn(row, column.id)) continue;
       refused = true;
       rejected.push({ rowIndex, columnId: column.id, code: "required", message: IMPORT_REFUSAL_MESSAGES.required });
     }
-    if (!refused) rows.push(parsed);
+    if (refused) continue;
+    for (const { column, value } of write?.scope ?? []) put(parsed, column, value);
+    rows.push(parsed);
   }
   return { rows, rejected };
 }

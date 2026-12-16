@@ -8,7 +8,7 @@ import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineCol
 import { DataGridToolbar, DataGridSearch, DataGridFilterMenu, DataGridColumnsMenu } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
-import { createRemoteServer, type RemoteFilterNode, type RemoteServer } from "./fake-remote-server";
+import { createRemoteServer, type RemoteServer } from "./fake-remote-server";
 import { DEALERSHIPS, MAKES, REGIONS, generateSales, type SaleRow } from "./sales-data";
 
 const columns = defineColumns<SaleRow>()([
@@ -58,7 +58,7 @@ export default function DataGridServerSideDemo(): ReactNode {
           <Switch checked={live} onCheckedChange={setLive} aria-label="Server pushes" />
           Server pushes
         </label>
-        <Select value={reshapeDelayMs} onValueChange={(value) => setReshapeDelay(value as "off" | "1000")}>
+        <Select value={reshapeDelayMs} onValueChange={(value) => value !== null && setReshapeDelay(value)}>
           <SelectTrigger aria-label="Reshape delay" className="w-40">
             <SelectValue />
           </SelectTrigger>
@@ -97,7 +97,7 @@ function PushControls({ remote, live }: { remote: Remote; live: boolean }): Reac
       size="sm"
       variant="outline"
       onClick={() => {
-        const first = api.getRow(0);
+        const first = api.getRowAt(0);
         if (!first) return;
         remote.remove([first.id]);
         api.actions.deleteRows([first.id], { source: "stream" });
@@ -117,7 +117,7 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, page, pageSize, signal }) => {
-      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchPage({ page, pageSize, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, searchByWord: spec.searchByWord, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
@@ -129,7 +129,6 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />
@@ -137,7 +136,7 @@ function PagesGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { r
             <DataGridColumnsMenu />
             <PushControls remote={remote} live={live} />
           </DataGridToolbar>
-          <DataGridRoot className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -156,7 +155,7 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
     reshapeDelayMs,
     onSave: async (change) => remote.applyOps(change.ops),
     fetchRows: async ({ spec, start, end, signal }) => {
-      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters as RemoteFilterNode[], search: spec.searchText, signal });
+      const answer = await remote.fetchRange({ start, end, sorts: spec.sorts, filters: spec.filters, join: spec.filterJoin, search: spec.searchText, searchByWord: spec.searchByWord, signal });
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
@@ -168,7 +167,6 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          headerClickBehavior="sort"
         >
           <DataGridToolbar>
             <DataGridSearch />
@@ -176,7 +174,7 @@ function ScrollGrid({ remote, revalidate, live, reshapeDelayMs }: PushProps & { 
             <DataGridColumnsMenu />
             <PushControls remote={remote} live={live} />
           </DataGridToolbar>
-          <DataGridRoot className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className={`min-h-0 flex-1 rounded-none border-none ${STALE_ROW}`} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

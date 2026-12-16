@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { unique } from "@/registry/default/blocks/data-grid/data-grid";
+import { DEFAULT_LABELS, unique } from "@/registry/default/blocks/data-grid/data-grid";
 import * as sdk from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   buildImportedRows as buildImportedRowsRaw,
@@ -53,6 +53,35 @@ function makeRow(index: number): Row {
   return { id: `row-${index}`, name: "", age: null };
 }
 
+describe("buildImportedRows and a clearValue that is not a plain value", () => {
+  const build = (clearValue: () => unknown, dataRows: string[][]) =>
+    buildImportedRows({
+      dataRows,
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: { ...numberCellType, clearValue } } as never,
+      createRow: makeRow,
+    });
+
+  it("reads clearValue only for a cell that needs it, so an import with no invalid cell ignores an async one, as in 2.1", async () => {
+    const clearValue = vi.fn(async () => null);
+    await expect(build(clearValue, [["Alice", "30"]])).resolves.toEqual([{ id: "row-0", name: "Alice", age: 30 }]);
+    expect(clearValue).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the refusal for an invalid cell whose clearValue returns a promise", async () => {
+    await expect(build(async () => null, [["Alice", "-1"]])).rejects.toThrow('[data-grid-io] clearValue of cell type "number" returned a promise, so the import stops.');
+  });
+
+  it("writes a foreign thenable as the cleared value without calling its then", async () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a lazy thenable, like a query builder fragment
+    const lazy = { then: vi.fn() };
+    const rows = await build(() => lazy, [["Alice", "-1"]]);
+    expect(rows[0]!.age).toBe(lazy);
+    expect(lazy.then).not.toHaveBeenCalled();
+  });
+});
+
 describe("buildImportedRows with a throwing processCellFromText", () => {
   const nullProto = Object.assign(Object.create(null), { a: 1 });
   const hooks: [string, (text: string, ctx: { fromText: (raw: string) => unknown }) => unknown][] = [
@@ -77,10 +106,50 @@ describe("buildImportedRows with a throwing processCellFromText", () => {
       columns: makeColumns(),
       cellTypes: { text: textCellType, number: strictNumber } as never,
       createRow: makeRow,
-      processCellFromText: hook as never,
+      processCellFromText: hook,
     });
     expect(result.rows.map((row) => row.age)).toEqual([30, null, 50]);
     expect(result.rejected.map((cell) => [cell.rowIndex, cell.gridColumnId])).toEqual([[1, "age"]]);
+  });
+
+  it("reports no processCellFromText rejection that settles after the import was cancelled", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const controller = new AbortController();
+    const hook = (_text: string, ctx: { signal: AbortSignal }) => new Promise((_, reject) => ctx.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+    const built = buildImportedRowsRaw({
+      dataRows: [["Alice", "1"]],
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: strictNumber } as never,
+      createRow: makeRow,
+      processCellFromText: hook,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await built.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("hands the first throw of the hook to reportError, not one per cell", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const hook = (text: string, ctx: { fromText: (raw: string) => unknown }) => { if (text === "bad") throw boom; return ctx.fromText(text); };
+    const build = () => buildImportedRowsRaw({
+      dataRows: [["Alice", "bad"], ["Bob", "bad"]],
+      mapping: [{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: "age" }],
+      columns: makeColumns(),
+      cellTypes: { text: textCellType, number: strictNumber } as never,
+      createRow: makeRow,
+      processCellFromText: hook,
+    });
+    await build();
+    await build();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
   });
 });
 
@@ -175,7 +244,7 @@ describe("buildImportedRows", () => {
       ],
       columns: [
         { id: "name", header: "Name", accessorKey: "name", type: "text" },
-        { id: "age", header: "Age", accessorKey: "age", type: "capped" as never },
+        { id: "age", header: "Age", accessorKey: "age", type: "capped" },
       ],
       cellTypes: { text: textCellType, capped: cappedCellType } as never,
       createRow: makeRow,
@@ -397,6 +466,25 @@ describe("buildImportedRows with an async schema", () => {
     ]);
     expect(rejected).toEqual([{ rowIndex: 0, importColumnIndex: 1, gridColumnId: "age", message: expect.any(String) }]);
   });
+
+  it.each([
+    ["throws", () => { throw new Error("schema failed"); }],
+    ["rejects", () => Promise.reject(new Error("schema failed"))],
+  ])("clears the value of a schema that %s and reports it", async (_name, validate) => {
+    const columns = asyncColumns().map((column) => (column.id === "age" ? { ...column, validate: { "~standard": { version: 1, vendor: "mock", validate } } as never } : column));
+    const { rows, rejected } = await buildImportedRowsRaw<Row>({ ...options([["Alice", "30"]]), columns });
+    expect(rows).toEqual([{ id: "row-0", name: "Alice", age: null }]);
+    expect(rejected).toEqual([{ rowIndex: 0, importColumnIndex: 1, gridColumnId: "age", message: "schema failed" }]);
+  });
+
+  it("joins the issues of a column schema with labels.grid.validationIssues", async () => {
+    const schema = { "~standard": { version: 1, vendor: "mock", validate: () => ({ issues: [{ message: "zu klein" }, { message: "keine Zahl" }] }) } };
+    const columns = asyncColumns().map((column) => (column.id === "age" ? { ...column, validate: schema as never } : column));
+    const labels = DEFAULT_LABELS;
+    const german = { ...labels, grid: { ...labels.grid, validationIssues: (issues: readonly { message: string }[]) => issues.map((issue) => issue.message).join(" / ") } };
+    const { rejected } = await buildImportedRowsRaw<Row>({ ...options([["Alice", "30"]]), columns, labels: german });
+    expect(rejected.map((cell) => cell.message)).toEqual(["zu klein / keine Zahl"]);
+  });
 });
 
 /** Regression for B5(a): writeCells merges same-row accessorKey writes into one spread instead of one per cell. */
@@ -528,12 +616,18 @@ describe("buildImportedRows — chunked path for large imports (B5b)", () => {
         return text;
       },
     };
-    const result = buildImportedRowsRaw<Row>({
-      ...chunkOptions(dataRows, controller.signal),
-      cellTypes: { text: abortingTextType, number: numberCellType } as never,
-    });
-    expect(result).toBeInstanceOf(Promise);
-    await expect(result).rejects.toThrow(IMPORT_CANCELLED_MESSAGE);
+    // the timer fallback of the chunk yield runs the abort timer first, as it was queued first
+    vi.stubGlobal("MessageChannel", undefined);
+    try {
+      const result = buildImportedRowsRaw<Row>({
+        ...chunkOptions(dataRows, controller.signal),
+        cellTypes: { text: abortingTextType, number: numberCellType } as never,
+      });
+      expect(result).toBeInstanceOf(Promise);
+      await expect(result).rejects.toThrow(IMPORT_CANCELLED_MESSAGE);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -556,6 +650,37 @@ describe("buildImportedRows unique() against existing rows", () => {
   it("compares the imported rows with each other only, without existing rows", async () => {
     const result = await buildImportedRowsRaw(options());
     expect(result.flagged).toEqual([]);
+  });
+
+  it("flags a duplicate that sits in another chunk of a chunked import", async () => {
+    const dataRows = Array.from({ length: IMPORT_CHUNK_THRESHOLD_ROWS + 1 }, (_, i) => [i === 0 || i === IMPORT_CHUNK_THRESHOLD_ROWS ? "Ada" : `name-${i}`]);
+    const result = await buildImportedRowsRaw({ ...options(), dataRows });
+    expect(result.flagged.map((cell) => cell.rowIndex)).toEqual([0, IMPORT_CHUNK_THRESHOLD_ROWS]);
+  });
+
+  describe("a createRow that throws on a later row", () => {
+    for (const path of ["small", "chunked"] as const) {
+      it(`on the ${path} path drops the rejection of an earlier row and rejects with the throw`, async () => {
+        const unhandled = vi.fn();
+        process.on("unhandledRejection", unhandled);
+        const earlier = Promise.reject(new Error("earlier"));
+        const build = buildImportedRowsRaw<Row>({
+          dataRows: [["Alice"], ["Bob"]],
+          mapping: [{ importColumnIndex: 0, gridColumnId: "name" }],
+          columns: makeColumns(),
+          cellTypes: { text: textCellType, number: numberCellType } as never,
+          createRow: (index) => {
+            if (index === 0) return earlier;
+            throw new Error("later");
+          },
+          ...(path === "chunked" ? { processCellFromText: (text: string) => text } : {}),
+        });
+        await expect(build).rejects.toThrow("later");
+        await new Promise((resolve) => setTimeout(resolve));
+        process.off("unhandledRejection", unhandled);
+        expect(unhandled).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe("validateRow", () => {
@@ -606,6 +731,41 @@ describe("buildImportedRows unique() against existing rows", () => {
       });
       expect(result.rejected).toEqual([]);
       expect(result.flagged).toEqual([{ rowIndex: 0, importColumnIndex: -1, gridColumnId: "age", message: "bad" }]);
+    });
+
+    it("hands the first throw and the first rejection of validateRow to reportError", async () => {
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const thrown = new Error("thrown");
+      const rejected = new Error("rejected");
+      const throwing = () => {
+        throw thrown;
+      };
+      const rejecting = () => Promise.reject(rejected);
+      await run(throwing);
+      await run(throwing);
+      await run(rejecting);
+      await Promise.resolve();
+      expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
+      vi.unstubAllGlobals();
+    });
+
+    it("reports a throw of getRowId as getRowId, and gives that row no verdict", async () => {
+      vi.stubGlobal("reportError", undefined);
+      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+      const validateRow = vi.fn(() => ({ name: "taken" }));
+      const result = await run(validateRow, {
+        getRowId: (_row, index) => {
+          if (index === 1) throw new Error("no id");
+          return `r${index}`;
+        },
+      });
+      await Promise.resolve();
+      expect(result.rejected.map((cell) => cell.rowIndex)).toEqual([0]);
+      expect(validateRow).toHaveBeenCalledTimes(1);
+      expect(consoleError.mock.calls.map(([text]) => text)).toEqual(["[data-grid-io] getRowId threw during an import, so the row gets no verdict:"]);
+      consoleError.mockRestore();
+      vi.unstubAllGlobals();
     });
 
     it("cancels between chunks", async () => {

@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 
 type Row = { id: string; name: string };
 
@@ -12,17 +12,17 @@ const rows: Row[] = Array.from({ length: 5 }, (_, i) => ({ id: String(i), name: 
 it("moves the search match with the row it matched", () => {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
-    <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} defaultSearchText="needle">
+    <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} searchMode="highlight" defaultSearchText="needle">
       <Probe />
     </DataGridProvider>,
   );
   expect(api!.getState().searchMatches.map((match) => match.row)).toEqual([0]);
 
-  act(() => api!.getState().actions.reorderRows(0, 3));
+  act(() => api!.getState().actions.moveRowsAt(0, 3));
 
   expect(api!.getState().searchMatches.map((match) => match.row)).toEqual([3]);
 });

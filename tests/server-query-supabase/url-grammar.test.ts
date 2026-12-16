@@ -272,7 +272,10 @@ describe("PostgREST's max-rows cap", () => {
 
   it("refuses at creation a page and its look-ahead row over `maxRows` without a grid function, naming both remedies", () => {
     const { client } = captureSupabase();
-    expect(() => createSupabaseGridQuery({ client, table: "items", columns })).toThrow(/maxRows.*`rpc`.*maxPageSize/s);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, limits: { maxPageSize: 1000 } })).toThrow(/maxRows.*`rpc`.*maxPageSize/s);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns })).not.toThrow();
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 1 })).toThrow(/maxRows.*2 or more/);
+    expect(() => createSupabaseGridQuery({ client, table: "items", columns, limits: { maxPageSize: Number.NaN } })).toThrow(/limits\.maxPageSize/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 100, limits: { maxPageSize: 100 } })).toThrow(/maxRows/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, maxRows: 0, rpc: "items_grid" })).toThrow(/maxRows/);
     expect(() => createSupabaseGridQuery({ client, table: "items", columns, rpc: "items_grid" })).not.toThrow();
@@ -350,6 +353,17 @@ describe("grid function requests", () => {
       { kind: "groupCount", where: scope, level: { c: "tag", blank: true } },
     ]);
     expect(treeOf(sent.find((request) => request.method === "HEAD")!)).toEqual(SCOPE);
+  });
+
+  it("an unsupported request names the fix in its message", async () => {
+    const { query } = make();
+    const messageOf = (promise: Promise<unknown>) => promise.then(() => "", (error: unknown) => (error instanceof Error ? error.message : String(error)));
+    for (const call of [query.filterValues({ columnId: "name" }, CONTEXT), query.aggregates({ spec: {} }, CONTEXT), query.fetchRows({ spec: { groupBy: ["tag"] }, start: 0, end: 10, childKind: "groups" }, CONTEXT)]) {
+      expect(await messageOf(call)).toContain("set `rpc` to the table's grid function");
+    }
+    const { client } = captureSupabase(() => ({ data: [] }));
+    const fixed = createSupabaseGridQuery({ client, table: "items", columns, rpc: "items_grid", timeZone: "+02:00" });
+    expect(await messageOf(fixed.filterValues({ columnId: "stamp" }))).toContain("pass an IANA zone, not a fixed offset");
   });
 
   it("set values of a time column group by the local day; a fixed offset is unsupported", async () => {

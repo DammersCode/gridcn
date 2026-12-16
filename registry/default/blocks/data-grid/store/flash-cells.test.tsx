@@ -6,7 +6,7 @@ import {
   DataGridProvider,
   useDataGridInternalActions,
   useDataGridRowCellState,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type DataGridSyncProps,
 } from "../store";
 import { flashCellKey } from "./compute";
@@ -39,7 +39,7 @@ const key = (viewRow: number, columnId: string) => flashCellKey(cell(viewRow, co
 function useHarness() {
   return {
     actions: useDataGridInternalActions(),
-    api: useDataGridStoreApi(),
+    api: useDataGridRawStore(),
     rowCellState: useDataGridRowCellState(0),
   };
 }
@@ -166,6 +166,32 @@ describe("flashCells (transient write-pulse)", () => {
     expect(result.current.api.getState().flashingCells.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
     vi.useRealTimers();
+  });
+
+  it.each([undefined, "immediate"] as const)("a flash tick (reorder %s) writes the data and the flash in one store notification", (reorder) => {
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
+    const notifications: { data: boolean; flash: boolean }[] = [];
+    const unsubscribe = result.current.api.subscribe((state, prev) => notifications.push({ data: state.data !== prev.data, flash: state.flashingCells !== prev.flashingCells }));
+    act(() => {
+      result.current.actions.updateCells([{ rowId: "1", columnId: "age", value: 31 }], { source: "stream", flash: true, reorder });
+    });
+    unsubscribe();
+    expect(notifications).toEqual([{ data: true, flash: true }]);
+  });
+
+  it("a flash tick that re-sorts on the full-rebuild path writes the data, the view and the flash in one store notification", () => {
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
+    act(() => {
+      result.current.actions.setSortState([{ columnId: "age", direction: "asc" }]);
+    });
+    const notifications: { data: boolean; view: boolean; flash: boolean }[] = [];
+    const unsubscribe = result.current.api.subscribe((state, prev) => notifications.push({ data: state.data !== prev.data, view: state.viewIndex !== prev.viewIndex, flash: state.flashingCells !== prev.flashingCells }));
+    act(() => {
+      result.current.actions.updateCells([{ rowId: "2", columnId: "age", value: 50 }], { source: "stream", flash: true, reorder: "immediate" });
+    });
+    unsubscribe();
+    expect(notifications).toEqual([{ data: true, view: true, flash: true }]);
+    expect(result.current.api.getState().flashingCells.has(flashCellKey("2", "age"))).toBe(true);
   });
 
   it("respects a custom duration", () => {

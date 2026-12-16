@@ -1,29 +1,39 @@
 "use client";
 
 import { useImperativeHandle, type ReactNode, type Ref } from "react";
-import type { DataGridApi } from "./types";
+import type { DataGridApi, ReadonlyRow } from "./types";
 import {
   DataGridProvider,
   createDataGridSelector,
+  useDataGridActions,
   useDataGridAllColumns,
   useDataGridRow,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   useDataGridVisibleColumns,
   type ColumnDefOf,
+  type DataGridActions,
+  type DataGridProviderProps,
   type ExternalStoreProps,
   type OwnedStoreProps,
 } from "./store";
 import { apiHandleOf } from "./store/api";
-import { DataGridRoot, type DataGridRootProps } from "./root";
+import { DataGridRoot } from "./root";
+import { DATA_GRID_ROOT_PROP_KEYS, type DataGridRootProps } from "./root-props";
 import { DataGridHeader, type HeaderCellRenderer } from "./header";
 import { DataGridBody } from "./body";
 
-/** Public entry point — the only module consumers/docs should import from. */
-export { DataGridRoot, type DataGridRootProps, type EmptyStateReason, type EmptyStateRenderer, type LoadingStateReason, type LoadingStateRenderer, type ErrorStateContext, type ErrorStateRenderer } from "./root";
+/** Public entry point — the only module consumers/docs import from. */
+export { DataGridRoot } from "./root";
+export type { DataGridRootProps, EmptyStateReason, EmptyStateRenderer, LoadingStateReason, LoadingStateRenderer, ErrorStateContext, ErrorStateRenderer } from "./root-props";
+export type { GridErrorCode, GridErrorEvent } from "./store/grid-error";
+export type { DataGridDetailFeature, DataGridTreeFeature } from "./store/feature-slots";
 export { DataGridHeader, type DataGridHeaderProps, type HeaderCellRenderCtx, type HeaderCellRenderer } from "./header";
 export { DataGridBody, type DataGridBodyProps } from "./body";
 /** The per-cell renderer — `data-grid-pinned-rows`'s `DataGridPinnedRow` reuses this in `pinned` mode for identical cell-type rendering/alignment as data rows. */
 export { DataGridCell, type DataGridCellProps } from "./cell";
+export type { TreeCellMeta } from "./rows/tree-cell-meta";
+export type { DetailCellMeta } from "./rows/detail-cell-meta";
+export type { CellClassNameReader } from "./rows/use-class-name-revision";
 export {
   DataGridOverlays,
   type DataGridOverlaysProps,
@@ -31,15 +41,34 @@ export {
   type PinTrackData,
   type RectSegment,
 } from "./overlays";
-/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. */
+export type { RowTrack } from "./virtualization/overlay-runs";
+/** Primitives for custom cell-type editors: seed the input's focus with the caret at the end, and guard a one-shot commit against Enter-then-blur double-commits. `useCellEditor` bundles both plus the draft state and the Enter/Escape/blur bindings a text-input editor needs. `CELL_INPUT_CLASS` styles an input like the built-in editors, `useRejectDraft` shows a refused draft, and `useCellTextInsets` places a popover editor over the cell text. */
 export { useSeedFocus } from "./interaction/use-seed-focus";
 export { useCommitGuard } from "./interaction/use-commit-guard";
-export { useCellEditor, type CellEditorCodec } from "./interaction/use-cell-editor";
+export { useCellEditor, useRejectDraft, useCellTextInsets, CELL_INPUT_CLASS, type CellEditorCodec, type CellTextInsets } from "./interaction/use-cell-editor";
 /** The `direction` prop's value space (add-ons' direction math lives in `./data-grid-sdk`). */
 export type { GridDirection } from "./virtualization/direction";
 /** The `plugins` prop's surface: one entry per add-on that reaches into the grid — overlay painter, row-band contribution, data-change observer, commands/keymap, and root mount. `DataGridReadState` is what `api.store` exposes. */
 export type { DataGridPlugin, PluginRowBands, DataGridPluginCtx, DataGridReadState, DataGridStoreWrapper } from "./types";
-export { type RowBandRenderCtx } from "./layout-context";
+export type { DataGridKeyDownCtx, DataGridKeyProps, OnCellKeyDown } from "./store/key-props";
+export type { DataGridFeatureProps } from "./store/feature-props";
+export type { DataGridScrollProps } from "./store/scroll-props";
+export type { ApplyCellUpdatesOptions, DeleteRowsOptions, MoveRowsTarget, SelectAllMatchingResult } from "./store/action-types";
+export type { ExtendDirection } from "./selection/extend-selection";
+export type { SelectLineOptions } from "./selection/select-line-options";
+export type { ColRange } from "./selection/selected-col-ranges-for-row";
+export type { GroupLabelRenderer } from "./layout-context";
+export type { PluginCellMenuCtx, PluginCellMenuItems, PluginMenuItem } from "./plugin-menu-types";
+export type {
+  StandardSchemaV1FailureResult,
+  StandardSchemaV1Issue,
+  StandardSchemaV1PathSegment,
+  StandardSchemaV1Props,
+  StandardSchemaV1Result,
+  StandardSchemaV1SuccessResult,
+  StandardSchemaV1Types,
+} from "./standard-schema";
+export { type RowBandRenderCtx, type GridColumnLayout, type RenderedColumn } from "./layout-context";
 /** The custom row-marker render slots (`DataGridRootProps.renderMarker`/`renderMarkerHeader`) and their ctx types. */
 export { type HeaderFilterRenderer, type HeaderMenuRenderer, type MarkerCellRenderCtx, type MarkerHeaderRenderCtx, type MarkerCellRenderer, type MarkerHeaderRenderer } from "./layout-context";
 
@@ -101,6 +130,13 @@ export {
   type SaveResolution,
   type SaveRejection,
   type SelectionChangeDetails,
+  type SelectionChangePhase,
+  type SelectionPointer,
+  type RowActionName,
+  type LiveAnnouncement,
+  type LiveAnnouncementKind,
+  type DetailRenderCtx,
+  type RowHeightCtx,
   type SelectLineActionOptions,
   type CellPatch,
   type RowPatch,
@@ -114,6 +150,9 @@ export {
   type DataGridActions,
   type DataGridStore,
   type DataGridProviderProps,
+  type ExternalStoreProps,
+  type OwnedStoreProps,
+  type GateAbortReason,
   type AnyColumnDef,
   createDataGridSelector,
 } from "./store";
@@ -128,7 +167,7 @@ export {
   type DataGridGlobalShortcutActions,
 } from "./keyboard/global-shortcuts";
 export { isMacPlatform, formatShortcut, useShortcutLabel } from "./keyboard";
-export { serverSpecKey, type RowRange, type ServerSpec } from "./server-spec";
+export { serverSpecKey, type RowRange, type ServerAggregate, type ServerSpec } from "./server-spec";
 export { isPlaceholderRowId } from "./store/compute";
 
 export {
@@ -149,10 +188,12 @@ export { rejectText } from "./cell-types/safe-from-text";
 export { unique, type CellValidateContext, type UniqueOptions } from "./validation/validate-context";
 export { CellSpan } from "./cell-types/cell-span";
 
-export { CompactSelection } from "./selection/compact-selection";
+export { CompactSelection, type CompactSelectionSlice } from "./selection/compact-selection";
 export { viewIndex, viewIndexes } from "./types";
-export { defineColumns, getCellValue } from "./columns/column-helpers";
-export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue } from "./columns/column-helpers";
+export { getCellValue } from "./columns/column-helpers";
+export { defineColumns } from "./data-grid-shared";
+export type { KeysMatching, TypedColumnDef, TypedTextColumnDef, AnyTypedColumn, AccessorLike, InferredValue, RejectExcessColumnKeys, ExtraCellTypes, ExtraTypedColumnDef } from "./columns/column-helpers";
+export type { KeyPart, ModifierPrefix, LetterKey, NumberKey, FunctionKey, NavigationKey, EditingKey, PunctuationKey } from "./keyboard/key-syntax";
 /** A column's sort-direction arrow + multi-sort priority number — string headers get it automatically while the column is sorted and not `sortable: false`; embed it inside a custom (ReactNode) header when you want it there. */
 export { DataGridSortIndicator, type DataGridSortIndicatorProps } from "./columns/sort-indicator";
 
@@ -172,6 +213,9 @@ export {
   type DataGridKeybindingsLabels,
   type DataGridMarkerLabels,
   type DataGridGridLabels,
+  type DataGridGroupingLabels,
+  type DataGridDetailLabels,
+  type DataGridPivotLabels,
   type DataGridIOLabels,
   type DataGridPaginationLabels,
   type DataGridStatusBarLabels,
@@ -179,6 +223,9 @@ export {
   type DataGridSortLabels,
   type DataGridFindReplaceLabels,
   type DataGridFilterOperatorLabels,
+  type DataGridLookupLabels,
+  type DataGridMultiSelectLabels,
+  type DataGridDateTimeLabels,
 } from "./labels";
 
 
@@ -195,6 +242,7 @@ export type {
   CompactSelectionLike,
   DataOp,
   DataChange,
+  ReadonlyRow,
   CellRenderProps,
   CellEditorProps,
   CellType,
@@ -204,6 +252,7 @@ export type {
   FilterValueInputProps,
   ColumnDef,
   SortSpec,
+  SearchMode,
   SearchOptions,
   BuiltInFilterOperator,
   CustomFilterOperator,
@@ -238,20 +287,22 @@ export type {
   ColumnLayout,
   ColumnPin,
   StandardSchemaV1,
+  AccessorKeyOf,
+  BivariantMethod,
   GetRowClassName,
   GetCellClassName,
   CellClassNameCtx,
-  OnCellClick,
-  OnCellDoubleClick,
-  OnCellContextMenu,
-  CellClickCtx,
+  RowClassNameCtx,
+  CellCtx,
+  CellMouseCtx,
+  CellMouseHandler,
   GridEditEndEvent,
   GridBulkValidationError,
   GridValidationErrorEvent,
 } from "./types";
-export { createFilterMatcher, type SearchMatch } from "./sort-filter";
-export { isFilterGroup } from "./sort-filter/filter-tree";
-export type { PivotSpec } from "./group-types";
+export { createFilterMatcher, createFilterTreeMatcher, type FilterMatcherOptions, type FilterTreeMatcherOptions, type SearchMatch } from "./sort-filter";
+export { isFilterGroup } from "./data-grid-shared";
+export type { AggregateReducer, ExpandedRuleCtx, ExpandedState, GroupActionResult, GroupKey, GroupLabelCtx, GroupPathSegment, PivotColumnDescriptor, PivotSpec, ServerGroupLayout, ServerGroupSlot, ServerPivotLayout, ServerTreeLayout } from "./group-types";
 
 /** Props for {@link DataGrid}: the sync props (the store's home) plus the root's render/layout props; each prop belongs to exactly one of the two surfaces. */
 export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>) &
@@ -261,11 +312,11 @@ export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>)
      * mounted; stable for the grid's lifetime. Manual composition gets the same handle from
      * `DataGridProvider`'s `ref` or from {@link useDataGridApi}.
      */
-    ref?: Ref<DataGridApi<TData>>;
+    ref?: Ref<DataGridApi<TData>> | undefined;
     /** Per-column header cell slot of the default header — see {@link HeaderCellRenderer}. With `children`, pass it to `DataGridHeader` instead. */
-    renderHeaderCell?: HeaderCellRenderer;
+    renderHeaderCell?: HeaderCellRenderer | undefined;
     /** Rendered inside the provider, above the grid: a toolbar, a search field, or a status bar that reads the grid's store. */
-    toolbar?: ReactNode;
+    toolbar?: ReactNode | undefined;
   };
 
 /**
@@ -275,24 +326,27 @@ export type DataGridProps<TData> = (ExternalStoreProps | OwnedStoreProps<TData>)
  * stable for the grid's lifetime, safe to close over.
  */
 export function useDataGridApi<TData = unknown>(ref?: Ref<DataGridApi<TData>>): DataGridApi<TData> {
-  const api = apiHandleOf<TData>(useDataGridStoreApi());
+  const api = apiHandleOf<TData>(useDataGridRawStore());
   useImperativeHandle(ref, () => api, [api]);
   return api;
 }
 
 /**
- * Types every row-reading hook once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
- * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows without a type argument at each call.
+ * Types every hook that reads or takes rows once for a row type: `export const { useDataGridRow, useDataGridApi } = createDataGridHooks<Order>();`.
+ * The returned hooks are the plain hooks with `TData` fixed, so a component reads `Order` rows and passes them to the actions without a type argument at each call.
  */
 export function createDataGridHooks<TData>() {
   return {
-    useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>,
-    useDataGridRow: useDataGridRow as (viewRowIndex: number) => TData | undefined,
-    useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[],
-    useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[],
+    useDataGridApi: useDataGridApi as (ref?: Ref<DataGridApi<TData>>) => DataGridApi<TData>, // fixes TData on the plain hooks, which are generic over the erased row type
+    useDataGridActions: useDataGridActions as () => DataGridActions<TData>, // same TData fix
+    useDataGridRow: useDataGridRow as (viewRowIndex: number) => ReadonlyRow<TData> | undefined, // same TData fix
+    useDataGridVisibleColumns: useDataGridVisibleColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
+    useDataGridAllColumns: useDataGridAllColumns as () => readonly ColumnDefOf<TData>[], // same TData fix
     useDataGridSelector: createDataGridSelector<TData>(),
   };
 }
+
+const ROOT_PROP_KEYS: ReadonlySet<string> = new Set(DATA_GRID_ROOT_PROP_KEYS);
 
 /**
  * Convenience wrapper: provider + scroll root + header + body. Compose the
@@ -300,59 +354,19 @@ export function createDataGridHooks<TData>() {
  * for custom layouts (toolbar, overlays, context menu).
  */
 export function DataGrid<TData>(props: DataGridProps<TData>): ReactNode {
-  // The root keeps exactly DATA_GRID_ROOT_PROP_KEYS; the rest (the sync props plus `store`) goes to the provider.
-  const {
-    className,
-    "aria-label": ariaLabel,
-    "aria-labelledby": ariaLabelledBy,
-    rowHeight,
-    markerWidth,
-    density,
-    headerHeight,
-    columnOverscan,
-    direction,
-    emptyState,
-    loading,
-    loadingState,
-    error,
-    onRetry,
-    errorState,
-    renderHeaderCell,
-    renderHeaderMenu,
-    renderHeaderFilter,
-    renderMarker,
-    renderMarkerHeader,
-    getRowClassName,
-    getCellClassName,
-    children,
-    toolbar,
-    ...rest
-  } = props;
+  const { renderHeaderCell, toolbar, children, ...rest } = props;
+  const rootProps: Record<string, unknown> = {};
+  const providerProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(rest)) (ROOT_PROP_KEYS.has(key) ? rootProps : providerProps)[key] = value;
   return (
-    <DataGridProvider {...rest}>
+    <DataGridProvider
+      // the loop above split the props by key, so this record holds the provider's props
+      {...(providerProps as DataGridProviderProps<TData>)}
+    >
       {toolbar}
       <DataGridRoot
-        className={className}
-        aria-label={ariaLabel}
-        aria-labelledby={ariaLabelledBy}
-        rowHeight={rowHeight}
-        markerWidth={markerWidth}
-        density={density}
-        headerHeight={headerHeight}
-        columnOverscan={columnOverscan}
-        direction={direction}
-        emptyState={emptyState}
-        error={error}
-        onRetry={onRetry}
-        errorState={errorState}
-        loading={loading}
-        loadingState={loadingState}
-        renderHeaderMenu={renderHeaderMenu}
-        renderHeaderFilter={renderHeaderFilter}
-        renderMarker={renderMarker}
-        renderMarkerHeader={renderMarkerHeader}
-        getRowClassName={getRowClassName}
-        getCellClassName={getCellClassName}
+        // and this record the root's props
+        {...rootProps}
       >
         {children ?? (
           <>

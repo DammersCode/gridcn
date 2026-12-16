@@ -6,7 +6,7 @@ type: feature
 aliases: ["copy paste", "paste from a spreadsheet", "spreadsheet paste", "usedatagridclipboard", "tsv", "copy cells", "copy to excel"]
 ---
 
-Users move data between the grid and spreadsheets with Ctrl+C, Ctrl+X, and Ctrl+V. The grid listens for the native clipboard events, so the core needs no add-on and no permission prompt. Three props change what the grid copies, how it reads a paste, and whether a paste can land.
+Users move data between the grid and spreadsheets with Ctrl+C, Ctrl+X, and Ctrl+V. The grid listens for the native clipboard events, so the core needs no add-on and no permission prompt. The grid that holds the focus takes them, in every browser. Three props change what the grid copies, how it reads a paste, and whether a paste can land.
 
 <ComponentPreview name="data-grid-clipboard-demo" />
 
@@ -14,8 +14,8 @@ Users move data between the grid and spreadsheets with Ctrl+C, Ctrl+X, and Ctrl+
 
 The grid reads the `text/html` payload first, for example from gridcn, Excel, Sheets, or Numbers. If the payload has no table, it reads the `text/plain` payload with a quoted-TSV parser. The parser handles tabs, line breaks, and quotes in cells.
 
-- **Anchored expand.** An N×M block lands at the top-left of the selected range and overwrites that N×M region. The block stops at the last row and the last column. To add rows from a longer sheet, use [Import](/docs/import-export/import) or [Row operations](/docs/rows-pages-menus/row-operations).
-- **Single-row tiling.** If you paste one row into a taller selected range, the row repeats down every selected row.
+- **Anchored expand.** An N×M block lands at the top-left of the selected range and overwrites that N×M region. The block stops at the last column. It stops at the last row too, unless `createRow` lets the paste [add rows](/docs/clipboard-undo/change-copy-paste#add-rows-with-a-paste).
+- **Tiling.** A block repeats down and across a selected range that is a whole multiple of it in height and width. One row repeats down every selected row at any range width. A tiled paste stops at `maxWriteCells` cells.
 - **Value steps.** The `fromText` of each target cell type reads the pasted text. Then `validate` runs. A cell that fails stays unchanged, and `onValidationError` reports it with the source `"paste"`. A column with `validationMode: "warn"` keeps the pasted value and flags the cell instead.
 - **Skipped cells.** Read-only cells keep their value. This covers a column's static `readOnly` and its per-row function form. A `readOnly` grid ignores the paste.
 - **One change.** A paste calls `onDataChange` once, with one batch of operations (`ops`) and the source `"paste"`. The selection then covers the written cells.
@@ -43,7 +43,7 @@ A paste back into gridcn reads that attribute, so tabs and runs of spaces surviv
 Select a range, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>C</kbd>, and paste into a cell of the spreadsheet. The spreadsheet reads the `text/html` table, so each grid cell lands in its own spreadsheet cell. The spreadsheet reads each text with its own locale rules. The copy follows these rules:
 
 - The rows come in view order, after the sort and the filters.
-- Only visible columns go into the copy. Column headers stay out.
+- Only visible columns go into the copy. Column headers stay out, unless you set `copyHeaders`.
 - In the table, a tab in a cell becomes four spaces, and a line break stays inside the cell.
 - The copy prefixes formula-like text with `'`, so the spreadsheet pastes it as text. [`sanitizeClipboardFormulas`](#formula-sanitizing) controls this.
 
@@ -51,12 +51,14 @@ Select a range, press <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>C</kbd>, and paste int
 
 | Limit | Value | Above the limit |
 | --- | --- | --- |
-| Copied cells | 200,000 | The copy writes only the rows that fit. |
-| Pasted cells | 200,000 | The paste applies only the first rows that fit. |
-| Pasted HTML | 16,000,000 characters (80 characters for each of the 200,000 cells a paste can write) | The grid ignores the HTML and reads the plain text. |
-| Pasted plain text | 51,200,000 characters, 200,000 cells at 256 characters each | The paste writes nothing. |
+| Copied cells | `maxWriteCells`, 200,000 by default | The copy writes only the rows that fit. |
+| Pasted cells | `maxWriteCells`, 200,000 by default | The paste applies only the first rows that fit. |
+| Pasted HTML | 16,000,000 characters (80 characters for each cell a paste can write, never above 16,000,000) | The grid ignores the HTML and reads the plain text. |
+| Pasted plain text | 256 characters for each cell a paste can write, at least 1,048,576 and never above 51,200,000 | The paste writes nothing, and the live region reads `labels.grid.tooManyCells`. |
+| Cells cleared by <kbd>Delete</kbd> | `maxWriteCells`, 200,000 by default | The <kbd>Delete</kbd> writes nothing. |
+| Cells of one fill, source and target together | `maxWriteCells`, 200,000 by default | The fill writes nothing and skips `processFill`. |
 
-A truncated copy or paste warns in the browser console in development.
+A truncated copy or paste and a refused <kbd>Delete</kbd> or fill warn in the browser console in development. After a refused <kbd>Delete</kbd> or fill, the live region reads `labels.grid.tooManyCells`. After a truncated copy or paste, it reads `labels.grid.clipboardTruncated`. `maxWriteCells={Infinity}` lifts the cap.
 
 <Callout type="warn" title="Real-world clipboard HTML is messy">
   The HTML reader takes the first `<table>`. A merged cell keeps its text in its first position
@@ -66,7 +68,7 @@ A truncated copy or paste warns in the browser console in development.
 
 ## Formula sanitizing [#formula-sanitizing]
 
-If a copied cell starts with `=`, `+`, `-`, `@`, TAB, or CR, a spreadsheet app that pastes it runs it as a formula. By default, the grid copies such cells as text. Set `sanitizeClipboardFormulas` to `false` to copy the raw text:
+A spreadsheet app runs a pasted cell as a formula if it starts with `=`, `+`, `-`, `@`, their full-width forms, TAB, CR, or LF. By default, the grid copies such cells as text. Set `sanitizeClipboardFormulas` to `false` to copy the raw text:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -80,7 +82,7 @@ const columns = defineColumns<Row>()([
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       sanitizeClipboardFormulas={false}
@@ -110,7 +112,7 @@ Three props replace one step of copy or paste. [Change copy and paste](/docs/cli
 | `sanitizeClipboardFormulas` | `boolean` | `true` |
 | `processCellForClipboard` | `(value, ctx) => string` | none |
 | `processCellFromClipboard` | `(text, ctx) => unknown` | none |
-| `processPaste` | `({ cells, target, signal }) => string[][] \| false \| Promise<string[][] \| false>` | none |
+| `processPaste` | `({ cells, target, columnIds, rowIds }, { signal }) => string[][] \| false \| Promise<string[][] \| false>` | none |
 
 ## Copy and paste from code [#copy-and-paste-from-code]
 
@@ -140,7 +142,7 @@ function MyGrid() {
   return (
     <DataGridProvider defaultData={rows} columns={columns}>
       <CopyButton />
-      <DataGridRoot />
+      <DataGridRoot aria-label="Rows" />
     </DataGridProvider>
   );
 }

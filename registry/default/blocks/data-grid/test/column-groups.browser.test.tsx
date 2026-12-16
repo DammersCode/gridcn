@@ -6,6 +6,7 @@ import { gridAttrSelector } from "../data-grid-sdk";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnGroupDef } from "../data-grid";
 import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 // real stylesheet so Tailwind's grid, sticky, and CSS vars apply; alignment math is unverifiable without layout
+import { settle } from "./scroll-origin.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; v: number };
@@ -41,7 +42,7 @@ async function renderGroups(opts: { columns?: ReturnType<typeof makeColumns>; di
     const { plugin } = useDataGridPinnedRows({ topRows: opts.topRow ? [{ id: "pin", v: -1 }] : [] });
     return (
       <div style={{ height: 500, width: 900 }}>
-        <DataGridProvider data={rows} columns={opts.columns ?? makeColumns(60)} columnGroups={opts.groups ?? groups} getRowId={(r) => r.id} plugins={opts.topRow ? [plugin] : undefined}>
+        <DataGridProvider data={rows} columns={opts.columns ?? makeColumns(60)} columnGroups={opts.groups ?? groups} getRowId={(r) => r.id} plugins={opts.topRow ? [plugin] : undefined} headerClickBehavior="select">
           <DataGridRoot className="h-[500px] w-[900px]" direction={opts.dir}>
             <DataGridHeader />
             <DataGridBody />
@@ -59,8 +60,7 @@ const scroller = () => document.querySelector<HTMLElement>('[role="grid"]')!;
 
 async function scrollTo(left: number) {
   scroller().scrollLeft = scroller().dir === "rtl" ? -left : left;
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await settle();
 }
 
 const leaf = (id: string) => document.querySelector<HTMLElement>(`[role="columnheader"][data-column-id="${id}"]`);

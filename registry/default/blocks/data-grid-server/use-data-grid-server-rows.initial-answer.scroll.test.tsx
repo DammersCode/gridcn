@@ -8,7 +8,8 @@ import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest } 
 type Row = { id: string; name: string };
 const rowsOf = (from: number, count: number): Row[] => Array.from({ length: count }, (_, i) => ({ id: `r${from + i}`, name: `Name ${from + i}` }));
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const fakeClock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+const settle = () => act(() => vi.advanceTimersByTimeAsync(1000));
 const span = (start: number, end: number) => ({ start, end });
 
 function counted(total = 200) {
@@ -16,10 +17,14 @@ function counted(total = 200) {
 }
 const answer: ServerRowsAnswer<Row, never> = { rows: rowsOf(0, 20), totalRowCount: 200 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("useDataGridServerRows initialAnswer (server scroll)", () => {
   it("holds block 0 on the first render and sends no request for it", async () => {
+    fakeClock();
     const fetchRows = counted();
     const onLoaded = vi.fn();
     const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows, blockSize: 20, loadDelayMs: 0, initialAnswer: answer, onLoaded }));
@@ -61,6 +66,7 @@ describe("useDataGridServerRows initialAnswer (server scroll)", () => {
   });
 
   it("ends a sequential source when the answer says there is no more", async () => {
+    fakeClock();
     const fetchRows = counted();
     const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows, blockSize: 20, loadDelayMs: 0, initialAnswer: { rows: rowsOf(0, 5), hasMore: false } }));
     expect(result.current.totalRowCount).toBe(5);
@@ -70,6 +76,7 @@ describe("useDataGridServerRows initialAnswer (server scroll)", () => {
   });
 
   it("cuts an oversized answer to one block with one development warning", async () => {
+    fakeClock();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fetchRows = counted();
     const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows, blockSize: 10, loadDelayMs: 0, initialAnswer: { rows: rowsOf(0, 30), totalRowCount: 200 } }), { wrapper: strict });
@@ -97,6 +104,7 @@ describe("useDataGridServerRows initialAnswer (server scroll)", () => {
   });
 
   it("keeps the answer when a function defaultSpec returns nothing", async () => {
+    fakeClock();
     const fetchRows = counted();
     renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows, blockSize: 20, loadDelayMs: 0, defaultSpec: () => undefined, initialAnswer: answer }));
     await settle();
@@ -112,6 +120,7 @@ describe("useDataGridServerRows initialAnswer (server scroll)", () => {
   });
 
   it("sends no request for block 0 under StrictMode", async () => {
+    fakeClock();
     const fetchRows = counted();
     const { result } = renderHook(() => useDataGridServerRows<Row>({ mode: "scroll", fetchRows, blockSize: 20, loadDelayMs: 0, initialAnswer: answer }), { wrapper: strict });
     await settle();

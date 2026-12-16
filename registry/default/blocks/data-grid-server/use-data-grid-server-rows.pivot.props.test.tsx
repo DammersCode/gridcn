@@ -1,17 +1,21 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StrictMode, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PivotSpec, ServerAggregate } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { fakeServer, rowsOf, type Row } from "./group-fake-server.test-helper";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
 
 const COUNT: ServerAggregate = { columnId: "qty", reducer: "count" };
 const GROUPED = { groupBy: ["region"], aggregates: [COUNT] };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => vi.advanceTimersByTimeAsync(1000);
 type Grid = { pivot?: PivotSpec; onPivotChange?: (next: PivotSpec) => void; groupLayout?: { pivot?: unknown } };
 const gridOf = (result: { current: { gridProps: unknown } }) => result.current.gridProps as Grid;
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe.each(["pages", "scroll"] as const)("the pivot props of a grouped server source (%s mode)", (mode) => {
   const mount = (server: { fetchRows: unknown }, extra: Record<string, unknown> = {}) =>
@@ -79,6 +83,14 @@ describe.each(["pages", "scroll"] as const)("the pivot props of a grouped server
     mount(server, { defaultSpec: () => GROUPED, defaultPivot: { columnIds: ["city"] }, defaultExpanded: { mode: "collapsed", ids: [] } });
     await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
     expect(server.calls[0]!.spec.pivot).toEqual({ columnIds: ["city"] });
+  });
+
+  it("sends one request for the collapsed root groups on mount", async () => {
+    const server = fakeServer(rowsOf({ A: 2, B: 2 }));
+    mount(server, { defaultSpec: GROUPED, defaultExpanded: { mode: "collapsed", ids: [] } });
+    await waitFor(() => expect(server.calls.length).toBeGreaterThan(0));
+    await act(settle);
+    expect(server.calls).toHaveLength(1);
   });
 
   it("runs a function defaultPivot once after mount, and the first request carries its pivot", async () => {

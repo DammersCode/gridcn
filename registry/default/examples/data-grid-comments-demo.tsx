@@ -16,10 +16,15 @@ const columns = defineColumns<DemoRow>()([
 
 const STORAGE_KEY = "gridcn-comments-demo";
 
+// The hook validates every comment it gets and drops bad ones, so an object check is enough here.
+function isCommentObject(value: unknown): value is CellComment {
+  return typeof value === "object" && value !== null;
+}
+
 function loadComments(): CellComment[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(stored) ? (stored as CellComment[]) : [];
+    return Array.isArray(stored) ? stored.filter(isCommentObject) : [];
   } catch {
     return [];
   }
@@ -66,7 +71,7 @@ export default function DataGridCommentsDemo() {
       <div className="flex h-[400px] flex-col overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} plugins={[commentsApi.plugin]}>
           <DataGridContextMenu className="flex min-h-0 flex-1 flex-col" getCellMenuItems={commentsApi.getCommentMenuItems}>
-            <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+            <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
               <DataGridHeader />
               <DataGridBody />
             </DataGridRoot>

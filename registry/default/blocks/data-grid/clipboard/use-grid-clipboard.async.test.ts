@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
+import { textCellType } from "../cell-types/text";
 import { createDataGridStore } from "../store/create-store";
 import { getInternalActions } from "../store/internal-actions";
 import type { InternalSyncProps } from "../store/types";
 import { isBulkBatchCurrent, reresolveBulkWrites, type BulkGeneration } from "../validation/bulk-generation";
-import { MAX_PASTE_CELLS, pasteText } from "./use-grid-clipboard";
+import { pasteText } from "./use-grid-clipboard";
 
 type Row = { id: string; name: string; note: string };
 
@@ -40,13 +42,16 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     paste: (text: string) => pasteText(store.getState(), store.getState().actions, text, guard, store),
     names: () => store.getState().data.map((row) => (row as Row).name),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("processPaste async", () => {
   it("a sync result writes in the same tick", () => {
@@ -80,14 +85,14 @@ describe("processPaste async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("caps an async result that re-expands past MAX_PASTE_CELLS", async () => {
+  it("caps an async result that re-expands past DEFAULT_MAX_WRITE_CELLS", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const big = Array.from({ length: MAX_PASTE_CELLS + 50 }, (_, i) => [`v${i}`]);
-    const m = mount({ data: rows(Array.from({ length: MAX_PASTE_CELLS + 100 }, (_, i) => `r${i}`)), processPaste: () => Promise.resolve(big) });
+    const big = Array.from({ length: DEFAULT_MAX_WRITE_CELLS + 50 }, (_, i) => [`v${i}`]);
+    const m = mount({ data: rows(Array.from({ length: DEFAULT_MAX_WRITE_CELLS + 100 }, (_, i) => `r${i}`)), processPaste: () => Promise.resolve(big) });
     m.paste("raw");
     await settle();
-    expect(m.names()[MAX_PASTE_CELLS - 1]).toBe(`v${MAX_PASTE_CELLS - 1}`);
-    expect(m.names()[MAX_PASTE_CELLS]).toBe(`R${MAX_PASTE_CELLS}`);
+    expect(m.names()[DEFAULT_MAX_WRITE_CELLS - 1]).toBe(`v${DEFAULT_MAX_WRITE_CELLS - 1}`);
+    expect(m.names()[DEFAULT_MAX_WRITE_CELLS]).toBe(`R${DEFAULT_MAX_WRITE_CELLS}`);
   });
 
   it("a newer paste supersedes a pending one: its signal aborts and only the newer paste lands", async () => {
@@ -96,7 +101,7 @@ describe("processPaste async", () => {
     const signals: AbortSignal[] = [];
     const pending = [first.promise, second.promise];
     const onGateAborted = vi.fn();
-    const m = mount({ processPaste: ({ signal }) => (signals.push(signal), pending.shift()!), onGateAborted });
+    const m = mount({ processPaste: (_payload, { signal }) => (signals.push(signal), pending.shift()!), onGateAborted });
     expect(m.paste("one")).toBe(true);
     expect(m.paste("two")).toBe(true);
     expect(signals[0]!.aborted).toBe(true);
@@ -115,23 +120,70 @@ describe("processPaste async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("a rejection writes nothing, warns, and leaves the pipeline usable", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const results: Promise<string[][]>[] = [Promise.reject(new Error("down")), Promise.resolve([["ok"]])];
-    const m = mount({ processPaste: () => results.shift()! });
+  it("a rejection writes nothing, goes to reportError each time, and leaves the pipeline usable", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const results: (() => Promise<string[][]>)[] = [() => Promise.reject(down), () => Promise.reject(down), () => Promise.resolve([["ok"]])];
+    const m = mount({ processPaste: () => results.shift()!() });
     m.paste("raw");
     await settle();
     expect(m.names()).toEqual(["A", "B", "C"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("processPaste rejected"))).toBe(true);
+    m.paste("raw");
+    await settle();
+    expect(reportError.mock.calls).toEqual([[down], [down]]);
     m.paste("raw");
     await settle();
     expect(m.names()).toEqual(["ok", "B", "C"]);
   });
 
-  it("a sync throw propagates and leaves nothing held", () => {
+  it("a throw of app code after an async processPaste cancels the paste and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ processPaste: ({ cells }) => Promise.resolve(cells), columns: [{ ...columns[0]!, readOnly: () => { throw down; } }, columns[1]!] });
+    m.paste("raw");
+    await settle();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+    expect(reportError.mock.calls).toEqual([[down]]);
+  });
+
+  it("skips a cell whose readOnly throws after an async processPaste, and names readOnly", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new Error("down");
+    const m = mount({ processPaste: ({ cells }) => Promise.resolve(cells), columns: [{ ...columns[0]!, readOnly: () => { throw down; } }, columns[1]!] });
+    m.paste("raw");
+    await settle();
+    expect(error.mock.calls).toEqual([["[data-grid] readOnly threw:", down]]);
+  });
+
+  it("names fromText for an async fromText rejection", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = new Error("down");
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } });
+    m.paste("raw");
+    await settle();
+    expect(error.mock.calls).toEqual([["[data-grid] fromText rejected, so the paste is cancelled:", down]]);
+  });
+
+  it("an async fromText that rejects cancels the paste and goes to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ columns: [{ ...columns[0]!, type: "async" }, columns[1]!], cellTypes: { text: textCellType, async: { ...textCellType, fromText: () => Promise.reject(down) } } });
+    m.paste("raw");
+    await settle();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+    expect(reportError.mock.calls).toEqual([[down]]);
+  });
+
+  it("a sync throw cancels the paste like a rejection, reports once, and leaves nothing held", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const calls = [() => { throw new Error("sync"); }, () => [["ok"]]];
     const m = mount({ processPaste: () => calls.shift()!() });
-    expect(() => m.paste("raw")).toThrow("sync");
+    expect(m.paste("raw")).toBe(false);
+    expect(reportError).toHaveBeenCalledTimes(1);
     m.paste("raw");
     expect(m.names()).toEqual(["ok", "B", "C"]);
   });
@@ -166,7 +218,7 @@ describe("processPaste async", () => {
     const sorted = deferred<string[][]>();
     const m2 = mount({ processPaste: () => sorted.promise });
     m2.paste("raw");
-    m2.store.getState().actions.setSorts([{ columnId: "name", direction: "desc" }] as never);
+    m2.store.getState().actions.setSortState([{ columnId: "name", direction: "desc" }] as never);
     sorted.resolve([["late"]]);
     await settle();
     expect(m2.names()).toEqual(["A", "B", "C"]);
@@ -229,6 +281,20 @@ describe("processCellFromClipboard async", () => {
     expect(m.names()).toEqual(["two", "B", "C"]);
   });
 
+  it("reports no processCellFromClipboard rejection of a paste that a newer paste aborted", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const first = deferred<string>();
+    const answers = [() => first.promise, () => Promise.resolve("two")];
+    const m = mount({ processCellFromClipboard: () => answers.shift()!() });
+    m.paste("one");
+    m.paste("two");
+    first.reject(new DOMException("aborted", "AbortError"));
+    await settle();
+    expect(m.names()).toEqual(["two", "B", "C"]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
   it("a processCellFromClipboard rejection without a string form cancels the paste", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const m = mount({ processCellFromClipboard: () => Promise.reject(Object.create(null)) });
@@ -237,13 +303,17 @@ describe("processCellFromClipboard async", () => {
     expect(m.names()).toEqual(["A", "B", "C"]);
   });
 
-  it("one rejected cell is rejected alone and the rest of the paste lands", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const m = mount({ processCellFromClipboard: (text) => (text === "bad" ? Promise.reject(new Error("down")) : Promise.resolve(text)) });
+  it("one rejected cell is rejected alone, the rest lands, and reportError gets the first rejection of the grid only", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
+    const m = mount({ processCellFromClipboard: (text) => (text === "bad" ? Promise.reject(down) : Promise.resolve(text)) });
     m.paste("good\nbad");
     await settle();
     expect(m.names()).toEqual(["good", "B", "C"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("processCellFromClipboard threw for a cell"))).toBe(true);
+    m.paste("bad\nbad");
+    await settle();
+    expect(reportError.mock.calls).toEqual([[down]]);
     m.paste("fine");
     await settle();
     expect(m.names()).toEqual(["fine", "B", "C"]);
@@ -338,5 +408,32 @@ describe("a paste held by an async schema", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("a paste during a server hold", () => {
+  it("runs no paste callback and writes nothing", () => {
+    const processPaste = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const processCellFromClipboard = vi.fn((text: string) => text);
+    const createRow = vi.fn((index: number) => ({ id: `n${index}`, name: "", note: "" }));
+    const m = mount({ processPaste, processCellFromClipboard, createRow, enablePasteNewRows: true });
+    m.store.setState({ serverHeld: true });
+    expect(m.paste("X\nY\nZ\nW")).toBe(false);
+    expect(processPaste).not.toHaveBeenCalled();
+    expect(processCellFromClipboard).not.toHaveBeenCalled();
+    expect(createRow).not.toHaveBeenCalled();
+    expect(m.names()).toEqual(["A", "B", "C"]);
+  });
+
+  it("drops a paste whose async processPaste settles after the hold began", async () => {
+    const answer = deferred<string[][]>();
+    const processCellFromClipboard = vi.fn((text: string) => text);
+    const m = mount({ processPaste: () => answer.promise, processCellFromClipboard });
+    m.paste("X");
+    m.store.setState({ serverHeld: true });
+    answer.resolve([["X"]]);
+    await settle();
+    expect(processCellFromClipboard).not.toHaveBeenCalled();
+    expect(m.names()).toEqual(["A", "B", "C"]);
   });
 });

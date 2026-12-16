@@ -1,8 +1,10 @@
 import { createContext, use, useMemo, type CSSProperties, type ReactElement, type ReactNode, type RefObject } from "react";
 import type { GroupLabelCtx } from "./group-types";
+import type { CellType } from "./types";
+import type { DataGridLabels } from "./labels";
 import type { CellClassNameReader, RowClassNameReader } from "./rows/use-class-name-revision";
 import { useDataGridColumnWidths, useDataGridRowMarkers, type AnyColumnDef } from "./store";
-import { resolveColumnWidth, distributeFlexWidths } from "./columns/resolve-column-width";
+import { resolveColumnWidth, columnMaxWidth, distributeFlexWidths, flexShares } from "./columns/resolve-column-width";
 import { encodeTemplate } from "./columns/column-format-helpers";
 import { pinLeftOffsets, pinRightOffsets } from "./columns/pin-offsets";
 import type { ColumnGroupModel, HeaderSegment } from "./columns/column-groups";
@@ -10,6 +12,7 @@ import { markerWidth } from "./rows/marker-width";
 import type { GridInteractionHandlers } from "./interaction/use-grid-interaction";
 import type { GridDirection } from "./virtualization/direction";
 import type { RenderedRows } from "./rows/use-class-name-revision";
+import { at } from "./lib/typed";
 
 /** Cumulative left edge (px) of each column's track within the full grid template. */
 function trackLefts(widths: number[]): number[] {
@@ -17,7 +20,7 @@ function trackLefts(widths: number[]): number[] {
   let acc = 0;
   for (let i = 0; i < widths.length; i++) {
     lefts.push(acc);
-    acc += widths[i]!; // i < widths.length by loop condition
+    acc += at(widths, i);
   }
   return lefts;
 }
@@ -25,7 +28,7 @@ function trackLefts(widths: number[]): number[] {
 /** Cumulative right edge (px) of each column's track within the full grid template. */
 function trackRights(widths: number[], lefts: number[]): number[] {
   // lefts is trackLefts(widths)'s output: same length as widths by construction
-  return widths.map((w, i) => lefts[i]! + w);
+  return widths.map((w, i) => at(lefts, i) + w);
 }
 
 /**
@@ -48,15 +51,44 @@ export type GridColumnLayout = {
   totalWidth: number;
   /** 0 when `rowMarkers` is 'none' — no marker track is added. */
   markerWidth: number;
+  /** Set before the viewport is measured while flex columns grow: the track edges, pin offsets, and content width as CSS lengths that grow with the client width (`100cqi` of the content box), like `template`. */
+  unmeasuredCss?: { trackLefts: string[]; trackRights: string[]; pinLefts: string[]; pinRights: string[]; contentWidth: string } | undefined;
 };
+
+/** The template and track edges as CSS that grows each column by its share of the leftover client width. */
+function unmeasuredFlexLayout(widths: number[], { shares, cap }: { shares: number[]; cap: number }, markerWidth: number, pins: GridColumnLayout["pins"]): { template: string; css: NonNullable<GridColumnLayout["unmeasuredCss"]> } {
+  const total = widths.reduce((a, b) => a + b, 0) + markerWidth;
+  const leftover = `max(0px, 100cqi - ${total}px)`;
+  const growth = Number.isFinite(cap) ? `min(${cap}px, ${leftover})` : leftover;
+  const length = (px: number, share: number) => (share === 0 ? `${px}px` : `calc(${px}px + ${growth} * ${share})`);
+  const lefts = trackLefts(widths);
+  const shareLefts = trackLefts(shares);
+  const pinLefts = pinLeftOffsets(widths, pins);
+  const pinShareLefts = pinLeftOffsets(shares, pins);
+  const pinRights = pinRightOffsets(widths, pins);
+  const pinShareRights = pinRightOffsets(shares, pins);
+  // shares, lefts, and shareLefts have one entry per column
+  const tracks = widths.map((width, i) => length(width, at(shares, i)));
+  return {
+    template: (markerWidth > 0 ? [`${markerWidth}px`, ...tracks] : tracks).join(" "),
+    css: {
+      trackLefts: lefts.map((left, i) => length(left + markerWidth, at(shareLefts, i))),
+      trackRights: lefts.map((left, i) => length(left + markerWidth + at(widths, i), at(shareLefts, i) + at(shares, i))),
+      pinLefts: pinLefts.map((left, i) => length(left + markerWidth, at(pinShareLefts, i))),
+      pinRights: pinRights.map((right, i) => length(right, at(pinShareRights, i))),
+      // the shares sum to 1
+      contentWidth: length(total, 1),
+    },
+  };
+}
 
 /**
  * Computes shared column layout (widths, pin offsets, grid-template string) from live width
  * overrides. `availableWidth` is the viewport's clientWidth (excludes the scrollbar) used to
- * distribute `flex` leftover space; 0 on first render/SSR before measurement, which correctly
- * bails flex distribution to base widths until the real measurement lands.
+ * distribute `flex` leftover space; 0 on first render/SSR before measurement, where CSS grows the
+ * flex columns instead (`unmeasuredCss`), or base widths hold when CSS cannot follow (`flexShares`).
  */
-export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number): GridColumnLayout {
+export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth = 0, markerWidthOverride?: number, cssGrowth = true): GridColumnLayout {
   const ids = useMemo(() => columns.map((c) => c.id), [columns]);
   const overrides = useDataGridColumnWidths(ids);
   const rowMarkers = useDataGridRowMarkers();
@@ -66,13 +98,16 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
     const baseWidths = columns.map((column, i) => resolveColumnWidth(column, overrides[i]));
     // Manual resize (a live override) fixes the column and removes it from flex distribution.
     const flexes = columns.map((column, i) => (overrides[i] === undefined ? column.flex : undefined));
-    const maxWidths = columns.map((column) => column.maxWidth ?? Number.POSITIVE_INFINITY);
+    const maxWidths = columns.map(columnMaxWidth);
     const widths = distributeFlexWidths(baseWidths, flexes, maxWidths, Math.max(0, availableWidth - mWidth));
     const pins = columns.map((c) => c.pin);
     const lefts = trackLefts(widths).map((l) => l + mWidth);
+    const growth = !cssGrowth || availableWidth > 0 ? null : flexShares(baseWidths, flexes, maxWidths);
+    const unmeasured = growth && unmeasuredFlexLayout(widths, growth, mWidth, pins);
     const dataTemplate = encodeTemplate(widths);
     return {
-      template: mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate,
+      template: unmeasured?.template ?? (mWidth > 0 ? `${mWidth}px ${dataTemplate}` : dataTemplate),
+      ...(unmeasured && { unmeasuredCss: unmeasured.css }),
       // the marker column is always pinned-left before any pinned data column, so every
       // pin-left offset shifts by its width; pin-right is unaffected (marker never pins right).
       leftOffsets: pinLeftOffsets(widths, pins).map((o) => o + mWidth),
@@ -84,7 +119,7 @@ export function useColumnLayout(columns: readonly AnyColumnDef[], availableWidth
       totalWidth: widths.reduce((a, b) => a + b, 0) + mWidth,
       markerWidth: mWidth,
     };
-  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride]);
+  }, [columns, overrides, rowMarkers, availableWidth, markerWidthOverride, cssGrowth]);
 }
 
 /** A visible column paired with its real (unvirtualized) index, used for grid placement + pin var lookup. */
@@ -138,10 +173,14 @@ export type MarkerCellRenderCtx = {
   isChecked: boolean;
   /** @deprecated Use `isChecked`; the same value. */
   isRowChannelSelected: boolean;
+  /** Under `checkSubtree`, the tree parent shows mixed: some of its kept descendants are checked and some are not. `isChecked` is then `false`. */
+  isMixed: boolean;
+  /** `isRowSelectable` allows this row to be checked. */
+  isSelectable: boolean;
   /** The CELL or COLUMN channel covers at least one cell of this row. Independent of `isChecked`, so a renderer can tell "this row is checked" apart from "cells in this row are selected". */
   isCellSelected: boolean;
   /** Spread onto an element of the marker to make it the row's drag handle. Set only in a `reorder` family `rowMarkers` mode. */
-  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties };
+  reorderHandleProps?: { "data-grid-reorder-handle": ""; style: CSSProperties } | undefined;
 };
 
 /** Context passed to {@link MarkerHeaderRenderer} for the marker column's header cell. */
@@ -161,7 +200,7 @@ export type MarkerHeaderRenderCtx = {
  */
 export type MarkerCellRenderer = (ctx: MarkerCellRenderCtx) => ReactNode;
 
-/** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. */
+/** Custom marker-header renderer: replaces the built-in select-all checkbox; same track and width. Not called when `enableMultiRowSelection` is false. */
 export type MarkerHeaderRenderer = (ctx: MarkerHeaderRenderCtx) => ReactNode;
 
 /** Renders the content of a group row label. The default is "column: key (count)". */
@@ -175,6 +214,7 @@ export type DataGridRootContextValue = {
   /** Columns in the current column window, in display order, each tagged with its real index. */
   renderedColumns: readonly RenderedColumn[];
   layout: GridColumnLayout;
+  /** The fixed row height: pinned bands, the skeleton, group rows, and holes. Per-row offsets live in the store's `rowGeometry`; read it with `useDataGridSelector`. */
   rowHeight: number;
   /** The whole sticky header block (every header row, group rows included), NOT including any pinned band. Consumers computing "where data row 0 starts" need `headerHeight + pinnedTopHeight`; body.tsx does this itself for `useRowWindow`/the canvas transform. */
   headerHeight: number;
@@ -186,11 +226,11 @@ export type DataGridRootContextValue = {
   headerRows: readonly (readonly HeaderSegment[])[];
   /** The validated `columnGroups`; null without groups. */
   columnGroupModel: ColumnGroupModel | null;
-  /** Pinned-top row band height (px); 0 when `rowBands` is unset or its `topRows` is empty. */
+  /** The height (px) between the header and data row 0: the pinned-top row band, plus the error bar's height while it shows over rows. */
   pinnedTopHeight: number;
   /** Pinned-bottom row band height (px); 0 when `rowBands` is unset or its `bottomRows` is empty. */
   pinnedBottomHeight: number;
-  /** `rowBands.topRows.length` — body.tsx's `ariaRowIndexOffset` needs only the count, never the row contents (core doesn't own pinned-row semantics). */
+  /** The rows between the header and data row 0: `rowBands.topRows.length`, plus the error bar row while an error shows. body.tsx's `ariaRowIndexOffset` needs only the count. */
   pinnedTopCount: number;
   /** Full RLE grid-template-columns string — the alignment source of truth for both layers. */
   template: string;
@@ -198,22 +238,26 @@ export type DataGridRootContextValue = {
   /** Resolved layout direction for this grid — the single value every direction-aware seam inside the root reads (header reorder half-test, resize delta, pin-shadow measurement). */
   direction: GridDirection;
   /** Optional per-column header menu slot (ghost chevron trigger); undefined renders nothing. */
-  renderHeaderMenu?: HeaderMenuRenderer;
+  renderHeaderMenu?: HeaderMenuRenderer | undefined;
   /** Optional per-column header filter slot; undefined renders nothing. */
-  renderHeaderFilter?: HeaderFilterRenderer;
+  renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Optional custom row-marker cell renderer; undefined renders the built-in number/checkbox. */
-  renderMarker?: MarkerCellRenderer;
-  /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. */
-  renderMarkerHeader?: MarkerHeaderRenderer;
+  renderMarker?: MarkerCellRenderer | undefined;
+  /** Optional custom marker-header renderer; undefined renders the built-in select-all checkbox. Not called when `enableMultiRowSelection` is false. */
+  renderMarkerHeader?: MarkerHeaderRenderer | undefined;
   /** Optional group row label renderer; undefined renders the default label. */
-  renderGroupLabel?: GroupLabelRenderer;
+  renderGroupLabel?: GroupLabelRenderer | undefined;
+  /** The report scope of a render throw in a cell; undefined when `enableCellErrorBoundary` is false, so the throw reaches the app. */
+  cellErrorScope?: object | undefined;
   /** Stable readers of the consumer's latest `getRowClassName` and `getCellClassName`; the context value stays unchanged when the consumer passes a new function. */
-  getRowClassName?: RowClassNameReader;
-  getCellClassName?: CellClassNameReader;
+  getRowClassName?: RowClassNameReader | undefined;
+  getCellClassName?: CellClassNameReader | undefined;
   /** Changes when the class hooks return different classes for the rendered rows; rows and cells re-render. */
   classNameRevision: number;
   /** The body writes the rows it renders here so the root can compare class hook results. */
   renderedRowsRef: RefObject<RenderedRows | null>;
+  /** `false` when the root renders every row and column (`enableVirtualization={false}`). */
+  virtualized?: boolean | undefined;
 };
 
 export const DataGridRootContext = createContext<DataGridRootContextValue | null>(null);
@@ -221,6 +265,23 @@ export const DataGridRootContext = createContext<DataGridRootContextValue | null
 /** Resolves the shared root layout context; throws outside a `<DataGridRoot>`. */
 export function useDataGridRootContext(): DataGridRootContextValue {
   const ctx = use(DataGridRootContext);
+  if (!ctx) throw new Error("[data-grid] this component or hook must be rendered inside a <DataGridRoot>.");
+  return ctx;
+}
+
+/** The part of the root context that body rows and cells read; a column resize or a column window move leaves it unchanged. */
+export type DataGridCellContextValue = Pick<DataGridRootContextValue, "interaction" | "cellErrorScope"> & {
+  /** The resolved registry, read once in the root so that no cell subscribes to the store for it. */
+  cellTypes: Record<string, CellType>;
+  /** The resolved labels, read once in the root like `cellTypes`. */
+  labels: DataGridLabels;
+};
+
+export const DataGridCellContext = createContext<DataGridCellContextValue | null>(null);
+
+/** Resolves the row and cell context; throws outside a `<DataGridRoot>`. */
+export function useDataGridCellContext(): DataGridCellContextValue {
+  const ctx = use(DataGridCellContext);
   if (!ctx) throw new Error("[data-grid] this component or hook must be rendered inside a <DataGridRoot>.");
   return ctx;
 }

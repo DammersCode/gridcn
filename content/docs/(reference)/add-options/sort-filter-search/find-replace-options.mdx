@@ -44,7 +44,7 @@ export function PeopleGrid() {
   const findReplace = useDataGridFindReplace({ replaceAllLimit: 500 });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={people}
       columns={columns}
       plugins={[findReplace.plugin]}
@@ -57,11 +57,11 @@ export function PeopleGrid() {
 
 ### processReplace [#processreplace]
 
-Runs after the panel builds the plan and before it writes. It gets `{ plan, signal }` and returns the plan to write, or `false` to cancel. A string patch for a non-string cell runs through `fromText`, and the grid skips an unparseable one. The column `validate` runs on every patch. A plan longer than `replaceAllLimit`, a value that is not a plan, or a rejection cancels the replace. So does a patched row that changes or goes away, a `readOnly` grid, or an open cell editor. A change of the find text, the replacement, or an option aborts `signal`.
+Runs after the panel builds the plan and before it writes. It gets `({ plan }, { signal })` and returns the plan to write, or `false` to cancel. A string patch for a non-string cell runs through `fromText`, and the grid skips an unparseable one. The column `validate` runs on every patch. A plan longer than `replaceAllLimit`, a value that is not a plan, or a rejection cancels the replace. So does a patched row that changes or goes away, a `readOnly` grid, or an open cell editor. A change of the find text, the replacement, or an option aborts `signal`.
 
 ### scope [#scope]
 
-`"view"` covers every visible column of the rows in the view. On a client-paged grid, it covers every page. In pages mode of a server grid, it covers the shown page. In scroll mode, it covers the loaded rows. See [Find and replace: Server mode](/docs/sort-filter-search/find-replace#server-mode). `"selection"` covers only the selected cells.
+`"view"` covers every visible column without `searchable: false`, in the rows of the view. On a client-paged grid, it covers every page. In pages mode of a server grid, it covers the shown page. In scroll mode, it covers the loaded rows. See [Find and replace: Server mode](/docs/sort-filter-search/find-replace#server-mode). `"selection"` covers only the selected cells.
 
 ### replaceAllLimit [#replacealllimit]
 
@@ -69,7 +69,7 @@ Runs after the panel builds the plan and before it writes. It gets `{ plan, sign
 
 ### findScope [#findscope]
 
-`"loaded"` steps through the matches of the loaded rows. `"result"` states that the server narrows the result by `spec.searchText`. The count line then shows the size of the result. Next and Previous go on into unloaded rows: scroll mode scrolls to the next block, and pages mode asks for the next page. Replace and Replace all stay on loaded rows. In pages mode, the panel reads the pager through `useStashedPager`.
+`"loaded"` steps through the matches of the loaded rows. `"result"` states that the server narrows the result by `spec.searchText`. The count line then shows the size of the result. Next and Previous go on into unloaded rows: scroll mode scrolls to the next block, and pages mode asks for the next page. Replace and Replace all stay on loaded rows. In pages mode, the panel reads the pager through `useDataGridStashedPager`.
 
 ### className [#classname]
 
@@ -81,7 +81,7 @@ Merged with `cn` into the class list of the panel root. The panel root sets the 
 
 ### open [#open]
 
-`open("replace")` is the default. It shows the Replace field. `open("find")` shows the Find field only. In a `readOnly` grid, the Replace buttons stay disabled.
+`open("find")` is the default. It shows the Find field only. `open("replace")` also shows the Replace field. In a `readOnly` grid, the Replace buttons stay disabled.
 
 ### close [#close]
 
@@ -123,7 +123,7 @@ export function ReplaceButton() {
 }
 ```
 
-Render the button inside `DataGridProvider`. `planReplace` cuts the find text and the replacement to 1,000 characters. It trims spaces at both ends of the find text.
+Render the button inside `DataGridProvider`. `planReplace` cuts the find text and the replacement to 1,000 characters. It trims spaces at both ends of the find text. It does not read the grid's `ignoreDiacritics`: pass `ignoreDiacritics` in `options` to match the panel.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-find-replace/plan-replace.ts" name="ReplaceOptions" />
 
@@ -135,7 +135,7 @@ Each entry of `skipped` holds a cell and a `reason`. The `reason` is a `ReplaceS
 
 | Reason | Cause |
 | --- | --- |
-| `readonly` | The column or row blocks writes, or the column has no `accessorKey` or `setValue` |
+| `readOnly` | The column or row blocks writes, or the column has no `accessorKey` or `setValue` |
 | `unparseable` | The new text cannot become a value of the cell type |
 | `too-long` | The new text exceeds 100,000 characters |
 | `no-occurrence` | The cell matched, but its text holds no occurrence of the find text |

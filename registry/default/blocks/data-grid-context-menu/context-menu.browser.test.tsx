@@ -23,6 +23,15 @@ import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 
+function touchConstructible(): boolean {
+  try {
+    new Touch({ identifier: 0, target: document.body });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type Row = { id: string; name: string; email: string };
 
 function makeRows(): Row[] {
@@ -141,6 +150,10 @@ function PinnedGridWithMenu(props: {
     </DataGridProvider>
   );
 }
+
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 
 describe("DataGridContextMenu — cell surface", () => {
   it("right-click on a cell opens the menu with Copy and Delete row", async () => {
@@ -272,8 +285,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    // give the (suppressed) open a tick to prove it never appears, not just that it isn't up yet.
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
     expect(document.querySelectorAll("[data-open]").length).toBe(0);
   });
@@ -283,7 +295,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 
@@ -295,7 +307,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     grid.dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left + 10, clientY: rect.bottom - 10 }),
     );
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 
@@ -304,7 +316,7 @@ describe("DataGridContextMenu — non-cell surfaces never show an empty popover"
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const marker = document.querySelector<HTMLElement>(gridAttrSelector("markerCell"))!;
     rightClick(marker);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
 
     rightClick(gridCell("Alice", "name"));
@@ -333,7 +345,7 @@ describe("DataGridContextMenu — pinned-top rows", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const pinnedCell = document.querySelector<HTMLElement>(gridAttrSelector("pinnedRow"))!;
     rightClick(pinnedCell);
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(document.querySelectorAll('[role="menu"]').length).toBe(0);
   });
 });
@@ -346,7 +358,31 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     delete (navigator as unknown as { clipboard?: unknown }).clipboard;
   });
 
-  it("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen", async () => {
+  it("keeps a long label inside a 320px viewport and titles a label only while it is cut and has no tooltip", async () => {
+    await page.viewport(320, 600);
+    try {
+      const longLabel = "Recalculate every derived value in this row from the server copy";
+      await renderGrid({
+        getCellMenuItems: (_ctx, defaults) => [...defaults, { id: "long", label: longLabel, onClick: () => {} }, { id: "blocked", label: longLabel + " later", disabled: true, tooltip: "Not now", onClick: () => {} }],
+      });
+      await expect.element(page.getByRole("grid")).toBeInTheDocument();
+      rightClick(gridCell("Alice", "name"));
+      await vi.waitFor(() => expect(menuItem(longLabel)).toBeTruthy());
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const popup = document.querySelector<HTMLElement>("[data-grid-context-menu]")!.getBoundingClientRect();
+      expect(popup.left).toBeGreaterThanOrEqual(0);
+      expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
+      const label = (name: string) => menuItem(name)!.querySelector<HTMLElement>("[class*=truncate]")!;
+      for (const [name, title] of [[longLabel, longLabel], ["Copy", ""], [longLabel + " later", ""]] as const) {
+        await userEvent.hover(label(name));
+        expect(label(name).title, name).toBe(title);
+      }
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it.each(["keyboard", "pointer"] as const)("Paste stays aria-disabled with the Ctrl+V hint after a permission-denied result, across a reopen (%s)", async (reach) => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await renderGrid();
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -363,10 +399,9 @@ describe("DataGridContextMenu — paste permission-denied survives menu reopen",
     const paste = menuItem("Paste")!;
     expect(paste.getAttribute("aria-disabled")).toBe("true");
 
-    // the tooltip also opens on keyboard focus (base-ui focus interaction) — the only hover the
-    // synthetic-event test setup can drive reliably (floating-ui's hover needs a live pointer)
-    paste.focus();
-    await vi.waitFor(() => expect(document.body.textContent).toContain("requires clipboard permission — use Ctrl+V"));
+    if (reach === "pointer") await userEvent.hover(paste);
+    else for (let i = 0; i < 12 && document.activeElement !== paste; i++) await userEvent.keyboard("{ArrowDown}");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Paste needs clipboard permission. Use Ctrl+V."));
   });
 });
 
@@ -392,7 +427,7 @@ describe("DataGridContextMenu — a failed clipboard write", () => {
     expect(menuItem("Copy")!.getAttribute("aria-disabled")).toBe("true");
     expect(menuItem("Cut")!.getAttribute("aria-disabled")).toBe("true");
     menuItem("Copy")!.focus();
-    await vi.waitFor(() => expect(document.body.textContent).toContain("clipboard access failed"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Clipboard access failed."));
 
     await vi.waitFor(async () => {
       await userEvent.keyboard("{Escape}");
@@ -634,7 +669,8 @@ describe("DataGridContextMenu — menu resolvers", () => {
     expect(document.querySelectorAll('[role="menuitem"]').length).toBe(1);
   });
 
-  describe("touch", () => {
+  // desktop Firefox and WebKit refuse `new Touch`
+  describe.skipIf(!touchConstructible())("touch", () => {
     function touchAt(type: "touchstart" | "touchmove" | "touchend", element: Element, dx = 0, dy = 0): void {
       const rect = element.getBoundingClientRect();
       const touch = new Touch({
@@ -658,11 +694,96 @@ describe("DataGridContextMenu — menu resolvers", () => {
       await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
 
       const second = gridCell("Bob", "name");
-      touchAt("touchstart", second);
-      touchAt("touchmove", second, 9, 9);
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      touchAt("touchend", second);
-      expect(document.querySelector('[role="menu"]')).toBeNull();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        touchAt("touchstart", second);
+        touchAt("touchmove", second, 9, 9);
+        await vi.advanceTimersByTimeAsync(700);
+        touchAt("touchend", second);
+        expect(document.querySelector('[role="menu"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
+  });
+});
+
+describe("Shift+F10", () => {
+  it("opens the cell menu from a cell", async () => {
+    await renderGrid();
+    await userEvent.click(gridCell("Alice", "name"));
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(menuItem("Copy")).toBeDefined());
+  });
+
+  it("opens the header menu from a focused column header", async () => {
+    await renderGrid();
+    await userEvent.click(gridCell("Alice", "name"));
+    const header = document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="email"]')!;
+    header.setAttribute("tabindex", "-1");
+    header.focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await vi.waitFor(() => expect(menuItem("Hide column")).toBeDefined());
+    expect(menuItem("Copy")).toBeUndefined();
+  });
+});
+
+describe("focus after the cell menu", () => {
+  it("Escape on a keyboard-opened cell menu returns focus to the active cell", async () => {
+    await renderGrid({ keymap: { openCellMenu: ["ctrl+Enter"] } });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await userEvent.click(gridCell("Alice", "name"));
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement?.closest(gridAttrSelector("active")) ?? document.activeElement?.closest('[role="grid"]')).not.toBeNull());
+    expect(document.activeElement?.closest(gridAttrSelector("active"))).not.toBeNull();
+  });
+});
+
+describe("right-to-left header menu", () => {
+  const emailHeader = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="email"]');
+  const moveIconScales = async (open = (header: HTMLElement) => rightClick(header)) => {
+    await vi.waitFor(() => expect(emailHeader()).not.toBeNull());
+    open(emailHeader()!);
+    await vi.waitFor(() => expect(menuItem("Move end")).toBeDefined());
+    return ["Move start", "Move end"].map((name) => getComputedStyle(menuItem(name)!.querySelector("svg")!).scale);
+  };
+  const renderReorderable = (direction?: "rtl") =>
+    render(
+      <DataGridProvider data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
+        <DataGridContextMenu>
+          <DataGridRoot direction={direction} className="h-[300px]" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+
+  it("mirrors the move arrows on a right-to-left page", async () => {
+    document.documentElement.dir = "rtl";
+    try {
+      await renderReorderable();
+      expect(await moveIconScales()).toEqual(["-1 1", "-1 1"]);
+    } finally {
+      document.documentElement.dir = "";
+    }
+  });
+
+  it("mirrors the move arrows of a right-to-left grid on a left-to-right page", async () => {
+    await renderReorderable("rtl");
+    expect(await moveIconScales()).toEqual(["-1 1", "-1 1"]);
+  });
+
+  it("mirrors the move arrows of the header dropdown in a right-to-left grid on a left-to-right page", async () => {
+    await renderReorderable("rtl");
+    expect(await moveIconScales((header) => header.querySelector<HTMLElement>(gridAttrSelector("headerMenuTrigger"))!.click())).toEqual(["-1 1", "-1 1"]);
+  });
+
+  it("keeps the move arrows as drawn in a left-to-right grid", async () => {
+    await renderReorderable();
+    expect(await moveIconScales()).toEqual(["none", "none"]);
   });
 });

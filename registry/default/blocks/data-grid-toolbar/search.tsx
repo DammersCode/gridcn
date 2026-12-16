@@ -16,7 +16,6 @@ import {
   isMacPlatform,
   useDataGridActions,
   useDataGridKeymap,
-  useDataGridLabels,
   useDataGridScrollToCellAt,
   useDataGridSearchText,
 } from "@/registry/default/blocks/data-grid/data-grid";
@@ -27,30 +26,40 @@ import {
   useDataGridStoreApi,
   GRID_ATTR,
   isComposingKey,
+  isOwnEvent,
   useDataGridInputDebounce,
   useDataGridSearchCapped,
   useDataGridSearchMatches,
+  useDataGridSelector,
   effectivePage,
   fullViewOf,
   pageOfFullRow,
   pageStartOf,
   pageUnitsOf,
+  followSearchHit,
+  MAX_SPEC_SEARCH_LENGTH,
+  type SearchHit,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridSearch}. */
 export type DataGridSearchProps = {
-  className?: string;
-  placeholder?: string;
+  className?: string | undefined;
+  placeholder?: string | undefined;
   /**
    * Debounce (ms) between typing and the store's `searchText` update. Default: the provider's `inputDebounceMs` (200).
    */
-  debounceMs?: number;
+  debounceMs?: number | undefined;
+  /** Splits the text into words, so a row matches when every word matches some cell. `false` searches the whole text as one phrase. Default `true`. */
+  byWord?: boolean | undefined;
 };
 
-/** True when `target` sits in this grid's DOM, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
+/** True when `target` sits in this grid's DOM outside its detail rows and nested grids, or in a `[data-grid-toolbar]` that holds `input`; never in a sibling grid. */
 function isInsideGridScope(target: EventTarget | null, instanceId: string, input: HTMLElement | null): boolean {
   if (!(target instanceof Element)) return false;
-  if (target.closest(`[${GRID_ATTR.instance}="${instanceId}"]`) !== null) return true;
+  const scope = target.closest(`[${GRID_ATTR.instance}="${instanceId}"]`);
+  if (scope !== null) return scope.hasAttribute(GRID_ATTR.toolbar) || isOwnEvent({ target }, scope);
   const toolbar = target.closest(`[${GRID_ATTR.toolbar}]`);
   return toolbar !== null && input !== null && toolbar.contains(input);
 }
@@ -62,8 +71,8 @@ function isInsideGridScope(target: EventTarget | null, instanceId: string, input
  * Escape clears the field and the store's search text.
  */
 export function DataGridSearch(props: DataGridSearchProps): ReactNode {
-  const { className, placeholder, debounceMs } = props;
-  const labels = useDataGridLabels();
+  const { className, placeholder, debounceMs, byWord } = props;
+  const labels = useToolbarLabels();
   const actions = useDataGridActions();
   const searchText = useDataGridSearchText();
   const matches = useDataGridSearchMatches();
@@ -75,9 +84,18 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
 
   const providerDebounceMs = useDataGridInputDebounce();
   // the input value is decoupled from the store's debounced searchText, so typing never stalls.
-  const input = useDebouncedInput(searchText, (text) => actions.setSearch(text), { delayMs: debounceMs ?? providerDebounceMs });
+  const input = useDebouncedInput(searchText, (text) => actions.setSearchText(text, { byWord }), { delayMs: debounceMs ?? providerDebounceMs });
+  const storeByWord = useDataGridSelector((s) => s.searchOptions.byWord !== false);
+  // A seeded, URL-restored, or saved-view text arrives without the box option, so a phrase box searches it again.
+  useEffect(() => {
+    if (byWord === false && storeByWord && searchText.trim() !== "") actions.setSearchText(searchText, { byWord: false });
+  }, [actions, byWord, storeByWord, searchText]);
   const [storedIndex, setMatchIndex] = useState(0);
-  const matchIndex = Math.max(0, Math.min(storedIndex, matches.length - 1));
+  // The active hit follows its cell when a write adds or drops an earlier hit.
+  const [activeHit, setActiveHit] = useState<SearchHit | null>(null);
+  const followed = followSearchHit(matches, activeHit, storedIndex);
+  if (followed !== -1 && followed !== storedIndex) setMatchIndex(followed);
+  const matchIndex = Math.max(0, Math.min(followed === -1 ? storedIndex : followed, matches.length - 1));
   const inputRef = useRef<HTMLInputElement | null>(null);
   const jumpOnCommitRef = useRef<string | null>(null);
 
@@ -88,6 +106,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   if (lastQueryKey !== queryKey) {
     setLastQueryKey(queryKey);
     setMatchIndex(0);
+    setActiveHit(null);
   }
 
   const focusInput = useCallback(() => {
@@ -117,7 +136,14 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       if (searchMatches.length === 0) return;
       const wrapped = ((index % searchMatches.length) + searchMatches.length) % searchMatches.length;
       setMatchIndex(wrapped);
-      const match = searchMatches[wrapped]!; // wrapped is modulo'd into [0, searchMatches.length)
+      let match = at(searchMatches, wrapped);
+      setActiveHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
+      // Opening the parents keeps the order of the hits, so the same index names the same hit.
+      if (match.row < 0 && match.rowId !== undefined) {
+        actions.reveal(match.rowId);
+        match = storeApi.getState().searchMatches[wrapped] ?? match;
+        if (match.row < 0) return;
+      }
       const col = columns.findIndex((c) => c.id === match.columnId);
       if (col === -1) return;
       const paged = storeApi.getState().pageSize;
@@ -149,7 +175,7 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
       event.preventDefault();
       jumpOnCommitRef.current = null;
       input.cancel();
-      actions.setSearch("");
+      actions.setSearchText("");
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (input.inputValue !== searchText) {
@@ -162,13 +188,14 @@ export function DataGridSearch(props: DataGridSearchProps): ReactNode {
   const hasMatches = matches.length > 0;
 
   return (
-    <div data-grid-search="" className={cn("flex h-8 items-center gap-1", className)}>
-      <InputGroup className="w-72" {...{ [GRID_ATTR.keepFocus]: "" }}>
+    <div data-grid-search="" className={cn("flex h-8 w-72 items-center gap-1", className)}>
+      <InputGroup className="w-full has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30" {...{ [GRID_ATTR.keepFocus]: "" }}>
         <InputGroupAddon align="inline-start">
           <Search />
         </InputGroupAddon>
         <InputGroupInput
           ref={inputRef}
+          maxLength={MAX_SPEC_SEARCH_LENGTH}
           {...input.inputProps}
           onChange={(event) => {
             jumpOnCommitRef.current = null;

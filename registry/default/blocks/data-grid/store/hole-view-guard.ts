@@ -1,7 +1,8 @@
 import type { StoreApi } from "zustand/vanilla";
-import { isDev } from "../is-dev";
 import { warnDev } from "../is-dev";
 import type { DataGridStoreState } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 function hasHole(data: readonly unknown[]): boolean {
   for (let i = 0; i < data.length; i++) if (data[i] === undefined) return true;
@@ -10,9 +11,10 @@ function hasHole(data: readonly unknown[]): boolean {
 
 /** Warns once per store when a client sort or filter changes while `data` holds unloaded rows or fewer rows than `totalRowCount`. */
 export function watchClientViewOverHoles(store: StoreApi<DataGridStoreState>): () => void {
+  if (process.env.NODE_ENV === "production") return () => {};
   let warned = false;
   return store.subscribe((state, prev) => {
-    if (warned || !isDev()) return;
+    if (warned) return;
     const sortChanged = state.sortMode !== "server" && state.sortState !== prev.sortState;
     const filterChanged = state.filterMode !== "server" && (state.filterState !== prev.filterState || state.filterJoin !== prev.filterJoin);
     if (!sortChanged && !filterChanged) return;

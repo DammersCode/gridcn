@@ -1,6 +1,9 @@
 import type { RowRange, ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GroupPathSegment } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { ServerGroupsAnswer } from "./read-groups-answer";
+import { hasBlankOperand, isRecord, pruneFilterSpecs } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Largest row count the server contract accepts; a bigger count clamps to it. */
 export const MAX_ROW_COUNT = 10_000_000;
@@ -8,9 +11,15 @@ export const MAX_ROW_COUNT = 10_000_000;
 /** Why a request runs: `"load"` for a window, page, or spec; `"refresh"` for `refresh()`, a timed refresh, or a reshape; `"save"` after a save settled; `"retry"` for `retry()`. */
 export type FetchReason = "load" | "refresh" | "save" | "retry";
 
+/** `spec` as `fetchRows` gets it: without the filters a blank operand leaves waiting, which the grid ignores too. */
+export function activeRequestSpec(spec: ServerSpec): ServerSpec {
+  const filters = pruneFilterSpecs(spec.filters, (filter) => !hasBlankOperand(filter));
+  return filters === spec.filters ? spec : { ...spec, filters };
+}
+
 /** What `fetchRows` receives in every mode. */
 export type ServerRowsRequest<TCursor = never> = {
-  /** The sort, filter, and search of this request. */
+  /** The sorts, filters, filter join, and search text of this request; while grouped also `groupBy`, `aggregates`, and `pivot`. */
   spec: ServerSpec;
   /** Index of the first requested row in the result. */
   start: number;
@@ -23,9 +32,15 @@ export type ServerRowsRequest<TCursor = never> = {
   /** Aborted when a newer request replaces this one, when a scroll-mode block leaves the rendered rows by more than `overscan` plus one block, on a spec change, and on unmount. */
   signal: AbortSignal;
   /** Only while `spec.groupBy` is not empty: the group whose children this request reads, outermost first; `[]` is the top level. */
-  groupPath?: readonly GroupPathSegment[];
+  groupPath?: readonly GroupPathSegment[] | undefined;
   /** Only while `spec.groupBy` is not empty: `"groups"` while `groupPath` is shorter than `groupBy`, else `"rows"`. */
-  childKind?: "groups" | "rows";
+  childKind?: "groups" | "rows" | undefined;
+  /**
+   * Only for a tree (`hasChildren` and `getParentId` set, `spec.groupBy` empty): the parent whose children this request reads;
+   * `null` reads the roots. Answer with the rows of that one list and its row count. The grid sends at most 1,024 characters;
+   * read the id with `parseTreeParent` on your server, which enforces that bound.
+   */
+  tree?: { parentId: string | null } | undefined;
 };
 
 /** Pages mode adds the page address; `start` is `(page - 1) * pageSize`. */
@@ -40,11 +55,11 @@ export type ServerRowsAnswer<TData, TCursor = never> = {
   /** At most `end - start` rows, in order from `start`; extra rows are dropped with a development warning. A repeated row id keeps its first row; the later copy leaves its slot empty in random-access scroll mode (a skeleton row), and a sequential source and pages mode drop it. Make the sort total. */
   rows: TData[];
   /** Row count of the result. Omitted keeps the last known count; `null` declares it unknown. A value that is not a non-negative integer reads as `null` (dev-warned); a count above 10,000,000 clamps to it. */
-  totalRowCount?: number | null;
+  totalRowCount?: number | null | undefined;
   /** Rows exist after this block. Default: the block came back full. Random access and pages mode ignore it when a count is known; a sequential source ends on `false` also with a count. */
-  hasMore?: boolean;
+  hasMore?: boolean | undefined;
   /** Cursor sources: passed back as `cursor`. `null` ends the source. */
-  nextCursor?: TCursor | null;
+  nextCursor?: TCursor | null | undefined;
 };
 
 /** What `fetchRows` of a grouped scroll source resolves with: groups for `childKind: "groups"`, rows for `"rows"`. */
@@ -72,36 +87,40 @@ export function readAnswer<TData, TCursor = never>(
   warn: (kind: string, message: string) => void,
   idOf?: (row: TData, index: number) => string,
 ): ReadAnswer<TData, TCursor> {
-  const raw = answer as Partial<ServerRowsAnswer<TData, TCursor>> | null | undefined;
-  if (!Array.isArray(raw?.rows)) throw new TypeError("fetchRows of useDataGridServerRows must resolve with { rows: TData[] }");
+  const raw = isRecord(answer) ? answer : undefined;
+  const sent: unknown = raw?.["rows"];
+  if (raw === undefined || !Array.isArray(sent)) throw new TypeError("fetchRows of useDataGridServerRows must resolve with { rows: TData[] }");
   const limit = range.end - range.start;
-  let rows: (TData | undefined)[] = raw.rows;
-  if (rows.length > limit) {
-    warn("long", `fetchRows returned ${rows.length} rows for a request of ${limit}; only the first ${limit} are used`);
-    rows = rows.slice(0, limit);
+  // the rows are the app's own TData; the grid reads them only through getRowId and the columns
+  let answered = sent as TData[];
+  if (answered.length > limit) {
+    if (process.env.NODE_ENV !== "production") warn("long", `fetchRows returned ${answered.length} rows for a request of ${limit}; only the first ${limit} are used`);
+    answered = answered.slice(0, limit);
   }
-  const legacy = raw as { total?: unknown; hasNextPage?: unknown };
-  if (("total" in legacy && !("totalRowCount" in raw)) || "hasNextPage" in legacy) {
-    warn("legacy", "the answer of fetchRows uses `total` or `hasNextPage`; rename them to `totalRowCount` and `hasMore`");
+  if (("total" in raw && !("totalRowCount" in raw)) || "hasNextPage" in raw) {
+    if (process.env.NODE_ENV !== "production") warn("legacy", "the answer of fetchRows uses `total` or `hasNextPage`; rename them to `totalRowCount` and `hasMore`");
   }
+  const count = raw["totalRowCount"];
   let totalRowCount: number | null | undefined;
-  if (raw.totalRowCount === undefined) totalRowCount = undefined;
-  else if (raw.totalRowCount === null) totalRowCount = null;
-  else if (typeof raw.totalRowCount === "number" && Number.isSafeInteger(raw.totalRowCount) && raw.totalRowCount >= 0) {
-    totalRowCount = Math.min(raw.totalRowCount, MAX_ROW_COUNT);
-    if (totalRowCount !== raw.totalRowCount) warn("count", `totalRowCount ${raw.totalRowCount} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
+  if (count === undefined) totalRowCount = undefined;
+  else if (count === null) totalRowCount = null;
+  else if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
+    totalRowCount = Math.min(count, MAX_ROW_COUNT);
+    if (process.env.NODE_ENV !== "production" && totalRowCount !== count) warn("count", `totalRowCount ${count} is above ${MAX_ROW_COUNT}; using ${MAX_ROW_COUNT}`);
   } else {
     totalRowCount = null;
-    warn("count", "totalRowCount must be a non-negative integer or null; treating the count as unknown");
+    if (process.env.NODE_ENV !== "production") warn("count", "totalRowCount must be a non-negative integer or null; treating the count as unknown");
   }
-  const full = rows.length === limit;
-  if (idOf) rows = firstCopies(rows as TData[], idOf, range.start, warn);
+  const full = answered.length === limit;
+  const rows: (TData | undefined)[] = idOf ? firstCopies(answered, idOf, range.start, warn) : answered;
+  const hasMore = raw["hasMore"];
   return {
     rows,
     totalRowCount,
-    hasMore: typeof raw.hasMore === "boolean" ? raw.hasMore : full,
-    hasMoreSent: typeof raw.hasMore === "boolean" ? raw.hasMore : undefined,
-    nextCursor: raw.nextCursor,
+    hasMore: typeof hasMore === "boolean" ? hasMore : full,
+    hasMoreSent: typeof hasMore === "boolean" ? hasMore : undefined,
+    // the cursor is the app's own TCursor, sent back unread
+    nextCursor: raw["nextCursor"] as TCursor | null | undefined,
   };
 }
 
@@ -118,7 +137,7 @@ function firstCopies<TData>(rows: TData[], idOf: (row: TData, index: number) => 
     seen.add(id);
     return row;
   });
-  if (repeated) warn("duplicate", "fetchRows returned a duplicate row id; only the first row of each id is used, so make the sort total (add the row id as a last sort key)");
+  if (process.env.NODE_ENV !== "production" && repeated) warn("duplicate", "fetchRows returned a duplicate row id; only the first row of each id is used, so make the sort total (add the row id as a last sort key)");
   return kept;
 }
 

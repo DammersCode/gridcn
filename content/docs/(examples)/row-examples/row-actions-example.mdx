@@ -24,6 +24,8 @@ The demo shows both. Two icon buttons run Edit and Delete, and a dropdown holds 
 `renderCell` receives `rowId`. `startEditing`, `duplicateRows`, and `deleteRows` take the row id. Call `useDataGridActions` in a component that `renderCell` renders:
 
 ```tsx
+"use client";
+
 import {
   DataGrid,
   defineColumns,
@@ -81,6 +83,8 @@ const rows: Row[] = [{ id: "1", name: "Ada" }];
 function ActionsGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
+      className="h-80"
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}
@@ -90,7 +94,7 @@ function ActionsGrid() {
 }
 ```
 
-`startEditing` starts an edit in the cell that the row id and the column id name. Without a `duplicateRow` prop, `duplicateRows` does nothing and warns in development.
+`startEditing` starts an edit in the cell that the row id and the column id name, and scrolls the cell into view. Without a `duplicateRow` prop, `duplicateRows` does nothing and warns in development.
 
 `duplicateRowsAt` and `deleteRowsAt` take view indexes. `renderCell` also receives `viewRowIndex`, the position of the row in the view.
 

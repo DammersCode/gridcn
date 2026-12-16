@@ -1,7 +1,13 @@
 import Papa from "papaparse";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_IMPORT_LIMITS, parseImportFile } from "./parse-import-file";
 import { workbookFile, XLSX_TYPE } from "./xlsx-fixtures.test-helper";
+
+// a case that times out must not leave its mock to the next one
+afterEach(() => {
+  vi.doUnmock("papaparse");
+  vi.restoreAllMocks();
+});
 
 function makeCsvFile(content: string, name = "data.csv"): File {
   return new File([content], name, { type: "text/csv" });
@@ -15,6 +21,14 @@ describe("parseImportFile — csv", () => {
       ["name", "age"],
       ["Alice", "30"],
       ["Bob", "40"],
+    ]);
+  });
+
+  it("guesses the newline outside quoted fields", async () => {
+    const result = await parseImportFile(makeCsvFile('"line\nbreak",age\r\nAlice,30\r\n'));
+    expect(result.rows).toEqual([
+      ["line\nbreak", "age"],
+      ["Alice", "30"],
     ]);
   });
 
@@ -46,6 +60,15 @@ describe("parseImportFile — csv", () => {
     const result = await parseImportFile(makeCsvFile("name~age\nAlice~30\nBob~40"));
     expect(result.delimiter).toBe(",");
     expect(result.rows[0]).toEqual(["name~age"]);
+  });
+
+  it("guesses the delimiter when the override is outside the four, instead of hanging on an empty one", async () => {
+    const result = await parseImportFile(makeCsvFile("a,b\n1,2"), { csvDelimiter: "" as never });
+    expect(result.delimiter).toBe(",");
+    expect(result.rows).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
   });
 
   it("honors a user-supplied delimiter override even when another delimiter would auto-detect differently", async () => {
@@ -194,9 +217,7 @@ describe("parseImportFile — csv edge cases", () => {
     const result = await freshParse(makeCsvFile("a"));
     expect(result.delimiter).toBe(",");
 
-    vi.doUnmock("papaparse");
-    vi.restoreAllMocks();
-  });
+  }, 30_000); // a cold re-import under the compiler passes the default 5 s under load
 });
 
 describe("parseImportFile — unsupported types", () => {

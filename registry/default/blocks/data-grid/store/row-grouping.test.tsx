@@ -4,7 +4,7 @@ import type { ColumnDef } from "../types";
 import type { ExpandedState } from "../group-types";
 import { createDataGridStore } from "./create-store";
 import { DataGridProvider } from ".";
-import { useDataGridStoreApi } from "./provider";
+import { useDataGridRawStore } from "./provider";
 import { fullViewOf, remapRowChannel } from "./compute";
 import { groupLayoutOfView, rowIdAtViewRow } from "./view-rows";
 import { COLLAPSED, EXPANDED } from "./group-state";
@@ -42,6 +42,19 @@ const EMPTY = "__group:region=";
 afterEach(() => vi.restoreAllMocks());
 
 describe("a grid that groups", () => {
+  it("shows null for an aggregate function that throws and reports the first throw of the grid per column", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("boom");
+    const throwing: ColumnDef<Row, unknown> = { id: "qty", header: "Qty", accessorKey: "qty", type: "number", aggregate: () => { throw boom; } };
+    const { state, actions } = make({ columns: [columns[0]!, columns[1]!, throwing] } as Partial<InternalSyncProps>);
+    actions.updateCells([{ rowId: "1", columnId: "qty", value: 9 }], { source: "stream" });
+    expect(state().groupLayout!.rows.map((row) => row.aggregates["qty"])).toEqual([null, null, null]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+  });
+
   it("starts with one collapsed header per group and keeps the layout beside the view", () => {
     const { state, ids } = make();
     expect(ids()).toEqual([NORTH, SOUTH, EMPTY]);
@@ -125,15 +138,15 @@ describe("a grid that groups", () => {
 
   it("orders the groups by a sort on the group column and the rows by a sort on another column", () => {
     const { actions, ids } = make({ defaultExpanded: EXPANDED });
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     expect(ids()).toEqual([SOUTH, "2", "5", NORTH, "1", "3", EMPTY, "4"]);
-    actions.setSorts([{ columnId: "qty", direction: "desc" }]);
+    actions.setSortState([{ columnId: "qty", direction: "desc" }]);
     expect(ids()).toEqual([NORTH, "3", "1", SOUTH, "5", "2", EMPTY, "4"]);
   });
 
   it("filters before grouping: an empty group disappears and counts cover the filtered rows", () => {
     const { actions, state, ids } = make();
-    actions.setFilters([{ columnId: "team", operator: "equals", value: "b" }] as never);
+    actions.setFilterState([{ columnId: "team", operator: "equals", value: "b" }] as never);
     expect(ids()).toEqual([NORTH, SOUTH]);
     expect(state().groupLayout!.rows.map((row) => [row.count, row.aggregates["qty"]])).toEqual([[1, 3], [1, 5]]);
   });
@@ -151,7 +164,7 @@ describe("a grid that groups", () => {
   it("keeps the cursor on a group row by its id through a regroup of the order", () => {
     const { actions, state } = make();
     actions.setActiveCellAt({ col: 0, row: 1 });
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     expect(rowIdAtViewRow(state(), state().activeCell!.row)).toBe(SOUTH);
     expect(state().activeCell!.row).toBe(0);
   });
@@ -165,7 +178,7 @@ describe("a grid that groups", () => {
   it("carries the row channel by group id for a group row and by record for a row", () => {
     const { actions, state } = make({ defaultExpanded: EXPANDED });
     const before = state().viewIndex;
-    actions.setSorts([{ columnId: "region", direction: "desc" }]);
+    actions.setSortState([{ columnId: "region", direction: "desc" }]);
     const moved = remapRowChannel(CompactSelection.fromArray([0, 1]), before, state().viewIndex);
     expect(moved.toArray().map((row) => rowIdAtViewRow(state(), row))).toEqual([NORTH, "1"]);
   });
@@ -185,14 +198,14 @@ describe("writes on a grouped grid", () => {
   it("refuses an insert and a duplicate from a group row with the reason group-row", () => {
     const onRowActionSkipped = vi.fn();
     const { actions } = make({ onRowActionSkipped, createRow: () => ({ id: "n", region: null, team: "a", qty: 0 }), duplicateRow: (row: unknown) => ({ ...(row as Row), id: "d" }) });
-    expect(actions.insertRows(0, 1, "below")).toEqual({ ok: false, reason: "group-row" });
+    expect(actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "group-row" });
     expect(actions.duplicateRowsAt([0] as never)).toEqual({ ok: false, reason: "group-row" });
     expect(onRowActionSkipped).toHaveBeenCalledWith(expect.objectContaining({ reason: "group-row" }));
   });
 
   it("inserts from a row inside a group and regroups the new row by value", () => {
     const { actions, state, ids } = make({ defaultExpanded: EXPANDED, createRow: () => ({ id: "n", region: "south", team: "a", qty: 0 }) });
-    expect(actions.insertRows(2, 1, "below")).toEqual({ ok: true });
+    expect(actions.insertRowsAt(2, 1, "below")).toEqual({ ok: true });
     expect(state().data).toHaveLength(6);
     expect(ids()).toContain("n");
   });
@@ -278,7 +291,7 @@ describe("controlled grouping", () => {
   function mount(initial: Controlled, callbacks: Callbacks = {}) {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     const tree = (props: Controlled) => (
@@ -335,7 +348,7 @@ describe("controlled grouping", () => {
 
 describe("full view of a paged grouped grid", () => {
   it("keeps a group row of the shown page readable by its id", () => {
-    const { state } = make({ defaultPageSize: 2 } as never);
+    const { state } = make({ defaultPageSize: 2 });
     expect(fullViewOf(state().viewIndex).length).toBe(3);
     expect(rowIdAtViewRow(state(), 0)).toBe(NORTH);
     expect(rowIdAtViewRow(state(), 1)).toBe(SOUTH);
@@ -346,7 +359,7 @@ describe("a function seed", () => {
   it("groups after mount, like the function form of defaultSortState", () => {
     let store!: StoreApi<DataGridStoreState>;
     const Probe = () => {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     };
     render(

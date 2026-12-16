@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper } from "@/registry/default/blocks/data-grid/data-grid";
-import { rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { BivariantMethod, DataChange, DataGridPlugin, DataGridReadState, DataGridStoreWrapper, FilterNode } from "@/registry/default/blocks/data-grid/data-grid";
+import { reportCallbackErrorOnce, rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { fieldOf } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /**
  * The rule: a block that lands (refresh, retry or window load) replaces every row it carries, except a row that has a pending
@@ -10,7 +11,7 @@ import { rowIdAtViewRow, setCellValue, setServerReshapeHandler, useDataGridStore
  * a pending delete is gone: the answer's copy is dropped and its slot stays empty. A protected row that the answer lacks, such as a
  * pending insert, returns to its own slot when no answer row sits there; otherwise it is hidden, and a counted source refreshes
  * when no pending insert or delete is left. A pages refresh appends such a row at the page end (the page can exceed `pageSize`
- * by pending inserts); a sequential refresh that ends before a pending insert may drop it until its save settles.
+ * by pending inserts); a sequential refresh that ends before a pending insert can drop it until its save settles.
  * Everything else is replaced, except the cells that a push wrote after the request was sent: those keep the pushed value. A block shows each id once (the first row of a repeated id in an answer wins) and leaves no hole in its
  * loaded range; rows that moved on the server can mix with older rows until the next refresh settles.
  */
@@ -77,7 +78,7 @@ function trackUnacknowledgedRows(holder: Holder, change: { source: string; ops: 
   }
 }
 
-function trackPushedCells(holder: Holder, change: { source: string; ops: readonly { type: string; rowId: string; cells?: readonly { columnId: string; value: unknown }[] }[] }) {
+function trackPushedCells(holder: Holder, change: { source: string; ops: readonly { type: string; rowId: string; cells?: readonly { columnId: string; value: unknown }[] | undefined }[] }) {
   if (!holder.recording || change.source !== "stream") return;
   for (const op of change.ops) {
     if (op.type !== "update" || !op.cells) continue;
@@ -145,17 +146,24 @@ function pruneSavesOn(holder: Holder, oldestGeneration: number | null) {
   }
 }
 
-function createGuardPlugin(holder: Holder): DataGridPlugin<unknown> {
+function createGuardPlugin(holder: Holder, { gridStores, onSearchByWordChange, onGridFilters }: RefreshGuardOptions): DataGridPlugin<unknown> {
   function RefreshGuardMount() {
     const store = useDataGridStoreApi();
+    const filterState = useDataGridSelector((s) => s.filterState);
+    useEffect(() => onGridFilters?.(filterState), [filterState]);
     useEffect(() => {
       holder.store = store;
-      const unsubscribe = store.subscribe((state, prev) => trackSaves(holder, state, prev));
+      gridStores?.add(store);
+      const unsubscribe = store.subscribe((state, prev) => {
+        trackSaves(holder, state, prev);
+        if (state.searchOptions !== prev.searchOptions) onSearchByWordChange?.(state.searchOptions.byWord !== false);
+      });
       setServerReshapeHandler(store, (trigger) => holder.onReshape?.(trigger));
       return () => {
         setServerReshapeHandler(store, null);
         unsubscribe();
         holder.store = null;
+        gridStores?.delete(store);
       };
     }, [store]);
     return null;
@@ -173,13 +181,19 @@ function createGuardPlugin(holder: Holder): DataGridPlugin<unknown> {
 
 export type RefreshGuardOptions = {
   /** Remember rows with a local change that no save acknowledged, for `evictionProtected`. Scroll mode only. */
-  trackUnacknowledged?: boolean;
+  trackUnacknowledged?: boolean | undefined;
+  /** The set the guard adds its grid store to while it is mounted. */
+  gridStores?: Set<DataGridStoreWrapper> | undefined;
+  /** Called when the grid switches between a search by word and a search of one phrase. */
+  onSearchByWordChange?: ((byWord: boolean) => void) | undefined;
+  /** Called with the grid's filters after each change, marks such as `requiresValue` included. */
+  onGridFilters?: ((filters: readonly FilterNode[]) => void) | undefined;
 };
 
 /** A plugin that gives the hook, which sits outside the provider, read access to the grid's save status and edit session. */
-export function useRefreshGuard({ trackUnacknowledged = false }: RefreshGuardOptions = {}) {
+export function useRefreshGuard({ trackUnacknowledged = false, gridStores, onSearchByWordChange, onGridFilters }: RefreshGuardOptions = {}) {
   const [holder] = useState<Holder>(() => ({ store: null, generation: 0, recording: false, savedAt: new Map(), structural: new Set(), onStructuralSettled: null, onSaveStarted: null, onSavesSettled: null, onReshape: null, pushed: new Map(), trackUnacknowledged, unacknowledged: new Set() }));
-  const [plugins] = useState(() => [createGuardPlugin(holder)]);
+  const [plugins] = useState(() => [createGuardPlugin(holder, { gridStores, onSearchByWordChange, onGridFilters })]);
   const savingRows = useCallback((): ProtectedRows => {
     const state = holder.store?.getState();
     if (!state) return null;
@@ -210,52 +224,93 @@ export function useRefreshGuard({ trackUnacknowledged = false }: RefreshGuardOpt
   const acknowledge = useCallback((rowId: string) => holder.unacknowledged.delete(rowId), [holder]);
   const unacknowledgedRows = useCallback((): ReadonlySet<string> | null => (holder.unacknowledged.size > 0 ? holder.unacknowledged : null), [holder]);
   const pruneSaves = useCallback((oldestMark: number | null) => pruneSavesOn(holder, oldestMark), [holder]);
-  const streamUpdateRow = useCallback(
+  const updateRowOf = useCallback(
     <TData,>(change: DataChange<TData>) => {
       const columns = holder.store?.getState().columns;
-      return columns ? rowOfStreamUpdate(change, columns) : undefined;
+      return columns ? rowOfUpdate(change, columns, holder) : undefined;
     },
     [holder],
   );
   const overlayPushed = useCallback(
-    <TData,>(rows: readonly TData[], mark: number, start: number, idOf: (row: TData, index: number) => string): TData[] => {
+    <TRow,>(rows: readonly TRow[], mark: number, start: number, idOf: (row: Exclude<TRow, undefined>, index: number) => string): readonly TRow[] => {
       const pushed = pushedSinceOn(holder, mark);
       const columns = holder.store?.getState().columns;
-      if (pushed === null || !columns) return rows as TData[];
+      if (pushed === null || !columns) return rows;
       const byId = new Map(columns.map((column) => [column.id, column] as const));
       return rows.map((row, index) => {
-        const cells = row === undefined ? undefined : pushed.get(idOf(row, start + index));
+        if (!isLoaded(row)) return row;
+        const cells = pushed.get(idOf(row, start + index));
         if (!cells) return row;
         let next = row;
         for (const [columnId, value] of cells) {
           const column = byId.get(columnId);
-          if (column) next = setCellValue(next, column as never, value as never);
+          if (column) next = writeStoreCell(next, column, value);
         }
         return next;
       });
     },
     [holder],
   );
-  return { plugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, streamUpdateRow, setSettleListener, setSaveStartListener, setSavesSettledListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows };
+  return { plugins, protectedRows, savingRows, saveMark, savedSince, pruneSaves, overlayPushed, updateRowOf, setSettleListener, setSaveStartListener, setSavesSettledListener, setReshapeListener, forgetStructural, evictionProtected, acknowledge, unacknowledgedRows };
+}
+
+type WritableColumn = { id: string; accessorKey?: string | undefined; setValue?: BivariantMethod<(row: unknown, value: never) => unknown> | undefined };
+
+/** `setCellValue` with a store column: the store erases the row type of its columns. */
+function writeStoreCell<TRow>(row: TRow, column: WritableColumn, value: unknown): TRow {
+  return setCellValue<unknown, WritableColumn>(row, column, value) as TRow; // a store column writes rows of the data it reads
+}
+type UpdateOp<TData> = Extract<DataChange<TData>["ops"][number], { type: "update" }>;
+
+// an array row is a row too, so this checks objects, not records
+const shallowEqualRows = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === "object" && a !== null && typeof b === "object" && b !== null && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is(fieldOf(a, key), fieldOf(b, key))));
+
+/** A loaded slot of a block array, whose holes are `undefined`. */
+const isLoaded = <T,>(row: T): row is Exclude<T, undefined> => row !== undefined;
+
+/** `op.cells` written onto `row` through the column setters; `null` when a cell names no writable column or a setter throws. */
+function writeCells<TData>(row: TData, cells: NonNullable<UpdateOp<TData>["cells"]>, byId: ReadonlyMap<string, WritableColumn>, grid: object | undefined): TData | null {
+  for (const cell of cells) {
+    const column = byId.get(cell.columnId);
+    if (!column || (!column.setValue && !column.accessorKey)) return null;
+    try {
+      row = writeStoreCell(row, column, cell.value);
+    } catch (error) {
+      reportCallbackErrorOnce(grid ?? column, `setValue ${column.id}`, "a column setValue threw, so the whole changed row is written:", error, "[data-grid-server]");
+      return null;
+    }
+  }
+  return row;
 }
 
 /**
- * The row a stream update writes onto the row that `data` holds now. A push made on a row that a block has replaced since carries
- * the whole row it was made on; writing only its cells keeps the old values of the other cells from coming back.
+ * The row an update writes onto the row that `data` holds now. A change made on a row that a page or a block has replaced since
+ * carries the whole row it was made on; writing only its cells keeps the newer values of the other cells.
+ * A user change whose cells do not rebuild its row from `prev` (a row transform, a column without a setter) keeps its whole row.
  * `applyChange` calls it with the current row, so it needs no pass of its own over the rows.
  */
-export function rowOfStreamUpdate<TData>(change: DataChange<TData>, columns: readonly { id: string }[]) {
-  if (change.source !== "stream") return undefined;
+export function rowOfUpdate<TData>(change: DataChange<TData>, columns: readonly WritableColumn[], grid?: object) {
   const byId = new Map(columns.map((column) => [column.id, column] as const));
-  return (op: Extract<DataChange<TData>["ops"][number], { type: "update" }>, current: TData): TData => {
-    if (!op.cells || current === op.prev) return op.row;
-    let row = current;
-    for (const cell of op.cells) {
-      const column = byId.get(cell.columnId);
-      if (column) row = setCellValue(row, column as never, cell.value as never);
+  const stream = change.source === "stream";
+  return (op: UpdateOp<TData>, current: TData): TData => {
+    const { cells } = op;
+    if (!cells || cells.length === 0 || current === op.prev) return op.row;
+    if (stream) {
+      let row = current;
+      for (const cell of cells) {
+        const column = byId.get(cell.columnId);
+        if (column) row = writeStoreCell(row, column, cell.value);
+      }
+      return row;
     }
-    return row;
+    if (!shallowEqualRows(writeCells(op.prev, cells, byId, grid), op.row)) return op.row;
+    return writeCells(current, cells, byId, grid) ?? op.row;
   };
+}
+
+/** `next` itself when the replayed rows hold the same row objects: the grid then knows its own array and keeps a late copy of it out. */
+export function emittedWhenSame<T>(replayed: readonly T[], next: readonly T[]): readonly T[] {
+  return replayed.length === next.length && replayed.every((row, index) => row === next[index]) ? next : replayed;
 }
 
 /** Applies the rule to an incoming page: a deleted row is dropped, a protected row keeps its local value by id, and a protected row the page lacks stays at the end. */
@@ -266,8 +321,8 @@ export function keepProtectedRows<TData>(
   deleted: ReadonlySet<string>,
   keepMissing: boolean,
   idOf: (row: TData, index: number) => string,
-): TData[] {
-  if (guarded === null && deleted.size === 0) return incoming as TData[];
+): readonly TData[] {
+  if (guarded === null && deleted.size === 0) return incoming;
   const local = new Map<string, TData>();
   current.forEach((row, index) => {
     const id = idOf(row, index);
@@ -286,8 +341,8 @@ export function keepProtectedRows<TData>(
 }
 
 /** Notes the rows a change deleted, and forgets a row that a change inserted again. */
-export function trackDeletes(deleted: Set<string>, change: { ops: readonly { type: string; rowId: string }[] }) {
-  for (const op of (change.ops as typeof change.ops | undefined) ?? []) {
+export function trackDeletes(deleted: Set<string>, change: { ops?: readonly { type: string; rowId: string }[] | undefined }) {
+  for (const op of change.ops ?? []) {
     if (op.type === "delete") deleted.add(op.rowId);
     else if (op.type === "insert") deleted.delete(op.rowId);
   }
@@ -298,7 +353,7 @@ export function pruneIds(ids: Set<string>, stillSaving: ProtectedRows) {
   for (const id of ids) if (!stillSaving?.has(id)) ids.delete(id);
 }
 
-/** The union of two protected sets; either may be `null`. */
+/** The union of two protected sets; either can be `null`. */
 export function unionIds(a: ProtectedRows, b: ProtectedRows): ProtectedRows {
   if (a === null) return b;
   if (b === null || a === b) return a;
@@ -377,9 +432,9 @@ export function writeBlocks<TData>(
       if (incomingId !== undefined) carried.add(incomingId);
       if (incomingId !== undefined && guarded.has(incomingId)) {
         if (occupantId === incomingId) continue;
-        if (occupantId !== undefined && guarded.has(occupantId)) {
-          displaced.set(occupantId, occupant as TData);
-          overwritten.set(occupantId, { row: occupant as TData, slot });
+        if (occupant !== undefined && occupantId !== undefined && guarded.has(occupantId)) {
+          displaced.set(occupantId, occupant);
+          overwritten.set(occupantId, { row: occupant, slot });
         }
         const from = findSlot(next, ranges, incomingId, idOf, slot);
         const local = from >= 0 ? next[from] : displaced.get(incomingId);
@@ -390,9 +445,9 @@ export function writeBlocks<TData>(
         }
         continue;
       }
-      if (occupantId !== undefined && guarded.has(occupantId)) {
-        displaced.set(occupantId, occupant as TData);
-        overwritten.set(occupantId, { row: occupant as TData, slot });
+      if (occupant !== undefined && occupantId !== undefined && guarded.has(occupantId)) {
+        displaced.set(occupantId, occupant);
+        overwritten.set(occupantId, { row: occupant, slot });
       }
       next[slot] = incoming;
     }

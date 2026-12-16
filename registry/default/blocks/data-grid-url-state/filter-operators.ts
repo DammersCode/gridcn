@@ -21,5 +21,6 @@ export const FILTER_OPERATORS: ReadonlySet<BuiltInFilterOperator> = new Set([
 
 /** Narrows an untrusted (URL-decoded) string to {@link BuiltInFilterOperator}. */
 export function isFilterOperator(value: string): value is BuiltInFilterOperator {
-  return FILTER_OPERATORS.has(value as BuiltInFilterOperator);
+  const operators: ReadonlySet<string> = FILTER_OPERATORS;
+  return operators.has(value);
 }

@@ -21,7 +21,7 @@ const columns = defineColumns<SkuRow>()([
   { id: "label", header: "Label", accessorKey: "label", type: "text", width: 160, flex: 2 },
 ] as const);
 
-const initialRows = (): SkuRow[] => [
+const seedRows: SkuRow[] = [
   { id: "r1", sku: "CD-100", label: "Cable" },
   { id: "r2", sku: "CD-200", label: "Charger" },
   { id: "r3", sku: "CD-300", label: "Dock" },
@@ -30,7 +30,7 @@ const initialRows = (): SkuRow[] => [
 function AddRowButton(): ReactNode {
   const actions = useDataGridActions();
   return (
-    <Button size="sm" variant="outline" onClick={() => actions.insertRow(2, "below")}>
+    <Button size="sm" variant="outline" onClick={() => actions.insertRowsAt(2, 1, "below")}>
       Add row (server assigns the id)
     </Button>
   );
@@ -46,13 +46,13 @@ export default function DataGridAsyncGatesDemo(): ReactNode {
 
   return (
     <DataGridProvider
-      defaultData={initialRows()}
+      defaultData={seedRows}
       columns={columns}
-      processPaste={async ({ cells }) => {
+      processPaste={async ({ cells, columnIds }) => {
         setStatus("Normalizing the paste on the server...");
         await serverDelay();
         setStatus("Paste normalized");
-        return cells.map((row) => row.map((text) => text.trim().toUpperCase()));
+        return cells.map((row) => row.map((text, offset) => (columnIds[offset] === "sku" ? text.trim().toUpperCase() : text.trim())));
       }}
       validateRow={async (row) => {
         await serverDelay(400);
@@ -77,7 +77,7 @@ export default function DataGridAsyncGatesDemo(): ReactNode {
           </span>
         </div>
         <div className="h-[260px] overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Stock items" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange, SelectionState } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { MAX_HIDDEN_CHECKED_ROWS, carryCheckedRows } from "./hidden-checked-rows";
 import { CompactSelection } from "../selection/compact-selection";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
@@ -19,7 +19,7 @@ const onlyD = [{ filterId: "f", columnId: "name", operator: "equals", value: "D"
 function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -34,8 +34,8 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
     store: () => api!,
     rerender: (next: Partial<DataGridSyncProps<Row>>) => view.rerender(tree(next)),
     check: (...viewRows: number[]) => act(() => viewRows.forEach((r) => state().actions.setRowCheckedAt(viewIndex(r), true))),
-    filterToD: () => act(() => state().actions.setFilters([...onlyD] as never)),
-    clearFilter: () => act(() => state().actions.setFilters([])),
+    filterToD: () => act(() => state().actions.setFilterState([...onlyD] as never)),
+    clearFilter: () => act(() => state().actions.setFilterState([])),
     hiddenIds: () => [...state().hiddenCheckedRowIds].sort(),
     dispatch: (action: "deleteRows" | "duplicateRow" | "moveRowsDown") =>
       act(() =>
@@ -45,7 +45,6 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
           storeApi: api!,
           scrollRef: { current: null },
           scrollCellIntoView: () => {},
-          rowHeight: 36,
           preventDefault: () => {},
         }),
       ),
@@ -88,7 +87,7 @@ describe("checkedRowsLifetime across-filters", () => {
     const m = mount();
     m.check(0, 1, 3);
     m.filterToD();
-    act(() => m.state().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => m.state().actions.setSortState([{ columnId: "name", direction: "desc" }]));
     expect(m.state().selection.rows.toArray()).toEqual([0]);
     expect(m.hiddenIds()).toEqual(["a", "b"]);
     m.clearFilter();
@@ -127,7 +126,7 @@ describe("checkedRowsLifetime across-filters", () => {
     const ids = Array.from({ length: MAX_HIDDEN_CHECKED_ROWS + 5 }, (_, i) => `r${i}`);
     const m = mount({ defaultData: rows(ids) });
     act(() => m.state().actions.setAllRowsChecked(true));
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "none" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "none" }] as never));
     expect(m.state().hiddenCheckedRowIds.size).toBe(MAX_HIDDEN_CHECKED_ROWS);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toContain(String(MAX_HIDDEN_CHECKED_ROWS));
@@ -306,7 +305,7 @@ describe("hidden checked rows: undo and redo style commits under a filter", () =
 
   it("an update-only commit under a sort keeps the checks on their records", () => {
     const m = mount({ checkedRowsLifetime: "until-cleared" });
-    act(() => m.state().actions.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => m.state().actions.setSortState([{ columnId: "name", direction: "desc" }]));
     m.check(0);
     expect(m.state().selection.rows.toArray()).toEqual([0]);
     commitUpdate(m, "e", "A0");
@@ -341,7 +340,7 @@ describe("hidden checked rows: row commits during an edit session", () => {
     const named: Row[] = [["a", "X1"], ["b", "X2"], ["c", "X3"], ["d", "Y4"]].map(([id, name]) => ({ id: id!, name: name! }));
     const m = mount({ defaultData: named });
     m.check(1, 2, 3);
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "contains", value: "X" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "contains", value: "X" }] as never));
     act(() => m.state().actions.selectCellAt({ col: 0, row: 2 }));
     act(() => m.state().actions.startEditingAt({ col: 0, row: 2 }));
     act(() => m.state().actions.commitChange({ source: "history", ops: [{ type: "delete", rowId: "a", row: named[0]!, index: 0 }] }));
@@ -351,7 +350,7 @@ describe("hidden checked rows: row commits during an edit session", () => {
 
   it("an insert row operation under a filter keeps the checks on their records", () => {
     const m = editVisibleRow();
-    act(() => m.state().actions.insertRows(0, 1, "above"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "above"));
     expect(checkedViewIds(m)).toEqual(["d"]);
     expect(m.hiddenIds()).toEqual(["a", "b"]);
   });
@@ -362,7 +361,7 @@ describe("hidden checked rows: duplicate row ids", () => {
     const dup: Row[] = [{ id: "a", name: "A" }, { id: "b", name: "B1" }, { id: "b", name: "B2" }];
     const m = mount({ defaultData: dup });
     m.check(2);
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "A" }] as never));
     expect(m.hiddenIds()).toEqual(["b"]);
     m.clearFilter();
     expect(m.state().selection.rows.toArray()).toEqual([1]);
@@ -388,10 +387,10 @@ describe("hidden checked rows: sortMode and cap", () => {
     const m = mount({ defaultData: rows(ids) });
     act(() => m.store().setState({ selection: { ...m.state().selection, rows: CompactSelection.fromSingleSelection([0, MAX_HIDDEN_CHECKED_ROWS - 1]) } }));
     const isAnyOf = (values: string[]) => [{ filterId: "f", columnId: "name", operator: "isAnyOf", value: values }] as never;
-    act(() => m.state().actions.setFilters(isAnyOf(["R100002", "R100003", "R100004"])));
+    act(() => m.state().actions.setFilterState(isAnyOf(["R100002", "R100003", "R100004"])));
     expect(m.state().hiddenCheckedRowIds.size).toBe(MAX_HIDDEN_CHECKED_ROWS - 1);
     act(() => m.state().actions.setAllRowsChecked(true));
-    act(() => m.state().actions.setFilters(isAnyOf(["none"])));
+    act(() => m.state().actions.setFilterState(isAnyOf(["none"])));
     const hidden = m.state().hiddenCheckedRowIds;
     expect(hidden.size).toBe(MAX_HIDDEN_CHECKED_ROWS);
     expect(hidden.has("r0") && hidden.has("r99998")).toBe(true);

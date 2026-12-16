@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { CompactSelection } from "../selection";
-import { predictBlockTarget, useRowReorder } from "./use-row-reorder";
+import { useRowReorder } from "./use-row-reorder";
+import { predictBlockTarget } from "./plan-row-moves";
 
 function pointerDown(overrides: { pointerId?: number; clientX?: number; clientY?: number } = {}) {
   return {
@@ -152,6 +153,50 @@ describe("useRowReorder pointer capture", () => {
 
     unmount();
   });
+  it("drops nothing when the view rows changed after the drag armed", () => {
+    const el = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 1000, left: 0, right: 800 }) } as unknown as HTMLElement;
+    let view = [0, 1, 2];
+    const args = {
+      ...makeArgs(),
+      getScrollElement: () => el,
+      viewVersion: () => view,
+      hitTestRow: (_x: number, y: number) => (y > 5 ? { row: 2, position: "after" as const } : null),
+    };
+    const { result, unmount } = renderHook(() => useRowReorder(args));
+    act(() => result.current.onMarkerDragPointerDown(0, pointerDown({ pointerId: 4 })));
+    act(() => {
+      document.dispatchEvent(Object.assign(new Event("pointermove"), { pointerId: 4, clientX: 0, clientY: 20 }));
+    });
+    view = [1, 0, 2];
+    act(() => {
+      document.dispatchEvent(Object.assign(new Event("pointerup"), { pointerId: 4 }));
+    });
+    expect(args.onReorder).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("ends the drag when the scroll element loses its capture", () => {
+    const el = document.body.appendChild(document.createElement("div"));
+    Object.assign(el, { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn(), hasPointerCapture: () => true });
+    const args = {
+      ...makeArgs(),
+      getScrollElement: () => el,
+      hitTestRow: (_x: number, y: number) => (y > 5 ? { row: 2, position: "after" as const } : null),
+    };
+    const { result, unmount } = renderHook(() => useRowReorder(args));
+    act(() => result.current.onMarkerDragPointerDown(0, pointerDown({ pointerId: 5 })));
+    act(() => {
+      document.dispatchEvent(Object.assign(new Event("pointermove"), { pointerId: 5, clientX: 0, clientY: 20 }));
+    });
+    expect(result.current.dragState).not.toBeNull();
+    act(() => {
+      el.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles: true }), { pointerId: 5 }));
+    });
+    expect(result.current.dragState).toBeNull();
+    el.remove();
+    unmount();
+  });
+
   it("drops the rows that getDragRows returned when the drag armed", () => {
     const el = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 1000, left: 0, right: 800 }) } as unknown as HTMLElement;
     const checked = CompactSelection.fromArray([1, 2, 5]);

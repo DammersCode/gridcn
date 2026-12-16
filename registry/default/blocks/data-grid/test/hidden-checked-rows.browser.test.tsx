@@ -22,7 +22,7 @@ const onlyPerson5: FilterSpec[] = [{ filterId: "f", columnId: "name", operator: 
 type Confirm = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | Promise<boolean>;
 
 function ApiProbe(props: { apiRef: { current: DataGridApi<Row> | null } }) {
-  props.apiRef.current = useDataGridApi() as DataGridApi<Row>;
+  props.apiRef.current = useDataGridApi<Row>();
   return null;
 }
 
@@ -47,7 +47,7 @@ function Harness(props: {
         rowMarkers="checkbox"
         checkedRowsLifetime="across-filters"
         filterState={filters}
-        onFilterChange={setFilters}
+        onFilterStateChange={setFilters}
         onDataChange={props.onDataChange}
         onBeforeDeleteRows={props.onBeforeDeleteRows}
       >
@@ -101,7 +101,7 @@ describe("checkedRowsLifetime across-filters in a browser", () => {
     await userEvent.click(checkboxAt(1));
 
     await userEvent.keyboard(deleteRowsChord);
-    expect(confirm).toHaveBeenCalledWith({ rowIds: ["row-0", "row-1"], hiddenCount: 0, signal: expect.any(AbortSignal) });
+    expect(confirm).toHaveBeenCalledWith({ rowIds: ["row-0", "row-1"], hiddenCount: 0, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(onDataChange).not.toHaveBeenCalled();
 
     answer = true;

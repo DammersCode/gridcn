@@ -34,13 +34,13 @@ Each command has the `GridCommand` shape. [Shortcut remapping](/docs/selection-s
 - `row` is the data row of the active cell. On a row that scroll mode has not loaded yet, it is `undefined`, and `cell` holds a placeholder row id that `api` cannot resolve.
 - `readOnly` is the effective read-only flag of the grid.
 
-When `when` returns `false`, the grid ignores the key. It does not call `preventDefault`, and it does not call `run`.
+When `when` returns `false`, the command does not apply, and the grid does not call `run`. Outside an edit, the key runs the built-in action of the same name. A key in the grid also goes to the next action bound to it. Without one, the grid does not call `preventDefault`, so the browser runs its own action.
 
 The `scope` member sets the dispatch time of a command. With `"grid"`, the default, it dispatches while no edit session is open. With `"editing"`, it dispatches while a session is open. With `"always"`, it dispatches in both cases.
 
 ## Add-on actions [#add-on-actions]
 
-The add-ons own eight actions. The core has no key for them.
+The add-ons own ten actions. The core has no key for them.
 
 | Action | Keys | Add-on |
 | --- | --- | --- |
@@ -48,6 +48,8 @@ The add-ons own eight actions. The core has no key for them.
 | `redo` | <kbd>Mod</kbd>+<kbd>Y</kbd>, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | `data-grid-history`, see [Undo and redo](/docs/clipboard-undo/undo-redo) |
 | `fillDown` | <kbd>Mod</kbd>+<kbd>D</kbd> | `data-grid-fill`, see [Fill handle](/docs/clipboard-undo/fill-handle) |
 | `fillRight` | <kbd>Mod</kbd>+<kbd>R</kbd> | `data-grid-fill`, see [Fill handle](/docs/clipboard-undo/fill-handle) |
+| `fillSeriesDown` | <kbd>Mod</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | `data-grid-fill`, see [Fill handle](/docs/clipboard-undo/fill-handle) |
+| `fillSeriesRight` | <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | `data-grid-fill`, see [Fill handle](/docs/clipboard-undo/fill-handle) |
 | `openFindReplace` | <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Enter</kbd> | `data-grid-find-replace`, see [Find and replace](/docs/sort-filter-search/find-replace) |
 | `openFind` | <kbd>Mod</kbd>+<kbd>F</kbd> | `data-grid-find-replace`, see [Find and replace](/docs/sort-filter-search/find-replace) |
 | `openKeybindings` | <kbd>?</kbd> | `data-grid-keybindings`, see [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |

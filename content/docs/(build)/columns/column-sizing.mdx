@@ -45,7 +45,10 @@ const columns = defineColumns<Row>()([
 ]);
 
 export function SizedGrid() {
-  return <DataGrid className="h-80" defaultData={rows} columns={columns} />;
+  return (
+    <DataGrid aria-label="Rows" className="h-80" defaultData={rows}
+      columns={columns} />
+  );
 }
 ```
 
@@ -53,7 +56,7 @@ During a drag, `onColumnResizing({ columnId, width })` fires on every pointer mo
 
 A drag that ends in a pointer cancel, a lost pointer capture, or a window blur restores the width it started at. If the width moved, `onColumnResizing` fires once with that width. `onColumnLayoutChange` does not fire.
 
-**Widen column** and **Narrow column** in the header menu change the width by 16 px, within `minWidth` and `maxWidth`. Two `keymap` actions do the same for the active column, and both are unbound by default. This chord pair has no default binding in the grid:
+**Widen column** and **Narrow column** in the header menu change the width by 16 px, within `minWidth` and `maxWidth`. Two `keymap` actions do the same for the active column. They default to <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>End</kbd> to widen and <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>Home</kbd> to narrow. This code binds other chords instead:
 
 ```tsx
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
@@ -67,12 +70,12 @@ const columns = defineColumns<Row>()([
 
 export function ResizableByKeyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       keymap={{
-        widenColumn: ["shift+alt+End"],
-        narrowColumn: ["shift+alt+Home"],
+        widenColumn: ["mod+alt+End"],
+        narrowColumn: ["mod+alt+Home"],
       }}
     />
   );
@@ -84,6 +87,7 @@ Call the width actions from your own resize controls:
 | Action | Writes | Fires |
 | --- | --- | --- |
 | `previewColumnWidth(id, width)` | a live width, clamped to the column limits | `onColumnResizing` |
+| `cancelColumnResize(id, renderedWidth)` | the width from before the first preview: it ends a drag without a commit | `onColumnResizing` with `renderedWidth` |
 | `setColumnWidth(id, width)` | the width, clamped to the column limits | `onColumnLayoutChange` once, when the width changed |
 | `resetColumnWidth(id)` | nothing: it drops the stored width, and the column takes the width of its definition | `onColumnLayoutChange` once, when a stored width existed |
 
@@ -91,9 +95,9 @@ Call the width actions from your own resize controls:
 
 A double-click on the edge handle fits one column. The header menu of the [context menu add-on](/docs/rows-pages-menus/context-menu#header-surface) has the same "Autosize column" item. Its "Autosize all columns" item fits every visible column that can be resized.
 
-Autosize measures the display text of `sampleRows` rows. The rows are spread evenly across the sorted and filtered view. On a paged grid, the sample covers the shown page only. The pass adds the rows on screen and the last row. It also measures the header text, with room for the sort arrow, the menu button, and the filter button where the column shows them. The cell padding comes on top, and the result stays inside `minWidth` and `maxWidth`.
+Autosize measures the display text of `sampleRows` rows, or the chips of a chip cell, such as `multiSelect` or a `select` choice with a colour. The rows are spread evenly across the sorted and filtered view. On a paged grid, the sample covers the shown page only. The pass adds the rows on screen and the last row. It also measures the header text, with room for the sort arrow, the menu button, and the filter button where the column shows them. The cell padding comes on top, and the result stays inside `minWidth` and `maxWidth`.
 
-A text longer than 1000 characters counts as 1000 characters. The pass measures the display text of the cell type. It does not measure the output of `renderCell`.
+A text longer than 1000 characters counts as 1000 characters. For other cells, the pass measures the display text of the cell type. It does not measure the output of `renderCell`.
 
 `actions.autosizeColumns(options)` runs the pass from code. It writes every changed width at once, fires `onColumnLayoutChange` once, and returns the measured widths. A pass that changes nothing fires nothing. Render the button below inside `DataGridProvider`:
 
@@ -133,7 +137,10 @@ const columns = defineColumns<Row>()([
 ]);
 
 export function AutosizedGrid() {
-  return <DataGrid defaultData={rows} columns={columns} autosizeOnMount />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      autosizeOnMount />
+  );
 }
 ```
 
@@ -161,7 +168,15 @@ export const columns = defineColumns<Row>()([
 
 Here `email` grows twice as fast as `name`, and `age` stays at 80 px. `maxWidth` caps the growth, and the other flex columns take the unused share. A flex column never gets narrower than its `width`.
 
+The server HTML already shows the flex widths, so the columns do not move when the page loads. If one of several flex columns has a `maxWidth`, the server HTML keeps each `width`. The columns then grow when the grid measures its box in the browser.
+
 A flex column that the user resizes keeps the new width and leaves the flex share. An autosize pass stores the width of each column whose width it changes, so it also fixes a flex column. Pass `columnIds` to leave the flex columns out. `resetColumnWidth` puts a column back.
+
+## Defaults for every column [#default-column]
+
+`defaultColumn` on the provider sets column fields once for every column. For example, `defaultColumn={{ minWidth: 80, resizable: false }}` gives each column a minimum width and no resize handle. A field that a column sets itself wins over the default. A field replaces the default field whole, so a column `filter` object drops the default `filter`. The grid compares the fields of `defaultColumn`, not the object, so an inline object is fine. Keep a nested object, such as `filter`, in a constant.
+
+The defaults cannot set `id`, `header`, or how a column reads its value. An inline object with the same fields each render keeps the columns. A new function in it on each render rebuilds them, so define the object outside the component.
 
 ## Server mode
 

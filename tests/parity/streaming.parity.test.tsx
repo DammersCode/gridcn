@@ -15,7 +15,7 @@ describe.each(ALL_MODES)("updateCells streaming in mode %s", (mode) => {
 
   it("keeps writing to the same row while the view sorts", async () => {
     const grid = await mountMode(mode);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     grid.act(() => void grid.state().actions.updateCells([{ rowId: "r1", columnId: "n", value: 111 }], { source: "stream" }));
     expect(grid.cell("r1", "n")).toBe(111);
   });

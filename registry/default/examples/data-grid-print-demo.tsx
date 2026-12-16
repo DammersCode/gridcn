@@ -48,7 +48,7 @@ export default function DataGridPrintDemo(): ReactNode {
             <label htmlFor="print-page-size" className="text-sm text-muted-foreground">
               Page size
             </label>
-            <Select value={paperSize} onValueChange={(value) => value && setPaperSize(value as PrintPaperSize)}>
+            <Select value={paperSize} onValueChange={(value) => value && setPaperSize(value)}>
               <SelectTrigger id="print-page-size" className="w-28">
                 <SelectValue />
               </SelectTrigger>
@@ -62,7 +62,7 @@ export default function DataGridPrintDemo(): ReactNode {
             </Select>
             <DataGridPrintButton options={{ paperSize }} />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

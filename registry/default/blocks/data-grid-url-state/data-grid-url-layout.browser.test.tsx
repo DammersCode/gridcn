@@ -79,7 +79,8 @@ describe("column layout round trip through the URL", () => {
     await render(<Harness initial="?hide=age" />);
     await expect.poll(() => headerIds()).toEqual(["name", "city"]);
     setUrlSearch("?cols=city,name,age");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await expect.poll(() => query().get("cols")).toBe("city,name,age");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     urlState.applyFromUrl();
     await expect.poll(() => headerIds()).toEqual(["city", "name", "age"]);
   });

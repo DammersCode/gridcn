@@ -17,16 +17,16 @@ Call these hooks inside a `DataGridProvider`. `useDataGridStoreProps` runs outsi
 
 | Hook | Purpose | Page |
 | --- | --- | --- |
-| `createDataGridHooks` | Returns `useDataGridApi`, `useDataGridRow`, the column hooks, and `useDataGridSelector` typed for one row type. | [Store hooks](/docs/types-hooks/store-hooks#createdatagridhooks) |
+| `createDataGridHooks` | Returns `useDataGridApi`, `useDataGridActions`, `useDataGridRow`, the column hooks, and `useDataGridSelector` typed for one row type. | [Store hooks](/docs/types-hooks/store-hooks#createdatagridhooks) |
 | `createDataGridSelector` | Builds a typed hook that reads any slice of the store. | [Store hooks](/docs/types-hooks/store-hooks#createdatagridselector) |
 | `useDataGridActions` | Returns the stable actions object. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridactions) |
 | `useDataGridActiveCell` | Returns the active cell as a `ViewCoord`. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridactivecell) |
 | `useDataGridActiveColumn` | Returns the view column of the active cell. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridactivecolumn) |
 | `useDataGridAllColumns` | Returns every column, hidden ones included. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridallcolumns) |
 | `useDataGridApi` | Returns the imperative handle. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridapi) |
-| `useDataGridCellEditingError` | Returns the live validation error of the cell in edit. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcelleditingerror) |
+| `useDataGridCellEditingError` | Deprecated. Returns the live validation error of the cell in edit. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcelleditingerror) |
 | `useDataGridCellErrors` | Returns the map of server errors. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcellerrors) |
-| `useDataGridCellState` | Returns the state of one cell. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcellstate) |
+| `useDataGridCellState` | Deprecated. Returns the state of one cell. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcellstate) |
 | `useDataGridCellTypes` | Returns the resolved cell type registry. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcelltypes) |
 | `useDataGridClipboard` | Returns `copy`, `cut`, and `pasteFromClipboard`. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridclipboard) |
 | `useDataGridColumnWidth` | Returns the width override of a column. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridcolumnwidth) |
@@ -68,6 +68,7 @@ Import them from `@/components/data-grid/data-grid-sdk`.
 | --- | --- | --- |
 | `sortCollator` | Returns the collator of `locale`, or of the `sortLocale` in scope when `locale` is omitted, or the `"en-US"` collator outside a scope. A custom text `compare` calls it synchronously. | [CellType contract](/docs/contracts/cell-type-contract) |
 | `useDataGridStoreApi` | Returns the read-only store view for `exportGrid` and the import helpers. | [Export options](/docs/add-options/import-export/export-options) |
+| `useDataGridTreeCellMeta` | Returns the `TreeCellMeta` of one view row, or `null` outside a tree view. | [Plugin model](/docs/plugins/plugin-shape#tree-reads) |
 | `useOptionalDataGridLabels` | Returns the labels of the enclosing `DataGridProvider`, or `null` outside one. | [Store hooks](/docs/types-hooks/store-hooks#usedatagridlabels) |
 | `withSortLocale` | Runs a synchronous function with a `sortLocale` in scope. A function that returns a promise leaves the scope at its first `await`, with one development warning. Wrap a sort or text compare that runs outside the view build. | [Sorting](/docs/sort-filter-search/sorting#sort-order) |
 
@@ -76,7 +77,9 @@ Import them from `@/components/data-grid/data-grid-sdk`.
 | Hook | Purpose | Page |
 | --- | --- | --- |
 | `useCellEditor` | Gives a text editor its draft state and key bindings. | [CellType contract](/docs/contracts/cell-type-contract) |
+| `useCellTextInsets` | Measures the cell text, to place a popover editor over it. | [CellType contract](/docs/contracts/cell-type-contract) |
 | `useCommitGuard` | Guards a one-shot commit against Enter then blur. | [CellType contract](/docs/contracts/cell-type-contract) |
+| `useRejectDraft` | Shows a draft that the cell type refused. | [CellType contract](/docs/contracts/cell-type-contract) |
 | `useSeedFocus` | Focuses an editor input with the caret at the end. | [CellType contract](/docs/contracts/cell-type-contract) |
 
 ## Add-on hooks and factories
@@ -106,11 +109,12 @@ Import an add-on hook from the barrel of its item, such as `@/components/data-gr
 | `useDataGridServerAggregate` | `data-grid-pinned-rows` | Returns the totals of a server result. | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | `useDataGridServerPager` | `data-grid-pagination` | Builds the pager for rows you fetch yourself. | [Load rows by page](/docs/server-pagination/load-rows-page) |
 | `useDataGridServerRows` | `data-grid-server` | Fetches rows from your backend. | [Server rows options](/docs/add-options/server/server-rows-options) |
+| `useDataGridStashedPager` | `data-grid-pagination` | Returns `{ pager }`: the pager that a server hook stashed on the grid. | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#server-pager) |
 | `useDataGridState` | `data-grid-history` | Holds the data and the history together. | [Undo and redo](/docs/clipboard-undo/undo-redo) |
 | `useDataGridUrlPagination` | `data-grid-url-state` | Keeps `page` and `pageSize` in the URL. | [Keep pages in URL](/docs/server-pagination/keep-pages-url) |
 | `useDataGridUrlState` | `data-grid-url-state` | Keeps the sort, filter, and search in the URL. | [URL state](/docs/sort-filter-search/url-state) |
 | `useDataGridViews` | `data-grid-views` | Saves, applies, and manages named views. | [Saved views](/docs/sort-filter-search/saved-views) |
-| `useStashedPager` | `data-grid-pagination` | Returns the pager that a server hook stashed on the grid. | [Find and replace options](/docs/add-options/sort-filter-search/find-replace-options#findscope) |
+| `useStashedPager` | `data-grid-pagination` | Deprecated. Returns the pager that a server hook stashed on the grid. | [Client pagination options](/docs/add-options/rows-pages-menus/client-pagination-options#server-pager) |
 
 ## Utility hooks
 

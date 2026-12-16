@@ -61,9 +61,9 @@ The plugin reads `report` through a ref, so a new `report` function does not reb
 
 ## Errors in observers
 
-When an observer runs, the change is already applied. An observer that throws logs a console warning. The remaining observers still run, and the grid never rolls the write back.
+When an observer runs, the change is already applied. A throw of an observer goes to `reportError`. The remaining observers still run, and the grid never rolls the write back.
 
-A throw in your own `onDataChange` prop differs. The grid runs `onSave` and all observers first, then rethrows that error.
+A throw in your own `onDataChange` prop also goes to `reportError`, and the grid still runs `onSave` and all observers.
 
 ## Writing back
 
@@ -71,7 +71,7 @@ An observer writes through the public actions. `ctx.api.actions.commitChange(cha
 
 The write emits its own change, and every observer sees it. That includes the observer that wrote. Guard the observer so that it does not write in a loop.
 
-On a read-only grid, `commitChange` writes nothing and emits nothing, except for a change with `source: "stream"`.
+On a read-only grid, `commitChange` writes nothing and emits nothing, except for a change with `source: "stream"` or `"rollback"`.
 
 The [undo and redo](/docs/clipboard-undo/undo-redo) add-on uses this path. Its observer records each change. Its `undo` and `redo` commands apply the inverted batch through `commitChange`. An update with `cells` writes only those cells onto the current row.
 

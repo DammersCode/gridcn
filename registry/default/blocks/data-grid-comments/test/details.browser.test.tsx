@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { cdp, page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, defineColumns, useDataGridApi, type DataGridApi, type DeepPartialLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridComments } from "../data-grid-comments";
 import type { CellComment, UseDataGridCommentsOptions, UseDataGridCommentsResult } from "../data-grid-comments";
 import "@/app/global.css";
+import { hasCdp } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string };
 
@@ -26,13 +27,13 @@ function Probe() {
   return null;
 }
 
-function Harness({ options = {}, data = rows, readOnly = false }: { options?: UseDataGridCommentsOptions; data?: Row[]; readOnly?: boolean }) {
+function Harness({ options = {}, data = rows, readOnly = false, labels }: { options?: UseDataGridCommentsOptions; data?: Row[]; readOnly?: boolean; labels?: DeepPartialLabels }) {
   const comments = useDataGridComments({ currentUser: alice, ...options });
   handle = comments;
   const [initial] = useState(data);
   return (
     <div style={{ height: 300 }}>
-      <DataGridProvider defaultData={initial} columns={columns} getRowId={(r) => r.id} plugins={[comments.plugin]} readOnly={readOnly}>
+      <DataGridProvider defaultData={initial} columns={columns} getRowId={(r) => r.id} plugins={[comments.plugin]} readOnly={readOnly} labels={labels}>
         <Probe />
         <DataGridRoot className="h-[300px]">
           <DataGridHeader />
@@ -45,11 +46,10 @@ function Harness({ options = {}, data = rows, readOnly = false }: { options?: Us
 
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 const announcer = (): string => document.querySelector("[data-grid-comments-announcer]")?.textContent ?? "";
-
-afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
-});
 
 describe("comments: escape, announcer, hints", () => {
   it("Escape cancels the delete confirmation first and closes the popover second", async () => {
@@ -75,6 +75,14 @@ describe("comments: escape, announcer, hints", () => {
     await expect.poll(announcer, { timeout: 2000 }).toBe("2 comments, 1 unresolved. Press Shift+F2 to open.");
   });
 
+  it("the announcer names the chord with labels.keybindings.keys", async () => {
+    await render(<Harness labels={{ keybindings: { keys: { Shift: "Umschalt" } } }} options={{ defaultComments: [comment()] }} />);
+    await expect.poll(() => markers().length).toBe(1);
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(announcer, { timeout: 2000 }).toContain("Press Umschalt+F2 to open.");
+  });
+
   it("the announcer stays silent while focus is outside the grid", async () => {
     await render(
       <div>
@@ -83,9 +91,19 @@ describe("comments: escape, announcer, hints", () => {
       </div>,
     );
     await expect.poll(() => markers().length).toBe(1);
-    api?.actions.selectCell({ rowId: "r1", columnId: "name" });
-    await page.getByRole("button", { name: "outside" }).click();
-    await new Promise((r) => setTimeout(r, 500));
+    // the select pulls focus into the grid a render later; send it straight back out, so the 250 ms announce check finds it outside under any load
+    const outside = page.getByRole("button", { name: "outside" }).element() as HTMLElement;
+    document.querySelector("[role=grid]")!.addEventListener("focusin", () => outside.focus(), { once: true });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      api?.actions.selectCell({ rowId: "r1", columnId: "name" });
+      await expect.poll(() => document.activeElement).toBe(outside);
+      await expect.poll(() => vi.getTimerCount()).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(600);
+      await frames(3);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(announcer()).toBe("");
   });
 
@@ -93,6 +111,8 @@ describe("comments: escape, announcer, hints", () => {
     await render(<Harness data={Array.from({ length: 400 }, (_, i) => ({ id: `r${i}`, name: `Item ${i}` }))} />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("still here");
     const grid = document.querySelector<HTMLElement>('[role="grid"]') as HTMLElement;
     grid.scrollTop = 8000;
@@ -105,13 +125,18 @@ describe("comments: escape, announcer, hints", () => {
 });
 
 describe("comments: forced colors and read-only paths", () => {
-  it("keeps the marker visible under forced colors", async () => {
+  // CDP emulation exists only in Chromium
+  it.skipIf(!hasCdp)("keeps the marker visible under forced colors", async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
-    await render(<Harness options={{ defaultComments: [comment()] }} />);
-    await expect.poll(() => markers().length).toBe(1);
-    const drawn = markers()[0]?.firstElementChild as HTMLElement;
-    const style = getComputedStyle(drawn);
-    expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    try {
+      await render(<Harness options={{ defaultComments: [comment()] }} />);
+      await expect.poll(() => markers().length).toBe(1);
+      const drawn = markers()[0]?.firstElementChild as HTMLElement;
+      const style = getComputedStyle(drawn);
+      expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    } finally {
+      await cdp().send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "none" }] });
+    }
   });
 
   it("a read-only grid refuses edit, delete, resolve, and create programmatically with reason read-only", async () => {

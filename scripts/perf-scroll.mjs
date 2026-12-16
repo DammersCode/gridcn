@@ -5,7 +5,7 @@
 // Usage:
 //   node scripts/perf-scroll.mjs [options]
 // Options:
-//   --url <url>        page with a [role="grid"] (default: local dev benchmark, 100k rows)
+//   --url <url>        page with a [role="grid"] (default: local /dev/bench, 100k rows)
 //   --width <px>       viewport width (default 1440)
 //   --peak <px>        peak px/frame during the fling burst (default 240)
 //   --frames <n>       measured frames after warm-up (default 240)
@@ -27,7 +27,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const DEFAULTS = {
-  url: "http://localhost:3000/dev/benchmark/gridcn?rows=100000",
+  url: "http://localhost:3000/dev/bench?rows=100000",
   width: 1440,
   height: 900,
   peak: 240,

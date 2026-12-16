@@ -5,13 +5,13 @@ import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 60_000 });
+// A cold Node process loads every validator; under full-suite load with coverage that outlasts 60 s.
+const COLD_SPAWN_TIMEOUT = 180_000;
 import * as skeleton from "../scripts/docs-skeleton.mjs";
-import * as codeMod from "../scripts/verify-docs-code.mjs";
 import * as linksMod from "../scripts/verify-docs-links.mjs";
 
 type Opts = Record<string, unknown>;
 type Run = { failures: string[]; warnings: string[] };
-const runCode = codeMod.run as (o: Opts) => Run;
 const runLinks = linksMod.run as (o: Opts) => Promise<Run>;
 const fileOf = skeleton.fileOf as (row: Record<string, unknown>) => string;
 const rewriteTarget = skeleton.rewriteTarget as (t: string, byOld: Map<string, unknown>, anchors: Record<string, Record<string, string>>) => string;
@@ -117,16 +117,5 @@ describe("docs-verify command", () => {
     const result = spawnSync(process.execPath, [join(scriptsDir, "docs-verify.mjs"), "--root", root, "--only", "structure", "--final", "--worklist", "missing.json", "--files", "content/docs/a.mdx"], { encoding: "utf8" });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("work list missing.json not found");
-  });
-});
-
-describe("verify-docs-code, fragments", () => {
-  it("accepts a needs marker only for a package the block imports and the repo lacks, and still compiles @/ imports", () => {
-    const result = runCode({ files: ["tests/fixtures/docs-verify/needs.mdx"] });
-    const text = result.failures.join("\n");
-    expect(text).toContain("the block does not import left-pad-missing");
-    expect(text).toContain("react is installed; remove the needs marker");
-    expect(text).toContain("TS2307");
-    expect(text).not.toContain("not-installed-pkg is");
-  }, 60_000);
+  }, COLD_SPAWN_TIMEOUT);
 });

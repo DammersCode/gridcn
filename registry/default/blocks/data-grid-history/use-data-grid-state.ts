@@ -1,21 +1,22 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { type DataChange, type DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { DataChange, DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { objectIdOf, registerServerWiring, useStableByKey, type ServerWiring } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory, type RecordedChange, type UseDataGridHistoryOptions } from "./use-data-grid-history";
 
 /** Options for {@link useDataGridState}: every `useDataGridHistory` option, plus `getRowId` and `plugins`. */
 export type UseDataGridStateOptions<TData> = UseDataGridHistoryOptions<TData> & {
-  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. */
-  getRowId?: (row: TData, index: number) => string;
+  /** Row identity; defaults to the row's `id` field, like `DataGrid`'s `getRowId`. An inline function is fine: the returned `getRowId` keeps one identity and calls the latest function. */
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Other plugins of the grid. The returned `plugins` holds them, then the history plugin, so the spread stays complete. An inline array is fine: equal entries keep the identity. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. */
-  plugins?: readonly DataGridPlugin<TData>[];
+  plugins?: readonly DataGridPlugin<TData>[] | undefined;
 };
 
 /** Return value of {@link useDataGridState}, spreadable straight onto `<DataGrid {...grid} />`. */
 export type UseDataGridStateResult<TData> = {
   data: readonly TData[];
-  getRowId?: (row: TData, index: number) => string;
+  getRowId?: ((row: TData, index: number) => string) | undefined;
   /** Writes the grid's next array back into the hook-owned state — the controlled-data echo the undo/redo flow relies on. */
   onDataChange: (next: readonly TData[], change: DataChange<TData>) => void;
   /** The grid's `plugins` prop: the `plugins` option, then the history plugin (observer + `undo`/`redo` commands + api stash). */
@@ -46,31 +47,11 @@ export type UseDataGridStateResult<TData> = {
 };
 
 const NO_PLUGINS: readonly never[] = [];
+const keepSave: ServerWiring["wrapSave"] = (save) => save;
 
-const entryIds = new WeakMap<object, number>();
-let nextEntryId = 0;
-
-function entryIdOf(entry: object): number {
-  let id = entryIds.get(entry);
-  if (id === undefined) entryIds.set(entry, (id = nextEntryId++));
-  return id;
-}
-
-class EntriesHolder<T> {
-  private key: string | null = null;
-  private entries: readonly T[] = [];
-
-  /** The entries held for `key`: the last entries with an equal key, so a new array of equal entries keeps the identity. */
-  hold(key: string, entries: readonly T[]): readonly T[] {
-    if (key !== this.key) [this.key, this.entries] = [key, entries];
-    return this.entries;
-  }
-}
-
-// Keyed by entry identity and held outside state, so a new inline entry on every render gives a new array instead of a render loop.
+// Keyed by entry identity, so a new inline entry on every render keeps the held array.
 function useStableEntries<T extends object>(entries: readonly T[]): readonly T[] {
-  const [holder] = useState(() => new EntriesHolder<T>());
-  return holder.hold(entries.map(entryIdOf).join(","), entries);
+  return useStableByKey(entries.map(objectIdOf).join(","), entries);
 }
 
 /**
@@ -92,10 +73,19 @@ export function useDataGridState<TData>(
   opts: UseDataGridStateOptions<TData> = {},
 ): UseDataGridStateResult<TData> {
   const { getRowId, plugins: extraPlugins = NO_PLUGINS, ...historyOptions } = opts;
-  const [data, setData] = useState<readonly TData[]>(defaultRows);
+  // a copy: the wiring is keyed by array identity, and the caller can pass the same rows to another grid
+  const [data, setData] = useState<readonly TData[]>(() => defaultRows.slice());
   const history = useDataGridHistory<TData>(historyOptions);
-  // stable identity: useDataGridRowIdToViewRow keys its O(n) Map build on getRowId identity.
-  const wrappedGetRowId = useCallback((row: TData, index: number) => getRowId!(row, index), [getRowId]);
+  const latestGetRowId = useRef(getRowId);
+  useLayoutEffect(() => {
+    latestGetRowId.current = getRowId;
+  }, [getRowId]);
+  // stable identity: the grid rebuilds its row id map on each new getRowId, so an inline one stays fast
+  const wrappedGetRowId = useCallback((row: TData, index: number) => {
+    const current = latestGetRowId.current;
+    if (current === undefined) throw new Error("[data-grid-history] getRowId was removed while the grid still reads row ids");
+    return current(row, index);
+  }, []);
   const gridGetRowId = getRowId ? wrappedGetRowId : undefined;
 
   const onDataChange = useCallback((next: readonly TData[]) => {
@@ -106,20 +96,18 @@ export function useDataGridState<TData>(
   // the config phase keys its sync on array identity, so equal entries keep the last array
   const plugins = useStableEntries([...extraPlugins, historyPlugin]);
 
-  return {
-    data,
-    getRowId: gridGetRowId,
-    onDataChange,
-    plugins,
-    history: {
-      canUndo: history.canUndo,
-      canRedo: history.canRedo,
-      historySize: history.historySize,
-      undo: history.undo,
-      redo: history.redo,
-      clear: history.clear,
-      record: history.record,
-      rollback: history.rollback,
-    },
+  const historyApi = {
+    canUndo: history.canUndo,
+    canRedo: history.canRedo,
+    historySize: history.historySize,
+    undo: history.undo,
+    redo: history.redo,
+    clear: history.clear,
+    record: history.record,
+    rollback: history.rollback,
   };
+  // `history` marks a spread, so a grid that gets only `data` joins nothing
+  registerServerWiring(data, { props: { onDataChange, plugins, history: historyApi }, wrapSave: keepSave });
+
+  return { data, getRowId: gridGetRowId, onDataChange, plugins, history: historyApi };
 }

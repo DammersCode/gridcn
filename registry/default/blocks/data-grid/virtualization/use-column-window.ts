@@ -1,9 +1,10 @@
 "use client";
 
-import type { ColumnPin } from "../types";
+import type { ColumnPin, Resolved } from "../types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { getElementStore, type ScrollSnapshot } from "./use-scroll-snapshot";
-import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
+import { createVelocityEstimator, resumeSettleRetry, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX, type VelocityEstimator } from "./velocity-estimator";
+import { at } from "../lib/typed";
 
 /** {@link useColumnWindow} options. */
 export type UseColumnWindowOptions = {
@@ -12,11 +13,11 @@ export type UseColumnWindowOptions = {
   /** Pin state per visible column, in the same display order as `widths`. */
   pins: (ColumnPin | undefined)[];
   /** Extra unpinned columns rendered beyond the visible viewport on each side. */
-  overscan?: number;
+  overscan?: number | undefined;
   /** Marker column width (px), 0 when `rowMarkers` is 'none'; shifts the viewport band into the real DOM coordinate space, which includes the marker track (`layout.totalWidth`). */
-  markerWidth?: number;
+  markerWidth?: number | undefined;
   /** Full content width (px, includes the marker track) — clamps the trailing viewport edge to match pin-right's `min(viewport, content)` anchor so the window never renders past the pinned cell's visual position. */
-  contentWidth?: number;
+  contentWidth?: number | undefined;
 };
 
 /** SSR-safe / no-element preview: first N unpinned columns plus all pinned ones. */
@@ -26,7 +27,7 @@ function cumulativeRights(widths: number[]): number[] {
   const rights = new Array<number>(widths.length);
   let acc = 0;
   for (let i = 0; i < widths.length; i++) {
-    acc += widths[i]!; // hot loop (per-scroll-tick): i < widths.length by loop condition
+    acc += at(widths, i);
     rights[i] = acc;
   }
   return rights;
@@ -38,7 +39,7 @@ function findFirstIndexPast(rights: number[], x: number): number {
   let hi = rights.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (rights[mid]! <= x) lo = mid + 1; // hot loop: mid in [lo, hi) which is within [0, rights.length)
+    if (at(rights, mid) <= x) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -50,7 +51,7 @@ function findLastIndexAt(rights: number[], x: number): number {
   let hi = rights.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (rights[mid]! < x) lo = mid + 1; // hot loop: mid in [lo, hi) which is within [0, rights.length)
+    if (at(rights, mid) < x) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -79,24 +80,22 @@ function initialIndices(widths: number[], pins: (ColumnPin | undefined)[]): numb
   return buildIndices(widths, pins, 0, Math.min(widths.length, INITIAL_PREVIEW_COUNT));
 }
 
-function computeIndices(snapshot: ScrollSnapshot, opts: Required<UseColumnWindowOptions>, velocityPx: number): number[] {
+function computeIndices(snapshot: ScrollSnapshot, opts: Resolved<UseColumnWindowOptions>, velocityPx: number): number[] {
   const { widths, pins, overscan, markerWidth, contentWidth } = opts;
   if (widths.length === 0) return [];
 
   let pinnedLeftWidth = 0;
   let pinnedRightWidth = 0;
   for (let i = 0; i < widths.length; i++) {
-    // hot loop (per-scroll-tick): i < widths.length by loop condition, pins is same-length parallel array
-    if (pins[i] === "start") pinnedLeftWidth += widths[i]!;
-    if (pins[i] === "end") pinnedRightWidth += widths[i]!;
+    if (pins[i] === "start") pinnedLeftWidth += at(widths, i);
+    if (pins[i] === "end") pinnedRightWidth += at(widths, i);
   }
 
   // dir="rtl" scroll containers report scrollLeft <= 0 growing negative as the user scrolls;
   // normalize to the same rightward-positive axis the cumulative widths are built on.
   const scrollLeft = Math.abs(snapshot.scrollLeft);
 
-  // Mirrors pinnedInsetStyle's min(viewportWidth, contentWidth) anchor: when content is
-  // narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
+  // When content is narrower than the viewport, the trailing edge is the content's own edge, not the viewport's.
   const effectiveClientWidth = contentWidth > 0 ? Math.min(snapshot.clientWidth, contentWidth) : snapshot.clientWidth;
 
   // `rights` excludes the marker track; that nets out on the start side but not on viewEnd, which needs an explicit -markerWidth.
@@ -108,20 +107,17 @@ function computeIndices(snapshot: ScrollSnapshot, opts: Required<UseColumnWindow
   // Lower-bound search + 1: the column at findLastIndexAt is still partially visible at viewEnd.
   const endIndex = findLastIndexAt(rights, viewEnd) + 1;
 
-  // Velocity overscan biases the LEADING edge only, same asymmetric-buffer design as useRowWindow.
-  // Px-to-column count uses the average width across the currently visible band (columns aren't
-  // uniform width, so there's no single "rowHeight" to divide by) — a coarse but cheap estimate that
-  // only needs to be in the right ballpark, since the true guarantee is the transform never scrolling
-  // past rendered content, not pixel-exact column counts.
+  // Velocity overscan biases the leading edge only, like useRowWindow. Columns differ in width, so the
+  // px-to-column count divides by the average width of the visible band. A coarse count is enough: the
+  // guarantee is that the transform never scrolls past rendered content.
   const visibleCount = Math.max(1, endIndex - startIndex);
   const avgColWidth = Math.max(1, (rights[endIndex - 1] ?? effectiveClientWidth) - (rights[startIndex - 1] ?? 0)) / visibleCount;
-  // Same px cap as useRowWindow so a narrow viewport doesn't undershoot the worst-case single-tick
-  // delta — see VELOCITY_OVERSCAN_CAP_PX's doc comment for why "N viewports" alone isn't enough.
+  // Same px cap as useRowWindow, so a narrow viewport does not undershoot the worst single-tick delta.
   const maxVelocityCols = Math.max(Math.ceil((effectiveClientWidth / avgColWidth) * 2), Math.ceil(VELOCITY_OVERSCAN_CAP_PX / avgColWidth));
   const velocityCols = Math.min(maxVelocityCols, Math.max(0, Math.ceil(velocityPx / avgColWidth) - 1));
-  const scrollingLeft = snapshot.deltaLeft < 0;
-  const startOverscan = scrollingLeft ? overscan + velocityCols : overscan;
-  const endOverscan = scrollingLeft ? overscan : overscan + velocityCols;
+  const scrollingToStart = snapshot.directionLeft < 0;
+  const startOverscan = scrollingToStart ? overscan + velocityCols : overscan;
+  const endOverscan = scrollingToStart ? overscan : overscan + velocityCols;
 
   return buildIndices(widths, pins, startIndex - startOverscan, endIndex + endOverscan);
 }
@@ -167,17 +163,16 @@ export function useColumnWindow(
   // element on any render after it attaches, so a ref that sets post-mount still heals.
   const [element, setElement] = useState<HTMLElement | null>(null);
 
-  // The scroll snapshot is state, not a render-time store read: the React Compiler memoizes a
-  // getSnapshot() call per element identity and would serve a stale snapshot on tick re-renders.
-  // The watcher seeds it on element attach; the store listener refreshes it on every flushed
-  // tick — both at effect/event time. The token forces the memo to recompute on a write whose
-  // snapshot/estimate values happen to be unchanged (e.g. a velocity-cap plateau).
+  // The scroll snapshot is state: the React Compiler memoizes a render-time getSnapshot() per element and
+  // serves a stale one on tick re-renders. The token forces a recompute when a write leaves the values
+  // unchanged, such as at a velocity-cap plateau.
   const [tick, setTick] = useState<{ estimate: number; snapshot: ScrollSnapshot | null; token: number }>({
     estimate: 0,
     snapshot: null,
     token: 0,
   });
 
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el !== element) {
@@ -188,13 +183,18 @@ export function useColumnWindow(
 
   // Inline opts object (not the per-render `resolvedOpts`): every value the memo callback reads
   // must be a declared dep for the React Compiler to preserve the manual memoization.
-  const indices = useMemo(
+  const computed = useMemo(
     () =>
       tick.snapshot
         ? computeIndices(tick.snapshot, { widths, pins, overscan, markerWidth, contentWidth }, tick.estimate)
-        : initialIndices(widths, pins),
+        : overscan === Infinity ? buildIndices(widths, pins, 0, widths.length) : initialIndices(widths, pins),
     [tick, widths, pins, overscan, markerWidth, contentWidth],
   );
+  // A width change that keeps the same columns keeps the array, so the memoized rows skip a column resize step.
+  const [kept, setKept] = useState(computed);
+  const unchanged = kept === computed || indicesEqual(kept, computed);
+  if (!unchanged) setKept(computed);
+  const indices = unchanged ? kept : computed;
 
   // The listener's skip-compare cache: the last committed index set, synced post-commit
   // (pre-paint) so a tick never compares against a set a render has already superseded.
@@ -211,9 +211,7 @@ export function useColumnWindow(
     if (!element) return;
     const store = getElementStore(element);
 
-    // Fires from the retry timer when a settle's idle-reset lands with no further scroll tick to
-    // ride in on (see use-row-window.ts's updateVelocityEstimate onIdleReset doc) — plain
-    // setTick (never flushSync/requestFlush): the timer runs outside a store notify() cycle.
+    // The retry timer fires this outside a store notify() cycle, so it calls setTick, never flushSync or requestFlush.
     const onIdleReset = () => {
       const est = velocityRef.current.estimate;
       const snap = store.getSnapshot();
@@ -235,13 +233,16 @@ export function useColumnWindow(
     };
 
     const unsubscribe = store.subscribe(recompute);
+    const velocity = velocityRef.current;
+    // The previous run cleared a pending retry; without a new one the window parks at fling size.
+    resumeSettleRetry(velocity, onIdleReset);
     return () => {
       unsubscribe();
       // Unmounting mid-wait must not fire setTick on a gone component after teardown.
-      const pendingRetry = velocityRef.current.retryTimer;
+      const pendingRetry = velocity.retryTimer;
       if (pendingRetry !== null) {
         clearTimeout(pendingRetry);
-        velocityRef.current.retryTimer = null;
+        velocity.retryTimer = null;
       }
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps

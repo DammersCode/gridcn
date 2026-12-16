@@ -26,7 +26,7 @@ const two: FilterNode[] = [
 
 afterEach(cleanup);
 
-type Props = { defaultPage?: number; onPageChange?: (page: number) => void; filterState?: FilterNode[]; filterJoin?: "and" | "or"; defaultFilterJoin?: "and" | "or"; defaultFilterState?: FilterNode[]; onFilterJoinChange?: (next: "and" | "or") => void; filterMode?: "client" | "server"; pageSize?: number };
+type Props = { defaultPage?: number; onPageChange?: (page: number) => void; filterState?: FilterNode[]; filterJoin?: "and" | "or"; defaultFilterJoin?: "and" | "or" | (() => "and" | "or" | null | undefined); defaultFilterState?: FilterNode[]; onFilterJoinChange?: (next: "and" | "or") => void; filterMode?: "client" | "server"; pageSize?: number };
 
 function setup(props: Props = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -42,7 +42,7 @@ describe("evaluation of the top-level join", () => {
     getText: (row: number, columnId: string) => String(columnId === "name" ? data[row]!.name : data[row]!.qty),
     getValue: (row: number, columnId: string) => (columnId === "name" ? data[row]!.name : data[row]!.qty),
   };
-  const ids = (join?: "and" | "or", filters = two) => buildViewIndex(data.length, accessor as never, { sorts: [], filters, filterJoin: join });
+  const ids = (join?: "and" | "or", filters = two) => buildViewIndex(data.length, accessor, { sorts: [], filters, filterJoin: join });
 
   it("matches every entry for and and any entry for or", () => {
     expect(ids("and")).toEqual([]);
@@ -71,6 +71,8 @@ describe("store", () => {
   it("starts with and and seeds the join once", () => {
     expect(setup().result.current.join).toBe("and");
     expect(setup({ defaultFilterJoin: "or" }).result.current.join).toBe("or");
+    expect(setup({ defaultFilterJoin: () => "or" }).result.current.join).toBe("or");
+    expect(setup({ defaultFilterJoin: () => undefined }).result.current.join).toBe("and");
   });
 
   it("filters the client view with the join and rebuilds on a change", () => {
@@ -81,6 +83,12 @@ describe("store", () => {
     expect(result.current.view).toEqual([0, 1, 2]);
     act(() => result.current.actions.setFilterJoin("and"));
     expect(result.current.view).toEqual([]);
+  });
+
+  it("keeps an or join when setFilterState writes a new filter list", () => {
+    const { result } = setup({ defaultFilterJoin: "or" });
+    act(() => result.current.actions.setFilterState(two));
+    expect(result.current.view).toEqual([0, 1, 2]);
   });
 
   it("does not emit for the current join and emits the change once", () => {

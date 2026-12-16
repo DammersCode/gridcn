@@ -12,6 +12,11 @@ import {
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridHistory } from "@/registry/default/blocks/data-grid-history/use-data-grid-history";
 import { useDataGridFindReplace, type UseDataGridFindReplaceOptions } from "./use-data-grid-find-replace";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+
+const yieldTasks = async () => {
+  for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
 
 type Row = { id: string; name: string };
 
@@ -27,7 +32,7 @@ const columns: readonly ColumnDef<Row, unknown>[] = [
 
 afterEach(cleanup);
 
-function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
+function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationError?: (event: GridValidationErrorEvent) => void; columns?: readonly ColumnDef<Row, unknown>[]; replaceAllLimit?: number; processReplace?: UseDataGridFindReplaceOptions["processReplace"]; rows?: readonly Row[]; getParentId?: (row: Row) => string | null; searchMode?: "highlight" | "filter"; gateTimeoutMs?: number; onGateAborted?: (ctx: { gate: string; reason: string }) => void } = {}) {
   let data: readonly Row[] = props.rows ?? rows;
   let actions!: ReturnType<typeof useDataGridActions>;
   const changes: DataChange<Row>[] = [];
@@ -50,11 +55,13 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
         data={data}
         columns={props.columns ?? columns}
         getRowId={(row: Row) => row.id}
+        tree={treeData} getParentId={props.getParentId}
         plugins={[history.plugin, findReplace.plugin]}
         readOnly={props.readOnly}
+        searchMode={props.searchMode}
         {...({ serverHeld: held } as object)}
         gateTimeoutMs={props.gateTimeoutMs}
-        onGateAborted={props.onGateAborted as never}
+        onGateAborted={props.onGateAborted}
         onValidationError={props.onValidationError}
         onDataChange={(next, change) => {
           data = next;
@@ -67,7 +74,7 @@ function setup(props: { readOnly?: boolean; serverHeld?: boolean; onValidationEr
     );
   }
   render(<Harness />);
-  return { data: () => data, changes, history: () => history, findReplace: () => findReplace, searchText: () => storeApi.getState().searchText, actions: () => actions, activeCell: () => storeApi.getState().activeCell, setHeld: (held: boolean) => act(() => setHeld(held)) };
+  return { data: () => data, changes, history: () => history, findReplace: () => findReplace, searchText: () => storeApi.getState().searchText, shownIds: () => storeApi.getState().viewIndex.map((i) => data[i]!.id), matchCount: () => storeApi.getState().searchMatches.length, actions: () => actions, activeCell: () => storeApi.getState().activeCell, setHeld: (held: boolean) => act(() => setHeld(held)) };
 }
 
 async function search(find: string, replacement: string) {
@@ -77,6 +84,55 @@ async function search(find: string, replacement: string) {
 }
 
 describe("useDataGridFindReplace", () => {
+  it("keeps the position and Next on the current match when a stream write drops an earlier match", async () => {
+    const harness = setup({ rows: [{ id: "a", name: "foo one" }, { id: "b", name: "foo two" }, { id: "c", name: "foo three" }] });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByRole("status").textContent).toBe("2 of 3 cells");
+    act(() => void harness.actions().updateCells([{ rowId: "a", columnId: "name", value: "bar" }], { source: "stream" }));
+    expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect({ status: screen.getByRole("status").textContent, active: harness.activeCell() }).toEqual({ status: "2 of 2 cells", active: { col: 0, row: 2 } });
+  });
+
+  it("Next walks every match when two rows share one row id", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const harness = setup({ rows: [{ id: "a", name: "foo 1" }, { id: "a", name: "foo 2" }, { id: "b", name: "foo 3" }, { id: "c", name: "foo 4" }] });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    const steps = [];
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+      steps.push({ status: screen.getByRole("status").textContent, row: harness.activeCell()?.row });
+    }
+    expect(steps).toEqual([{ status: "2 of 4 cells", row: 1 }, { status: "3 of 4 cells", row: 2 }, { status: "4 of 4 cells", row: 3 }]);
+    vi.restoreAllMocks();
+  });
+
+  it("under searchMode filter, Replace keeps the replaced row and moves to the next match", async () => {
+    const harness = setup({ searchMode: "filter" });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    expect(harness.shownIds()).toEqual(["a", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "Foo three"]));
+    expect(harness.shownIds()).toEqual(["a", "c"]);
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 1 }));
+  });
+
+  it("under searchMode filter, undo of Replace all brings back the matches", async () => {
+    const harness = setup({ searchMode: "filter" });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "x three"]);
+    expect(harness.matchCount()).toBe(0);
+    act(() => harness.history().undo());
+    expect(harness.data().map((r) => r.name)).toEqual(["foo one", "two", "Foo three"]);
+    expect({ shown: harness.shownIds(), matches: harness.matchCount() }).toEqual({ shown: ["a", "c"], matches: 2 });
+  });
+
   it("opens the panel and shows the match position", async () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));
@@ -85,10 +141,37 @@ describe("useDataGridFindReplace", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
   });
 
+  it("Next to a match under a closed tree parent opens the parent and moves the active cell to it", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "c" ? "b" : null) });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 2 }));
+  });
+
+  it("Replace on a match under a closed tree parent opens the parent, changes the match, and moves on", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b") });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    expect(screen.getByRole("status").textContent).toBe("1 of 2 cells");
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["x one", "two", "Foo three"]));
+    await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 2 }));
+  });
+
+  it("Replace all with matches under closed tree parents says that they stay unchanged", async () => {
+    const harness = setup({ getParentId: (row) => (row.id === "b" ? null : "b"), searchMode: "highlight" });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("0 replaced. Matches under closed parents stay unchanged."));
+    expect(harness.data()).toEqual(rows);
+  });
+
   it("Ctrl+F inside the panel cancels the browser find bar and selects the Find field", () => {
     const harness = setup();
     act(() => harness.findReplace().open("replace"));
-    const find = screen.getByLabelText("Find") as HTMLInputElement;
+    const find = screen.getByLabelText<HTMLInputElement>("Find");
     const replace = screen.getByLabelText("Replace with");
     replace.focus();
     const notCancelled = fireEvent.keyDown(replace, { key: "f", ctrlKey: true });
@@ -196,11 +279,33 @@ describe("useDataGridFindReplace", () => {
     await waitFor(() => expect(harness.activeCell()).toEqual({ col: 0, row: 0 }));
   });
 
+  it.each([
+    { written: "b", applies: true },
+    { written: "a", applies: false },
+  ])("an async processReplace applies after a write to row $written: $applies", async ({ written, applies }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const harness = setup({
+      rows: [{ id: "a", name: "foo a" }, { id: "b", name: "bar b" }],
+      processReplace: async ({ plan }) => {
+        await gate;
+        return plan;
+      },
+    });
+    act(() => harness.findReplace().open("replace"));
+    await search("foo", "x");
+    fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+    act(() => void harness.actions().updateCells([{ rowId: written, columnId: "name", value: `foo ${written} 2` }], { source: "stream" }));
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(applies ? /replaced/ : /cancelled/i));
+    expect(harness.data()[0]!.name).toBe(applies ? "x a" : "foo a 2");
+  });
+
   it("disables Replace in a read-only grid and writes nothing", async () => {
     const harness = setup({ readOnly: true });
     act(() => harness.findReplace().open("replace"));
     await search("foo", "x");
-    expect((screen.getByRole("button", { name: "Replace all" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole<HTMLButtonElement>("button", { name: "Replace all" })).disabled).toBe(true);
     expect(harness.changes).toHaveLength(0);
   });
 
@@ -208,9 +313,9 @@ describe("useDataGridFindReplace", () => {
     const harness = setup({ serverHeld: true });
     act(() => harness.findReplace().open("replace"));
     await search("foo", "x");
-    const replaceAll = () => screen.getByRole("button", { name: "Replace all" }) as HTMLButtonElement;
+    const replaceAll = () => screen.getByRole<HTMLButtonElement>("button", { name: "Replace all" });
     expect(replaceAll().disabled).toBe(true);
-    expect((screen.getByLabelText("Replace with") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText<HTMLInputElement>("Replace with")).disabled).toBe(false);
     fireEvent.click(replaceAll());
     expect(harness.changes).toHaveLength(0);
     harness.setHeld(false);
@@ -242,6 +347,12 @@ describe("useDataGridFindReplace", () => {
     expect(onValidationError).toHaveBeenCalledTimes(1);
     expect(onValidationError.mock.calls[0]![0].source).toBe("replace");
     expect(screen.getByRole("status").textContent).toBe("0 replaced, 2 skipped");
+  });
+
+  it("takes at most 500 characters in Find, the length the search keeps", () => {
+    const harness = setup();
+    act(() => harness.findReplace().open("replace"));
+    expect(screen.getByLabelText("Find").getAttribute("maxlength")).toBe("500");
   });
 
   it("Escape closes the panel", () => {
@@ -308,7 +419,7 @@ describe("useDataGridFindReplace", () => {
     await search("foo", "x");
     fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe("Validating…"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await yieldTasks();
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
     expect(harness.changes).toHaveLength(0);
@@ -324,6 +435,61 @@ describe("useDataGridFindReplace", () => {
     expect(harness.data().map((r) => r.name)).toEqual(["foobar one", "two", "Foo three"]);
     fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
     expect(harness.data().map((r) => r.name)).toEqual(["foobar one", "two", "foobar three"]);
+  });
+
+  describe("a setValue that returns a promise", () => {
+    const schema = { "~standard": { version: 1 as const, vendor: "test", validate: async (value: unknown) => ({ value }) } };
+    const refusing = (patch: Partial<ColumnDef<Row, unknown>> = {}, fails = () => true): ColumnDef<Row, unknown>[] => [
+      { id: "name", header: "Name", accessorKey: "name", setValue: (row, value) => (fails() ? Promise.resolve(row) : { ...row, name: value as string }) as Row, ...patch },
+    ];
+    function channels() {
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown) => unhandled.push(reason);
+      process.on("unhandledRejection", onUnhandled);
+      return async () => {
+        await yieldTasks();
+        process.off("unhandledRejection", onUnhandled);
+        vi.unstubAllGlobals();
+        return { reported: reportError.mock.calls.map(([error]) => String(error)), unhandled };
+      };
+    }
+
+    it("held by an async schema: Replace all reports the refusal once and writes nothing", async () => {
+      const done = channels();
+      const harness = setup({ columns: refusing({ validate: schema }) });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "x");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      const { reported, unhandled } = await done();
+      expect({ unhandled, reported: reported.length }).toEqual({ unhandled: [], reported: 1 });
+      expect(reported[0]).toContain('setValue of column "name" returned a promise');
+      expect(harness.data().map((r) => r.name)).toEqual(["foo one", "two", "Foo three"]);
+    });
+
+    it("after processReplace: the replace reports the refusal once and says it is cancelled", async () => {
+      const done = channels();
+      const harness = setup({ columns: refusing(), processReplace: async ({ plan }) => plan });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "x");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Replace cancelled"));
+      const { reported, unhandled } = await done();
+      expect({ unhandled, reported: reported.length }).toEqual({ unhandled: [], reported: 1 });
+    });
+
+    it("a Replace all that wrote nothing leaves its cells for the next Replace all", async () => {
+      const done = channels();
+      let failures = 1;
+      const harness = setup({ replaceAllLimit: 1, columns: refusing({ validate: schema }, () => failures-- > 0) });
+      act(() => harness.findReplace().open("replace"));
+      await search("foo", "foobar");
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      expect((await done()).reported).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Replace all" }));
+      await waitFor(() => expect(harness.data().map((r) => r.name)).toEqual(["foobar one", "two", "Foo three"]));
+    });
   });
 
   it("binds shift+alt+Enter to openFindReplace and mod+f to openFind", () => {
@@ -352,7 +518,7 @@ describe("useDataGridFindReplace", () => {
     act(() => harness.findReplace().open("find"));
     fireEvent.change(screen.getByLabelText("Find"), { target: { value: "foo" } });
     fireEvent.click(screen.getByRole("button", { name: "Toggle replace" }));
-    expect((screen.getByLabelText("Find") as HTMLInputElement).value).toBe("foo");
+    expect((screen.getByLabelText<HTMLInputElement>("Find")).value).toBe("foo");
   });
 
   it("re-opening sets the mode of the opener", () => {

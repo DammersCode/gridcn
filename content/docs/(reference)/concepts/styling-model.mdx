@@ -22,7 +22,7 @@ The layers run from the least effort to the most:
 This CSS underlines the cells that match the quick search:
 
 ```css
-[role="grid"] [data-search-match] {
+:is([role="grid"], [role="treegrid"]) [data-search-match] {
   text-decoration: underline;
 }
 ```
@@ -34,7 +34,7 @@ import { DataGrid } from "@/components/data-grid/data-grid";
 
 export function Grid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80 [&_[data-search-match]]:underline"
       defaultData={[]}
       columns={[]}

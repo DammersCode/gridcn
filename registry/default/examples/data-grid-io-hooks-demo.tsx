@@ -61,6 +61,21 @@ function parseEuro(text: string): number | null {
   return toNumber(text.replace(/^EUR\s*/, "").replace(",", "."));
 }
 
+/** Returns a row that needs no trim as it came, so its cells keep their file text. */
+const trimRow = (row: string[]): string[] => (row.every((cell) => cell === cell.trim()) ? row : row.map((cell) => cell.trim()));
+
+/** The file fills the Id column, which is also the row id, so a taken or empty id gets a number suffix. */
+function appendWithUniqueIds(current: readonly Order[], rows: readonly Order[]): Order[] {
+  const taken = new Set(current.map((row) => row.id));
+  const added = rows.map((row) => {
+    let id = row.id;
+    for (let n = 2; !id || taken.has(id); n++) id = `${row.id || "new"}-${n}`;
+    taken.add(id);
+    return id === row.id ? row : { ...row, id };
+  });
+  return [...current, ...added];
+}
+
 function Toggle(props: { id: string; label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }): ReactNode {
   const { id, label, hint, checked, onChange } = props;
   return (
@@ -174,7 +189,7 @@ function ExportPanel(): ReactNode {
             {result.status === "uploading" ? "Uploading" : result.status === "done" ? "Uploaded" : result.status === "failed" ? "Export failed" : "Upload cancelled"}: {result.fileName} · {result.format} · {result.size} bytes
           </span>
           {result.status === "uploading" && <progress className="h-2 w-full" max={100} value={result.progress} aria-label="Upload progress" />}
-          <pre className="overflow-x-auto font-mono whitespace-pre">{result.preview}</pre>
+          <pre tabIndex={0} aria-label="Export preview" className="overflow-x-auto supports-[animation-timeline:scroll()]:scroll-fade-x font-mono whitespace-pre">{result.preview}</pre>
         </div>
       )}
       <ExportPreview typed={typed} columns={picked} />
@@ -184,7 +199,8 @@ function ExportPanel(): ReactNode {
 
 function ExportPreview(props: { typed: boolean; columns: readonly ColumnId[] }): ReactNode {
   const { typed, columns: ids } = props;
-  const sample = INITIAL_ROWS[0]!;
+  const [sample] = INITIAL_ROWS;
+  if (sample === undefined) return null;
   return (
     <p className="text-xs text-muted-foreground">
       Cell types in the first row:{" "}
@@ -239,9 +255,9 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
 
   return (
     <div className="flex flex-col gap-3">
-      <Toggle id="hooks-clean" label="Clean the rows" hint="processImportRows trims every cell and drops empty rows." checked={clean} onChange={setClean} />
+      <Toggle id="hooks-clean" label="Clean the rows" hint="processImportRows trims every cell and drops empty rows. A row it keeps as it came still reads the file's number formats." checked={clean} onChange={setClean} />
       <Toggle id="hooks-euro" label="Read “EUR 12,50” as a number" hint="processCellFromText parses the price column." checked={euro} onChange={setEuro} />
-      <Toggle id="hooks-fail" label="Server fails" hint="onImport rejects; onImportError and the dialog show why." checked={failing} onChange={setFailing} />
+      <Toggle id="hooks-fail" label="Server fails" hint="onImport rejects; onError and the dialog show why." checked={failing} onChange={setFailing} />
       <div className="flex items-center gap-2">
         <Label htmlFor="hooks-header-row">Header row index</Label>
         <Input id="hooks-header-row" type="number" min={0} max={9} value={headerRowText} onChange={(event) => setHeaderRowText(event.target.value)} className="h-8 w-16" />
@@ -259,7 +275,7 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
           </span>
           <span>mapping: {report.mapping}</span>
           <span>rejected: {report.rejected.length === 0 ? "none" : report.rejected.join("; ")}</span>
-          {serverError && <span className="text-destructive">onImportError: {serverError}</span>}
+          {serverError && <span className="text-destructive">onError: {serverError}</span>}
         </div>
       )}
       <DataGridImportDialog<Order>
@@ -268,10 +284,10 @@ function ImportPanel(props: { onRows: (rows: Order[]) => void }): ReactNode {
         file={file}
         createRow={() => ({ id: `new-${counter.current++}`, name: "", price: null, qty: null, note: "" })}
         importDefaults={{ defaultHeaderRow: headerRow }}
-        processImportRows={clean ? ({ rows }) => rows.map((row) => row.map((cell) => cell.trim())).filter((row) => row.some((cell) => cell !== "")) : undefined}
+        processImportRows={clean ? ({ rows }) => rows.map(trimRow).filter((row) => row.some((cell) => cell !== "")) : undefined}
         processCellFromText={euro ? (text, { column, fromText }) => (column.id === "price" ? parseEuro(text) : fromText(text)) : undefined}
         onImport={onImport}
-        onImportError={(error) => setServerError(error instanceof Error ? error.message : String(error))}
+        onError={({ error }) => setServerError(error instanceof Error ? error.message : String(error))}
       />
     </div>
   );
@@ -325,7 +341,7 @@ export default function DataGridIOHooksDemo(): ReactNode {
   const findReplace = useDataGridFindReplace({
     processReplace:
       reviewOn || skipName
-        ? ({ plan, signal }) => {
+        ? ({ plan }, { signal }) => {
             const edited: ReplacePlan = skipName ? { ...plan, patches: plan.patches.filter((patch) => patch.columnId !== "name") } : plan;
             if (!reviewOn) return edited;
             return new Promise<ReplacePlan | false>((resolve) => {
@@ -340,13 +356,13 @@ export default function DataGridIOHooksDemo(): ReactNode {
         : undefined,
   });
 
-  const onRows = useCallback((rows: Order[]) => setData((current) => [...current, ...rows]), []);
+  const onRows = useCallback((rows: Order[]) => setData((current) => appendWithUniqueIds(current, rows)), []);
 
   return (
     <div className="flex w-full flex-col gap-3">
       <DataGridProvider data={data} columns={columns} onDataChange={setData} plugins={[findReplace.plugin]}>
         <div className="flex h-[240px] min-w-0 flex-col overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="Orders" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

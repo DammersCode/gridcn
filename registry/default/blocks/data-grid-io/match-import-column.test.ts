@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { matchImportColumns, applyImportOptions, type ImportTargetColumn } from "./match-import-column";
+import { describe, expect, it, vi } from "vitest";
+import { matchImportColumns, applyImportOptions, resolveImportMapping, type ImportTargetColumn } from "./match-import-column";
 
 function makeColumns(): ImportTargetColumn[] {
   return [
@@ -16,6 +16,28 @@ describe("matchImportColumns", () => {
 
   it("matches case-insensitively", () => {
     expect(matchImportColumns(["NAME", "email", "AgE"], makeColumns())).toEqual(["name", "email", "age"]);
+  });
+
+  it("falls back to a match that ignores spaces, underscores, and hyphens", () => {
+    const columns: ImportTargetColumn[] = [
+      { id: "firstName", header: "First name" },
+      { id: "zip", header: "ZIP code" },
+    ];
+    expect(matchImportColumns(["first_name", "zip-code"], columns)).toEqual(["firstName", "zip"]);
+    expect(matchImportColumns(["FirstName"], columns)).toEqual(["firstName"]);
+  });
+
+  it("prefers an exact match over the loose one", () => {
+    const columns: ImportTargetColumn[] = [
+      { id: "a", header: "first name" },
+      { id: "b", header: "first_name" },
+    ];
+    expect(matchImportColumns(["first_name"], columns)).toEqual(["b"]);
+  });
+
+  it("lets an exact header claim its column before an earlier loose header", () => {
+    const columns: ImportTargetColumn[] = [{ id: "firstName", header: "First name" }];
+    expect(matchImportColumns(["first_name", "First name"], columns)).toEqual([null, "firstName"]);
   });
 
   it("prefers headerText over the ReactNode/string header when both could match", () => {
@@ -64,6 +86,13 @@ describe("applyImportOptions", () => {
   it("defaultSkipColumns by header name (case-insensitive) forces a skip even when the header matches", () => {
     const result = applyImportOptions(["Name", "Email", "Age"], makeColumns(), { defaultSkipColumns: ["EMAIL"] });
     expect(result).toEqual(["name", null, "age"]);
+  });
+
+  it("throws when mapColumn returns a promise", () => {
+    // @ts-expect-error a plain JavaScript caller can still pass a promise-returning mapColumn
+    expect(() => applyImportOptions(["Name"], makeColumns(), { mapColumn: () => Promise.resolve("name") })).toThrow(
+      "[data-grid-io] mapColumn returned a promise, so applyImportOptions has no mapping. Return the column id synchronously.",
+    );
   });
 
   it("defaultSkipColumns by 0-based index forces a skip", () => {
@@ -137,5 +166,20 @@ describe("applyImportOptions", () => {
   it("keeps the first import column when mapColumn names one grid column twice", () => {
     const result = applyImportOptions(["x", "y"], makeColumns(), { mapColumn: () => "age" });
     expect(result).toEqual(["age", null]);
+  });
+});
+
+describe("resolveImportMapping", () => {
+  it("rethrows a mapColumn throw and leaves no earlier promise of it unhandled", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const mapColumn = (_header: string, index: number) => {
+      if (index === 0) return Promise.reject(new Error("late"));
+      throw new Error("map");
+    };
+    expect(() => resolveImportMapping(["Name", "Age"], makeColumns(), { mapColumn })).toThrow("map");
+    await new Promise((resolve) => setTimeout(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

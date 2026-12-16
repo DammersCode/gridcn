@@ -55,15 +55,14 @@ function DataGridUrlStateDemoInner(): ReactNode {
         page: the URL carries that state and the grid comes back exactly as you left it.
       </p>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        {/* headerClickBehavior="sort" so the URL-synced sortState is actually reachable in this demo */}
-        <DataGridProvider defaultData={rows} columns={columns} headerClickBehavior="sort" {...url}>
+        <DataGridProvider defaultData={rows} columns={columns} {...url}>
           <DataGridUrlState prefix="demo" spec={["sort", "filter", "search"]} layout={["order", "hidden", "widths", "pins"]} />
           <DataGridToolbar>
             <DataGridSearch />
             <DataGridFilterMenu />
             <DataGridColumnsMenu />
           </DataGridToolbar>
-          <DataGridRoot
+          <DataGridRoot aria-label="People"
             className="min-h-0 flex-1 rounded-none border-none"
             renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
           >

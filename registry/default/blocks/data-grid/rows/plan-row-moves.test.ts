@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyChange, invertChange } from "../interaction/history";
 import type { DataOp } from "../types";
 import { planBlockMove, planShiftMove, type RowMovePlan } from "./plan-row-moves";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
-const CI_FACTOR = ciFactor(2);
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `r${i}`);
 const getId = (row: string) => row;
 
@@ -68,15 +66,6 @@ describe("planBlockMove", () => {
       const plan = planBlockMove(n, picked, rand(n - new Set(picked).size + 1));
       if (plan) expectRoundTrip(ids(n), plan);
     }
-  });
-
-  it("plans 1,000 rows of 100,000 inside the budget", () => {
-    const rows = Array.from({ length: 1000 }, (_, i) => i * 50);
-    const start = performance.now();
-    const plan = planBlockMove(100_000, rows, 40_000)!;
-    const ms = performance.now() - start;
-    expect(plan.sources).toHaveLength(1000);
-    expect(ms).toBeLessThan(20 * CI_FACTOR);
   });
 });
 

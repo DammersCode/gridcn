@@ -32,12 +32,12 @@ const EMPLOYEES: Employee[] = [
 
 // Module-scope function identities — stable across renders so getRowClassName/getCellClassName
 // never trip the dev guardrail or defeat row/cell memoization; useCallback with [] works too.
-const getRowClassName: GetRowClassName<Employee> = (row) =>
+const getRowClassName: GetRowClassName<Employee> = ({ row }) =>
   row.status === "terminated" ? "bg-muted/50 text-muted-foreground line-through" : undefined;
 
 const getCellClassName: GetCellClassName<Employee> = ({ column, value }) => {
   if (column.id !== "performance" || typeof value !== "number") return undefined;
-  if (value < 50) return "text-destructive bg-destructive/10";
+  if (value < 50) return "bg-destructive/10 text-foreground";
   if (value >= 90) return "text-primary bg-primary/10";
   return undefined;
 };
@@ -52,7 +52,7 @@ const columns = defineColumns<Employee>()([
     type: "number",
     width: 70,
     flex: 1,
-    // Per-column string form: every cell in this column gets right-aligned emphasis.
+    // Per-column string form: every cell in this column gets medium-weight digits of equal width.
     cellClassName: "font-medium tabular-nums",
     headerClassName: "text-end",
   },
@@ -93,6 +93,7 @@ export default function DataGridConditionalStylingDemo(): ReactNode {
   return (
     <div className="w-full h-[360px] overflow-hidden rounded-md border border-border">
       <DataGrid
+        aria-label="Tasks"
         defaultData={EMPLOYEES}
         columns={columns}
         className="h-full rounded-none border-none"

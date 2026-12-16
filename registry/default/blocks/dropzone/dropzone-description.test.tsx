@@ -22,7 +22,7 @@ describe("Dropzone screen reader description", () => {
 
   it("states the size limit when maxSize is set", () => {
     render(<Dropzone accept={{ "text/csv": [".csv"] }} maxSize={2 * 1024 * 1024} />);
-    expect(description()).toBe("Accepted file types: .csv. Up to 2.0 MB.");
+    expect(description()).toBe("Accepted file types: .csv. Up to 2 MB.");
   });
 
   it("sets the native input accept to MIME keys plus extensions", () => {
@@ -39,6 +39,26 @@ describe("Dropzone screen reader description", () => {
   it("takes the accessibleDescription prop in place of the English text", () => {
     render(<Dropzone accept={{ "text/csv": [".csv"] }} accessibleDescription=".csv, bis 2 MB" />);
     expect(description()).toBe(".csv, bis 2 MB");
+  });
+});
+
+describe("Dropzone file sizes", () => {
+  const file = new File([new Uint8Array(1536)], "a.csv");
+
+  it("formats sizes with grouping and one decimal below 10", () => {
+    const { container } = render(<Dropzone maxSize={1000} files={[file]} />);
+    expect(description()).toBe("All file types accepted. Up to 1,000 B.");
+    expect(container.querySelector("li")?.textContent).toBe("a.csv (1.5 KB)");
+  });
+
+  it("takes formatSize for every size it shows", () => {
+    const formatSize = (bytes: number) => `${bytes} Bytes`;
+    const { container, unmount } = render(<Dropzone maxSize={2048} files={[file]} formatSize={formatSize} />);
+    expect(description()).toBe("All file types accepted. Up to 2048 Bytes.");
+    expect(container.querySelector("li")?.textContent).toBe("a.csv (1536 Bytes)");
+    unmount();
+    render(<Dropzone maxSize={2048} formatSize={formatSize} />);
+    expect(document.body.textContent).toContain("up to 2048 Bytes");
   });
 });
 

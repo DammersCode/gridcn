@@ -5,6 +5,7 @@ import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; name: string };
 type Fetch = (request: ServerRowsRequest<number>) => Promise<ServerRowsAnswer<Row, number>>;
@@ -53,7 +54,12 @@ function setup(source: Source) {
     setShift: (next: number) => (shift = next),
     ids: () => server.gridProps.data.filter((row) => row !== undefined).map((row) => row.id),
     name: (index: number) => server.gridProps.data[index]?.name,
-    ready: () => waitFor(() => expect(server.loading).toBe(false)),
+    // the store adopts the hook's rows in a passive effect after the render that holds them
+    ready: () =>
+      waitFor(() => {
+        expect(server.loading).toBe(false);
+        expect(store.getState().data).toBe(server.providerProps.data);
+      }),
   };
 }
 
@@ -244,8 +250,13 @@ describe("pages mode after a row operation settles", () => {
       );
     }
     render(<Harness />);
-    const wait = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
-    return { fetchRows, saves, wait, state: () => store.getState(), ready: () => waitFor(() => expect(server.loading).toBe(false)) };
+    const wait = () => drain();
+    const ready = () =>
+      waitFor(() => {
+        expect(server.loading).toBe(false);
+        expect(store.getState().data).toBe(server.gridProps.data);
+      });
+    return { fetchRows, saves, wait, state: () => store.getState(), ready };
   }
 
   it("sends no request when the last pending delete settles with refreshAfterSave false", async () => {
@@ -379,8 +390,13 @@ describe("scroll mode after a row operation settles", () => {
       );
     }
     render(<Harness />);
-    const wait = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 100))));
-    return { fetchRows, saves, wait, state: () => store.getState(), ready: () => waitFor(() => expect(server.loading).toBe(false)) };
+    const wait = () => drain();
+    const ready = () =>
+      waitFor(() => {
+        expect(server.loading).toBe(false);
+        expect(store.getState().data).toBe(server.gridProps.data);
+      });
+    return { fetchRows, saves, wait, state: () => store.getState(), ready };
   }
 
   it("sends no request when the last pending delete settles with refreshAfterSave false", async () => {

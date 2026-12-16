@@ -53,8 +53,8 @@ const TRANSLATIONS: Record<Locale, Translation> = {
       columns: { name: "Name", email: "E-Mail", role: "Rolle", age: "Alter" },
       hint: "Sprache wählen — die Richtung folgt.",
       labels: {
-        toolbar: { searchPlaceholder: "Suchen…", filter: "Filter", columns: "Spalten" },
-        grid: { emptyState: "Keine Zeilen", loading: "Wird geladen…" },
+        toolbar: { toolbarAriaLabel: "Tabellen-Werkzeugleiste", searchPlaceholder: "Suchen…", searchAriaLabel: "Tabelle durchsuchen", searchPreviousMatch: "Vorheriger Treffer", searchNextMatch: "Nächster Treffer" },
+        grid: { gridName: "Datentabelle", emptyState: "Keine Zeilen", loading: "Wird geladen…" },
       },
     },
   },
@@ -66,14 +66,14 @@ const TRANSLATIONS: Record<Locale, Translation> = {
       columns: { name: "الاسم", email: "البريد الإلكتروني", role: "الدور", age: "العمر" },
       hint: "اختر لغة — يتبعها اتجاه التخطيط.",
       labels: {
-        toolbar: { searchPlaceholder: "بحث…", filter: "تصفية", columns: "أعمدة" },
-        grid: { emptyState: "لا صفوف", loading: "جارٍ التحميل…" },
+        toolbar: { toolbarAriaLabel: "شريط أدوات الجدول", searchPlaceholder: "بحث…", searchAriaLabel: "البحث في الجدول", searchPreviousMatch: "التطابق السابق", searchNextMatch: "التطابق التالي" },
+        grid: { gridName: "جدول البيانات", emptyState: "لا صفوف", loading: "جارٍ التحميل…" },
       },
     },
   },
 };
 
-const LOCALES = Object.keys(TRANSLATIONS) as Locale[];
+const LOCALES: readonly Locale[] = ["en", "de", "ar"];
 
 function useTranslation(locale: Locale) {
   return TRANSLATIONS[locale];
@@ -103,7 +103,7 @@ export default function DataGridI18nDemo(): ReactNode {
   return (
     <div className="w-full flex h-[420px] flex-col gap-3" dir={dir}>
       <div className="flex flex-wrap items-center gap-4">
-        <Select value={locale} onValueChange={(value) => setLocale(value as Locale)}>
+        <Select value={locale} onValueChange={(value) => value !== null && setLocale(value)}>
           <SelectTrigger aria-label="Locale" className="w-36">
             <SelectValue />
           </SelectTrigger>
@@ -127,7 +127,7 @@ export default function DataGridI18nDemo(): ReactNode {
           <DataGridToolbar>
             <DataGridSearch />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none" direction={dir}>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none" direction={dir}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

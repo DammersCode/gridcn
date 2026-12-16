@@ -78,6 +78,8 @@ describe("defineColumns dev-mode warnings", () => {
     vi.stubEnv("NODE_ENV", "development");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     defineColumns<Row>()([{ id: "mystery", header: "Mystery" }]);
+    defineColumns<Row>()([{ id: "mystery", header: "Mystery" }]);
+    expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/mystery.*neither accessorKey nor accessorFn/));
     warn.mockRestore();
   });

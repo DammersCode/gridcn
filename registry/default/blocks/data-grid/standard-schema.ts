@@ -11,7 +11,8 @@ export type StandardSchemaV1<Input = unknown, Output = Input> = {
   readonly "~standard": StandardSchemaV1Props<Input, Output>;
 };
 
-interface StandardSchemaV1Props<Input = unknown, Output = Input> {
+/** The `~standard` member of a Standard Schema v1 validator. */
+export interface StandardSchemaV1Props<Input = unknown, Output = Input> {
   /** The version number of the standard. */
   readonly version: 1;
   /** The vendor name of the schema library. */
@@ -25,14 +26,16 @@ interface StandardSchemaV1Props<Input = unknown, Output = Input> {
 /** Result of one `"~standard".validate()` call: `issues` set means failure, never thrown. */
 export type StandardSchemaV1Result<Output> = StandardSchemaV1SuccessResult<Output> | StandardSchemaV1FailureResult;
 
-interface StandardSchemaV1SuccessResult<Output> {
+/** The result of a Standard Schema v1 validation that passed. */
+export interface StandardSchemaV1SuccessResult<Output> {
   /** The typed output value. */
   readonly value: Output;
   /** A falsy value for `issues` indicates success. */
   readonly issues?: undefined;
 }
 
-interface StandardSchemaV1FailureResult {
+/** The result of a Standard Schema v1 validation that failed, with its issues. */
+export interface StandardSchemaV1FailureResult {
   /** The issues of failed validation. */
   readonly issues: ReadonlyArray<StandardSchemaV1Issue>;
 }
@@ -45,21 +48,21 @@ export interface StandardSchemaV1Issue {
   readonly path?: ReadonlyArray<PropertyKey | StandardSchemaV1PathSegment> | undefined;
 }
 
-interface StandardSchemaV1PathSegment {
+/** One key in the path of a Standard Schema v1 issue. */
+export interface StandardSchemaV1PathSegment {
   /** The key representing a path segment. */
   readonly key: PropertyKey;
 }
 
-interface StandardSchemaV1Types<Input = unknown, Output = Input> {
+/** The input and output types that a Standard Schema v1 validator carries. */
+export interface StandardSchemaV1Types<Input = unknown, Output = Input> {
   /** The input type of the schema. */
   readonly input: Input;
   /** The output type of the schema. */
   readonly output: Output;
 }
 
-// Namespace-merged onto the `StandardSchemaV1` type (matching the official package's own
-// declaration, and how consumers write `StandardSchemaV1.InferInput<S>`) — not a general-purpose
-// namespace, so the lint rule's usual "prefer ES modules" concern doesn't apply here.
+// Merged onto the type like the official package, so consumers write `StandardSchemaV1.InferInput<S>`.
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace StandardSchemaV1 {
   /** Infers the input type of a Standard Schema. */

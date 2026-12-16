@@ -98,7 +98,7 @@ export function parseLayoutPart(part: UrlLayoutPart, raw: string): Partial<Colum
       return { widths: Object.fromEntries(parsePairs(raw, (v) => (WIDTH_PATTERN.test(v) ? Number(v) : null))) };
     case "pins":
       return {
-        pins: Object.fromEntries(parsePairs(raw, (v) => (v === "l" || v === "s" ? "start" : v === "r" || v === "e" ? "end" : null))) as ColumnLayout["pins"],
+        pins: Object.fromEntries(parsePairs<ColumnLayout["pins"][string]>(raw, (v) => (v === "l" || v === "s" ? "start" : v === "r" || v === "e" ? "end" : null))),
       };
     default:
       return {};

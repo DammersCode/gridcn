@@ -27,7 +27,7 @@ export default function DataGridKeyboardDemo(): ReactNode {
         Last chord: <kbd className="rounded-md border px-1.5 py-0.5 font-mono text-xs">{lastChord}</kbd>
       </p>
       <div onKeyDownCapture={(event) => setLastChord(describeChord(event))}>
-        <DataGrid className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
+        <DataGrid aria-label="Keyboard demo" className="h-[320px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
       </div>
     </div>
   );

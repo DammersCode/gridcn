@@ -1,5 +1,5 @@
 // file-local declaration, so the literal below typechecks in consumers without @types/node
-declare const process: { env: { NODE_ENV?: string } };
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** True outside production builds. */
 export function isDev(): boolean {

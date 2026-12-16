@@ -3,24 +3,18 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
-import { useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, isDev, rowIdAtViewRow, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { formatShortcut, useDataGridActiveCell, useDataGridApi, useDataGridKeymap, useDataGridLabels, useDataGridReadOnly, type DataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitAddonError, GRID_ATTR, rowIdAtViewRow, useDataGridContainer, warnDevOnce } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { CommentPopoverHost } from "./comment-popover";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments } from "./comment-state";
 import type { CommentEngine, GridAdapter } from "./comment-engine";
 import type { UseDataGridCommentsOptions } from "./types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const ANNOUNCE_DEBOUNCE_MS = 250;
 const OPEN_WAIT_FRAMES = 10;
-
-function humanizeChord(binding: string | undefined): string {
-  if (!binding) return "";
-  return binding
-    .split("+")
-    .map((part) => (part.length > 1 ? part.charAt(0).toUpperCase() + part.slice(1) : part.toUpperCase()))
-    .join("+");
-}
 
 /** Empties the live region before each message so a repeated text is read again. */
 function createSpeaker(setText: (text: string) => void) {
@@ -48,7 +42,9 @@ function Announcer({ engine, getOptions }: { engine: CommentEngine; getOptions: 
   const [mounted, setMounted] = useState(false);
   const [speaker] = useState(() => createSpeaker(setText));
   const [last] = useState(() => ({ key: "" }));
-  const chord = humanizeChord(keymap["openComments"]?.[0]);
+  const keys = useDataGridLabels().keybindings.keys;
+  const binding = keymap["openComments"]?.[0];
+  const chord = binding ? formatShortcut(binding, undefined, keys).join("+") : "";
 
   useEffect(() => setMounted(true), []);
   useEffect(() => () => speaker.dispose(), [speaker]);
@@ -105,7 +101,7 @@ function waitForCell(engine: CommentEngine, scroll: HTMLElement | null, viewRow:
     return;
   }
   if (frame >= OPEN_WAIT_FRAMES) {
-    if (isDev()) console.warn("[data-grid-comments] openComments dropped: the cell did not render within 10 frames");
+    if (process.env.NODE_ENV !== "production") warnDevOnce("openComments dropped: the cell did not render within 10 frames. Scroll the cell into view first, or check that its row and column exist.", "[data-grid-comments]");
     return;
   }
   requestAnimationFrame(() => waitForCell(engine, scroll, viewRow, ref, by, frame + 1));
@@ -150,6 +146,7 @@ export function createCommentsMount(engine: CommentEngine, getOptions: () => Use
         readOnly: () => gridState.readOnly,
         saveStatus: (rowId) => api.store.getState().saveStatus.get(rowId),
         open: (ref, by) => openCell(engine, api, scrollRef.current, ref, by),
+        reportError: (input, fallback) => emitAddonError(undefined, api.store, input, fallback),
         gridLabels: () => {
           const { locale, labels } = api.store.getState();
           return { locale, comments: labels.comments };

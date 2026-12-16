@@ -3,7 +3,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string; note: string };
@@ -31,7 +31,7 @@ function mount(mode: Mode, answerFrom: Answer = "onDataChange") {
   let answered = false;
   let armed = answerFrom === "onDataChange";
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const write = () => {
@@ -101,7 +101,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write inside onDataChange
     const { store, consumerData } = mount(mode);
     act(() => store().getState().actions.startEditingAt({ row: 0, col: 0 }));
 
-    act(() => store().getState().actions.commitCellEdit("Changed"));
+    act(() => store().getState().actions.commitEditing("Changed"));
 
     const data = store().getState().data;
     expect(byId(data, "a").name).toBe("Changed");
@@ -122,7 +122,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write inside onDataChange
   it("keeps both an inserted row and the handler's write", () => {
     const { store } = mount(mode);
 
-    act(() => store().getState().actions.insertRows(0, 1, "below"));
+    act(() => store().getState().actions.insertRowsAt(0, 1, "below"));
 
     const data = store().getState().data;
     expect(data.map((row) => (row as Row).id)).toEqual(["a", "new", "b"]);
@@ -135,7 +135,7 @@ describe("echo detection after a foreign sync", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     let emitted: readonly Row[] | null = null;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const grid = (data: readonly Row[]) => (
@@ -152,7 +152,7 @@ describe("echo detection after a foreign sync", () => {
       </DataGridProvider>
     );
     const view = render(grid(initialRows));
-    act(() => api!.getState().actions.insertRows(1, 1, "below"));
+    act(() => api!.getState().actions.insertRowsAt(1, 1, "below"));
     const refetched: readonly Row[] = [{ id: "b", name: "Bravo (refetched)", note: "" }];
 
     view.rerender(grid(refetched));
@@ -169,7 +169,7 @@ describe("echo detection after a foreign sync", () => {
 
 type Site = { site: string; run: (store: StoreApi<DataGridStoreState>) => void; check: (data: readonly unknown[]) => void };
 
-const sortByName = (store: StoreApi<DataGridStoreState>) => store.getState().actions.setSorts([{ columnId: "name", direction: "asc" }]);
+const sortByName = (store: StoreApi<DataGridStoreState>) => store.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]);
 const ids = (data: readonly unknown[]) => (data as readonly Row[]).map((row) => row.id);
 
 const sites: Site[] = [
@@ -182,10 +182,10 @@ const sites: Site[] = [
     check: (data) => expect(byId(data, "a").name).toBe(""),
   },
   {
-    site: "commitCellEdit",
+    site: "commitEditing",
     run: (store) => {
       store.getState().actions.startEditingAt({ row: 0, col: 0 });
-      store.getState().actions.commitCellEdit("Changed");
+      store.getState().actions.commitEditing("Changed");
     },
     check: (data) => expect(byId(data, "a").name).toBe("Changed"),
   },
@@ -196,7 +196,7 @@ const sites: Site[] = [
   },
   {
     site: "applyCellUpdates",
-    run: (store) => store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "paste"),
+    run: (store) => store.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "paste" }),
     check: (data) => expect(byId(data, "a").name).toBe("Changed"),
   },
   {
@@ -214,14 +214,14 @@ const sites: Site[] = [
   },
   {
     site: "insertRows",
-    run: (store) => store.getState().actions.insertRows(0, 1, "below"),
+    run: (store) => store.getState().actions.insertRowsAt(0, 1, "below"),
     check: (data) => expect(ids(data)).toEqual(["a", "new", "b"]),
   },
   {
     site: "insertRows (sorted)",
     run: (store) => {
       sortByName(store);
-      store.getState().actions.insertRows(0, 1, "below");
+      store.getState().actions.insertRowsAt(0, 1, "below");
     },
     check: (data) => expect(ids(data)).toEqual(["a", "new", "b"]),
   },
@@ -245,7 +245,7 @@ const sites: Site[] = [
   },
   {
     site: "reorderRows",
-    run: (store) => store.getState().actions.reorderRows(0, 1),
+    run: (store) => store.getState().actions.moveRowsAt(0, 1),
     check: (data) => expect(ids(data)).toEqual(["b", "a"]),
   },
 ];
@@ -269,7 +269,7 @@ describe("a write from a store subscriber during a commit", () => {
     act(() => store().getState().actions.startEditingAt({ row: 0, col: 0 }));
     arm();
 
-    act(() => store().getState().actions.commitCellEdit("Changed", { dx: 0, dy: 1 }));
+    act(() => store().getState().actions.commitEditing("Changed", { dx: 0, dy: 1 }));
 
     const data = store().getState().data;
     expect(byId(data, "a").name).toBe("Changed");
@@ -285,7 +285,7 @@ describe.each<Mode>(["controlled", "uncontrolled"])("a write from a store subscr
     const emits: DataChange<Row>[] = [];
     let answered = false;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const onDataChange = (change: DataChange<Row>) => emits.push(change);

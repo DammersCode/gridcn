@@ -43,7 +43,7 @@ function MyGrid() {
     <>
       <button disabled={!canUndo} onClick={undo}>Undo</button>
       <button disabled={!canRedo} onClick={redo}>Redo</button>
-      <DataGrid {...grid} columns={columns} />
+      <DataGrid aria-label="Rows" {...grid} columns={columns} />
     </>
   );
 }
@@ -55,7 +55,9 @@ Undo and Redo write only the cells of the entry onto the current row. A value in
 
 `getRowId` defaults to the `id` field of a row. `grid.history` holds `canUndo`, `canRedo`, `historySize`, `undo`, `redo`, `clear`, `record`, and `rollback`. `historySize` counts the entries on the undo stack. `clear` empties both stacks.
 
-To mount other plugins, pass them in the `plugins` option: `useDataGridState(rows, { plugins: [fill.plugin] })`. The returned `grid.plugins` holds them and the history plugin. A `plugins` prop after the spread replaces the history plugin. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. In development, `undo`, `redo`, `record`, and `rollback` warn once when the plugin never mounted.
+To mount other plugins, pass them in the `plugins` option: `useDataGridState(rows, { plugins: [fill.plugin] })`. The returned `grid.plugins` holds them and the history plugin. An inline plugin object is a new plugin on every render, so define it at module scope or memoize it. In development, `undo`, `redo`, `record`, and `rollback` warn once when the plugin never mounted.
+
+A `plugins` or `onDataChange` prop after the spread joins the hook: the plugins of `grid.plugins` stay first, and your handler runs after the hook's handler. The join needs the spread with the `data` array that the hook returned. A grid that gets only `grid.data` joins nothing. In development, the grid warns once when the `onDataChange` of the hook comes with a different `data` array.
 
 ### Keyboard [#keyboard]
 
@@ -89,7 +91,7 @@ function MyGrid() {
   return (
     <>
       <button disabled={!history.canUndo} onClick={history.undo}>Undo</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}
@@ -108,11 +110,11 @@ The result has the members of `grid.history` above, plus `plugin`. `useDataGridH
 
 ## Read-only grids [#read-only-grids]
 
-A `readOnly` grid refuses writes, so it records nothing. The keys, `undo`, and `redo` do nothing and keep their entries. `canUndo` and `canRedo` are `false` while the grid is `readOnly`. `historySize` still counts the entries.
+A `readOnly` grid refuses writes, so it records nothing. The keys, `undo`, and `redo` do nothing and keep their entries. The grid still keeps the keys from the browser. `canUndo` and `canRedo` are `false` while the grid is `readOnly`, and while `useDataGridServerRows` holds the rows of the previous spec. `historySize` still counts the entries.
 
 ## Server mode
 
-Undo works in every data mode. Entries address rows by row id, so they follow server sort and server filter. In server pagination, `data` holds one page. An undo or redo for a row of another page keeps its entry and reports `"rows-not-loaded"` to `onSkip`. It applies when the page shows again.
+Undo works in every data mode. Entries address rows by row id, so they follow server sort and server filter. In server pagination, `data` holds one page. An undo or redo for a row of another page keeps its entry and reports `"unloaded-rows"` to `onSkip`. It applies when the page shows again.
 
 `onSave` receives an undo or a redo as a change with `source: "history"`. Your handler sends the inverse change to the server like any other change. If `onSave` refuses all or part of a change, the grid reverts the refused rows. See [Refused undo and redo](#refused-undo).
 
@@ -125,10 +127,11 @@ An update, delete, or move needs its row in `data`. An insert needs no row. If a
 | Case | Entry | `onSkip` reason |
 | --- | --- | --- |
 | Every needed row is in `data` | applied | none |
-| A needed row is missing, and `data` has holes (scroll mode) or holds part of the result (server pagination) | stays on its stack | `"rows-not-loaded"` |
+| A needed row is missing, and `data` has holes (scroll mode) or holds part of the result (server pagination) | stays on its stack | `"unloaded-rows"` |
 | A needed row is gone from `data`, which holds the whole result | dropped | `"rows-gone"` |
+| An update gives a row an id that another row holds | stays on its stack | `"id-taken"` |
 
-For `"rows-not-loaded"`, load the rows or show their page, and call `undo` again. Until the rows load, `datasetKey` changes, or `clear()` runs, the entry blocks the older entries under it. Pass `onSkip` to react:
+For `"unloaded-rows"`, load the rows or show their page, and call `undo` again. Until the rows load, `datasetKey` changes, or `clear()` runs, the entry blocks the older entries under it. Pass `onSkip` to react:
 
 ```tsx
 import { toast } from "sonner";
@@ -142,7 +145,7 @@ type Row = { id: string; name: string };
 export function useHistoryWithHint() {
   return useDataGridHistory<Row>({
     onSkip: ({ direction, reason, rowIds }: HistorySkip) => {
-      if (reason === "rows-not-loaded") {
+      if (reason === "unloaded-rows") {
         toast(`Scroll to load ${rowIds.length} rows, then ${direction} again`);
       }
     },
@@ -150,7 +153,7 @@ export function useHistoryWithHint() {
 }
 ```
 
-`onSkip` receives `{ direction, reason, rowIds }`. `direction` is `"undo"` or `"redo"`, and `rowIds` lists the missing rows. A throw in `onSkip` is logged and isolated. A `datasetKey` change clears both stacks without calling `onSkip`.
+`onSkip` receives `{ direction, reason, rowIds }`. `direction` is `"undo"` or `"redo"`, and `rowIds` lists the missing rows. A throw in `onSkip` goes to `reportError` and does not stop the undo. A `datasetKey` change clears both stacks without calling `onSkip`.
 
 ### Refused undo and redo [#refused-undo]
 
@@ -167,6 +170,7 @@ If `onSave` refuses a change, the grid reverts the refused rows with a `"rollbac
 
 - A save conflict that takes the server row, or a rollback or merge change with `serverRowIds`, replaces the content of those rows. History removes the operations on those rows from all older entries. An entry left with no operations goes. See [Handle refused saves](/docs/save-server/handle-refused-saves#resolve-a-conflict).
 - `actions.replaceRowId(oldId, row)` swaps a server-assigned id into a row. History rewrites the older entries to the new id, so an earlier edit still undoes. History does not record the swap.
+- An edit of the field that `getRowId` reads gives the row a new id. Undo and redo find the row by either id.
 
 ## Options
 

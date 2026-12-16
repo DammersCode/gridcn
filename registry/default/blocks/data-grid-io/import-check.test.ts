@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { createElement, type ReactNode } from "react";
+import { DataGridProvider, DEFAULT_LABELS, type CellType, type ColumnDef, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { IMPORT_CANCELLED_MESSAGE } from "./build-imported-rows";
 import { MAX_CHECK_MESSAGE_LENGTH, MAX_CHECK_REFUSALS, readImportCheckAnswer } from "./import-check";
 import { parseImportFile } from "./parse-import-file";
@@ -63,6 +64,7 @@ describe("readImportCheckAnswer", () => {
     const hostile = { get rejected(): never { throw new Error("boom"); } };
     expect(read(hostile)).toEqual({ status: "failed" });
     const huge = new Array(5_000_000).fill(null);
+    // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- one shared object keeps the 5M-entry fixture small
     huge.fill({ rowIndex: 0 }, 0, MAX_CHECK_REFUSALS);
     expect(read({ rejected: huge })).toMatchObject({ status: "checked", more: 5_000_000 - MAX_CHECK_REFUSALS });
   });
@@ -77,9 +79,9 @@ const textType: CellType<Row, string> = { Cell: () => null, Editor: () => null, 
 const cellTypes = { text: textType } as never;
 const targets: ImportTargetColumn[] = [{ id: "name", header: "Name" }, { id: "age", header: "Age" }];
 
-async function loadedHook() {
+async function loadedHook(wrapper?: (props: { children: ReactNode }) => ReactNode, onError?: (event: GridErrorEvent) => void) {
   vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name", "Age"], ["Ann", "3"], ["Bo", "4"]], delimiter: "," });
-  const hook = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}` }));
+  const hook = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}`, onError }), wrapper ? { wrapper } : undefined);
   await act(async () => {
     await hook.result.current.loadFile(new File(["x"], "people.csv"), targets);
   });
@@ -111,7 +113,33 @@ describe("build() with checkImport", () => {
     const { result } = await loadedHook();
     expect((await result.current.build<Row>({ ...base, checkImport: () => { throw new Error("down"); } }))?.check).toEqual({ status: "failed" });
     expect((await result.current.build<Row>({ ...base, checkImport: () => Promise.reject(new Error("down")) }))?.check).toEqual({ status: "failed" });
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("checkImport failed"))).toHaveLength(2);
     warn.mockRestore();
+  });
+
+  it("sends a failed check to the grid's onError as import-failed, and not to the development warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onError = vi.fn();
+    const down = new Error("down");
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(DataGridProvider, { data: [], columns: columns as never, onError, children });
+    const { result } = await loadedHook(wrapper);
+    expect((await result.current.build<Row>({ ...base, checkImport: () => Promise.reject(down) }))?.check).toEqual({ status: "failed" });
+    await Promise.resolve();
+    expect(onError.mock.calls).toEqual([[{ code: "import-failed", message: DEFAULT_LABELS.io.checkFailed, error: down }]]);
+    expect(warn.mock.calls.filter(([message]) => String(message).includes("checkImport failed"))).toHaveLength(0);
+    warn.mockRestore();
+  });
+
+  it("sends a failed check to the hook's onError in place of the grid's", async () => {
+    const gridOnError = vi.fn();
+    const onError = vi.fn();
+    const down = new Error("down");
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(DataGridProvider, { data: [], columns: columns as never, onError: gridOnError, children });
+    const { result } = await loadedHook(wrapper, onError);
+    await result.current.build<Row>({ ...base, checkImport: () => Promise.reject(down) });
+    await Promise.resolve();
+    expect(onError.mock.calls).toEqual([[{ code: "import-failed", message: DEFAULT_LABELS.io.checkFailed, error: down }]]);
+    expect(gridOnError).not.toHaveBeenCalled();
   });
 
   it("rejects as cancelled when the signal aborts while the check runs", async () => {

@@ -1,0 +1,45 @@
+---
+title: "Add-on cell types example"
+description: Edit a multi-select column, a date-time column in two time zones, and a lookup column that searches a server.
+icon: Tags
+type: example
+---
+
+Three add-ons each add one cell type. Each demo below registers its type through the `cellTypes` prop. Press <kbd>Enter</kbd> on a cell to open its editor.
+
+## Multi-select [#multi-select]
+
+<ComponentPreview name="data-grid-multi-select-demo" />
+
+<InstallCommand item="data-grid-multi-select-demo" />
+
+- The Labels column holds several choices per cell and shows each one as a chip.
+- Type to filter the checklist. Type a label that does not exist and pick Create to add it.
+- A cell whose chips do not fit shows the rest as "+N". Drag the column edge to see more.
+- Copy a cell and paste it into another cell to copy its labels.
+
+## Date-time [#date-time]
+
+<ComponentPreview name="data-grid-date-time-demo" />
+
+<InstallCommand item="data-grid-date-time-demo" />
+
+- Each row stores one instant. The Berlin and New York columns show it as wall time in their own zone.
+- Type `2026-03-29 02:30` in the Berlin column. The spring-forward gap skips that time, so the cell stores 03:30.
+
+## Lookup [#lookup]
+
+<ComponentPreview name="data-grid-lookup-demo" />
+
+<InstallCommand item="data-grid-lookup-demo" />
+
+- The Customer column searches a fake server of 48 companies with 400 ms of latency.
+- Pick a result with the arrow keys and <kbd>Enter</kbd>, or with a click.
+- The third row stores a bare key. It shows the key in muted text until you pick its company.
+
+## Related
+
+- [Multi-select column](/docs/cell-types/multi-select-cell): the choices and the editor
+- [Date-time cell](/docs/cell-types/date-time-cell): time zones and the stored value
+- [Lookup cell](/docs/cell-types/lookup-cell): the server search and its options
+- [Cell types example](/docs/basic-examples/cell-types-example): the built-in types

@@ -3,6 +3,8 @@ export type {
   ExternalStoreProps,
   OwnedStoreProps,
   SelectionChangeDetails,
+  DetailRenderCtx,
+  RowHeightCtx,
   AnyColumnDef,
   AnyCellType,
   ColumnDefOf,
@@ -27,8 +29,12 @@ export type {
   DataGridCellState,
   DataGridRowCellState,
   LiveAnnouncement,
+  LiveAnnouncementKind,
+  RowActionName,
+  SelectionChangePhase,
+  SelectionPointer,
 } from "./types";
-export { DataGridProvider, createDataGridSelector, useDataGridInstanceId, useDataGridSelector, useDataGridStore, useDataGridStoreApi, useDataGridStoreProps } from "./provider";
+export { DataGridProvider, createDataGridSelector, useDataGridInstanceId, useDataGridSelector, useDataGridStore, useDataGridRawStore, useDataGridStoreProps } from "./provider";
 export { cellErrorKey } from "./compute";
 export { getFocusCell } from "./hooks";
 export { getInternalActions } from "./internal-actions";

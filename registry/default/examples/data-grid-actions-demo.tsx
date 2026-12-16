@@ -19,10 +19,9 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { generateDemoRows, type DemoRow } from "./demo-data";
 
-function RowActions({ rowId, rowIndex }: { rowId: string; rowIndex: number }): ReactNode {
+function RowActions({ rowId }: { rowId: string }): ReactNode {
   const actions = useDataGridActions();
-  // The row's first editable cell (Name, col 0) is where Edit drops the user.
-  const editRow = () => actions.startEditingAt({ row: rowIndex, col: 0 });
+  const editRow = () => actions.startEditing({ rowId, columnId: "name" });
 
   return (
     <div className="flex items-center justify-end gap-1">
@@ -109,13 +108,13 @@ const columns = defineColumns<DemoRow>()([
     pin: "end",
     readOnly: true,
     width: 110,
-    renderCell: ({ rowId, viewRowIndex }) => <RowActions rowId={rowId} rowIndex={viewRowIndex} />,
+    renderCell: ({ rowId }) => <RowActions rowId={rowId} />,
   },
 ] as const);
 
 /**
- * The action-buttons column pattern: a end-pinned `readOnly` column that composes shadcn
- * Buttons over store actions (`startEditing` drops the row's first editable cell into edit mode,
+ * The action-buttons column pattern: an end-pinned `readOnly` column that composes shadcn
+ * Buttons over store actions (`startEditing` opens the row's Name cell in edit mode,
  * `deleteRows`/`duplicateRows` work on the row by its id). No new core feature — pure
  * `renderCell` composition.
  */
@@ -134,7 +133,7 @@ export default function DataGridActionsDemo(): ReactNode {
           columns={columns}
           duplicateRow={duplicateRow}
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

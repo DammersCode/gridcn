@@ -17,7 +17,7 @@ const SUM = { columnId: "qty", reducer: "sum" } as const;
 const treegrid = () => document.querySelector<HTMLElement>('[role="treegrid"]')!;
 
 function Grid({ server, spec, onServer }: { server: ReturnType<typeof fakeServer<Row>>; spec: Partial<ServerSpec>; onServer: (result: UseDataGridServerRowsScrollResult<Row>) => void }) {
-  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, blockSize: 20, loadDelayMs: 0, defaultSpec: spec });
+  const result = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, blockSize: 20, loadDelayMs: 0, defaultSpec: spec });
   useEffect(() => {
     onServer(result);
   });
@@ -33,18 +33,30 @@ function Grid({ server, spec, onServer }: { server: ReturnType<typeof fakeServer
   );
 }
 
+/** Resolves once the render counters and the request count hold still for several consecutive frames. */
+async function quiet(tracker: ReturnType<typeof trackRenders>, server: ReturnType<typeof fakeServer<Row>>, stableFrames = 6, maxFrames = 300) {
+  let last = "";
+  let stable = 0;
+  for (let n = 0; n < maxFrames && stable < stableFrames; n++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const now = JSON.stringify([tracker.snapshot(), server.calls.length]);
+    stable = now === last ? stable + 1 : 0;
+    last = now;
+  }
+}
+
 async function rendersOverFiveLandings(spec: Partial<ServerSpec>) {
   const tracker = trackRenders();
   const server = fakeServer(rowsOf({ A: 4, B: 3, C: 2 }));
   let latest!: UseDataGridServerRowsScrollResult<Row>;
   const screen = await render(<Grid server={server} spec={spec} onServer={(result) => (latest = result)} />);
   await vi.waitFor(() => expect(treegrid().querySelectorAll("[data-grid-group-row]")).toHaveLength(3));
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await quiet(tracker, server);
   const mount = { header: tracker.count("DataGridHeader"), body: tracker.count("DataGridBody") };
   for (let landing = 2; landing <= 5; landing++) {
     latest.refresh();
     await vi.waitFor(() => expect(server.calls).toHaveLength(landing));
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await quiet(tracker, server);
   }
   const landed = { header: tracker.count("DataGridHeader") - mount.header, body: tracker.count("DataGridBody") - mount.body };
   const generatedHeader = treegrid().querySelector('[role="columnheader"][aria-label^="A-c0"]') !== null;

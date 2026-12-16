@@ -31,9 +31,7 @@ declare module "../types" {
   }
 }
 
-// cellTypes (imported from the shipped file) must still typecheck now that GridCellTypes/
-// CellTypeKey carry the extra "currency" key — this import alone re-runs cell-types.ts's own
-// `satisfies` in this program; a regression back to keying on CellTypeKey would fail HERE.
+// A regression back to keying on CellTypeKey fails here, because this import re-runs cell-types.ts's `satisfies`.
 import { cellTypes } from "./cell-types";
 void cellTypes;
 

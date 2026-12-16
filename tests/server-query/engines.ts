@@ -78,7 +78,7 @@ export async function openSqlite(): Promise<{ database: Database.Database; harne
   const database = new Database(":memory:");
   seedSqlite(database);
   const db = drizzleSqlite(database);
-  const kysely = new Kysely({ dialect: new SqliteDialect({ database }) });
+  const kysely = new Kysely<ItemsDb>({ dialect: new SqliteDialect({ database }) });
   return { database, harnesses: harnessesFor("sqlite", db, kysely) };
 }
 
@@ -86,11 +86,12 @@ export async function openPg(): Promise<{ pg: PGlite; harnesses: Harness[] }> {
   const pg = new PGlite();
   await seedPg(pg);
   const db = drizzlePglite(pg);
-  const kysely = new Kysely({ dialect: new PGliteDialect({ pglite: pg }) });
+  const kysely = new Kysely<ItemsDb>({ dialect: new PGliteDialect({ pglite: pg }) });
   return { pg, harnesses: harnessesFor("pg", db, kysely) };
 }
 
-function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<any>): Harness[] {
+type ItemsDb = { items: { id: number; [column: string]: unknown } };
+function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<ItemsDb>): Harness[] {
   const table = engine === "pg" ? pgItems : sqliteItems;
   const drizzleHarness: Harness = {
     engine,
@@ -124,7 +125,7 @@ function harnessesFor(engine: Engine, db: unknown, kysely: Kysely<any>): Harness
     },
     make: (options = {}) =>
       createKyselyGridQuery<Record<string, unknown>, { tenantId: number }>({
-        db: kysely as never,
+        db: kysely,
         table: "items",
         dialect: engine,
         columns: options.groups ? groupColumns(engine) : fixtureColumns(engine, options.searchable === false ? "none" : "default"),

@@ -5,13 +5,14 @@ description: Report a failed load, let the user retry it, and tell the user when
 type: step
 ---
 
-Before you start, [plan server saves](/docs/server-path/plan-server-saves). Your server can fail in two places. A load can fail, and a save can fail. Each has its own callback, and neither needs a custom screen.
+Before you start, [plan server saves](/docs/server-path/plan-server-saves). Your server can fail in two places. A load can fail, and a save can fail. One callback reports both, and neither needs a custom screen.
+
+<ComponentPreview name="data-grid-learn-failures-demo" />
 
 ## Report both failures [#report-both-failures]
 
-1. Pass `onError` to `useDataGridServerRows`. It runs once for each failed load.
-2. Pass `onSaveRejected` to the grid. It runs once for each refused save, after the grid reverted the change.
-3. Leave out `errorState`. The built-in error state says `Could not load rows.` and shows a Retry button. It does not show the error message, so `onError` reports that. To show your own, pass `errorState` as a node, or as a function that receives `{ error, retry }`.
+1. Pass `onError` to the grid. It runs once for each failed load and each refused save, after the grid reverted the change. The event carries a `message` from `labels`, and `retry` for a load.
+2. Leave out `errorState`. The built-in error state says `Could not load rows.` and shows a Retry button. To show your own, pass `errorState` as a node, or as a function that receives `{ error, retry }`.
 
 This grid imports `columns`, `Order`, `loadPage`, `sendChange`, and `notify` from the files of [Load server rows](/docs/server-path/load-server-rows). It reports both failures:
 
@@ -32,19 +33,15 @@ export function OrdersGrid() {
   const server = useDataGridServerRows<Order>({
     fetchRows: loadPage,
     onSave: sendChange,
-    onError: (error) =>
-      notify(error instanceof Error ? error.message : "Could not load rows"),
   });
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Orders"
         {...server.gridProps}
         className="h-96"
         columns={columns}
-        onSaveRejected={({ rejected }) =>
-          notify(rejected[0]?.message ?? "Save refused")
-        }
+        onError={({ message }) => notify(message)}
       />
       <DataGridPaginationBar {...server.pager} />
     </>
@@ -52,11 +49,13 @@ export function OrdersGrid() {
 }
 ```
 
+To handle a load in its own place, pass `onError` to `useDataGridServerRows`. It gets the same event, and `event.error` holds the raw error. To read the refused rows, pass `onSaveRejected`. Each wins over the grid's `onError` for its failure. [Show error toasts](/docs/save-server/show-error-toasts) adds Retry to a toast.
+
 ## A failed load [#a-failed-load]
 
-A `fetchRows` that rejects, throws, or resolves without a `rows` array counts as a failure. The grid keeps the last good rows on screen. With rows, the error state is a slim bar under the header. Without rows, it is a message in the body.
+A `fetchRows` that rejects, throws, or resolves without a `rows` array counts as a failure. The grid keeps the last good rows on screen. With rows, the error state is a bar under the header. Without rows, it is a message in the body.
 
-The user presses Retry, or your code calls `server.retry()`. It repeats the failed request and does nothing without an error. A new request clears the error. A request that the hook aborts, for example after a page change, is not a failure and does not call `onError`.
+The user presses Retry, or your code calls `server.retry()`. It repeats the failed request and does nothing without an error. A new request clears the error. A request that the hook aborts, for example after a page change, is not a failure and calls no `onError`.
 
 `server.status` is `"error"`, `"loading"`, or `"ready"`, and `"error"` wins. Read it to build your own banner.
 
@@ -64,19 +63,20 @@ In scroll mode, a failed block stays unloaded. See [Recover from load errors](/d
 
 ## A refused save [#a-refused-save]
 
-If the `onSave` promise rejects, the grid reverts the whole change. `rejected` then holds one entry for each reverted row, and `message` is the message of a thrown `Error`. A reason that is not an `Error` leaves `message` out. If `onSave` resolves with `{ rejected }`, the grid reverts only those rows. In that case `error` is `null`. A `readOnly` grid does not revert a refused save, and `onSaveRejected` still runs.
+If the `onSave` promise rejects, the grid reverts the whole change. `rejected` then holds one entry for each reverted row, and `message` is the message of a thrown `Error`. A reason that is not an `Error` leaves `message` out. If `onSave` resolves with `{ rejected }`, the grid reverts only those rows. In that case `error` is `null`. A `readOnly` grid does not revert a refused save, and the grid still reports it.
 
 To paint a server message on one cell and keep the row, see [Show errors on cells](/docs/save-server/show-errors-cells).
 
 ## Result
 
-When the API is down, the grid keeps its rows, shows the error bar with Retry, and calls `onError`. When your server refuses a save, the edit reverts and `onSaveRejected` runs.
+When the API is down, the grid keeps its rows, shows the error bar with Retry, and calls `onError`. When your server refuses a save, the edit reverts and `onError` runs again.
 
 Next: [Go live with streaming](/docs/server-path/go-live-streaming).
 
 ## Related
 
 - [Recover from load errors](/docs/scroll-mode/recover-load-errors)
+- [Show error toasts](/docs/save-server/show-error-toasts)
 - [Handle refused saves](/docs/save-server/handle-refused-saves)
 - [Show errors on cells](/docs/save-server/show-errors-cells)
 - [Server rows example](/docs/server-data-examples/server-rows-example)

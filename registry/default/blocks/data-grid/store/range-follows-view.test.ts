@@ -84,10 +84,10 @@ describe("the active cell after a view rebuild", () => {
     const store = makeStore();
     store.getState().actions.selectCellAt({ row: 0, col: 2 });
 
-    store.getState().actions.setSorts([{ columnId: "id", direction: "desc" }]);
+    store.getState().actions.setSortState([{ columnId: "id", direction: "desc" }]);
     expect(store.getState().activeCell).toEqual({ row: 2, col: 2 });
 
-    store.getState().actions.setSorts([]);
+    store.getState().actions.setSortState([]);
     getInternalActions(store)._syncProps({
       data: [{ id: "new", name: "New", note: "New" }, ...makeRows(3)],
       columns,
@@ -101,7 +101,7 @@ describe("the active cell after a view rebuild", () => {
     const store = makeStore();
     store.getState().actions.selectCellAt({ row: 2, col: 1 });
 
-    store.getState().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "Name 0" }]);
+    store.getState().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "Name 0" }]);
 
     expect(store.getState().activeCell).toEqual({ row: 0, col: 1 });
   });

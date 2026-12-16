@@ -20,7 +20,7 @@ export default function DataGridColorsRadiusDemo(): ReactNode {
   const [radius, setRadius] = useState<(typeof RADII)[number]>("0.625rem");
   const [tinted, setTinted] = useState(false);
   const [dark, setDark] = useState(false);
-  const style = { "--radius": radius, ...(tinted ? { "--primary": TINT } : {}) } as CSSProperties;
+  const style: CSSProperties & { [name: `--${string}`]: string } = { "--radius": radius, ...(tinted ? { "--primary": TINT } : {}) };
 
   return (
     <div className="flex w-full flex-col gap-3">
@@ -39,7 +39,7 @@ export default function DataGridColorsRadiusDemo(): ReactNode {
         </Button>
       </div>
       <div className={dark ? "dark rounded-md bg-background p-3 text-foreground" : "rounded-md bg-background p-3 text-foreground"} style={style}>
-        <DataGrid className="h-[280px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
+        <DataGrid aria-label="Contacts" className="h-[280px] w-full" defaultData={rows} columns={columns} getRowId={(row) => row.id} />
       </div>
     </div>
   );

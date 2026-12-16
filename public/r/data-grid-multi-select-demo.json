@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-multi-select-demo",
+  "title": "Data Grid Multi Select Demo",
+  "author": "gridcn",
+  "description": "A labels column that stores several choices per ticket, shows them as colored chips, and edits them in a searchable checklist.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-multi-select"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-multi-select-demo.tsx",
+      "content": "\"use client\";\r\n\r\nimport { useMemo, useState, type ReactNode } from \"react\";\r\nimport { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from \"@/registry/default/components/data-grid/data-grid\";\r\nimport { multiSelectCellType, type MultiSelectChoice, type MultiSelectValue } from \"@/registry/default/components/data-grid-multi-select/data-grid-multi-select\";\r\n\r\ntype Ticket = { id: string; title: string; labels: MultiSelectValue };\r\n\r\nconst CHOICES: MultiSelectChoice[] = [\r\n  { value: \"bug\", label: \"Bug\", color: \"var(--chart-1)\" },\r\n  { value: \"feature\", label: \"Feature\", color: \"var(--chart-2)\" },\r\n  { value: \"docs\", label: \"Docs\", color: \"var(--chart-3)\" },\r\n  { value: \"ui\", label: \"UI\", color: \"var(--chart-4)\" },\r\n  { value: \"perf\", label: \"Performance\", color: \"var(--chart-5)\" },\r\n];\r\n\r\nconst CELL_TYPES = { multiSelect: multiSelectCellType };\r\n\r\nconst INITIAL: Ticket[] = [\r\n  { id: \"t1\", title: \"Login button overlaps\", labels: [\"bug\", \"ui\"] },\r\n  { id: \"t2\", title: \"Export to PDF\", labels: [\"feature\"] },\r\n  { id: \"t3\", title: \"Slow first paint\", labels: [\"bug\", \"feature\", \"docs\", \"ui\", \"perf\"] },\r\n  { id: \"t4\", title: \"Write the setup guide\", labels: [] },\r\n];\r\n\r\n/**\r\n * A `multiSelect` column: double-click or press Enter on a Labels cell, type to filter, press Enter or click to check a label, and press\r\n * Enter again to save. Type a label that does not exist and pick \"Create\" to add it; Backspace in the empty search box unchecks the last label.\r\n * The third row counts the labels that do not fit as \"+N\": drag the edge of the Labels column to see more or fewer. Copy a cell and paste it into another to copy its labels.\r\n */\r\nexport default function DataGridMultiSelectDemo(): ReactNode {\r\n  const [data, setData] = useState<readonly Ticket[]>(INITIAL);\r\n  const [choices, setChoices] = useState(CHOICES);\r\n  const columns = useMemo(\r\n    () =>\r\n      defineColumns<Ticket>()([\r\n        { id: \"title\", header: \"Title\", accessorKey: \"title\", width: 180, flex: 1 },\r\n        {\r\n          id: \"labels\",\r\n          header: \"Labels\",\r\n          accessorKey: \"labels\",\r\n          type: \"multiSelect\",\r\n          width: 220,\r\n          options: {\r\n            choices,\r\n            onCreateChoice: ({ text }) => {\r\n              setChoices((current) => (current.some((choice) => (typeof choice === \"string\" ? choice : choice.value) === text) ? current : [...current, text]));\r\n              return text;\r\n            },\r\n          },\r\n        },\r\n      ]),\r\n    [choices],\r\n  );\r\n  return (\r\n    <div className=\"h-[220px] w-full overflow-hidden rounded-md border border-border\">\r\n      <DataGridProvider data={data} onDataChange={setData} columns={columns} getRowId={(row) => row.id} cellTypes={CELL_TYPES}>\r\n        <DataGridRoot aria-label=\"Tickets\" className=\"h-full rounded-none border-none\">\r\n          <DataGridHeader />\r\n          <DataGridBody />\r\n        </DataGridRoot>\r\n      </DataGridProvider>\r\n    </div>\r\n  );\r\n}\r\n",
+      "type": "registry:example",
+      "target": "components/data-grid-multi-select-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

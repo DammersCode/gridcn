@@ -16,6 +16,8 @@ aliases: ["localization", "translation keys", "ui text"]
 | `contextMenu` | Cell and header context menu, header dropdown |
 | `keybindings` | Keybindings dialog |
 | `markers` | Row marker column |
+| [`grouping`](#grouping) | Group rows and tree parents: the toggle names, the menu items, and the announcements |
+| [`detail`](#detail) | Detail rows: the toggle names and the name of the detail cell |
 | [`pivot`](#pivot) | Generated column headers, the pivot menu items, and the pivot column in the sort list |
 | `grid` | Core grid messages: messages for empty, busy, and failed states, the date editor, and screen reader announcements |
 | `io` | Export menu, import dialog, print button |
@@ -26,7 +28,7 @@ aliases: ["localization", "translation keys", "ui text"]
 
 The default labels format every number with the `locale` prop, such as the counts in the status bar. A label that you override formats its own numbers.
 
-`DataGridLabels` does not hold the labels of a lookup column. A lookup column takes `options.labels` ([lookup cell](/docs/editing-cells/lookup-cell)). The comments popover takes `labels.comments` of the grid and `labels` on `useDataGridComments`.
+`labels.lookup`, `labels.multiSelect`, and `labels.dateTime` set the strings of every lookup, `multiSelect`, or `dateTime` column of the grid. The `options.labels` of one column wins over them. The lookup missing-character count and the multi-select checked count read in the grid `locale` ([lookup cell](/docs/cell-types/lookup-cell), [multi-select column](/docs/cell-types/multi-select-cell), [date-time cell](/docs/cell-types/date-time-cell)). The comments popover takes `labels.comments` of the grid and `labels` on `useDataGridComments`.
 
 A label is a string or a function. A function label receives the values that its text needs, such as a count or a page number, and returns the string. The type of each field names its arguments:
 
@@ -43,7 +45,8 @@ const labels: DeepPartialLabels = {
 
 export function EmptyGrid() {
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" className="h-80" defaultData={[]} columns={[]}
+      labels={labels} />
   );
 }
 ```
@@ -56,8 +59,10 @@ The empty grid shows "Keine Zeilen". With the toolbar add-on, its search shows "
 - A string, a function, or an array that you set replaces the default as a whole.
 - The grid compares `labels` by content, so a literal object of strings needs no `useMemo`. A label that is a function counts as changed when its identity changes.
 - A key that you set to `undefined` keeps the default. To blank a string label, set it to `""`.
-- A component with its own `labels` prop merges three layers: the default, then the `labels.<group>` of the grid, then the `labels` prop of the component. These components are `DataGridPaginationBar`, `DataGridStatusBar`, and `DataGridViews`.
+- A component with its own `labels` prop merges three layers: the default, then the `labels.<group>` of the grid, then the `labels` prop of the component. These components are `DataGridPaginationBar`, `DataGridStatusBar`, `DataGridViews`, `DataGridSortList`, `DataGridKeybindingsDialog`, and the export, import, and print buttons and dialog. `useDataGridFindReplace` and `useDataGridComments` take it as an option.
+- The `labels` prop of `DataGridToolbar` also reaches the search, filter menu, and columns menu inside it. The `labels` prop of `DataGridContextMenu` also reaches the header dropdowns inside it.
 - `useDataGridLabels()` returns the merged result under the provider.
+- Three labels format numbers and paths, not sentences. `labels.grid.number` writes row numbers, count badges, and sort priorities. `labels.pagination.pageNumber` writes page buttons. `labels.toolbar.columnGroupPath` joins group names with ` / `.
 
 ## DataGridLabels [#datagridlabels]
 
@@ -72,6 +77,8 @@ Each group below is one key of `DataGridLabels`.
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridSortLabels" />
 
 ### filterOperators [#filteroperators]
+
+A key with the `id` of a custom operator translates it. That text wins over the `label` of the operator.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridFilterOperatorLabels" />
 
@@ -90,6 +97,18 @@ In the keybindings dialog, a custom command shows its `label`. Without `label` a
 ### markers [#markers]
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridMarkerLabels" />
+
+### grouping [#grouping]
+
+Tree parents read the `grouping` labels too: the toggle names, the announcements, `tooManyOpen`, and `empty`. The cell menu of a tree parent reads `expandAllRows` and `collapseAllRows`. Detail rows also read `tooManyOpen`. `loadFailed` applies to server groups and server trees. `retryLoad` names the toggle of a failed server tree parent. When tree parents fail in one load, `loadFailed` receives at most 3 names, then `labels.grouping.loadFailedMore` with the count of the rest. See [Tree data](/docs/rows-pages-menus/tree-data#server-mode).
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridGroupingLabels" />
+
+### detail [#detail]
+
+`expand`, `collapse`, `panel`, `opened`, and `closed` receive the text of the toggle column of the row. `error` shows in a detail row whose `renderDetail` threw. See [Detail rows](/docs/rows-pages-menus/master-detail#aria).
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridDetailLabels" />
 
 ### pivot [#pivot]
 
@@ -118,6 +137,18 @@ In the keybindings dialog, a custom command shows its `label`. Without `label` a
 ### findReplace [#findreplace]
 
 <AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridFindReplaceLabels" />
+
+### lookup [#lookup]
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridLookupLabels" />
+
+### multiSelect [#multiselect]
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridMultiSelectLabels" />
+
+### dateTime [#datetime]
+
+<AutoTypeTable path="./registry/default/blocks/data-grid/labels.ts" name="DataGridDateTimeLabels" />
 
 ## Related
 

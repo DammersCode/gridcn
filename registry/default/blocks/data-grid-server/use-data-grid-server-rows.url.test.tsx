@@ -1,11 +1,15 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { DataGridProvider, DataGridRoot, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridUrlState, useDataGridUrlPagination } from "@/registry/default/blocks/data-grid-url-state/data-grid-url-state";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest } from "./use-data-grid-server-rows";
 
-afterEach(cleanup);
+beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 type Row = { id: string; name: string };
 
@@ -40,7 +44,7 @@ describe("a spec restored from the URL", () => {
   it("issues one request, with the restored sort, search, and page", async () => {
     const { fetchRows, status } = mount("?sort=name:desc&q=ann&page=3");
     await waitFor(() => expect(status()).toBe("ready"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(fetchRows).toHaveBeenCalledTimes(1);
     expect(fetchRows.mock.calls[0]![0]).toMatchObject({ page: 3, pageSize: 10, start: 20, end: 30, spec: { sorts: [{ columnId: "name", direction: "desc" }], searchText: "ann" } });
   });
@@ -48,7 +52,7 @@ describe("a spec restored from the URL", () => {
   it("without URL state issues one request too", async () => {
     const { fetchRows, status } = mount("");
     await waitFor(() => expect(status()).toBe("ready"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
     expect(fetchRows).toHaveBeenCalledTimes(1);
   });
 });

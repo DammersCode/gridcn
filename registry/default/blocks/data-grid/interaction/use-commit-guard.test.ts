@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useCommitGuard } from "./use-commit-guard";
 
 describe("useCommitGuard", () => {
@@ -29,5 +29,17 @@ describe("useCommitGuard", () => {
     const { result } = renderHook(() => useCommitGuard(), { wrapper: StrictMode });
     expect(result.current.tryCommit()).toBe(true);
     expect(result.current.tryCommit()).toBe(false);
+  });
+
+  it("re-arms and calls onRejected when rejectionCount rises, and not on a plain render", () => {
+    const onRejected = vi.fn();
+    const { result, rerender } = renderHook(({ rejectionCount }) => useCommitGuard({ rejectionCount, onRejected }), { initialProps: { rejectionCount: 0 } });
+    result.current.tryCommit();
+    rerender({ rejectionCount: 0 });
+    expect(onRejected).not.toHaveBeenCalled();
+    expect(result.current.tryCommit()).toBe(false);
+    rerender({ rejectionCount: 1 });
+    expect(onRejected).toHaveBeenCalledTimes(1);
+    expect(result.current.tryCommit()).toBe(true);
   });
 });

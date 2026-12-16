@@ -8,7 +8,7 @@ import {
   DataGridProvider,
   DataGridRoot,
   defineColumns,
-  type CellClickCtx,
+  type CellMouseCtx,
   type DataGridApi,
   type GridCommand,
 } from "@/registry/default/blocks/data-grid/data-grid";
@@ -22,7 +22,7 @@ const columns = defineColumns<DemoRow>()([
 ] as const);
 
 export default function DataGridDetailPanelDemo(): ReactNode {
-  const rows = useMemo(() => generateDemoRows(30), []);
+  const [rows, setRows] = useState<readonly DemoRow[]>(() => generateDemoRows(30));
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const [open, setOpen] = useState(false);
   const [rowId, setRowId] = useState<string | null>(null);
@@ -46,7 +46,7 @@ export default function DataGridDetailPanelDemo(): ReactNode {
     [],
   );
 
-  const openFromClick = (ctx: CellClickCtx<DemoRow, unknown>) => {
+  const openFromClick = (ctx: CellMouseCtx<DemoRow>) => {
     if (ctx.columnId !== "active") setOpen(true);
   };
 
@@ -59,13 +59,14 @@ export default function DataGridDetailPanelDemo(): ReactNode {
       <div className="relative overflow-hidden">
         <DataGridProvider
           ref={gridRef}
-          defaultData={rows}
+          data={rows}
+          onDataChange={setRows}
           columns={columns}
           onCellClick={openFromClick}
           onActiveCellChange={(next) => setRowId(next?.rowId ?? null)}
           commands={commands}
         >
-          <DataGridRoot className="h-[360px]">
+          <DataGridRoot aria-label="People" className="h-[360px]">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

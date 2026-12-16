@@ -26,16 +26,16 @@ const ROW_COUNT = 24;
 const COL_COUNT = columns.length;
 
 /** Fixed simulated users — stable id/name/color; the last has no valid color and paints with the primary fallback, matching the real transport's `ViewRangePresenceHighlight.id` contract. */
-const SIMULATED_USERS: { id: string; name: string; color: string }[] = [
+const SIMULATED_USERS = [
   { id: "ada", name: "Ada", color: "oklch(0.62 0.19 255)" },
   { id: "grace", name: "Grace", color: "oklch(0.68 0.19 150)" },
   { id: "linus", name: "Linus", color: "oklch(0.68 0.2 25)" },
   { id: "guest", name: "No valid color", color: "not-a-color" },
-];
+] as const;
 
 /** Deterministic pseudo-random walk so the demo is reproducible across renders (no Math.random). */
 function nextWalkStep(current: number, max: number, seed: number): number {
-  const delta = ((seed % 5) - 2) as number; // -2..2
+  const delta = (seed % 5) - 2; // -2..2
   return Math.max(0, Math.min(max, current + delta));
 }
 
@@ -44,7 +44,7 @@ function nextWalkStep(current: number, max: number, seed: number): number {
  * `setPresenceHighlights` directly — exactly what a websocket/CRDT handler would do on each remote
  * update. Ada and Grace use the view-index `range` form; Linus uses the rowId-native RANGE form
  * `{ rowIds, columnIds }` (a real peer would send this after a local sort or filter), so his
- * highlight keeps tracking the same rows even as `headerClickBehavior="sort"` reorders the view
+ * highlight keeps tracking the same rows even as a header-click sort reorders the view
  * underneath it. If a local filter or hidden column splits his range, it paints one rect — and
  * one chip — per surviving contiguous fragment instead of one wrong rect. Renders nothing itself.
  */
@@ -52,10 +52,17 @@ function useSimulatedPresenceDriver(rows: readonly DemoRow[], setPresenceHighlig
   const tickRef = useRef(0);
 
   useEffect(() => {
-    const positions = SIMULATED_USERS.slice(0, 2).map((_, i) => ({ row: (i * 7) % ROW_COUNT, col: i % COL_COUNT }));
+    const [ada, grace, linus, guest] = SIMULATED_USERS;
+    const guestRow = rows[ROW_COUNT - 2];
+    if (guestRow === undefined) return;
+    const gracePos = { row: 7 % ROW_COUNT, col: 1 % COL_COUNT };
+    const walkers = [
+      { user: ada, pos: { row: 0, col: 0 } },
+      { user: grace, pos: gracePos },
+    ];
     const linusAnchor = Math.floor(ROW_COUNT / 2);
     const linusRowIds = [rows[linusAnchor]?.id, rows[linusAnchor + 1]?.id].filter((id): id is string => id !== undefined);
-    const linusColumnIds = [columns[COL_COUNT - 1]!.id, columns[COL_COUNT - 2]!.id];
+    const linusColumnIds = columns.slice(-2).reverse().map((column) => column.id);
 
     const interval = setInterval(() => {
       tickRef.current += 1;
@@ -65,21 +72,18 @@ function useSimulatedPresenceDriver(rows: readonly DemoRow[], setPresenceHighlig
       // legibility when two highlights cover the same cell.
       const overlapTick = tick % 6 === 0;
 
-      const rangeHighlights: PresenceHighlightEntry[] = SIMULATED_USERS.slice(0, 2).map((user, i) => {
-        // positions has one entry per SIMULATED_USERS.slice(0, 2) index, so i is always in-bounds
-        const pos = positions[i]!;
+      const rangeHighlights: PresenceHighlightEntry[] = walkers.map(({ user, pos }, i) => {
         pos.row = nextWalkStep(pos.row, ROW_COUNT - 1, tick * (i + 3) + i);
         pos.col = nextWalkStep(pos.col, COL_COUNT - 1, tick * (i + 5) + i);
 
         const range =
           i === 0 && overlapTick
-            ? { x: positions[1]!.col, y: positions[1]!.row, width: 1, height: 2 } // SIMULATED_USERS has 4 fixed entries
+            ? { x: gracePos.col, y: gracePos.row, width: 1, height: 2 }
             : { x: pos.col, y: pos.row, width: 1, height: 1 };
 
         return { id: user.id, color: user.color, range, label: user.name };
       });
 
-      const linus = SIMULATED_USERS[2]!; // SIMULATED_USERS has 4 fixed entries
       const linusHighlight: PresenceHighlightEntry = {
         id: linus.id,
         color: linus.color,
@@ -88,12 +92,11 @@ function useSimulatedPresenceDriver(rows: readonly DemoRow[], setPresenceHighlig
         label: linus.name,
       };
 
-      const guest = SIMULATED_USERS[3]!;
       const guestHighlight: PresenceHighlightEntry = {
         id: guest.id,
         color: guest.color,
-        rowId: rows[ROW_COUNT - 2]!.id,
-        columnId: columns[0]!.id,
+        rowId: guestRow.id,
+        columnId: columns[0].id,
         label: guest.name,
       };
 
@@ -109,7 +112,7 @@ function useSimulatedPresenceDriver(rows: readonly DemoRow[], setPresenceHighlig
  * cell/range selections on a timer via `setPresenceHighlights` — the same imperative mechanism a
  * real websocket/CRDT handler would call. Zero core re-renders: only the plugin's own overlay
  * subscribes to this state (see the render-count probe in data-grid-presence.test.tsx). Click a
- * header to sort (`headerClickBehavior="sort"`) and watch Linus's highlight — sent as a
+ * header to sort and watch Linus's highlight — sent as a
  * rowId-native `{ rowIds, columnIds }` range entry — keep following the same rows instead of a
  * fixed view position.
  */
@@ -131,9 +134,8 @@ export default function DataGridPresenceDemo(): ReactNode {
           defaultData={rows}
           columns={columns}
           plugins={plugins}
-          headerClickBehavior="sort"
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="People" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

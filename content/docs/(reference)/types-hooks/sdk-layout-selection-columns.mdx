@@ -1,0 +1,91 @@
+---
+title: SDK layout, selection, and column helpers
+icon: LayoutGrid
+description: Look up the data-grid-sdk helpers for text direction, layers, data attributes, selection, and column widths, such as inlineDelta and GRID_ATTR.
+type: reference
+aliases: ["rtl scroll helpers", "grid data attributes", "selection rects", "column width step", "grid layer"]
+---
+
+These `data-grid-sdk` exports serve add-ons that draw over the grid or measure it. [SDK helpers](/docs/types-hooks/sdk-helpers) lists the other helpers. The version policy covers every export.
+
+## Text direction [#direction]
+
+`GridDirection` is `ltr` or `rtl`. The inline axis runs from the start of the text to its end, so it flips in `rtl`.
+
+| Export | Meaning |
+| --- | --- |
+| `normalizeScrollLeft` | Turns `scrollLeft` of a container onto one positive axis from the inline start. |
+| `applyInlineScrollDelta` | Scrolls a container along the inline axis, in the `scrollLeft` style that the container uses. |
+| `directionSign` | Returns 1 or -1, the sign of the horizontal scroll transform. |
+| `inlineStartX` | Turns a client x into an x measured from the inline start of a rectangle. |
+| `inlineDelta` | Turns a physical pointer move into a move along the inline axis. |
+| `isInlineStartHalf` | True when the pointer is in the inline-start half of an element. |
+| `inlineAutoScrollStep` | Returns -1, 0, or 1: the scroll step of a drag at the inline edges of the viewport. |
+| `visualArrowKey` | Maps a physical arrow key to the key whose action moves in that visual direction. |
+
+## Layers and attributes [#layers]
+
+| Export | Meaning |
+| --- | --- |
+| `GridLayer` | A value of `GRID_LAYER`: a stacking rank. |
+| `cellLayer` | Returns the stacking rank of a body cell, given its pinned and active state. |
+| `GRID_ATTR` | Every `data-*` attribute that the grid owns, in one object. |
+| `GridAttrName` | A key of `GRID_ATTR`. |
+| `GridAttr` | The attribute string of one `GRID_ATTR` key. |
+| `GridAttrValue` | The values of the attributes that carry a value. |
+| `gridAttrSelector` | Builds a CSS attribute selector for `querySelector` or `closest`. |
+| `GRID_ROLE_SELECTOR` | Matches a grid root: `grid`, or `treegrid` while rows are grouped. |
+| `isOwnEvent` | `(event, root) => boolean`. True when the event target sits in the grid at `root`, outside a nested grid and outside a detail row of that grid. Its error, empty and loading states do not count. A target outside `root`, such as a portal, gives false. |
+| `usePressedControl` | `(ownPopup?, enabled?) => RefObject`. `ownPopup` is a CSS selector, the cell editor by default. Holds the button or link of the last press outside it. A key clears it. Safari does not focus such a control. |
+| `isPressOutsideGrid` | `(pressed, anchor) => boolean`. True when `pressed` sits outside the grid of `anchor`. A detail row, a nested grid, or the error, empty or loading state counts as outside. |
+| `isFocusFree` | `(anchor, pressed?) => boolean`. True when a popup that opens again can take the focus. The focus rests on the page, the grid, or the cell of `anchor`, and `pressed` is not outside. |
+| `pointerToCoord` | `(clientX, clientY, scrollElement, layout, rowCount) => ViewCoord`. Returns the view cell under a pointer, with the scroll offsets applied. Over a detail row, it returns the row that owns the detail row. |
+| `InteractionLayout` | The column tracks, row geometry, and pinned bands that `pointerToCoord` reads. |
+| `RowGeometry` | The vertical layout of the data rows in view order: `count`, `total` px, and `uniform` (the fixed row height, or `null`). `offsetOf(row)` and `heightOf(row)` give the top and the height of a row with its open detail row. `detailOf(row)` gives the detail row px, `ariaIndexOf(row)` the 1-based row position, and `indexAt(y)` the row at a px offset. |
+| `safeSetPointerCapture` | Captures the pointer on an element and returns false when the browser refuses. |
+| `useDataGridContainer` | Returns the scroll container of the grid, for listeners of your own. |
+| `useDataGridRootContext` | Returns the layout context of `DataGridRoot`. It throws outside a root. |
+| `DataGridRootContextValue` | The type of that context. |
+| `GridInteractionHandlers` | The keyboard, pointer, and edit handlers in `interaction` of that context. |
+| `ScrollCellOptions` | The options of the context handler that scrolls a cell into view. `withDetail` also brings an open detail row into view. |
+| `HeaderSegment` | One group cell of a header row: its group, its column span, its pin side, and its depth. |
+| `RenderedRows` | The rows and columns that the body renders. |
+| `RowClassNameReader` | Reads the class of a row. A memoized row passes `revision` so it reads again when the class changes. |
+| `GridColumnLayout` | The template, track widths and edges, pin offsets, and marker width of the visible columns, shared by headers and cells. |
+| `RenderedColumn` | A visible column paired with its real index. |
+
+## Selection [#selection]
+
+| Export | Meaning |
+| --- | --- |
+| `selectionRects` | Returns every selected region as a list of rectangles, in the order that delete and copy apply. |
+| `combineRects` | Returns the bounding box of two rectangles. |
+| `selectionContainsCell` | True when any selection channel covers a cell. |
+| `getSelectedViewRows` | Returns every view row that the selection covers. |
+
+## Columns and cells [#columns]
+
+| Export | Meaning |
+| --- | --- |
+| `computeVisibleColumns` | Returns the visible columns in display order: start-pinned, unpinned, end-pinned. |
+| `COLUMN_WIDTH_STEP` | The width step of Widen column and Narrow column: 16 px. |
+| `shownColumnWidth` | Returns the width that a column shows, flex growth included. |
+| `measureColumnAutosizeWidth` | Measures the width that fits a header and the rendered cells of a column. |
+| `ColumnGroupModel` | The checked shape of the `columnGroups` prop. |
+| `ColumnGroupNode` | One group in that model: its id, its definition, its parent, and its depth. |
+| `groupPathOf` | Returns the ids of the column groups above a column, outermost first. |
+| `isColumnReadOnly` | `(column, row, state) => boolean`. True when the column's `readOnly` flag or function says so for `row`, or the column has neither `accessorKey` nor `setValue`. A throwing function makes the cell read-only and reports its first throw. Pass the grid state. |
+| `columnStepMove` | Returns a one-step move of a column toward its neighbor as `{ moving, targetId, place }` for `setColumnOrder`. `moving` is the column, or at a group edge the group that leaves. |
+| `setCellValue` | Writes a value onto a row without changing the row. It throws for an `accessorFn` column without `setValue`. |
+| `rowAccessorFor` | Builds the function that reads the text of a cell for search and filters. |
+| `CellAccessor` | What that function returns: the text of a cell for filters, search, and the default sort. |
+| `SortKeyReader` | What `sortKeys` of a `CellAccessor` returns for a column: `kind` and `read(rowIndex)`, plus `compare` for the `"ranked"` kind. `kind` states how the column orders, so the keyed sort can build keys. |
+| `SortKeys` | The ascending sort keys of one column by row position. |
+| `SortKeyCache` | Keeps the `SortKeys` of each column between sorts. The owner drops them when the rows, the column, or the sort locale change. |
+| `matchKeymap` | `matchKeymap(event, keymap, isMac, include?)` resolves a keyboard event to a `GridAction` or a command name, or `null` when no key matches. It matches only the entries of `keymap`, so pass [`useDataGridKeymap()`](/docs/types-hooks/store-hooks#usedatagridkeymap) for the effective keymap, and `isMacPlatform()` for `isMac`. `include` limits the match to the names it accepts. It parses each keymap object once, so pass a new object after a change. |
+| `KeymapEvent` | The fields of a keyboard event that `matchKeymap` reads. A DOM event and a React event both fit. |
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the types of the main module.
+- [Store hooks](/docs/types-hooks/store-hooks): the hooks that read grid state.

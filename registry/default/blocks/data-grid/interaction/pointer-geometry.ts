@@ -1,5 +1,8 @@
-import { type ColumnPin, type ViewCoord } from "../types";
+import type { ColumnPin, ViewCoord } from "../types";
 import { applyInlineScrollDelta, inlineStartX, normalizeScrollLeft, type GridDirection } from "../virtualization/direction";
+import { dataHeightOf, type RowGeometry } from "../virtualization/row-geometry";
+import { getElementStore } from "../virtualization/use-scroll-snapshot";
+import { at } from "../lib/typed";
 
 /** Column/row layout the interaction hook needs to translate pointer px <-> view coords and to scroll a cell into view. */
 export type InteractionLayout = {
@@ -7,7 +10,8 @@ export type InteractionLayout = {
   trackLefts: readonly number[];
   /** Cumulative right edge (px) of each visible column's track, data-space index. */
   trackRights: readonly number[];
-  rowHeight: number;
+  /** Vertical layout of the data rows and their open detail rows: the store's `rowGeometry`. */
+  rowGeometry: RowGeometry;
   /** Offset (px) from the scroll element's top to where data row 0 starts: the sticky header track PLUS any pinned-top row band. NOT the header track alone (that's the root context's `headerHeight`). */
   dataRowTop: number;
   /** Pinned-bottom row band height (px) — the effective viewport bottom is `clientHeight - pinnedBottomHeight`. 0 when there's no pinned-bottom band. */
@@ -23,13 +27,13 @@ export type InteractionLayout = {
    * inline-start-relative axis this layout's offsets are expressed in before any hit-test runs, so
    * the math below is direction-agnostic. Defaults to `"ltr"` when a caller omits it.
    */
-  direction?: GridDirection;
+  direction?: GridDirection | undefined;
 };
 
 /**
  * Resolves the view-index column index under `inlineX` — the pointer's distance from the viewport's
  * INLINE-START edge (the left edge in LTR, the right edge in RTL), not a physical screen x. Pinned
- * columns render at a fixed inline offset independent of scrollLeft (see pinnedInsetStyle), so
+ * columns render at a fixed inline offset independent of scrollLeft, so
  * they're hit-tested directly in that space; only the unpinned middle band needs the content-space
  * (scrollLeft-adjusted) `contentX`.
  *
@@ -57,7 +61,7 @@ function columnAtX(
     // which is numerically the same as trackLefts/trackRights restricted to that prefix.
     // trackLefts/trackRights/pins are same-length parallel arrays (built together by the caller)
     for (let i = 0; i < trackLefts.length; i++) {
-      if (pins[i] === "start" && inlineX >= trackLefts[i]! && inlineX < trackRights[i]!) return i;
+      if (pins[i] === "start" && inlineX >= at(trackLefts, i) && inlineX < at(trackRights, i)) return i;
     }
   } else if (inlineX >= viewportWidth - pinnedRightWidth) {
     // pinned-right band: mirror the same static-position reasoning from the inline-END edge.
@@ -65,28 +69,28 @@ function columnAtX(
     let acc = 0;
     for (let i = trackLefts.length - 1; i >= 0; i--) {
       if (pins[i] !== "end") continue;
-      const width = trackRights[i]! - trackLefts[i]!;
+      const width = at(trackRights, i) - at(trackLefts, i);
       if (fromRight >= acc && fromRight < acc + width) return i;
       acc += width;
     }
   }
   for (let i = 0; i < trackLefts.length; i++) {
     if (pins[i]) continue;
-    if (contentX >= trackLefts[i]! && contentX < trackRights[i]!) return i;
+    if (contentX >= at(trackLefts, i) && contentX < at(trackRights, i)) return i;
   }
   if (trackLefts.length === 0) return 0;
-  return contentX < trackLefts[0]! ? 0 : trackLefts.length - 1;
+  return contentX < at(trackLefts, 0) ? 0 : trackLefts.length - 1;
 }
 
 /** Resolves the view-index row index at content-space `y` (already offset by scrollTop, header-relative). */
-function rowAtY(y: number, rowHeight: number, rowCount: number): number {
-  const row = Math.floor(y / rowHeight);
-  return Math.max(0, Math.min(row, Math.max(0, rowCount - 1)));
+function rowAtY(y: number, geometry: RowGeometry, rowCount: number): number {
+  return Math.max(0, Math.min(geometry.indexAt(y), rowCount - 1));
 }
 
 /**
  * Maps a pointer event's viewport-relative position to a view-index cell coord using the current
- * scroll offsets. The SDK exports it for add-on authors.
+ * scroll offsets; a pointer over a detail row gives the row it belongs to, so a drag extends to it.
+ * The SDK exports it for add-on authors.
  */
 export function pointerToCoord(
   clientX: number,
@@ -95,13 +99,23 @@ export function pointerToCoord(
   layout: InteractionLayout,
   rowCount: number,
 ): ViewCoord {
+  return pointerTarget(clientX, clientY, scrollElement, layout, rowCount).coord;
+}
+
+/** The cell under the pointer, or null over a detail row or below the last row: a press there names no cell. */
+export function pointerToCell(clientX: number, clientY: number, scrollElement: HTMLElement, layout: InteractionLayout, rowCount: number): ViewCoord | null {
+  const { coord, inDetail } = pointerTarget(clientX, clientY, scrollElement, layout, rowCount);
+  return inDetail ? null : coord;
+}
+
+function pointerTarget(clientX: number, clientY: number, scrollElement: HTMLElement, layout: InteractionLayout, rowCount: number): { coord: ViewCoord; inDetail: boolean } {
   const rect = scrollElement.getBoundingClientRect();
   // The direction seam for all pointer input: past these two lines every x is inline-start-relative
   // and matches the space trackLefts/trackRights/pin widths are already expressed in, so no
   // hit-testing below this point knows or asks about direction.
   const inlineX = inlineStartX(clientX, rect, layout.direction ?? "ltr");
   const contentX = inlineX + normalizeScrollLeft(scrollElement.scrollLeft);
-  const y = clientY - rect.top - layout.dataRowTop + scrollElement.scrollTop;
+  const y = clientY - rect.top - layout.dataRowTop + getElementStore(scrollElement).readVirtualTop();
   const col = columnAtX(
     inlineX,
     contentX,
@@ -112,44 +126,54 @@ export function pointerToCoord(
     scrollElement.clientWidth,
     layout.pinnedRightWidth,
   );
-  const row = rowAtY(y, layout.rowHeight, rowCount);
-  return { col, row };
+  const row = rowAtY(y, layout.rowGeometry, rowCount);
+  const geometry = layout.rowGeometry;
+  const inDetail = y >= geometry.total || y >= geometry.offsetOf(row) + dataHeightOf(geometry, row);
+  return { coord: { col, row }, inDetail };
 }
+
+/** Options of {@link scrollCellIntoView}. */
+export type ScrollCellOptions = { withDetail?: boolean | undefined };
 
 /**
  * Imperatively scrolls the container so `coord` is visible (nearest behavior), honoring the
  * pinned-left/right bands. Never uses `scrollIntoView` — cells live in the transformed
  * sticky-viewport layer, so only direct `scrollTop`/`scrollLeft` writes are architecturally safe.
+ * With `withDetail`, the open detail row under the cell counts as part of it.
  */
-export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout): void {
-  const { trackLefts, trackRights, rowHeight, dataRowTop, pinnedBottomHeight, pinnedLeftWidth, pinnedRightWidth } = layout;
-  const cellTop = coord.row * rowHeight;
-  const cellBottom = cellTop + rowHeight;
-  const viewTop = scrollElement.scrollTop;
-  const viewBottom = viewTop + scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
-
-  let nextScrollTop: number | null = null;
-  if (cellTop < viewTop) nextScrollTop = cellTop;
-  else if (cellBottom > viewBottom) nextScrollTop = cellBottom - (scrollElement.clientHeight - dataRowTop - pinnedBottomHeight);
-
-  // Inline axis in normalized (positive, inline-start-relative) space, the same space trackLefts
-  // and the pin widths live in — so the visibility test itself is shared by both directions.
+export function scrollCellIntoView(scrollElement: HTMLElement, coord: ViewCoord, layout: InteractionLayout, options: ScrollCellOptions = {}): void {
+  const nextScrollTop = nextScrollTopFor(scrollElement, coord.row, layout, options);
   const scrollLeft = normalizeScrollLeft(scrollElement.scrollLeft);
-  const cellLeft = trackLefts[coord.col] ?? 0;
-  const cellRight = trackRights[coord.col] ?? cellLeft;
-  const viewLeft = scrollLeft + pinnedLeftWidth;
-  const viewRight = scrollLeft + scrollElement.clientWidth - pinnedRightWidth;
-
-  let nextScrollLeft: number | null = null;
-  if (cellLeft < viewLeft) nextScrollLeft = cellLeft - pinnedLeftWidth;
-  else if (cellRight > viewRight) nextScrollLeft = cellRight - (scrollElement.clientWidth - pinnedRightWidth);
-
-  if (nextScrollTop !== null) scrollElement.scrollTop = Math.max(0, nextScrollTop);
+  const nextScrollLeft = nextScrollLeftFor(scrollElement, coord.col, layout, scrollLeft);
+  if (nextScrollTop !== null) getElementStore(scrollElement).scrollToVirtual(Math.max(0, nextScrollTop));
   if (nextScrollLeft !== null) {
-    // Applied as a RELATIVE inline delta rather than an absolute write: `scrollLeft` means
-    // different things in each direction (RTL runs negative), and a relative move is correct in
-    // both without this function ever reconstructing the container's own convention. The
-    // Math.max(0, …) floor the absolute write needed would have pinned RTL scrolling to zero.
+    // A relative delta: `scrollLeft` runs negative under RTL, and a relative move is correct in both directions.
     applyInlineScrollDelta(scrollElement, Math.max(0, nextScrollLeft) - scrollLeft, layout.direction ?? "ltr");
   }
+  if (nextScrollTop !== null || nextScrollLeft !== null) getElementStore(scrollElement).syncOffsets();
+}
+
+function nextScrollTopFor(scrollElement: HTMLElement, row: number, layout: InteractionLayout, options: ScrollCellOptions): number | null {
+  const { rowGeometry, dataRowTop, pinnedBottomHeight } = layout;
+  const cellTop = rowGeometry.offsetOf(row);
+  const cellBottom = cellTop + (options.withDetail ? rowGeometry.heightOf(row) : dataHeightOf(rowGeometry, row));
+  const viewHeight = scrollElement.clientHeight - dataRowTop - pinnedBottomHeight;
+  const viewTop = getElementStore(scrollElement).readVirtualTop();
+  const viewBottom = viewTop + viewHeight;
+  // A row as tall as the data viewport aligns its top unless the viewport already lies inside it; an open detail row below it does not count.
+  if (viewBottom > viewTop && cellBottom - cellTop >= viewHeight) return viewTop < cellTop || viewBottom > cellBottom ? cellTop : null;
+  if (cellTop < viewTop) return cellTop;
+  return cellBottom > viewBottom ? cellBottom - viewHeight : null;
+}
+
+/** In normalized (positive, inline-start-relative) space, where `trackLefts` and the pin widths live, so both directions share it. */
+function nextScrollLeftFor(scrollElement: HTMLElement, col: number, layout: InteractionLayout, scrollLeft: number): number | null {
+  // A pinned cell is always in view sideways; scrolling for it would only move the middle columns.
+  if (layout.pins[col] !== undefined) return null;
+  const { trackLefts, trackRights, pinnedLeftWidth, pinnedRightWidth } = layout;
+  const cellLeft = trackLefts[col] ?? 0;
+  const cellRight = trackRights[col] ?? cellLeft;
+  if (cellLeft < scrollLeft + pinnedLeftWidth) return cellLeft - pinnedLeftWidth;
+  const viewWidth = scrollElement.clientWidth - pinnedRightWidth;
+  return cellRight > scrollLeft + viewWidth ? cellRight - viewWidth : null;
 }

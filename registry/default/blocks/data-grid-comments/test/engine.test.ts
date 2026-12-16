@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emitGridError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createCommentEngine, type CommentEngine } from "../comment-engine";
 import type { CellComment, CommentChange, CommentRejectedCtx, CommentSaveCtx, CommentsChangeCtx, UseDataGridCommentsOptions } from "../types";
 
@@ -31,7 +32,7 @@ function make(extra: UseDataGridCommentsOptions = {}, config: { initial?: CellCo
   const options: UseDataGridCommentsOptions = {
     currentUser: alice,
     onCommentsChange: (_next, ctx) => changes.push(ctx),
-    onLocalChange: (change) => local.push(change),
+    onCommentLocalChange: (change) => local.push(change),
     onCommentRejected: (ctx) => rejected.push(ctx),
     ...extra,
   };
@@ -43,7 +44,7 @@ function make(extra: UseDataGridCommentsOptions = {}, config: { initial?: CellCo
 const live = (h: Harness, id = "c1") => h.engine.store.core.confirmed.get(id);
 
 describe("local writes without onCommentSave", () => {
-  it("creates, confirms at once, and fires onCommentsChange(ack) and onLocalChange once", async () => {
+  it("creates, confirms at once, and fires onCommentsChange(ack) and onCommentLocalChange once", async () => {
     const h = make();
     const result = await h.engine.create({ rowId: "r1", columnId: "name", text: "  hi  " });
     expect(result.ok).toBe(true);
@@ -68,6 +69,24 @@ describe("local writes without onCommentSave", () => {
     expect(live(h)).toBeUndefined();
     expect(h.engine.store.core.tombstones.get("c1")?.version).toBe(5);
     expect(h.local).toHaveLength(4);
+  });
+
+  it("hands each gate its payload and a plain { signal } ctx, and keeps payload.signal through a spread", async () => {
+    const calls: [string, unknown, object][] = [];
+    const gate = (name: string) => (payload: object, ctx: object) => {
+      calls.push([name, Reflect.get({ ...payload }, "signal"), ctx]);
+      return true;
+    };
+    const h = make({ canCreate: gate("create"), canEdit: gate("edit"), canResolve: gate("resolve"), canDelete: gate("delete") }, { initial: [record()] });
+    await h.engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await h.engine.edit("c1", "changed");
+    await h.engine.setResolved("c1", true);
+    await h.engine.remove("c1");
+    expect(calls.map(([name]) => name)).toEqual(["create", "edit", "resolve", "delete"]);
+    for (const [, payloadSignal, ctx] of calls) {
+      expect(Object.keys(ctx)).toEqual(["signal"]);
+      expect(payloadSignal).toBe(Reflect.get(ctx, "signal"));
+    }
   });
 
   it("refuses edit and delete of another author's comment with reason forbidden", async () => {
@@ -100,6 +119,121 @@ describe("local writes without onCommentSave", () => {
     expect(gate.rejected[0]?.reason).toBe("error");
   });
 
+  it("hands a throw of createId, normalizeText, or a gate to reportError, and a failed save without onCommentRejected", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const fail = (message: string) => () => {
+      throw new Error(message);
+    };
+    await make({ createId: fail("id") }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await make({ normalizeText: fail("normalize") }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    await make({ canCreate: () => Promise.reject(new Error("gate")) }).engine.create({ rowId: "r1", columnId: "name", text: "x" });
+    const unhandled = make({ onCommentSave: fail("save"), onCommentRejected: undefined }, { initial: [record()] });
+    const edit = await unhandled.engine.edit("c1", "mine");
+    if (edit.ok) await edit.settled;
+    const handled = make({ onCommentSave: fail("handled save") }, { initial: [record()] });
+    const handledEdit = await handled.engine.edit("c1", "mine");
+    if (handledEdit.ok) await handledEdit.settled;
+    expect(reportError.mock.calls.map(([error]) => (error as Error).message)).toEqual(["id", "normalize", "gate", "save"]);
+    expect(handled.rejected[0]).toMatchObject({ reason: "error", error: new Error("handled save") });
+    vi.unstubAllGlobals();
+  });
+
+  describe("a failed save without onCommentRejected", () => {
+    let reportError: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    const answers: [string, UseDataGridCommentsOptions["onCommentSave"], unknown][] = [
+      [
+        "a throw",
+        () => {
+          throw new Error("offline");
+        },
+        new Error("offline"),
+      ],
+      ["a rejection", () => Promise.reject(new Error("offline")), new Error("offline")],
+      ["a refusal", () => ({ rejected: { reason: "forbidden" } }), null],
+      ["an answer it cannot read", () => ({ comment: { id: "c1" } }) as never, null],
+    ];
+
+    function mount(onCommentSave: UseDataGridCommentsOptions["onCommentSave"], onError: ((event: unknown) => void) | undefined) {
+      const h = make({ onCommentSave, onCommentRejected: undefined }, { initial: [record()] });
+      h.engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({}), reportError: (input, fallback) => emitGridError({ getState: () => ({ onError }) }, input, fallback) });
+      return h;
+    }
+
+    async function saveThatFails(onCommentSave: UseDataGridCommentsOptions["onCommentSave"], onError: ((event: unknown) => void) | undefined) {
+      const edit = await mount(onCommentSave, onError).engine.edit("c1", "mine");
+      if (edit.ok) await edit.settled;
+      await Promise.resolve();
+    }
+
+    it.each(answers)("sends %s to the grid's onError, and nothing to reportError", async (_label, onCommentSave, error) => {
+      const onError = vi.fn();
+      await saveThatFails(onCommentSave, onError);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError.mock.calls[0]![0]).toEqual({ code: "comments-save-failed", message: "The comment could not be saved.", rowIds: ["r1"], columnId: "name", error });
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it.each(answers)("without the grid's onError sends %s to reportError, or warns in development for a refusal", async (_label, onCommentSave, error) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await saveThatFails(onCommentSave, undefined);
+      expect(reportError.mock.calls.map(([e]) => String(e))).toEqual(error ? ["Error: offline"] : []);
+      expect(warn.mock.calls.some(([text]) => String(text).includes("comments-save-failed"))).toBe(!error);
+    });
+
+    it.each([
+      ["with a grid", true],
+      ["without a grid", false],
+    ])("sends a reverted save to the onError of the comments in place of the grid's, %s", async (_label, withGrid) => {
+      const own = vi.fn();
+      const gridOnError = vi.fn();
+      const h = make({ onCommentSave: () => Promise.reject(new Error("offline")), onCommentRejected: undefined, onError: own }, { initial: [record()] });
+      if (withGrid) h.engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({}), reportError: (input, fallback) => emitGridError({ getState: () => ({ onError: gridOnError }) }, input, fallback) });
+      const edit = await h.engine.edit("c1", "mine");
+      if (edit.ok) await edit.settled;
+      await Promise.resolve();
+      expect(own.mock.calls).toEqual([[{ code: "comments-save-failed", message: "The comment could not be saved.", rowIds: ["r1"], columnId: "name", error: new Error("offline") }]]);
+      expect(gridOnError).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it("reports nothing when the save fails after dispose()", async () => {
+      const onError = vi.fn();
+      let fail!: (error: unknown) => void;
+      const h = mount(() => new Promise((_, reject) => (fail = reject)), onError);
+      const edit = await h.engine.edit("c1", "mine");
+      h.engine.dispose();
+      fail(new Error("late"));
+      if (edit.ok) await edit.settled;
+      await Promise.resolve();
+      expect(onError).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+      expect(h.engine.store.core.pending.has("c1")).toBe(false);
+    });
+
+    it("still fires onCommentsChange and onCommentLocalChange for a save that succeeds after dispose(), as in 2.1", async () => {
+      let accept!: () => void;
+      const h = mount(() => new Promise<void>((resolve) => (accept = resolve)), vi.fn());
+      const edit = await h.engine.edit("c1", "mine");
+      h.engine.dispose();
+      const changesBefore = h.changes.length;
+      const localBefore = h.local.length;
+      accept();
+      if (edit.ok) await edit.settled;
+      expect(h.changes.slice(changesBefore).map((c) => c.source)).toEqual(["ack"]);
+      expect(h.local).toHaveLength(localBefore + 1);
+      expect(live(h)?.text).toBe("mine");
+    });
+  });
   it("enforces maxCommentsPerCell and maxComments with reason limit", async () => {
     const cell = make({ maxCommentsPerCell: 1 });
     await cell.engine.create({ rowId: "r1", columnId: "name", text: "a" });
@@ -446,7 +580,7 @@ describe("controlled mode", () => {
     expect(last.find((c) => c.id === "c2")?.text).toBe("changed");
   });
 
-  it("a lagging prop (same content) changes nothing; a prop echo of a pending write fires onLocalChange once", async () => {
+  it("a lagging prop (same content) changes nothing; a prop echo of a pending write fires onCommentLocalChange once", async () => {
     let release: () => void = () => {};
     const h = make({ onCommentSave: () => new Promise<void>((r) => { release = r; }) }, { initial: [record()], controlled: true });
     const result = await h.engine.edit("c1", "mine");
@@ -481,7 +615,7 @@ describe("fetchComments", () => {
     expect(h.engine.store.core.tombstones.has("stale-one")).toBe(false);
   });
 
-  it("reports a failed request through onFetchError and retries on the next render with a 2 s gap", async () => {
+  it("reports a failed request through onCommentFetchError and retries on the next render with a 2 s gap", async () => {
     vi.useFakeTimers();
     const errors: unknown[] = [];
     let calls = 0;
@@ -491,7 +625,7 @@ describe("fetchComments", () => {
         if (calls === 1) throw new Error("down");
         return [];
       },
-      onFetchError: (ctx) => errors.push(ctx),
+      onCommentFetchError: (ctx) => errors.push(ctx),
     });
     h.engine.noteRowsRendered(["r1"]);
     await vi.advanceTimersByTimeAsync(200);
@@ -507,7 +641,7 @@ describe("fetchComments", () => {
     const errors: { reason: string }[] = [];
     const h = make({
       fetchComments: async () => Array.from({ length: 10_001 }, (_, i) => record({ id: `x${i}` })),
-      onFetchError: (ctx) => errors.push(ctx),
+      onCommentFetchError: (ctx) => errors.push(ctx),
     });
     h.engine.noteRowsRendered(["r1"]);
     await vi.advanceTimersByTimeAsync(200);
@@ -559,7 +693,7 @@ describe("row-busy gate", () => {
   it("refuses with read-only unless allowWhenReadOnly", async () => {
     const h = make({}, { initial: [record()] });
     h.engine.attachGrid({ readOnly: () => true, saveStatus: () => undefined, open: () => true, gridLabels: () => ({}) });
-    expect(await h.engine.edit("c1", "x")).toEqual({ ok: false, reason: "read-only" });
+    expect(await h.engine.edit("c1", "x")).toEqual({ ok: false, reason: "readOnly" });
     h.options.allowWhenReadOnly = true;
     expect((await h.engine.edit("c1", "x")).ok).toBe(true);
   });
@@ -571,7 +705,7 @@ describe("callbacks", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const h = make({
       onCommentsChange: () => { throw new Error("boom"); },
-      onLocalChange: () => calls.push("local"),
+      onCommentLocalChange: () => calls.push("local"),
     });
     await h.engine.create({ rowId: "r1", columnId: "name", text: "x" });
     expect(calls).toEqual(["local"]);
@@ -592,6 +726,36 @@ describe("review fixes", () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(h.engine.fetchState("r1")).toBe("ready");
     expect(calls).toBeGreaterThan(0);
+  });
+
+  it("refetches a returned row once the fetch that scrolling away aborted settles late", async () => {
+    vi.useFakeTimers();
+    const pending: ((answer: CellComment[]) => void)[] = [];
+    const h = make({ fetchComments: () => new Promise<CellComment[]>((resolve) => pending.push(resolve)) });
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r2"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    const callsBeforeSettle = pending.length;
+    pending[0]!([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(pending.length).toBe(callsBeforeSettle + 1);
+    pending.at(-1)!([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.engine.fetchState("r1")).toBe("ready");
+  });
+
+  it("reports no timeout for a fetch that scrolling away aborted", async () => {
+    vi.useFakeTimers();
+    const onCommentFetchError = vi.fn();
+    const h = make({ fetchComments: () => new Promise<CellComment[]>(() => {}), onCommentFetchError });
+    h.engine.noteRowsRendered(["r1"]);
+    await vi.advanceTimersByTimeAsync(200);
+    h.engine.noteRowsRendered(["r2"]);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(onCommentFetchError.mock.calls.filter(([ctx]) => (ctx as { rowIds: string[] }).rowIds.includes("r1"))).toEqual([]);
   });
 
   it("an edited retry keeps the conflict's base version, so a newer remote edit is not overwritten silently", async () => {
@@ -677,5 +841,16 @@ describe("stale rejection warning", () => {
 
   it("stays silent when fetchComments refetches the row", async () => {
     expect(await editStale({ fetchComments: async () => [] })).toBe(0);
+  });
+});
+
+describe("consumer callbacks", () => {
+  it("sends a rejecting onCommentLocalChange to console.error, like its throw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = make({ onCommentLocalChange: () => Promise.reject(new Error("consumer bug")) });
+    await h.engine.create({ rowId: "r1", columnId: "name", text: "hi" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(error).toHaveBeenCalledWith("[data-grid-comments] a comments callback threw:", expect.objectContaining({ message: "consumer bug" }));
+    error.mockRestore();
   });
 });

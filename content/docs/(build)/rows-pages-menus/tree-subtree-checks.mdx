@@ -1,0 +1,69 @@
+---
+title: Check tree subtrees
+description: Make a checked tree parent check its descendants, also under a closed parent, with checkSubtree.
+icon: ListChecks
+type: task
+aliases: ["checkSubtree", "check children", "cascade checks", "subtree selection", "mixed checkbox"]
+---
+
+On a tree, a check covers only its own row by default, and it stays while the parent of the row is closed. The header checkbox checks every row of the tree, also under closed parents, or the rows of the shown page. Delete, duplicate, copy, cut, clear, export, and `getSelectedRows()` take every checked row. Without a filter or page, a row added after a header check comes in checked. Of two rows with one id, a check goes to the first. A server tree keeps only the checks of the rows in view.
+
+<ComponentPreview name="data-grid-tree-checks-demo" />
+
+Set `checkSubtree` to make a checked parent check its descendants, also the rows under a closed parent:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { treeData } from "@/components/data-grid/tree-data";
+
+type Task = { id: string; parentId: string | null; name: string };
+const columns = defineColumns<Task>()([
+  { id: "name", header: "Name", accessorKey: "name" },
+]);
+const rows: Task[] = [
+  { id: "1", parentId: null, name: "Launch" },
+  { id: "2", parentId: "1", name: "Write the docs" },
+];
+export function TaskTree() {
+  return (
+    <DataGrid aria-label="Tasks"
+      defaultData={rows}
+      columns={columns}
+      getRowId={(row) => row.id}
+      tree={treeData}
+      getParentId={(row) => row.parentId}
+      rowMarkers="checkbox"
+      checkSubtree
+    />
+  );
+}
+```
+
+- A parent shows a mixed box while some of its descendants are checked and some are not. A mixed parent is not a checked row.
+- On a local tree, delete, duplicate, copy, cut, clear, export, `getSelectedRows()`, and `onSelectionChange` take every checked row, closed rows included. `onBeforeDeleteRows` gets the full list.
+- A check covers the rows that matched when you made it. If you check a parent under a filter, its hidden children stay unchecked.
+- Move stays off in a tree.
+- The grid reads `checkSubtree` once, when it mounts. To change it, remount the grid with a new `key`.
+
+## Copies of a parent [#copies]
+
+When duplicate copies a parent and its children in one action, `duplicateRow(row, index, ctx)` gets `ctx.parentId`. For a child it is the id of the copy of its parent, else the parent id of the source. Give the copy that parent id. If a copy names another parent, the grid warns once.
+
+## Server trees [#server]
+
+A server tree holds only the rows it loaded. With `checkSubtree`, `getSelectedRows()` returns mode `"tree"`. Read it with `parseTreeSelection`.
+
+- Copy and export take the loaded rows. While a checked row has unloaded descendants, the live region reads `labels.grid.checkedRowsUnloaded`.
+- Cut and clear change nothing while a checked row has unloaded descendants, and the grid warns once. On a read-only grid, Ctrl+X then copies nothing either, so a cut never takes part of the checked rows.
+- The status bar stats show `≈` and read `labels.statusBar.approximateUnloaded`.
+- Delete and duplicate stay off, as on every server tree.
+
+A grid with `totalRowCount` and no server tree shows its rows flat, so it ignores `checkSubtree` with a warning.
+
+<Callout type="warn">If you delete a checked parent, its filter-hidden unchecked children become top-level rows. `onBeforeDeleteRows` does not count them.</Callout>
+
+## Related
+
+- [Tree data](/docs/rows-pages-menus/tree-data)
+- [Checked rows](/docs/selection-shortcuts/checked-rows)
+- [Query selected rows](/docs/rows-live-data/query-selected-rows)

@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export {
   useDataGridPresence,
   useDataGridPresenceHighlights,
@@ -8,11 +8,12 @@ export {
 } from "./use-data-grid-presence";
 export { toPresenceEntries, type ToPresenceEntriesOptions } from "./to-presence-entries";
 export { MAX_RESOLVED_RECTS } from "./presence-overlay";
-export { isRowIdPresenceHighlight, isRowIdRangePresenceHighlight } from "./presence-store";
+export { isPresenceHighlightEntry, isRowIdPresenceHighlight, isRowIdRangePresenceHighlight } from "./presence-store";
 export {
   type ViewRangePresenceHighlight,
   type RowIdPresenceHighlight,
   type RowIdRangePresenceHighlight,
   type PresenceHighlightEntry,
   type PresenceStoreApi,
+  type PresenceStoreState,
 } from "./presence-store";

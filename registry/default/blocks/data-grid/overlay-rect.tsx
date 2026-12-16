@@ -11,14 +11,14 @@ export type OverlayRectProps = {
   /** The rectangle in view indexes: `x` and `width` count visible columns, `y` and `height` count view rows. */
   rect: GridRect;
   /** Classes of each painted part, such as `bg-primary/10` or a border. */
-  className?: string;
+  className?: string | undefined;
   /** Styles of each painted part; the grid-line placement and the pinned layer win over them. */
-  style?: CSSProperties;
+  style?: CSSProperties | undefined;
 };
 
 /**
  * Paints one rectangle of a plugin `Overlay`: clamps it to the rendered rows, splits it at pinned
- * columns, and places each part on the grid lines, out of the pointer path and hidden from
+ * columns and after open detail rows, and places each part on the grid lines, out of the pointer path and hidden from
  * assistive technology, with pinned parts above pinned cells. Renders nothing for a rectangle
  * outside the rendered rows.
  */
@@ -26,9 +26,9 @@ export function OverlayRect({ ctx, rect, className, style }: OverlayRectProps): 
   const clamped = ctx.clampRectToWindow(rect, ctx.clampRowStart, ctx.clampRowEnd, ctx.colCount);
   if (!clamped) return null;
   const parts = hasAnyPin(ctx.pinTrack) ? ctx.splitRectByPinZones(clamped, ctx.pinTrack) : [{ rect: clamped, pinStyle: undefined }];
-  return parts.map(({ rect: part, pinStyle }) => (
+  return parts.flatMap(({ rect: part, pinStyle }) => ctx.rowTracks(part).map((tracks, i) => (
     <div
-      key={part.x}
+      key={`${part.x}-${i}`}
       aria-hidden="true"
       data-pinned={pinStyle ? "" : undefined}
       className={cn("pointer-events-none", className)}
@@ -38,10 +38,9 @@ export function OverlayRect({ ctx, rect, className, style }: OverlayRectProps): 
         inset: 0,
         gridColumnStart: part.x + ctx.colOffset,
         gridColumnEnd: part.x + part.width + ctx.colOffset,
-        gridRowStart: part.y - ctx.windowStart + 1,
-        gridRowEnd: part.y + part.height - ctx.windowStart + 1,
+        ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
       }}
     />
-  ));
+  )));
 }

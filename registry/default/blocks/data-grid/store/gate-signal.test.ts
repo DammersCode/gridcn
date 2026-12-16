@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import { createDataGridStore } from "./create-store";
-import { EMPTY_GATES_PENDING, createGateTracker, type GateName } from "./gate-signal";
+import { EMPTY_GATES_PENDING, createGateTracker, withPayloadSignal, type GateName } from "./gate-signal";
 import { getInternalActions } from "./internal-actions";
 import type { DataGridStoreState, InternalSyncProps } from "./types";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
@@ -33,8 +33,8 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     pending: () => [...store.getState().gatesPending],
     unmount: () => getInternalActions(store)._disposeWrites(),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }
@@ -112,6 +112,24 @@ describe("gate tracker", () => {
     expect([...published[0]!]).toEqual(["import"]);
     release();
     expect(published[1]).toBe(EMPTY_GATES_PENDING);
+  });
+});
+
+describe("withPayloadSignal", () => {
+  const ctx = { signal: new AbortController().signal };
+
+  it("adds the ctx signal as a plain property that a spread keeps", () => {
+    const payload = withPayloadSignal({ rowIds: ["a"] }, ctx);
+    expect(Object.getOwnPropertyDescriptor(payload, "signal")).toMatchObject({ value: ctx.signal, enumerable: true });
+    expect({ ...payload }.signal).toBe(ctx.signal);
+  });
+
+  it("takes a payload that already holds a signal, gives the ctx signal, and leaves the payload alone", () => {
+    const own = Object.freeze({ plan: 1, signal: new AbortController().signal });
+    const payload = withPayloadSignal(own, ctx);
+    expect(payload.signal).toBe(ctx.signal);
+    expect(payload.plan).toBe(1);
+    expect(own.signal).not.toBe(ctx.signal);
   });
 });
 
@@ -324,7 +342,7 @@ describe("createRow signal", () => {
     const d = deferred<Row>();
     const createRow = vi.fn((_index: number, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ createRow });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     expect(createRow.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["createRow"]);
     d.resolve({ id: "x", name: "X" });
@@ -341,7 +359,7 @@ describe("createRow signal", () => {
         return { id: `n${i}`, name: "N" };
       },
     });
-    m.state().actions.insertRows(0, 3, "below");
+    m.state().actions.insertRowsAt(0, 3, "below");
     expect(signals.size).toBe(1);
     expect(m.state().gatesPending).toBe(EMPTY_GATES_PENDING);
   });
@@ -355,7 +373,7 @@ describe("createRow signal", () => {
         return d.promise;
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.unmount();
     expect(signal.aborted).toBe(true);
     d.resolve({ id: "x", name: "X" });
@@ -372,7 +390,7 @@ describe("createRow signal", () => {
         return d.promise;
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ readOnly: true });
     expect(signal.aborted).toBe(true);
     d.resolve({ id: "x", name: "X" });
@@ -389,10 +407,10 @@ describe("createRow signal", () => {
         return signals.length === 1 ? pending : { id: `n${i}`, name: "N" };
       },
     });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ data: rows(["a", "c"]) });
     expect(signals[0]!.aborted).toBe(true);
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(m.ids()).toEqual(["a", "n1", "c"]);
   });
 
@@ -400,7 +418,7 @@ describe("createRow signal", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.unmount();
     d.reject(new Error("aborted"));
     await settle();
@@ -488,10 +506,10 @@ describe("duplicateRow signal", () => {
 describe("onBeforeDeleteRows signal", () => {
   it("passes a signal and shows the gate pending until it settles", async () => {
     const d = deferred<boolean>();
-    const gate = vi.fn((_ctx: { rowIds: readonly string[]; hiddenCount: number; signal: AbortSignal }) => d.promise);
+    const gate = vi.fn((_payload: { rowIds: readonly string[]; hiddenCount: number }, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ onBeforeDeleteRows: gate });
     m.state().actions.deleteRowsAt(viewIndexes([0]));
-    expect(gate.mock.calls[0]![0].signal.aborted).toBe(false);
+    expect(gate.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["onBeforeDeleteRows"]);
     d.resolve(true);
     await settle();
@@ -503,7 +521,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -520,7 +538,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -537,7 +555,7 @@ describe("onBeforeDeleteRows signal", () => {
     const d = deferred<boolean>();
     let signal!: AbortSignal;
     const m = mount({
-      onBeforeDeleteRows: (ctx) => {
+      onBeforeDeleteRows: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -567,11 +585,11 @@ describe("processPaste signal", () => {
 
   it("passes a signal and shows the gate pending until it settles", async () => {
     const d = deferred<string[][] | false>();
-    const gate = vi.fn((_ctx: { cells: string[][]; signal: AbortSignal }) => d.promise);
+    const gate = vi.fn((_payload: { cells: string[][] }, _ctx: { signal: AbortSignal }) => d.promise);
     const m = mount({ processPaste: gate });
     m.state().actions.selectCellAt({ row: 0, col: 0 });
     paste(m, "x");
-    expect(gate.mock.calls[0]![0].signal.aborted).toBe(false);
+    expect(gate.mock.calls[0]![1].signal.aborted).toBe(false);
     expect(m.pending()).toEqual(["processPaste"]);
     d.resolve([["server"]]);
     await settle();
@@ -583,7 +601,7 @@ describe("processPaste signal", () => {
     const d = deferred<string[][] | false>();
     let signal!: AbortSignal;
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -601,7 +619,7 @@ describe("processPaste signal", () => {
     const d = deferred<string[][] | false>();
     let signal!: AbortSignal;
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signal = ctx.signal;
         return d.promise;
       },
@@ -619,7 +637,7 @@ describe("processPaste signal", () => {
     const signals: AbortSignal[] = [];
     const results = [new Promise<string[][] | false>(() => {}), Promise.resolve([["second"]])];
     const m = mount({
-      processPaste: (ctx) => {
+      processPaste: (_payload, ctx) => {
         signals.push(ctx.signal);
         return results.shift()!;
       },
@@ -637,7 +655,7 @@ describe("processPaste signal", () => {
   it("a sync gate gets a signal and never shows pending", () => {
     const signals: AbortSignal[] = [];
     const m = mount({
-      processPaste: ({ cells, signal }) => {
+      processPaste: ({ cells }, { signal }) => {
         signals.push(signal);
         return cells;
       },
@@ -654,7 +672,7 @@ describe("controlled data (server path)", () => {
     const onDataChange = vi.fn();
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise, onDataChange });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     m.sync({ readOnly: true, onDataChange });
     d.resolve({ id: "x", name: "X" });
     await settle();

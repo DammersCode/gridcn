@@ -1,8 +1,11 @@
-import { forEachFilterSpec } from "../sort-filter/filter-tree";
+import { activeFilters, forEachFilterSpec } from "../sort-filter/filter-tree";
 import { serverSpecKey, serverSpecOf } from "../server-spec";
 import type { DataOp, FilterJoinOperator, FilterNode, SortSpec } from "../types";
-import type { DataWriteContext } from "./data-write";
+import type { DataWriteContext } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
+import { at as itemAt } from "../lib/typed";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 export const NO_STALE_ROWS: ReadonlySet<string> = new Set();
 
@@ -14,7 +17,7 @@ export function serverSpecColumns(s: SpecInputs): ReadonlySet<string> | "all" | 
   if (s.sortMode === "server") for (const sort of s.sortState) columns.add(sort.columnId);
   if (s.filterMode === "server") {
     if (s.searchText !== "") return "all";
-    forEachFilterSpec(s.filterState, (filter) => columns.add(filter.columnId));
+    forEachFilterSpec(activeFilters(s.filterState), (filter) => columns.add(filter.columnId));
   }
   return columns.size > 0 ? columns : null;
 }
@@ -48,16 +51,16 @@ export function markStaleRows(
   let added: string[] | null = null;
   let touched = false;
   for (let i = 0; i < ops.length; i++) {
-    const op = ops[i]!;
+    const op = itemAt(ops, i);
     if (op.type !== "update" || !op.cells) continue;
     const reads = columns !== null && (columns === "all" || op.cells.some((cell) => columns.has(cell.columnId)));
     if (reads) touched = true;
     const known = ctx.staleRows.get(op.rowId);
     if (known) {
       known.row = op.row;
-      known.index = touchedRows[i]!;
+      known.index = itemAt(touchedRows, i);
     } else if (reads) {
-      ctx.staleRows.set(op.rowId, { row: op.row, index: touchedRows[i]! });
+      ctx.staleRows.set(op.rowId, { row: op.row, index: itemAt(touchedRows, i) });
       (added ??= []).push(op.rowId);
     }
   }
@@ -73,7 +76,7 @@ export function requestReshape(ctx: DataWriteContext, warn: (message: string) =>
   }
   if (ctx.warnedReshape) return;
   ctx.warnedReshape = true;
-  warn('reorder: "immediate" on a server sort or filter marks the rows stale and asks useDataGridServerRows to place them again, but no such hook is mounted; refetch the rows yourself');
+  if (process.env.NODE_ENV !== "production") warn('reorder: "immediate" on a server sort or filter marks the rows stale and asks useDataGridServerRows to place them again, but no such hook is mounted; refetch the rows yourself');
 }
 
 /** Points the stale rows that an own write replaced at their new row object, so only a delivery from the server unmarks them. */
@@ -121,10 +124,10 @@ export function staleStateAfterPrune(ctx: DataWriteContext, previous: ReadonlySe
   return ctx.staleRows.size === 0 ? NO_STALE_ROWS : new Set(ctx.staleRows.keys());
 }
 
-/** True when the server spec of `next` differs from the one of `previous`; compared by content. */
-type SpecState = { sortState: SortSpec[]; filterState: FilterNode[]; filterJoin: FilterJoinOperator; searchText: string };
+type SpecState = { sortState: SortSpec[]; filterState: FilterNode[]; filterJoin: FilterJoinOperator; searchText: string; searchOptions: DataGridStoreState["searchOptions"] };
 
+/** True when the server spec of `next` differs from the one of `previous`; compared by content. */
 export function serverSpecChanged(previous: SpecState, next: SpecState): boolean {
-  if (previous.sortState === next.sortState && previous.filterState === next.filterState && previous.filterJoin === next.filterJoin && previous.searchText === next.searchText) return false;
+  if (previous.sortState === next.sortState && previous.filterState === next.filterState && previous.filterJoin === next.filterJoin && previous.searchText === next.searchText && previous.searchOptions === next.searchOptions) return false;
   return serverSpecKey(serverSpecOf(previous)) !== serverSpecKey(serverSpecOf(next));
 }

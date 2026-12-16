@@ -116,7 +116,8 @@ async function runScenario(browser, origin, { page: route, run }) {
     check(/\/_next\/static\//.test(await page.content()), "page does not load /_next/static assets of a production build");
     await page.locator('[role="grid"]').first().waitFor();
     await run(page);
-    await page.waitForTimeout(100);
+    // effects and hydration warnings of the scenario's last update log within its next two frames
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     check(problems.length === 0, problems.join("\n"));
     return null;
   } catch (error) {
@@ -403,7 +404,9 @@ async function waitForHttp(url) {
   while (Date.now() < deadline) {
     try {
       if ((await fetch(url)).status === 200) return;
-    } catch {}
+    } catch {
+      // not serving yet; poll again
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error(`next start did not serve ${url} within 60 s`);
@@ -413,7 +416,9 @@ function killTree(pid) {
   try {
     if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
     else process.kill(-pid, "SIGKILL");
-  } catch {}
+  } catch {
+    // the process already exited
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

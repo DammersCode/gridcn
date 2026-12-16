@@ -1,50 +1,58 @@
 /** The cell-type names the column map understands. A custom cell type declares `kind` instead. */
 export type ColumnType = "text" | "number" | "checkbox" | "select" | "date" | "url" | "longText";
+/** The behavior of a custom cell type: the built-in type that the query layer filters, sorts, and writes it as. */
 export type ColumnKind = "text" | "number" | "checkbox" | "select" | "date";
+/** The stored number type of a `number` column. */
 export type NumericType = "int2" | "int4" | "int8" | "float" | "decimal";
+/** How a `date` column stores its values: a native date type, ISO text, or epoch milliseconds or seconds. */
 export type DateStorage = "native" | "iso-text" | "epoch-ms" | "epoch-s";
-export type AggregateReducer = "sum" | "avg" | "min" | "max" | "count";
+/** The reducer of the flat totals of a column. The `AggregateReducer` of `data-grid` also takes a function. */
+export type ServerAggregateReducer = "sum" | "avg" | "min" | "max" | "count";
+/** @deprecated Use {@link ServerAggregateReducer}; this name clashes with the `AggregateReducer` of `data-grid`. */
+export type AggregateReducer = ServerAggregateReducer;
+/** The physical PostgreSQL type of a `text` or `select` column that is not text. */
 export type NativeStringType = "enum" | "uuid";
+/** The value shape that a custom operator takes: none, one value, a pair, or a list. */
 export type OperatorInput = "none" | "single" | "range" | "list";
 
 /** A custom operator a column accepts next to the 15 built-ins. */
 export type ColumnOperator = { id: string; label: string; input: OperatorInput };
 
-/** What a request may do with one column, and how the column is stored. */
+/** What a request can do with one column, and how the column is stored. */
 export type ColumnSpec = {
   /** Grid cell-type name. `url` and `longText` behave as `text`. A name outside the list needs `kind`. */
   type: ColumnType | (string & {});
   /** Behavior of a custom cell type. */
-  kind?: ColumnKind;
+  kind?: ColumnKind | undefined;
   /** Physical column name when it differs from the id. */
-  field?: string;
-  primaryKey?: boolean;
+  field?: string | undefined;
+  primaryKey?: boolean | undefined;
   /** Never selected, filtered, sorted, searched, or aggregated for the client; usable by `rowScope`. */
-  serverOnly?: boolean;
+  serverOnly?: boolean | undefined;
   /** Quick search covers only columns that set this. */
-  searchable?: boolean;
+  searchable?: boolean | undefined;
   /** `false` rejects a filter on the column. Default `true`. */
-  filterable?: boolean;
+  filterable?: boolean | undefined;
   /** `false` rejects a sort on the column. Default `true`. */
-  sortable?: boolean;
+  sortable?: boolean | undefined;
   /** A write or import refuses a blank value. It promises no NOT NULL. */
-  required?: boolean;
-  caseSensitive?: boolean;
+  required?: boolean | undefined;
+  caseSensitive?: boolean | undefined;
   /** A stored `''` is a value, not empty. */
-  keepBlankText?: boolean;
+  keepBlankText?: boolean | undefined;
   /** A `date` column that holds instants; day-bound expansion applies to it. */
-  time?: boolean;
-  storage?: DateStorage;
+  time?: boolean | undefined;
+  storage?: DateStorage | undefined;
   /** Physical PostgreSQL type of a `text` or `select` column that is not text. */
-  native?: NativeStringType;
+  native?: NativeStringType | undefined;
   /** Physical number type. Required on every `number` column. */
-  numeric?: NumericType;
+  numeric?: NumericType | undefined;
   /** Decimal places of a `decimal` column. */
-  scale?: number;
-  choices?: readonly string[];
-  maxLength?: number;
-  aggregate?: AggregateReducer;
-  operators?: readonly ColumnOperator[];
+  scale?: number | undefined;
+  choices?: readonly string[] | undefined;
+  maxLength?: number | undefined;
+  aggregate?: ServerAggregateReducer | undefined;
+  operators?: readonly ColumnOperator[] | undefined;
 };
 
 /** A column after validation. */
@@ -52,9 +60,9 @@ export type PlanColumn = Readonly<{
   id: string;
   field: string;
   kind: ColumnKind;
-  numeric?: NumericType;
-  scale?: number;
-  native?: NativeStringType;
+  numeric?: NumericType | undefined;
+  scale?: number | undefined;
+  native?: NativeStringType | undefined;
   time: boolean;
   storage: DateStorage;
   caseSensitive: boolean;
@@ -65,9 +73,9 @@ export type PlanColumn = Readonly<{
   searchable: boolean;
   filterable: boolean;
   sortable: boolean;
-  choices?: readonly string[];
-  maxLength?: number;
-  aggregate?: AggregateReducer;
+  choices?: readonly string[] | undefined;
+  maxLength?: number | undefined;
+  aggregate?: ServerAggregateReducer | undefined;
   operators: ReadonlyMap<string, ColumnOperator>;
   type: string;
 }>;
@@ -75,22 +83,24 @@ export type PlanColumn = Readonly<{
 /** Whether the column holds text: a `text` or a `select` column. */
 export const isTextual = (column: PlanColumn): boolean => column.kind === "text" || column.kind === "select";
 
+/** The options of `defineColumnMap`. */
 export type ColumnMapOptions<Id extends string = string> = {
   /** Unique, non-null, non-`serverOnly` columns that order rows when the map has no `primaryKey`. */
-  tieBreaker?: readonly Id[];
+  tieBreaker?: readonly Id[] | undefined;
 };
 
-declare const columnMapBrand: unique symbol;
+// module-private, so only defineColumnMap builds a ColumnMap; `Id | null` keeps the brand covariant in Id
+const columnMapBrand: unique symbol = Symbol("ColumnMap");
 
-/** The allow-list, the projection, and the semantics of the columns a request may name. */
+/** The allow-list, the projection, and the semantics of the columns a request can name. */
 export type ColumnMap<Id extends string = string> = {
-  readonly [columnMapBrand]: Id;
+  readonly [columnMapBrand]: Id | null;
   /** Every column, `serverOnly` included, by id. */
   readonly byId: ReadonlyMap<string, PlanColumn>;
   /** The columns the client sees, in map order. */
   readonly visible: readonly PlanColumn[];
   /** The columns that give rows a total order. */
-  readonly tieBreaker: readonly PlanColumn[];
+  readonly tieBreaker: readonly [PlanColumn, ...PlanColumn[]];
 };
 
 export const MAX_SEARCH_COLUMNS = 16;
@@ -106,13 +116,14 @@ const BUILT_IN_KINDS = new Map<string, ColumnKind>([
 ]);
 const NUMERIC_TYPES: ReadonlySet<string> = new Set<NumericType>(["int2", "int4", "int8", "float", "decimal"]);
 const STORAGES: ReadonlySet<string> = new Set<DateStorage>(["native", "iso-text", "epoch-ms", "epoch-s"]);
-const REDUCERS: ReadonlySet<string> = new Set<AggregateReducer>(["sum", "avg", "min", "max", "count"]);
+const REDUCERS: ReadonlySet<string> = new Set<ServerAggregateReducer>(["sum", "avg", "min", "max", "count"]);
 const INPUTS: ReadonlySet<string> = new Set<OperatorInput>(["none", "single", "range", "list"]);
 const BUILT_IN_OPERATOR_IDS: ReadonlySet<string> = new Set([
   "contains", "notContains", "equals", "notEquals", "startsWith", "endsWith", "empty", "notEmpty",
   "gt", "gte", "lt", "lte", "isBetween", "isAnyOf", "isNoneOf",
 ]);
 
+/** Whether `id` names one of the 15 built-in filter operators. */
 export function isBuiltInOperatorId(id: string): boolean {
   return BUILT_IN_OPERATOR_IDS.has(id);
 }
@@ -123,6 +134,7 @@ function fail(id: string, message: string): never {
 
 function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   const kind = spec.kind ?? BUILT_IN_KINDS.get(spec.type);
+  if (kind === undefined && spec.type === "multiSelect") fail(id, `has type "multiSelect", which holds a list; data-grid-server-query maps no list column. Leave it out of the map and load and save it in your own handler`);
   if (kind === undefined) return fail(id, `has type "${spec.type}"; declare \`kind\` for a custom cell type`);
   if (spec.field !== undefined && (typeof spec.field !== "string" || spec.field === "")) fail(id, "has an empty field");
   if (kind === "number") {
@@ -135,6 +147,7 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   }
   if (spec.storage !== undefined && !STORAGES.has(spec.storage)) fail(id, `has unknown storage "${spec.storage}"`);
   if (spec.time && kind !== "date") fail(id, "sets `time` on a column that is not a date");
+  if ((spec.storage === "epoch-s" || spec.storage === "epoch-ms") && !spec.time) fail(id, `has storage "${spec.storage}" without \`time: true\`; an epoch holds an instant`);
   if (spec.aggregate !== undefined) {
     if (!REDUCERS.has(spec.aggregate)) fail(id, `has unknown aggregate "${spec.aggregate}"`);
     if ((spec.aggregate === "sum" || spec.aggregate === "avg") && kind !== "number") fail(id, `cannot ${spec.aggregate} a column that is not a number`);
@@ -172,6 +185,23 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
   });
 }
 
+function tieBreakerOf(byId: ReadonlyMap<string, PlanColumn>, primaryKey: PlanColumn | undefined, ids: readonly string[]): readonly [PlanColumn, ...PlanColumn[]] {
+  const [firstId, ...restIds] = ids;
+  if (firstId === undefined) {
+    if (primaryKey) return [primaryKey];
+    throw new Error("defineColumnMap: mark one column `primaryKey` or pass `tieBreaker`, so every sort is a total order");
+  }
+  if (primaryKey) throw new Error("defineColumnMap: pass `primaryKey` or `tieBreaker`, not both");
+  const seen = new Set<PlanColumn>();
+  const resolve = (id: string): PlanColumn => {
+    const column = byId.get(id);
+    if (!column || column.serverOnly || seen.has(column)) throw new Error(`defineColumnMap: tieBreaker "${id}" is unknown, serverOnly, or repeated`);
+    seen.add(column);
+    return column;
+  };
+  return [resolve(firstId), ...restIds.map(resolve)];
+}
+
 /**
  * Validates the columns of a table and returns the map every query reads. A column maps to one physical column.
  *
@@ -184,28 +214,18 @@ function resolveColumn(id: string, spec: ColumnSpec): PlanColumn {
  */
 export function defineColumnMap<const C extends Record<string, ColumnSpec>>(columns: C, options: ColumnMapOptions<keyof C & string> = {}): ColumnMap<keyof C & string> {
   const byId = new Map<string, PlanColumn>();
-  for (const id of Object.keys(columns)) byId.set(id, resolveColumn(id, columns[id]!));
+  for (const [id, spec] of Object.entries<ColumnSpec>(columns)) byId.set(id, resolveColumn(id, spec));
   if (byId.size === 0) throw new Error("defineColumnMap: the map needs at least one column");
   const primaryKeys = [...byId.values()].filter((column) => column.primaryKey);
   if (primaryKeys.length > 1) throw new Error("defineColumnMap: at most one primaryKey; use `tieBreaker` for a composite key");
-  const tieBreakerIds = options.tieBreaker ?? [];
-  const tieBreaker: PlanColumn[] = [];
-  if (primaryKeys.length === 1 && tieBreakerIds.length === 0) tieBreaker.push(primaryKeys[0]!);
-  else if (tieBreakerIds.length > 0) {
-    if (primaryKeys.length === 1) throw new Error("defineColumnMap: pass `primaryKey` or `tieBreaker`, not both");
-    for (const id of tieBreakerIds) {
-      const column = byId.get(id);
-      if (!column || column.serverOnly || tieBreaker.includes(column)) throw new Error(`defineColumnMap: tieBreaker "${id}" is unknown, serverOnly, or repeated`);
-      tieBreaker.push(column);
-    }
-  } else throw new Error("defineColumnMap: mark one column `primaryKey` or pass `tieBreaker`, so every sort is a total order");
+  const tieBreaker = tieBreakerOf(byId, primaryKeys[0], options.tieBreaker ?? []);
   const searchable = [...byId.values()].filter((column) => column.searchable && !column.serverOnly);
   if (searchable.length > MAX_SEARCH_COLUMNS) throw new Error(`defineColumnMap: at most ${MAX_SEARCH_COLUMNS} searchable columns`);
   const visible = [...byId.values()].filter((column) => !column.serverOnly);
-  return Object.freeze({ byId, visible, tieBreaker }) as unknown as ColumnMap<keyof C & string>;
+  return Object.freeze({ [columnMapBrand]: null, byId, visible, tieBreaker });
 }
 
-/** The internal view of a map; the brand type hides it from callers. */
-export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] } {
-  return columns as unknown as { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly PlanColumn[] };
+/** The internal view of a map. */
+export function mapOf(columns: ColumnMap): { byId: ReadonlyMap<string, PlanColumn>; visible: readonly PlanColumn[]; tieBreaker: readonly [PlanColumn, ...PlanColumn[]] } {
+  return columns;
 }

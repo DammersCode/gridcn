@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi, type MockInstance } from "vitest";
 import { render } from "vitest-browser-react";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { DataGridPrintButton } from "./data-grid-io";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
@@ -89,6 +89,26 @@ describe("DataGridPrintButton (browser)", () => {
     }
   });
 
+  it("writes the cut-off note with the button's own labels", async () => {
+    const { spy, restore } = stubIframePrint();
+    try {
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridPrintButton options={{ maxRows: 1 }} labels={{ printTruncated: (shown, total) => `Nur ${shown} von ${total}` }} />
+          <DataGridRoot className="h-[200px]">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Print" }));
+      await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+      expect(document.querySelector("iframe")!.contentDocument!.body.textContent).toContain("Nur 1 von 2");
+    } finally {
+      restore();
+    }
+  });
+
   it("prints the rows an API-fed grid holds, as text, and not the rest of the server result", async () => {
     const { spy, restore } = stubIframePrint();
     const hostile = "<img src=x onerror=alert(1)>";
@@ -122,6 +142,28 @@ describe("DataGridPrintButton (browser)", () => {
       expect(cells[0]).toBe(hostile);
       expect(doc.querySelector("tbody img")).toBeNull();
       expect(cells).not.toContain("Person 5");
+    } finally {
+      restore();
+    }
+  });
+
+  it("hands a failed print to onError as a print-failed event, and a retry from onError prints again", async () => {
+    const { restore } = stubIframePrint();
+    try {
+      const failure = new Error("source failed");
+      const source = vi.fn(() => Promise.reject(failure));
+      const onError = vi.fn((event: GridErrorEvent) => {
+        if (onError.mock.calls.length === 1) event.retry?.();
+      });
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridPrintButton options={{ source }} onError={onError} />
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Print" }));
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+      expect(source).toHaveBeenCalledTimes(2);
+      expect(onError.mock.calls[0]![0]).toMatchObject({ code: "print-failed", message: "Print failed", error: failure });
     } finally {
       restore();
     }

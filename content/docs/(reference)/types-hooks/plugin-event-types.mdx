@@ -1,0 +1,51 @@
+---
+title: Plugin and event types
+icon: Puzzle
+description: Look up the shape of the plugin, event, detail, and clipboard types of data-grid, such as DataGridPlugin, GridErrorEvent, and PluginMenuItem.
+type: reference
+aliases: ["plugin types", "event types", "grid error event", "plugin menu item"]
+---
+
+These types of the `data-grid` module serve plugins and the event props. The [other types](/docs/types-hooks/exported-types) cover addresses, selection, data changes, and the store.
+
+## Plugins [#plugins]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `DataGridPlugin<TData>` | `{ name, Overlay?, rowBands?, onDataChange?, commands?, keymap?, Mount? }` | One entry of the `plugins` prop. |
+| `PluginRowBands` | `{ top?, bottom?, render }` | The rows a plugin adds above and below the data. |
+| `RowBandRenderCtx` | The layout of one band | The argument of `render`. |
+| `DataGridPluginCtx<TData>` | `{ api }` | The context of the `onDataChange` observer. |
+| `OverlayPluginCtx` | The window and pin helpers | The props of an `Overlay` component. |
+| `OverlayRectProps` | `{ ctx, rect, className?, style? }` | The props of `OverlayRect`, which paints one `GridRect` of an `Overlay`. `data-grid-sdk` exports both. |
+| `PinTrackData` | `{ pins, trackLefts, trackRights, renderedUnpinnedRange }` | The pin and track data per column that an overlay segment needs to sit over a pinned cell. |
+| `RectSegment` | `{ rect, pin?, pinStyle? }` | One pin zone of a `GridRect`, with the style of a pinned zone. The unpinned middle segment has no `pin`. |
+| `LiveAnnouncementKind` | `"rowMove"`, `"results"`, `"groupExpanded"`, and 16 more | The `kind` of a live region announcement. `data-grid-sdk` exports it. [Live region messages](/docs/accessibility/live-region-messages#read-message) lists every kind. |
+| `RowTrack` | `{ gridRowStart, gridRowEnd, marginBlockEnd? }` | The grid-row placement of one overlay piece that `rowTracks` returns. `marginBlockEnd` is the px of an open detail row that the piece leaves out at its end. |
+| `PluginCellMenuCtx` | `{ rowId, viewRowIndex, columnId, targetRowIds, actions }` | The cell that a plugin's `cellMenuItems` builds items for. |
+| `PluginCellMenuItems` | `(ctx) => PluginMenuItem[]` | The `cellMenuItems` member of a plugin. |
+| `PluginMenuItem` | `{ id, label, onClick?, … } \| { id, separator: true }` | One item or separator that a plugin adds to the cell menu. |
+| `BivariantMethod<F>` | The function type `F` | `F` with a method's parameter check, so a callback for a narrower row type still fits. |
+
+[Plugin API](/docs/plugins/plugin-contract) covers the members.
+
+## Events [#events]
+
+| Type | Shape | Meaning |
+| --- | --- | --- |
+| `GridEditEndEvent` | `ViewCellRef & { result }` | The argument of `onEditEnd`. `result` is `"commit"` or `"cancel"`. |
+| `GridBulkValidationError` | `{ rowId, columnId, viewRowIndex, value, message }` | One cell that a bulk write refused. |
+| `GridErrorEvent` | `{ code, message, error, rowIds?, columnId?, retry? }` | The argument of `onError`: one failed load, save, or add-on request. See [Operational errors](/docs/events-state/event-shapes#operational-errors). |
+| `GridErrorCode` | A string union that stays open | The `code` of a `GridErrorEvent`, such as `"load-failed"` or `"save-refused"`. A plugin can send a code of its own. |
+| `GridValidationErrorEvent` | `{ source, rejected }` | The argument of `onValidationError`. `source` is the `source` of the write, the type of `DataChange["source"]`. |
+| `DetailRenderCtx<TData>` | `{ row, rowId, viewRowIndex, dataRowIndex, close }` | The argument of `renderDetail`. |
+| `RowHeightCtx` | `{ rowHeight }` | The last argument of `getRowHeight` and `detailHeight`. |
+| `ClipboardProcessCtx<TData>` | `{ row, column }` | The row and the column that `processCellForClipboard` and `processCellFromClipboard` share. |
+| `UseDataGridClipboardOptions` | `{ sanitizeFormulas? }` | The options of `useDataGridClipboard`. `sanitizeFormulas` prefixes formula-like cells with `'` in the copied text. |
+
+[Edit and validation events](/docs/events-state/edit-validation-events) lists the moment each one fires.
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the other types of the main module.
+- [Plugin contract](/docs/plugins/plugin-contract): how a plugin uses them.

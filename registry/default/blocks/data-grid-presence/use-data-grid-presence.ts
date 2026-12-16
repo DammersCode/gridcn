@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { useStore } from "zustand";
 import { useDataGridRowIdToViewRow, useDataGridVisibleColumns, type DataGridPlugin, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev, useDataGridStoreApi, viewRowsMoved, visibleColumnsMoved } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, useDataGridStoreApi, usePluginOptions, viewRowsMoved, visibleColumnsMoved, type PluginOptionsStore } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import {
   createPresenceStore,
   isRowIdPresenceHighlight,
@@ -15,17 +16,19 @@ import {
   type RowIdRangePresenceHighlight,
 } from "./presence-store";
 import { renderPresenceOverlay, resolveHighlights } from "./presence-overlay";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridPresence}. */
 export type UseDataGridPresenceOptions = {
-  /** Cap on the rects one range entry may paint (default {@link MAX_RESOLVED_RECTS}, 1024). Lower it to protect a dense overlay, raise it for a known-large remote selection. */
-  maxRects?: number;
+  /** Cap on the rects one range entry can paint (default {@link MAX_RESOLVED_RECTS}, 1024). Lower it to protect a dense overlay, raise it for a known-large remote selection. */
+  maxRects?: number | undefined;
   /**
    * Called after the overlay commits (not while it renders), once each time a range entry's
    * `(kept, total)` changes while its fragments exceed the cap — downsample the remote selection or
    * filter it. It is safe to set React state in it.
    */
-  onExcessRects?: (ctx: ExcessRectsContext) => void;
+  onExcessRects?: ((ctx: ExcessRectsContext) => void) | undefined;
 };
 
 /** What {@link UseDataGridPresenceOptions.onExcessRects} receives. */
@@ -65,26 +68,20 @@ export type UseDataGridPresenceResult = {
  *
  * A hook (not a `<DataGridPresence>` component) is the simplest wiring here: the plugin must be
  * threaded into `plugins` on `DataGridProvider`, which sits ABOVE anywhere a child component
- * could register it — a hook called once in the consumer's own component (before rendering the
+ * can register it — a hook called once in the consumer's own component (before rendering the
  * provider) avoids that inversion entirely, with no new context needed.
  */
 export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): UseDataGridPresenceResult {
   const [store] = useState(() => createPresenceStore());
-
-  // the plugin closures are memoized once; option callbacks read through refs so a new callback
-  // identity (a re-rendering consumer) never re-creates the plugin
-  const maxRectsRef = useRef(options.maxRects);
-  maxRectsRef.current = options.maxRects;
-  const onExcessRectsRef = useRef(options.onExcessRects);
-  onExcessRectsRef.current = options.onExcessRects;
+  const optionsStore = usePluginOptions(options);
 
   const plugin = useMemo<DataGridPlugin<unknown>>(
     () => ({
       name: "presence",
-      Overlay: createPresenceOverlay(store, maxRectsRef, onExcessRectsRef),
+      Overlay: createPresenceOverlay(store, optionsStore),
       Mount: createPresenceMount(store),
     }),
-    [store],
+    [store, optionsStore],
   );
 
   return {
@@ -96,52 +93,41 @@ export function useDataGridPresence(options: UseDataGridPresenceOptions = {}): U
   };
 }
 
+const MAX_WARNED_KEYS = 100;
+
 /** The plugin's overlay component, closed over the add-on's local store; its hooks subscribe only `DataGridOverlays` (the component rendering it). */
 function createPresenceOverlay(
   store: PresenceStoreApi,
-  maxRectsRef: { current: number | undefined },
-  onExcessRectsRef: { current: ((ctx: ExcessRectsContext) => void) | undefined },
+  options: PluginOptionsStore<UseDataGridPresenceOptions>,
 ): ComponentType<OverlayPluginCtx> {
-  // per-instance (per plugin closure) once-warns: the overlay re-runs on every DataGridOverlays
-  // render, so a persistently hidden/unknown column must not re-warn on every render
-  const warnedColumns = new Set<string>();
-  const warnedRangeIssues = new Set<string>();
+  // Per-instance once-warns: the overlay re-runs on every render. Peers send any number of ids, so the set stays empty in production and stops at a cap.
+  const warned = new Set<string>();
+  const firstWarning = (key: string): boolean => {
+    if (process.env.NODE_ENV === "production" || warned.has(key) || warned.size >= MAX_WARNED_KEYS) return false;
+    warned.add(key);
+    return true;
+  };
   const warnDroppedColumn = (entry: RowIdPresenceHighlight): void => {
-    const key = `${entry.id}:${entry.columnId}`;
-    if (warnedColumns.has(key)) return;
-    warnedColumns.add(key);
-    warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
+    if (firstWarning(`${entry.id}:${entry.columnId}`)) warnDev(`presence entry "${entry.id}" references column "${entry.columnId}" which is not in the visible columns (hidden or unknown); the entry is dropped`);
   };
   const warnUnresolvedColumns = (entry: RowIdRangePresenceHighlight, unresolvedCount: number): void => {
-    const key = `unresolved:${entry.id}`;
-    if (warnedRangeIssues.has(key)) return;
-    warnedRangeIssues.add(key);
-    warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
+    if (firstWarning(`unresolved:${entry.id}`)) warnDev(`presence entry "${entry.id}" has ${unresolvedCount} columnId(s) not in the visible columns (hidden or unknown); those cells are dropped`);
   };
   const reportedExcess = new Map<string, string>();
   const callExcessRects = (ctx: ExcessRectsContext): void => {
-    try {
-      onExcessRectsRef.current?.(ctx);
-    } catch (error) {
-      console.error("[data-grid-presence] onExcessRects threw", error);
-    }
+    callIsolated("useDataGridPresence onExcessRects threw:", () => options.getState().onExcessRects?.(ctx), "[data-grid-presence]");
   };
   const warnExcessRects = (entry: RowIdRangePresenceHighlight, kept: number, total: number): void => {
-    const key = `excess:${entry.id}`;
-    if (warnedRangeIssues.has(key)) return;
-    warnedRangeIssues.add(key);
-    warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
+    if (firstWarning(`excess:${entry.id}`)) warnDev(`presence entry "${entry.id}" resolves to ${total} fragments, above the ${kept}-rect budget; the excess is not painted (downsample the remote selection or filter it)`);
   };
 
   function PresenceOverlay(ctx: OverlayPluginCtx): ReactNode {
     const highlights = usePresenceHighlights(store);
     const rowIdToViewRow = useDataGridRowIdToViewRow();
     const visibleColumns = useDataGridVisibleColumns();
-    // memoized on the inputs' identity: local selection/keystroke re-renders of DataGridOverlays
-    // must not re-run the resolve math or re-allocate the rect objects the memoized overlay nodes
-    // compare. maxRects is read through the ref but placed in the deps so a live change re-resolves
-    // on the next overlay render.
-    const maxRects = maxRectsRef.current;
+    // Memoized on the inputs' identity, so a local selection re-render keeps the rects that the
+    // memoized overlay nodes compare. maxRects sits in the deps, so a live change re-resolves.
+    const maxRects = useStore(options, (o) => o.maxRects);
     const { resolved, excess } = useMemo(() => {
       const excess: ExcessRectsContext[] = [];
       const resolved = resolveHighlights(
@@ -157,7 +143,7 @@ function createPresenceOverlay(
         maxRects,
       );
       return { resolved, excess };
-    }, [highlights, rowIdToViewRow, visibleColumns, warnDroppedColumn, warnUnresolvedColumns, warnExcessRects, maxRects]);
+    }, [highlights, rowIdToViewRow, visibleColumns, maxRects]);
     useEffect(() => {
       const current = new Set<string>();
       for (const ctx of excess) {
@@ -179,7 +165,7 @@ function createPresenceMount(store: PresenceStoreApi): ComponentType {
   function PresenceMount(): ReactNode {
     const gridStoreApi = useDataGridStoreApi();
     useEffect(() => {
-      if (!isDev()) return;
+      if (process.env.NODE_ENV === "production") return;
       let warned = false;
       const viewSpaceActive = () =>
         store.getState().highlights.some((entry) => !isRowIdPresenceHighlight(entry) && !isRowIdRangePresenceHighlight(entry));
@@ -191,7 +177,7 @@ function createPresenceMount(store: PresenceStoreApi): ComponentType {
         }
       });
       return unsubscribe;
-    }, [gridStoreApi, store]);
+    }, [gridStoreApi]);
     return null;
   }
   return PresenceMount;

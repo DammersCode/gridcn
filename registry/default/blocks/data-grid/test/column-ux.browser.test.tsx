@@ -5,6 +5,7 @@ import { defineColumns, DataGrid, DataGridBody, DataGridHeader, DataGridProvider
 import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
+import { clipboardEvent } from "./engine.test-helper";
 
 type Row = { id: string; name: string; email: string; age: number };
 
@@ -50,11 +51,11 @@ async function pointerDrag(from: HTMLElement, toX: number, toY: number, opts?: {
 
 /** Dispatches a native `copy` on the grid root and returns the TSV text — used to observe the
  * column-selection channel, which (like row selection) has no dedicated overlay of its own; it
- * only shows up through the clipboard scope (see use-grid-clipboard.ts's resolveCopyScope). */
+ * only shows up through the clipboard scope (see clipboard/copy-scope.ts's resolveCopyScope). */
 async function copyText(): Promise<string> {
   const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
   const dataTransfer = new DataTransfer();
-  const event = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: dataTransfer });
+  const event = clipboardEvent("copy", dataTransfer);
   grid.dispatchEvent(event);
   await new Promise((r) => setTimeout(r, 0));
   return dataTransfer.getData("text/plain");
@@ -318,10 +319,38 @@ describe("column reorder", () => {
     expect(headerCells().map((h) => h.getAttribute("data-column-id"))).toEqual(before);
   });
 
-  it("a plain click on a header still selects the column (no drag = no reorder)", async () => {
+  it("Escape during a header drag hides the drop line and the release reorders nothing", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const before = headerCells().map((h) => h.getAttribute("data-column-id"));
+    const emailRect = headerCells()[2]!.getBoundingClientRect();
+    const idRect = headerCells()[0]!.getBoundingClientRect();
+    const at = { clientX: emailRect.right - 5, clientY: emailRect.top + emailRect.height / 2 };
+
+    await headerCells()[0]!.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: idRect.left + 2, clientY: idRect.top + idRect.height / 2 }),
+    );
+    for (let i = 0; i < 3; i++) {
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, ...at }));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    await expect.poll(() => document.querySelectorAll("[data-grid-drop-indicator]").length).toBeGreaterThan(0);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await expect.poll(() => document.querySelectorAll("[data-grid-drop-indicator]").length).toBe(0);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, ...at }));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    expect(headerCells().map((h) => h.getAttribute("data-column-id"))).toEqual(before);
+  });
+
+  it("a plain click on a header still selects the column (no drag = no reorder)", async () => {
+    await render(
+      <div style={{ height: 400 }}>
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -329,7 +358,7 @@ describe("column reorder", () => {
     await userEvent.click(nameHeader);
 
     // column-select gesture applied: the whole "name" column is the clipboard copy scope
-    // (selection.columns has no overlay of its own — see use-grid-clipboard.ts's resolveCopyScope).
+    // (selection.columns has no overlay of its own — see clipboard/copy-scope.ts's resolveCopyScope).
     const text = await copyText();
     expect(text.split("\n")[0]).toBe("Person 0");
     expect(text.split("\n")).toHaveLength(20);
@@ -341,7 +370,7 @@ describe("column reorder", () => {
   it("shift+drag across headers always extends the selection range, never reorders", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -388,10 +417,10 @@ describe("column reorder", () => {
 });
 
 describe("sort mode (headerClickBehavior)", () => {
-  it("cycles asc -> desc -> none on repeated plain clicks and renders an indicator + aria-sort", async () => {
+  it("by default cycles asc -> desc -> none on repeated plain clicks and renders an indicator + aria-sort", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="sort" />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -431,10 +460,10 @@ describe("sort mode (headerClickBehavior)", () => {
     expect(emailHeader.querySelector(gridAttrSelector("sortIndicator"))).toBeNull();
   });
 
-  it("'select' mode (default) leaves a plain click selecting the column instead of sorting", async () => {
+  it("'select' mode leaves a plain click selecting the column instead of sorting", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -466,16 +495,12 @@ describe("pinned-edge shadow", () => {
     // the shadow's own transition-opacity means a short wait can sample mid-transition; the
     // data-scrolled-start attribute (the actual signal under test) flips synchronously with the
     // scroll event, so assert on that directly rather than waiting out the CSS transition.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(document.querySelector('[style*="--grid-row-height"]')).toHaveAttribute(GRID_ATTR.scrolledStart);
-    await new Promise((r) => setTimeout(r, 250));
-    expect(getComputedStyle(shadow).opacity).toBe("1");
+    await vi.waitFor(() => expect(document.querySelector('[style*="--grid-row-height"]')).toHaveAttribute(GRID_ATTR.scrolledStart));
+    await vi.waitFor(() => expect(getComputedStyle(shadow).opacity).toBe("1"));
 
     grid.scrollLeft = 0;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 250));
-
-    expect(getComputedStyle(shadow).opacity).toBe("0");
+    await vi.waitFor(() => expect(getComputedStyle(shadow).opacity).toBe("0"));
   });
 
   it("colors edge shadows from --grid-scroll-shadow and marks pinned-band shadows with data-pinned", async () => {
@@ -520,21 +545,23 @@ describe("pinned-edge shadow", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const opacity = (side: "start" | "end" | "top" | "bottom") => getComputedStyle(document.querySelector<HTMLElement>(gridAttrSelector("pinShadow", side))!).opacity;
 
-    await new Promise((r) => setTimeout(r, 250));
-    expect(opacity("end")).toBe("1");
-    expect(opacity("bottom")).toBe("1");
-    expect(opacity("start")).toBe("0");
-    expect(opacity("top")).toBe("0");
+    await vi.waitFor(() => {
+      expect(opacity("end")).toBe("1");
+      expect(opacity("bottom")).toBe("1");
+      expect(opacity("start")).toBe("0");
+      expect(opacity("top")).toBe("0");
+    });
 
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     grid.scrollLeft = grid.scrollWidth;
     grid.scrollTop = grid.scrollHeight;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 250));
-    expect(opacity("start")).toBe("1");
-    expect(opacity("top")).toBe("1");
-    expect(opacity("end")).toBe("0");
-    expect(opacity("bottom")).toBe("0");
+    await vi.waitFor(() => {
+      expect(opacity("start")).toBe("1");
+      expect(opacity("top")).toBe("1");
+      expect(opacity("end")).toBe("0");
+      expect(opacity("bottom")).toBe("0");
+    });
   });
 });
 
@@ -632,6 +659,21 @@ describe("empty state", () => {
     await expect.element(page.getByText("Nothing here yet")).toBeInTheDocument();
   });
 
+  it("a button in a custom emptyState gets the pointer and its click", async () => {
+    const onClick = vi.fn();
+    await render(
+      <div style={{ height: 400 }}>
+        <DataGrid data={makeRows(0)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" emptyState={<button type="button" onClick={onClick}>Clear filters</button>} />
+      </div>,
+    );
+    const button = page.getByRole("button", { name: "Clear filters" });
+    await expect.element(button).toBeInTheDocument();
+    const rect = button.element().getBoundingClientRect();
+    expect(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)).toBe(button.element());
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("the emptyState prop still wins even when a labels override is also present", async () => {
     await render(
       <div style={{ height: 400 }}>
@@ -725,7 +767,7 @@ describe("resize handle position + hover affordance", () => {
 });
 
 describe("single drop indicator", () => {
-  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, at the boundary track edge", async () => {
+  it("exactly one [data-grid-drop-indicator] exists during a reorder drag, starting at the boundary as in 2.1; the headers stay until the drop", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
@@ -735,6 +777,7 @@ describe("single drop indicator", () => {
     const idHeader = headerCells()[0]!;
     const emailHeader = headerCells()[2]!;
     const emailRect = emailHeader.getBoundingClientRect();
+    const before = headerCells().map((cell) => cell.getBoundingClientRect().toJSON());
 
     const rect = idHeader.getBoundingClientRect();
     await idHeader.dispatchEvent(
@@ -748,14 +791,17 @@ describe("single drop indicator", () => {
         clientY: emailRect.top + emailRect.height / 2,
       }),
     );
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBeGreaterThan(0);
 
     const indicators = document.querySelectorAll(gridAttrSelector("dropIndicator"));
     expect(indicators).toHaveLength(1);
     const indicatorRect = (indicators[0] as HTMLElement).getBoundingClientRect();
     // dropping after email (pointer near its right edge) -> boundary is email's right edge.
-    expect(Math.abs(indicatorRect.left - emailRect.right)).toBeLessThanOrEqual(1);
+    // the 2.1 bar: 2px wide, starting at the boundary
+    expect(indicatorRect.width).toBe(2);
+    expect(Math.abs(indicatorRect.left - emailRect.right)).toBeLessThanOrEqual(0.5);
+    expect(indicators[0]).toHaveAttribute("data-edge", "after");
+    expect(headerCells().map((cell) => cell.getBoundingClientRect().toJSON())).toEqual(before);
 
     expect(document.querySelectorAll("[data-drop-before]")).toHaveLength(0);
     expect(document.querySelectorAll("[data-drop-after]")).toHaveLength(0);
@@ -763,6 +809,45 @@ describe("single drop indicator", () => {
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
     expect(document.querySelectorAll(gridAttrSelector("dropIndicator"))).toHaveLength(0);
+    await expect.poll(() => headerCells().map((cell) => cell.textContent)).toEqual(["Name", "Email", "ID", "Age"]);
+  });
+
+  it.each([
+    ["before the first column", 1, 0, "before"],
+    ["after the last column", 0, 3, "after"],
+  ] as const)("keeps the line inside the grid %s", async (_name, from, to, edge) => {
+    await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[440px]" enableColumnReorder />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const fromRect = headerCells()[from]!.getBoundingClientRect();
+    const target = headerCells()[to]!.getBoundingClientRect();
+    await headerCells()[from]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: fromRect.left + 10, clientY: fromRect.top + fromRect.height / 2 }));
+    const x = edge === "before" ? target.left + 3 : target.right - 3;
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: x, clientY: target.top + target.height / 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.width).toBe(2);
+    expect(line.left).toBeGreaterThanOrEqual(target.left - 0.5);
+    expect(line.right).toBeLessThanOrEqual(target.right + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
+  });
+
+  it("keeps the line clear of the marker header at the first column's start edge", async () => {
+    await render(<DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px] w-[480px]" enableColumnReorder rowMarkers="number" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const dataHeaders = () => headerCells().filter((cell) => cell.hasAttribute("data-column-id"));
+    const fromRect = dataHeaders()[1]!.getBoundingClientRect();
+    const target = dataHeaders()[0]!.getBoundingClientRect();
+    await dataHeaders()[1]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: fromRect.left + 10, clientY: fromRect.top + fromRect.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: target.left + 3, clientY: target.top + target.height / 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    // the opaque marker header paints above the header layer, so the line must start at its end edge
+    const marker = document.querySelector(gridAttrSelector("markerHeader"))!.getBoundingClientRect();
+    expect(line.left).toBeGreaterThanOrEqual(marker.right - 0.5);
+    expect(line.right).toBeLessThanOrEqual(target.right);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length).toBe(0);
   });
 
   it("renders no drop indicator while not dragging", async () => {
@@ -859,8 +944,8 @@ describe("cell alignment", () => {
     await render(
       <div style={{ height: 300 }}>
         <DataGrid
-          data={[{ id: "1", active: true } as BoolRow]}
-          columns={checkboxColumns as never}
+          data={[{ id: "1", active: true }]}
+          columns={checkboxColumns}
           getRowId={(r: BoolRow) => r.id}
           className="h-[300px]"
           density="default"
@@ -881,8 +966,8 @@ describe("cell alignment", () => {
     await render(
       <div style={{ height: 300 }}>
         <DataGrid
-          data={[{ id: "1", active: true } as BoolRow]}
-          columns={checkboxColumns as never}
+          data={[{ id: "1", active: true }]}
+          columns={checkboxColumns}
           getRowId={(r: BoolRow) => r.id}
           className="h-[300px]"
           density="comfortable"

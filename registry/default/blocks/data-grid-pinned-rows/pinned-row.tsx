@@ -4,7 +4,12 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { DataGridCell } from "@/registry/default/blocks/data-grid/data-grid";
 import type { GridColumnLayout, RenderedColumn } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { useDataGridSelector, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isPivotColumn, useDataGridSelector, viewShapeOf, type DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+const columnIndexOf = (columns: DataGridStoreState["visibleColumns"], id: string | undefined): number => (id === undefined ? 0 : Math.max(0, columns.findIndex((column) => column.id === id)));
+// A leaf tree lead and a detail toggle without a detail draw only their spacers, so the band text lines up with the data rows.
+const BAND_TREE_LEAD = { level: 1, expanded: null, held: false } as const;
+const BAND_DETAIL_TOGGLE = { hasDetail: false, open: false } as const;
 
 export type DataGridPinnedRowProps = {
   /** The band this row belongs to; part of the fallback row id. */
@@ -19,8 +24,8 @@ export type DataGridPinnedRowProps = {
   /** Root's aria index layout: header rows, pinned-top next, then data rows, pinned-bottom last. */
   ariaRowIndex: number;
   /** Read each cell from `row[column.id]` instead of the column's accessor. Default `false`. */
-  byColumnId?: boolean;
-  className?: string;
+  byColumnId?: boolean | undefined;
+  className?: string | undefined;
 };
 
 const byIdColumns = new WeakMap<object, RenderedColumn["column"]>();
@@ -28,7 +33,7 @@ const byIdColumns = new WeakMap<object, RenderedColumn["column"]>();
 function readByColumnId(column: RenderedColumn["column"]): RenderedColumn["column"] {
   let derived = byIdColumns.get(column);
   if (!derived) {
-    derived = { ...column, accessorKey: column.id, accessorFn: undefined } as RenderedColumn["column"];
+    derived = { ...column, accessorKey: column.id, accessorFn: undefined };
     byIdColumns.set(column, derived);
   }
   return derived;
@@ -60,6 +65,8 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
   // Pinned rows such as aggregates often carry no id, so a throwing or empty getRowId falls back to a band id.
   const rowId = resolvePinnedRowId(getRowId, row, bandIndex, position);
   const markerColOffset = layout.markerWidth > 0 ? 2 : 1;
+  const treeCol = useDataGridSelector((s) => (s.groupLayout === null && viewShapeOf(s) !== null ? columnIndexOf(s.visibleColumns, s.treeToggleColumn) : -1));
+  const detailCol = useDataGridSelector((s) => (s.renderDetail !== undefined && s.pivot === null ? columnIndexOf(s.visibleColumns, s.detailToggleColumn) : -1));
   return (
     <div
       role="row"
@@ -79,10 +86,13 @@ export function DataGridPinnedRow(props: DataGridPinnedRowProps): ReactNode {
           row={row}
           rowId={rowId}
           viewRowIndex={bandIndex}
-          column={byColumnId ? readByColumnId(column) : column}
+          // A generated pivot column has no accessor, so a plain row reads it by id.
+          column={byColumnId || isPivotColumn(column) ? readByColumnId(column) : column}
           viewColumnIndex={index}
           gridColOffset={markerColOffset}
           pinnedRow
+          tree={index === treeCol ? { col: index, ...BAND_TREE_LEAD } : undefined}
+          detail={index === detailCol ? { col: index, ...BAND_DETAIL_TOGGLE } : undefined}
         />
       ))}
     </div>

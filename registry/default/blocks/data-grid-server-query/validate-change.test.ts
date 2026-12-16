@@ -362,7 +362,7 @@ describe("validateChange", () => {
   });
 
   it("needs context when rowScope is set", () => {
-    expect(() => (scopedQuery.validateChange as (input: unknown) => unknown)({ ops: [] })).toThrow("rowScope is set");
+    expect(() => (scopedQuery.validateChange as (input: unknown) => unknown)({ ops: [] })).toThrow("rowScope: the call has no `context`");
   });
 
   it("returns refusals that assign to SaveRejection", () => {
@@ -390,7 +390,7 @@ describe("validateChange with the executor's nativeValue", () => {
   };
   const query = createGridQuery<Record<string, unknown>, { tenant: number }, Predicate>({
     columns: nativeColumns,
-    executor: { ...executor, nativeValue } as QueryExecutor<Predicate, unknown>,
+    executor: { ...executor, nativeValue },
     rowScope: (context) => ({ tenant: context.tenant }),
   });
   const run = (ops: unknown[]) => query.validateChange({ ops, source: "edit" }, { context: { tenant: 7 } });

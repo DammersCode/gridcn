@@ -57,6 +57,36 @@ describe("sourceRuleProblems", () => {
     ]);
     rmSync(base, { recursive: true, force: true });
   });
+
+  it("flags a scroll-fade class without the scroll-timeline gate and accepts a gated one or a size", () => {
+    const base = withBlocks({
+      "registry/default/blocks/x/list.tsx": 'export const a = <div className="overflow-auto scroll-fade-y" />;\nexport const b = <div className="supports-[animation-timeline:scroll()]:scroll-fade-x scroll-fade-6" />;',
+      "components/ui/menu.tsx": 'export const c = cn("scroll-fade", x);',
+    });
+    expect(sourceRuleProblems(base).filter((p: string) => p.includes("scroll timeline")).map((p: string) => p.replaceAll("\\", "/"))).toEqual([
+      expect.stringContaining("components/ui/menu.tsx:1"),
+      expect.stringContaining("registry/default/blocks/x/list.tsx:1"),
+    ]);
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it("flags an edge fade class, a fade under another variant, and an ungated @apply in CSS", () => {
+    const base = withBlocks({
+      "components/edges.tsx": ['<div className="scroll-fade-b" />;', '<div className="sm:scroll-fade-x" />;', '<div className="sm:supports-[animation-timeline:scroll()]:scroll-fade-t" />;'].join("\n"),
+      "app/site.css": ["/* scroll-fade on the docs */", ".a {", "  @apply scroll-fade-y;", "}", "@supports (animation-timeline: scroll()) {", "  .b {", "    @apply scroll-fade-x;", "  }", "}", ".c { @apply md:scroll-fade-r; }"].join("\n"),
+    });
+    expect(sourceRuleProblems(base).filter((p: string) => p.includes("scroll timeline")).map((p: string) => p.replaceAll("\\", "/").split(" ")[0])).toEqual([
+      "components/edges.tsx:1",
+      "components/edges.tsx:2",
+      "app/site.css:3",
+      "app/site.css:10",
+    ]);
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it("holds for the shipped scroll-fade classes", () => {
+    expect(sourceRuleProblems(process.cwd()).filter((p: string) => p.includes("scroll timeline"))).toEqual([]);
+  }, 120_000);
 });
 
 describe("checkViewIndexReads", () => {

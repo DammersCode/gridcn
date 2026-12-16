@@ -46,7 +46,7 @@ export function SkuGrid({ api }: { api: SkuApi }) {
         (await api.isTaken(row.sku)) ? { sku: "SKU is already taken" } : null
       }
     >
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -66,7 +66,7 @@ type SkuApi = {
 | Gate | A promise holds | While pending | If it rejects |
 |---|---|---|---|
 | `processPaste` | the whole paste | a newer paste aborts it and runs instead | the paste does not happen |
-| `processCellFromClipboard` | the paste, until every cell settles | a newer paste aborts it and runs instead | the paste does not happen |
+| `processCellFromClipboard` | the paste, until every cell settles | a newer paste aborts it and runs instead | that cell is rejected, and the rest is pasted |
 | `onBeforeEditStart` | the start of the edit | a newer edit start aborts it and runs instead | the edit does not start |
 | `createRow` | the insert, until every row settles | a newer insert aborts it and runs instead | the insert does not happen |
 | `duplicateRow` | the duplicate, until every copy settles | a newer duplicate aborts it and runs instead | the duplicate does not happen |

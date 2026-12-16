@@ -20,13 +20,15 @@ The marker column sits at the start of the grid, outside your `columns`. This gr
 
 ## Custom markers [#custom-markers]
 
-`renderMarker` receives `rowId`, `viewRowIndex`, `isChecked`, and `isCellSelected`. `isChecked` is true for a checked row. A cell selection never checks a row.
+`renderMarker` receives `rowId`, `viewRowIndex`, `isChecked`, `isMixed`, and `isCellSelected`. `isChecked` is true for a checked row. A cell selection never checks a row.
 
 A cell click sets `isCellSelected`. With `checkedRowsLifetime="until-click"` (the default for markers without a checkbox), a cell click also clears the checked rows.
 
 `renderMarkerHeader` receives `allSelected`, `ariaLabel`, and `toggleAll`. It runs inside the provider, so it can call `useDataGridActions`. A marker renders again when its row changes, so both renderers can be inline functions. The sample defines them at module scope:
 
 ```tsx
+"use client";
+
 import {
   Check,
   Circle,
@@ -94,6 +96,8 @@ const renderMarkerHeader: MarkerHeaderRenderer = ({ allSelected }) => (
 function MarkerGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
+      className="h-80"
       defaultData={rows}
       columns={columns}
       getRowId={(row) => row.id}

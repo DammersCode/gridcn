@@ -4,7 +4,7 @@ import { FooterLinks, LandingPage } from "@/components/landing/landing-page";
 
 const title = "gridcn: a React data grid you own";
 const description =
-  "A React data grid for the shadcn ecosystem with range selection, paste from Excel, a fill handle, undo, server data and virtualized rows. One command copies the source into your app.";
+  "A React data grid for the shadcn ecosystem with range selection, paste from Excel, a fill handle, undo, server data and virtualized rows.";
 
 export const metadata: Metadata = {
   title: { absolute: title },

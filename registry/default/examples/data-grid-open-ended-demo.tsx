@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
+import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridServerRows, type UseDataGridServerRowsResult } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 
 type Row = { id: string; name: string; email: string };
@@ -12,9 +12,9 @@ const LATENCY_MS = 300;
 const SERVER_SIZE = 1_234;
 
 const columns = defineColumns<Row>()([
-  { id: "id", header: "ID", accessorKey: "id", type: "text", width: 80, readOnly: true },
-  { id: "name", header: "Name", accessorKey: "name", type: "text", width: 140, flex: 1 },
-  { id: "email", header: "Email", accessorKey: "email", type: "text", width: 180, flex: 2 },
+  { id: "id", header: "ID", accessorKey: "id", type: "text", width: 80, sortable: false, filterable: false },
+  { id: "name", header: "Name", accessorKey: "name", type: "text", width: 140, flex: 1, sortable: false, filterable: false },
+  { id: "email", header: "Email", accessorKey: "email", type: "text", width: 180, flex: 2, sortable: false, filterable: false },
 ] as const);
 
 const rowAt = (index: number): Row => ({ id: `row-${index}`, name: `Person ${index}`, email: `person${index}@example.com` });
@@ -36,17 +36,11 @@ async function fetchAfter(cursor: string | undefined, limit: number, signal: Abo
   return { rows, nextCursor: to < SERVER_SIZE ? `after:${to - 1}` : null };
 }
 
-function Grid({ data, getRowId, onDataChange, onRenderedRowsChange, plugins }: {
-  data: readonly Row[];
-  getRowId: (row: Row, index: number) => string;
-  onDataChange?: (next: readonly Row[], change: DataChange<Row>) => void;
-  onRenderedRowsChange?: (range: { start: number; end: number }) => void;
-  plugins?: ComponentProps<typeof DataGridProvider<Row>>["plugins"];
-}): ReactNode {
+function Grid({ server }: { server: Pick<UseDataGridServerRowsResult<Row>, "providerProps" | "rootProps"> }): ReactNode {
   return (
     <div className="h-[360px] overflow-hidden rounded-md border border-border">
-      <DataGridProvider data={data} columns={columns} getRowId={getRowId} onDataChange={onDataChange} onRenderedRowsChange={onRenderedRowsChange} plugins={plugins}>
-        <DataGridRoot className="h-full">
+      <DataGridProvider {...server.providerProps} columns={columns} readOnly>
+        <DataGridRoot aria-label="People" className="h-full" {...server.rootProps}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -61,19 +55,18 @@ function InfiniteScroll(): ReactNode {
     blockSize: 50,
     fetchRows: async ({ cursor, start, end, signal }) => fetchAfter(cursor, end - start, signal),
   });
-  const { data, getRowId, onDataChange, onRenderedRowsChange, plugins } = server.providerProps;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {server.totalRowCount === null ? `${data.length - server.unloadedCount} rows so far, more available` : `${server.totalRowCount} rows, end of the list`}
+          {server.totalRowCount === null ? `${server.providerProps.data.length - server.unloadedCount} rows so far, more available` : `${server.totalRowCount} rows, end of the list`}
           <span className={server.loading ? undefined : "invisible"}> · fetching…</span>
         </span>
         <Button type="button" variant="outline" size="xs" onClick={server.refresh}>
           Refresh
         </Button>
       </div>
-      <Grid data={data} getRowId={getRowId} onDataChange={onDataChange} onRenderedRowsChange={onRenderedRowsChange} plugins={plugins} />
+      <Grid server={server} />
     </div>
   );
 }
@@ -83,11 +76,10 @@ function KeysetPages(): ReactNode {
     pageSizeOptions: [10],
     fetchRows: async ({ cursor, pageSize, signal }) => fetchAfter(cursor, pageSize, signal),
   });
-  const { data, getRowId, onDataChange, plugins } = server.providerProps;
   return (
     <div className="flex flex-col gap-2">
       <div className="text-sm text-muted-foreground">{server.loading ? "Fetching…" : "The server sends a cursor and no total."}</div>
-      <Grid data={data} getRowId={getRowId} onDataChange={onDataChange} plugins={plugins} />
+      <Grid server={server} />
       <DataGridPaginationBar {...server.pager} />
     </div>
   );

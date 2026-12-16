@@ -37,7 +37,7 @@ const rows: Row[] = [{ id: "1", region: "North", city: "Oslo", sales: 12 }];
 
 function SalesGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       defaultGroupBy={["region", "city"]}
@@ -46,7 +46,7 @@ function SalesGrid() {
 }
 ```
 
-A grid takes at most four group levels. An unknown column, a `groupable: false` column, and a repeated column drop out of `groupBy`. A group key is the stored value. `null`, `undefined`, and `""` form one empty group that reads `labels.grouping.empty`.
+A grid takes at most four group levels. An unknown column, a `groupable: false` column, a repeated column, and a fifth level drop out of `groupBy`, and the grid warns once in development. A group key is the stored value, matched exactly. `North` and `north` form two groups. The number `5` and the text `"5"` form one group. `null`, `undefined`, `""`, and an empty array form one empty group that reads `labels.grouping.empty`.
 
 ## Control the groups [#control]
 
@@ -56,13 +56,45 @@ A grid takes at most four group levels. An unknown column, a `groupable: false` 
 | `defaultGroupBy` | `readonly string[]` or a function | `[]` |
 | `onGroupByChange` | `(next) => void` | None |
 | `expanded` | `{ mode, ids }` | Uncontrolled |
-| `defaultExpanded` | `{ mode, ids }` | Every group closed |
+| `defaultExpanded` | `{ mode, ids }` or a function | Every group closed |
 | `onExpandedChange` | `(next) => void` | None |
+| `isExpandedByDefault` | `({ rowId, row, level }) => boolean` | None |
 | `renderGroupLabel` | `(ctx) => ReactNode` | `labels.grouping.rowLabel`: `column: key (count)` |
 
-`ExpandedState` is `{ mode: "collapsed" | "expanded", ids }`. The `ids` are the groups that differ from `mode`. Read the group ids from `onExpandedChange`. Pass a stable `renderGroupLabel`.
+`ExpandedState` is `{ mode, ids }`. The mode sets which groups are open by default. `"collapsed"` opens none and `"expanded"` all. `{ mode: "depth", depth }` opens the groups at `aria-level` `depth` or less. `"rule"` opens the groups for which `isExpandedByDefault` returns `true`. For a group row, `row` is `undefined`.
 
-The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. A server grid answers each of them with `{ ok: false, reason: "server-groups" }` when the server lays out the groups.
+`ids` lists the groups that differ from the default. Read the group ids from `onExpandedChange`. The [tree data page](/docs/rows-pages-menus/tree-data#open-rows) describes the modes in full. Pass a stable `renderGroupLabel`.
+
+The actions `setGroupBy`, `toggleGroupBy`, `setExpanded`, `toggleGroup`, `expandAll`, and `collapseAll` change the groups. `expandAll`, `collapseAll`, and `expandToDepth` return a result. When the server lays out the groups, `expandAll` does nothing and returns `{ ok: false, reason: "server-groups" }`. The other five actions also work there.
+
+`expandToDepth(depth)` sets `{ mode: "depth", depth, ids: [] }`: it opens every group at `aria-level` `depth` or less and closes the deeper ones. `expandToDepth(1)` shows the outer groups open and the inner groups closed. `Infinity` acts as `expandAll()`. The action calls `onExpandedChange` and returns `{ ok: true }`. A tree takes the same action for its parents.
+
+- A negative or fractional depth does nothing, warns once in development, and returns `{ ok: false, reason: "invalid" }`.
+- When the server lays out the groups or the tree, `expandToDepth(Infinity)` does nothing, warns once in development, and returns `{ ok: false, reason: "server-groups" }`. A whole number works: the server lists only the open groups in the rendered rows.
+- With a pivot, the innermost groups stay closed, as they do for a toggle.
+
+A level select calls the action with the chosen depth:
+
+```tsx
+import { useDataGridActions } from "@/components/data-grid/data-grid";
+
+function LevelSelect() {
+  const actions = useDataGridActions();
+  const open = (value: string) => actions.expandToDepth(Number(value));
+  return (
+    <select
+      aria-label="Open to level"
+      onChange={(event) => open(event.target.value)}
+    >
+      <option value="0">Closed</option>
+      <option value="1">Level 1</option>
+      <option value="Infinity">All levels</option>
+    </select>
+  );
+}
+```
+
+Render the select inside `DataGridProvider`.
 
 ## Keys and menus [#keys]
 
@@ -81,7 +113,7 @@ While the grid groups, it takes the role `treegrid`. The row marker numbers each
 
 ## Pages of groups [#pages]
 
-With `pageSize` set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1. See [Client pagination](/docs/rows-pages-menus/client-pagination).
+With `pageSize` set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1, except a URL or saved-view restore while the grid mounts. See [Client pagination](/docs/rows-pages-menus/client-pagination).
 
 ## Group in the URL and in saved views [#url-views]
 
@@ -103,8 +135,10 @@ The server answers `childKind: "groups"` with `groups`, `groupCount`, and, at th
 
 ## Limits [#limits]
 
+- The client groups only when it holds every row. A grid with `totalRowCount` or `sortMode="server"` shows the rows ungrouped, and warns once in development. Use `useDataGridServerRows` or `groupMode="server"` there.
+- Groups sort by the group column, ascending, with the empty group last. A header sort on a group column sets the direction. Every other sort orders the rows inside the groups. A group cannot sort by an aggregate.
 - The group queries of the query layer have no performance measurement.
-- At most 10,000 groups stay open. A further toggle shows `labels.grouping.tooManyOpen`.
+- The expanded state holds at most 10,000 `ids`: the open groups, or after `expandAll`, the closed ones. A further toggle shows `labels.grouping.tooManyOpen`.
 
 ## Related
 

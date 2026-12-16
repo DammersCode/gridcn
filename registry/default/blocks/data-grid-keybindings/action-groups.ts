@@ -63,8 +63,10 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
   selectAll: "selection",
   toggleRow: "selection",
   toggleAllRows: "selection",
+  cancel: "selection",
   openColumnMenu: "selection",
   openColumnFilter: "selection",
+  addSort: "selection",
   openFind: "selection",
   focusSearch: "selection",
   openFindReplace: "selection",
@@ -72,7 +74,6 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
 
   edit: "editing",
   typeToReplace: "editing",
-  cancel: "editing",
   clearContents: "editing",
   insertRowBelow: "editing",
   insertRowAbove: "editing",
@@ -87,17 +88,20 @@ export const ACTION_CATEGORY: Partial<Record<GridAction | (string & {}), Keybind
   openLink: "editing",
   openCellMenu: "editing",
   toggleGroupRow: "navigation",
+  toggleDetail: "navigation",
   expandGroupRow: "navigation",
   collapseGroupRow: "navigation",
 
   fillDown: "clipboardFill",
   fillRight: "clipboardFill",
+  fillSeriesDown: "clipboardFill",
+  fillSeriesRight: "clipboardFill",
 
   undo: "history",
   redo: "history",
 };
 
 /** Category for `action`, defaulting to 'other' for anything not in {@link ACTION_CATEGORY} (consumer-added actions). */
-export function categoryForAction(action: GridAction): KeybindingCategory {
+export function categoryForAction(action: GridAction | (string & {})): KeybindingCategory {
   return ACTION_CATEGORY[action] ?? "other";
 }

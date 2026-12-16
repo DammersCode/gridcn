@@ -10,17 +10,16 @@ import {
   useState,
   useSyncExternalStore,
   type ChangeEvent,
+  type Dispatch,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { createPortal } from "react-dom";
-import { CaseSensitive, ChevronDown, ChevronRight, ChevronUp, Replace, ReplaceAll, WholeWord, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 import { useDebouncedInput } from "@/registry/default/hooks/use-debounce";
 import {
+  type DataGridApi,
   useDataGridApi,
   useDataGridLabels,
   useDataGridReadOnly,
@@ -32,7 +31,6 @@ import {
   type GateAbortReason,
   type GateRun,
   isComposingKey,
-  isDev,
   useDataGridInputDebounce,
   useDataGridInstanceId,
   useDataGridGateTracker,
@@ -40,14 +38,21 @@ import {
   useDataGridSearchCapped,
   useDataGridSearchMatches,
   effectivePage,
-  dataIndexOf,
   fullViewOf,
   pageOfFullRow,
   pageStartOf,
   pageUnitsOf,
+  sourceRefusal,
+  followSearchHit,
+  type SearchHit,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useFindResultWalk } from "./use-find-result-walk";
-import { MAX_REPLACE_INPUT_LENGTH, parseReturnedPatches, planReplace, resolveReplaceLimit, type ReplaceOptions, type ReplacePlan } from "./plan-replace";
+import type { ReplaceOptions } from "./plan-replace";
+import type { UseDataGridFindReplaceOptions } from "./use-data-grid-find-replace";
+import { applyReplace, refOfMatch, type ReplaceCtx, type Status } from "./apply-replace";
+import { FindRow, ReplaceRow, statusTextOf } from "./find-replace-rows";
 
 export type PanelStore = {
   getOptions(): PanelOptions;
@@ -60,43 +65,67 @@ export type PanelStore = {
 };
 
 /** Replace options plus the panel's own. */
-export type PanelOptions = ReplaceOptions & {
-  processReplace?: (ctx: { plan: ReplacePlan; signal: AbortSignal }) => ReplacePlan | false | Promise<ReplacePlan | false>;
-  className?: string;
-  findScope?: "loaded" | "result";
-};
+export type PanelOptions = ReplaceOptions & Pick<UseDataGridFindReplaceOptions, "processReplace" | "className" | "findScope" | "labels">;
 
 type PanelProps = { panelStore: PanelStore };
 
-type Status = { kind: "replaced"; replaced: number; skipped: number; more: boolean } | { kind: "validating" } | { kind: "cancelled" } | null;
+type Position = { top: number; end: number; rtl: boolean };
+type HitJump = { api: DataGridApi<unknown>; scrollToCell: ReturnType<typeof useDataGridScrollToCellAt>; setCursor: (index: number) => void; setCursorHit: (hit: { rowId: string; columnId: string } | null) => void };
 
-
-/** True when a row the plan writes is gone or is another object since the plan was built. */
-function patchedRowsChanged(before: { data: readonly unknown[]; getRowId: (row: never, index: number) => string }, after: { data: readonly unknown[]; getRowId: (row: never, index: number) => string }, plan: ReplacePlan): boolean {
-  const ids = new Set(plan.patches.map((patch) => patch.rowId));
-  const rowsBefore = new Map<string, unknown>();
-  before.data.forEach((row, index) => {
-    if (row === undefined) return;
-    const id = before.getRowId(row as never, index);
-    if (ids.has(id)) rowsBefore.set(id, row);
-  });
-  let seen = 0;
-  for (let index = 0; index < after.data.length; index++) {
-    const row = after.data[index];
-    if (row === undefined) continue;
-    const id = after.getRowId(row as never, index);
-    if (!rowsBefore.has(id)) continue;
-    seen++;
-    if (rowsBefore.get(id) !== row) return true;
-  }
-  return seen < rowsBefore.size;
+/** Docks the panel to the grid's top end corner and follows resize, scroll and the grid's `dir`; returns the cleanup. */
+export function trackPosition(instanceId: string, setPosition: Dispatch<SetStateAction<Position>>): () => void {
+  let placed: Position | null = null;
+  const place = () => {
+    const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
+    if (!grid) return;
+    const rect = grid.getBoundingClientRect();
+    const top = Math.max(8, rect.top + 8);
+    const rtl = getComputedStyle(grid).direction === "rtl";
+    const end = Math.max(8, (rtl ? rect.left : window.innerWidth - rect.right) + 24);
+    if (placed && placed.top === top && placed.end === end && placed.rtl === rtl) return;
+    placed = { top, end, rtl };
+    setPosition(placed);
+  };
+  place();
+  window.addEventListener("resize", place);
+  window.addEventListener("scroll", place, true);
+  // the root settles its `dir` after the first paint
+  const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
+  const observer = new MutationObserver(place);
+  if (grid) observer.observe(grid, { attributes: true, attributeFilter: ["dir"] });
+  return () => {
+    window.removeEventListener("resize", place);
+    window.removeEventListener("scroll", place, true);
+    observer.disconnect();
+  };
 }
 
-function isUsablePlan(plan: unknown, limit: number): plan is ReplacePlan {
-  if (typeof plan !== "object" || plan === null) return false;
-  const { patches } = plan as { patches?: unknown };
-  if (!Array.isArray(patches) || patches.length > limit) return false;
-  return patches.every((patch: unknown) => typeof patch === "object" && patch !== null && typeof (patch as { rowId?: unknown }).rowId === "string" && typeof (patch as { columnId?: unknown }).columnId === "string");
+function goToHit({ api, scrollToCell, setCursor, setCursorHit }: HitJump, index: number): void {
+  const list = api.store.getState().searchMatches;
+  if (list.length === 0) return;
+  const wrapped = ((index % list.length) + list.length) % list.length;
+  setCursor(wrapped);
+  let match = at(list, wrapped);
+  setCursorHit(match.rowId === undefined ? null : { rowId: match.rowId, columnId: match.columnId });
+  // Opening the parents keeps the order of the hits, so the same index names the same hit.
+  if (match.row < 0 && match.rowId !== undefined) {
+    api.actions.reveal(match.rowId);
+    match = api.store.getState().searchMatches[wrapped] ?? match;
+    if (match.row < 0) return;
+  }
+  const col = api.store.getState().visibleColumns.findIndex((c) => c.id === match.columnId);
+  if (col === -1) return;
+  const state = api.store.getState();
+  let row = match.row;
+  if (state.pageSize !== null) {
+    const full = fullViewOf(state.viewIndex);
+    const page = pageOfFullRow(full, match.row, state.pageSize);
+    if (effectivePage(state.page, pageUnitsOf(full), state.pageSize) !== page) api.actions.setPage(page);
+    if (api.store.getState().page !== page) return;
+    row = match.row - pageStartOf(api.store.getState().viewIndex);
+  }
+  api.actions.setActiveCellAt({ col, row });
+  scrollToCell({ col, row });
 }
 
 export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
@@ -105,11 +134,15 @@ export function FindReplacePanel({ panelStore }: PanelProps): ReactNode {
   return createPortal(<PanelBody key={openCount} panelStore={panelStore} showReplace={mode === "replace"} />, document.body);
 }
 
-function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
+/** The grid state the panel reads: labels, matches, the find scope, and what resets a result walk. */
+function usePanelReads(panelStore: PanelStore) {
   const api = useDataGridApi();
-  const labels = useDataGridLabels().findReplace;
+  const storeLabels = useDataGridLabels();
+  const localLabels = panelStore.getOptions().labels;
+  const gridLabels = useMemo(() => withLocalLabels(storeLabels, "findReplace", localLabels), [storeLabels, localLabels]);
+  const labels = gridLabels.findReplace;
   const readOnly = useDataGridReadOnly();
-  const serverHeld = useDataGridSelector<unknown, boolean>((state) => state.serverHeld);
+  const replaceRefused = useDataGridSelector<unknown, boolean>((state) => sourceRefusal(state, "replace") !== null);
   const instanceId = useDataGridInstanceId();
   const replaceRowId = useId();
   const matches = useDataGridSearchMatches();
@@ -124,21 +157,41 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const sortState = useDataGridSelector<unknown, unknown>((state) => state.sortState);
   const filterState = useDataGridSelector<unknown, unknown>((state) => state.filterState);
   const scopeId = useId();
+  return { panelStore, api, gridLabels, labels, readOnly, replaceRefused, instanceId, replaceRowId, matches, capped, searchedText, scrollToCell, resultScope, scopeText, showScope, totalRowCount, sortState, filterState, scopeId };
+}
 
+type PanelReads = ReturnType<typeof usePanelReads>;
+
+/** The panel's own state: the replacement, the search options, the cursor that follows its hit, the status, and the position. */
+function usePanelState({ api, matches, searchedText }: PanelReads) {
   const delayMs = useDataGridInputDebounce();
   const [replacement, setReplacement] = useState("");
-  const [searchOptions, setSearchOptions] = useState(() => api.store.getState().searchOptions);
+  const [searchOptions, setSearchOptions] = useState(() => ({ ...api.store.getState().searchOptions, byWord: false }));
   const [storedCursor, setCursor] = useState(0);
-  const cursor = Math.max(0, Math.min(storedCursor, matches.length - 1));
+  // The cursor follows its cell when a write adds or drops an earlier hit.
+  const [cursorHit, setCursorHit] = useState<SearchHit | null>(null);
+  const followed = followSearchHit(matches, cursorHit, storedCursor);
+  if (followed !== -1 && followed !== storedCursor) setCursor(followed);
+  const cursor = Math.max(0, Math.min(followed === -1 ? storedCursor : followed, matches.length - 1));
   // restart at the first hit during render when the query changes; a data change keeps the position
   const queryKey = `${JSON.stringify(searchedText)}${searchOptions.matchCase}${searchOptions.wholeCell}`;
   const [lastQueryKey, setLastQueryKey] = useState(queryKey);
   if (lastQueryKey !== queryKey) {
     setLastQueryKey(queryKey);
     setCursor(0);
+    setCursorHit(null);
   }
   const [status, setStatus] = useState<Status>(null);
-  const [position, setPosition] = useState<{ top: number; end: number; rtl: boolean }>({ top: 8, end: 8, rtl: false });
+  const [position, setPosition] = useState<Position>({ top: 8, end: 8, rtl: false });
+  return { delayMs, replacement, setReplacement, searchOptions, setSearchOptions, setCursor, setCursorHit, cursor, queryKey, status, setStatus, position, setPosition };
+}
+
+type PanelState = ReturnType<typeof usePanelState>;
+
+/** The panel's refs, its find input, and the effects of its mount, a new search, and its position. */
+function usePanelSession(reads: PanelReads, state: PanelState) {
+  const { panelStore, api, instanceId, searchedText } = reads;
+  const { delayMs, searchOptions, setStatus, setPosition } = state;
   const findRef = useRef<HTMLInputElement | null>(null);
   const applyTokenRef = useRef(0);
   const hookRunRef = useRef<GateRun | null>(null);
@@ -149,20 +202,36 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
   const replacedRef = useRef<Map<string, Set<string>>>(new Map());
   const [opener] = useState(() => {
     const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
-    return grid !== null && grid.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const active = document.activeElement;
+    return grid !== null && active instanceof HTMLElement && grid.contains(active) ? active : null;
   });
 
   useEffect(() => {
     findRef.current?.focus();
     findRef.current?.select();
     return () => {
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- a counter must bump the live value, not a mount-time copy
       applyTokenRef.current++;
       abortHook("cancelled");
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- abortHook reads hookRunRef at call time, so the first closure is current
   }, []);
 
-  const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearch(text, searchOptions), { delayMs });
-  const find = findInput.inputValue;
+  const findInput = useDebouncedInput(searchedText, (text) => api.actions.setSearchText(text, searchOptions), { delayMs });
+  const storeByWord = useDataGridSelector<unknown, boolean>((state) => state.searchOptions.byWord !== false);
+  const [byWordBefore] = useState(() => api.store.getState().searchOptions.byWord);
+  // A toolbar search splits words; the panel searches the phrase again, so its hits are the cells Replace changes.
+  useEffect(() => {
+    if (storeByWord && api.store.getState().searchOptions.byWord !== false) api.actions.setSearchText(searchedText, searchOptions);
+  }, [api, searchedText, searchOptions, storeByWord]);
+  // On close the search goes back to the mode it had before the panel opened.
+  useEffect(
+    () => () => {
+      const { searchText, searchOptions: now } = api.store.getState();
+      if (byWordBefore !== false && now.byWord === false) api.actions.setSearchText(searchText, { byWord: byWordBefore });
+    },
+    [api, byWordBefore],
+  );
   const jumpOnCommitRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -170,6 +239,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     setStatus(null);
     applyTokenRef.current++;
     abortHook();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- fires on a new search only; abortHook reads hookRunRef at call time
   }, [searchedText, searchOptions]);
 
   const closePanel = () => {
@@ -179,58 +249,22 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     else api.focus();
   };
 
-  useLayoutEffect(() => {
-    const place = () => {
-      const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
-      if (!grid) return;
-      const rect = grid.getBoundingClientRect();
-      const top = Math.max(8, rect.top + 8);
-      const rtl = getComputedStyle(grid).direction === "rtl";
-      const end = Math.max(8, (rtl ? rect.left : window.innerWidth - rect.right) + 24);
-      setPosition((current) => (current.top === top && current.end === end && current.rtl === rtl ? current : { top, end, rtl }));
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    // the root settles its `dir` after the first paint
-    const grid = document.querySelector(`[${GRID_ATTR.instance}="${CSS.escape(instanceId)}"]`);
-    const observer = new MutationObserver(place);
-    if (grid) observer.observe(grid, { attributes: true, attributeFilter: ["dir"] });
-    return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-      observer.disconnect();
-    };
-  }, [instanceId]);
+  useLayoutEffect(() => trackPosition(instanceId, setPosition), [instanceId, setPosition]);
 
   const runSearch = (text: string, options: { matchCase: boolean; wholeCell: boolean }) => {
     findInput.cancel();
-    api.actions.setSearch(text, options);
+    api.actions.setSearchText(text, options);
   };
+  return { findRef, applyTokenRef, hookRunRef, gates, abortHook, replacedRef, findInput, jumpOnCommitRef, closePanel, runSearch };
+}
 
-  const goTo = useCallback(
-    (index: number) => {
-      const list = api.store.getState().searchMatches;
-      if (list.length === 0) return;
-      const wrapped = ((index % list.length) + list.length) % list.length;
-      setCursor(wrapped);
-      const match = list[wrapped]!;
-      const col = api.store.getState().visibleColumns.findIndex((c) => c.id === match.columnId);
-      if (col === -1) return;
-      const state = api.store.getState();
-      let row = match.row;
-      if (state.pageSize !== null) {
-        const full = fullViewOf(state.viewIndex);
-        const page = pageOfFullRow(full, match.row, state.pageSize);
-        if (effectivePage(state.page, pageUnitsOf(full), state.pageSize) !== page) api.actions.setPage(page);
-        if (api.store.getState().page !== page) return;
-        row = match.row - pageStartOf(api.store.getState().viewIndex);
-      }
-      api.actions.setActiveCellAt({ col, row });
-      scrollToCell({ col, row });
-    },
-    [api, scrollToCell],
-  );
+type PanelSession = ReturnType<typeof usePanelSession>;
+
+/** Steps through the hits: within the loaded rows, or through the whole result when the find scope is `"result"`. */
+function useHitSteps(reads: PanelReads, state: PanelState, jumpOnCommitRef: PanelSession["jumpOnCommitRef"]) {
+  const { api, scrollToCell, resultScope, sortState, filterState, searchedText, matches } = reads;
+  const { setCursor, setCursorHit, cursor, queryKey } = state;
+  const goTo = useCallback((index: number) => goToHit({ api, scrollToCell, setCursor, setCursorHit }, index), [api, scrollToCell, setCursor, setCursorHit]);
 
   const walkResetKey = useMemo(() => ({}), [queryKey, sortState, filterState]); // eslint-disable-line react-hooks/exhaustive-deps
   const walk = useFindResultWalk({ enabled: resultScope, resetKey: walkResetKey, goTo });
@@ -244,218 +278,110 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
     if (matches.length === 0) return;
     jumpOnCommitRef.current = null;
     goTo(0);
-  }, [searchedText, matches, goTo]);
+  }, [searchedText, matches, goTo, jumpOnCommitRef]);
+  return { goTo, walk, stepBy };
+}
 
-  const onFindChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setStatus(null);
-    applyTokenRef.current++;
-    abortHook();
-    replacedRef.current.clear();
-    jumpOnCommitRef.current = null;
-    findInput.inputProps.onChange(event);
-  };
-
-  const toggle = (key: "matchCase" | "wholeCell") => {
-    const next = { ...searchOptions, [key]: !searchOptions[key] };
-    setSearchOptions(next);
-    setStatus(null);
-    replacedRef.current.clear();
-    runSearch(find, next);
-  };
-
-  const canReplace = !readOnly && !serverHeld && find.trim() !== "";
-
-  const refOfIndex = (s: ReturnType<typeof api.store.getState>, index: number): { rowId: string; columnId: string } | null => {
-    const match = s.searchMatches[index];
-    if (!match) return null;
-    const dataIndex = dataIndexOf(fullViewOf(s.viewIndex), match.row);
-    const row = dataIndex === undefined ? undefined : s.data[dataIndex];
-    if (dataIndex === undefined || row === undefined) return null;
-    return { rowId: s.getRowId(row, dataIndex), columnId: match.columnId };
-  };
-
-  const refOfMatch = (): { ref: { rowId: string; columnId: string }; index: number } | null => {
-    const s = api.store.getState();
-    const active = s.activeCell;
-    const activeColumnId = active ? s.visibleColumns[active.col]?.id : undefined;
-    const start = pageStartOf(s.viewIndex);
-    const activeIndex = active ? s.searchMatches.findIndex((m) => m.row === active.row + start && m.columnId === activeColumnId) : -1;
-    const index = activeIndex === -1 ? cursor : activeIndex;
-    const ref = refOfIndex(s, index);
-    return ref ? { ref, index } : null;
-  };
-
-  const apply = (only: { rowId: string; columnId: string } | undefined, nextIndex = cursor) => {
-    const s = api.store.getState();
-    if (s.readOnly || s.serverHeld || s.editing !== null || find.trim() === "") return;
-    const replaced = replacedRef.current;
-    const replacedAt = only ? refOfIndex(s, nextIndex) : null;
-    const skip = only ? undefined : (ref: { rowId: string; columnId: string }) => replaced.get(ref.rowId)?.has(ref.columnId) === true;
-    const plan = planReplace(s, find, replacement, { ...panelStore.getOptions(), ...searchOptions, only, skip });
-    const run = (finalPlan: ReplacePlan) => {
-      if (!only) {
-        if (!finalPlan.remaining) replaced.clear();
-        else for (const { rowId, columnId } of finalPlan.patches) replaced.set(rowId, (replaced.get(rowId) ?? new Set()).add(columnId));
-      }
-      const verdict = finalPlan.patches.length === 0 ? null : api.actions.updateCells(finalPlan.patches, { source: "replace", reorder: "defer" });
-      const token = ++applyTokenRef.current;
-      const finish = (settled: { applied: number; skipped: readonly unknown[] } | null) => {
-        setStatus({
-          kind: "replaced",
-          replaced: settled?.applied ?? 0,
-          skipped: finalPlan.skipped.length + (settled?.skipped.length ?? 0),
-          more: finalPlan.remaining,
-        });
-        runSearch(find, searchOptions);
-        if (only) {
-          const after = api.store.getState();
-          const columnOrder = (columnId: string) => after.visibleColumns.findIndex((c) => c.id === columnId);
-          const afterView = fullViewOf(after.viewIndex);
-          const replacedRow = replacedAt ? afterView.findIndex((_, viewRow) => {
-            const dataIndex = dataIndexOf(afterView, viewRow);
-            const row = dataIndex === undefined ? undefined : after.data[dataIndex];
-            return dataIndex !== undefined && row !== undefined && after.getRowId(row, dataIndex) === replacedAt.rowId;
-          }) : -1;
-          const next =
-            replacedAt && replacedRow !== -1
-              ? after.searchMatches.findIndex((m) => m.row > replacedRow || (m.row === replacedRow && columnOrder(m.columnId) > columnOrder(replacedAt.columnId)))
-              : nextIndex;
-          goTo(next === -1 ? 0 : next);
-        }
-      };
-      if (verdict?.pending) {
-        setStatus({ kind: "validating" });
-        void verdict.settled?.then(
-          (settled) => {
-            if (token === applyTokenRef.current) finish(settled);
-          },
-          () => {
-            if (token === applyTokenRef.current) finish(null);
-          },
-        );
-        return;
-      }
-      finish(verdict);
-    };
-
-    const processReplace = panelStore.getOptions().processReplace;
-    if (!processReplace) {
-      run(plan);
-      return;
-    }
-    abortHook();
-    const hookRun = gates.begin("processReplace", (now) => now.readOnly || now.serverHeld || now.editing !== null);
-    hookRunRef.current = hookRun;
-    const hookToken = ++applyTokenRef.current;
-    setStatus({ kind: "validating" });
-    const limit = resolveReplaceLimit(panelStore.getOptions().replaceAllLimit);
-    const current = () => hookToken === applyTokenRef.current && !hookRun.aborted;
-    hookRun.signal.addEventListener("abort", () => {
-      if (hookToken === applyTokenRef.current) setStatus({ kind: "cancelled" });
-    });
-    gates.hold(hookRun);
-    void Promise.resolve()
-      .then(() => processReplace({ plan, signal: hookRun.signal }))
-      .then(
-        (result) => {
-          gates.settle(hookRun);
-          if (!current()) return;
-          const latest = api.store.getState();
-          if (latest.readOnly || latest.serverHeld || latest.editing !== null || result === false) {
-            setStatus({ kind: "cancelled" });
-            return;
-          }
-          if (!isUsablePlan(result, limit)) {
-            if (isDev()) console.warn("[data-grid-find-replace] processReplace returned no plan or more patches than replaceAllLimit; the replace is cancelled");
-            setStatus({ kind: "cancelled" });
-            return;
-          }
-          if (latest.data !== s.data && patchedRowsChanged(s, latest, result)) {
-            setStatus({ kind: "cancelled" });
-            return;
-          }
-          const visible = new Set(latest.visibleColumns.map((column) => column.id));
-          const hidden = result.patches.filter((patch) => !visible.has(patch.columnId));
-          const skipped = [...(Array.isArray(result.skipped) ? result.skipped : []), ...hidden.map(({ rowId, columnId }) => ({ ref: { rowId, columnId }, reason: "hidden" as const }))];
-          const shown = hidden.length > 0 ? result.patches.filter((patch) => visible.has(patch.columnId)) : result.patches;
-          const parsed = parseReturnedPatches(latest, shown);
-          run({ patches: parsed.patches, skipped: [...skipped, ...parsed.skipped], remaining: result.remaining === true });
-        },
-        (error: unknown) => {
-          gates.settle(hookRun);
-          if (!current()) return;
-          if (isDev()) console.warn("[data-grid-find-replace] processReplace threw; the replace is cancelled", error);
-          setStatus({ kind: "cancelled" });
-        },
-      );
-  };
+/** The find and replace input handlers, and the panel's own keys. */
+function usePanelHandlers(reads: PanelReads, state: PanelState, session: PanelSession, steps: ReturnType<typeof useHitSteps>) {
+  const { panelStore, api, replaceRefused, searchedText } = reads;
+  const { replacement, setReplacement, searchOptions, setSearchOptions, cursor, setStatus } = state;
+  const { findRef, applyTokenRef, hookRunRef, gates, abortHook, replacedRef, findInput, jumpOnCommitRef, closePanel, runSearch } = session;
+  const { goTo, stepBy } = steps;
+  const find = findInput.inputValue;
+  const canReplace = !replaceRefused && find.trim() !== "";
+  const replaceCtx: ReplaceCtx = { api, panelStore, find, replacement, searchOptions, cursor, replacedRef, applyTokenRef, hookRunRef, gates, abortHook, setStatus, runSearch, goTo };
+  const apply = (only: { rowId: string; columnId: string } | undefined, nextIndex = cursor) => applyReplace(replaceCtx, only, nextIndex);
 
   const replaceOne = () => {
-    const target = refOfMatch();
+    let target = refOfMatch(api.store.getState(), cursor);
+    const s = api.store.getState();
+    // A match under closed parents opens them first, as Next does, so Replace can change it.
+    if (!target && canReplace && s.editing === null && (s.searchMatches[cursor]?.row ?? 0) < 0) {
+      goTo(cursor);
+      target = refOfMatch(api.store.getState(), cursor);
+    }
     if (target) apply(target.ref, target.index);
   };
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    if (isComposingKey(event)) return;
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+  return {
+    find,
+    canReplace,
+    replaceOne,
+    replaceAll: () => apply(undefined),
+    onFindChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setStatus(null);
+      applyTokenRef.current++;
+      abortHook();
+      replacedRef.current.clear();
+      jumpOnCommitRef.current = null;
+      findInput.inputProps.onChange(event);
+    },
+    toggle: (key: "matchCase" | "wholeCell") => {
+      const next = { ...searchOptions, [key]: !searchOptions[key] };
+      setSearchOptions(next);
+      setStatus(null);
+      replacedRef.current.clear();
+      runSearch(find, next);
+    },
+    onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      event.stopPropagation();
+      if (isComposingKey(event)) return;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        findRef.current?.focus();
+        findRef.current?.select();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        findInput.cancel();
+        closePanel();
+      }
+    },
+    onFindKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== "Enter" || isComposingKey(event)) return;
       event.preventDefault();
-      findRef.current?.focus();
-      findRef.current?.select();
-      return;
-    }
-    if (event.key === "Escape") {
+      if (findInput.inputValue !== searchedText) {
+        jumpOnCommitRef.current = findInput.inputValue;
+        findInput.flush();
+      } else stepBy(event.shiftKey ? -1 : 1);
+    },
+    onReplacementChange: (event: ChangeEvent<HTMLInputElement>) => {
+      setReplacement(event.target.value);
+      replacedRef.current.clear();
+      applyTokenRef.current++;
+      abortHook();
+      setStatus(null);
+    },
+    onReplaceKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key !== "Enter" || isComposingKey(event) || !canReplace) return;
       event.preventDefault();
-      findInput.cancel();
-      closePanel();
-    }
+      if (event.ctrlKey || event.metaKey) apply(undefined);
+      else replaceOne();
+    },
   };
+}
 
-  const onFindKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter" || isComposingKey(event)) return;
-    event.preventDefault();
-    if (findInput.inputValue !== searchedText) {
-      jumpOnCommitRef.current = findInput.inputValue;
-      findInput.flush();
-    } else stepBy(event.shiftKey ? -1 : 1);
-  };
-
-  const onReplaceKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter" || isComposingKey(event) || !canReplace) return;
-    event.preventDefault();
-    if (event.ctrlKey || event.metaKey) apply(undefined);
-    else replaceOne();
-  };
-
+/** The status line: the match position, a refusal or a replace count, or "no results". */
+function panelStatusOf({ gridLabels, matches, searchedText, resultScope, totalRowCount, capped }: PanelReads, { status, cursor }: PanelState, find: string) {
   const hasMatches = matches.length > 0;
   const resultHasRows = resultScope && typeof totalRowCount === "number" && totalRowCount > 0;
   const canStep = hasMatches || (resultHasRows && find.trim() !== "" && searchedText === find);
   const noResults = status === null && find.trim() !== "" && searchedText === find && !hasMatches && !resultHasRows;
-  const statusText = (() => {
-    if (status?.kind === "validating") return labels.validating;
-    if (status?.kind === "cancelled") return labels.replaceCancelled;
-    if (status?.kind === "replaced") return status.more ? labels.replacedAndMore(labels.replaced(status.replaced, status.skipped), labels.moreRemain) : labels.replaced(status.replaced, status.skipped);
-    if (find.trim() === "") return labels.typeToSearch;
-    if (searchedText !== find) return "";
-    if (resultScope && typeof totalRowCount === "number") return totalRowCount > 0 ? labels.resultRows(totalRowCount) : labels.noMatches;
-    return hasMatches ? labels.position(cursor + 1, matches.length, capped) : labels.noMatches;
-  })();
+  const statusText = statusTextOf({ labels: gridLabels, status, find, searchedText, resultScope, totalRowCount, hasMatches, cursor, matchCount: matches.length, capped });
+  return { hasMatches, canStep, noResults, statusText };
+}
 
-  const optionToggle = (key: "matchCase" | "wholeCell", label: string, icon: ReactNode) => (
-    <Button
-      type="button"
-      variant={searchOptions[key] ? "default" : "ghost"}
-      size="icon"
-      title={label}
-      aria-label={label}
-      aria-pressed={searchOptions[key]}
-      data-state={searchOptions[key] ? "on" : "off"}
-      onClick={() => toggle(key)}
-      className={cn("shrink-0", searchOptions[key] ? "forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]" : "text-muted-foreground")}
-    >
-      {icon}
-    </Button>
-  );
+function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: boolean }): ReactNode {
+  const reads = usePanelReads(panelStore);
+  const { gridLabels, labels, readOnly, replaceRowId, resultScope, scopeText, showScope, scopeId } = reads;
+  const state = usePanelState(reads);
+  const { searchOptions, replacement, position } = state;
+  const session = usePanelSession(reads, state);
+  const steps = useHitSteps(reads, state, session.jumpOnCommitRef);
+  const handlers = usePanelHandlers(reads, state, session, steps);
+  const { hasMatches, canStep, noResults, statusText } = panelStatusOf(reads, state, handlers.find);
 
   // Not the Popover primitive: the panel docks to the grid corner without a trigger and keeps its own focus and Escape rules.
   return (
@@ -463,7 +389,7 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       role="dialog"
       aria-label={labels.dialogLabel}
       {...{ [GRID_ATTR.findReplacePanel]: "", [GRID_ATTR.keepFocus]: "" }}
-      onKeyDown={onKeyDown}
+      onKeyDown={handlers.onKeyDown}
       onCopy={(event) => event.stopPropagation()}
       onCut={(event) => event.stopPropagation()}
       onPaste={(event) => event.stopPropagation()}
@@ -472,82 +398,43 @@ function PanelBody({ panelStore, showReplace }: PanelProps & { showReplace: bool
       style={{ position: "fixed", top: position.top, ...(position.rtl ? { left: position.end } : { right: position.end }), zIndex: 50, maxWidth: `calc(100vw - ${position.end}px - 8px)` }}
       className={cn("flex w-80 flex-col gap-1 rounded-lg bg-popover p-2 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10", panelStore.getOptions().className)}
     >
-      <div className="flex items-center gap-1">
-        {!readOnly && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-8 shrink-0"
-            aria-label={labels.toggleReplace}
-            aria-expanded={showReplace}
-            aria-controls={replaceRowId}
-            onClick={() => panelStore.setMode(showReplace ? "find" : "replace")}
-          >
-            <ChevronRight className={showReplace ? "rotate-90" : "rtl:rotate-180"} />
-          </Button>
-        )}
-        <div data-find-field="" className="flex h-9 min-w-0 flex-1 items-center rounded-md border border-input bg-transparent pe-0.5 focus-within:ring-2 focus-within:ring-ring/50">
-          <Input
-            ref={findRef}
-            maxLength={MAX_REPLACE_INPUT_LENGTH}
-            {...findInput.inputProps}
-            onChange={onFindChange}
-            onKeyDown={onFindKeyDown}
-            aria-label={labels.findLabel}
-            aria-describedby={showScope ? scopeId : undefined}
-            placeholder={labels.findLabel}
-            className="h-8 min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
-          />
-          {optionToggle("matchCase", labels.matchCase, <CaseSensitive />)}
-          {optionToggle("wholeCell", labels.wholeCell, <WholeWord />)}
-        </div>
-        <Button type="button" variant="ghost" size="icon-sm" className="size-8 shrink-0" aria-label={labels.previous} title={labels.previousTitle} disabled={!canStep} onClick={() => stepBy(-1)}>
-          <ChevronUp />
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" className="size-8 shrink-0" aria-label={labels.next} title={labels.nextTitle} disabled={!canStep} onClick={() => stepBy(1)}>
-          <ChevronDown />
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" className="size-8 shrink-0" aria-label={labels.close} title={labels.close} onClick={closePanel}>
-          <X />
-        </Button>
-      </div>
+      <FindRow
+        labels={gridLabels}
+        readOnly={readOnly}
+        showReplace={showReplace}
+        replaceRowId={replaceRowId}
+        panelStore={panelStore}
+        findRef={session.findRef}
+        inputProps={session.findInput.inputProps}
+        onFindChange={handlers.onFindChange}
+        onFindKeyDown={handlers.onFindKeyDown}
+        describedBy={showScope ? scopeId : undefined}
+        searchOptions={searchOptions}
+        toggle={handlers.toggle}
+        canStep={canStep}
+        stepBy={steps.stepBy}
+        closePanel={session.closePanel}
+      />
       {showReplace && (
-        <div id={replaceRowId} className="flex items-center gap-1">
-          {!readOnly && <span aria-hidden="true" className="size-8 shrink-0" />}
-          <InputGroup className="h-9 min-w-0 flex-1">
-          <InputGroupInput
-            value={replacement}
-            maxLength={MAX_REPLACE_INPUT_LENGTH}
-            onChange={(event) => {
-              setReplacement(event.target.value);
-              replacedRef.current.clear();
-              applyTokenRef.current++;
-              abortHook();
-              setStatus(null);
-            }}
-            onKeyDown={onReplaceKeyDown}
-            aria-label={labels.replaceLabel}
-            placeholder={labels.replaceLabel}
-            disabled={readOnly}
-          />
-          <InputGroupAddon align="inline-end">
-          <InputGroupButton size="icon-xs" className="size-8" aria-label={labels.replace} title={labels.replace} disabled={!canReplace || !hasMatches} onClick={replaceOne}>
-            <Replace />
-          </InputGroupButton>
-          <InputGroupButton size="icon-xs" className="size-8" aria-label={labels.replaceAll} aria-description={resultScope ? labels.replaceLoadedRows : undefined} title={resultScope ? labels.replaceLoadedRows : labels.replaceAll} disabled={!canReplace || !hasMatches} onClick={() => apply(undefined)}>
-            <ReplaceAll />
-          </InputGroupButton>
-          </InputGroupAddon>
-          </InputGroup>
-        </div>
+        <ReplaceRow
+          labels={gridLabels}
+          readOnly={readOnly}
+          replaceRowId={replaceRowId}
+          replacement={replacement}
+          onReplacementChange={handlers.onReplacementChange}
+          onReplaceKeyDown={handlers.onReplaceKeyDown}
+          disabled={!handlers.canReplace || !hasMatches}
+          resultScope={resultScope}
+          replaceOne={handlers.replaceOne}
+          replaceAll={handlers.replaceAll}
+        />
       )}
       {showScope && (
         <p id={scopeId} className="px-1 text-xs text-muted-foreground">
           {scopeText}
         </p>
       )}
-      <div role="status" aria-live="polite" aria-busy={walk.busy} title={statusText} className={cn("h-5 truncate px-1 font-mono text-xs tabular-nums", noResults ? "text-destructive" : "text-muted-foreground")}>
+      <div role="status" aria-live="polite" aria-busy={steps.walk.busy} title={statusText} className={cn("h-5 truncate px-1 font-mono text-xs tabular-nums", noResults ? "text-destructive" : "text-muted-foreground")}>
         {statusText}
       </div>
     </div>

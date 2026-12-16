@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridActions, useDataGridStoreApi } from "../store";
+import { DataGridProvider, useDataGridActions, useDataGridRawStore } from "../store";
 
 type Row = { id: string; name: string; note: string };
 
@@ -30,17 +30,17 @@ function makeWrapper(onDataChange?: (next: readonly Row[], change: DataChange<Ro
 
 function useHarness() {
   const actions = useDataGridActions();
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   return { actions, store };
 }
 
 /**
- * A commit that resolves LATE (an async Standard Schema) runs `commitCellEdit` after the user has
+ * A commit that resolves LATE (an async Standard Schema) runs `commitEditing` after the user has
  * clicked another cell: `editing` still points at the old coord while `activeCell`/`selection`
  * follow the click. The store-level shape of that race is: startEditing, selectCell (the click),
- * then commitCellEdit — the store cannot know the delay, only the stale state.
+ * then commitEditing — the store cannot know the delay, only the stale state.
  */
-describe("commitCellEdit with a stale edit session (user moved away mid-validation)", () => {
+describe("commitEditing with a stale edit session (user moved away mid-validation)", () => {
   it("still commits the value to the edited cell, but keeps the user's newer selection", () => {
     const onDataChange = vi.fn();
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper(onDataChange) });
@@ -48,7 +48,7 @@ describe("commitCellEdit with a stale edit session (user moved away mid-validati
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
       result.current.actions.selectCellAt({ row: 1, col: 0 }); // the click-away while validation is pending
-      result.current.actions.commitCellEdit("New Charlie", { dx: 0, dy: 0 }); // the late resolution
+      result.current.actions.commitEditing("New Charlie", { dx: 0, dy: 0 }); // the late resolution
     });
 
     // the value landed in the cell the user actually edited
@@ -66,7 +66,7 @@ describe("commitCellEdit with a stale edit session (user moved away mid-validati
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
-      result.current.actions.commitCellEdit("New Charlie", { dx: 0, dy: 1 });
+      result.current.actions.commitEditing("New Charlie", { dx: 0, dy: 1 });
     });
 
     const state = result.current.store.getState();
@@ -80,7 +80,7 @@ describe("commitCellEdit with a stale edit session (user moved away mid-validati
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 0 });
       result.current.actions.selectCellAt({ row: 1, col: 1 });
-      result.current.actions.commitCellEdit("Charlie", { dx: 0, dy: 1 }); // same value: noop
+      result.current.actions.commitEditing("Charlie", { dx: 0, dy: 1 }); // same value: noop
     });
 
     const state = result.current.store.getState();

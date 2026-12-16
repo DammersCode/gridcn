@@ -1,9 +1,9 @@
 /**
- * Compile-time-only check (B11): `useDataGridState`'s getRowId must accept the same 2-arg
+ * Compile-time-only check: `useDataGridState`'s getRowId must accept the same 2-arg
  * `(row, index)` shape as core's DataGrid getRowId, so a consumer writing an index-derived
- * fallback id compiles cleanly through it. `useDataGridHistory` no longer takes a `data`/`getRowId`
- * pair — undo/redo resolve rows through the grid's own getRowId (`commitChange`). tsc gate
- * typechecks this file; vitest's *.type-test.ts glob excludes it (see vitest.config.ts), matching
+ * fallback id compiles cleanly through it. `useDataGridHistory` takes no `data`/`getRowId`
+ * pair; undo/redo resolve rows through the grid's own getRowId (`commitChange`). tsc gate
+ * typechecks this file; vitest's *.type-test.ts glob excludes it, matching
  * the repo's other type-test files.
  */
 import type { UseDataGridStateOptions } from "./use-data-grid-state";

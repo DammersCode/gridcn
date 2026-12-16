@@ -12,7 +12,7 @@ This page lists the exact rules of the [query layer](/docs/data-modes/query-laye
 | Column options | [Column map](#column-map) |
 | Operators and values | [Operators](#operators) |
 | Bounds of a request | [Limits](#limits) |
-| Error codes | [Errors](#errors) |
+| Error codes | [Query layer errors](/docs/contracts/query-layer-errors) |
 | Differences from the client | [Client differences](#client-differences) |
 
 ## Column map [#column-map]
@@ -30,7 +30,7 @@ This page lists the exact rules of the [query layer](/docs/data-modes/query-laye
 | `serverOnly` | Never selected, filtered, sorted, searched, or aggregated for the client. `rowScope` can use it. | `false` |
 | `searchable` | Quick search covers the column. At most 16 columns. | `false` |
 | `filterable`, `sortable` | `false` rejects a filter or a sort on the column. | `true` |
-| `required` | A write or an import refuses a blank value for the column. The layer does not assume that the database column is NOT NULL. | `false` |
+| `required` | A write or an import refuses a blank value for the column. `defineColumnMap` does not assume that the database column is NOT NULL. `columnsFromDrizzleTable` sets `required` on each NOT NULL column. To change it, set `required: false` in `overrides`. | `false` |
 | `caseSensitive` | Text tests compare case. A filter row with `matchCase: true`, which the grid sets for a `matchCase` column, compares case on any text column. | `false` |
 | `keepBlankText` | A stored empty string is a value, not empty. | `false` |
 | `time` | A `date` column that holds instants. Day filters use local days. | `false` |
@@ -38,8 +38,8 @@ This page lists the exact rules of the [query layer](/docs/data-modes/query-laye
 | `native` | The PostgreSQL type of a `text` or `select` column: `enum` or `uuid`. | None |
 | `choices` | The values of a `select` column. A native enum needs them. | None |
 | `maxLength` | The longest text that an import or a save writes. With `paging: "cursor"`, every sortable text and `select` column needs it. | None |
-| `aggregate` | The reducer of the flat totals: `sum`, `avg`, `min`, `max`, or `count`. | None |
-| `operators` | Custom operators: `{ id, label, input }`. `input` is `none`, `single`, `range`, or `list`. | None |
+| `aggregate` | The `ServerAggregateReducer` of the flat totals: `sum`, `avg`, `min`, `max`, or `count`. | None |
+| `operators` | Custom operators: `{ id, label, input }`. `input` is `none`, `single`, `range`, or `list`. A blank value counts only when the filter carries `requiresValue: false`. | None |
 
 A table without a primary key passes `tieBreaker`, a list of unique columns that are not null and not `serverOnly`. The sort of every request ends with the primary key or the tie-breaker.
 
@@ -54,34 +54,26 @@ A table without a primary key passes `tieBreaker`, a list of unique columns that
 
 A native `enum` or `uuid` column refuses the ordering operators.
 
-The layer reads an empty value before it checks the kind of the column:
-
-| Operator with an empty value | Result |
-|---|---|
-| `equals` | The empty rows |
-| `notEquals` | The rows that are not empty |
-| `contains`, `startsWith`, `endsWith` | Every row |
-| `notContains`, `gt`, `gte` | No row |
-| `lt`, `lte` | The rows that are not empty |
-| `isAnyOf` with no entry | No row |
-| `isNoneOf` with no entry | Every row |
+A filter with a blank operand (`""` or a text of only accent marks U+0300 to U+036F, `[]`, or `["", ""]`) adds no condition. A custom filter marked `requiresValue: false` is the exception. The layer leaves the filter out before it checks the kind of the column, as the grid does. A group that holds only such filters drops out too. To match the empty rows, use `empty` or `notEmpty`.
 
 An empty entry in a list stands for the empty rows. `isAnyOf ["a", ""]` matches `a` and the empty rows.
 
-A value that cannot parse fails the request only when it is an instant with a digit after the millisecond. Any other such value matches no row in a positive test. `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
+A number, boolean or object value of a built-in filter answers `invalid-value`. A `null` or missing value is blank. A text that cannot parse matches no row in a positive test, and `notEquals` matches every row. A day on a `time` column matches from the local midnight to the next one in `timeZone`.
 
 An instant with a nonzero digit after the millisecond answers `unsupported-value`. On an `epoch-s` column, `gt` and `lte` round a fraction of a second down, and `gte` and `lt` round it up. An exact test with a fraction answers `unsupported-value`.
 
 ## Import rows [#import-rows]
 
-`parseImportRows(input, { columns, limits })` reads the body of an import request, `{ rows: Record<string, unknown>[] }`. It returns `{ rows, rejected }`.
+`parseImportRows(input, { columns, limits })` reads the body of an import request, `{ rows: Record<string, unknown>[] }`, and returns `{ rows, rejected }`. It applies no `rowScope`. `rows` keep the client's primary key.
 
-- A request over `maxImportRows` rows throws a `QueryError`. So does a row that is not an object, a key that is not a mapped column, or a `serverOnly` key.
+- More than `maxImportRows` rows, a row that is not an object, or an unmapped or `serverOnly` key throws a `QueryError`.
 - A value over `maxValueLength`, or a number text over `maxNumberLength`, throws `limit-exceeded`.
-- An int or decimal value that expands past `maxNumberLength` digits, such as `1e9999`, is an `out-of-range` refusal. Trailing zeros do not count, so `1.000e-9` passes.
+- An int or decimal value past `maxNumberLength` digits is an `out-of-range` refusal. Trailing zeros do not count.
 - An instant with a nonzero digit after the millisecond is a `too-many-decimals` refusal. An `epoch-s` value with a fraction of a second throws `unsupported-value`.
-- A value that does not fit its column kind is a refusal. A missing value in a `required` column is one too. The row stays out of `rows`, and `rejected` names it as `{ rowIndex, columnId, code, message }`. `message` is English. `code` names the reason, such as `"required"` or `"not-a-number"`. `IMPORT_REFUSAL_MESSAGES` lists every code. A route maps the code to its own language.
-- `rows` holds the parsed values. A number stays a number, or becomes canonical text when it came as text. A date is `YYYY-MM-DD`, an instant is ISO text, and a blank value is `null`.
+- A value that does not fit its column kind is a refusal, and so is a missing value in a `required` column. The row stays out of `rows`, and `rejected` names it as `{ rowIndex, columnId, code, message }`. A route maps the `code` of the English `message` to its own language. `IMPORT_REFUSAL_MESSAGES` lists every code.
+- In `rows`, a number stays a number, or canonical text when sent as text. A date is `YYYY-MM-DD`, an instant is ISO text, and a blank value is `null`.
+
+`query.parseImportRows(input, { context })` reads rows keyed by field, in the ORM's form, with the `rowScope` values and without the client's primary key.
 
 An import check route answers `{ rejected }`. The save route inserts `rows`. Pass `maxBodyBytes` to `handleGridRequest` for an import route. The default is 512 KiB.
 
@@ -100,9 +92,10 @@ Set `limits` on the factory to change a bound. A request over a bound fails with
 | `maxTreeListValues` | 5000 |
 | `maxTreeStringBytes` | 262144 |
 | `maxSearchLength` | 500 |
+| `maxSearchWords` | 32, also the most. Later words are dropped, not refused. |
 | `maxValueQueryLength` | 128 |
 | `maxPageSize` | 1000 |
-| `maxOffset` | None |
+| `maxOffset` | No bound (`Number.MAX_SAFE_INTEGER`) |
 | `maxColumnIds` | 10000 |
 | `maxImportRows` | 10000 |
 | `maxChangeOps` | 10000 |
@@ -116,7 +109,7 @@ Set `limits` on the factory to change a bound. A request over a bound fails with
 
 `maxNumberLength` also bounds the digits of an int or decimal value after its exponent expands. `maxChangeOps` and `maxChangeBytes` bound a [save](/docs/save-server/validate-server-saves#limits). `maxSelectionIds` bounds each id list of a [selection](/docs/rows-live-data/query-selected-rows#limits). `maxCursorBytes` bounds the text of a [cursor](/docs/scroll-mode/page-queries-cursor#limits). `maxPivotColumns` bounds the pivot keys times the values of a [pivot](/docs/data-modes/pivot-server-rows#query-layer), and a larger value than 200 reads as 200. The layer keeps the first keys and counts the rest in `pivotOmitted`.
 
-A group nests one group at most. A deeper group fails with `limit-exceeded`. With `maxOffset`, a `start` above the bound fails with `offset-too-deep`.
+A filter group nests one at most. A deeper one fails with `limit-exceeded`. With `maxOffset`, a `start` above the bound fails with `offset-too-deep`.
 
 ## Group answer [#groups-answer]
 
@@ -135,24 +128,6 @@ Two capabilities set how an executor keys a `time` column:
 
 A groups request with `spec.pivot` also resolves `pivotColumns`, `pivotOmitted`, and `pivotCells` on each group. A `capabilities.pivot` of `false`, the default of an executor, answers `unsupported`. Drizzle, Kysely, and Prisma set it, and Supabase sets it with `rpc`.
 
-## Errors [#errors]
-
-The query layer throws `QueryError` with a `code` and a `path`. The path holds field names and indices, never request text. `handleGridRequest` answers `{ error, path }`.
-
-| Code | Status | Meaning |
-|---|---|---|
-| `invalid-request` | 400 | The body has the wrong shape, or a pivot has no `groupBy`, no aggregates, or its column in `groupBy`. |
-| `unknown-column` | 400 | The column is not in the map, or is `serverOnly`. A pivot column that is not sortable also answers this code. |
-| `unknown-operator` | 400 | The operator is not built in and the column does not declare it. |
-| `operator-not-allowed` | 400 | The operator does not fit the kind of the column, or the column is not filterable or sortable. |
-| `invalid-value` | 400 | A value is over its length, a range does not match the page, or the layer declines an excluded id of a selection. |
-| `unsupported-value` | 400 | The adapter cannot compare the value exactly, such as an instant with a digit after the millisecond. |
-| `limit-exceeded` | 400 | A tree, list, change, or pivot is over a bound, a key is over `maxGroupKeyLength`, or a cursor cannot carry a key. |
-| `offset-too-deep` | 400 | `start` is above `maxOffset`. |
-| `bad-cursor` | 400 | The cursor does not parse, is over `maxCursorBytes`, or comes from another filter or sort. |
-| `unsupported` | 501 | The adapter cannot run the request, a cursor request groups, or a selection or a save has no single `primaryKey`. See [pivot refusals](/docs/data-modes/pivot-server-rows#query-layer). |
-| `payload-too-large` | 413 | The body is over `maxBodyBytes`. |
-
 ## Client differences [#client-differences]
 
 | Topic | Client | Server |
@@ -161,7 +136,8 @@ The query layer throws `QueryError` with a `code` and a `path`. The path holds f
 | Text order | Locale compare | Database collation |
 | Number equality | Text equality | Numeric equality |
 | Blank sorting | Empty values last | NULL last, empty text not moved |
-| Quick search | Marks matches and keeps every row | Narrows the result to the substring |
+| Quick search | Hides rows without a match, unless `searchMode="highlight"` | Narrows by every word |
+| Accents | `ignoreDiacritics` | Collation |
 | Day filter on a timestamp | Text order | Local day in `timeZone` |
 | Group deeper than 2 | The grid drops the group | `limit-exceeded` |
 

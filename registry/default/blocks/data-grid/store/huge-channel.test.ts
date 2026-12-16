@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompactSelection } from "../selection/compact-selection";
 import { emptySelection } from "../selection";
 import { remapColumnChannel, remapRowChannel } from "./compute";
-import { followActiveRow } from "./data-write";
+import { followActiveRow } from "./follow-active-row";
 import { deriveColumnIds, deriveRowIds } from "./selection-state";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 

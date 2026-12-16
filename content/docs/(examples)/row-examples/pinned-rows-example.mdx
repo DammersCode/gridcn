@@ -24,6 +24,8 @@ One grid uses all four pin zones. Name is pinned to the start side and Logins to
 Declare each computed row with `aggregateRow` and pass it to the hook. An inline `aggregateRow` keeps the band. A function reducer with a new identity reduces again after each render. Declare such a row at module scope to skip that work. The `cells` option sets the fixed cells by column id:
 
 ```tsx
+"use client";
+
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 import {
   aggregateRow,
@@ -61,7 +63,15 @@ function PinnedGrid() {
     bottomRows: [TOTAL],
   });
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid
+      aria-label="Rows"
+      className="h-80"
+      defaultData={rows}
+      columns={columns}
+      plugins={[plugin]}
+    />
+  );
 }
 ```
 

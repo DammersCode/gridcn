@@ -11,17 +11,17 @@ const columns = defineColumns<DemoRow>()([
   { id: "role", header: "Role", accessorKey: "role", type: "text", width: 90, flex: 1 },
 ] as const);
 
-/** Quick search seeded with `defaultSearchText`: the grid highlights matches, counts them, and hides no row. */
+/** Quick search seeded with `defaultSearchText`: the grid highlights matches, counts them, and hides the rows without one. */
 export default function DataGridQuickSearchDemo(): ReactNode {
   const rows = useMemo(() => generateDemoRows(60), []);
 
   return (
     <div className="flex h-[360px] w-full flex-col overflow-hidden rounded-md border border-border">
-      <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} defaultSearchText="eagle">
+      <DataGridProvider defaultData={rows} columns={columns} getRowId={(row) => row.id} defaultSearchText="admin">
         <DataGridToolbar>
           <DataGridSearch />
         </DataGridToolbar>
-        <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+        <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

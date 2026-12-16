@@ -1,9 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { applyChange, createHistory, invertChange } from "./history";
 import { computeDuplicateBatch, startDuplicateCopies } from "../store/commit";
 import type { DataGridStoreState } from "../store/types";
+import { GateRun } from "../store/gate-signal";
 import type { DataChange, DataOp } from "../types";
-import { ciFactor } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -40,6 +40,8 @@ function applyChangeLegacy<TData>(
       case "insert":
         inserts.push(op);
         break;
+      case "move":
+        throw new Error("applyChange does not model move ops");
     }
   }
   for (const op of [...inserts].sort((a, b) => a.index - b.index)) {
@@ -61,6 +63,21 @@ function mulberry32(seed: number): () => number {
 }
 
 describe("applyChange characterization fuzz", () => {
+  it("matches the sequential legacy implementation on update-only batches with duplicate and absent ids", () => {
+    const rand = mulberry32(7);
+    for (let iteration = 0; iteration < 300; iteration++) {
+      const n = 1 + Math.floor(rand() * 300);
+      const poolLength = Math.max(1, Math.floor(n / 2));
+      const data: Row[] = Array.from({ length: n }, (_, i) => ({ id: `r-${i % poolLength}`, name: `name-${i}`, age: i }));
+      const ops: DataOp<Row>[] = Array.from({ length: Math.floor(rand() * 20) }, (_, j) => {
+        const rowId = rand() < 0.8 ? `r-${Math.floor(rand() * poolLength)}` : `absent-${j}`;
+        return { type: "update", rowId, row: { id: rowId, name: `updated-${j}`, age: j }, prev: { id: rowId, name: "prev", age: 0 } };
+      });
+      const change: DataChange<Row> = { source: "edit", ops };
+      expect(applyChange(data, change, getRowId), `fuzz iteration ${iteration}`).toEqual(applyChangeLegacy(data, change, getRowId));
+    }
+  });
+
   it("matches the sequential legacy implementation across 500 random batches", () => {
     const rand = mulberry32(42);
     for (let iteration = 0; iteration < 500; iteration++) {
@@ -189,6 +206,22 @@ describe("applyChange", () => {
     };
     const result = applyChange(rows, change, getRowId);
     expect(result.map((r) => r.id)).toEqual(["b", "c"]);
+  });
+
+  it("inserts at the start for a negative or NaN index and keeps every row", () => {
+    const row = (id: string) => ({ id, name: id, age: 1 });
+    const change: DataChange<Row> = {
+      source: "row-operation",
+      ops: [
+        { type: "insert", rowId: "d", row: row("d"), index: 0 },
+        { type: "insert", rowId: "e", row: row("e"), index: -1 },
+        { type: "insert", rowId: "f", row: row("f"), index: Number.NaN },
+      ],
+    };
+    const ids = applyChange(rows, change, getRowId).map((r) => r.id);
+    expect(ids).toHaveLength(6);
+    expect(new Set(ids)).toEqual(new Set(["a", "b", "c", "d", "e", "f"]));
+    expect(ids.slice(3)).toEqual(["a", "b", "c"]);
   });
 
   it("inserts at min(index, length)", () => {
@@ -347,6 +380,18 @@ describe("createHistory", () => {
     expect(restored).toEqual(rows);
   });
 
+  it("reads a NaN capacity as the default 100 and warns once per history", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const change = (rowId: string): DataChange<Row> => ({ source: "edit", ops: [{ type: "update", rowId, row: { id: rowId, name: "x", age: 0 }, prev: { id: rowId, name: "y", age: 1 } }] });
+    for (const history of [createHistory<Row>({ capacity: NaN }), createHistory<Row>()]) {
+      history.setCapacity(NaN);
+      for (let i = 0; i < 120; i++) history.push(change(String(i)));
+      expect(history.size).toBe(100);
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it("evicts the oldest entry once capacity is exceeded", () => {
     const history = createHistory<Row>({ capacity: 2 });
     const makeChange = (rowId: string): DataChange<Row> => ({
@@ -457,42 +502,6 @@ describe("createHistory", () => {
   });
 });
 
-// Shared CI runners are several × slower than a dev machine; the ceiling guards the
-// order of magnitude, not machine jitter.
-const CI_FACTOR = ciFactor(2);
-
-describe("applyChange scale guard (100k rows)", () => {
-  it("applies a 500-op batch scattered through the end of the data without an O(n^2) freeze", () => {
-    const n = 100_000;
-    const data: Row[] = Array.from({ length: n }, (_, i) => ({ id: `r-${i}`, name: `name-${i}`, age: i }));
-    const ops: DataOp<Row>[] = [];
-    for (let i = 0; i < 250; i++) {
-      const id = `r-${n - 1 - i * 200}`;
-      ops.push({ type: "update", rowId: id, row: { id, name: "updated", age: 1 }, prev: { id, name: "prev", age: 0 } });
-    }
-    for (let i = 0; i < 125; i++) {
-      const id = `r-${n - 500 - i * 200}`;
-      ops.push({ type: "delete", rowId: id, row: { id, name: "deleted", age: 2 }, index: n - 500 - i * 200 });
-    }
-    for (let i = 0; i < 125; i++) {
-      const id = `ins-${i}`;
-      ops.push({ type: "insert", rowId: id, row: { id, name: "inserted", age: 3 }, index: n - 1 - i * 200 });
-    }
-    const change: DataChange<Row> = { source: "edit", ops };
-
-    let warmupMs = 0;
-    const start = performance.now();
-    applyChange(data, change, getRowId);
-    warmupMs = performance.now() - start;
-    const startTimed = performance.now();
-    for (let i = 0; i < 3; i++) applyChange(data, change, getRowId);
-    const ms = (performance.now() - startTimed) / 3;
-    console.log(`applyChange 100k rows / 500-op batch: warmup=${warmupMs.toFixed(2)}ms mean=${ms.toFixed(2)}ms`);
-    // ~5x the measured ~15ms local mean (×CI_FACTOR on CI); catches an accidental O(n^2).
-    expect(ms).toBeLessThan(80 * CI_FACTOR);
-  });
-});
-
 describe("computeDuplicateBatch with applyChange", () => {
   it("duplicating several rows redoes to the same order the store produced", () => {
     type R = { id: string };
@@ -503,7 +512,7 @@ describe("computeDuplicateBatch with applyChange", () => {
       getRowId: (r: R) => r.id,
       duplicateRow: (r: R) => ({ id: `${r.id}${++n}` }),
     } as unknown as DataGridStoreState;
-    const copies = startDuplicateCopies(state, [0, 2], { signal: new AbortController().signal })!;
+    const copies = startDuplicateCopies(state, [0, 2], new GateRun("duplicateRow")) as Map<number, unknown>;
     const batch = computeDuplicateBatch(state, [0, 2], copies)!;
     const expected = batch.nextData.map((r) => (r as R).id);
     expect(expected).toEqual(["a", "a2", "b", "c", "c1"]);

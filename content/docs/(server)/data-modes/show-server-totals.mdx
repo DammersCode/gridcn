@@ -45,15 +45,15 @@ const columns = defineColumns<Order>()([
 
 async function post(url: string, body: unknown, signal: AbortSignal) {
   const request = { method: "POST", body: JSON.stringify(body), signal };
-  return (await fetch(url, request)).json();
+  const response = await fetch(url, request);
+  if (!response.ok) throw Error((await response.json()).error);
+  return response.json();
 }
 
 const TOTALS = serverAggregateRow({
   cells: { id: "__totals__", customer: "Total" },
-  fetchAggregates: ({ spec, signal }) => {
-    const { filters, searchText } = spec;
-    return post("/api/orders/totals", { filters, searchText }, signal);
-  },
+  fetchAggregates: ({ spec, columnIds, signal }) =>
+    post("/api/orders/totals", { spec, columnIds }, signal),
 });
 
 export function OrdersGrid() {
@@ -69,7 +69,7 @@ export function OrdersGrid() {
 
   return (
     <DataGridProvider {...server.providerProps} columns={columns}>
-      <DataGridRoot {...server.rootProps}>
+      <DataGridRoot aria-label="Orders" {...server.rootProps}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -78,7 +78,7 @@ export function OrdersGrid() {
 }
 ```
 
-The server answers `{ "total": 1234.5 }`: one value for each requested column id, computed over the whole result that `filters` and `searchText` select. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
+The route reads `spec` and `columnIds` and answers `{ "total": 1234.5 }`. That is one value for each requested column id, over the whole result that `spec.filters` and `spec.searchText` select. The [query layer](/docs/data-modes/query-layer#values-and-totals) answers this body with `aggregates`. The band dims while the values load, go stale, or fail. See [Show the status](#status). Pass `status` to `useDataGridPinnedRows` to set the band status yourself.
 
 ## Read the result yourself [#read-the-result]
 
@@ -91,8 +91,8 @@ export function OrdersGrid() {
   const { plugin, serverAggregates } = useDataGridPinnedRows({
     bottomRows: [
       serverAggregateRow({
-        fetchAggregates: ({ spec: { filters, searchText }, signal }) =>
-          post("/api/orders/totals", { filters, searchText }, signal),
+        fetchAggregates: ({ spec, columnIds, signal }) =>
+          post("/api/orders/totals", { spec, columnIds }, signal),
       }),
     ],
   });
@@ -102,19 +102,19 @@ export function OrdersGrid() {
   return (
     <>
       {/* the grid as above */}
-      <button type="button" onClick={totals.refresh}>
-        Totals: {totals.status}
+      <button type="button" onClick={totals?.refresh}>
+        Totals: {totals?.status}
       </button>
     </>
   );
 }
 ```
 
-To place the totals row yourself, render `DataGridServerAggregateReporter` inside `DataGridProvider`. It takes the options of `serverAggregateRow` and an `onChange` that receives the result. Start the state from `PENDING_SERVER_AGGREGATE` and pass `totals.row` as a plain pinned row. Inside the grid, `useDataGridServerAggregate(options)` returns the same result.
+To show the totals outside the band, call `useDataGridServerAggregate(options)` in a component under `DataGridProvider`. It takes the options of `serverAggregateRow` and returns the same result. `serverAggregates` of `useDataGridPinnedRows` holds the result of each `serverAggregateRow` band. `DataGridServerAggregateReporter` is deprecated.
 
 ## Refresh after a save [#refresh-after-save]
 
-`serverAggregateRow`, `DataGridServerAggregateReporter`, and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
+`serverAggregateRow` and `useDataGridServerAggregate` fetch again after the last pending save settles. An edit that your `onSave` answers with a promise therefore updates the totals. Set `refreshAfterSave: false` to keep the totals of the last request, and call `refresh()` on the result yourself.
 
 A grid without `onSave` has no save to wait for. Call `totals.refresh()` after your own write lands. `totals` is an entry of `serverAggregates`.
 
@@ -139,7 +139,7 @@ The request carries the spec and not the rows in the grid. The same code serves 
 | `"ready"` | The values match the spec. |
 | `"error"` | The last request failed. The old values stay. `onError` fires once per failure. |
 
-A band with a status other than `"ready"` dims. A band that loads or goes stale sets `aria-busy`. Every band also carries a `data-status` attribute. `loading` is `true` for `"loading"` and `"stale"`. `refresh()` requests again and keeps the old values on screen. `retry()` requests again after an error and does nothing otherwise.
+A stale or failed band dims, and a loading band pulses. A band that loads or goes stale sets `aria-busy`. Every band also carries a `data-status` attribute. `loading` is `true` for `"loading"` and `"stale"`. `refresh()` requests again and keeps the old values on screen. `retry()` requests again after an error and does nothing otherwise.
 
 ## Options [#options]
 
@@ -150,7 +150,7 @@ A band with a status other than `"ready"` dims. A band that loads or goes stale 
 | `fetchAggregates` | required | Resolves the values for a `{ spec, columnIds, signal }` request. |
 | `columnIds` | every column | The columns to ask for. |
 | `debounceMs` | `150` | Milliseconds to wait before each request starts. `0` starts it at once. |
-| `onError` | none | Called once per failed request. |
+| `onError` | none | Receives each failed request as an `aggregate-failed` event with `retry`. |
 | `cells` | none | Fixed cell values by column id, such as the id and a label. |
 | `refreshAfterSave` | `"settled"` | `false` skips the fetch after saves. The reporter and the hook take it too. |
 

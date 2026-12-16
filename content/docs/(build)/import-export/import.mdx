@@ -1,6 +1,6 @@
 ---
 title: Import
-icon: Download
+icon: Upload
 description: Read a CSV or Excel file into grid rows with a dialog that maps the file's columns to grid columns and checks every cell.
 type: feature
 aliases: ["csv import", "xlsx import", "csv upload"]
@@ -14,28 +14,42 @@ Import reads a CSV, TSV, XLSX, or XLS file into rows. `DataGridImportButton` ope
 
 ## Import a file [#import]
 
-Render this component inside the grid's provider. `./orders` stands for your own module, and `Order` is your row type, here `{ id: string; customer: string; total: number }`. The button appends the rows as one undoable change:
+Place `DataGridImportButton` inside the provider. `./orders` stands for your own module: `Order` is your row type, here `{ id: string; customer: string; total: number }`, and `columns` and `orders` are its `defineColumns` array and rows. The button appends the rows as one undoable change:
 
 ```tsx
 "use client";
 
+import {
+  DataGridBody,
+  DataGridHeader,
+  DataGridProvider,
+  DataGridRoot,
+} from "@/components/data-grid/data-grid";
 import { DataGridImportButton } from "@/components/data-grid-io/data-grid-io";
-import type { Order } from "./orders";
+import { columns, orders, type Order } from "./orders";
 
 function createImportedRow(): Order {
   return { id: crypto.randomUUID(), customer: "", total: 0 };
 }
 
-export function ImportOrders() {
-  return <DataGridImportButton createRow={createImportedRow} />;
+export function OrdersGrid() {
+  return (
+    <DataGridProvider defaultData={orders} columns={columns}>
+      <DataGridImportButton createRow={createImportedRow} />
+      <DataGridRoot aria-label="Rows" className="h-80">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
 }
 ```
 
-`createRow(index)` builds the base row, with defaults for columns that the file lacks.
+`createRow(index)` builds the base row of import row `index`, counted from 0, with defaults for columns that the file lacks.
 
-`createRow` can return a promise. A rejection imports nothing. Cancel stops a pending import.
+`createRow` can return a promise. A rejection imports nothing. Cancel stops a pending import. If `createRow` or `processImportRows` throws or rejects, the dialog shows `labels.io.importBuildFailed`, and the error goes to `reportError`.
 
-Without `onImport`, a confirm appends the rows to `data` with one `commitChange` of the `"import"` source. That is one undo entry. The change reaches `onDataChange`, `onSave`, and `validateRow` like any other write. Replacing `data` does none of this. A grid with a `totalRowCount` or a `readOnly` grid has no default. Its import button is disabled, and its `title` gives the reason (`labels.io.importNeedsOnImport` or `labels.io.importReadOnly`). Pass `onImport` on a server grid.
+Without `onImport`, a confirm appends the rows to `data` with one `commitChange` of the `"import"` source. That is one undo entry. The change reaches `onDataChange`, `onSave`, and `validateRow` like any other write. Replacing `data` does none of this. A grid with a `totalRowCount` or a `readOnly` grid has no default. Its import button is dimmed, and a click opens the dialog with the reason (`labels.io.importNeedsOnImport` or `labels.io.importReadOnly`). Pass `onImport` on a server grid.
 
 `onImport(rows)` replaces the default and decides where the rows land: replace, merge, or send to a server. It can return a promise, which the dialog awaits. If it rejects, the dialog stays open with an error, and the user can retry. If it resolves, the dialog clears the grid selection. If the build cleared cells, it stays open (see [Confirm](#confirm)). Otherwise it closes. On a `readOnly` grid, the dialog shows `labels.io.importReadOnly` and takes no import, also with `onImport`.
 
@@ -55,9 +69,19 @@ Clear the "first row is a header" toggle, which starts on, for a file without he
 
 A CSV or TSV file shows a delimiter menu with comma, semicolon, tab, and pipe. The dialog detects one of these four on load. A file with another separator reads as one column with a comma. If `importDefaults` sets one, the dialog uses it. A delimiter change drops the column mapping that the user set by hand. An Excel file has no delimiter menu.
 
+A CSV or TSV cell that starts with `'` before formula-like text loses that `'`. The formula guard of a CSV export adds it, so an exported file imports with its original text.
+
 ### Map columns [#map-columns]
 
-The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. A header without a match maps to "skip". Each grid column takes one source column at most. When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it in one click.
+The dialog matches each header to a grid column by header text, then by column id. The match ignores case and the spaces around a header. If no column matches, it tries again without spaces, `_`, and `-`, so `first_name` finds `First name`. A header without a match maps to "skip". When two headers match one grid column, the first maps and the later one maps to "skip". The other menus disable a claimed column. A button next to each mapped menu skips it.
+
+A skipped column shows a "Skipped" badge and struck-through preview values. To keep it, see [Add file columns as new columns](/docs/import-export/import-new-columns).
+
+Without `processImportRows`, the step runs the parse and `validate` of each column over every row. A failing column gets a badge such as "200 invalid", and a line under the preview names its reasons. Import stays enabled.
+
+### Explicit mapping [#mapping-mode]
+
+`mappingMode="explicit"` maps nothing on load: each menu starts on "Choose…" with a "Not mapped" badge. Import stays disabled until every column has a choice. "Skip unmapped" skips every open column.
 
 ### Preview [#preview]
 
@@ -65,7 +89,7 @@ The preview shows the first 10 rows with a note such as "Showing 10 of 250 rows"
 
 ### Confirm [#confirm]
 
-The dialog clears a cell that fails the `validate` of its column and keeps its row. A cell of a `validationMode: "warn"` column keeps its value and goes to `flagged`. The import still runs: the rows reach `onImport`, or the default append. The dialog then shows the count of cleared cells, disables Import, and stays open. A file over 5,000 data rows builds 2,000 rows at a time, and Cancel stops the build between batches.
+The dialog clears a cell that fails the `validate` of its column and keeps its row. A cell of a `validationMode: "warn"` column keeps its value and goes to `flagged`. The import still runs: the rows reach `onImport`, or the default append. The dialog then names the imported row count and the emptied values per column, and offers only Close. A file over 5,000 data rows builds 2,000 rows at a time, and Cancel stops the build between batches.
 
 ## Read Excel files [#excel-files]
 
@@ -90,11 +114,11 @@ Pass `importLimits={{ maxRows: 10_000 }}` to the button or the dialog to change 
 
 `importDefaults` sets where the dialog starts, and the user can change every choice:
 
-- `defaultDelimiter` sets the delimiter and skips detection.
+- `defaultDelimiter` sets a `CsvDelimiter` and skips detection.
 - `defaultHeaderRow` sets the header toggle. A number names the 0-based header row and drops the rows above it. See [Control the import](/docs/import-export/control-import).
 - `valueMode` is `"formatted"` (default) or `"raw"`. `"raw"` reads an Excel cell as its stored value, without the number format.
 - `defaultSkipColumns` skips source columns by header text (any case) or 0-based index.
-- `mapColumn(header, index, { signal })` returns a grid column id, `null` to skip, or `undefined` to keep the built-in match. It wins over `defaultSkipColumns` and can return a promise. A rejected promise falls back to the built-in match with `defaultSkipColumns`. When two answers name one grid column, the first keeps it and the later import column maps to "skip".
+- `mapColumn(header, index, { signal })` returns a grid column id, `null` to skip, or `undefined` for the built-in match.
 
 [Import options](/docs/add-options/import-export/import-options) lists every field.
 
@@ -108,11 +132,11 @@ The dialog's drop target is the `dropzone` item, which `data-grid-io` installs. 
 
 ## Server mode
 
-Import reads no sort, filter, page, or server state. A grid with a `totalRowCount` cannot take appended rows, so it needs `onImport`. Without `onImport`, the import button is disabled. Send the rows to your API there, and call `server.refresh()`. See [Import into a server grid](/docs/import-export/import-server-grid).
+Import reads no sort, filter, page, or server state. A grid with a `totalRowCount` cannot take appended rows, so it needs `onImport`. Without `onImport`, the import button is dimmed, and a click shows why. Send the rows to your API there, and call `server.refresh()`. See [Import into a server grid](/docs/import-export/import-server-grid).
 
 ## Related
 
-- [Control the import](/docs/import-export/control-import): `parseFile`, `csvEncoding`, `processImportRows`, `processCellFromText`, and `onImportError`.
+- [Control the import](/docs/import-export/control-import): `parseFile`, `csvEncoding`, `processImportRows`, `processCellFromText`, and `onError`.
 - [Import into a server grid](/docs/import-export/import-server-grid): send the rows to your server.
 - [Import options](/docs/add-options/import-export/import-options): every field and limit.
 - [Export](/docs/import-export/export): the matching CSV and XLSX download.

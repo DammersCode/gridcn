@@ -7,32 +7,37 @@ import {
   useDataGridFilterState,
   useDataGridSearchText,
   useDataGridSortState,
+  type GridErrorEvent,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { callIsolated, pivotWidthsOf, requestedGroupByOf, resolveCustomFilterOperators, setFilterValuesOf, useDataGridPivotWidthsWriter, useDataGridSelector, useDataGridStoreApi, type DataGridReadState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import {
-  MAX_DOCUMENT_LENGTH,
-  MAX_VIEW_FILE_LENGTH,
-  MAX_VIEWS,
   captureViewState,
-  cleanViewName,
-  emptyViewsDocument,
   generatedWidthsOf,
-  parseViewDocument,
-  parseViewFile,
   sanitizeViewState,
   overLimitPart,
   savableViewState,
-  serializeViewFile,
   viewPartKeys,
   viewStateKey,
   type DataGridView,
   type DataGridViewState,
-  type DataGridViewsDocument,
   type ViewColumns,
   type OverLimitPart,
 } from "./view-state";
 import { createLocalStorageViewsStorage, DEFAULT_VIEWS_KEY, type DataGridViewsStorage } from "./view-storage";
 import { useWarnSharedViewsKey } from "./shared-key";
+import { useViewEdits, useViewTransfer } from "./use-view-actions";
+import { useViewsErrors, useViewsLoad, useViewsSaves } from "./use-views-storage";
+
+/** The numeric entries of a widths key this hook wrote with `JSON.stringify`. */
+function parseWidths(json: string): Record<string, number> {
+  const parsed: unknown = JSON.parse(json);
+  const widths: Record<string, number> = {};
+  if (isRecord(parsed)) for (const [id, width] of Object.entries(parsed)) if (typeof width === "number") widths[id] = width;
+  return widths;
+}
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridViews}. */
 export type UseDataGridViewsOptions = {
@@ -41,18 +46,19 @@ export type UseDataGridViewsOptions = {
    * `"gridcn-views"`); a new key loads again. An object is your own storage: remount the grid with
    * a new `key` to switch to another one, for example another user's. The first load reads it once.
    */
-  storage?: string | DataGridViewsStorage;
+  storage?: string | DataGridViewsStorage | undefined;
   /** Id of the active view. Controlled: the hook opens a view when this changes, and picks only call `onValueChange`. */
-  value?: string | null;
+  value?: string | null | undefined;
   /** First active view id when `value` is not set. */
-  defaultValue?: string | null;
-  onValueChange?: (id: string | null) => void;
+  defaultValue?: string | null | undefined;
+  onValueChange?: ((id: string | null) => void) | undefined;
   /** Open the default view after load when the grid still holds its start state and `value` and `defaultValue` are unset. Default `true`. */
-  enableDefaultView?: boolean;
-  /** Called with a load or save failure. */
-  onError?: (error: unknown) => void;
+  enableDefaultView?: boolean | undefined;
+  /** Receives a load or save failure as a `views-load-failed` or `views-save-failed` event with `retry`, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
 };
 
+/** What `importView` returns: the added view, or why the import failed. */
 export type ImportViewResult =
   | { ok: true; view: DataGridView; dropped: number }
   | { ok: false; reason: "too-large" | "invalid" | "limit" | "loading" };
@@ -94,22 +100,13 @@ export type UseDataGridViewsResult = {
   setDefaultView: (id: string | null) => boolean;
   /** The view as JSON text, or `null` for an unknown id or a view too large to import again. Default: the active view. */
   exportView: (id?: string) => string | null;
-  /** Reads JSON from `exportView`, drops what the live columns lack, and saves it as a new active view named `options.name` when the file has none (`"View"` without either). `dropped` counts the removed parts. */
-  importView: (text: string, options?: { name?: string }) => ImportViewResult;
+  /** Reads JSON from `exportView`, drops what the live columns lack, and saves it as a new active view named `options.name` when the file has none (`labels.views.importedName` without either). `dropped` counts the removed parts. */
+  importView: (text: string, options?: { name?: string | undefined }) => ImportViewResult;
 };
 
 /** Calls a consumer callback; a throw must not break the hook. */
 function callSafely<T>(callback: ((arg: T) => void) | undefined, arg: T): void {
-  if (!callback) return;
-  try {
-    callback(arg);
-  } catch (cause) {
-    console.error("[data-grid-views] a callback threw", cause);
-  }
-}
-
-function createViewId(): string {
-  return `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  if (callback) callIsolated("a useDataGridViews callback threw:", () => callback(arg), "[data-grid-views]");
 }
 
 type ViewSource = Pick<DataGridReadState, "sortState" | "filterState" | "filterJoin" | "searchText" | "searchOptions" | "columnLayout" | "pivotColumnIds"> & { groupBy: readonly string[]; pivotWidths: Readonly<Record<string, number>> };
@@ -162,6 +159,7 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const groupBy = useDataGridSelector(requestedGroupByOf);
   const filterState = useDataGridFilterState();
   const filterJoin = useDataGridSelector((s) => s.filterJoin);
+  const importedName = useDataGridSelector((s) => s.labels.views.importedName);
   const searchText = useDataGridSearchText();
   const searchOptions = useDataGridSelector((s) => s.searchOptions);
   const columnLayout = useDataGridSelector((s) => s.columnLayout);
@@ -182,47 +180,25 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
   const columnMap: ViewColumns = useMemo(() => new Map(allColumns.map((c) => [c.id, { sortable: c.sortable, groupable: c.groupable, filterable: c.filterable, operators: registeredOperators(c), choices: choiceValues(c.id) }])), [allColumns, registeredOperators, choiceValues]);
   // opting a column out of sort or filter UI does not stop programmatic specs, so applying a saved view skips those flags
   const knownColumns: ViewColumns = useMemo(() => new Map(allColumns.map((c) => [c.id, { operators: registeredOperators(c), choices: choiceValues(c.id) }])), [allColumns, registeredOperators, choiceValues]);
-  const latest = useRef({ columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue });
+  const latest = useRef({ columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue, importedName });
   useLayoutEffect(() => {
-    latest.current = { columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue };
+    latest.current = { columnMap, knownColumns, onValueChange, onError, value, enableDefaultView, defaultValue, importedName };
   });
 
-  const [document, setDocument] = useState<DataGridViewsDocument | null>(null);
-  const documentRef = useRef<DataGridViewsDocument | null>(null);
-  const loaded = document !== null;
   const [internalActiveId, setInternalActiveId] = useState<string | null>(defaultValue ?? null);
   const activeViewId = value !== undefined ? value : internalActiveId;
   const [applied, setApplied] = useState<DataGridViewState | null>(null);
   const pendingWidths = useRef<(() => void) | null>(null);
+  const warnedGroupGate = useRef(false);
   const appliedIdRef = useRef<string | null | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [failed, setFailed] = useState<"load" | "save" | null>(null);
-  const failedRef = useRef<"load" | "save" | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const pendingSaveRef = useRef<DataGridViewsDocument | null>(null);
-  const savingRef = useRef(false);
-  const storageRef = useRef(storage);
-  useLayoutEffect(() => {
-    storageRef.current = storage;
-  });
+  const { error, failed, failedRef, retryRef, reportError, clearError } = useViewsErrors(storeApi, latest);
+  const { document, setDocument, documentRef, saving, pendingSaveRef, savingRef, storageRef, flushSaves, commit } = useViewsSaves(storage, reportError, clearError);
+  const loaded = document !== null;
 
   const readState = useCallback((): DataGridViewState => gridViewState(storeApi.getState()), [storeApi]);
 
   const readSavableState = useCallback(() => savableViewState(readState()), [readState]);
-
-  const reportError = useCallback((kind: "load" | "save", cause: unknown) => {
-    failedRef.current = kind;
-    setError(cause);
-    setFailed(kind);
-    callSafely(latest.current.onError, cause);
-  }, []);
-
-  const clearError = useCallback(() => {
-    failedRef.current = null;
-    setError(null);
-    setFailed(null);
-  }, []);
 
   const stopPendingWidths = useCallback(() => {
     pendingWidths.current?.();
@@ -243,8 +219,12 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
         left = writePivotWidths(Object.fromEntries(waiting));
         const widths = storeApi.getState().columnWidths;
         // the store clamps a width, so the baseline takes the landed widths back from it
-        const landed = [...waiting.keys()].filter((id) => !left.has(id) && widths[id] !== undefined).map((id) => [id, widths[id]!] as const);
-        if (landed.length > 0) setApplied((view) => view && { ...view, pivotWidths: { ...view.pivotWidths, ...Object.fromEntries(landed) } });
+        const landed: Record<string, number> = {};
+        for (const id of waiting.keys()) {
+          const width = widths[id];
+          if (!left.has(id) && width !== undefined) landed[id] = width;
+        }
+        if (Object.keys(landed).length > 0) setApplied((view) => view && { ...view, pivotWidths: { ...view.pivotWidths, ...landed } });
         if (left.size === 0) stopPendingWidths();
       });
     },
@@ -255,19 +235,25 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
     (state: DataGridViewState) => {
       stopPendingWidths();
       const { knownColumns, columnMap } = latest.current;
-      const clean = sanitizeViewState(state, knownColumns).state;
+      const sanitized = sanitizeViewState(state, knownColumns).state;
+      // Like the URL state: a grid without grouping props keeps its rows, so a tree never turns into group rows.
+      const clean = storeApi.getState().groupingEnabled ? sanitized : { ...sanitized, groupBy: [...requestedGroupByOf(storeApi.getState())] };
+      if (sanitized.groupBy.join("\u0000") !== clean.groupBy.join("\u0000") && !warnedGroupGate.current && process.env.NODE_ENV !== "production") {
+        warnedGroupGate.current = true;
+        console.warn("[data-grid-views] the grid has no `groupBy`, `defaultGroupBy`, or `onGroupByChange` prop, so it ignores the `groupBy` of a saved view; pass `defaultGroupBy={[]}` to let views group the grid");
+      }
       const wanted = viewPartKeys(clean);
       const now = viewPartKeys(readState());
       const pivotNow = storeApi.getState().pivotColumnIds[0];
       // the grid ignores a pivot on a groupBy column, or without groupBy, and warns, so such a pivot goes off before the regroup
       if (wanted.group !== now.group && pivotNow !== undefined && (clean.groupBy.length === 0 || clean.groupBy.includes(pivotNow))) actions.setPivot({ columnIds: [] });
-      if (wanted.sorts !== now.sorts) actions.setSorts(clean.sorts);
+      if (wanted.sorts !== now.sorts) actions.setSortState(clean.sorts);
       if (wanted.group !== now.group) actions.setGroupBy(clean.groupBy);
       if (wanted.filters !== now.filters) {
-        actions.setFilters(clean.filters);
+        actions.setFilterState(clean.filters);
         actions.setFilterJoin(clean.filterJoin ?? "and");
       }
-      if (wanted.search !== now.search) actions.setSearch(clean.searchText, clean.searchOptions);
+      if (wanted.search !== now.search) actions.setSearchText(clean.searchText, clean.searchOptions);
       if (wanted.layout !== now.layout) actions.setColumnLayout(clean.columnLayout);
       const s = storeApi.getState();
       const groupBy = requestedGroupByOf(s);
@@ -302,117 +288,20 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
     [notify],
   );
 
-  const flushSaves = useCallback(async () => {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true);
-    while (pendingSaveRef.current) {
-      const next = pendingSaveRef.current;
-      pendingSaveRef.current = null;
-      if (JSON.stringify(next).length > MAX_DOCUMENT_LENGTH) {
-        reportError("save", new Error("The saved views are too large to store"));
-        continue;
-      }
-      try {
-        await storageRef.current.save(next);
-        clearError();
-      } catch (cause) {
-        reportError("save", cause);
-      }
-    }
-    savingRef.current = false;
-    setSaving(false);
-  }, [clearError, reportError]);
-
-  const commit = useCallback(
-    (next: DataGridViewsDocument) => {
-      documentRef.current = next;
-      setDocument(next);
-      pendingSaveRef.current = next;
-      void flushSaves();
-    },
-    [flushSaves],
-  );
-
-  const loadedKeyRef = useRef(storageKey);
-  useEffect(() => {
-    const controller = new AbortController();
-    documentRef.current = null;
-    setDocument(null);
-    if (loadedKeyRef.current !== storageKey) {
-      loadedKeyRef.current = storageKey;
-      appliedIdRef.current = undefined;
-      if (latest.current.value === undefined) setInternalActiveId(null);
-      notify(null);
-    }
-    void (async () => {
-      let raw: unknown;
-      try {
-        raw = await storageRef.current.load({ signal: controller.signal });
-      } catch (cause) {
-        if (!controller.signal.aborted) reportError("load", cause);
-        return;
-      }
-      if (controller.signal.aborted) return;
-      const parsed = raw == null ? emptyViewsDocument() : parseViewDocument(raw);
-      if (!parsed) {
-        reportError("load", new Error("The saved views are in an unknown format"));
-        return;
-      }
-      documentRef.current = parsed;
-      setDocument(parsed);
-      clearError();
-      const { value: controlled, defaultValue: seed, enableDefaultView: useDefault } = latest.current;
-      const untouched = viewStateKey(readState()) === viewStateKey(gridViewState(storeApi.getInitialState()));
-      const view = useDefault && controlled === undefined && seed === undefined && untouched ? parsed.views.find((v) => v.id === parsed.defaultViewId) : undefined;
-      if (view) {
-        applyState(view.state);
-        setActive(view.id);
-      }
-    })();
-    return () => controller.abort();
-  }, [storageKey, loadAttempt, storeApi, readState, applyState, setActive, notify, reportError, clearError]);
-
-  useEffect(() => {
-    if (!loaded) return;
-    const controller = new AbortController();
-    const unsubscribe = storageRef.current.subscribe?.(() => {
-      if (savingRef.current || pendingSaveRef.current) return;
-      void (async () => {
-        let raw: unknown;
-        try {
-          raw = await storageRef.current.load({ signal: controller.signal });
-        } catch (cause) {
-          if (!controller.signal.aborted) reportError("load", cause);
-          return;
-        }
-        if (controller.signal.aborted || savingRef.current || pendingSaveRef.current) return;
-        const parsed = raw == null ? emptyViewsDocument() : parseViewDocument(raw);
-        if (!parsed) return;
-        documentRef.current = parsed;
-        setDocument(parsed);
-        const activeId = (latest.current.value !== undefined ? latest.current.value : appliedIdRef.current) ?? null;
-        if (activeId !== null && !parsed.views.some((view) => view.id === activeId)) setActive(null);
-      })();
-    });
-    return () => {
-      controller.abort();
-      unsubscribe?.();
-    };
-  }, [loaded, reportError, setActive]);
+  useViewsLoad({ storageKey, loadAttempt, loaded, storeApi, latest, appliedIdRef, setInternalActiveId, setDocument, documentRef, pendingSaveRef, savingRef, storageRef, readState, gridViewState, applyState, setActive, notify, reportError, clearError });
 
   useEffect(() => {
     if (!loaded || appliedIdRef.current === activeViewId) return;
     appliedIdRef.current = activeViewId;
     const view = documentRef.current?.views.find((v) => v.id === activeViewId);
     if (view) applyState(view.state);
-  }, [loaded, activeViewId, applyState]);
+  }, [loaded, activeViewId, applyState, documentRef]);
 
   const views = document?.views ?? EMPTY_VIEWS;
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
   const current = useMemo(
-    () => viewStateOf({ sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidths: JSON.parse(pivotWidthsKey) as Record<string, number> }),
+    () => viewStateOf({ sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidths: parseWidths(pivotWidthsKey) }),
     [sortState, groupBy, filterState, filterJoin, searchText, searchOptions, columnLayout, pivotColumnIds, pivotWidthsKey],
   );
   const currentKey = useMemo(() => (activeView ? viewStateKey(current) : null), [activeView, current]);
@@ -440,97 +329,12 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
       if (view) applyState(view.state);
       setActive(id);
     },
-    [applyState, notify, setActive],
+    [applyState, notify, setActive, documentRef],
   );
 
-  const saveView = useCallback(
-    (name: string) => {
-      const current = documentRef.current;
-      const clean = cleanViewName(name);
-      if (!current || clean === "" || current.views.length >= MAX_VIEWS) return null;
-      const state = readSavableState();
-      if (!state) return null;
-      const view: DataGridView = { id: createViewId(), name: clean, state };
-      commit({ ...current, views: [...current.views, view] });
-      setApplied(view.state);
-      setActive(view.id);
-      return view;
-    },
-    [commit, readSavableState, setActive],
-  );
-
-  const updateView = useCallback(
-    (id?: string) => {
-      const current = documentRef.current;
-      const targetId = id ?? activeIdNow();
-      if (!current || !targetId || !current.views.some((v) => v.id === targetId)) return false;
-      const state = readSavableState();
-      if (!state) return false;
-      commit({ ...current, views: current.views.map((v) => (v.id === targetId ? { ...v, state } : v)) });
-      if (targetId === activeIdNow()) setApplied(state);
-      return true;
-    },
-    [activeIdNow, commit, readSavableState],
-  );
-
-  const renameView = useCallback(
-    (id: string, name: string) => {
-      const current = documentRef.current;
-      const clean = cleanViewName(name);
-      if (!current || clean === "" || !current.views.some((v) => v.id === id)) return false;
-      commit({ ...current, views: current.views.map((v) => (v.id === id ? { ...v, name: clean } : v)) });
-      return true;
-    },
-    [commit],
-  );
-
-  const deleteView = useCallback(
-    (id: string) => {
-      const current = documentRef.current;
-      if (!current || !current.views.some((v) => v.id === id)) return false;
-      commit({ ...current, views: current.views.filter((v) => v.id !== id), defaultViewId: current.defaultViewId === id ? null : current.defaultViewId });
-      if (activeIdNow() === id) setActive(null);
-      return true;
-    },
-    [activeIdNow, commit, setActive],
-  );
-
-  const setDefaultView = useCallback(
-    (id: string | null) => {
-      const current = documentRef.current;
-      if (!current || (id !== null && !current.views.some((v) => v.id === id))) return false;
-      commit({ ...current, defaultViewId: id });
-      return true;
-    },
-    [commit],
-  );
-
-  const exportView = useCallback(
-    (id?: string) => {
-      const targetId = id ?? activeIdNow();
-      const view = documentRef.current?.views.find((v) => v.id === targetId);
-      if (!view) return null;
-      const text = serializeViewFile(view);
-      return text.length > MAX_VIEW_FILE_LENGTH ? null : text;
-    },
-    [activeIdNow],
-  );
-
-  const importView = useCallback(
-    (text: string, importOptions?: { name?: string }): ImportViewResult => {
-      const current = documentRef.current;
-      if (!current) return { ok: false, reason: "loading" };
-      if (current.views.length >= MAX_VIEWS) return { ok: false, reason: "limit" };
-      const parsed = parseViewFile(text, latest.current.columnMap);
-      if (!parsed.ok) return parsed;
-      const view: DataGridView = { id: createViewId(), name: parsed.name || cleanViewName(importOptions?.name) || "View", state: parsed.state };
-      commit({ ...current, views: [...current.views, view] });
-      applyState(view.state);
-      setActive(view.id);
-      return { ok: true, view, dropped: parsed.dropped };
-    },
-    [applyState, commit, setActive],
-  );
+  const actionContext = { documentRef, latest, commit, readSavableState, setApplied, applyState, setActive, activeIdNow };
+  const { saveView, updateView, renameView, deleteView, setDefaultView } = useViewEdits(actionContext);
+  const { exportView, importView } = useViewTransfer(actionContext);
 
   const retry = useCallback(() => {
     if (failedRef.current === "load") setLoadAttempt((n) => n + 1);
@@ -538,7 +342,10 @@ export function useDataGridViews(options: UseDataGridViewsOptions = {}): UseData
       pendingSaveRef.current = documentRef.current;
       void flushSaves();
     }
-  }, [flushSaves]);
+  }, [flushSaves, failedRef, documentRef, pendingSaveRef]);
+  useLayoutEffect(() => {
+    retryRef.current = retry;
+  }, [retry, retryRef]);
 
   return {
     views,

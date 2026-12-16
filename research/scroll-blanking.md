@@ -34,6 +34,7 @@ Keep: the outer element stays the REAL scroll container (native scrollbar/wheel/
 1. **Sticky rendering layer**: inside the scroll container, a `position: sticky; inset-block-start: 0; height: <viewport>` layer holds the windowed rows. Rows are positioned by `transform: translateY(rowTop - scrollTop)` (one transform on the layer, computed in the scroll handler) instead of `gridRowStart` flow placement. The compositor can then never reveal unrendered area — worst case is one frame of stale-but-painted rows (identical to canvas behavior).
 2. **Ref-authoritative scroll**: live scrollTop lives in a ref updated in the scroll handler (and drives the layer transform imperatively via `style.transform` — no React render needed for pure translation). React state (useSyncExternalStore) only receives the derived row-window when it actually changes → re-render only mounts/unmounts edge rows.
 3. **Direction-biased velocity overscan**: buffer sized in px from recent scroll velocity, biased toward scroll direction (MUI-style), on top of the sticky layer.
+   - The cap is 1600 px (`VELOCITY_OVERSCAN_CAP_PX`). A 200-trial simulation of the blank detector's random 200-1500 px thumb-drag deltas failed below about 1500 px and was clean from 1600 px. Each px above that costs a full swap and covers no blank, since a steady 800 px tick never needs more than its own delta.
 4. Column pinning: horizontal `position: sticky` composes with the vertical transform layer (two independent axes); needs care, not a conflict.
 
 Consequences to handle: header remains sticky in the outer grid; subgrid column alignment must move into the sticky layer (the layer itself becomes a grid with the same `grid-template-columns`, or per-row subgrid against it); selection overlays move into the layer so they translate with rows; scroll-into-view logic unchanged (still native scrollTop writes).
@@ -46,4 +47,3 @@ Costs: implementation complexity + the ref/state subtlety above. A11y and find-i
 2. Sticky-viewport transform layer (the guarantee; medium-high effort).
 3. Skip: content-visibility/ScrollTimeline/anchoring for this bug.
 
-See also: research/tanstack-virtual-study.md (code-level study of how TanStack's demos behave).

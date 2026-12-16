@@ -1,4 +1,5 @@
 import type { GridRect, GridSelection } from "../types";
+import { at } from "../lib/typed";
 
 /** Half-open column range `[start, end)`, merged/sorted, describing which columns of one row are selected. */
 export type ColRange = readonly [start: number, end: number];
@@ -12,13 +13,12 @@ function rectCoversRow(rect: GridRect, viewRow: number): boolean {
 function mergeRange(ranges: ColRange[], start: number, end: number): void {
   if (start >= end) return;
   let i = 0;
-  // hot path (per-row selector): ranges[i]! guarded by i < ranges.length in the loop condition
-  while (i < ranges.length && ranges[i]![1] < start) i++;
+  while (i < ranges.length && at(ranges, i)[1] < start) i++;
   let mergedStart = start;
   let mergedEnd = end;
-  while (i < ranges.length && ranges[i]![0] <= mergedEnd) {
-    mergedStart = Math.min(mergedStart, ranges[i]![0]);
-    mergedEnd = Math.max(mergedEnd, ranges[i]![1]);
+  while (i < ranges.length && at(ranges, i)[0] <= mergedEnd) {
+    mergedStart = Math.min(mergedStart, at(ranges, i)[0]);
+    mergedEnd = Math.max(mergedEnd, at(ranges, i)[1]);
     ranges.splice(i, 1);
   }
   ranges.splice(i, 0, [mergedStart, mergedEnd]);
@@ -58,8 +58,8 @@ export function colRangesEqual(a: readonly ColRange[], b: readonly ColRange[]): 
   if (a === b) return true;
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
-    const ra = a[i]!; // i < a.length by loop condition, same length as b (checked above)
-    const rb = b[i]!;
+    const ra = at(a, i);
+    const rb = at(b, i);
     if (ra[0] !== rb[0] || ra[1] !== rb[1]) return false;
   }
   return true;

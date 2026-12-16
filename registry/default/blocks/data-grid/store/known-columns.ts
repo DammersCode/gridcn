@@ -1,5 +1,34 @@
 import type { AnyColumnDef } from "./types";
 import type { FilterNode, SortSpec } from "../types";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const UNKNOWN_COLUMN_MESSAGE = "a sort or filter names an unknown column (its id is not in `columns`), so the grid ignores it";
+
+/** The sort and filter cleaners of one store: each drops the specs of unknown columns and warns once. */
+export function createUnknownColumnDrops(warnOnce: (key: string, message: string) => void) {
+  return {
+    dropUnknownSorts(sorts: SortSpec[], columns: readonly AnyColumnDef[]): SortSpec[] {
+      const kept = keepKnownSorts(sorts, columns);
+      if (process.env.NODE_ENV !== "production" && kept !== sorts) warnOnce("unknown column", UNKNOWN_COLUMN_MESSAGE);
+      return firstSortPerColumn(kept);
+    },
+    dropUnknownFilters(nodes: FilterNode[], columns: readonly AnyColumnDef[]): FilterNode[] {
+      const kept = keepKnownFilters(nodes, columns);
+      if (process.env.NODE_ENV !== "production" && kept !== nodes) warnOnce("unknown column", UNKNOWN_COLUMN_MESSAGE);
+      return kept;
+    },
+  };
+}
+
+export type UnknownColumnDrops = ReturnType<typeof createUnknownColumnDrops>;
+
+/** `sorts` with the first sort of each column only, as the URL parser keeps; the array itself when no column repeats. */
+export function firstSortPerColumn(sorts: SortSpec[]): SortSpec[] {
+  const seen = new Set<string>();
+  const kept = sorts.filter((spec) => !seen.has(spec.columnId) && seen.add(spec.columnId));
+  return kept.length === sorts.length ? sorts : kept;
+}
 
 /** `sorts` without the specs of unknown columns; the array itself when none drops. */
 export function keepKnownSorts(sorts: SortSpec[], columns: readonly AnyColumnDef[]): SortSpec[] {

@@ -28,7 +28,7 @@ export function planColumnOrder(
   id: string,
   targetId: string,
   position: "before" | "after",
-): { result: ColumnOrderResult; order?: string[] } {
+): { result: ColumnOrderResult; order?: readonly string[] | undefined } {
   if (!s.enableColumnReorder) return skip("disabled");
   const target = s.columns.find((c) => c.id === targetId);
   const currentIds = completeColumnOrder(s.columns, s.columnOrder, groups);

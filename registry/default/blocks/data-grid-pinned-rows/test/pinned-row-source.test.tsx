@@ -118,6 +118,7 @@ describe("serverAggregateRow", () => {
     render(<Grid bottom={[source]} />);
     const band = () => document.querySelector(gridAttrSelector("pinnedRowBand", "bottom"))!;
     expect(band().getAttribute("data-status")).toBe("loading");
+    await flush();
     await act(async () => calls[0]!({ price: 99 }));
     expect(band().getAttribute("data-status")).toBe("ready");
     expect(bandText("bottom")).toContain("99");
@@ -130,6 +131,7 @@ describe("serverAggregateRow", () => {
     let finishSave!: () => void;
     const onSave = () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined)));
     render(<Grid bottom={[source]} onSave={onSave} onActions={(a) => (actions = a)} />);
+    await flush();
     await act(async () => calls[0]!({ price: 15 }));
     await act(async () => actions.commitCellValue({ rowId: "a", columnId: "price" }, 20));
     expect(calls).toHaveLength(1);
@@ -144,6 +146,7 @@ describe("serverAggregateRow", () => {
     let finishSave!: () => void;
     const onSave = () => new Promise<undefined>((resolve) => (finishSave = () => resolve(undefined)));
     render(<Grid bottom={[source]} onSave={onSave} onActions={(a) => (actions = a)} />);
+    await flush();
     await act(async () => calls[0]!({ price: 15 }));
     await act(async () => actions.commitCellValue({ rowId: "a", columnId: "price" }, 20));
     await act(async () => finishSave());
@@ -182,7 +185,7 @@ describe("serverAggregateRow", () => {
     rerender(<InlineGrid tag="third" />);
     await flush();
     expect(seen).toEqual(["first"]);
-    await act(async () => actions.setSearch("a"));
+    await act(async () => actions.setSearchText("a"));
     await flush();
     expect(seen).toEqual(["first", "third"]);
   });

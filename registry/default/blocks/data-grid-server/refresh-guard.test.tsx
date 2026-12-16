@@ -1,11 +1,10 @@
 import { act, render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { applyChangeWith, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
-import { applyChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { pruneIds, rowOfStreamUpdate, trackDeletes, useRefreshGuard } from "./refresh-guard";
+import { pruneIds, rowOfUpdate, trackDeletes, useRefreshGuard } from "./refresh-guard";
 
 type Row = { id: string; name: string };
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text" }] as const);
@@ -127,13 +126,13 @@ describe("replaying a stream update", () => {
   const cols = [{ id: "name", accessorKey: "name" }, { id: "price", accessorKey: "price" }];
   const rows: Item[] = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, name: `n${i}`, price: i }));
 
-  it("reads the row ids in one pass, the one applyChange makes anyway", () => {
+  it("reads each row id at most once", () => {
     let calls = 0;
     const idOf = (row: Item) => (calls++, row.id);
     const op = { type: "update" as const, rowId: "r5", prev: rows[5]!, row: { ...rows[5]!, price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] };
     const change = { source: "stream" as const, ops: [op] };
-    const next = applyChangeWith(rows, change, idOf, { rowOfUpdate: rowOfStreamUpdate(change, cols) });
-    expect(calls).toBe(rows.length);
+    const next = applyChangeWith(rows, change, idOf, { rowOfUpdate: rowOfUpdate(change, cols) });
+    expect(calls).toBeLessThanOrEqual(rows.length);
     expect(next[5]).toBe(op.row);
   });
 
@@ -141,7 +140,7 @@ describe("replaying a stream update", () => {
     const landed = { id: "r5", name: "B", price: 10 };
     const op = { type: "update" as const, rowId: "r5", prev: rows[5]!, row: { id: "r5", name: "A", price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] };
     const change = { source: "stream" as const, ops: [op] };
-    expect(applyChangeWith([landed], change, (row) => row.id, { rowOfUpdate: rowOfStreamUpdate(change, cols) })[0]).toEqual({ id: "r5", name: "B", price: 7 });
+    expect(applyChangeWith([landed], change, (row) => row.id, { rowOfUpdate: rowOfUpdate(change, cols) })[0]).toEqual({ id: "r5", name: "B", price: 7 });
   });
 
   it("writes only the cells onto the first copy of a repeated id", () => {
@@ -149,15 +148,84 @@ describe("replaying a stream update", () => {
     const second = { id: "r5", name: "C", price: 20 };
     const op = { type: "update" as const, rowId: "r5", prev: rows[5]!, row: { id: "r5", name: "A", price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] };
     const change = { source: "stream" as const, ops: [op] };
-    const next = applyChangeWith([first, second], change, (row) => row.id, { rowOfUpdate: rowOfStreamUpdate(change, cols) });
+    const next = applyChangeWith([first, second], change, (row) => row.id, { rowOfUpdate: rowOfUpdate(change, cols) });
     expect(next).toEqual([{ id: "r5", name: "B", price: 7 }, second]);
   });
 
-  it("keeps the whole row of a user edit", () => {
-    const landed = { id: "r5", name: "B", price: 10 };
-    const op = { type: "update" as const, rowId: "r5", prev: rows[5]!, row: { id: "r5", name: "A", price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] };
+});
+
+describe("replaying a user update", () => {
+  type Item = { id: string; name: string; price: number; first?: string; last?: string; address?: { city: string } };
+  const cols = [
+    { id: "name", accessorKey: "name" },
+    { id: "price", accessorKey: "price" },
+    // One cell writes two fields.
+    { id: "full", setValue: (row: Item, value: string) => ({ ...row, first: value.split(" ")[0], last: value.split(" ")[1] }) },
+    { id: "city", setValue: (row: Item, value: string) => ({ ...row, address: { city: value } }) },
+    { id: "computed" },
+    { id: "strict", setValue: (row: Item, value: string) => (row.name === "A" ? { ...row, name: value } : (() => { throw new Error("not A"); })()) },
+  ];
+  const made: Item = { id: "r5", name: "A", price: 5 };
+  const landed: Item = { id: "r5", name: "B", price: 10 };
+  const replay = (op: Omit<Extract<DataChange<Item>["ops"][number], { type: "update" }>, "type" | "rowId" | "prev">, current: Item = landed, source: DataChange<Item>["source"] = "edit") => {
+    const change: DataChange<Item> = { source, ops: [{ type: "update", rowId: "r5", prev: made, ...op }] };
+    return applyChangeWith([current], change, (row) => row.id, { rowOfUpdate: rowOfUpdate(change, cols) })[0];
+  };
+
+  it("writes only its cells onto a row that a page replaced since the edit", () => {
+    expect(replay({ row: { ...made, price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] })).toEqual({ id: "r5", name: "B", price: 7 });
+  });
+
+  it("keeps its whole row on the row the edit was made on", () => {
+    const row = { ...made, price: 7 };
+    expect(replay({ row, cells: [{ columnId: "price", value: 7, prev: 5 }] }, made)).toBe(row);
+  });
+
+  it.each(["paste", "fill", "delete", "cut", "replace", "history", "rollback", "import", "app"] as const)("writes only the cells of a %s change too", (source) => {
+    expect(replay({ row: { ...made, price: 7 }, cells: [{ columnId: "price", value: 7, prev: 5 }] }, landed, source)).toEqual({ id: "r5", name: "B", price: 7 });
+  });
+
+  it("writes a setter that changes two fields onto the replaced row", () => {
+    expect(replay({ row: { ...made, first: "Ada", last: "L" }, cells: [{ columnId: "full", value: "Ada L", prev: undefined }] })).toEqual({ ...landed, first: "Ada", last: "L" });
+  });
+
+  it("keeps the whole row when the row holds more than its cells write", () => {
+    const row = { ...made, price: 7, name: "changed by the app" };
+    expect(replay({ row, cells: [{ columnId: "price", value: 7, prev: 5 }] })).toBe(row);
+  });
+
+  it("keeps the whole row of an update without cells or with no cells", () => {
+    const row = { ...made, price: 7 };
+    expect([replay({ row }), replay({ row, cells: [] })]).toEqual([row, row]);
+  });
+
+  it("keeps the whole row when a cell names no column, or a column without a setter", () => {
+    const row = { ...made, price: 7 };
+    expect([replay({ row, cells: [{ columnId: "gone", value: 7, prev: 5 }] }), replay({ row, cells: [{ columnId: "computed", value: 7, prev: 5 }] })]).toEqual([row, row]);
+  });
+
+  it("keeps the whole row when a setter builds a new nested object, or throws on the replaced row, and reports the throw", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const nested = { ...made, address: { city: "X" } };
+    const strict = { ...made, name: "S" };
+    expect([replay({ row: nested, cells: [{ columnId: "city", value: "X", prev: undefined }] }), replay({ row: strict, cells: [{ columnId: "strict", value: "S", prev: "A" }] })]).toEqual([nested, strict]);
+    await Promise.resolve();
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: not A"]);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("a throwing setValue of an inline column", () => {
+  it("reports once per grid and column", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const grid = {};
+    const op = { type: "update" as const, rowId: "r1", prev: { id: "r1", price: 1 }, row: { id: "r1", price: 2 }, cells: [{ columnId: "price", value: 2, prev: 1 }] };
     const change = { source: "edit" as const, ops: [op] };
-    expect(rowOfStreamUpdate(change, cols)).toBeUndefined();
-    expect(applyChange([landed], change, (row) => row.id)[0]).toEqual({ id: "r5", name: "A", price: 7 });
+    for (let i = 0; i < 2; i++) rowOfUpdate(change, [{ id: "price", setValue: () => { throw new Error("set"); } }], grid)(op, { id: "r1", price: 5 });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });

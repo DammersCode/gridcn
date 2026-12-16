@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { frontField, pageIndex, readLf, rowIdOf, splitFrontmatter, urlOfPage } from "./docs-verify-lib.mjs";
 import { parseTypes } from "./verify-docs-props.mjs";
 import { MESSAGES, OMITTED } from "./docs-generate-messages.mjs";
-import { FINDER, FEATURES, FEATURE_SINCE, ADDONS, TERM_PAGES, ACTION_PAGES, PROP_PAGES, HOOK_GROUPS, OPTION_GROUPS, OPTION_PURPOSE } from "./docs-generate-data.mjs";
+import { FINDER, FEATURES, FEATURE_SINCE, SINCE_BEFORE_OPTIONS, ADDONS, TERM_PAGES, ACTION_PAGES, PROP_PAGES, HOOK_GROUPS, OPTION_GROUPS, OPTION_PURPOSE } from "./docs-generate-data.mjs";
 
 const root = process.cwd();
 const BLOCKS = "registry/default/blocks";
@@ -227,8 +227,13 @@ ${read("CHANGELOG-2.0.md")}`.split(/^## (\S+).*$/m);
   return { order: releases.map((r) => r.name), firstNamed };
 }
 
-/** Fails a row whose title names a symbol that CHANGELOG.md first names in a release after the row's Since. */
+/** Fails a row whose title names a symbol, or whose options all are names, that CHANGELOG.md first names in a release after the row's Since. */
 function checkSinceAgainstChangelog(row, release, { order, firstNamed }) {
+  const optionReleases = (row.options ?? []).map((o) => firstNamed.get(o)).filter((i) => i !== undefined);
+  const oldestOption = optionReleases.length > 0 ? Math.max(...optionReleases) : undefined;
+  if (oldestOption !== undefined && oldestOption < order.indexOf(release) && !SINCE_BEFORE_OPTIONS.has(row.id)) {
+    problems.push(`feature matrix: ${row.id} says Since ${release}, but CHANGELOG.md first names its options under ${order[oldestOption]}; list it in FEATURE_SINCE under that release`);
+  }
   const symbols = new Set([...row.feature.matchAll(/`([A-Za-z_$][\w$]*)`|\b(use[A-Z]\w*|DataGrid[A-Z]\w*)\b/g)].map((m) => m[1] ?? m[2]));
   const sinceIndex = order.indexOf(release);
   for (const symbol of symbols) {
@@ -267,15 +272,16 @@ function featureMatrix() {
     const notBuilt = !f.item && statuses.length > 0 && statuses.every((s) => s === "gap");
     const kind = f.item ? "Add-on" : notBuilt ? "Not built" : "Core";
     const item = f.item ? code(f.item) : notBuilt ? "none" : code("data-grid");
-    const release = notBuilt ? "none" : (since.get(row.id) ?? FIRST_TAGGED_RELEASE);
+    const release = notBuilt ? "none" : since.get(row.id);
+    if (release === undefined) {
+      problems.push(`feature matrix: ${row.id} is in no FEATURE_SINCE list; add it under the release that first ships it (Unreleased for a new feature)`);
+      continue;
+    }
     if (!notBuilt) checkSinceAgainstChangelog(row, release, changelog);
     rows.push([cell(row.feature), kind, item, modeText(row, CLIENT), modeText(row, SERVER), release, link(f.guide[0], f.guide[1]), link(f.reference[0], f.reference[1])]);
   }
-  for (const feature of ["Tree data", "Master-detail"]) {
-    rows.push([feature, "Not built", "none", "Gap", "Gap", "none", "none", "none"]);
-  }
   return [
-    frontmatter({ title: "Feature matrix", description: "See which features are core or add-on, whether each works with client and server data, and where its guide is.", type: "cheatsheet", icon: "Table", aliases: ["tree data", "aggregation", "since version"] }),
+    frontmatter({ title: "Feature matrix", description: "See which features are core or add-on, whether each works with client and server data, and where its guide is.", type: "cheatsheet", icon: "Table", aliases: ["aggregation", "since version"] }),
     MARKER,
     "",
     "Core features ship in `data-grid`. An add-on feature needs the item in the Item column. Client covers a local array and client pagination. Server covers server pages, scroll mode, server sort, and server filter. A Gap cell is a known gap. A Partial cell has a gap in some of its modes. The [data mode support](/docs/data-modes/data-mode-support) page names each gap.",
@@ -295,9 +301,9 @@ function keyboardShortcuts() {
   for (const m of body.matchAll(/^\s*(\w+): \[(.*?)\],/gm)) keymap.set(m[1], [...m[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((b) => b[1]));
   const groups = new Map([...read(`${BLOCKS}/data-grid-keybindings/action-groups.ts`).matchAll(/^\s*(\w+): "(\w+)",$/gm)].map((m) => [m[1], m[2]]));
   const labelsText = read(`${BLOCKS}/data-grid/label-defaults.ts`);
-  const actionsBlock = labelsText.slice(labelsText.indexOf("      actions: {\n        moveUp:"), labelsText.indexOf("    markers: {"));
-  const labels = new Map([...actionsBlock.matchAll(/^\s{8}(\w+): "(.*)",$/gm)].map((m) => [m[1], m[2]]));
-  const categories = new Map([...labelsText.slice(labelsText.indexOf("      categories: {"), labelsText.indexOf("      nativeCopy")).matchAll(/^\s{8}(\w+): "(.*)",$/gm)].map((m) => [m[1], m[2]]));
+  const actionsBlock = labelsText.slice(labelsText.indexOf("function keybindingActionLabels("), labelsText.indexOf("function keybindingsLabels("));
+  const labels = new Map([...actionsBlock.matchAll(/^\s{4}(\w+): "(.*)",\r?$/gm)].map((m) => [m[1], m[2]]));
+  const categories = new Map([...labelsText.slice(labelsText.indexOf("    categories: {"), labelsText.indexOf("    nativeCopy")).matchAll(/^\s{6}(\w+): "(.*)",\r?$/gm)].map((m) => [m[1], m[2]]));
   const bindings = new Map(keymap);
   for (const addOnKeymap of ["data-grid-history/history-keymap.ts", "data-grid-fill/fill-keymap.ts"]) {
     for (const m of read(`${BLOCKS}/${addOnKeymap}`).matchAll(/^\s*(\w+): \[(.*?)\],/gm)) bindings.set(m[1], [...m[2].matchAll(/"([^"]*)"/g)].map((b) => b[1]));
@@ -324,9 +330,11 @@ function keyboardShortcuts() {
     history: "/docs/clipboard-undo/undo-redo",
     other: "/docs/selection-shortcuts/shortcut-remapping",
   };
-  const rowPage = { openComments: "/docs/rows-pages-menus/add-comments", focusSearch: "/docs/sort-filter-search/quick-search", insertRowBelow: "/docs/rows-pages-menus/row-operations", insertRowAbove: "/docs/rows-pages-menus/row-operations", duplicateRow: "/docs/rows-pages-menus/row-operations", deleteRows: "/docs/rows-pages-menus/row-operations", moveRowsUp: "/docs/rows-pages-menus/row-order", moveRowsDown: "/docs/rows-pages-menus/row-order", moveColumnTowardStart: "/docs/columns/column-order-pinning", moveColumnTowardEnd: "/docs/columns/column-order-pinning", widenColumn: "/docs/columns/column-sizing", narrowColumn: "/docs/columns/column-sizing", openLink: "/docs/editing-cells/built-cell-types", openCellMenu: "/docs/rows-pages-menus/context-menu", openColumnMenu: "/docs/columns/column-headers-groups", openColumnFilter: "/docs/sort-filter-search/header-filter", toggleRow: "/docs/selection-shortcuts/checked-rows", toggleAllRows: "/docs/selection-shortcuts/checked-rows", openFind: "/docs/sort-filter-search/find-replace", openFindReplace: "/docs/sort-filter-search/find-replace", extendRowsToStart: "/docs/selection-shortcuts/checked-rows", extendRowsToEnd: "/docs/selection-shortcuts/checked-rows", extendRowsPageUp: "/docs/selection-shortcuts/checked-rows", extendRowsPageDown: "/docs/selection-shortcuts/checked-rows" };
+  const rowPage = { openComments: "/docs/rows-pages-menus/add-comments", focusSearch: "/docs/sort-filter-search/quick-search", insertRowBelow: "/docs/rows-pages-menus/row-operations", insertRowAbove: "/docs/rows-pages-menus/row-operations", duplicateRow: "/docs/rows-pages-menus/row-operations", deleteRows: "/docs/rows-pages-menus/row-operations", moveRowsUp: "/docs/rows-pages-menus/row-order", moveRowsDown: "/docs/rows-pages-menus/row-order", moveColumnTowardStart: "/docs/columns/column-order-pinning", moveColumnTowardEnd: "/docs/columns/column-order-pinning", widenColumn: "/docs/columns/column-sizing", narrowColumn: "/docs/columns/column-sizing", openLink: "/docs/cell-types/text-long-text-url#url-links", openCellMenu: "/docs/rows-pages-menus/context-menu", openColumnMenu: "/docs/columns/column-headers-groups", openColumnFilter: "/docs/sort-filter-search/header-filter", toggleRow: "/docs/selection-shortcuts/checked-rows", toggleAllRows: "/docs/selection-shortcuts/checked-rows", openFind: "/docs/sort-filter-search/find-replace", openFindReplace: "/docs/sort-filter-search/find-replace", extendRowsToStart: "/docs/selection-shortcuts/checked-rows", extendRowsToEnd: "/docs/selection-shortcuts/checked-rows", extendRowsPageUp: "/docs/selection-shortcuts/checked-rows", extendRowsPageDown: "/docs/selection-shortcuts/checked-rows" };
   const keyName = (part) => (part === " " ? "Space" : part === "mod" ? "Mod" : part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
   const chord = (binding) => (binding === " " ? "Space" : binding.endsWith("+ ") ? `${binding.slice(0, -2).split("+").map(keyName).join("+")}+Space` : binding.split("+").map(keyName).join("+"));
+  // An editable tree cell takes Enter and Space for the edit, so the group toggle row names its scope.
+  const keyScope = { toggleGroupRow: " (group rows, and a tree parent that cannot be edited)", openColumnMenu: " (sorts the column in a grid without header menus)", toggleDetail: ", and `Enter` or `Space` on the toggle cell when it has no editor" };
   const addOnOf = { openComments: "data-grid-comments", openFind: "data-grid-find-replace", openFindReplace: "data-grid-find-replace", focusSearch: "DataGridSearch", undo: "data-grid-history", redo: "data-grid-history", fillDown: "data-grid-fill", fillRight: "data-grid-fill" };
   const COMMON = ["moveDown", "extendDown", "selectAll", "edit", "cancel", "clearContents", "undo", "redo", "fillDown"];
   const commonRows = COMMON.map((action) => {
@@ -343,7 +351,7 @@ function keyboardShortcuts() {
       const keys = bindings.get(action);
       const label = labels.get(action) ?? action;
       const keyText = keys?.length ? keys.map((k) => code(chord(k))).join(", ") : action === "typeToReplace" ? "Any printable key" : "None (bind it in `keymap`)";
-      rows.push([cell(label), keyText + (addOnOf[action] ? ` with ${code(addOnOf[action])}` : ""), code(action), link(rowPage[action] ?? pageOf[id])]);
+      rows.push([cell(label), keyText + (keyScope[action] ?? "") + (addOnOf[action] ? ` with ${code(addOnOf[action])}` : ""), code(action), link(rowPage[action] ?? pageOf[id])]);
     }
     if (id === "clipboardFill") for (const [label, key] of [["Copy", "Mod+C"], ["Cut", "Mod+X"], ["Paste", "Mod+V"]]) rows.push([label, code(key), "none", link("/docs/clipboard-undo/clipboard")]);
     if (rows.length === 0) continue;
@@ -370,7 +378,8 @@ function keyboardShortcuts() {
     "",
     table(["Action", "Keys", "Keymap name", "Page"], [
       ["Open the shortcuts dialog", `${code(openKeybindings ?? "")} with ${code("useDataGridKeybindings")} in ${code("plugins")}`, code("openKeybindings"), link("/docs/selection-shortcuts/shortcut-remapping")],
-      ["Open the cell menu", `${code("Shift+F10")} with ${code("DataGridContextMenu")} mounted, on Windows and Linux`, "none", link("/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items")],
+      ["Open or close a tree row", `In the tree column, ${code("ArrowRight")} opens a parent, and ${code("ArrowLeft")} closes it or moves to the parent row`, `${code("expandGroupRow")}, ${code("collapseGroupRow")}`, link("/docs/rows-pages-menus/tree-data#keys")],
+      ["Open the cell menu", `${code("Shift+F10")} with ${code("DataGridContextMenu")} mounted`, code("openCellMenu"), link("/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items")],
       ["Focus the toolbar search", `${code("Mod+F")} with ${code("DataGridSearch")} mounted, while focus is in the grid or its toolbar. With ${code("data-grid-find-replace")} mounted, ${code("Mod+F")} in the grid opens Find, and the toolbar search loses ${code("Mod+F")}. Set ${code("focusSearch")} in ${code("keymap")} to bind another key to the search`, code("focusSearch"), link("/docs/sort-filter-search/quick-search")],
       ["Use the find panel", `${code("Mod+F")} focuses the find field. ${code("Enter")} goes to the next match and ${code("Shift+Enter")} to the previous one. ${code("Mod+Enter")} in the replace field replaces every match. ${code("Escape")} closes the panel`, "none", link("/docs/sort-filter-search/find-replace")],
     ]),
@@ -441,12 +450,34 @@ function tableIndex() {
 
 /** The first sentence of the JSDoc of member `name` inside the body of type `typeName`. */
 export function jsdocOf(file, typeName, name, source = read(file)) {
+  const doc = rawJsdocOf(file, typeName, name, source);
+  return doc && sentence(doc.replace(/\{@link\s+([^}\s]+)[^}]*\}/g, "$1"));
+}
+
+/** The whole JSDoc text of member `name` inside the body of type `typeName`, or "" when it has none. */
+export function rawJsdocOf(file, typeName, name, source = read(file)) {
   const start = source.search(new RegExp(`(?:type|interface) ${typeName}\\b`));
   const end = start < 0 ? -1 : source.indexOf("\n}", start);
   const text = start < 0 ? source : source.slice(start, end < 0 ? undefined : end);
   const m = new RegExp(`/\\*\\*((?:(?!\\*/)[\\s\\S])*?)\\*/\\s*(?:readonly\\s+)?${name}\\??\\s*[:(]`).exec(text);
-  if (!m) return "";
-  return sentence(m[1].replace(/^\s*\*\s?/gm, "").replace(/\{@link\s+([^}\s]+)[^}]*\}/g, "$1"));
+  return m ? m[1].replace(/^\s*\*\s?/gm, "") : "";
+}
+
+/** Every JSDoc block of `file` that names `name`; a default may sit in the block of a sibling member. */
+export function docsMentioning(file, name, source = read(file)) {
+  return (source.match(/\/\*\*[\s\S]*?\*\/[^\n]*\n[^\n]*/g) ?? []).filter((block) => new RegExp(`\\b${name}\\b`).test(block)).join("\n");
+}
+
+/** The numbers after "Default" or "Ceiling" in a hand-written purpose that the JSDoc does not carry. */
+export function driftedDefaults(purpose, rawDoc) {
+  return [...purpose.matchAll(/\b(?:Default|Ceiling)\s+(\d+(?:,\d{3})*(?:, \d+(?:,\d{3})*)*)/gi)].map((m) => m[1]).filter((value) => !rawDoc.includes(value));
+}
+
+/** Where a prop row links: its feature page when the reference table only has the generic all-props entry. */
+export function propTarget(entry, featurePage, fallback) {
+  const generic = !entry || (entry.url === GRID_PROPS && entry.anchor === "all-props");
+  if (featurePage && generic) return { target: featurePage, viaFeaturePage: true };
+  return { target: entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : fallback, viaFeaturePage: false };
 }
 
 function members(file, typeName) {
@@ -459,17 +490,26 @@ function members(file, typeName) {
 }
 
 const GRID_PROPS = "/docs/components-props/data-grid-props";
+const GRID_REF = "/docs/components-props/data-grid-ref";
 const COLUMN_DEF = "/docs/components-props/column-def";
 const PROP_SOURCES = [
-  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", accept: (e) => e.url !== COLUMN_DEF && !(e.url === GRID_PROPS && ["root-props", "imperative-handle"].includes(e.section)) },
-  { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root.tsx`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
+  { title: "Provider props", id: "provider-props", file: `${BLOCKS}/data-grid/store/sync-props-types.ts`, type: "DataGridSyncProps", fallback: `${GRID_PROPS}#all-props`, used: "DataGrid, DataGridProvider", parts: [{ file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" }], accept: (e) => e.url !== COLUMN_DEF && e.url !== GRID_REF && !(e.url === GRID_PROPS && e.section === "root-props") },
+  { title: "Root props", id: "root-props", file: `${BLOCKS}/data-grid/root-props.ts`, type: "DataGridRootProps", fallback: `${GRID_PROPS}#root-props`, used: "DataGrid, DataGridRoot", accept: (e) => e.url === GRID_PROPS && e.section === "root-props" },
   { title: "Column fields", id: "column-fields", file: `${BLOCKS}/data-grid/types.ts`, type: "ColumnDef", fallback: `${COLUMN_DEF}#fields`, used: "ColumnDef", accept: (e) => e.url === COLUMN_DEF },
 ];
+// `parts` are the object types a source type intersects, declared in other files.
+const partsOf = (src) => [src, ...(src.parts ?? [])];
+const srcMembers = (src) => partsOf(src).flatMap((p) => members(p.file, p.type));
+const srcJsdoc = (src, name) => {
+  const part = partsOf(src).find((p) => members(p.file, p.type).includes(name)) ?? src;
+  return jsdocOf(part.file, part.type, name);
+};
 
 const isCallback = (name) => /^on[A-Z]/.test(name);
 
 const PURPOSE = {
-  "DataGridSyncProps.readOnly": "Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: \"stream\"` push still writes. Default `false`.",
+  "DataGridSyncProps.readOnly": "Blocks edits, paste, fill, cut, clear, row operations, id swaps, undo, and redo in the whole grid. A `source: \"stream\"` push still writes. So does the revert of a refused save. Default `false`.",
+  "DataGridRootProps.renderGroupLabel": "Renders the content of a group row label. The default is `column: key (count)`.",
   "DataGridSyncProps.columns": "The column definitions of the grid.",
   "DataGridRootProps.aria-label": "Accessible name of the grid.",
   "DataGridRootProps.markerWidth": "Marker track width in px. It overrides the width of the `rowMarkers` mode. `rowMarkers=\"none\"` ignores it.",
@@ -477,10 +517,9 @@ const PURPOSE = {
   "DataGridSyncProps.cellTypes": "Custom cell types keyed by `ColumnDef.type`. Built-in types that you do not name keep working.",
   "DataGridSyncProps.autosizeOnMount": "Fits the column widths once after mount, when the view first has rows.",
   "DataGridSyncProps.plugins": "Installs plugins: overlay layers, row bands, data-change observers, commands, keymap bindings, and root mounts.",
-  "DataGridSyncProps.enableColumnSelection": "Turns on whole-column selection by a header click. Default `true`.",
+  "DataGridSyncProps.enableColumnSelection": "Turns on whole-column selection by Ctrl+Space, the header menu, and a header click in `\"select\"` mode. Default `true`.",
   "DataGridSyncProps.enableRangeSelection": "Turns on range selection by shift-click, drag, and shift+arrow keys. Default `true`.",
   "DataGridSyncProps.enableMultiRange": "Turns on several ranges by Ctrl or Cmd click. Default `true`.",
-  "DataGridSyncProps.inputDebounceMs": "Sets the wait in ms before a text input commits. It covers the toolbar search, the filter value inputs, the set-filter search, find and replace, and the lookup editor.",
   "DataGridSyncProps.keymap": "Merges over `DEFAULT_KEYMAP` per action. An action mapped to `[]` has no binding.",
   "DataGridSyncProps.sanitizeClipboardFormulas": "Prefixes formula-like copied cells with `'` in the clipboard text and HTML. Default `true`. `false` copies raw text.",
   "DataGridSyncProps.duplicateRow": "Builds the new row for `duplicateRows` from the source row and its new data index.",
@@ -490,26 +529,38 @@ const PURPOSE = {
   "DataGridSyncProps.defaultPage": "Seeds the page of a paged grid once. Default 1.",
   "DataGridSyncProps.defaultPageSize": "Seeds the page size once and turns paging on. The grid keeps all of `data` and shows one page of the view.",
   "DataGridSyncProps.onPageSizeChange": "Fires with the new page size after a change of the page size.",
-  "DataGridSyncProps.pageSizeOptions": "Lists the page sizes that the footer select offers. `DataGridPaginationBar` and `useDataGridPager` read it, and an option on either wins.",
   "DataGridSyncProps.onPageChange": "Fires with the new page after a page change, and with 1 after a filter change.",
   "DataGridSyncProps.onGateAborted": "Fires once for every async gate that the grid stopped waiting for, with its name and the reason.",
+  "DataGridSyncProps.searchMode": "What the quick search does to the rows: `\"highlight\"` marks the matches, `\"filter\"` also hides the rows without one. Default `\"filter\"`.",
   "DataGridSyncProps.sortMode": "Who sorts: `\"client\"` sorts `data`, `\"server\"` only tracks the sort. Default `\"server\"` with `totalRowCount`, else `\"client\"`.",
   "DataGridSyncProps.filterMode": "Who filters: `\"client\"` filters `data`, `\"server\"` only tracks the filters. Default `\"server\"` with `totalRowCount`, else `\"client\"`.",
   "DataGridSyncProps.enableColumnReorder": "Enables drag-to-reorder columns grid-wide. Default `true`. `false` makes `setColumnOrder` do nothing.",
   "DataGridSyncProps.enableColumnPinning": "Turns on pinning grid-wide. Default `true`. `false` makes `setColumnPin` do nothing.",
-  "DataGridSyncProps.createRow": "Builds the new row for `insertRow` and `insertRows`. Without it, both return the reason `\"no-factory\"`.",
-  "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"select\"`.",
+  "DataGridSyncProps.createRow": "Builds the new row for `insertRowsAt`. Without it, the action returns the reason `\"no-factory\"`.",
+  "DataGridSyncProps.headerClickBehavior": "Sets what a plain header click does. Default `\"sort\"`.",
   "DataGridSyncProps.rowMarkers": "Sets the mode of the marker column. Default `\"none\"`.",
+  "DataGridSyncProps.isRowSelectable": "Says whether a row can be checked. An unselectable row stays visible with a disabled checkbox, and no user action checks it. Default: every row.",
+  "DataGridSyncProps.enableMultiRowSelection": "Lets the checks hold more than one row. `false` makes a check replace the checked row and removes the select-all checkbox. Default `true`.",
   "DataGridSyncProps.enableRowSelection": "Turns on whole-row selection by a row marker click and Shift+Space. Default `true`.",
+  "DataGridSyncProps.checkedRowsLifetime": "How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Default `'across-filters'` with `totalRowCount`, else `'until-cleared'` with a checkbox marker, else `'until-click'`.",
+  "DataGridSyncProps.inputDebounceMs": "Waits this many ms after the last keystroke before the grid's own text inputs commit. Default 200. `0` commits each keystroke.",
+  "DataGridSyncProps.maxWriteCells": "Most cells that one copy, paste, Delete, or fill covers. Default 200,000. `Infinity` lifts the cap.",
+  "DataGridSyncProps.pageSizeOptions": "The page sizes that the footer offers. Default 10, 25, 50, 100.",
   "DataGridSyncProps.labels": "Overrides the UI text. The grid deep-merges it over `DEFAULT_LABELS`.",
-  "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRows`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The insert, duplicate, and delete actions also return `{ ok: false, reason }`. `reorderRows` and `moveRowsBy` (both report as `moveRows`) return `false`.",
+  "DataGridSyncProps.onRowActionSkipped": "Fires when a row action (`insertRowsAt`, `duplicateRows`, `deleteRows`, `moveRows`) does nothing, with its name and the reason. The row actions also return `{ ok: false, reason }`. `moveRowsAt` and `moveRowsBy` report as `moveRows`.",
   "DataGridSyncProps.commands": "Your own keyboard commands, keyed by name. A keymap binding that names no built-in action runs one.",
 };
 
+/** Sets each default value in code font; `200,000` is one value and `10, 25` is two. */
+export function codeDefault(text) {
+  return text.replace(/\bDefault ((?:true|false|-?\d+(?:,\d{3})*)(?:, -?\d+(?:,\d{3})*)*)(?=[.;]|,(?! ?\d)|$)/g, (_, values) => `Default ${values.split(", ").map((v) => `\`${v}\``).join(", ")}`);
+}
+
 function describe(src, name, entry) {
   const override = PURPOSE[`${src.type}.${name}`];
-  const raw = override ?? (entry?.desc ? sentence(entry.desc) : jsdocOf(src.file, src.type, name));
-  const text = cell(override ? override : tidy(raw)).replace(/\bDefault (true|false|-?\d+)(?=[.,;]|$)/g, "Default `$1`");
+  const raw = override ?? (entry?.desc ? sentence(entry.desc) : srcJsdoc(src, name));
+  if (override) for (const value of driftedDefaults(override, docsMentioning(src.file, name))) problems.push(`props: PURPOSE of ${src.type}.${name} says ${value}, which its JSDoc does not`);
+  const text = codeDefault(cell(override ? override : tidy(raw)));
   if (!text || text === ".") problems.push(`props: no purpose for ${src.type}.${name}`);
   checkCell(`props: ${src.type}.${name}`, text);
   return text;
@@ -518,8 +569,8 @@ function describe(src, name, entry) {
 function propRow(src, name, index) {
   const entry = (index.get(name) ?? []).find(src.accept);
   const featurePage = src.id === "provider-props" ? PROP_PAGES[name] : undefined;
-  if (featurePage && !entry && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
-  const target = entry ? `${entry.url}${entry.anchor ? `#${entry.anchor}` : ""}` : featurePage ?? src.fallback;
+  const { target, viaFeaturePage } = propTarget(entry, featurePage, src.fallback);
+  if (viaFeaturePage && !new RegExp(`(?<![A-Za-z])${name}(?![A-Za-z])`).test(pages.get(featurePage.split("#")[0])?.body ?? "")) problems.push(`props: ${featurePage} never names ${name}`);
   return { entry, target };
 }
 
@@ -527,8 +578,8 @@ function propsZ() {
   const index = tableIndex();
   const sections = [];
   for (const src of PROP_SOURCES) {
-    const rows = members(src.file, src.type)
-      .filter((name) => !isCallback(name) && !isInternal(jsdocOf(src.file, src.type, name)))
+    const rows = srcMembers(src)
+      .filter((name) => !isCallback(name) && !isInternal(srcJsdoc(src, name)))
       .sort((a, b) => a.localeCompare(b))
       .map((name) => {
         const { entry, target } = propRow(src, name, index);
@@ -549,19 +600,26 @@ function propsZ() {
 
 // Callbacks that no events-state page has an anchor for, mapped to the page that explains them.
 const EVENT_PAGES = {
+  onSortStateChange: "/docs/events-state/sort-filter-events#onsortchange",
+  onFilterStateChange: "/docs/events-state/sort-filter-events#onfilterchange",
   onGateAborted: "/docs/editing-cells/cancel-async-gates#gate-timeout",
   onRowActionSkipped: "/docs/rows-live-data/handle-row-action-results#action-results",
   onPageChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   onPageSizeChange: "/docs/rows-pages-menus/client-pagination#client-mode",
   pageSizeOptions: "/docs/rows-pages-menus/client-pagination#client-mode",
+  onExpandedChange: "/docs/rows-pages-menus/tree-data#control",
+  onDetailExpandedChange: "/docs/rows-pages-menus/master-detail#control",
+  onError: "/docs/events-state/event-shapes#operational-errors",
+  onGroupByChange: "/docs/rows-pages-menus/row-grouping",
+  onPivotChange: "/docs/rows-pages-menus/pivot",
 };
 
 function eventsZ() {
   const index = tableIndex();
   const rows = [];
   for (const src of PROP_SOURCES.slice(0, 2)) {
-    for (const name of members(src.file, src.type)) {
-      if (!isCallback(name) || isInternal(jsdocOf(src.file, src.type, name))) continue;
+    for (const name of srcMembers(src)) {
+      if (!isCallback(name) || isInternal(srcJsdoc(src, name)) || isDeprecated(srcJsdoc(src, name))) continue;
       const { entry, target: tableTarget } = propRow(src, name, index);
       const eventPage = [...pages.keys()].find((u) => u.startsWith("/docs/events-state/") && pages.get(u).anchors.has(name.toLowerCase()));
       const target = EVENT_PAGES[name] ?? (eventPage ? `${eventPage}#${name.toLowerCase()}` : tableTarget);
@@ -581,18 +639,18 @@ function eventsZ() {
 }
 
 // ---------------------------------------------------------------- actions
-const ACTIONS_FILE = `${BLOCKS}/data-grid/store/types.ts`;
+const ACTIONS_FILE = `${BLOCKS}/data-grid/store/action-types.ts`;
 
 // Actions whose JSDoc has no first sentence that reads well in a table cell.
 const ACTION_PURPOSE = {
   setActiveCell: "Moves only the active cell to a `CellRef` and keeps the selection. `null` clears it. Fires no `onSelectionChange`.",
   extendSelection: "Grows or shrinks the main range by one cell in a direction, or moves its edge to the edge of the view with `toEdge`.",
-  selectRow: "Selects the row at a view index, as a click on its row marker does.",
-  selectColumn: "Selects the column at a view column index, as a click on its header does.",
+  selectRowAt: "Selects the row at a view index, as a click on its row marker does.",
+  selectColumnAt: "Selects the column at a view column index, as Ctrl+Space does.",
   selectAll: "Runs one step of the select-all shortcut. The first call selects the filled block around the active cell, and a repeat selects every cell.",
   setRowChecked: "Checks or unchecks one row by id. It sets the state and never toggles.",
+  setCheckedRowIds: "Checks exactly the rows with these ids and unchecks the others. A hidden id stays checked only with `checkedRowsLifetime='across-filters'`.",
   setRowCheckedAt: "Checks or unchecks one row by view index. It sets the state and never toggles.",
-  checkRowRange: "Checks or unchecks the rows from the anchor row to a target view index.",
   setAllRowsChecked: "Checks or unchecks every row of the view, as the header checkbox does. On a paged grid, the view is the shown page. With `totalRowCount`, `checkedRowsLifetime='across-filters'`, and unloaded rows in the view, checking selects all matching.",
   selectAllMatching: "Checks every row of the result: every page of a client-paged grid, or every row of a server result, loaded or not. It returns `{ ok: true }`, or `{ ok: false, reason }` and changes nothing.",
   setPageSize:"Shows `pageSize` rows per page and keeps the first row of the page on screen. `null` shows every row for an uncontrolled page size.",
@@ -619,33 +677,36 @@ const ACTION_PURPOSE = {
   setColumnHidden: "Shows or hides a column.",
   setColumnLayout: "Applies a partial `ColumnLayout` as one commit. Omitted parts keep their value.",
   toggleSort: "Steps the sort of a column to the next direction or to no sort, as a header click does. `{ additive: true }` keeps the other sorts.",
-  setSorts: "Replaces the active sorts.",
-  setFilters: "Replaces the filter tree.",
-  setSearch: "Sets the quick-search text. With `options`, it also sets the search options.",
-  startEditing: "Opens an editor at a `CellRef`, with optional first text.",
-  commitCellEdit: "Validates and commits the open edit. A refused value keeps the editor open. A commit moves the active cell by `movement`.",
+  setSortState: "Replaces the active sorts.",
+  setFilterState: "Replaces the filter tree.",
+  setSearchText: "Sets the quick-search text. With `options`, it also sets the search options.",
+  startEditing: "Opens an editor at a `CellRef`, with optional first text, and scrolls the cell into view.",
+  commitEditing: "Validates and commits the open edit. A refused value keeps the editor open and fires `onEditRejected`. A commit moves the active cell by `movement`.",
   commitCellValue: "Validates and writes a value at a `CellRef` without an edit session, as a checkbox does.",
   setCellErrors: "Merges server errors into the cell errors. It is not a data change.",
   flashCells: "Plays the fade pulse on the given cells. It is not a data change.",
   deleteSelection: "Clears every editable cell of the selection to its empty value, as one change.",
   applyCellUpdates: "Writes values at view coordinates as one change with the given `source`, and selects the touched cells.",
-  updateCells: "Writes cell patches by row id in one write, without a view rebuild. Default `source` is `\"stream\"`.",
-  insertRow: "Inserts one row from `createRow` above or below a view index. Returns a `RowActionResult`.",
+  updateCells: "Writes cell patches by row id in one write, without a view rebuild. Every call needs a `source`.",
+  insertRow: "Deprecated: call `insertRowsAt(viewRowIndex, 1, position)`. Returns a `RowActionResult`.",
   editRows: "Writes whole-row patches as a user edit: `source: \"edit\"`, one undo entry, and one `onSave`. The `readOnly`, read-only column, and `validate` checks apply.",
-  insertRows: "Inserts `count` rows from `createRow` above or below a view index, as one change. Returns a `RowActionResult`.",
+  insertRows: "Deprecated: call `insertRowsAt` with the same arguments. Returns a `RowActionResult`.",
+  insertRowsAt: "Inserts `count` rows (default 1) from `createRow` above or below (default) a view index, as one change. Returns a `RowActionResult`.",
   deleteRows: "Deletes the rows with the given ids, as one change. The grid skips an id that matches no row. Returns a `RowActionResult`.",
   deleteRowsAt: "Deletes the rows at the given view indexes, as one change. Returns a `RowActionResult`.",
   duplicateRows: "Duplicates the rows with the given ids through `duplicateRow`, as one change. Returns a `RowActionResult`.",
   duplicateRowsAt: "Duplicates the rows at the given view indexes through `duplicateRow`, as one change. Returns a `RowActionResult`.",
-  reorderRows: "Moves rows as one block to a view index. Returns whether rows moved.",
-  moveRowsBy: "Shifts rows by `delta` and keeps the gaps between them. Returns whether rows moved.",
+  reorderRows: "Deprecated: call `moveRowsAt`. Returns whether rows moved.",
+  moveRowsAt: "Moves rows as one block to a view index. Returns a `RowActionResult`.",
+  moveRowsBy: "Shifts rows by `delta` and keeps the gaps between them. Returns a `RowActionResult`.",
+  moveRows: "Moves the rows with the given ids as one block before or after a row id. Returns a `RowActionResult`.",
   commitChange: "Applies a whole `DataChange` in one write and fires `onDataChange` once.",
 };
 
 /** name -> JSDoc text of every member of `DataGridActions`, in source order. */
 function actionDocs() {
   const text = read(ACTIONS_FILE);
-  const start = text.indexOf("export type DataGridActions = {");
+  const start = text.search(/export type DataGridActions\b/);
   const body = text.slice(start, text.indexOf("\n};", start));
   const docs = new Map();
   for (const name of members(ACTIONS_FILE, "DataGridActions")) {
@@ -656,6 +717,7 @@ function actionDocs() {
 }
 
 const isInternal = (doc) => /@internal\b/.test(doc);
+const isDeprecated = (doc) => /@deprecated\b/.test(doc);
 
 const ACTION_REFERENCE = "/docs/types-hooks/store-hooks#handle";
 
@@ -663,7 +725,7 @@ function actionsZ() {
   const docs = actionDocs();
   const rows = [];
   for (const [name, doc] of [...docs].sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (isInternal(doc)) continue;
+    if (isInternal(doc) || isDeprecated(doc)) continue;
     const target = ACTION_PAGES[name];
     if (!target) {
       problems.push(`actions: no page for DataGridActions.${name} in ACTION_PAGES`);
@@ -683,7 +745,7 @@ function actionsZ() {
     frontmatter({ title: "Actions A to Z", description: "Find a store action by name, read what it does, and open the page that explains its feature.", type: "cheatsheet", icon: "SquareFunction", aliases: ["store actions", "api.actions", "useDataGridActions"] }),
     MARKER,
     "",
-    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. A row action that ends in `At` (`setRowCheckedAt`, `deleteRowsAt`, `duplicateRowsAt`) takes view row numbers: one number, or a `number[]`.",
+    "Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actions` return the same object. An action with a `CellRef` takes a row id and a column id. A cell action that ends in `At` takes a `ViewCoord`, a position in view indexes. A row action that ends in `At` takes view row numbers: one number for `setRowCheckedAt`, a `number[]` for `deleteRowsAt` and `duplicateRowsAt`.",
     "",
     table(["Action", "Purpose", "Page"], rows),
     related(["/docs/types-hooks/store-hooks#usedatagridactions", "the hook that returns the actions"], ["/docs/concepts/state-view-index", "row ids and view indexes"], ["/docs/cheatsheets-messages/hooks-z", "hooks by name"]),
@@ -753,23 +815,40 @@ function ownerText(owner) {
   return mode.length ? `${code(symbol)} (${mode.join(" ")})` : code(symbol);
 }
 
-/** Source of the JSDoc of option `name`: the AutoTypeTable types of the page that documents the row, the type named like the owner first. */
+/** Source of the JSDoc of option `name`: an AutoTypeTable type of the page that documents the row and is named like one of its owners. */
 function optionPurpose(row, name) {
   const override = OPTION_PURPOSE[`${row.owners[0]}.${name}`];
-  if (override) return override;
-  const owner = optionOwnerKey(row.owners[0].split(" ")[0]);
-  const declared = [...(pages.get(row.page.split("#")[0])?.body ?? "").matchAll(/<AutoTypeTable path="([^"]+)" name="(\w+)"/g)].map((m) => ({ file: m[1].replace(/^\.\//, ""), type: m[2] }));
-  const own = declared.filter(({ file, type }) => optionTypeMatchesOwner(type, owner) && members(file, type).includes(name));
-  for (const { file, type } of own.length ? own : declared) {
+  const owners = row.owners.map((owner) => optionOwnerKey(owner.split(" ")[0]));
+  const declared =[...(pages.get(row.page.split("#")[0])?.body ?? "").matchAll(/<AutoTypeTable path="([^"]+)" name="(\w+)"/g)].map((m) => ({ file: m[1].replace(/^\.\//, ""), type: m[2] }));
+  const sources = row.owners.flatMap((owner) => OPTION_SOURCE_TYPES[owner.split(" ")[0]] ?? []);
+  const named = declared.filter(({ type }) => sources.includes(type) || owners.some((owner) => optionTypeMatchesOwner(type, owner)));
+  const withMember = named.filter(({ file, type }) => members(file, type).includes(name));
+  // An owner type built from Pick or an intersection lists no members, so its name alone counts then.
+  const own = withMember.length ? withMember : named;
+  if (override) {
+    const docs = (own.length ? own : declared).map(({ file }) => docsMentioning(file, name)).join("\n");
+    for (const value of driftedDefaults(override, docs)) problems.push(`options: OPTION_PURPOSE of ${row.owners[0]}.${name} says ${value}, which its JSDoc does not`);
+    return override;
+  }
+  // Another type's JSDoc of the same option name can describe another shape, so only an owner's type counts.
+  for (const { file, type } of own) {
     const text = jsdocOf(file, type, name);
-    if (text) return cell(tidy(text));
+    if (text && !text.startsWith("@internal")) return cell(tidy(text));
   }
   problems.push(`options: no purpose for ${row.owners[0]}.${name}; add it to OPTION_PURPOSE`);
   return "";
 }
 
 const optionOwnerKey = (name) => name.toLowerCase().replace(/(props|options)$/, "").replace(/^use/, "").replace(/[^a-z]/g, "");
-const OPTION_TYPE_OWNER = { UseDataGridPaginationServerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
+const OPTION_TYPE_OWNER = { UseDataGridServerPagerOptions: "useDataGridServerPager", ReplaceOptions: "planReplace" };
+/** Owners whose options type picks or intersects the members of another documented type: that type holds their JSDoc. */
+const OPTION_SOURCE_TYPES = {
+  useDataGridFindReplace: ["ReplaceOptions"],
+  useDataGridServerPager: ["UseDataGridPaginationOptions", "DataGridPaginationControls"],
+  useDataGridPager: ["UseDataGridPaginationOptions"],
+  aggregateRow: ["UseDataGridAggregateOptions"],
+  serverAggregateRow: ["UseDataGridServerAggregateOptions"],
+};
 const RETURNED_PROPS = /(Provider|Root)Props$/;
 const optionTypeMatchesOwner = (type, ownerKey) => { const k = optionOwnerKey(OPTION_TYPE_OWNER[type] ?? type); return k === ownerKey || k.startsWith(ownerKey) || ownerKey.startsWith(k); };
 
@@ -811,7 +890,7 @@ function optionsZ() {
     return [`<span id="${id}" />${code(r.name)}`, r.purpose, r.owners, r.target];
   }));
   const grouped = OPTION_GROUPS.flatMap((group) => [
-    `### ${group.title}`,
+    `### ${group.title}${group.id ? ` [#${group.id}]` : ""}`,
     "",
     group.intro,
     "",
@@ -835,7 +914,7 @@ function optionsZ() {
 }
 
 // ---------------------------------------------------------------- messages
-const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnOnce|warnGateOnce|pluginWarnOnce|warn|new (?:Type|Range)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
+const MESSAGE_CALL = /\b(console\.(?:warn|error)|warnDev|warnDevOnce|warnOnce|warnGateOnce|warnGroupOnce|pluginWarnOnce|warn|reportCallbackError|reportCallbackErrorOnce|callIsolated|warnStoreOnce|warnerOf\([^)]*\)|new (?:Type|Range|ServerSpec)?Error)\(|\bissues\.push\(|\{ kind: "\w+", message:/;
 
 function walkSources(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -846,19 +925,142 @@ function walkSources(dir, out = []) {
   return out;
 }
 
+// In the query layer, `fail(` carries the text of the column map; elsewhere it forwards an error or a label.
+const callOf = (rel) => (/\/data-grid-server-query[\w-]*\//.test(rel) ? new RegExp(`${MESSAGE_CALL.source}|\\bfail\\(`) : MESSAGE_CALL);
+const isCallLine = (call, line) => !/^\s*(\/\/|\*|\/\*)/.test(line) && call.test(line);
+
+/** Whether `line` of the file `rel` is a message site that needs a row; a declaration line counts only when a message call follows its name. */
+export function isMessageSite(rel, line) {
+  const call = callOf(rel);
+  return isCallLine(call, line) && call.test(line.replace(/^\s*(export )?(function \w+|const \w+ =)/, ""));
+}
+
 /** Fails for a library message that has neither a row nor an OMITTED entry. */
 function scanMessageSites(rows) {
   const dirs = ["registry/default/blocks", "registry/default/hooks", "registry/default/lib"].filter((d) => existsSync(join(root, d)));
   for (const file of dirs.flatMap((d) => walkSources(join(root, d)))) {
     const rel = relative(root, file).split(sep).join("/");
     const lines = readLf(file).split("\n");
+    const call = callOf(rel);
     lines.forEach((line, i) => {
-      if (/^\s*(\/\/|\*|\/\*)/.test(line) || !MESSAGE_CALL.test(line)) return;
-      if (/^\s*(export )?(function|const) /.test(line) && !/throw|console/.test(line)) return;
-      const window = lines.slice(i, i + 8).join("\n");
+      if (!isMessageSite(rel, line)) return;
+      // the window ends before the next message call, so the text of a later call never covers this one
+      let end = i + 1;
+      while (end < Math.min(i + 8, lines.length) && !isCallLine(call, lines[end])) end++;
+      const window = lines.slice(i, end).join("\n");
       const covered = rows.some((m) => m.file === rel && window.includes(m.find)) || OMITTED.some((o) => o.file === rel && line.includes(o.line));
       if (!covered) problems.push(`messages: no row or OMITTED entry for ${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
     });
+  }
+}
+
+/** The callback key that a `callOnce`, `reportOnce`, or `reportColumnOnce` call on `line` prints as "`key` threw:". */
+export function callbackKeyAt(line) {
+  return /\b(?:callOnce|reportOnce|reportColumnOnce)\(.*?"([\w.]+)",\s*(?:error\b|\(\))/.exec(line)?.[1] ?? null;
+}
+
+/** Fails for a "`key` threw:" site whose key the shared row does not name, so the row states each fallback. */
+function scanCallbackKeys(rows) {
+  const shared = rows.filter((m) => m.find === "${key} threw:");
+  for (const file of walkSources(join(root, BLOCKS))) {
+    const rel = relative(root, file).split(sep).join("/");
+    readLf(file).split("\n").forEach((line, i) => {
+      const key = callbackKeyAt(line);
+      if (key && !shared.some((m) => m.fix.includes(`\`${key}\``)) && !rows.some((m) => m.file === rel && line.includes(m.find))) problems.push(`messages: the row for "<function> threw" does not name \`${key}\` (${rel}:${i + 1})`);
+    });
+  }
+}
+
+const FAILURE_LABEL = /^\s*(\w*(?:failed|error|cancelled|toolarge|rejected|invalid|toomany|notloaded|gone|filtercapped|(?<!de)limit|refused|changedbyother|busy|readonly|rowaction|truncated|approximate)\w*): *["'`(]/i;
+const FAILURE_LABEL_FILES = [`${BLOCKS}/data-grid/label-defaults.ts`, `${BLOCKS}/data-grid-comments/labels.ts`, `${BLOCKS}/data-grid-lookup/lookup-model.ts`, `${BLOCKS}/data-grid-date-time/date-time-model.ts`, `${BLOCKS}/data-grid-multi-select/multi-select-model.ts`];
+
+/** The key of the failure label on `lines[i]` and the text its row must hold; the next line joins only when it continues this label. */
+export function failureLabelAt(lines, i) {
+  const key = FAILURE_LABEL.exec(lines[i])?.[1];
+  return key ? { key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? lines[i] : lines.slice(i, i + 2).join("\n") } : null;
+}
+
+const REFUSAL_FILES = ["parse-import-rows.ts", "validate-change.ts"].map((name) => `${BLOCKS}/data-grid-server-query/${name}`);
+
+/** Fails for an entry of a `*_REFUSAL_MESSAGES` map with no row in Query layer refusals. */
+function scanRefusalMessages(rows) {
+  for (const file of REFUSAL_FILES) {
+    for (const [, body] of read(file).matchAll(/_REFUSAL_MESSAGES = \{([^}]*)\}/g)) {
+      for (const [, code, text] of body.matchAll(/"?([\w-]+)"?: "([^"]+)"/g)) {
+        if (!rows.some((m) => m.text === text)) problems.push(`messages: the refusal ${code} (${file}) has no row in Query layer refusals`);
+      }
+    }
+  }
+}
+
+/** Fails for a default failure label with no row in Text the grid shows. */
+function scanFailureLabels(rows) {
+  for (const file of FAILURE_LABEL_FILES) {
+    const lines = read(file).split("\n");
+    lines.forEach((_, i) => {
+      const label = failureLabelAt(lines, i);
+      if (label && !rows.some((m) => m.file === file && label.window.includes(m.find))) problems.push(`messages: the failure label ${label.key} (${file}:${i + 1}) has no row in Text the grid shows`);
+    });
+  }
+}
+
+/** The tooltip, title, and hint expressions of `src`, each bounded by its brackets or by the end of its entry or statement. */
+function tooltipExpressions(src) {
+  const out = [];
+  for (const m of src.matchAll(/\b(?:tooltip|title|\w*Tooltip|\w*Hint)\s*(?::|=(?!=))\s*/g)) {
+    const start = m.index + m[0].length;
+    const braced = src[start] === "{";
+    let i = start;
+    let depth = 0;
+    let quote = null;
+    for (; i < src.length; i++) {
+      const c = src[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'" || c === "`") quote = c;
+      else if ("([{".includes(c)) depth++;
+      else if (")]}".includes(c) && --depth <= 0 && (depth < 0 || braced)) break;
+      else if (depth === 0 && (c === "," || c === ";")) break;
+      else if (depth === 0 && c === "\n" && !/^\s*[?:&|.]/.test(src.slice(i + 1, i + 40))) break;
+    }
+    out.push({ index: m.index, text: src.slice(start, i) });
+  }
+  return out;
+}
+
+// Shown in every state of its control, so it names the control and reports no limit.
+const ALWAYS_SHOWN_LABELS = new Set(["findReplace.replaceAll"]);
+
+/** The `group.key` labels that `src` shows as a tooltip, title, or hint in some states only, such as the reason on a turned-off control, with their line. */
+export function stateLabelUses(src) {
+  // shortcut: a computed key such as `labels.io[block]` is not read; resolve it when a use site needs a row.
+  return tooltipExpressions(src)
+    .filter(({ text }) => /(?<!\?)\?(?![?.])|&&|\|\|/.test(text))
+    .flatMap(({ index, text }) => [...text.matchAll(/labels\.(\w+)\.(\w+)/g)].map((match) => ({ line: src.slice(0, index).split("\n").length, label: `${match[1]}.${match[2]}` })))
+    .filter(({ label }) => !ALWAYS_SHOWN_LABELS.has(label));
+}
+
+/** The `group.key` of each label declaration line: core groups come from the `DataGridLabels["group"]` builder; an add-on file has no group. */
+function labelDeclarations(file) {
+  const lines = read(file).split("\n");
+  let group = "";
+  return lines.flatMap((line, i) => {
+    group = /DataGridLabels\["(\w+)"\]/.exec(line)?.[1] ?? group;
+    const key = /^\s*(\w+):/.exec(line)?.[1];
+    return key ? [{ file, group, key, window: /^\s*\w+:/.test(lines[i + 1] ?? "") ? line : lines.slice(i, i + 2).join("\n") }] : [];
+  });
+}
+
+/** Fails for a label shown as a state tooltip, title, or hint with no row in Text the grid shows, whatever its key name. */
+function scanStateLabels(rows) {
+  const declarations = FAILURE_LABEL_FILES.flatMap(labelDeclarations);
+  // shortcut: an add-on label file declares no group, so its key matches by name; give it groups when two add-ons share a key.
+  const hasRow = (label) =>
+    declarations.some((d) => (d.group === "" ? label.endsWith(`.${d.key}`) : label === `${d.group}.${d.key}`) && rows.some((m) => m.file === d.file && d.window.includes(m.find)));
+  for (const file of walkSources(join(root, BLOCKS))) {
+    const rel = relative(root, file).split(sep).join("/");
+    for (const { line, label } of stateLabelUses(readLf(file))) if (!hasRow(label)) problems.push(`messages: the label ${label} (${rel}:${line}) shows as a state tooltip, title, or hint and has no row in Text the grid shows`);
   }
 }
 
@@ -891,7 +1093,8 @@ const MESSAGE_PAGES = [
   { slug: "data", title: "Data, save, and gate messages", description: "Look up the warnings about row data, saves, and async gates, and fix their cause.", sections: ["data-warnings", "save-warnings", "gate-warnings"] },
   { slug: "grid-parts", title: "Clipboard, layout, and plugin messages", description: "Look up the warnings about the clipboard, the layout, plugins, and column groups, and fix their cause.", sections: ["clipboard-warnings", "layout-warnings", "plugin-warnings", "column-group-warnings"] },
   { slug: "thrown-errors", title: "Thrown errors", description: "Look up the errors that the grid throws, and fix their cause.", sections: ["thrown-errors"] },
-  { slug: "server", title: "Server rows messages", description: "Look up the warnings and errors of useDataGridServerRows, and fix their cause.", sections: ["server-warnings"] },
+  { slug: "server", title: "Server rows messages", description: "Look up the warnings of useDataGridServerRows and the request errors of parseServerSpec, and fix their cause.", sections: ["server-warnings", "server-spec"] },
+  { slug: "query-layer", title: "Query layer messages", description: "Look up the errors that the query layer and its database adapters throw on your server, and fix their cause.", sections: ["query-layer", "query-refusals"] },
   { slug: "addons", title: "Add-on messages", description: "Look up the warnings of the history, pinned rows, saved views, URL state, presence, comments, import and export, fill, and find and replace add-ons.", sections: ["addon-warnings"] },
   { slug: "shown-text", title: "Shown text", description: "Look up the default text that the grid shows the user after a failure.", sections: ["shown-text"] },
 ];
@@ -932,9 +1135,13 @@ function messagePages() {
       return [`${messageAnchor(m.text, anchors)}${code(m.text)}`, cell(m.fix), m.page ? link(m.page) : ""];
     });
     counts.set(section.id, rows.length);
-    rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.id === "shown-text" ? "When it shows" : "What to do", "Page"], rows)]);
+    rendered.set(section.id, [`## ${section.title} [#${section.id}]`, "", section.intro, "", table(["Message", section.column ?? "What to do", "Page"], rows)]);
   }
   scanMessageSites(all);
+  scanCallbackKeys(all);
+  scanFailureLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
+  scanStateLabels(MESSAGES.find((s) => s.id === "shown-text").rows);
+  scanRefusalMessages(MESSAGES.find((s) => s.id === "query-refusals").rows);
   for (const o of OMITTED) if (!(sources.get(o.file) ?? read(o.file)).includes(o.line)) problems.push(`messages: OMITTED line "${o.line}" is gone from ${o.file}`);
   const used = new Set(MESSAGE_PAGES.flatMap((p) => p.sections));
   for (const id of rendered.keys()) if (!used.has(id)) problems.push(`messages: section ${id} is on no page of MESSAGE_PAGES`);
@@ -983,6 +1190,11 @@ function checkTypeCoverage() {
   }
 }
 
+/** Whether `existing` holds `text`; a CRLF checkout counts as current. */
+export function isCurrent(existing, text) {
+  return existing.replace(/\r\n/g, "\n") === text;
+}
+
 // Terms renders last: it reads the aliases of every other generated page.
 const OUTPUTS = [
   ["content/docs/(learn)/terms-help/task-finder.mdx", taskFinder],
@@ -1021,7 +1233,7 @@ function main() {
   let written = 0;
   for (const [file, text] of rendered) {
     const path = join(root, file);
-    if (existsSync(path) && readFileSync(path, "utf8").replace(/\r\n/g, "\n") === text) continue;
+    if (existsSync(path) && isCurrent(readFileSync(path, "utf8"), text)) continue;
     if (check) stale.push(`${file} is stale; run node scripts/docs-generate.mjs`);
     else {
       writeFileSync(path, text);

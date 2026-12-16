@@ -57,7 +57,7 @@ export default function DataGridContextMenuDemo(): ReactNode {
     <div className="w-full flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
         Right-click a cell for cut/copy/paste/clear and row operations; right-click a header (or hover
-        it for the ghost chevron) for sort/pin/hide/autosize.
+        it for the ghost chevron) for sort/pin/hide/autosize. From the keyboard, Shift+F10 opens the cell menu.
       </p>
       <div className="h-[360px] overflow-hidden rounded-md border border-border">
         <DataGridProvider
@@ -68,6 +68,7 @@ export default function DataGridContextMenuDemo(): ReactNode {
         >
           <DataGridContextMenu className="flex h-full flex-col">
             <DataGridRoot
+              aria-label="Context menu demo"
               className="h-full rounded-none border-none"
               renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
             >

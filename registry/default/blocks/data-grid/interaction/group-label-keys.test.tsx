@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi } from "../store/provider";
+import { useDataGridRawStore } from "../store/provider";
 import type { DataGridStoreState } from "../store/types";
 import type { ServerGroupLayout } from "../group-types";
 
@@ -29,7 +29,7 @@ beforeAll(() => {
 function mount(columns: ColumnDef<Row, unknown>[], props: Record<string, unknown> = {}, rootProps: Record<string, unknown> = {}) {
   let store!: StoreApi<DataGridStoreState>;
   const Probe = () => {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   };
   render(

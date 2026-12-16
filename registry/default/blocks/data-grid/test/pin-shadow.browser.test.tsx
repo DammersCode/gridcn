@@ -4,6 +4,7 @@ import { useState } from "react";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, useDataGridActions } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
 // real stylesheet: the bug this file guards against is a CSS box-shadow painting its visible pixels
 // away from the element it's attached to — invisible unless Tailwind's real cascade is loaded.
 import "@/app/global.css";
@@ -147,10 +148,7 @@ describe("bug fix — pin-shadow paints flush against the pinned edge, not offse
 });
 
 describe("bug fix - unpinning the last pinned column does not strand the shadow at its old edge", () => {
-  // usePinShadowEdges only ever WROTE --grid-pin-shadow-start-x. With a marker column present the
-  // pinned-left band survives unpinning the last pinned COLUMN, so hasPinnedLeft stayed true, the
-  // effect never re-ran, and the stale measurement kept the shadow floating at the unpinned
-  // column's old width instead of hugging the marker.
+  // With a marker column the pinned-left band survives unpinning the last pinned column, so the shadow must be re-measured to hug the marker.
   it("re-anchors the shadow to the marker edge after the pinned column is unpinned", async () => {
     let unpin = () => {};
     const Mount = () => {
@@ -231,5 +229,70 @@ describe("bug fix - the shadow re-anchors when the marker column appears or chan
     // widening the marker (number -> both adds the checkbox) moves the edge again
     await page.getByRole("button", { name: "both" }).click();
     await flushAgainstPinnedEdge();
+  });
+});
+
+describe("bug fix - a grid nested in a detail row shows only its own edge shadows", () => {
+  type Side = "start" | "end" | "top" | "bottom";
+  const SIDES: Side[] = ["start", "end", "top", "bottom"];
+  const gridNamed = (name: string) => page.getByRole("grid", { name }).element() as HTMLElement;
+  const ownStrip = (grid: HTMLElement, side: Side) =>
+    [...grid.querySelectorAll<HTMLElement>(gridAttrSelector("pinShadow", side))].find((strip) => strip.closest('[role="grid"]') === grid)!;
+  const ownPinnedHeader = (grid: HTMLElement) =>
+    [...grid.querySelectorAll<HTMLElement>(`[role="columnheader"]${gridAttrSelector("pinned", "start")}`)].find((cell) => cell.closest('[role="grid"]') === grid)!;
+  const opacity = (strip: HTMLElement) => getComputedStyle(strip).opacity;
+  const scrollPartway = (grid: HTMLElement) => {
+    grid.scrollLeft = Math.round((grid.scrollWidth - grid.clientWidth) / 2);
+    grid.scrollTop = 10;
+    grid.dispatchEvent(new Event("scroll"));
+  };
+
+  function Fixture({ scrolling }: { scrolling: "outer" | "nested" }) {
+    const outerColumns = defineColumns<Row>()([
+      { id: "id", header: "ID", accessorKey: "id", type: "text", width: 130, pin: "start" },
+      { id: "email", header: "Email", accessorKey: "email", type: "text", width: scrolling === "outer" ? 900 : 150 },
+    ] as const);
+    const nestedColumns = defineColumns<Row>()([
+      { id: "id", header: "Line", accessorKey: "id", type: "text", width: 200, pin: scrolling === "nested" ? "start" : undefined },
+      { id: "email", header: "Email", accessorKey: "email", type: "text", width: scrolling === "nested" ? 900 : 150 },
+    ] as const);
+    return (
+      <div style={{ width: 600, height: 500 }}>
+        <DataGrid
+          data={makeRows(scrolling === "outer" ? 30 : 3)}
+          columns={outerColumns}
+          getRowId={(r) => r.id}
+          aria-label="Orders"
+          className="h-125 w-150"
+          detailHeight={240}
+          defaultDetailExpanded={{ mode: "collapsed", ids: ["row-0"] }}
+          detail={detailRows} renderDetail={() => <DataGrid data={makeRows(scrolling === "nested" ? 20 : 2)} columns={nestedColumns} getRowId={(r) => r.id} aria-label="Lines" className="h-50" />}
+        />
+      </div>
+    );
+  }
+
+  it("keeps the strips of an unpinned, unscrolled nested grid hidden and at its own edge while the host scrolls with pins", async () => {
+    await render(<Fixture scrolling="outer" />);
+    await expect.element(page.getByRole("grid", { name: "Lines" })).toBeInTheDocument();
+    const outer = gridNamed("Orders");
+    const nested = gridNamed("Lines");
+    scrollPartway(outer);
+    await vi.waitFor(() => expect(SIDES.map((side) => opacity(ownStrip(outer, side)))).toEqual(["1", "1", "1", "1"]));
+    expect(SIDES.map((side) => opacity(ownStrip(nested, side)))).toEqual(["0", "0", "0", "0"]);
+    expect(ownStrip(nested, "start").getBoundingClientRect().left - nested.getBoundingClientRect().left).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps the host strips hidden and on the host's own pinned edge while a pinned nested grid scrolls", async () => {
+    await render(<Fixture scrolling="nested" />);
+    await expect.element(page.getByRole("grid", { name: "Lines" })).toBeInTheDocument();
+    const outer = gridNamed("Orders");
+    const nested = gridNamed("Lines");
+    scrollPartway(nested);
+    await vi.waitFor(() => expect(SIDES.map((side) => opacity(ownStrip(nested, side)))).toEqual(["1", "1", "1", "1"]));
+    expect(SIDES.map((side) => opacity(ownStrip(outer, side)))).toEqual(["0", "0", "0", "0"]);
+    const gap = (grid: HTMLElement) => ownStrip(grid, "start").getBoundingClientRect().left - ownPinnedHeader(grid).getBoundingClientRect().right;
+    expect(Math.abs(gap(nested))).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap(outer))).toBeLessThanOrEqual(1);
   });
 });

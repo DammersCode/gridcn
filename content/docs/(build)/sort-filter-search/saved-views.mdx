@@ -24,12 +24,8 @@ import {
   DataGridRoot,
   defineColumns,
 } from "@/components/data-grid/data-grid";
-import {
-  DataGridToolbar,
-} from "@/components/data-grid-toolbar/data-grid-toolbar";
-import {
-  DataGridViews,
-} from "@/components/data-grid-views/data-grid-views";
+import { DataGridToolbar } from "@/components/data-grid-toolbar/data-grid-toolbar";
+import { DataGridViews } from "@/components/data-grid-views/data-grid-views";
 
 type Order = { id: string; customer: string };
 
@@ -39,11 +35,11 @@ const columns = defineColumns<Order>()([
 
 function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
-    <DataGridProvider data={rows} columns={columns}>
+    <DataGridProvider defaultData={rows} columns={columns}>
       <DataGridToolbar>
         <DataGridViews storage="orders-views" />
       </DataGridToolbar>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -52,13 +48,13 @@ function OrdersGrid({ rows }: { rows: Order[] }) {
 }
 ```
 
-With no props, views persist in `localStorage` under `gridcn-views`. Grids with the same columns can share it and stay in sync. Two mounted grids with other columns on one key warn in development, so give such a grid its own `storage` key. If `localStorage` is blocked or full, the views stay in memory for the page.
+With no props, views persist in `localStorage` under `gridcn-views`. Grids with the same columns can share it and stay in sync. Two mounted grids with other columns on one key warn in development, so give such a grid its own `storage` key. If `localStorage` is blocked or full, the views stay in memory until another tab saves.
 
 ## What a view holds [#what-a-view-holds]
 
 A view holds the sort, the `groupBy` columns, and the filters, with their groups, the join of the top level, and custom operators. A negated group stays negated. It holds the search text with its two options, match case and whole cell. It holds the column layout: order, hidden columns, pins, and widths. Under [pivot](/docs/rows-pages-menus/pivot), it holds the pivot column and up to 200 generated column widths. A view holds no rows, no selection, no page, and no scroll position.
 
-Opening a view runs the same actions as a user gesture, and only for the parts that differ from the grid. The change callbacks of a controlled `sortState`, `filterState`, `searchText`, `pivot`, or `columnLayout` fire for those parts.
+Opening a view runs the same actions as a user gesture, and only for the parts that differ from the grid. The change callbacks of a controlled `sortState`, `filterState`, `searchText`, `groupBy`, `pivot`, or `columnLayout` fire for those parts. A view never groups a grid without `groupBy`, `defaultGroupBy`, or `onGroupByChange`. When such a grid skips the `groupBy` of a view, it warns once in development. To let views group it, pass `defaultGroupBy={[]}`.
 
 ## The button [#the-button]
 
@@ -175,10 +171,10 @@ A filter whose value does not fit its operator, such as a list on `contains`, al
 A view stores the grid state only, so it works in every data mode:
 
 - **Local array and client pagination.** Opening a view sorts and filters the local rows again.
-- **Server pagination and scroll mode** with `sortMode="server"` or `filterMode="server"`. Opening a view calls `onSortChange`, `onFilterChange`, `onSearchTextChange`, and `onPivotChange` for the parts that differ, and `useDataGridServerRows` sends the new spec. Every set filter value stays, and your server checks the values.
+- **Server pagination and scroll mode** with `sortMode="server"` or `filterMode="server"`. Opening a view calls `onSortStateChange`, `onFilterStateChange`, `onSearchTextChange`, `onGroupByChange`, and `onPivotChange` for the parts that differ, and `useDataGridServerRows` sends the new spec. Every set filter value stays, and your server checks the values.
 - **Controlled state.** Your props receive the change callbacks.
 
-A view saves no page number. A view that changes the sort, the filters, or the search text sends server rows back to page 1. A layout-only view keeps the page.
+A view saves no page number. A view that changes the server spec sends server rows back to page 1. A layout-only view keeps the page.
 
 ## Related
 

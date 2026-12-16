@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CompactSelection, type CellType, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { buildExportHeaders, buildExportRows, buildXlsx, downloadBlob, exportGrid, quoteCsvField, rowsToCsv, type ExportGridOptions } from "./export-grid";
+import { buildCsv, buildExportHeaders, buildExportRows, buildXlsx, downloadBlob, exportGrid, quoteCsvField, rowsToCsv, type ExportGridOptions } from "./export-grid";
 import { parseImportFile } from "./parse-import-file";
 import { listZip, XLSX_TYPE } from "./xlsx-fixtures.test-helper";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
@@ -85,6 +85,29 @@ describe("rowsToCsv round-trip", () => {
     expect(rowsToCsv(rows, { sanitizeFormulas: false })).toBe("=1+1,+cmd,-5,plain");
     expect(rowsToCsv([["a", "b;c"]], { delimiter: ";" })).toBe('a;"b;c"');
   });
+
+  it("neutralizes a leading LF and the full-width formula leads", () => {
+    expect(rowsToCsv([["\n=1+1", "＝1+1", "＋cmd", "－cmd", "＠SUM(A1)"]])).toBe(`"'\n=1+1",'＝1+1,'＋cmd,'－cmd,'＠SUM(A1)`);
+  });
+
+  it("quotes a semicolon or a TAB under any delimiter, so a spreadsheet that guesses the delimiter keeps the field whole", () => {
+    expect(rowsToCsv([["a;b", "a\tb"]])).toBe('"a;b","a\tb"');
+  });
+
+  it("gives the original values back on an import of the exported file", async () => {
+    const { parseImportFile } = await import("./parse-import-file");
+    const values = ["=1+1", "'=1+1", "''=1+1", "'plain", "\n=x", "＠x", "-5", "-x", "a;b", "a\tb", "'", ""];
+    const csv = rowsToCsv([["head", ...values]]);
+    const parsed = await parseImportFile(new File([csv], "export.csv", { type: "text/csv" }), { csvDelimiter: "," });
+    expect(parsed.rows).toEqual([["head", ...values]]);
+  });
+
+  it("drops the first quote of text before a formula on an import of a raw export, which only the guarded export avoids", async () => {
+    const { parseImportFile } = await import("./parse-import-file");
+    const csv = rowsToCsv([["'=1+1", "'plain"]], { sanitizeFormulas: false });
+    const parsed = await parseImportFile(new File([csv], "raw.csv", { type: "text/csv" }), { csvDelimiter: "," });
+    expect(parsed.rows).toEqual([["=1+1", "'plain"]]);
+  });
 });
 
 describe("buildExportRows with a throwing cell type", () => {
@@ -92,6 +115,16 @@ describe("buildExportRows with a throwing cell type", () => {
     const throwing = { ...textCellType, toText: () => { throw new Error("hostile"); } };
     const state = makeState({ cellTypes: { text: throwing as never } });
     expect(() => buildExportRows(state, "view")).toThrow("hostile");
+  });
+});
+
+describe("a cell type toText that returns a number", () => {
+  const message = "[data-grid-io] a cell type toText returned a value that is not a string, so the text export stops. Return a string from toText.";
+  const numeric = { ...textCellType, toText: () => 42 };
+  it("throws from buildExportRows and buildCsv", () => {
+    const state = makeState({ cellTypes: { text: numeric as never } });
+    expect(() => buildExportRows(state, "view")).toThrow(message);
+    expect(() => buildCsv(state)).toThrow(message);
   });
 });
 
@@ -170,6 +203,12 @@ describe("buildExportRows / buildExportHeaders", () => {
     });
     const rows = buildExportRows(state, "selection");
     expect(rows.map((r) => r[0])).toEqual(["Bob", "Ünïcödé"]);
+  });
+
+  it("checked-rows exports the descendants of a checked closed parent", () => {
+    // Under checkSubtree the rule's checked set (data indexes in tree order) holds rows that have no view row.
+    const state = { ...makeState({ selection: { rows: CompactSelection.fromArray([0]), current: null } as never }), treeChecks: { checked: [0, 2] } } as never;
+    expect(buildExportRows(state, "checked-rows").map((r) => r[0])).toEqual(["Alice", "Ünïcödé"]);
   });
 
   it("scope 'checked-rows' exports only the rows channel and 'ranges' only the cell ranges", () => {

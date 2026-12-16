@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evictedBlocksIn, evictSequenceRows, sequenceLoaded, shiftBlocks, type SeqBlock } from "./sequence-eviction";
+import { evictSequenceRows, sequenceLoaded, shiftBlocks, type SeqBlock } from "./sequence-eviction";
 import { createCore } from "./scroll-core";
 
 const blocksOf = (count: number, size = 50): SeqBlock[] => Array.from({ length: count }, (_, i) => ({ local: i * size, length: size, server: i * size, serverEnd: (i + 1) * size, cursor: i, evicted: false }));
@@ -38,12 +38,3 @@ describe("evictSequenceRows", () => {
   });
 });
 
-describe("100k rows", () => {
-  it("looks up the evicted blocks of a window in constant time per scroll report", () => {
-    const blocks = blocksOf(2000);
-    for (let index = 0; index < 1900; index++) blocks[index]!.evicted = true;
-    const started = performance.now();
-    for (let scroll = 0; scroll < 20_000; scroll++) evictedBlocksIn(blocks, { start: (scroll * 5) % 99_000, end: ((scroll * 5) % 99_000) + 80 });
-    expect(performance.now() - started).toBeLessThan(250);
-  });
-});

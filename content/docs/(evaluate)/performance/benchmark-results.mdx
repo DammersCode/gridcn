@@ -8,7 +8,42 @@ aliases: ["how fast", "performance numbers", "speed"]
 
 The repository pins scroll speed with tests in real Chromium. The scroll tests mount a grid with 100,000 rows and drive the scroll by script. This page lists the thresholds the tests enforce. A threshold is a limit. If a run crosses it, the test fails. A threshold is not a measurement.
 
-Your hardware, your cells, and the load on your machine change the frame times. [Run the benchmark](/docs/performance/run-benchmark) to get numbers for your setup.
+Your hardware, your cells, and the load on your machine change the frame times. To get numbers for your setup, run the benchmark in your browser first. It needs no setup:
+
+<BenchmarkButton />
+
+The page runs a step again when it drops a frame, up to five passes, and reports the pass with the lowest slowest frame. The worst frame, P99 frame, and janks of all passes show next to it.
+
+The second way runs the repository suites that this page describes. [Run the benchmark](/docs/performance/run-benchmark) explains both ways.
+
+## Benchmark page steps [#page-steps]
+
+Each group mounts one grid and runs its steps on it.
+
+| Group | Steps |
+|---|---|
+| Flat table | Scroll, sort, filter, search, row height, edits, undo, selection, and a column resize with autosize |
+| Pinned rows and columns | Scroll with pinned columns, and a live feed under the total and average rows |
+| Variable and auto row heights | Height modes, scroll, and a column resize with auto heights |
+| Tree data | Expand, collapse, sort, filter, scroll, and one root closed and opened |
+| Master-detail | Detail panels opened, closed, and scrolled |
+| Row grouping | Group, sort, scroll, and one group closed and opened |
+| Pivot | Pivot on, change, off, and scroll |
+| Live updates | New values for 500 rows in each frame while the grid scrolls, and under a sort. A re-sort of 100 rows in each frame. |
+| Data and row changes | New data arrays, added rows, row insert, delete, and copy, check all rows, and CSV export |
+| Keys and typing | Arrow keys and PageDown held at 30 keys per second, typing into cells, and a double-click into a cell |
+| Mount | The time from mount to the first painted row |
+| Journeys | A live finance grid and an editor session, with one result row for each phase |
+
+Pick 100,000 and 1,000,000 rows to see how long an export or a new data array stops the page. One tree root holds a tenth of the rows, so 10,000 rows at 100,000.
+
+At 1,000,000 rows, the live feed steps can show a worst frame of a few hundred milliseconds. One test machine measured 250 to 370 ms in headless Chromium. Garbage collection causes most of it. Each tick copies the data array of 1,000,000 entries, so every tick leaves one array copy for the browser to collect. The grid builds its map of row ids over the first eight ticks of a feed, so no single tick builds the whole map.
+
+### What the columns mean [#page-columns]
+
+The **Update** column shows the slowest update from the call or the input event to the second painted frame. For key and click steps, this is the delay a user feels. Its color follows INP (Interaction to Next Paint), the web vital for input delay: green up to 200 ms, red over 500 ms. The page sends the keys and clicks as script events. Browsers do not time script events, so the page times them itself.
+
+The **Grid work** column counts the grid store writes, scroll events, and mounts during the step. Each step must make the grid work. A step without grid work fails, because it measured an idle grid. The CSV export only reads the grid, so it checks the size of the file instead.
 
 ## Test setup [#test-setup]
 
@@ -19,7 +54,7 @@ The frame-rate suites mount `DataGrid` 600 px high and 1200 px wide with nine co
 | Suite | What it does | Pass when |
 |---|---|---|
 | Full swap against idle | Scrolls 8 px per frame, then 800 px per frame, which is more than one viewport. Takes the best of three samples. | The ratio of the two frame rates is at least 0.06. The full-swap rate is at least 15 fps, or 8 percent of the idle rate, whichever is lower. |
-| Long tasks in a fast scroll | Scrolls 240 px per frame for 240 frames, like a fast flick of the wheel, and counts main-thread tasks over 50 ms. | Total long-task time is under 200 ms. On CI the limit is 20,000 ms. |
+| Long tasks in a fast scroll | Scrolls 240 px per frame for 240 frames, like a fast flick of the wheel, and counts main-thread tasks over 50 ms. | Total long-task time is under a budget of 700 to 1,000 ms, which rises on a slower machine. CI multiplies the budget by 10. |
 | Jump sequence | Jumps to 0, 75, 50, 90, 10, and 100 percent of the scroll height, 250 ms apart. | The longest frame is under 1,000 ms. At most 20 frames pass 50 ms. Long-task time is under 2,000 ms. |
 | Blank rows after a drag |  Drags the scrollbar with random deltas of 200 to 1,500 px. | No row is missing once the scroll settles. |
 | One-row step | Scrolls exactly one row height. | The entering row renders, with one row of slack: at most two renders per column. |
@@ -42,7 +77,20 @@ A unit test builds the view of 100,000 rows in Node, with no rendering. It times
 | A sort on three columns | Under 1,000 ms |
 | A filter and a sort together | Under 700 ms |
 
-On CI, the sort, the `isAnyOf` and `isNoneOf`, and the combined limits are twice as high. No test pins the mount time of the grid.
+On CI, the sort, the `isAnyOf` and `isNoneOf`, and the combined limits are twice as high. No test pins the mount time of the grid. The benchmark page measures it.
+
+## Variable row heights [#variable-heights]
+
+Unit tests time the height work of [`getRowHeight`](/docs/theme-style-language/variable-row-heights) at 100,000 rows. A browser test compares the scroll of mixed rows with one row height:
+
+| Step | Pass when |
+|---|---|
+| Offset rebuild for a new view | Under 3 ms, or 4 times a plain geometry build of the same heights, at most 30 ms |
+| Read of every height on a data swap, with a trivial `getRowHeight` | Under 15 ms, or 8 times a plain loop that calls it, at most 60 ms |
+| Stream update of 20 rows with unchanged heights | Under 0.1 ms, or 3 times a plain scan of the rows, at most 2 ms |
+| Full swap with mixed 36, 72, and 108 px rows | One full-swap step takes at most 1 / 0.06 near-idle steps of the same run, and at most 1/15 s. The full-swap rate is at least 0.9 times that of a grid with one row height. |
+
+Each test measures its plain loop in the same run and takes the higher limit. On CI the fixed limits are twice as high.
 
 ## Sort speed [#sort-speed]
 

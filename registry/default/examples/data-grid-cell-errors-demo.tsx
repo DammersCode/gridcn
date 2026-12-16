@@ -38,6 +38,16 @@ const getRowId = (row: Order) => row.id;
 
 type RejectedCell = { rowId: string; columnId: string };
 
+/** The error a save rejects with: it names the cells the server refused. */
+class RejectedCellsError extends Error {
+  readonly cells: readonly RejectedCell[];
+
+  constructor(cells: readonly RejectedCell[]) {
+    super("The server rejected some cells");
+    this.cells = cells;
+  }
+}
+
 function isUpdateWithCells(op: DataOp<Order>): op is Extract<DataOp<Order>, { type: "update" }> & {
   cells: NonNullable<Extract<DataOp<Order>, { type: "update" }>["cells"]>;
 } {
@@ -55,7 +65,7 @@ function saveOrders(ops: DataChange<Order>["ops"]): Promise<void> {
             .filter((cell) => cell.columnId === "quantity" && typeof cell.value === "number" && cell.value > 100)
             .map((cell) => ({ rowId: op.rowId, columnId: cell.columnId })),
         );
-      if (tooMany.length > 0) reject(tooMany);
+      if (tooMany.length > 0) reject(new RejectedCellsError(tooMany));
       else resolve();
     }, 600);
   });
@@ -93,8 +103,9 @@ export default function DataGridCellErrorsDemo(): ReactNode {
   async function handleSave(change: DataChange<Order>): Promise<void> {
     try {
       await saveOrders(change.ops);
-    } catch (tooMany) {
-      gridRef.current?.actions.setCellErrors((tooMany as RejectedCell[]).map((cell) => ({ ...cell, message: "Quantity cannot exceed 100" })));
+    } catch (error) {
+      if (!(error instanceof RejectedCellsError)) throw error;
+      gridRef.current?.actions.setCellErrors(error.cells.map((cell) => ({ ...cell, message: "Quantity cannot exceed 100" })));
     }
   }
 
@@ -106,7 +117,7 @@ export default function DataGridCellErrorsDemo(): ReactNode {
           cell is marked with a red ring — hover it to read the message.
         </p>
         <div className="h-[300px] overflow-hidden rounded-md border border-border">
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Orders" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

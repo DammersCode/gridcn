@@ -23,7 +23,7 @@ function makeArgs() {
   };
 }
 
-const GESTURE_EVENTS = new Set(["pointermove", "pointerup", "pointercancel"]);
+const GESTURE_EVENTS = new Set(["pointermove", "pointerup", "pointercancel", "keydown"]);
 
 function gestureAdds(addSpy: ReturnType<typeof vi.spyOn>): number {
   return addSpy.mock.calls.filter((call: readonly unknown[]) => GESTURE_EVENTS.has(String(call[0]))).length;
@@ -44,7 +44,7 @@ describe("useColumnReorder document listener lifecycle", () => {
       result.current.onHeaderDragPointerDown("c1", pointerDown({ pointerId: 1 }));
     });
     const afterFirst = gestureAdds(addSpy);
-    expect(afterFirst).toBe(3);
+    expect(afterFirst).toBe(4);
 
     // a different pointer presses another header while the first gesture is still in flight
     act(() => {
@@ -61,7 +61,7 @@ describe("useColumnReorder document listener lifecycle", () => {
 
   it.each([
     ["window blur", () => window.dispatchEvent(new Event("blur"))],
-    ["a lost pointer capture", () => document.dispatchEvent(Object.assign(new Event("lostpointercapture"), { pointerId: 1 }))],
+    ["a pointercancel", () => document.dispatchEvent(Object.assign(new Event("pointercancel"), { pointerId: 1 }))],
   ])("%s ends a pending gesture so the next press arms again", (_name, loseGesture) => {
     const addSpy = vi.spyOn(document, "addEventListener");
     const args = makeArgs();

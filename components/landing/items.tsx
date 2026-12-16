@@ -3,6 +3,7 @@ import {
   ArrowUpDown,
   BookmarkCheck,
   Blocks,
+  CalendarClock,
   Clipboard,
   Command,
   Braces,
@@ -18,6 +19,7 @@ import {
   MousePointer2,
   PaintBucket,
   ScanSearch,
+  ListChecks,
   PanelBottom,
   Palette,
   Pin,
@@ -66,85 +68,8 @@ export const addOnTiles: AddOnTile[] = [
   { block: "data-grid-sort-list", icon: ArrowUpDown, title: "Sort list", href: "/docs/sort-filter-search/sorting" },
   { block: "data-grid-pagination", icon: ListOrdered, title: "Client pagination", href: "/docs/rows-pages-menus/client-pagination" },
   { block: "data-grid-server", icon: Database, title: "Server rows", href: "/docs/data-modes/query-server-rows" },
-  { block: "data-grid-lookup", icon: ScanSearch, title: "Lookup cell", href: "/docs/editing-cells/lookup-cell" },
+  { block: "data-grid-lookup", icon: ScanSearch, title: "Lookup cell", href: "/docs/cell-types/lookup-cell" },
+  { block: "data-grid-multi-select", icon: ListChecks, title: "Multi-select column", href: "/docs/cell-types/multi-select-cell" },
+  { block: "data-grid-date-time", icon: CalendarClock, title: "Date-time cell", href: "/docs/cell-types/date-time-cell" },
 ];
 
-export const COMPARISON_DATE = "2026-11-16";
-export const FEATURE_MATRIX_HREF = "/docs/fit-features/feature-matrix";
-
-const AG = "https://www.ag-grid.com/react-data-grid";
-const MUI = "https://mui.com/x/react-data-grid";
-const NOT_BUILT = "Not built";
-
-type Cell = { value: string; href: string };
-type Row = { feature: string; cells: [Cell, Cell, Cell] };
-
-export const comparison: { columns: string[]; rows: Row[] } = {
-  columns: ["gridcn", "AG Grid", "MUI X"],
-  rows: [
-    {
-      feature: "Range selection",
-      cells: [
-        { value: "Free, core", href: "/docs/selection-shortcuts/pointer-selection" },
-        { value: "Enterprise", href: `${AG}/cell-selection/` },
-        { value: "Premium", href: `${MUI}/cell-selection/` },
-      ],
-    },
-    {
-      feature: "Clipboard paste",
-      cells: [
-        { value: "Free, core", href: "/docs/clipboard-undo/clipboard" },
-        { value: "Enterprise", href: `${AG}/clipboard/` },
-        { value: "Premium", href: `${MUI}/clipboard/` },
-      ],
-    },
-    {
-      feature: "Fill handle",
-      cells: [
-        { value: "Free, add-on", href: "/docs/clipboard-undo/fill-handle" },
-        { value: "Enterprise", href: `${AG}/cell-selection-fill-handle/` },
-        { value: "Premium", href: `${MUI}/clipboard/#drag-to-fill` },
-      ],
-    },
-    {
-      feature: "Undo and redo",
-      cells: [
-        { value: "Free, add-on", href: "/docs/clipboard-undo/undo-redo" },
-        { value: "Community", href: `${AG}/undo-redo-edits/` },
-        { value: "Premium", href: `${MUI}/undo-redo/` },
-      ],
-    },
-    {
-      feature: "Row grouping",
-      cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
-        { value: "Enterprise", href: `${AG}/grouping/` },
-        { value: "Premium", href: `${MUI}/row-grouping/` },
-      ],
-    },
-    {
-      feature: "Tree data",
-      cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
-        { value: "Enterprise", href: `${AG}/tree-data/` },
-        { value: "Pro", href: `${MUI}/tree-data/` },
-      ],
-    },
-    {
-      feature: "Pivoting",
-      cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
-        { value: "Enterprise", href: `${AG}/pivoting/` },
-        { value: "Premium", href: `${MUI}/pivoting/` },
-      ],
-    },
-    {
-      feature: "Master-detail",
-      cells: [
-        { value: NOT_BUILT, href: FEATURE_MATRIX_HREF },
-        { value: "Enterprise", href: `${AG}/master-detail/` },
-        { value: "Pro", href: `${MUI}/master-detail/` },
-      ],
-    },
-  ],
-};

@@ -22,12 +22,12 @@ describe.each([
       return null;
     }
     const ui = (ids: string[]) => (
-      <DataGridProvider data={[{ id: "r", a: "1", b: "2", c: "3" }]} columns={makeColumns(ids) as never} getRowId={(r: Row) => r.id} {...modeProps}>
+      <DataGridProvider data={[{ id: "r", a: "1", b: "2", c: "3" }]} columns={makeColumns(ids)} getRowId={(r: Row) => r.id} {...modeProps}>
         <Probe />
       </DataGridProvider>
     );
     const view = render(ui(["a", "b"]));
-    act(() => actions!.setColumnLayout({ order: ["b", "a"] } as never));
+    act(() => actions!.setColumnLayout({ order: ["b", "a"] }));
     view.rerender(ui(["a", "b", "c"]));
     await act(async () => {});
     expect(visible).toEqual(["b", "a", "c"]);

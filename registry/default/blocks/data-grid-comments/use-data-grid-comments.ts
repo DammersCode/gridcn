@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { reportCallbackError } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { createCommentEngine, type CommentEngine } from "./comment-engine";
 import { createCommentsMount } from "./comments-mount";
 import { createCommentsOverlay } from "./comments-overlay";
@@ -31,13 +31,13 @@ function plainSeed(seed: UseDataGridCommentsOptions["defaultComments"]): readonl
   return typeof seed === "function" ? undefined : seed;
 }
 
-/** A function seed runs once on the client after mount, so a seed that reads `localStorage` matches the server render; a throw starts the comments empty. */
+/** A function seed runs once on the client after mount, so a seed that reads `localStorage` matches the server render; a throw starts the comments empty and goes to `reportError`. */
 function readFunctionSeed(seed: UseDataGridCommentsOptions["defaultComments"]): readonly CellComment[] | undefined {
   if (typeof seed !== "function") return undefined;
   try {
     return seed();
   } catch (error) {
-    if (isDev()) console.warn(`[data-grid-comments] defaultComments threw, so the comments start empty: ${String(error)}`);
+    reportCallbackError("defaultComments threw, so the comments start empty:", error, "[data-grid-comments]");
     return undefined;
   }
 }
@@ -59,7 +59,10 @@ function sameComments(a: UseDataGridCommentsOptions["comments"], b: UseDataGridC
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   try {
-    return a.every((record, i) => sameRecord(record, b[i]!));
+    return a.every((record, i) => {
+      const other = b[i];
+      return other !== undefined && sameRecord(record, other);
+    });
   } catch {
     return false;
   }
@@ -114,6 +117,7 @@ function createInstance(options: UseDataGridCommentsOptions): Instance {
 export function useDataGridComments(options: UseDataGridCommentsOptions = {}): UseDataGridCommentsResult {
   const [instance] = useState(() => createInstance(options));
   const { engine, live } = instance;
+  const [defaultComments] = useState(() => options.defaultComments);
 
   useEffect(() => {
     const previous = assignOptions(live, options);
@@ -125,10 +129,10 @@ export function useDataGridComments(options: UseDataGridCommentsOptions = {}): U
   });
 
   useEffect(() => {
-    seedOnce(instance, options.defaultComments);
+    seedOnce(instance, defaultComments);
     engine.start();
     return () => engine.dispose();
-  }, [engine, instance]);
+  }, [engine, instance, defaultComments]);
 
   return instance.result;
 }

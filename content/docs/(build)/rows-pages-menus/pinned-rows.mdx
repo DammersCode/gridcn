@@ -37,7 +37,10 @@ const bottomRows = [{ id: "total", item: "Total", price: 10 }];
 function PricesGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows });
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
@@ -50,7 +53,7 @@ A pinned row is display-only. It is not part of `data` or the view index. As a r
 - It never sorts or filters. It stays in the order that you pass.
 - It never joins the selection. A click on it does nothing, and it never becomes the active cell.
 - It has no tab stop, and arrow keys skip it.
-- Unless the column sets `readOnly` to `false` or to a function that returns `false` for the row, its cells carry `data-readonly`. A column with `accessorFn` and no `accessorKey` or `setValue` always carries it.
+- Its cells always carry `data-readonly`, also in a column with `readOnly: false`.
 
 A pinned row goes through the `getRowId` of the grid, so `ctx.rowId` in a pinned cell is that id. If `getRowId` throws or returns an empty or non-string value, the row gets a band id. The band id is `__pinned-top-<index>` or `__pinned-bottom-<index>`, where `<index>` is the position of the row in its band.
 
@@ -77,7 +80,10 @@ function TotalsGrid({ rows }: { rows: Row[] }) {
   }, [rows]);
   const { plugin } = useDataGridPinnedRows({ bottomRows });
 
-  return <DataGrid data={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" data={rows} columns={columns} plugins={[plugin]}
+    />
+  );
 }
 ```
 
@@ -112,13 +118,18 @@ const TOTALS = aggregateRow<Row>(
 function TotalsGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows: [TOTALS] });
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
 The hook keeps the plugin while the entries of `topRows` and `bottomRows` stay equal. It compares a plain row object by its own values, and an `aggregateRow` by its specs, `scope`, and `cells`. An inline `aggregateRow({ qty: "sum" })` keeps the plugin and the band. A new reducer function in an inline `aggregateRow` makes the band reduce again.
 
-A reducer is `"sum"`, `"avg"`, `"min"`, `"max"`, `"count"`, or a function. The numeric reducers use finite numbers only, so they skip numeric strings and dates. `count` counts the values that are not `null`, `undefined`, or `""`. A reducer with no counted value gives `null`, and `count` gives `0`. A function receives every value, so use one for dates or numeric strings. The aggregate ignores a spec key that matches no column id and warns once in development. The group rows of [row grouping](/docs/rows-pages-menus/row-grouping) follow the same rules.
+A reducer is `"sum"`, `"avg"`, `"min"`, `"max"`, `"count"`, or a function. The numeric reducers use finite numbers, so they skip numeric strings. `min` and `max` also read a `Date` or ISO date text such as `2024-05-01`. `min` gives the first date in time and `max` the last, as written. `sum` and `avg` skip dates.
+
+A pivot cell reads numbers only. `count` counts the values that are not `null`, `undefined`, `""`, or an empty array. A reducer with no counted value gives `null`, and `count` gives `0`. A function receives every value, so use one for numeric strings. The aggregate ignores a spec key that matches no column id and warns once in development. The group rows of [row grouping](/docs/rows-pages-menus/row-grouping) follow the same rules.
 
 ### Custom reducers [#custom-reducers]
 
@@ -138,7 +149,7 @@ const specs: AggregateSpecs<Row> = {
 
 ### Totals outside the band [#reading-the-totals-elsewhere]
 
-`useDataGridAggregate(specs)` returns the same `{ [columnId]: value }` object inside the grid provider. `DataGridAggregateReporter` reports that object through `onChange` to state of the parent. Use them to show a total outside the band, for example in a toolbar. A plain row object in a band reads its cells through each `accessorKey` or `accessorFn`, as a data row does. A result object therefore shows a total only where `accessorKey` equals the column id. `aggregateRow` reads each value by column id and has no such limit.
+`useDataGridAggregate(specs)` returns the same `{ [columnId]: value }` object inside the grid provider. Call it in a component under the provider to show a total outside the band, for example in a toolbar. `DataGridAggregateReporter` is deprecated. A plain row object in a band reads its cells through each `accessorKey` or `accessorFn`, as a data row does. A result object therefore shows a total only where `accessorKey` equals the column id. `aggregateRow` reads each value by column id and has no such limit.
 
 ### Own totals [#manual-computation]
 
@@ -172,7 +183,7 @@ Each band casts a soft shadow on the edge that faces the data rows. The shadow a
 
 ## Accessibility [#a11y]
 
-The `aria-rowindex` order is: header rows, pinned-top rows, data rows, pinned-bottom rows. `aria-rowcount` includes both bands. Pinned cells carry `role="gridcell"`, `data-type`, and `data-readonly` like data cells. They carry no `tabindex` and no `aria-selected`.
+The `aria-rowindex` order is: header rows, pinned-top rows, data rows, pinned-bottom rows. While an error shows, the error bar row sits between the pinned-top rows and the data rows. `aria-rowcount` includes both bands. Pinned cells carry `role="gridcell"`, `data-type`, and `data-readonly` like data cells. They carry no `tabindex` and no `aria-selected`.
 
 ## Server mode
 

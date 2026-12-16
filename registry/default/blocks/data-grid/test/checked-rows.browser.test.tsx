@@ -69,6 +69,14 @@ describe("checked rows and outside clicks", () => {
     expect(range()).toBeNull();
   });
 
+  it("an outside press on an element marked data-grid-keep-selection keeps the cell range", async () => {
+    const { range } = await mount();
+    await userEvent.click(gridCells()[5]!);
+    document.querySelector<HTMLElement>("[data-testid='outside']")!.setAttribute("data-grid-keep-selection", "");
+    await userEvent.click(page.getByTestId("outside"));
+    expect(range()).not.toBeNull();
+  });
+
   it("a Delete-style handler on an outside button hits the checked rows", async () => {
     const deleted: string[][] = [];
     const apiRef = { current: null as DataGridApi<Row> | null };

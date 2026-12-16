@@ -8,6 +8,7 @@ import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
 import { isSelectionEmpty } from "../selection";
 import { useDataGridIsColumnFiltered, type DataGridStoreState } from "../store";
 import { StoreProbe } from "./store-probe.test-helper";
+import { useOnCommit } from "./commit-count.test-helper";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; email: string; done: boolean; note: string };
@@ -87,7 +88,7 @@ describe("renderHeaderFilter", () => {
     expect(slot("name")!.classList.contains("opacity-0")).toBe(true);
     expect(slot("name")!.classList.contains("group-hover:opacity-100")).toBe(true);
 
-    getApi().getState().actions.setFilters([{ columnId: "email", operator: "isAnyOf", value: ["a"] }]);
+    getApi().getState().actions.setFilterState([{ columnId: "email", operator: "isAnyOf", value: ["a"] }]);
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')!.hasAttribute(GRID_ATTR.filtered)).toBe(true));
     expect(document.querySelector('[data-column-id="name"]')!.hasAttribute(GRID_ATTR.filtered)).toBe(false);
     expect(slot("email")!.classList.contains("group-data-[filtered]:opacity-100")).toBe(true);
@@ -146,9 +147,11 @@ describe("renderHeaderFilter", () => {
     await renderGrid({ onTriggerClick: (el) => markers.push(el.hasAttribute(GRID_ATTR.keyboardOpen)) });
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="3"]')!);
     await userEvent.keyboard("{Shift>}{Alt>}{ArrowUp}{/Alt}{/Shift}");
-    await new Promise((r) => setTimeout(r, 100));
-    expect(markers).toEqual([]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("column filter"))).toBe(false);
+    for (let frame = 0; frame < 6; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(markers).toEqual([]);
+      expect(warn.mock.calls.some(([message]) => String(message).includes("column filter"))).toBe(false);
+    }
     warn.mockRestore();
   });
 });
@@ -158,7 +161,7 @@ describe("useDataGridIsColumnFiltered", () => {
     const renders = { name: 0, email: 0 };
     function Probe({ id }: { id: "name" | "email" }) {
       useDataGridIsColumnFiltered(id);
-      renders[id]++;
+      useOnCommit(() => renders[id]++);
       return null;
     }
     let api!: StoreApi<DataGridStoreState>;
@@ -171,11 +174,13 @@ describe("useDataGridIsColumnFiltered", () => {
     );
     await vi.waitFor(() => expect(api).toBeDefined());
     const before = { ...renders };
-    api.getState().actions.setFilters([{ columnId: "email", operator: "isAnyOf", value: ["a"] }]);
+    api.getState().actions.setFilterState([{ columnId: "email", operator: "isAnyOf", value: ["a"] }]);
     await vi.waitFor(() => expect(renders.email).toBe(before.email + 1));
-    api.getState().actions.setFilters([{ columnId: "email", operator: "isAnyOf", value: ["a", "b"] }]);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(renders.email).toBe(before.email + 1);
-    expect(renders.name).toBe(before.name);
+    api.getState().actions.setFilterState([{ columnId: "email", operator: "isAnyOf", value: ["a", "b"] }]);
+    for (let frame = 0; frame < 6; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(renders.email).toBe(before.email + 1);
+      expect(renders.name).toBe(before.name);
+    }
   });
 });

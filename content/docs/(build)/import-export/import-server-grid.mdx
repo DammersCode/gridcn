@@ -6,7 +6,7 @@ type: task
 aliases: ["import server grid", "import to server", "import server rows", "import totalRowCount"]
 ---
 
-A grid with a `totalRowCount` cannot take appended rows: the data exceeds the count, and the next refresh drops them. Without `onImport`, its import button is disabled. Pass `onImport` to send the rows to your server instead.
+A grid with a `totalRowCount` cannot take appended rows: the data exceeds the count, and the next refresh drops them. Without `onImport`, its import button is dimmed, and a click shows why. Pass `onImport` to send the rows to your server instead.
 
 <ComponentPreview name="data-grid-export-all-demo" />
 
@@ -31,6 +31,7 @@ import {
   defineColumns,
 } from "@/components/data-grid/data-grid";
 import { DataGridImportButton } from "@/components/data-grid-io/data-grid-io";
+import { DataGridPaginationBar } from "@/components/data-grid-pagination/data-grid-pagination";
 import { useDataGridServerRows } from "@/components/data-grid-server/data-grid-server";
 import { DataGridToolbar } from "@/components/data-grid-toolbar/data-grid-toolbar";
 import { api } from "./api";
@@ -69,9 +70,10 @@ export function OrdersGrid() {
           }}
         />
       </DataGridToolbar>
-      <DataGridRoot {...server.rootProps}>
+      <DataGridRoot aria-label="Orders" {...server.rootProps}>
         <DataGridHeader />
         <DataGridBody />
+        <DataGridPaginationBar {...server.pager} />
       </DataGridRoot>
     </DataGridProvider>
   );
@@ -82,11 +84,11 @@ export function OrdersGrid() {
 
 The dialog stays pending until `onImport` settles. If it rejects, the dialog stays open and the user can retry. `signal` aborts when the user clicks Cancel or the dialog closes. A late answer after that changes nothing. When the build cleared cells, the dialog stays open after `onImport` resolves. `ctx.rejected` and `ctx.flagged` list the cells to report to the user.
 
-The server decides where the new rows sit under the current sort. `server.refresh()` reads the new `totalRowCount` and the rows in view. Rows keep the ids that `createRow` gave them. If your server assigns ids, read them from the refreshed rows.
+The server decides where the new rows sit under the current sort. `server.refresh()` reads the new `totalRowCount` and the rows in view. The ids that `createRow` gave the rows reach your server. `query.parseImportRows` of the query layer drops the primary key that the client sent, so the database assigns the ids. Read them from the refreshed rows.
 
 ## Related
 
 - [Import](/docs/import-export/import): the dialog.
-- [Control the import](/docs/import-export/control-import): `onImportError` and the other import props.
+- [Control the import](/docs/import-export/control-import): `onError` and the other import props.
 - [Save edits](/docs/save-server/save-edits): the request shape for writes.
 - [Import options](/docs/add-options/import-export/import-options): every import option and type

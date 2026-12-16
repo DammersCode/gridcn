@@ -16,8 +16,10 @@ import { useColumnReorder } from "./columns/use-column-reorder";
 import { pinnedInsetStyle } from "./columns/pinned-inset-style";
 import { GRID_LAYER } from "./layers";
 import { isInlineStartHalf } from "./virtualization/direction";
-import { dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
+import { dropBoundaryId, dropUnit, groupPathOf, type HeaderSegment } from "./columns/column-groups";
 import { DataGridGroupHeaderCell } from "./columns/group-header-cell";
+import { at } from "./lib/typed";
+import { DropLine } from "./drop-line";
 
 export type { HeaderCellRenderCtx, HeaderCellRenderer } from "./header-cell";
 
@@ -27,9 +29,9 @@ const LAYER_SELECTOR = "[data-grid-header-layer]";
 /** Props for {@link DataGridHeader}. */
 export type DataGridHeaderProps = {
   /** Merged onto the header layer element (the sticky header layer: `role="row"`, or `role="rowgroup"` with column groups; not the individual cells). */
-  className?: string;
+  className?: string | undefined;
   /** Per-column header cell slot — see {@link HeaderCellRenderer}. The marker column's header cell and the reorder drop indicator are untouched. */
-  renderHeaderCell?: HeaderCellRenderer;
+  renderHeaderCell?: HeaderCellRenderer | undefined;
 };
 
 /**
@@ -65,8 +67,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       }
       if (!el) return null;
       const rect = el.getBoundingClientRect();
-      // guaranteed present: the closest() selector above only matches elements with [data-column-id]
-      const columnId = el.dataset["columnId"]!;
+      const columnId = el.dataset["columnId"];
+      if (columnId === undefined) return null;
       // "before"/"after" stay logical (reading order): the inline-START half is "before" in both
       // directions, which under RTL is the header's physical RIGHT half.
       const position: "before" | "after" = isInlineStartHalf(clientX, rect, direction) ? "before" : "after";
@@ -92,28 +94,28 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
   });
 
   /**
-   * Single drop-indicator line at the reorder drag's current boundary. Grid-placed on the boundary
+   * Zero-width anchor of the drop line at the reorder drag's current boundary. Grid-placed on the boundary
    * column's own track: an unpinned column gets raw track coords (the header layer already
    * translates by -scrollLeft), a pinned boundary column reuses the exact pinned-cell offset,
    * so the line lands at the cell's rendered edge either way.
    */
-  const dropIndicator = useMemo<{ index: number; style: CSSProperties } | null>(() => {
+  const dropIndicator = useMemo<{ place: "inside" | "outside"; style: CSSProperties } | null>(() => {
     if (!dragState?.overId) return null;
     let boundaryId = dragState.overId;
     if (columnGroupModel) {
       const unit = dropUnit(columns.map((c) => c.id), columnGroupModel, dragState.draggingId, dragState.overId);
       if (!unit) return null;
-      boundaryId = dragState.position === "before" ? unit[0]! : unit[unit.length - 1]!;
+      const id = dropBoundaryId(unit, dragState.position);
+      if (id === undefined) return null;
+      boundaryId = id;
     }
     const over = renderedColumns.find(({ column }) => column.id === boundaryId);
     if (!over) return null;
     const { column, index } = over;
     const width = layout.widths[index];
     const pinStyle = pinnedInsetStyle(column.pin, index);
-    // unpinned: the div is grid-placed on the boundary column's own track (raw track coords, like
-    // any other header cell), so its local left edge is 0 — "after" just adds the column's width.
-    // pinned: pinnedInsetStyle's insetInlineStart already lands this div at the pinned cell's own
-    // rendered left edge (same track, same formula) — "after" shifts that by the column's width too.
+    // Unpinned, the div sits on the boundary column's own track, so its left edge is 0. Pinned,
+    // pinnedInsetStyle lands it on the left edge of the pinned cell. "after" adds the column width to both.
     const insetInlineStart =
       dragState.position === "before"
         ? (pinStyle.insetInlineStart ?? 0)
@@ -129,12 +131,13 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       insetBlockStart: 0,
       insetInlineStart,
       height: "100%",
-      width: 2,
+      width: 0,
       zIndex: GRID_LAYER.header,
       pointerEvents: "none",
-      backgroundColor: "var(--color-primary)",
     };
-    return { index, style };
+    // the 2.1 bar starts at the boundary and runs toward the inline end; after the last column it stays inside the grid
+    const place = dragState.position === "before" || columns.at(-1)?.id === boundaryId ? "inside" : "outside";
+    return { place, style };
   }, [dragState, columns, renderedColumns, layout.widths, markerColOffset, columnGroupModel, headerRowCount]);
 
   const layerStyle: CSSProperties = {
@@ -148,7 +151,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     // z-index the canvas's own stacking context wins paint order and buries the header on scroll.
     zIndex: GRID_LAYER.pinnedHeader,
     // header never moves vertically — only the canvas does — so only the horizontal term applies here.
-    // --grid-dir signs it for RTL (see body.tsx's canvas transform for the full reasoning).
+    // --grid-dir signs it for RTL.
     transform: "translate3d(calc(var(--grid-dir, -1) * var(--grid-scroll-left, 0px)), 0, 0)",
   };
   // Stable props let the memoized header cells skip a header render that changes nothing of theirs.
@@ -162,7 +165,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       key={column.id}
       column={column}
       index={index}
-      width={layout.widths[index]!} // index is a real index into columns; layout.widths is columns.map(...), same length
+      width={at(layout.widths, index)}
       gridColOffset={markerColOffset}
       rowStart={rowStart}
       rowSpan={headerRowCount - rowStart + 1}
@@ -178,11 +181,15 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     />
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
-  const indicator = dragState && dropIndicator && <div data-grid-drop-indicator="" aria-hidden="true" style={dropIndicator.style} />;
+  const indicator = dragState && dropIndicator && (
+    <div style={dropIndicator.style}>
+      <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />
+    </div>
+  );
 
   if (headerRows.length === 0) {
     return (
-      <div role="row" style={layerStyle} className={className} data-grid-header-layer="">
+      <div role="row" aria-rowindex={1} style={layerStyle} className={className} data-grid-header-layer="">
         {marker}
         {renderedColumns.map((rendered) => renderLeaf(rendered, 1))}
         {indicator}
@@ -190,14 +197,14 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     );
   }
 
-  const pinnedStartEdge = layout.pins.reduce((edge, pin, i) => (pin === "start" ? edge + layout.widths[i]! : edge), layout.markerWidth);
+  const pinnedStartEdge = layout.pins.reduce((edge, pin, i) => (pin === "start" ? edge + at(layout.widths, i) : edge), layout.markerWidth);
   return (
     <div role="rowgroup" style={layerStyle} className={className} data-grid-header-layer="">
       {Array.from({ length: headerRowCount }, (_, level) => (
         <div key={level} role="row" aria-rowindex={level + 1} style={{ display: "contents" }}>
           {level === 0 && marker}
           {level < headerRows.length &&
-            renderedSegments(headerRows[level]!, renderedColumns).map((segment) => {
+            renderedSegments(at(headerRows, level), renderedColumns).map((segment) => {
               const group = columnGroupModel?.groups.get(segment.groupId);
               if (!group) return null;
               return (
@@ -206,8 +213,8 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
                   segment={segment}
                   group={group.def}
                   gridColOffset={markerColOffset}
-                  width={layout.trackRights[segment.end - 1]! - layout.trackLefts[segment.start]!} // segment ranges are real column indices
-                  trackLeft={layout.trackLefts[segment.start]!}
+                  width={at(layout.trackRights, segment.end - 1) - at(layout.trackLefts, segment.start)}
+                  trackLeft={at(layout.trackLefts, segment.start)}
                   pinnedStartEdge={pinnedStartEdge}
                   headerClickBehavior={headerClickBehavior}
                   onSelect={interaction.onGroupHeaderPointerDown}
@@ -230,9 +237,9 @@ function renderedSegments(segments: readonly HeaderSegment[], rendered: readonly
     let hi = rendered.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (rendered[mid]!.index < start) lo = mid + 1; // mid is in [lo, hi), inside rendered
+      if (at(rendered, mid).index < start) lo = mid + 1;
       else hi = mid;
     }
-    return lo < rendered.length && rendered[lo]!.index < end;
+    return lo < rendered.length && at(rendered, lo).index < end;
   });
 }

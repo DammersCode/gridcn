@@ -1,4 +1,4 @@
-/** Public entry point for the data-grid-find-replace add-on — the only module consumers should import from. */
+/** Public entry point for the data-grid-find-replace add-on — the only module consumers import from. */
 
 export {
   useDataGridFindReplace,

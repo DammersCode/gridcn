@@ -273,7 +273,7 @@ describe.each(opened.map((setup) => [setup.engine, setup] as const))("Prisma on 
     for (const group of int8.groups) {
       const cells = int8.pivotColumns!.map(({ path: [key] }) => {
         const rows = kindRows(engine).filter((row) => labelOf(row.label) === group.key && row.big !== null && row.big === (key === null ? null : String(key)));
-        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big!), BigInt(0)));
+        return rows.length === 0 ? null : Number(rows.reduce((sum, row) => sum + BigInt(row.big), BigInt(0)));
       });
       expect(group.pivotCells, `label ${String(group.key)}`).toEqual(cells);
     }
@@ -354,9 +354,9 @@ describe.each(opened.map((setup) => [setup.engine, setup] as const))("Prisma on 
     const apply = query.save(async (change) => ({ updates: await Promise.all(change.updates.map(async (write) => (await setup.model.updateMany({ where: write.where, data: write.values })).count)), deletes: [], moves: [] }));
     await expect(apply({ ops: [rename], source: "edit" }, tenantOne)).resolves.toEqual({ rejected: [{ rowId: "2", code: "not-found", message: "Not found" }] });
     for (const call of [() => query.fetchRows({ spec: {}, start: 0, end: 5 }), () => query.filterValues({ columnId: "label", query: "", filters: [] }), () => query.aggregates({ spec: {}, columnIds: ["big"] }), () => query.selection({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })]) {
-      await expect(call()).rejects.toThrow("rowScope is set and the call has no `context`");
+      await expect(call()).rejects.toThrow("rowScope: the call has no `context`");
     }
-    expect(() => query.selectionPlan({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })).toThrow("rowScope is set and the call has no `context`");
+    expect(() => query.selectionPlan({ selection: { mode: "ids", ids: ["1"], excludedIds: [], count: 1 } })).toThrow("rowScope: the call has no `context`");
   });
 });
 
@@ -453,8 +453,8 @@ describe.each(["sqlite", "pg"] as const)("the bound-value budget on %s", async (
       const before = db.statements.length;
       const passed = await call(mid).then(
         () => true,
-        (error: { code?: string }) => {
-          expect(error.code).toBe("limit-exceeded");
+        (error: unknown) => {
+          expect(error).toMatchObject({ code: "limit-exceeded" });
           expect(db.statements.length).toBe(before);
           return false;
         },

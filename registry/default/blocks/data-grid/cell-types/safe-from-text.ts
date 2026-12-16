@@ -1,21 +1,18 @@
-import { isDev } from "../is-dev";
-import { createWarnOnce } from "../is-dev";
 import { isThenable } from "../store/async-gate";
-import { toSafeText } from "./safe-text";
+import { reportCallbackErrorOnce } from "../store/write-ack";
 import type { CellValidate } from "../validation/validate-cell";
-import type { CellType } from "../types";
+import type { AnyCellType } from "../store/types";
 
-const warnedTypes = new WeakSet<object>();
-
-const UNPARSEABLE_MESSAGE = "The text could not be parsed";
+/** The message of a refusal without `rejectText(message)`; the grid reports `labels.grid.editorTextRejected` in its place. */
+export const UNPARSEABLE_MESSAGE = "The text could not be parsed";
 
 /** A parsed cell: the value, plus the validator that decides it (a rejecting one when `fromText` threw). */
 export type ParsedCellText = { value: unknown; validate: CellValidate };
 
-/** Thrown by a built-in `fromText` for text it deliberately rejects; the cell reports a rejection without the development warning for a faulty type. */
+/** Thrown by a built-in `fromText` for text it deliberately rejects; the cell reports a rejection, and the error does not go to `reportError`. */
 export class UnparseableTextError extends Error {
   /** Set by {@link rejectText}; a built-in type's message embeds the text, so it is never shown. */
-  explicitMessage?: string;
+  explicitMessage?: string | undefined;
 }
 
 /**
@@ -51,10 +48,10 @@ function rejectionOf(error: UnparseableTextError): CellValidate {
 
 /**
  * Runs `cellType.fromText` so a throw becomes a rejected cell instead of an aborted write.
- * Warns once per cell type in development.
+ * The first throw of each cell type goes to `reportError`; a {@link rejectText} refusal does not.
  */
 export function safeFromText(
-  cellType: CellType<any, any, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  cellType: AnyCellType,
   text: string,
   options: unknown,
   validate: CellValidate,
@@ -62,36 +59,38 @@ export function safeFromText(
   try {
     return { value: cellType.fromText(text, options), validate };
   } catch (error) {
-    if (!(error instanceof UnparseableTextError) && isDev() && !warnedTypes.has(cellType)) {
-      warnedTypes.add(cellType);
-      console.warn("[data-grid] a cell type's fromText threw; the cell is rejected. Call rejectText() in fromText to refuse text without this warning.");
-    }
+    if (!(error instanceof UnparseableTextError)) reportCallbackErrorOnce(cellType, "fromText", "a cell type's fromText threw, so the cell is rejected. Call rejectText() in fromText to refuse text without this report:", error);
     return { value: undefined, validate: error instanceof UnparseableTextError ? rejectionOf(error) : rejectFaulty };
   }
 }
 
 /** True when {@link safeFromText} caught a throw for this cell. */
 export function isUnparseable(parsed: ParsedCellText): boolean {
-  return rejectionValidators.has(parsed.validate as object);
+  return parsed.validate !== undefined && rejectionValidators.has(parsed.validate);
 }
 
 /** True when the cell type rejected the text on purpose with {@link UnparseableTextError}. */
 export function isRejectedText(parsed: ParsedCellText): boolean {
-  return deliberateRejections.has(parsed.validate as object);
+  return parsed.validate !== undefined && deliberateRejections.has(parsed.validate);
 }
 
 const HOOK_FAILED = Symbol("hookFailed");
 
 /**
  * Runs a consumer parse hook (`processCellFromClipboard`, `processCellFromText`) for one cell. A sync throw or a
- * rejected promise rejects that cell like unparseable text and the batch goes on. Settle async values with {@link settleHookFailure}.
+ * rejected promise rejects that cell like unparseable text and the batch goes on; the first one per `options.scope` goes to `reportError`,
+ * unless `options.aborted` says the run was cancelled before the promise settled. Settle async values with {@link settleHookFailure}.
  */
-export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, warnOnce: ReturnType<typeof createWarnOnce>): ParsedCellText {
-  const fail = (error: unknown) => warnOnce(hookName, () => `${hookName} threw for a cell, so that cell is rejected: ${toSafeText(error)}`);
+export function parseWithHook(hookName: string, run: () => unknown, validate: CellValidate, { scope, aborted }: { scope: object; aborted?: (() => boolean) | undefined }): ParsedCellText {
+  const fail = (error: unknown) => reportCallbackErrorOnce(scope, hookName, `${hookName} threw for a cell, so that cell is rejected:`, error);
   try {
     const value = run();
     if (!isThenable(value)) return { value, validate };
-    return { value: Promise.resolve(value).then(undefined, (error: unknown) => (fail(error), HOOK_FAILED)), validate };
+    const settled = Promise.resolve(value).then(undefined, (error: unknown) => {
+      if (!aborted?.()) fail(error);
+      return HOOK_FAILED;
+    });
+    return { value: settled, validate };
   } catch (error) {
     if (error instanceof UnparseableTextError) return { value: undefined, validate: rejectionOf(error) };
     fail(error);

@@ -1,3 +1,5 @@
+import { at as itemAt } from "../lib/typed";
+
 /** One batch of row moves as a single permutation of the `count` view rows. */
 export type RowMovePlan = {
   /** Distinct moved rows, ascending, as view indices before the move. */
@@ -33,7 +35,7 @@ function buildPlan(count: number, sources: readonly number[], targets: readonly 
   let slot = 0;
   for (let row = 0; row < count; row++) {
     if (nextSource < sources.length && sources[nextSource] === row) {
-      newIndexOf[row] = targets[nextSource++]!;
+      newIndexOf[row] = itemAt(targets, nextSource++);
       continue;
     }
     while (nextTarget < targets.length && targets[nextTarget] === slot) {
@@ -57,12 +59,23 @@ export function planBlockMove(count: number, rows: readonly number[], to: number
 }
 
 /**
+ * Final view index of the first of the moved `rows` when they drop at the boundary half
+ * of view index `over`: the boundary shifts up by the moved rows above it.
+ */
+export function predictBlockTarget(rows: readonly number[], over: number, position: "before" | "after"): number {
+  const boundary = position === "before" ? over : over + 1;
+  let above = 0;
+  for (const row of rows) if (row < boundary) above++;
+  return boundary - above;
+}
+
+/**
  * Plans shifting every row in `rows` by `delta` and keeping the gaps between them. Returns `null`
  * when any row would leave the grid, so the whole batch stays put at an edge.
  */
 export function planShiftMove(count: number, rows: readonly number[], delta: number): RowMovePlan | null {
   const sources = distinctSources(count, rows);
   if (!sources || !Number.isInteger(delta) || delta === 0) return null;
-  if (sources[0]! + delta < 0 || sources[sources.length - 1]! + delta >= count) return null;
+  if (itemAt(sources, 0) + delta < 0 || itemAt(sources, sources.length - 1) + delta >= count) return null;
   return buildPlan(count, sources, sources.map((source) => source + delta));
 }

@@ -1,5 +1,6 @@
 import type { GroupLayout } from "../group-types";
 import type { DataGridStoreState } from "./types";
+import { at as itemAt } from "../lib/typed";
 
 const layoutsByView = new WeakMap<object, GroupLayout>();
 
@@ -27,35 +28,14 @@ export function viewRowOfGroupId(view: readonly number[], groupId: string): numb
   return at === -1 ? -1 : view.indexOf(-at - 1);
 }
 
-/**
- * The view row in `nextView` of the nearest group above the row `prevViewRow` of `prevView` that `nextView` still shows, or -1.
- * For a data row whose own group stays, -1: the row only left, and the caller clamps.
- */
-export function viewRowOfSurvivingParent(prevView: readonly number[], prevViewRow: number, nextView: readonly number[]): number {
-  const rows = groupLayoutOfView(prevView)?.rows;
-  if (!rows) return -1;
-  let header = prevViewRow;
-  while (header > 0 && !(prevView[header]! < 0)) header--;
-  if (!(prevView[header]! < 0)) return -1;
-  const at = -prevView[header]! - 1;
-  if (header !== prevViewRow && viewRowOfGroupId(nextView, rows[at]!.id) !== -1) return -1;
-  let depth = rows[at]!.depth;
-  for (let i = at; i >= 0 && depth > 0; i--) {
-    if (rows[i]!.depth >= depth) continue;
-    depth = rows[i]!.depth;
-    const next = viewRowOfGroupId(nextView, rows[i]!.id);
-    if (next !== -1) return next;
-  }
-  return -1;
-}
-
-type ViewRowsState = { readonly viewIndex: ArrayLike<number>; readonly data: readonly unknown[] };
+/** The store fields that map a view row to its data row. */
+export type ViewRowsState = { readonly viewIndex: ArrayLike<number>; readonly data: readonly unknown[] };
 
 /** What a view row shows: a data row, a group row (an entry below 0), or a hole (out of range or an unloaded row). */
 export type ViewEntry =
   | { readonly kind: "data"; readonly dataIndex: number }
   | { readonly kind: "group"; readonly groupIndex: number }
-  | { readonly kind: "hole"; readonly dataIndex?: number };
+  | { readonly kind: "hole"; readonly dataIndex?: number | undefined };
 
 /** The data index at `viewRow` of `view`; `undefined` when the row is out of range or an entry below 0 names a group row. */
 export function dataIndexOf(view: ArrayLike<number>, viewRow: number): number | undefined {
@@ -74,6 +54,7 @@ export function rowAtViewRow(s: ViewRowsState, viewRow: number): unknown {
   return dataIndex === undefined ? undefined : s.data[dataIndex];
 }
 
+/** What the view shows at `viewRow`: a data row, a group row, or a hole. */
 export function viewEntryAt(s: ViewRowsState, viewRow: number): ViewEntry {
   const entry = s.viewIndex[viewRow];
   if (entry === undefined) return { kind: "hole" };
@@ -84,20 +65,50 @@ export function viewEntryAt(s: ViewRowsState, viewRow: number): ViewEntry {
 /** Calls `fn` for every entry of `view` that names a data row, in view order. */
 export function forEachDataIndex(view: ArrayLike<number>, fn: (dataIndex: number, viewRow: number) => void): void {
   for (let viewRow = 0; viewRow < view.length; viewRow++) {
-    const dataIndex = view[viewRow]!; // viewRow < length by loop condition
+    const dataIndex = itemAt(view, viewRow);
     if (dataIndex >= 0) fn(dataIndex, viewRow);
   }
 }
 
-/** Row id shown at `viewRow`: the group id for a group row, `undefined` for a missing or unloaded row. */
+/** The view row of each data index of `view`, -1 for a data index the view does not show. */
+export function viewRowsByDataIndex(view: ArrayLike<number>): Int32Array {
+  let size = 0;
+  for (let viewRow = 0; viewRow < view.length; viewRow++) size = Math.max(size, (view[viewRow] ?? -1) + 1);
+  // A typed array, not a Map: at 1M rows the Map build cost about 100 ms per row operation.
+  const inverse = new Int32Array(size).fill(-1);
+  for (let viewRow = 0; viewRow < view.length; viewRow++) {
+    const dataIndex = view[viewRow] ?? -1;
+    if (dataIndex >= 0) inverse[dataIndex] = viewRow;
+  }
+  return inverse;
+}
+
+/** Row id shown at `viewRow`: the group id for a group row, `undefined` for a missing row, and `holeId(dataIndex)` for an unloaded row. */
 export function rowIdAtViewRow(
   s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] },
   viewRow: number,
+  holeId?: (dataIndex: number) => string,
 ): string | undefined {
   const dataIndex = dataIndexOf(s.viewIndex, viewRow);
-  if (dataIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined;
+  if (dataIndex === undefined) return recordKeyAt(s.viewIndex, viewRow) as string | undefined; // the view index holds the key of this row
   const row = s.data[dataIndex];
-  return row === undefined ? undefined : s.getRowId(row, dataIndex);
+  return row === undefined ? holeId?.(dataIndex) : s.getRowId(row, dataIndex);
+}
+
+type RowIdsEntry = { data: readonly unknown[]; getRowId: DataGridStoreState["getRowId"]; viewRows: readonly number[]; ids: (string | undefined)[] };
+// keyed on the view index, so a new window over the same view reuses the ids it already read
+const rowIdsCache = new WeakMap<ArrayLike<number>, RowIdsEntry>();
+
+/** {@link rowIdAtViewRow} of each of `viewRows`; the ids of the last window are kept while the view, the data and `getRowId` stay, so pass one `holeId` per grid. */
+export function rowIdsAtViewRows(s: ViewRowsState & { getRowId: DataGridStoreState["getRowId"] }, viewRows: readonly number[], holeId: (dataIndex: number) => string): (string | undefined)[] {
+  const kept = rowIdsCache.get(s.viewIndex);
+  const current = kept && kept.data === s.data && kept.getRowId === s.getRowId ? kept : null;
+  if (current?.viewRows === viewRows) return current.ids;
+  const known = new Map<number, string | undefined>();
+  current?.viewRows.forEach((viewRow, i) => known.set(viewRow, current.ids[i]));
+  const ids = viewRows.map((viewRow) => (known.has(viewRow) ? known.get(viewRow) : rowIdAtViewRow(s, viewRow, holeId)));
+  rowIdsCache.set(s.viewIndex, { data: s.data, getRowId: s.getRowId, viewRows, ids });
+  return ids;
 }
 
 /** The index into `groupLayout.rows` of the group row at `viewRow`; `undefined` for a data row or a missing row. */

@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { cleanup, configure } from "@testing-library/react";
+import { afterEach, inject } from "vitest";
+import { resetWarnDevOnce } from "../registry/default/blocks/data-grid/is-dev";
 
+configure({ reactStrictMode: inject("strictMode") });
 // RTL auto-cleanup needs vitest globals (off here); without this, leaked scroll-debounce timers throw `window is not defined` after jsdom teardown.
 afterEach(cleanup);
+afterEach(resetWarnDevOnce);
 
 const LIBRARY_WARNING = /^\[data-grid[\w-]*\]/;
 const REACT_NOISE = ["The current testing environment is not configured to support act(", "useInsertionEffect must not schedule updates"];

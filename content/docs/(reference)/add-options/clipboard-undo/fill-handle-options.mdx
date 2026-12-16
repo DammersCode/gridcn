@@ -33,12 +33,15 @@ const everySecond = (values: readonly string[]): SeriesDescriptor | null =>
 
 export function FillGrid() {
   const { plugin } = useDataGridFill({
-    disabled: false,
+    enableFill: true,
     processFill: ({ target, cells }: ProcessFillContext) =>
       target.height > 100 ? false : cells,
     detectSeries: everySecond,
   });
-  return <DataGrid defaultData={data} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={data} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 
@@ -52,7 +55,7 @@ Every option is optional.
 
 ## ProcessFillContext [#processfillcontext]
 
-`processFill` receives one `ProcessFillContext` object before the grid writes. It returns a text grid, or `false` to cancel the fill. A promise holds the fill as the `processFill` gate until it resolves, and `signal` aborts when a newer fill supersedes it. A text grid is a `string[][]` with one row of texts per row of `target`.
+`processFill` receives a `ProcessFillContext` object and a ctx with the `signal` before the grid writes. It returns a text grid, or `false` to cancel the fill. A promise holds the fill as the `processFill` gate until it resolves, and `ctx.signal` aborts when a newer fill supersedes it. A text grid is a `string[][]` with one row of texts per row of `target`.
 
 `processFill` runs on:
 

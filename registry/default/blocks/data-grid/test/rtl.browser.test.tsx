@@ -216,13 +216,8 @@ describe("RTL — pointer hit-testing", () => {
     expect(Math.abs(second.getBoundingClientRect().right - sharedEdge)).toBeLessThan(2);
     const y = first.getBoundingClientRect().top + first.getBoundingClientRect().height / 2;
 
-    // The exact shared-edge pixel is not a reliable elementFromPoint/dispatch target: subpixel
-    // rounding puts the browser's own hit-test on either box or neither, and dispatching on the
-    // grid ROOT bypasses per-cell hit-testing entirely (always resolving to root.tsx's
-    // onRootPointerDown, "click outside any cell clears selection", regardless of clientX/clientY —
-    // the false negative this test used to hit). A half-open interval instead means: 1px inside
-    // the edge belongs to that cell, 1px past it belongs to the other — test THAT boundary, on the
-    // real per-cell DOM elements, through the real click pipeline.
+    // The shared-edge pixel is not a reliable hit-test target, and dispatching on the root bypasses per-cell hit-testing.
+    // Click 1px inside each cell's edge on the real cell elements instead.
     await userEvent.click(first);
     let active = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("active")}`);
     expect(active).not.toBeNull();
@@ -399,8 +394,7 @@ describe("RTL — rendered cell content position", () => {
     const cell = cellAt(0)!;
     const bdi = cell.querySelector("bdi");
     expect(bdi).not.toBeNull();
-    // a `dir` on the content wrapper is exactly the regression this file now guards: it makes
-    // `text-align: start` resolve against the VALUE's direction instead of the grid's.
+    // A `dir` on the content wrapper makes `text-align: start` resolve against the value's direction instead of the grid's.
     expect(cell.querySelector("[dir]")).toBeNull();
   });
 });

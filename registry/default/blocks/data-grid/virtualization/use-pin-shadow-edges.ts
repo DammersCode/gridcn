@@ -3,6 +3,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { inlineDistanceFromEnd, inlineDistanceFromStart, inlineEndEdge, inlineStartEdge, type GridDirection } from "./direction";
 import { gridAttrSelector } from "../data-attributes";
+import { closestGridRoot } from "../interaction/closest-grid-root";
 
 /** A band-edge shadow reaches 1px under the band, so rounding at a fractional scale leaves no gap. */
 export const tuckUnderBand = (size: number) => (size > 0 ? size - 1 : 0);
@@ -21,8 +22,7 @@ export const tuckUnderBand = (size: number) => (size > 0 ? size - 1 : 0);
  * grid template, same track).
  *
  * Re-measures on mount and on any resize of the boundary header cells (`ResizeObserver`) — a
- * pinned cell's on-screen position is scroll-independent (see pinned-inset-style.ts), so unlike
- * use-scrolled-edges.ts this never needs to run per scroll tick.
+ * pinned cell's on-screen position is scroll-independent, so this never needs to run per scroll tick.
  */
 export function usePinShadowEdges(
   viewportRef: RefObject<HTMLElement | null>,
@@ -40,55 +40,38 @@ export function usePinShadowEdges(
 ): void {
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    if (!viewport || (!hasPinnedLeft && !hasPinnedRight)) return;
+    if (!viewport) return;
+    const root = closestGridRoot(viewport);
+    const ownHeaders = (selector: string) => [...viewport.querySelectorAll<HTMLElement>(selector)].filter((cell) => closestGridRoot(cell) === root);
 
     const write = () => {
       const viewportRect = viewport.getBoundingClientRect();
-      // Both vars are consumed as inset-inline-start/-end offsets, so both are measured as inline
-      // distances. getBoundingClientRect only reports physical edges, so which edge bounds the
-      // pinned band inverts with direction: the last pinned-INLINE-START cell is the one furthest
-      // from the inline start, i.e. largest `right` in LTR but smallest `left` in RTL.
-      if (hasPinnedLeft) {
-        const last = furthestFromInlineStart(viewport.querySelectorAll<HTMLElement>(`[role="columnheader"]${gridAttrSelector("pinned", "start")}`), direction);
-        if (last) {
-          const edge = inlineEndEdge(last.getBoundingClientRect(), direction);
-          viewport.style.setProperty("--grid-pin-shadow-start-x", `${inlineDistanceFromStart(edge, viewportRect, direction)}px`);
-        } else {
-          // No pinned-left COLUMN, but the band still exists when a marker column is on. Leaving
-          // a previously-measured value here strands the shadow at the unpinned column's old
-          // edge; removing it hands the style back to its marker-width fallback.
-          viewport.style.removeProperty("--grid-pin-shadow-start-x");
-        }
-      }
-      if (hasPinnedRight) {
-        const first = furthestFromInlineEnd(viewport.querySelectorAll<HTMLElement>(`[role="columnheader"]${gridAttrSelector("pinned", "end")}`), direction);
-        if (first) {
-          const edge = inlineStartEdge(first.getBoundingClientRect(), direction);
-          viewport.style.setProperty("--grid-pin-shadow-end-x", `${inlineDistanceFromEnd(edge, viewportRect, direction)}px`);
-        } else {
-          viewport.style.removeProperty("--grid-pin-shadow-end-x");
-        }
-      }
+      // Both vars are inline offsets, but getBoundingClientRect is physical: the band edge is the
+      // largest `right` in LTR and the smallest `left` in RTL.
+      const last = hasPinnedLeft ? furthestFromInlineStart(ownHeaders(`[role="columnheader"]${gridAttrSelector("pinned", "start")}`), direction) : undefined;
+      const first = hasPinnedRight ? furthestFromInlineEnd(ownHeaders(`[role="columnheader"]${gridAttrSelector("pinned", "end")}`), direction) : undefined;
+      // `initial` hands the style its marker-width fallback; a removed var would inherit a host grid's value in a detail row.
+      viewport.style.setProperty("--grid-pin-shadow-start-x", last ? `${inlineDistanceFromStart(inlineEndEdge(last.getBoundingClientRect(), direction), viewportRect, direction)}px` : "initial");
+      viewport.style.setProperty("--grid-pin-shadow-end-x", first ? `${inlineDistanceFromEnd(inlineStartEdge(first.getBoundingClientRect(), direction), viewportRect, direction)}px` : "initial");
     };
 
     write();
-    // ResizeObserver is absent in jsdom/SSR (matches the same guard in use-row-window.ts) — the
-    // mount-time write() above still runs, just without live re-measurement on resize there.
-    if (typeof ResizeObserver === "undefined") return;
+    // ResizeObserver is absent in jsdom/SSR; the mount-time write() above still runs there.
+    if ((!hasPinnedLeft && !hasPinnedRight) || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(write);
     observer.observe(viewport);
     // every header cell, not just the boundary ones: a PRECEDING column's resize shifts the
     // boundary cell's position without changing the boundary cell's own size, so its own
     // ResizeObserver entry alone would miss that — the header row as a whole is small (one row).
-    for (const el of viewport.querySelectorAll<HTMLElement>('[role="columnheader"]')) observer.observe(el);
+    for (const el of ownHeaders('[role="columnheader"]')) observer.observe(el);
     return () => observer.disconnect();
     // The viewport is the grid's own element, stable for the grid's lifetime; a swap is a remount,
     // which re-runs this effect from scratch.
-  }, [hasPinnedLeft, hasPinnedRight, direction, pinSignature]);
+  }, [viewportRef, hasPinnedLeft, hasPinnedRight, direction, pinSignature]);
 }
 
 /** The pinned-inline-start band's boundary cell: the one whose inline-end edge is furthest along the inline axis. */
-function furthestFromInlineStart(cells: NodeListOf<HTMLElement>, direction: GridDirection): HTMLElement | undefined {
+function furthestFromInlineStart(cells: readonly HTMLElement[], direction: GridDirection): HTMLElement | undefined {
   let best: HTMLElement | undefined;
   let bestDistance = -Infinity;
   for (const cell of cells) {
@@ -105,7 +88,7 @@ function furthestFromInlineStart(cells: NodeListOf<HTMLElement>, direction: Grid
 }
 
 /** The pinned-inline-end band's boundary cell: the one whose inline-start edge comes earliest on the inline axis. */
-function furthestFromInlineEnd(cells: NodeListOf<HTMLElement>, direction: GridDirection): HTMLElement | undefined {
+function furthestFromInlineEnd(cells: readonly HTMLElement[], direction: GridDirection): HTMLElement | undefined {
   let best: HTMLElement | undefined;
   let bestDistance = Infinity;
   for (const cell of cells) {

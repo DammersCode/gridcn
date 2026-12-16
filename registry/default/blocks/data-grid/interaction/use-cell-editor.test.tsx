@@ -37,19 +37,19 @@ function makeProps(overrides: Partial<Props> = {}): Props {
     commitValue: vi.fn(),
     cancel: vi.fn(),
     ...overrides,
-  } as Props;
+  };
 }
 
 describe("useCellEditor", () => {
   it("seeds the draft from toDraft(value) when no initialText is given", () => {
     render(<ProbeEditor {...makeProps({ value: 5 })} />);
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("v5");
   });
 
   it("seeds the draft from initialText (type-to-replace) over toDraft(value)", () => {
     render(<ProbeEditor {...makeProps({ value: 5, initialText: "x" })} />);
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -138,10 +138,10 @@ describe("useCellEditor", () => {
 
   it("exposes readOnly mirroring pending so a rejected-commit retry keeps typing possible", () => {
     render(<ProbeEditor {...makeProps({ pending: true })} />);
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.readOnly).toBe(true);
     render(<ProbeEditor {...makeProps({ pending: false })} />);
-    expect((screen.getAllByRole("textbox") as HTMLInputElement[]).at(-1)!.readOnly).toBe(false);
+    expect((screen.getAllByRole<HTMLInputElement>("textbox")).at(-1)!.readOnly).toBe(false);
   });
 
   it("binds the column label, the pending state, and an automatic text direction", () => {
@@ -229,7 +229,7 @@ describe("useCellEditor without toValue", () => {
 
   it("parses the draft with the column type's fromText", async () => {
     const user = userEvent.setup();
-    const props = makeProps({ column: { id: "col", header: "Col", type: "rating" } as never });
+    const props = makeProps({ column: { id: "col", header: "Col", type: "rating" } });
     renderInGrid(props);
     await user.type(screen.getByRole("textbox"), "4");
     await user.keyboard("{Enter}");
@@ -239,7 +239,7 @@ describe("useCellEditor without toValue", () => {
 
   it("keeps the editor open when fromText rejects the text, and a later commit runs again", async () => {
     const user = userEvent.setup();
-    const props = makeProps({ column: { id: "col", header: "Col", type: "rating" } as never });
+    const props = makeProps({ column: { id: "col", header: "Col", type: "rating" } });
     renderInGrid(props);
     const input = screen.getByRole("textbox");
     await user.type(input, "9");

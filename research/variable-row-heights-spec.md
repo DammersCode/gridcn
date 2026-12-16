@@ -1,5 +1,15 @@
 # Spec: variable row heights, known heights (W6-13, FEAT-10)
 
+## Revision after 2.1 (supersedes the lines it contradicts)
+
+- **Moved code.** `windowing/` is `virtualization/` (`use-row-window.ts`). `rowAtY` and `scrollCellIntoView` live in `interaction/pointer-geometry.ts`, page keys in `interaction/dispatch-grid-action.ts`, fill pointer math in `data-grid-fill/fill-mount.tsx` (`fill-tracker.tsx` is gone), and `virtualization/use-row-hover.ts` is a consumer the table below misses.
+- **Body placement.** The body no longer places rows from `start`. It uses a trailing grid origin (`GRID_ORIGIN_MARGIN_ROWS` = 96) and a parked active-row line that stays under Firefox's 10,000-line cap (`body.tsx`). The track list is the window plus up to 288 trailing rows, so the track-count decisions need new math. A spike proves the bound first.
+- **Overlays.** `overlays.tsx` uses the trailing origin; fill, presence, and comments each place rows themselves. They move onto `OverlayRect` with `rowTracks`.
+- **Height limit.** A development warning for oversized content already exists (17.8M px); this spec adjusts it instead of adding one.
+- **Server modes.** Server pagination: each page swap refills the heights. Scroll mode: a hole takes `rowHeight`, and a loaded block refills its rows and anchors the scroll. `sortMode="server"` and `filterMode="server"` change no height rule.
+- **Refresh.** `refreshRowHeights()` re-reads `getRowHeight`. A new function identity runs a 32-sample check plus the active row (the `sampledRowIdsDiffer` pattern in `store/sync-props.ts`) and refills only when a sample differs, so an inline function works. A change to an unsampled row needs `refreshRowHeights()`.
+- **Breaking changes** land in 2.2: `InteractionLayout.rowGeometry` replaces `rowHeight`, with its own breaking changes page.
+
 ## Goal
 
 Rows can have different heights that the consumer knows up front (`getRowHeight(row)`), and text in
@@ -91,8 +101,9 @@ number ≥ 1 falls back to `rowHeight` and dev-warns once per grid.
   aligns to the top.
 - **Selection, CellRef, overlays.** Unchanged shapes; overlays follow the tracks. Range drag and
   fill drag resolve rows through `pointerToCoord` with `indexAt`.
-- **Keyboard.** `pageUp`/`pageDown` move by the rows that fit: `indexAt(offsetOf(active) ±
-  viewportHeight) − active`, at least 1. `scrollActiveIntoView` and `api.scrollTo` use `offsetOf`.
+- **Keyboard.** `pageUp`/`pageDown` move one data viewport (the viewport without the header and
+  the pinned bands), in fixed-height grids too: PageDown to `indexAt(offsetOf(active) + page)`,
+  PageUp to the first row whose top is at or below `offsetOf(active) − page`; at least 1 row. `scrollActiveIntoView` and `api.scrollTo` use `offsetOf`.
 - **Sort and filter.** A new `viewIndex` rebuilds the prefix (O(n)); heights stay cached by data
   index.
 - **Editing and streaming.** A write that changes a height updates that entry; the prefix rebuilds

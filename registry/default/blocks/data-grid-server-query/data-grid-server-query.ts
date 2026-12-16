@@ -1,11 +1,14 @@
-export { defineColumnMap, type ColumnSpec, type ColumnMap, type ColumnMapOptions, type ColumnType, type ColumnKind, type NumericType, type DateStorage, type AggregateReducer, type NativeStringType, type ColumnOperator, type OperatorInput } from "./column-map";
+export { defineColumnMap, type ColumnSpec, type ColumnMap, type ColumnMapOptions, type ColumnType, type ColumnKind, type NumericType, type DateStorage, type ServerAggregateReducer, type AggregateReducer, type NativeStringType, type ColumnOperator, type OperatorInput } from "./column-map";
 export { describeFilterOperators, type ColumnMapDescriptor, type ColumnDescriptor } from "./describe-filter-operators";
 export { withColumnMap } from "./with-column-map";
-export { handleGridRequest, type HandleGridRequestOptions } from "./handle-grid-request";
+export { handleGridRequest, type GridRequestErrorContext, type HandleGridRequestOptions } from "./handle-grid-request";
 export { QueryError, type QueryErrorCode } from "./errors";
 export { parseImportRows, type ParseImportRowsOptions, type ParsedImportRows, type ImportRowRefusal, type ImportRefusalCode, IMPORT_REFUSAL_MESSAGES } from "./parse-import-rows";
 export type { QueryLimits } from "./limits";
 export type { RowCountMode } from "./parse-query";
-export type { GridQuery, ApplyChange, QueryCallOptions, RowsAnswer, ValuesAnswer, AggregatesAnswer, GroupsAnswer, SelectionAnswer, AdapterCapabilities } from "./create-grid-query";
+export type { GridQuery, ApplyChange, QueryCallOptions, GridQueryCallArgs, RowsAnswer, ValuesAnswer, AggregatesAnswer, GroupsAnswer, SelectionAnswer, AdapterCapabilities } from "./create-grid-query";
 export type { RowScope } from "./row-scope";
-export type { ValidatedChange, WriteRefusal, WriteRefusalCode, WriteCounts, SaveAnswer } from "./validate-change";
+export type { PlanColumn } from "./column-map";
+export type { Operand, OrderTerm, Predicate, RowsPlan, Test } from "./plan";
+export type { BuiltInOperatorName } from "./describe-filter-operators";
+export { type ValidatedChange, type WriteRefusal, type WriteRefusalCode, type WriteCounts, type SaveAnswer, WRITE_REFUSAL_MESSAGES } from "./validate-change";

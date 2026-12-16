@@ -3,6 +3,7 @@
   "icon": "Component",
   "pages": [
     "data-grid-props",
+    "data-grid-ref",
     "data-grid-provider",
     "column-def",
     "labels"

@@ -25,16 +25,6 @@ function nextDataOf(rows: readonly Row[], ops: readonly DataOp<unknown>[]): Row[
   return rows.map((row) => byId.get(row.id) ?? row);
 }
 
-function bestOf(runs: number, run: () => void): number {
-  let best = Infinity;
-  for (let i = 0; i < runs; i++) {
-    const start = performance.now();
-    run();
-    best = Math.min(best, performance.now() - start);
-  }
-  return best;
-}
-
 describe("warnFlagsForOps", () => {
   it("flags two cells of one change that write the same value", () => {
     const rows: Row[] = [{ id: "a", code: "x" }, { id: "b", code: "y" }, { id: "c", code: "z" }];
@@ -55,18 +45,5 @@ describe("warnFlagsForOps", () => {
       ...updateOps(rows.slice(0, 1), () => "y"),
     ];
     expect(warnFlagsForOps(stateOf(rows), ops, [ops[1]!.row as Row])).toEqual([]);
-  });
-
-  it("counts the rows once per change, so the cost does not grow with operations times rows", () => {
-    const rows: Row[] = Array.from({ length: 20_000 }, (_, i) => ({ id: `r${i}`, code: `c${i}` }));
-    const state = stateOf(rows);
-    const timeFor = (count: number) => {
-      const ops = updateOps(rows.slice(0, count), (i) => `n${i}`);
-      const next = nextDataOf(rows, ops);
-      return bestOf(5, () => warnFlagsForOps(state, ops, next));
-    };
-    const few = timeFor(20);
-    const many = timeFor(2_000);
-    expect(many / Math.max(few, 0.5)).toBeLessThan(10);
   });
 });

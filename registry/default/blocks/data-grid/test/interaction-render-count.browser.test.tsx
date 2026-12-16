@@ -11,7 +11,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(() => request
 describe("rows re-rendered per navigation key", () => {
   it("re-renders only the rows the active cell leaves and enters, also under StrictMode", async () => {
     const rowRenders = new Map<number, number>();
-    const getRowClassName = (_row: unknown, viewRowIndex: number): undefined => {
+    const getRowClassName = ({ viewRowIndex }: { viewRowIndex: number }): undefined => {
       rowRenders.set(viewRowIndex, (rowRenders.get(viewRowIndex) ?? 0) + 1);
       return undefined;
     };

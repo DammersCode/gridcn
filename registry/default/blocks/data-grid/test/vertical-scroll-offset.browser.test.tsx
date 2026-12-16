@@ -1,9 +1,9 @@
 import { page } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type DataGridApi } from "../data-grid";
 import { makeRows, type Row } from "./perf-probe.test-helper";
-import { cellAt, expectEdgesWithin, firstRowHeight, gridElement, originRebased, rowAt, scrollByTicks, unionRect } from "./scroll-origin.test-helper";
+import { cellAt, expectEdgesWithin, firstRowHeight, gridElement, originRebased, rowAt, scrollByTicks, settle, unionRect } from "./scroll-origin.test-helper";
 import { gridAttrSelector } from "../data-grid-sdk";
 import "@/app/global.css";
 
@@ -55,7 +55,8 @@ describe("vertical scroll offset", () => {
     const canvas = grid.querySelector<HTMLElement>("[data-grid-rows-canvas]")!;
     const rowHeight = grid.querySelector<HTMLElement>('[role="row"][data-grid-row-index]')!.getBoundingClientRect().height;
     grid.scrollTop = 500 * rowHeight;
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await vi.waitFor(() => expect(canvas.querySelector('[role="row"][data-grid-row-index="500"]')).not.toBeNull());
+    await nextFrames();
 
     const survivors = new Set(canvas.querySelectorAll('[role="row"][data-grid-row-index]'));
     let styleWrites = 0;
@@ -83,7 +84,6 @@ describe("vertical scroll offset", () => {
         return rect.top - grid.getBoundingClientRect().top + grid.scrollTop - Number(row.dataset["gridRowIndex"]) * rect.height;
       });
     };
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
     const expectAllRowsAt = (headerOffset: number) => {
       const offsets = rowsOffsetFromScroll();
       expect(offsets.length).toBeGreaterThan(5);
@@ -100,7 +100,8 @@ describe("vertical scroll offset", () => {
       return { rerender: (next: typeof props) => result.rerender(view(next)) };
     };
 
-    it("keeps every row in place when incremental scrolling crosses the rebase threshold", async () => {
+    // 260 frames one by one: 4.2 s in Windows WebKit, 8 s in Linux WebKit, where a loaded run passed the default 15 s
+    it("keeps every row in place when incremental scrolling crosses the rebase threshold", { timeout: 60_000 }, async () => {
       await renderGrid({});
       const grid = gridEl();
       const headerOffset = rowsOffsetFromScroll()[0]!;

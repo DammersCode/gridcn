@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { viewIndex, viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
@@ -12,12 +12,12 @@ const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name
 
 const rows = (ids = ["a", "b", "c", "d", "e"]): Row[] => ids.map((id) => ({ id, name: id.toUpperCase() }));
 
-type Gate = (ctx: { rowIds: readonly string[]; hiddenCount: number }) => boolean | Promise<boolean>;
+type Gate = (payload: { rowIds: readonly string[]; hiddenCount: number }, ctx: { signal: AbortSignal }) => boolean | void | Promise<boolean | void>;
 
 function mount(onBeforeDeleteRows: Gate | undefined, props: Partial<DataGridSyncProps<Row>> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -47,9 +47,26 @@ function deferred() {
 
 const flush = () => act(async () => {});
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("onBeforeDeleteRows", () => {
+  it("proceeds on any answer but false: undefined deletes at once, a promise of undefined after it settles", async () => {
+    const sync = mount(() => undefined);
+    act(() => sync.state().actions.deleteRowsAt(viewIndexes([0])));
+    expect(sync.dataIds()).toEqual(["b", "c", "d", "e"]);
+    const later = mount(() => Promise.resolve(undefined));
+    act(() => later.state().actions.deleteRowsAt(viewIndexes([0])));
+    await flush();
+    expect(later.dataIds()).toEqual(["b", "c", "d", "e"]);
+    const no = mount(() => Promise.resolve(false));
+    act(() => no.state().actions.deleteRowsAt(viewIndexes([0])));
+    await flush();
+    expect(no.dataIds()).toHaveLength(5);
+  });
+
   it("without the prop a delete runs at once", () => {
     const m = mount(undefined);
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
@@ -71,9 +88,9 @@ describe("onBeforeDeleteRows", () => {
     const gate = vi.fn<Gate>(() => true);
     const m = mount(gate, { checkedRowsLifetime: "across-filters" });
     act(() => [0, 1, 3].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRowsAt(viewIndexes(m.state().selection.rows.toArray())));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 2, signal: expect.any(AbortSignal) });
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["d"], hiddenCount: 2, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(m.dataIds()).toEqual(["a", "b", "c", "e"]);
   });
 
@@ -94,7 +111,6 @@ describe("onBeforeDeleteRows", () => {
         storeApi: m.store(),
         scrollRef: { current: null },
         scrollCellIntoView: () => {},
-        rowHeight: 36,
         preventDefault: () => {},
       }),
     );
@@ -149,7 +165,7 @@ describe("onBeforeDeleteRows", () => {
     const pending = deferred();
     const m = mount(() => pending.promise, { createRow: () => ({ id: "z", name: "Z" }) });
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    act(() => m.state().actions.insertRow(0, "above"));
+    act(() => m.state().actions.insertRowsAt(0, 1, "above"));
     pending.resolve(true);
     await flush();
     expect(m.dataIds()).toEqual(["z", "a", "b", "c", "d", "e"]);
@@ -166,8 +182,9 @@ describe("onBeforeDeleteRows", () => {
     expect(m.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
   });
 
-  it("treats a throw and a rejection as cancel and warns", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("treats a throw and a rejection as cancel and reports each to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const throwing = mount(() => {
       throw new Error("boom");
     });
@@ -180,7 +197,7 @@ describe("onBeforeDeleteRows", () => {
     bad.reject(new Error("nope"));
     await flush();
     expect(rejecting.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("onBeforeDeleteRows"))).toHaveLength(2);
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: boom", "Error: nope"]);
     act(() => rejecting.state().actions.deleteRowsAt(viewIndexes([0])));
     expect(rejecting.dataIds()).toEqual(["a", "b", "c", "d", "e"]);
   });
@@ -213,6 +230,18 @@ describe("onBeforeDeleteRows", () => {
     expect(error).toHaveBeenCalledWith("[data-grid] onRowActionSkipped threw:", expect.anything());
   });
 
+  it("sends a throw and a rejection of onRowActionSkipped to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    for (const onRowActionSkipped of [() => { throw new Error("thrown"); }, () => Promise.reject(new Error("rejected"))]) {
+      const m = mount(undefined, { readOnly: true, onRowActionSkipped });
+      act(() => void m.state().actions.deleteRows(["a"]));
+    }
+    await act(async () => {});
+    expect(reportError.mock.calls.map((call) => String(call[0]))).toEqual(["Error: thrown", "Error: rejected"]);
+    vi.unstubAllGlobals();
+  });
+
   it("does not run for a readOnly grid", () => {
     const gate = vi.fn<Gate>(() => true);
     const m = mount(gate, { readOnly: true });
@@ -232,19 +261,31 @@ describe("onBeforeDeleteRows", () => {
     const gate = vi.fn<Gate>(() => false);
     const m = mount(gate, { checkedRowsLifetime: "across-filters" });
     act(() => [0, 1].forEach((r) => m.state().actions.setRowCheckedAt(viewIndex(r), true)));
-    act(() => m.state().actions.setFilters([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
+    act(() => m.state().actions.setFilterState([{ filterId: "f", columnId: "name", operator: "equals", value: "D" }] as never));
     act(() => m.state().actions.deleteRows(["a"]));
-    expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) });
+    expect(gate).toHaveBeenCalledWith({ rowIds: ["a"], hiddenCount: 1, signal: expect.any(AbortSignal) }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
 
-  it("warns once per instance for repeated throws", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("keeps the deprecated payload signal through a spread and hands a plain { signal } ctx", () => {
+    const seen: [unknown, object][] = [];
+    const m = mount((payload, ctx) => void seen.push([Reflect.get({ ...payload }, "signal"), ctx]));
+    act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
+    expect(seen).toHaveLength(1);
+    const [payloadSignal, ctx] = seen[0]!;
+    expect(Object.keys(ctx)).toEqual(["signal"]);
+    expect(Object.getPrototypeOf(ctx)).toBe(Object.prototype);
+    expect(payloadSignal).toBe(Reflect.get(ctx, "signal"));
+  });
+
+  it("reports each repeated throw, since each is a separate delete", () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     const m = mount(() => {
       throw new Error("boom");
     });
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
     act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
-    expect(warn.mock.calls.filter((c) => String(c[0]).includes("onBeforeDeleteRows"))).toHaveLength(1);
+    expect(reportError).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -254,10 +295,10 @@ describe("gateTimeoutMs and onGateAborted", () => {
     try {
       const onGateAborted = vi.fn();
       let signal: AbortSignal | undefined;
-      const gate = vi.fn<Gate>(((ctx: { signal: AbortSignal }) => {
+      const gate = vi.fn<Gate>((_payload, ctx) => {
         signal = ctx.signal;
         return new Promise<boolean>(() => {});
-      }) as unknown as Gate);
+      });
       const m = mount(gate, { gateTimeoutMs: 500, onGateAborted });
       act(() => m.state().actions.deleteRowsAt(viewIndexes([0])));
       expect(m.state().gatesPending.has("onBeforeDeleteRows")).toBe(true);
@@ -304,7 +345,7 @@ describe("row action results", () => {
   it("insertRow and duplicateRows say when the factory prop is missing", () => {
     const m = mount(undefined);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(m.state().actions.insertRow(0, "below")).toEqual({ ok: false, reason: "no-factory" });
+    expect(m.state().actions.insertRowsAt(0, 1, "below")).toEqual({ ok: false, reason: "no-factory" });
     expect(m.state().actions.duplicateRowsAt(viewIndexes([0]))).toEqual({ ok: false, reason: "no-factory" });
   });
 });

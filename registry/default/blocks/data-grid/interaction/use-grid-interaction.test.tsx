@@ -5,9 +5,10 @@ import type { ColumnDef } from "../types";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import type { Keymap } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
-import { DataGridProvider, useDataGridActions, useDataGridActiveCell, useDataGridSelection, useDataGridStoreApi } from "../store";
+import { DataGridProvider, useDataGridActions, useDataGridActiveCell, useDataGridSelection, useDataGridRawStore } from "../store";
 import { jumpToDataBoundary, pointerToCoord, useGridInteraction, type InteractionLayout } from "./use-grid-interaction";
 import type { DataGridStoreState } from "../store";
+import { uniformGeometry } from "../virtualization/row-geometry";
 
 type Row = { id: string; name: string; qty: number | null; flag?: boolean };
 
@@ -34,6 +35,13 @@ function fakeState(data: Row[], visibleColumns = columns): DataGridStoreState {
 }
 
 describe("jumpToDataBoundary", () => {
+  it("reads a cell whose accessorFn throws as empty", async () => {
+    const reading: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorFn: (row) => { if ((row).id === "2") throw new Error("read"); return (row).name; } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 1 }, { id: "2", name: "b", qty: 2 }, { id: "3", name: "c", qty: 3 }];
+    expect(jumpToDataBoundary(fakeState(data, reading), { col: 0, row: 0 }, "down")).toEqual({ col: 0, row: 2 });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
   it("jumps to the first non-empty cell when the next cell is empty", () => {
     const data: Row[] = [
       { id: "1", name: "a", qty: 1 },
@@ -107,7 +115,7 @@ describe("jumpToDataBoundary", () => {
 const LAYOUT: InteractionLayout = {
   trackLefts: [0, 150],
   trackRights: [150, 300],
-  rowHeight: 36,
+  rowGeometry: uniformGeometry(1_000_000, 36),
   dataRowTop: 36,
   pinnedBottomHeight: 0,
   pinnedLeftWidth: 0,
@@ -134,10 +142,7 @@ function renderInteraction(
   const { readOnly = false, createRow, duplicateRow, keymap = DEFAULT_KEYMAP, columns: testColumns = columns } = options;
   const scrollRef = { current: makeScrollElement() };
   const data = makeRows(rowCount);
-  // row-operation tests (createRow/duplicateRow provided, or deleteRows explicitly) mutate the store's own
-  // row count — uncontrolled (defaultData) so the mutation persists instead of being overwritten by
-  // the next _syncProps sync of an unchanging `data` prop, matching store/update-cells.test.tsx's own
-  // row-operation harness.
+  // Row operations mutate the store's own rows, so they need uncontrolled data to survive the next _syncProps.
   const uncontrolled = options.uncontrolled ?? Boolean(createRow || duplicateRow);
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -168,17 +173,14 @@ function renderInteraction(
       actions: useDataGridActions(),
       activeCell: useDataGridActiveCell(),
       selection: useDataGridSelection(),
-      storeApi: useDataGridStoreApi(),
+      storeApi: useDataGridRawStore(),
     }),
     { wrapper: Wrapper },
   );
   return { hook, scrollRef };
 }
 
-// insertRow/duplicateRows commit into the store's own `data` array (the row-operation actions rebuild
-// `viewIndex` too, so the uncontrolled harness survives a later `_syncProps` sync) — reading
-// `data.length` off the store directly is what the dispatcher itself is responsible for and
-// needs no consumer round-trip to observe.
+// insertRow/duplicateRows commit into the store's own `data`, so read its length off the store.
 function dataLength(hook: ReturnType<typeof renderInteraction>["hook"]): number {
   return hook.result.current.storeApi.getState().data.length;
 }
@@ -726,8 +728,8 @@ describe("useGridInteraction: onRowActionSkipped from shortcuts", () => {
     duplicate(hook);
     deleteRows(hook);
     expect(onRowActionSkipped.mock.calls.map(([ctx]) => ctx)).toEqual([
-      { action: "insertRows", reason: "readOnly" },
-      { action: "insertRows", reason: "readOnly" },
+      { action: "insertRowsAt", reason: "readOnly" },
+      { action: "insertRowsAt", reason: "readOnly" },
       { action: "duplicateRows", reason: "readOnly" },
       { action: "deleteRows", reason: "readOnly" },
     ]);
@@ -738,7 +740,7 @@ describe("useGridInteraction: onRowActionSkipped from shortcuts", () => {
     insertBelow(hook);
     duplicate(hook);
     expect(onRowActionSkipped.mock.calls.map(([ctx]) => ctx)).toEqual([
-      { action: "insertRows", reason: "no-factory" },
+      { action: "insertRowsAt", reason: "no-factory" },
       { action: "duplicateRows", reason: "no-factory" },
     ]);
   });
@@ -780,7 +782,7 @@ describe("pointerToCoord pinned-column hit-testing", () => {
     // col 0 pinned-left (100px), col 1/2 unpinned (100px each), col 3 pinned-right (100px)
     trackLefts: [0, 100, 200, 300],
     trackRights: [100, 200, 300, 400],
-    rowHeight: 36,
+    rowGeometry: uniformGeometry(1_000_000, 36),
     dataRowTop: 36,
     pinnedBottomHeight: 0,
     pinnedLeftWidth: 100,
@@ -855,7 +857,7 @@ describe("select-drag pointer capture", () => {
   // (y in [72, 108)): a pointer at y 90 is in the zone AND on row 1.
   function zoneScroll(el: HTMLElement) {
     el.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, right: 300, bottom: 100, width: 300, height: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+      ({ left: 0, top: 0, right: 300, bottom: 100, width: 300, height: 100, x: 0, y: 0, toJSON: () => ({}) });
     el.setPointerCapture = vi.fn();
     el.releasePointerCapture = vi.fn();
     el.hasPointerCapture = vi.fn(() => true);
@@ -1218,6 +1220,36 @@ describe("touch input", () => {
     const event = { detail: 0, target, currentTarget: target, metaKey: false, ctrlKey: false } as unknown as React.MouseEvent<HTMLElement>;
     act(() => hook.result.current.interaction.onCellClick({ col: 1, row: 5 }, event));
     expect(hook.result.current.activeCell).toEqual({ col: 1, row: 5 });
+  });
+});
+
+describe("the multi-select modifier on a Mac", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function mousePress(handler: (event: React.PointerEvent<HTMLElement>) => void, keys: { metaKey?: boolean; ctrlKey?: boolean }) {
+    const element = Object.assign(document.createElement("div"), { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn(), hasPointerCapture: () => false });
+    const event = { button: 0, pointerType: "mouse", pointerId: 1, clientX: 10, clientY: 10, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, target: element, currentTarget: element, preventDefault: vi.fn(), ...keys } as unknown as React.PointerEvent<HTMLElement>;
+    act(() => handler(event));
+    act(() => void document.dispatchEvent(new Event("pointerup")));
+  }
+
+  it.each([
+    ["Cmd", { metaKey: true }, 2],
+    ["Ctrl", { ctrlKey: true }, 1],
+  ] as const)("%s+click on a cell adds a range only with Cmd", (_key, keys, ranges) => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const { hook } = renderInteraction(20);
+    mousePress((event) => hook.result.current.interaction.onCellPointerDown({ col: 0, row: 1 }, event), {});
+    mousePress((event) => hook.result.current.interaction.onCellPointerDown({ col: 1, row: 4 }, event), keys);
+    expect(1 + (hook.result.current.selection.current?.rangeStack.length ?? 0)).toBe(ranges);
+  });
+
+  it("Cmd+click on a row marker adds the row", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const { hook } = renderInteraction(20);
+    mousePress((event) => hook.result.current.interaction.onMarkerPointerDown(1, event), {});
+    mousePress((event) => hook.result.current.interaction.onMarkerPointerDown(4, event), { metaKey: true });
+    expect(hook.result.current.selection.rows.toArray()).toEqual([1, 4]);
   });
 });
 

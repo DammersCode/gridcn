@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
 import { DataGridProvider } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "../store";
+import { useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "../store";
 
 type Row = { id: string; name: string };
 
@@ -18,7 +18,7 @@ const getRowId = (row: Row) => row.id;
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const grid = (next: Partial<DataGridSyncProps<Row>>) => (
@@ -34,8 +34,8 @@ afterEach(cleanup);
 
 describe("sortMode", () => {
   it('"server" cycles asc/desc/none in the store without reordering data', () => {
-    const onSortChange = vi.fn();
-    const { state } = mount({ sortMode: "server", onSortChange });
+    const onSortStateChange = vi.fn();
+    const { state } = mount({ sortMode: "server", onSortStateChange });
     const toggle = () => act(() => state().actions.toggleSort("name"));
 
     toggle();
@@ -45,7 +45,7 @@ describe("sortMode", () => {
     expect(state().sortState).toEqual([{ columnId: "name", direction: "desc" }]);
     toggle();
     expect(state().sortState).toEqual([]);
-    expect(onSortChange).toHaveBeenCalledTimes(3);
+    expect(onSortStateChange).toHaveBeenCalledTimes(3);
   });
 
   it('"server" with a controlled sortState shows the spec but keeps the fetched order', () => {

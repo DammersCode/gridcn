@@ -1,25 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataGridApi, type DataGridPlugin, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useDataGridApi, useDataGridFilterState, useDataGridSearchText, useDataGridSortState, type DataChange, type DataOp, type DataGridApi, type DataGridPlugin, type DataGridStoreWrapper, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
 import { HISTORY_KEYMAP } from "./history-keymap";
-import { isDev, createHistory, buildRollback, rebaseOntoCurrent, useDataGridAnnounce, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { serverSpecOf, warnDevOnce, callIsolated, createHistory, buildRollback, dataIndexesOf, rebaseOntoCurrent, takenRowIdsOf, sourceRefusal, useDataGridAnnounce, useDataGridSelector, usePluginOptions, type OrphanReverts } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
-type RecordSources<TData> =
+export type RecordSources<TData> =
   | readonly DataChange<TData>["source"][]
   | ((defaults: readonly DataChange<TData>["source"][]) => readonly DataChange<TData>["source"][]);
 
 /** Options for {@link useDataGridHistory}. */
 export type UseDataGridHistoryOptions<TData> = {
   /** Maximum number of entries kept on the undo stack (default `100`); oldest entries are dropped past this. A change between renders keeps the entries and trims to the new value. */
-  capacity?: number;
+  capacity?: number | undefined;
   /**
    * Identity of the dataset; a change between renders clears both stacks, so undo after a dataset
    * swap cannot reinsert rows from the old dataset. A function receives the grid's sort, filters,
-   * and search text and returns the key, so `datasetKey: serverSpecKey` clears the stacks on every
+   * filter join, search text, group columns and pivot, and returns the key, so `datasetKey: serverSpecKey` clears the stacks on every
    * server spec change and needs no server hook result. Omit it and reset with `clear()` instead.
    */
-  datasetKey?: string | number | ((spec: ServerSpec) => string | number);
+  datasetKey?: string | number | ((spec: ServerSpec) => string | number) | undefined;
   /**
    * Which `DataChange.source` values go on the undo stack. Defaults to
    * `["edit", "paste", "fill", "delete", "cut", "row-operation", "import", "replace", "app"]`: `"stream"` stays
@@ -29,43 +31,49 @@ export type UseDataGridHistoryOptions<TData> = {
    * `"merge"`, and `"id-swap"` are never recorded, whatever the list says — that is what keeps an undo
    * from pushing a second entry.
    */
-  recordSources?: RecordSources<TData>;
+  recordSources?: RecordSources<TData> | undefined;
   /**
    * Called when `undo` or `redo` finds a row its change needs missing from `data`, and applies nothing.
-   * `"rows-not-loaded"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
+   * `"unloaded-rows"`: `data` has holes (scroll mode) or holds part of the result (`totalRowCount` above its length or `null`, such as one
    * server page or a cursor source); the entry stays, so the same call works after the rows load.
    * `"rows-gone"`: `data` holds the whole result and lacks the rows; the entry is dropped. The live region announces both.
-   * A throw is logged and does not stop the grid.
+   * `"id-taken"`: the change would give a row an id that another row holds; the entry stays, so the same call works once that row is gone.
+   * A throw goes to `reportError` and does not stop the grid.
    */
-  onSkip?: (ctx: HistorySkip) => void;
+  onSkip?: ((ctx: HistorySkip) => void) | undefined;
 };
 
 /** What {@link UseDataGridHistoryOptions.onSkip} receives. */
 export type HistorySkip = {
   direction: "undo" | "redo";
-  reason: "rows-not-loaded" | "rows-gone";
-  /** Ids of the rows the change needs and `data` lacks. */
+  reason: "unloaded-rows" | "rows-gone" | "id-taken";
+  /** Ids of the rows the change needs and `data` lacks; for `"id-taken"`, the ids the change would give its rows while other rows hold them. */
   rowIds: readonly string[];
 };
 
+/** The ids of the rows `change` needs (an insert needs none). */
+function neededRowIds<TData>(change: DataChange<TData>): string[] {
+  return [...new Set(change.ops.flatMap((op) => (op.type === "insert" ? [] : [op.rowId])))];
+}
+
 /**
- * The ids `change` needs that `data` lacks (an insert needs none), and whether `data` has holes.
- * `Array.prototype.some` skips holes, so the scan tests indices.
+ * The id of `prev` for an update that changes the row id and names the id of `row`, else `null`. Undo and redo find
+ * the row by it when `data` lacks `rowId`: the redo of an edit of the id field, or the undo of an app update that named the id before it.
  */
-function findMissingRows<TData>(
-  change: DataChange<TData>,
-  data: readonly unknown[],
-  getRowId: (row: never, index: number) => string,
-): { missing: string[]; hasHoles: boolean } {
-  const needed = new Set<string>();
-  for (const op of change.ops) if (op.type !== "insert") needed.add(op.rowId);
-  let hasHoles = false;
-  for (let i = 0; i < data.length; i++) {
-    const row = data[i];
-    if (!(i in data) || row === undefined) hasHoles = true;
-    else if (needed.size > 0) needed.delete(getRowId(row as never, i));
+function priorIdOf<TData>(op: Extract<DataOp<TData>, { type: "update" }>, getRowId: (row: unknown, index: number) => string): string | null {
+  try {
+    const priorId = getRowId(op.prev, 0);
+    return priorId !== op.rowId && getRowId(op.row, 0) === op.rowId ? priorId : null;
+  } catch {
+    // the entry is already popped, so a throwing getRowId only loses the fallback
+    return null;
   }
-  return { missing: [...needed], hasHoles };
+}
+
+/** Whether `data` has an unloaded row; `Array.prototype.some` skips holes, so the scan tests indices. */
+function hasHoles(data: readonly unknown[]): boolean {
+  for (let i = 0; i < data.length; i++) if (!(i in data) || data[i] === undefined) return true;
+  return false;
 }
 
 /** Sources `useDataGridHistory` records when `recordSources` is omitted — everything a user did on purpose (`"history"` is skipped before the filter runs). */
@@ -91,9 +99,9 @@ export type UseDataGridHistoryResult<TData> = {
   undo: () => void;
   /** Imperative redo; see {@link UseDataGridHistoryResult.undo}. */
   redo: () => void;
-  /** `true` when `undo` would do something now: an entry exists and the grid is not `readOnly`. */
+  /** `true` when `undo` would do something now: an entry exists and the grid takes the write: not `readOnly`, and no server hook holds the rows. */
   canUndo: boolean;
-  /** `true` when `redo` would do something now: an entry exists and the grid is not `readOnly`. */
+  /** `true` when `redo` would do something now: an entry exists and the grid takes the write: not `readOnly`, and no server hook holds the rows. */
   canRedo: boolean;
   /** Number of entries on the undo stack, also while the grid is `readOnly`; 0 when there is nothing to undo. */
   historySize: number;
@@ -103,7 +111,7 @@ export type UseDataGridHistoryResult<TData> = {
    * Reverts `change` (the object an `onDataChange` handler received) after its save failed: applies the
    * inverse with `source: "rollback"` and drops the entry from the stacks, so no dead undo step remains.
    * A cell reverts only while it still holds the change's value, so later edits survive. A change the
-   * user already undid is dropped without a write. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet or is read-only.
+   * user already undid is dropped without a write. A cell that a later recorded edit wrote keeps that edit, also when it wrote the same value. A whole-row update reverts only while the row is shallow-equal to the change's row. No-op when the grid is not mounted yet. A read-only grid and a server hold take the revert, as `commitChange` takes every `source: "rollback"` change.
    */
   rollback: (change: DataChange<TData>) => void;
   /**
@@ -116,31 +124,25 @@ export type UseDataGridHistoryResult<TData> = {
 };
 
 /** The change `record` takes. `source` is optional: `record` stores every entry as `"app"`. */
-export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source?: DataChange<TData>["source"] };
+export type RecordedChange<TData> = Omit<DataChange<TData>, "source"> & { source?: DataChange<TData>["source"] | undefined };
 
-/**
- * Operation-based undo/redo as a grid plugin. Records the grid's own `onDataChange` stream (the observer
- * runs after the store write and after the consumer's `onDataChange`), and undoes/redoes by
- * applying the inverted operation batch back through the grid's `commitChange` (an update with `cells` writes only those cells onto the current row) — one write, one emit,
- * so a controlled `data` prop sees the same change the user made.
- *
- * Design: the plugin does not take `data`/`setData` — the grid's store is the write target, and
- * the consumer's controlled-data echo (their `onDataChange` calling their own state setter)
- * stays exactly where it always was. `undo`/`redo` applied through the grid carry
- * `source: "history"`, which the observer skips, so each undo or redo records no second entry.
- */
-export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData> = {}): UseDataGridHistoryResult<TData> {
-  const { capacity, datasetKey, recordSources } = opts;
-  const onSkipRef = useRef(opts.onSkip);
-  onSkipRef.current = opts.onSkip;
-  const warnedSparseData = useRef(false);
-  const warnedNotMounted = useRef(false);
-  const history = useMemo(() => createHistory<TData>({ capacity }), []);
-  history.setCapacity(capacity ?? 100);
+type ForceUpdate = Dispatch<SetStateAction<number>>;
+type History<TData> = ReturnType<typeof createHistory<TData>>;
+type GridAnnounce = ReturnType<typeof useDataGridAnnounce>;
+type HistoryRefs<TData> = { apiRef: { current: DataGridApi<TData> | null }; announceRef: { current: GridAnnounce | null } };
+
+/** The entry stacks, cleared on a new fixed `datasetKey`, and the re-render after each mutating call. */
+function useHistoryStore<TData>({ capacity, datasetKey }: UseDataGridHistoryOptions<TData>) {
+  const [history] = useState(() => createHistory<TData>({ capacity }));
   // history's canUndo/canRedo are getters on a mutable object; this forces a re-render
   // after every mutating call so callers see them update even when nothing else re-renders
   // this hook (e.g. `clear()`, or a consumer setter that dedupes identical arrays).
   const [, forceUpdate] = useState(0);
+  useLayoutEffect(() => {
+    const size = history.size;
+    history.setCapacity(capacity ?? 100);
+    if (history.size !== size) forceUpdate((n) => n + 1);
+  }, [capacity, history]);
 
   // stale entries reference the old dataset: undo after a swap would resurrect dead rows
   const fixedKey = typeof datasetKey === "function" ? undefined : datasetKey;
@@ -151,11 +153,11 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
     history.clear();
     forceUpdate((n) => n + 1);
   }, [fixedKey, history]);
-  const specKeyRef = useRef(typeof datasetKey === "function" ? datasetKey : null);
-  specKeyRef.current = typeof datasetKey === "function" ? datasetKey : null;
-  const historyRef = useRef(history);
-  historyRef.current = history;
+  return { history, forceUpdate };
+}
 
+/** The latest `onSkip`, spec key, and recorded sources, read at call time. */
+function useHistoryOptions<TData>({ datasetKey, recordSources, onSkip }: UseDataGridHistoryOptions<TData>) {
   const recorded = useMemo(
     () =>
       new Set<DataChange<TData>["source"]>(
@@ -163,92 +165,110 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
       ),
     [recordSources],
   );
-  const recordedRef = useRef(recorded);
-  recordedRef.current = recorded;
+  return usePluginOptions({ onSkip, specKeyOf: typeof datasetKey === "function" ? datasetKey : null, recorded });
+}
 
-  // The grid's imperative handle, stashed by the plugin's Mount (and refreshed by every
-  // command/observer ctx): the imperative `undo`/`redo`/`record` triggers below run through it.
-  const apiRef = useRef<DataGridApi<TData> | null>(null);
-  const announceRef = useRef<ReturnType<typeof useDataGridAnnounce> | null>(null);
-  const readOnlyRef = useRef(false);
+type HistoryOptions<TData> = ReturnType<typeof useHistoryOptions<TData>>;
 
+/** Warns once when a trigger runs, or two seconds pass, before the plugin mounted. */
+function useNotMountedWarning<TData>(apiRef: HistoryRefs<TData>["apiRef"]) {
+  const warnedNotMounted = useRef(false);
   const warnNotMounted = useCallback((method: string) => {
-    if (warnedNotMounted.current || !isDev()) return;
+    if (warnedNotMounted.current || process.env.NODE_ENV === "production") return;
     warnedNotMounted.current = true;
-    console.warn(`[data-grid-history] ${method}() ran before the history plugin mounted, so it did nothing. Pass "plugin" (or "plugins" from useDataGridState) to the grid, and keep it in a plugins prop that you set after a spread.`);
+    console.warn(`[data-grid-history] ${method}() ran before the history plugin mounted, so it did nothing. Pass "plugin" in the plugins prop of the grid, or spread useDataGridState onto the grid.`);
   }, []);
 
   useEffect(() => {
-    if (!isDev()) return;
+    if (process.env.NODE_ENV === "production") return;
     const timer = setTimeout(() => {
       if (apiRef.current || warnedNotMounted.current) return;
       warnedNotMounted.current = true;
       console.warn(`[data-grid-history] The history plugin never mounted, so undo and redo do nothing. Pass "plugin" (or "plugins" from useDataGridState) to the grid's plugins prop.`);
     }, NOT_MOUNTED_CHECK_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [apiRef]);
+  return warnNotMounted;
+}
 
+type HistoryCore<TData> = HistoryRefs<TData> & { history: History<TData>; forceUpdate: ForceUpdate; options: HistoryOptions<TData>; warnNotMounted: (method: string) => void };
+
+/** Undo and redo through the grid: rebases the entry onto the current rows, and keeps or drops it when its rows are gone or taken. */
+function useHistorySteps<TData>({ history, forceUpdate, options, warnNotMounted, apiRef, announceRef }: HistoryCore<TData>) {
+  const warnedSparseData = useRef(false);
   const applyHistoryChange = useCallback(
     (direction: HistorySkip["direction"]) => {
       const api = apiRef.current;
       if (!api) return warnNotMounted(direction);
       const state = api.store.getState();
-      // A read-only grid refuses the revert, so popping the entry would only lose it.
-      if (state.readOnly || state.serverHeld) return;
-      const rebase = (entry: DataChange<TData>) => rebaseOntoCurrent(entry, state);
+      // A refused revert would only lose the popped entry.
+      if (sourceRefusal(state, "history")) return;
+      // one lookup through the grid's row index, shared by the rebase and the missing-row check
+      let indexById: ReadonlyMap<string, number> = new Map();
+      const loaded = (rowId: string) => state.data[indexById.get(rowId) ?? -1] !== undefined;
+      const rebase = (entry: DataChange<TData>) => {
+        indexById = dataIndexesOf(api.store, neededRowIds(entry));
+        const priorIds = new Map<DataOp<TData>, string>();
+        for (const op of entry.ops) {
+          const priorId = op.type === "update" && !loaded(op.rowId) ? priorIdOf(op, state.getRowId) : null;
+          if (priorId !== null) priorIds.set(op, priorId);
+        }
+        if (priorIds.size > 0) {
+          const more = dataIndexesOf(api.store, [...priorIds.values()]);
+          if (more !== indexById) indexById = new Map([...indexById, ...more]);
+        }
+        const target = priorIds.size === 0 ? entry : { ...entry, ops: entry.ops.map((op) => {
+          const priorId = priorIds.get(op);
+          return priorId !== undefined && loaded(priorId) ? { ...op, rowId: priorId } : op;
+        }) };
+        return rebaseOntoCurrent(target, { data: state.data, getRowId: state.getRowId, columns: state.columns, indexById });
+      };
       const change = direction === "undo" ? history.undo(rebase) : history.redo(rebase);
       if (!change) return;
-      const { missing, hasHoles: holes } = findMissingRows(change, state.data, state.getRowId);
+      const missing = neededRowIds(change).filter((rowId) => !loaded(rowId));
+      const holes = missing.length > 0 && hasHoles(state.data);
       // an unknown count (`null`, a cursor source) or a count above the loaded rows means `data` holds a part of the result
-      const hasHoles = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
-      if (!warnedSparseData.current && holes && missing.length > 0 && isDev()) {
+      const partial = holes || state.totalRowCount === null || (typeof state.totalRowCount === "number" && state.totalRowCount > state.data.length);
+      if (!warnedSparseData.current && holes && process.env.NODE_ENV !== "production") {
         warnedSparseData.current = true;
         console.warn(
           "[data-grid-history] undo ran over a sparse (lazy) data array: unloaded rows are holes, so an undo that needs them is blocked and keeps its entry. Use a hole-tolerant getRowId and pass a datasetKey (or call clear()) when server.refresh() replaces the rows or the dataset changes.",
         );
+      }
+      const taken = missing.length === 0 ? takenRowIdsOf(api.store, change) : [];
+      if (taken.length > 0) {
+        // the other row can go, so the entry stays
+        history.restore(change);
+        forceUpdate((n) => n + 1);
+        announceRef.current?.("historyIdTaken", taken.length);
+        callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: "id-taken", rowIds: taken }), "[data-grid-history]");
+        return;
       }
       if (missing.length === 0) {
         api.actions.commitChange(change);
         forceUpdate((n) => n + 1);
         return;
       }
-      if (hasHoles) history.restore(change);
+      if (partial) history.restore(change);
       else history.discard(change);
       forceUpdate((n) => n + 1);
-      announceRef.current?.("historyBlocked", missing.length, hasHoles);
-      try {
-        onSkipRef.current?.({ direction, reason: hasHoles ? "rows-not-loaded" : "rows-gone", rowIds: missing });
-      } catch (error) {
-        console.error("[data-grid-history] onSkip threw:", error);
-      }
+      announceRef.current?.("historyBlocked", missing.length, partial);
+      callIsolated("useDataGridHistory onSkip threw:", () => options.getState().onSkip?.({ direction, reason: partial ? "unloaded-rows" : "rows-gone", rowIds: missing }), "[data-grid-history]");
     },
-    [history, warnNotMounted],
+    [history, options, warnNotMounted, apiRef, announceRef, forceUpdate],
   );
 
   const undo = useCallback(() => applyHistoryChange("undo"), [applyHistoryChange]);
   const redo = useCallback(() => applyHistoryChange("redo"), [applyHistoryChange]);
+  return { undo, redo };
+}
 
+/** `clear`, and `record` of an app change. */
+function useHistoryWrites<TData>({ history, forceUpdate, warnNotMounted, apiRef }: HistoryCore<TData>) {
   const clear = useCallback(() => {
     history.clear();
     forceUpdate((n) => n + 1);
-  }, [history]);
-
-  const rolledBack = useMemo(() => new WeakSet<DataChange<TData>>(), []);
-
-  const rollback = useCallback(
-    (change: DataChange<TData>) => {
-      const api = apiRef.current;
-      if (!api) return warnNotMounted("rollback");
-      if (api.store.getState().readOnly) return;
-      rolledBack.add(change);
-      const undoSize = history.size;
-      const found = history.discard(change);
-      const alreadyUndone = found && history.size === undoSize;
-      if (!alreadyUndone) api.actions.commitChange(buildRollback(change, api.store.getState()));
-      forceUpdate((n) => n + 1);
-    },
-    [history, rolledBack, warnNotMounted],
-  );
+  }, [history, forceUpdate]);
 
   const record = useCallback(
     (change: RecordedChange<TData>, label?: string) => {
@@ -257,51 +277,51 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         warnNotMounted("record");
         return false;
       }
-      if (api.store.getState().readOnly) return false;
-      const fresh = withoutPresentInserts(api.store.getState(), { ...change, source: "app" });
+      if (sourceRefusal(api.store.getState(), "app")) return false;
+      const fresh = withoutPresentInserts(api.store, { ...change, source: "app" });
       if (fresh.ops.length === 0) return false;
-      // `source: "app"` tags the imperative entry (see DataChange.source); the observer records it
+      // `source: "app"` tags the imperative entry, and the observer records it
       api.actions.commitChange({ ...fresh, source: "app", ...(label !== undefined ? { label } : {}) });
       forceUpdate((n) => n + 1);
       return true;
     },
-    [history, warnNotMounted],
+    [warnNotMounted, apiRef, forceUpdate],
   );
+  return { clear, record };
+}
 
-  // The Mount must keep ONE identity for the hook's lifetime (a fresh component type per render
-  // would remount it); the api stash touches no hook state, so a once-created closure is safe.
-  const mountRef = useRef<ComponentType | null>(null);
-  if (mountRef.current === null) {
-    const ref = apiRef;
-    const announce = announceRef;
-    mountRef.current = function HistoryApiStash(): ReactNode {
-      ref.current = useDataGridApi<TData>();
-      announce.current = useDataGridAnnounce();
-      const readOnly = useDataGridSelector((s) => s.readOnly);
-      useEffect(() => {
-        if (readOnlyRef.current === readOnly) return;
-        readOnlyRef.current = readOnly;
-        forceUpdate((n) => n + 1);
-      }, [readOnly]);
-      const sorts = useDataGridSortState();
-      const filters = useDataGridFilterState();
-      const searchText = useDataGridSearchText();
-      const specKey = useMemo(() => specKeyRef.current?.({ sorts, filters, searchText }), [sorts, filters, searchText]);
-      const lastSpecKey = useRef(specKey);
-      useEffect(() => {
-        if (lastSpecKey.current === specKey) return;
-        lastSpecKey.current = specKey;
-        historyRef.current.clear();
-        forceUpdate((n) => n + 1);
-      }, [specKey]);
-      return null;
-    };
-  }
+type ResultInput<TData> = Pick<UseDataGridHistoryResult<TData>, "plugin" | "undo" | "redo" | "clear" | "rollback" | "record"> & { history: History<TData>; refused: boolean };
 
-  const plugin = useMemo<DataGridPlugin<TData>>(
+function historyResult<TData>({ plugin, undo, redo, history, refused, clear, rollback, record }: ResultInput<TData>): UseDataGridHistoryResult<TData> {
+  return {
+    plugin,
+    undo,
+    redo,
+    canUndo: history.canUndo && !refused,
+    canRedo: history.canRedo && !refused,
+    historySize: history.size,
+    clear,
+    rollback,
+    record,
+  };
+}
+
+type PluginInput<TData> = Pick<HistoryCore<TData>, "history" | "forceUpdate" | "options" | "apiRef"> & {
+  rolledBack: WeakSet<DataChange<TData>>;
+  orphanReverts: OrphanReverts;
+  undo: () => void;
+  redo: () => void;
+  Mount: ComponentType | null;
+};
+
+/** The history plugin: records the grid's changes, follows id swaps and server merges, and runs the undo and redo commands. */
+function useHistoryPlugin<TData>({ history, forceUpdate, options, apiRef, rolledBack, orphanReverts, undo, redo, Mount }: PluginInput<TData>) {
+  return useMemo<DataGridPlugin<TData>>(
     () => ({
       name: "history",
       onDataChange: (next, change, ctx) => {
+        // a kept revert holds only until another write touches its row
+        if (change.source !== "rollback" && orphanReverts.size > 0) for (const op of change.ops) orphanReverts.delete(op.rowId);
         if (change.source === "rollback" || change.source === "merge") {
           const { reverts, serverRowIds } = change;
           const revertedEntry =
@@ -324,19 +344,18 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
           return;
         }
         if (change.source === "history") return;
-        if (recordedRef.current.has(change.source) && !rolledBack.has(change)) history.push(change);
+        if (!options.getState().recorded.has(change.source) || rolledBack.has(change)) return;
+        history.push(change);
         forceUpdate((n) => n + 1);
       },
       commands: {
         undo: {
-          when: (ctx) => !ctx.readOnly,
           run: (ctx) => {
             apiRef.current = ctx.api;
             undo();
           },
         },
         redo: {
-          when: (ctx) => !ctx.readOnly,
           run: (ctx) => {
             apiRef.current = ctx.api;
             redo();
@@ -344,30 +363,111 @@ export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData>
         },
       },
       keymap: HISTORY_KEYMAP,
-      Mount: mountRef.current ?? undefined,
+      Mount: Mount ?? undefined,
     }),
-    [history, rolledBack, undo, redo, mountRef.current],
+    [history, options, rolledBack, orphanReverts, undo, redo, forceUpdate, apiRef, Mount],
+  );
+}
+
+/**
+ * Operation-based undo/redo as a grid plugin. Records the grid's own `onDataChange` stream (the observer
+ * runs after the store write and after the consumer's `onDataChange`), and undoes/redoes by
+ * applying the inverted operation batch back through the grid's `commitChange` (an update with `cells` writes only those cells onto the current row) — one write, one emit,
+ * so a controlled `data` prop sees the same change the user made.
+ *
+ * Design: the plugin does not take `data`/`setData` — the grid's store is the write target, and
+ * the consumer's controlled-data echo (their `onDataChange` calling their own state setter)
+ * stays exactly where it always was. `undo`/`redo` applied through the grid carry
+ * `source: "history"`, which the observer skips, so each undo or redo records no second entry.
+ */
+export function useDataGridHistory<TData>(opts: UseDataGridHistoryOptions<TData> = {}): UseDataGridHistoryResult<TData> {
+  const { history, forceUpdate } = useHistoryStore(opts);
+  const options = useHistoryOptions(opts);
+
+  // The grid's imperative handle, stashed by the plugin's Mount (and refreshed by every
+  // command/observer ctx): the imperative `undo`/`redo`/`record` triggers below run through it.
+  const apiRef = useRef<DataGridApi<TData> | null>(null);
+  const announceRef = useRef<ReturnType<typeof useDataGridAnnounce> | null>(null);
+  const refusedRef = useRef(false);
+  const warnNotMounted = useNotMountedWarning(apiRef);
+  const core = { history, forceUpdate, options, warnNotMounted, apiRef, announceRef };
+  const { undo, redo } = useHistorySteps(core);
+  const { clear, record } = useHistoryWrites(core);
+
+  const rolledBack = useMemo(() => new WeakSet<DataChange<TData>>(), []);
+  const orphanReverts = useMemo<OrphanReverts>(() => new Map(), []);
+
+  const rollback = useCallback(
+    (change: DataChange<TData>) => {
+      const api = apiRef.current;
+      if (!api) return warnNotMounted("rollback");
+      // a read-only grid blocks the user, not the app reverting its own refused save
+      if (sourceRefusal(api.store.getState(), "rollback")) return;
+      const part = history.rollbackPart(change);
+      rolledBack.add(change);
+      const undoSize = history.size;
+      const found = history.discard(change);
+      const alreadyUndone = found && history.size === undoSize;
+      if (!alreadyUndone) api.actions.commitChange({ ...buildRollback(part, api.store.getState(), orphanReverts), reverts: change });
+      forceUpdate((n) => n + 1);
+    },
+    [history, rolledBack, orphanReverts, warnNotMounted, forceUpdate],
   );
 
-  return {
-    plugin,
-    undo,
-    redo,
-    canUndo: history.canUndo && !readOnlyRef.current,
-    canRedo: history.canRedo && !readOnlyRef.current,
-    historySize: history.size,
-    clear,
-    rollback,
-    record,
-  };
+  // The Mount must keep ONE identity for the hook's lifetime (a fresh component type per render
+  // would remount it); the api stash touches no hook state, so a once-created closure is safe.
+  const mountRef = useRef<ComponentType | null>(null);
+  if (mountRef.current === null) {
+    const ref = apiRef;
+    const announce = announceRef;
+    mountRef.current = function HistoryApiStash(): ReactNode {
+      ref.current = useDataGridApi<TData>();
+      announce.current = useDataGridAnnounce();
+      const refused = useDataGridSelector((s) => sourceRefusal(s, "history") !== null);
+      useEffect(() => {
+        if (refusedRef.current === refused) return;
+        refusedRef.current = refused;
+        forceUpdate((n) => n + 1);
+      }, [refused]);
+      const sorts = useDataGridSortState();
+      const filters = useDataGridFilterState();
+      const searchText = useDataGridSearchText();
+      const filterJoin = useDataGridSelector((s) => s.filterJoin);
+      const byWord = useDataGridSelector((s) => s.searchOptions.byWord !== false);
+      const groupBy = useDataGridSelector((s) => s.groupBy);
+      const pivotColumnIds = useDataGridSelector((s) => s.pivotColumnIds);
+      const specKey = useMemo(
+        () =>
+          options.getState().specKeyOf?.({
+            ...serverSpecOf({ sortState: sorts, filterState: filters, filterJoin, searchText, searchOptions: { byWord } }),
+            ...(groupBy.length > 0 ? { groupBy } : null),
+            ...(pivotColumnIds.length > 0 ? { pivot: { columnIds: pivotColumnIds } } : null),
+          }),
+        [sorts, filters, filterJoin, searchText, byWord, groupBy, pivotColumnIds],
+      );
+      const lastSpecKey = useRef(specKey);
+      useEffect(() => {
+        if (lastSpecKey.current === specKey) return;
+        lastSpecKey.current = specKey;
+        history.clear();
+        forceUpdate((n) => n + 1);
+      }, [specKey]);
+      return null;
+    };
+  }
+
+  const plugin = useHistoryPlugin({ history, forceUpdate, options, apiRef, rolledBack, orphanReverts, undo, redo, Mount: mountRef.current });
+
+  return historyResult({ plugin, undo, redo, history, refused: refusedRef.current, clear, rollback, record });
 }
 
 /** Drops an insert whose row id `data` already holds (the caller applied it first), so `record` never writes a row twice; warns once in development. */
-function withoutPresentInserts<TData>(state: { data: readonly unknown[]; getRowId: (row: unknown, index: number) => string }, change: DataChange<TData>): DataChange<TData> {
+function withoutPresentInserts<TData>(store: DataGridStoreWrapper, change: DataChange<TData>): DataChange<TData> {
   if (!change.ops.some((op) => op.type === "insert")) return change;
-  const present = new Set(state.data.map((row, index) => (row === undefined ? "" : state.getRowId(row, index))));
-  const ops = change.ops.filter((op) => op.type !== "insert" || !present.has(op.rowId));
+  const present = dataIndexesOf(store, change.ops.flatMap((op) => (op.type === "insert" ? [op.rowId] : [])));
+  const { data } = store.getState();
+  const ops = change.ops.filter((op) => op.type !== "insert" || data[present.get(op.rowId) ?? -1] === undefined);
   if (ops.length === change.ops.length) return change;
-  if (isDev()) console.warn("[data-grid-history] record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.");
+  if (process.env.NODE_ENV !== "production") warnDevOnce("record() skipped an insert of a row that data already holds. record() writes the change itself, so the call is safe, but you do not need to apply it to your own array first.", "[data-grid-history]");
   return { ...change, ops };
 }

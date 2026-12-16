@@ -7,9 +7,15 @@
 
 import type { GridAction } from "./types";
 import { buildDefaultLabels } from "./label-defaults";
+import { isRecord } from "./lib/typed";
+import type { DataGridCommentsLabels } from "./labels-comments";
+
+export type { DataGridCommentsLabels } from "./labels-comments";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
+  /** Accessible name of the toolbar frame when it gets no `aria-label`. */
+  toolbarAriaLabel: string;
   searchPlaceholder: string;
   searchAriaLabel: string;
   searchPreviousMatch: string;
@@ -28,7 +34,7 @@ export type DataGridToolbarLabels = {
   filterValueAriaLabel: string;
   /** Trigger text for the `isAnyOf` multi-choice input; `count` is how many choices are selected. */
   filterValueAnyOfSummary: (count: number) => string;
-  /** Option text for a `checkbox`-column filter's value select. */
+  /** Option text for a `checkbox`-column filter's value select. Also the checkbox text in group rows, tree labels, filter value lists, and display export. */
   filterValueTrue: string;
   filterValueFalse: string;
   /** aria-label for the `isBetween` range's minimum-value input. */
@@ -84,6 +90,8 @@ export type DataGridToolbarLabels = {
   headerFilterBlanks: string;
   /** Hint on a hidden column in the columns menu while a filter or sort still applies to it. */
   columnsMenuActiveHint: string;
+  /** Heading of a nested column group in the columns menu: the group names from the outermost in. */
+  columnGroupPath: (names: readonly string[]) => string;
   /** Status line when the value list stopped collecting at its limit. */
   headerFilterCapped: string;
   headerFilterLoadedRowsOnly: string;
@@ -133,6 +141,8 @@ export type DataGridFilterOperatorLabels = {
   isBetween: string;
   isAnyOf: string;
   isNoneOf: string;
+  /** The text of a custom operator, by its `id`; wins over the operator's own `label`. */
+  [customOperator: string]: string;
 };
 
 /** Cell/header right-click context menu + header dropdown menu strings (shared verbatim between the two surfaces). */
@@ -155,9 +165,7 @@ export type DataGridContextMenuLabels = {
   fillRight: string;
   insertRowAbove: string;
   insertRowBelow: string;
-  duplicateRow: string;
   duplicateRows: (count: number) => string;
-  deleteRow: string;
   deleteRows: (count: number) => string;
   sortAsc: string;
   sortDesc: string;
@@ -186,6 +194,8 @@ export type DataGridContextMenuLabels = {
 /** Keybindings-dialog add-on strings: title/description + the section headings and native-clipboard rows. */
 export type DataGridKeybindingsLabels = {
   title: string;
+  /** Accessible name of the X button that closes the dialog. */
+  close: string;
   description: string;
   categories: {
     navigation: string;
@@ -201,34 +211,64 @@ export type DataGridKeybindingsLabels = {
   nativePaste: string;
   /** Per-`GridAction` row label shown in the dialog; consumer-added actions absent here fall back to a humanized action name. */
   actions: Partial<Record<GridAction | (string & {}), string>>;
+  /** Shown key names by their English name, for the shortcut dialog, the context menu, and the clipboard hints: `Ctrl`, `Shift`, `Alt`, `Space`, `Enter`, `Escape`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, or any other key of a binding. A missing key shows its English name; the macOS glyphs and the arrows stay. */
+  keys: Partial<Record<string, string>>;
 };
 
-/** Row-grouping strings: the group row toggle, the menu items, and the announcements. */
+/** Row-grouping strings: the group row and tree parent toggle, the menu items, and the announcements. */
 export type DataGridGroupingLabels = {
   /** Menu item that groups the rows by `column`. */
   groupBy: (column: string) => string;
   /** Menu item that removes `column` from the group columns. */
   ungroup: (column: string) => string;
-  /** Accessible name of the toggle on a closed group row; `label` is the group's label. */
+  /** Accessible name of the toggle on a closed group row or tree parent; `label` is the group's label or the parent's tree column text. A failed server tree parent takes `retryLoad`. */
   expand: (label: string) => string;
-  /** Accessible name of the toggle on an open group row. */
+  /** Accessible name of the toggle on an open group row or tree parent. A failed server tree parent takes `retryLoad`. */
   collapse: (label: string) => string;
   expandAll: string;
   collapseAll: string;
-  /** Announcement when the rows of a server group fail to load; `label` is the group's label. */
+  /** Cell menu item of a tree parent that opens every parent. */
+  expandAllRows: string;
+  /** Cell menu item of a tree parent that closes every parent. */
+  collapseAllRows: string;
+  /** Announcement when the rows of a server group or the children of a server tree parent fail to load; `label` names the group or the parent. */
   loadFailed: (label: string) => string;
+  /** The `label` of `loadFailed` when more than three parents failed at once: `names` lists the first three in the grid `locale`, `count` is the rest. */
+  loadFailedMore: (names: string, count: number) => string;
+  /** Accessible name and title of the toggle on a server tree parent whose children failed to load; pressing it asks again. */
+  retryLoad: (label: string) => string;
+  /** Description of the disabled toggle of a tree parent that a filter or search holds open. */
+  heldOpen: string;
   /** Label of the group that holds the rows without a value. */
   empty: string;
   /** Name of a group in announcements, such as "Role: Admin"; `column` is the column label, `label` the group label. */
   groupName: (column: string, label: string) => string;
   /** Text of a group row, such as "Role: Admin (34)"; `count` is the rows of the group. */
   rowLabel: (column: string, label: string, count: number) => string;
-  /** Polite announcement after a group opens; `count` is the rows of the group. */
+  /** Polite announcement after a group or tree parent opens; `count` is the rows of the group or the children of the parent. */
   expanded: (label: string, count: number) => string;
-  /** Polite announcement after a group closes. */
+  /** Polite announcement after a server tree parent opens whose child count is not known yet. */
+  expandedUncounted: (label: string) => string;
+  /** Polite announcement after a group or tree parent closes. */
   collapsed: (label: string) => string;
-  /** Announcement when a group stays closed because 10,000 groups are open already. */
+  /** Announcement when a group, tree parent, or detail row stays closed because the expanded state names 10,000 ids. */
   tooManyOpen: string;
+};
+
+/** Detail row strings: the toggle, the region name, the error text, and the announcements; `label` names the row. */
+export type DataGridDetailLabels = {
+  /** Accessible name of the toggle on a row whose detail row is closed. */
+  expand: (label: string) => string;
+  /** Accessible name of the toggle on a row whose detail row is open. */
+  collapse: (label: string) => string;
+  /** Accessible name of the detail row. */
+  panel: (label: string) => string;
+  /** Text of a detail row whose `renderDetail` threw. */
+  error: string;
+  /** Live-region announcement after a detail row opens. */
+  opened: (label: string) => string;
+  /** Live-region announcement after a detail row closes. */
+  closed: (label: string) => string;
 };
 
 /** Pivot strings: the headers of the generated columns, the note on cut columns, the menu items, and the sort list name. */
@@ -279,12 +319,36 @@ export type DataGridGridLabels = {
   errorState: string;
   /** The Retry button of the built-in error state. */
   errorRetry: string;
+  /** The `onError` message of a failed `useDataGridServerAggregate` request (`aggregate-failed`). */
+  aggregateFailed: string;
+  /** The `onError` message when a cell type's `resolveTexts` rejects and the paste stops (`paste-resolve-failed`), such as the `resolveLabels` of a lookup column. */
+  pasteResolveFailed: string;
+  /** Text of a cell whose `renderCell`, or the `Cell` or `Editor` of its cell type, threw during a render. */
+  cellRenderError: string;
+  /** Error of an editor whose typed text the cell type cannot read, and the `onValidationError` message of a pasted or filled cell that `fromText` refuses; a `rejectText(message)` in `fromText` gives its `message` instead. */
+  editorTextRejected: string;
+  /** Validation message of a `longText` cell over its `maxLength`; receives the maximum. */
+  longTextTooLong: (max: number) => string;
+  /** Error of a cell whose Standard Schema `validate` reports issues: one entry per issue, `path` empty without one. */
+  validationIssues: (issues: readonly { path: string; message: string }[]) => string;
+  /** Error of an edit, and the `onValidationError` message of a pasted, filled, deleted, or cut cell, whose value gives the row an id that another row holds. An `updateCells` patch skips with the reason `"id-taken"`. */
+  rowIdTaken: string;
+  /** The message of `unique()` without its own `message`. */
+  notUnique: string;
+  /** Text of a whole number that stands alone: a row number, the filter and sort count badges, and a sort priority. The default writes the digits of the grid locale without group separators. */
+  number: (value: number) => string;
   /** Label of the screen reader progress element that the grid renders while `loading` is true. The skeleton and the bar are `aria-hidden`. */
   loading: string;
   /** Placeholder for the date editor's typed input (default hints the ISO `yyyy-mm-dd` format). */
   datePlaceholder: string;
   /** aria-label for the date editor's calendar toggle button (`calendarTrigger`). */
   dateCalendarAriaLabel: string;
+  /** Name of the previous-month button of the `date` and `dateTime` calendars. Month, weekday, and day names follow the grid `locale`, or the column `locale`. */
+  calendarPreviousMonth: string;
+  /** Name of the next-month button of the `date` and `dateTime` calendars. */
+  calendarNextMonth: string;
+  /** Name of a day button of the `date` and `dateTime` calendars; `day` is the full date in the calendar's locale. */
+  calendarDay: (day: string, state: { today: boolean; selected: boolean }) => string;
   /** Polite live-region announcement after the checked rows change; `count` is the new number of checked rows. */
   rowsChecked: (count: number) => string;
   /** Live-region text after "select all matching" when the size of the result is unknown. */
@@ -301,6 +365,20 @@ export type DataGridGridLabels = {
   historyRowsNotLoaded: string;
   /** Live-region text when an undo or redo step is skipped because its rows no longer exist. */
   historyRowsGone: string;
+  /** Live-region text when an undo or redo step is skipped because it gives a row an id that another row holds. */
+  historyIdTaken: string;
+  /** Live-region text when a Delete or a fill covers more cells than `maxWriteCells` and changes nothing. */
+  tooManyCells: string;
+  /** Live-region text when a fill changes nothing because the server hook holds the rows of the previous spec. */
+  writeHeld: string;
+  /** Live-region text after a key moves a column; `position` is its new 1-based place among the visible columns. */
+  columnMoved: (label: string, position: number) => string;
+  /** Live-region text after a key resizes a column; `width` is the new width in px. */
+  columnResized: (label: string, width: number) => string;
+  /** Live-region text when a copy or a paste covers more cells than `maxWriteCells` and keeps only the first rows. */
+  clipboardTruncated: string;
+  /** Live-region text when a checked server tree row has unloaded descendants: copy and export take the loaded rows, and cut and clear change nothing. */
+  checkedRowsUnloaded: string;
 };
 
 /** Import/export add-on strings (`data-grid-io`): export dropdown + import dialog. */
@@ -347,6 +425,8 @@ export type DataGridIOLabels = {
   sheet: string;
   import: string;
   cancel: string;
+  /** Footer button of the import dialog once the rows are written and the build cleared cells. */
+  close: string;
   errorParseFailed: string;
   errorNoRows: string;
   errorUnsupportedFile: string;
@@ -358,11 +438,11 @@ export type DataGridIOLabels = {
   errorPartTooLarge: string;
   /** Shown when a file exceeds the import row, column, or cell limit. */
   errorTooManyCells: string;
-  /** Shown under the mapping grid when the import build rejected cells; `count` is the rejected-cell count. */
+  /** @deprecated Not shown: the import dialog shows `importedRows` and `valuesLeftEmpty`, which name the columns. A translation warns once in development. */
   importRejectedCells: (count: number) => string;
-  /** Tooltip of the disabled import button and message in the dialog when the grid holds a window of a server result and has no `onImport`. */
+  /** Tooltip of the dimmed import button and message in the dialog when the grid holds a window of a server result and has no `onImport`. */
   importNeedsOnImport: string;
-  /** Tooltip of the disabled import button and message in the dialog when the grid is read-only and has no `onImport`. */
+  /** Tooltip of the dimmed import button and message in the dialog when the grid is read-only and has no `onImport`. */
   importReadOnly: string;
   /** Shown when the `onImport` callback rejected; the dialog stays open and the import can be retried. */
   importMergeFailed: string;
@@ -372,6 +452,8 @@ export type DataGridIOLabels = {
   importBuildFailed: string;
   /** aria-label for the print toolbar button. */
   printButtonAriaLabel: string;
+  /** The `onError` message of a failed print of the print button (`print-failed`). */
+  printFailed: string;
   /** Note shown under the printed table when the row cap cut the output; `printed` is the table's rows, `total` the scope rows. */
   printTruncated: (printed: number, total: number) => string;
   /** Note shown under a table printed from a `source` when a limit cut the output; the total is unknown. */
@@ -379,7 +461,7 @@ export type DataGridIOLabels = {
   /** Title of the step that lists the rows the server refused before the import is saved. */
   checkStepTitle: string;
   /** Summary line of the check step: the refused row count and the counts the server reported. */
-  checkSummary: (counts: { refused: number; created?: number; updated?: number; skipped?: number }) => string;
+  checkSummary: (counts: { refused: number; created?: number | undefined; updated?: number | undefined; skipped?: number | undefined }) => string;
   /** Last line of the check step when the server refused more rows than the list shows. */
   checkAndMore: (count: number) => string;
   /** Shown when `checkImport` failed or answered in a shape the dialog does not accept; the import can be retried. */
@@ -394,6 +476,36 @@ export type DataGridIOLabels = {
   importAnyway: string;
   /** Button of the check step that returns to the mapping step. */
   back: string;
+  /** Mapping-menu option that imports a file column as a new grid column; shown when the import has `onAddColumns`. */
+  addAsNewColumn: string;
+  /** Badge on a mapping column that the import skips. */
+  skippedColumnBadge: string;
+  /** Badge on a mapping column that the import adds as a new grid column. */
+  newColumnBadge: string;
+  /** Badge on a mapping column whose `count` values fail its check and import empty. */
+  invalidValuesBadge: (count: number) => string;
+  /** Reason on a preview cell and a column badge when the text names no choice of a choice column, such as a select. */
+  notAnOption: (column: string) => string;
+  /** Status line under the mapping preview, one per grid column with values that import empty; `reasons` are up to three distinct failure reasons. */
+  invalidValuesSummary: (column: string, count: number, reasons: readonly string[]) => string;
+  /** Hover title of a mapping column's invalid badge: its distinct failure reasons as one line. */
+  invalidReasonsTitle: (reasons: readonly string[]) => string;
+  /** Hover title of a preview cell whose value imports empty: the cell text and its reason. */
+  invalidCellTitle: (text: string, reason: string) => string;
+  /** First sentence of the import dialog's result once the rows are written and some cells were cleared. */
+  importedRows: (count: number) => string;
+  /** Sentence per grid column after `importedRows`: how many of its values the import cleared. */
+  valuesLeftEmpty: (column: string, count: number) => string;
+  /** Import error when `onAddColumns` settled and the grid still lacks some of the new columns; `columns` are their headers. */
+  columnsNotAdded: (columns: readonly string[]) => string;
+  /** Placeholder of an undecided mapping menu, with `mappingMode: "explicit"`. */
+  chooseMapping: string;
+  /** Badge on an undecided mapping column, with `mappingMode: "explicit"`. */
+  notMappedBadge: string;
+  /** Why Import is disabled, with `mappingMode: "explicit"`: `count` columns are still undecided. */
+  columnsNotMapped: (count: number) => string;
+  /** Button that sets every undecided mapping column to skip, with `mappingMode: "explicit"`. */
+  skipUnmapped: string;
 };
 
 /** Pagination add-on strings (`data-grid-pagination`): footer prev/next, page numbers, page-size select, range label. */
@@ -404,6 +516,8 @@ export type DataGridPaginationLabels = {
   lastPage: string;
   /** aria-label for a numbered page button; `page` is 1-based. */
   pageAriaLabel: (page: number) => string;
+  /** Text of a numbered page button; `page` is 1-based. The default writes the digits of the grid locale without group separators. */
+  pageNumber: (page: number) => string;
   pageSizeAriaLabel: string;
   /** Option text in the page-size select, e.g. "25 / page". */
   pageSizeOption: (size: number) => string;
@@ -414,6 +528,10 @@ export type DataGridPaginationLabels = {
   rangeGroups: (from: number, to: number, totalGroups: number) => string;
   /** aria-label of the page-size select of a grouped grid. */
   pageSizeGroupsAriaLabel: string;
+  /** Footer range label of a tree, e.g. "1–10 of 42 top-level rows": a page holds roots with their open rows. */
+  rangeRoots: (from: number, to: number, totalRoots: number) => string;
+  /** aria-label of the page-size select of a tree. */
+  pageSizeRootsAriaLabel: string;
   /** Footer range label when the server sends no row count, e.g. "Page 3". */
   rangeUnknown: (page: number) => string;
 };
@@ -425,8 +543,10 @@ export type DataGridStatusBarLabels = {
   avg: string;
   min: string;
   max: string;
-  /** `title` while the walk stopped at the cell cap; `count` is the cap. */
+  /** The tooltip on the ≈ sign and the screen reader note while the walk stopped at the cell cap; `count` is the cap. */
   approximate: (count: number) => string;
+  /** The tooltip on the ≈ sign and the screen reader note while checked server tree rows are not loaded (`checkSubtree`), so the stats leave them out. */
+  approximateUnloaded: string;
   /** Item beside the selection stats; `count` is the number of hidden checked rows (`checkedRowsLifetime="across-filters"`). */
   hiddenChecked: (count: number) => string;
   /** Stand-alone text when fewer than two cells are selected, so the bar has no stats to attach `hiddenChecked` to. */
@@ -448,9 +568,13 @@ export type DataGridViewsLabels = {
   empty: string;
   loadFailed: string;
   saveFailed: string;
-  limit: string;
-  /** The line shown while the view state is over a limit; `part` names what is over. */
-  overLimit: (part: "sorts" | "filters" | "search" | "layout") => string;
+  /** Receives the most views a grid keeps. */
+  limit: (max: number) => string;
+  /** The line shown while the view state is over a limit; `part` names what is over, and `limits` holds the limits of a view. */
+  overLimit: (
+    part: "sorts" | "filters" | "search" | "layout",
+    limits: { sorts: number; filters: number; filterGroups: number; valueLength: number; listEntries: number; searchLength: number; columnWidth: number; layoutEntries: number },
+  ) => string;
   importedName: string;
   retry: string;
   setDefault: (name: string) => string;
@@ -501,7 +625,9 @@ export type DataGridFindReplaceLabels = {
   position: (index: number, total: number, capped: boolean) => string;
   replaced: (replaced: number, skipped: number) => string;
   moreRemain: string;
-  /** Status line after a Replace all that left matches; joins the `replaced` text and `moreRemain`. */
+  /** Status note after a Replace all in a tree with matches under closed parents, which it never changes. */
+  closedParentMatches: string;
+  /** Status line after a Replace all that left matches; joins the `replaced` text and `moreRemain` or `closedParentMatches`. */
   replacedAndMore: (replacedText: string, moreRemainText: string) => string;
   validating: string;
   scopeLoadedRows: string;
@@ -515,51 +641,36 @@ export type DataGridFindReplaceLabels = {
   replaceCancelled: string;
 };
 
-/** Every string of the comments UI. Functions take the values to insert; the plural form is the function's job. */
-export type DataGridCommentsLabels = {
-  popover: (columnTitle: string, cellText: string) => string;
-  /** Locale of the comment times. Pinned so the server and the client render the same text. */
-  locale: string;
-  commentList: string;
-  composer: string;
-  editComposer: string;
-  composerPlaceholder: string;
-  submit: string;
-  cancel: string;
-  save: string;
-  editAction: string;
-  deleteAction: string;
-  confirmDeleteAction: string;
-  resolveAction: string;
-  reopenAction: string;
-  /** `name` is `""` for a comment without an author. */
-  edit: (name: string, time: string) => string;
-  remove: (name: string, time: string) => string;
-  confirmRemove: (name: string, time: string) => string;
-  resolve: (name: string, time: string) => string;
-  reopen: (name: string, time: string) => string;
-  resolved: string;
-  saving: string;
-  loading: string;
+/** Text of the `lookup` editor; each field falls back to English. */
+export type DataGridLookupLabels = {
+  searching: string;
+  noResults: string;
   loadFailed: string;
   retry: string;
-  discard: string;
-  saveMine: string;
-  changedByOther: string;
-  readOnlyHint: string;
-  rowBusyHint: string;
-  refused: string;
-  failed: string;
-  counter: (used: number, max: number) => string;
-  menuItem: string;
-  noComments: string;
-  /** `chord` is `""` when the app unbinds `openComments`. */
-  announce: (count: number, unresolved: number, chord: string) => string;
-  /** The announcement when `enableResolve` is `false`. */
-  announceCount: (count: number, chord: string) => string;
-  /** `name` is `""` for a comment without an author. */
-  announceAdded: (name: string) => string;
-  unknownAuthor: string;
+  /** Receives the missing character count. */
+  typeMore: (missing: number) => string;
+};
+
+/** Text of the `multiSelect` editor and cell; each field falls back to English. */
+export type DataGridMultiSelectLabels = {
+  search: string;
+  noResults: string;
+  /** Receives the number of checked values. */
+  selectedCount: (count: number) => string;
+  /** The indicator after the shown chips; receives the number of values the cell hides. Default `+n`. Autosize reserves the width of the column's own `moreCount`. */
+  moreCount: (count: number) => string;
+  /** The last option while the search text equals no label or value (in any letter case) and the column has `onCreateChoice`; receives the trimmed search text. */
+  create: (text: string) => string;
+  /** Read after Backspace on an empty search removes the last value; receives its label. */
+  removed: (label: string) => string;
+};
+
+/** Text of the `dateTime` editor. */
+export type DataGridDateTimeLabels = {
+  /** The placeholder of the typed input. Default `"yyyy-mm-dd hh:mm"`. */
+  placeholder: string;
+  /** The message an editor draft that does not parse shows and announces. Default `"Not a valid date and time"`. */
+  invalid: string;
 };
 
 /** Every user-facing default string across core + every add-on, grouped by owning surface. */
@@ -571,6 +682,7 @@ export interface DataGridLabels {
   keybindings: DataGridKeybindingsLabels;
   markers: DataGridMarkerLabels;
   grouping: DataGridGroupingLabels;
+  detail: DataGridDetailLabels;
   pivot: DataGridPivotLabels;
   grid: DataGridGridLabels;
   io: DataGridIOLabels;
@@ -579,7 +691,13 @@ export interface DataGridLabels {
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
-  comments?: Partial<DataGridCommentsLabels>;
+  comments?: Partial<DataGridCommentsLabels> | undefined;
+  /** Overrides for every `lookup` column; a column's `options.labels` wins. */
+  lookup?: Partial<DataGridLookupLabels> | undefined;
+  /** Overrides for every `multiSelect` column; a column's `options.labels` wins. */
+  multiSelect?: Partial<DataGridMultiSelectLabels> | undefined;
+  /** Overrides for every `dateTime` column; a column's `options.labels` wins. */
+  dateTime?: Partial<DataGridDateTimeLabels> | undefined;
 }
 
 /** English defaults — nearly every string in the shipped UI, verbatim (so adopting `labels` never changes visible copy without an explicit override). */
@@ -588,7 +706,7 @@ export const DEFAULT_LABELS: DataGridLabels = buildDefaultLabels("en-US");
 const MAX_CACHED_LOCALES = 16;
 const labelsByLocale = new Map<string, DataGridLabels>();
 
-function canonicalLocale(locale: string): string {
+export function canonicalLocale(locale: string): string {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? "en-US";
   } catch {
@@ -603,7 +721,8 @@ export function defaultLabelsFor(locale: string): DataGridLabels {
   let labels = labelsByLocale.get(key);
   if (!labels) {
     labels = buildDefaultLabels(key);
-    if (labelsByLocale.size >= MAX_CACHED_LOCALES) labelsByLocale.delete(labelsByLocale.keys().next().value!);
+    const oldest = labelsByLocale.keys().next();
+    if (labelsByLocale.size >= MAX_CACHED_LOCALES && !oldest.done) labelsByLocale.delete(oldest.value);
     labelsByLocale.set(key, labels);
   }
   return labels;
@@ -611,43 +730,47 @@ export function defaultLabelsFor(locale: string): DataGridLabels {
 
 /** Recursive partial override of {@link DataGridLabels}: arrays and functions are replaced wholesale, plain objects merge key-by-key. */
 export type DeepPartialLabels<T = DataGridLabels> = {
-  [K in keyof T]?: T[K] extends (...args: never[]) => unknown
-    ? T[K]
-    : T[K] extends readonly unknown[]
-      ? T[K]
-      : T[K] extends object
-        ? DeepPartialLabels<T[K]>
-        : T[K];
+  [K in keyof T]?:
+    | (T[K] extends (...args: never[]) => unknown
+        ? T[K]
+        : T[K] extends readonly unknown[]
+          ? T[K]
+          : T[K] extends object
+            ? DeepPartialLabels<T[K]>
+            : T[K])
+    | undefined;
 };
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Merges label layers left to right, skipping `undefined` values: a flat label set, or the base of a deep merge. */
-export function mergeLabelLayers<T extends object>(...layers: readonly (Partial<T> | undefined)[]): T {
+export function mergeLabelLayers<T extends object>(...layers: readonly ({ [K in keyof T]?: T[K] | undefined } | undefined)[]): T {
   const result: Record<string, unknown> = {};
   for (const layer of layers) {
     if (!layer) continue;
     for (const [key, value] of Object.entries(layer)) {
-      if (value !== undefined) result[key] = value;
+      if (value !== undefined && key !== "__proto__") result[key] = value;
     }
   }
-  return result as T;
+  return result as T; // the merge keeps the shape of T
+}
+
+/** `labels` with its `key` slice deep-merged with the local `labels` override of an add-on component; `labels` itself without one. */
+export function withLocalLabels<K extends keyof DataGridLabels>(labels: DataGridLabels, key: K, local: DeepPartialLabels<DataGridLabels[K]> | undefined): DataGridLabels {
+  return local ? { ...labels, [key]: deepMergeLabels(labels[key], local) } : labels;
 }
 
 /** Pure deep merge for label overrides: plain objects merge recursively, everything else (functions, arrays, primitives) replaces the base value wholesale. An `undefined` override value keeps the base. */
 export function deepMergeLabels<T>(base: T, override: DeepPartialLabels<T> | undefined): T {
   if (!override) return base;
-  if (!isPlainObject(base) || !isPlainObject(override)) return (override as T) ?? base;
+  if (!isRecord(base) || !isRecord(override)) return (override as T) ?? base; // a non-plain-object override stands in for T
 
-  const overrideRecord = override as Record<string, unknown>;
+  const overrideRecord: Record<string, unknown> = override;
   const result: Record<string, unknown> = { ...base };
   for (const key of Object.keys(overrideRecord)) {
     const overrideValue = overrideRecord[key];
-    if (overrideValue === undefined) continue;
-    const baseValue = (base as Record<string, unknown>)[key];
-    result[key] = isPlainObject(baseValue) && isPlainObject(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
+    // a `__proto__` key of parsed JSON would replace the prototype of the result
+    if (overrideValue === undefined || key === "__proto__") continue;
+    const baseValue = base[key];
+    result[key] = isRecord(baseValue) && isRecord(overrideValue) ? deepMergeLabels(baseValue, overrideValue) : overrideValue;
   }
-  return result as T;
+  return result as T; // the merge keeps the shape of T
 }

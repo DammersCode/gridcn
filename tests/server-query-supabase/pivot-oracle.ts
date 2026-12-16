@@ -69,7 +69,7 @@ export async function expectLevelsLike(make: () => Query): Promise<void> {
       const answer = await pivotOf(make(), ask);
       expectCellsLike(answer, ask, { ordered: true });
       const next = answer.groups.find((group) => (group.key === null) === (depth % 2 === 0)) ?? answer.groups[0]!;
-      path.push({ columnId: groupBy[depth]!, key: next.key as GroupKey });
+      path.push({ columnId: groupBy[depth]!, key: next.key });
     }
   }
 }

@@ -25,7 +25,7 @@ These keys cover most daily work. The sections below list every action.
 | Copy | `Mod+C` | none |
 | Paste | `Mod+V` | none |
 | Edit cell | `Enter`, `F2`, `Space` | `edit` |
-| Cancel edit | `Escape` | `cancel` |
+| Clear selection | `Escape` | `cancel` |
 | Delete contents | `Delete`, `Backspace` | `clearContents` |
 | Undo | `Mod+Z` | `undo` |
 | Redo | `Mod+Y`, `Mod+Shift+Z` | `redo` |
@@ -37,9 +37,9 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 
 | Action | Keys | Keymap name | Page |
 | --- | --- | --- | --- |
-| Open or close group | `Enter`, `Space` | `toggleGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
-| Open group | `ArrowRight` | `expandGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
-| Close group | `ArrowLeft` | `collapseGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
+| Open or close a group or parent row | `Enter`, `Space` (group rows, and a tree parent that cannot be edited) | `toggleGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
+| Open a group or parent row | `ArrowRight` | `expandGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
+| Close a group or parent row | `ArrowLeft` | `collapseGroupRow` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move up | `ArrowUp` | `moveUp` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move down | `ArrowDown` | `moveDown` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move left | `ArrowLeft` | `moveLeft` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
@@ -48,7 +48,7 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Move down (keep selection) | `Alt+ArrowDown` | `moveDownKeepSelection` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move left (keep selection) | `Alt+ArrowLeft` | `moveLeftKeepSelection` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move right (keep selection) | `Alt+ArrowRight` | `moveRightKeepSelection` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
-| Scroll active cell into view | `Mod+Enter` | `scrollActiveIntoView` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
+| Scroll active cell into view | `Mod+Backspace` | `scrollActiveIntoView` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move to row start | `Home` | `moveRowStart` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Move to row end | `End` | `moveRowEnd` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Jump to edge (up) | `Mod+ArrowUp` | `jumpUp` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
@@ -59,6 +59,7 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Move to last cell | `Mod+End` | `moveLastCell` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Page up | `PageUp` | `pageUp` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Page down | `PageDown` | `pageDown` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
+| Open or close detail row | `Mod+Enter`, and `Enter` or `Space` on the toggle cell when it has no editor | `toggleDetail` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 
 ## Selection [#selection]
 
@@ -83,9 +84,11 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Select all | `Mod+A` | `selectAll` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Check or uncheck row | `Ctrl+Shift+Space` | `toggleRow` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
 | Check or uncheck all rows | `Mod+Shift+Enter` | `toggleAllRows` | [Checked rows](/docs/selection-shortcuts/checked-rows) |
-| Open column menu | `Shift+Alt+ArrowDown` | `openColumnMenu` | [Column headers and groups](/docs/columns/column-headers-groups) |
+| Open column menu | `Shift+Alt+ArrowDown` (sorts the column in a grid without header menus) | `openColumnMenu` | [Column headers and groups](/docs/columns/column-headers-groups) |
 | Open column filter | `Shift+Alt+ArrowUp` | `openColumnFilter` | [Header filter](/docs/sort-filter-search/header-filter) |
+| Add column to sort | `Mod+Shift+Alt+PageDown` | `addSort` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Search | `Mod+F` with `DataGridSearch` | `focusSearch` | [Quick search](/docs/sort-filter-search/quick-search) |
+| Clear selection | `Escape` | `cancel` | [Keyboard navigation](/docs/selection-shortcuts/keyboard-navigation) |
 | Find and replace | `Shift+Alt+Enter` with `data-grid-find-replace` | `openFindReplace` | [Find and replace](/docs/sort-filter-search/find-replace) |
 | Find | `Mod+F` with `data-grid-find-replace` | `openFind` | [Find and replace](/docs/sort-filter-search/find-replace) |
 | Open comments | `Shift+F2` with `data-grid-comments` | `openComments` | [Add comments to cells](/docs/rows-pages-menus/add-comments) |
@@ -95,7 +98,6 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Action | Keys | Keymap name | Page |
 | --- | --- | --- | --- |
 | Edit cell | `Enter`, `F2`, `Space` | `edit` | [Editable columns](/docs/editing-cells/editable-columns) |
-| Cancel edit | `Escape` | `cancel` | [Editable columns](/docs/editing-cells/editable-columns) |
 | Delete contents | `Delete`, `Backspace` | `clearContents` | [Editable columns](/docs/editing-cells/editable-columns) |
 | Insert row below | `Mod+Shift+F` | `insertRowBelow` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | Duplicate row | `Mod+Shift+X` | `duplicateRow` | [Row operations](/docs/rows-pages-menus/row-operations) |
@@ -103,12 +105,12 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Delete row(s) | `Mod+Shift+Backspace` | `deleteRows` | [Row operations](/docs/rows-pages-menus/row-operations) |
 | Move rows up | `Shift+Alt+PageUp` | `moveRowsUp` | [Row order](/docs/rows-pages-menus/row-order) |
 | Move rows down | `Shift+Alt+PageDown` | `moveRowsDown` | [Row order](/docs/rows-pages-menus/row-order) |
-| Move column toward start | None (bind it in `keymap`) | `moveColumnTowardStart` | [Column order and pinning](/docs/columns/column-order-pinning) |
-| Move column toward end | None (bind it in `keymap`) | `moveColumnTowardEnd` | [Column order and pinning](/docs/columns/column-order-pinning) |
-| Widen column | None (bind it in `keymap`) | `widenColumn` | [Column sizing](/docs/columns/column-sizing) |
-| Narrow column | None (bind it in `keymap`) | `narrowColumn` | [Column sizing](/docs/columns/column-sizing) |
-| Open link | `Alt+Enter` | `openLink` | [Built-in cell types](/docs/editing-cells/built-cell-types) |
-| Open cell menu | None (bind it in `keymap`) | `openCellMenu` | [Context menu](/docs/rows-pages-menus/context-menu) |
+| Move column toward start | `Shift+Alt+ArrowLeft` | `moveColumnTowardStart` | [Column order and pinning](/docs/columns/column-order-pinning) |
+| Move column toward end | `Shift+Alt+ArrowRight` | `moveColumnTowardEnd` | [Column order and pinning](/docs/columns/column-order-pinning) |
+| Widen column | `Shift+Alt+End` | `widenColumn` | [Column sizing](/docs/columns/column-sizing) |
+| Narrow column | `Shift+Alt+Home` | `narrowColumn` | [Column sizing](/docs/columns/column-sizing) |
+| Open link | `Alt+Enter` | `openLink` | [Text, long text, and URL](/docs/cell-types/text-long-text-url#url-links) |
+| Open cell menu | `Shift+F10` | `openCellMenu` | [Context menu](/docs/rows-pages-menus/context-menu) |
 | Type to replace | Any printable key | `typeToReplace` | [Editable columns](/docs/editing-cells/editable-columns) |
 
 ## Clipboard & Fill [#clipboardfill]
@@ -117,6 +119,8 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | --- | --- | --- | --- |
 | Fill down | `Mod+D` with `data-grid-fill` | `fillDown` | [Fill handle](/docs/clipboard-undo/fill-handle) |
 | Fill right | `Mod+R` with `data-grid-fill` | `fillRight` | [Fill handle](/docs/clipboard-undo/fill-handle) |
+| Fill series down | `Mod+Alt+Enter` | `fillSeriesDown` | [Fill handle](/docs/clipboard-undo/fill-handle) |
+| Fill series right | `Mod+Shift+Alt+Enter` | `fillSeriesRight` | [Fill handle](/docs/clipboard-undo/fill-handle) |
 | Copy | `Mod+C` | none | [Clipboard](/docs/clipboard-undo/clipboard) |
 | Cut | `Mod+X` | none | [Clipboard](/docs/clipboard-undo/clipboard) |
 | Paste | `Mod+V` | none | [Clipboard](/docs/clipboard-undo/clipboard) |
@@ -133,7 +137,8 @@ Every action by group: [Navigation](#navigation), [Selection](#selection), [Edit
 | Action | Keys | Keymap name | Page |
 | --- | --- | --- | --- |
 | Open the shortcuts dialog | `?` with `useDataGridKeybindings` in `plugins` | `openKeybindings` | [Shortcut remapping](/docs/selection-shortcuts/shortcut-remapping) |
-| Open the cell menu | `Shift+F10` with `DataGridContextMenu` mounted, on Windows and Linux | none | [Context menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) |
+| Open or close a tree row | In the tree column, `ArrowRight` opens a parent, and `ArrowLeft` closes it or moves to the parent row | `expandGroupRow`, `collapseGroupRow` | [Tree data](/docs/rows-pages-menus/tree-data#keys) |
+| Open the cell menu | `Shift+F10` with `DataGridContextMenu` mounted | `openCellMenu` | [Context menu](/docs/rows-pages-menus/context-menu#cell-surface-row-operation-items) |
 | Focus the toolbar search | `Mod+F` with `DataGridSearch` mounted, while focus is in the grid or its toolbar. With `data-grid-find-replace` mounted, `Mod+F` in the grid opens Find, and the toolbar search loses `Mod+F`. Set `focusSearch` in `keymap` to bind another key to the search | `focusSearch` | [Quick search](/docs/sort-filter-search/quick-search) |
 | Use the find panel | `Mod+F` focuses the find field. `Enter` goes to the next match and `Shift+Enter` to the previous one. `Mod+Enter` in the replace field replaces every match. `Escape` closes the panel | none | [Find and replace](/docs/sort-filter-search/find-replace) |
 

@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { DataGridPlugin, FilterNode, ServerSpec, SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { EMPTY_SERVER_SPEC, isDev, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DEFAULT_LABELS, serverSpecKey, type DataGridPlugin, type DataGridStoreWrapper, type FilterNode, type GridErrorEvent, type ServerSpec, type SortSpec } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated, emitAddonError, EMPTY_SERVER_SPEC, filterSpecKey, registerServerWiring, type PivotSpec } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { searchWords } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { DEFAULT_RESHAPE_DELAY, MIN_RESHAPE_DELAY, MIN_REVALIDATE_INTERVAL, readReshapeDelay, readRevalidateInterval } from "./fetch-hygiene";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The request state every mode of `useDataGridServerRows` returns. */
 export type DataSourceState = {
@@ -32,8 +35,8 @@ export function scheduleFrame(callback: () => void): () => void {
 }
 
 
-/** Controlled or uncontrolled state with a stable setter that always calls the latest `onChange`. */
-export function useControlled<T>(controlled: T | undefined, initial: () => T, onChange: ((next: T) => void) | undefined) {
+/** Controlled or uncontrolled state with a stable setter that always calls the latest `onChange`, isolated under `label`. */
+export function useControlled<T>(controlled: T | undefined, initial: () => T, onChange: ((next: T) => void) | undefined, label: string) {
   const [inner, setInner] = useState(initial);
   const latest = useRef({ controlled, onChange });
   useLayoutEffect(() => {
@@ -41,8 +44,8 @@ export function useControlled<T>(controlled: T | undefined, initial: () => T, on
   });
   const set = useCallback((next: T) => {
     if (latest.current.controlled === undefined) setInner(next);
-    latest.current.onChange?.(next);
-  }, []);
+    isolate(label, () => latest.current.onChange?.(next));
+  }, [label]);
   return [controlled ?? inner, set, setInner] as const;
 }
 
@@ -71,12 +74,18 @@ export function handOffResult<TResult extends EngineResult>(shown: TResult, requ
 }
 
 /** Runs a consumer callback so that a throw cannot break the caller's bookkeeping. */
-export function isolate(label: string, call: () => void) {
-  try {
-    call();
-  } catch (error) {
-    console.error(`[data-grid-server] ${label} threw`, error);
-  }
+export function isolate(label: string, call: () => unknown) {
+  callIsolated(`useDataGridServerRows ${label} threw:`, call, "[data-grid-server]");
+}
+
+/** The grid stores that the refresh guards of one hook are mounted in; both engines of a hook render into the same grid. */
+export type GridStores = Set<DataGridStoreWrapper>;
+
+/** Sends a failed request as `load-failed` to the hook's `onError`, else to the grid's `onError`. */
+export function reportLoadFailure(stores: GridStores, onError: ((event: GridErrorEvent) => void) | undefined, error: unknown, retry: () => void): void {
+  const store = stores.values().next().value;
+  const event: GridErrorEvent = { code: "load-failed", message: (store?.getState().labels ?? DEFAULT_LABELS).grid.errorState, error, retry };
+  if (onError || store) emitAddonError(onError, store, event);
 }
 
 /** The refresh guard first, then the consumer's plugins; the array keeps its identity while `own` does. */
@@ -85,19 +94,19 @@ export function useMountedPlugins(guard: readonly DataGridPlugin<unknown>[], own
 }
 
 export type ServerSpecOptions = {
-  spec?: ServerSpec;
-  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined);
-  onSpecChange?: (spec: ServerSpec) => void;
+  spec?: ServerSpec | undefined;
+  defaultSpec?: Partial<ServerSpec> | (() => Partial<ServerSpec> | undefined) | undefined;
+  onSpecChange?: ((spec: ServerSpec) => void) | undefined;
 } & ServerPivotOptions;
 
 /** The pivot of a grouped server source, with the shape and the controlled-pair rules of the grid's `pivot` props. */
 export type ServerPivotOptions = {
   /** Controls the pivot; it wins over `spec.pivot`. `{ columnIds: [] }` is off. Pair it with `onPivotChange`. */
-  pivot?: PivotSpec;
+  pivot?: PivotSpec | undefined;
   /** Seeds the pivot once when `defaultSpec` holds no `pivot`. A function runs once on the client after mount. Ignored under a controlled `spec` or `pivot`. */
-  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined);
+  defaultPivot?: PivotSpec | (() => PivotSpec | null | undefined) | undefined;
   /** Fires after the grid changes the pivot, with `{ columnIds: [] }` when it turns off. */
-  onPivotChange?: (next: PivotSpec) => void;
+  onPivotChange?: ((next: PivotSpec) => void) | undefined;
 };
 
 const PIVOT_OFF: PivotSpec = { columnIds: [] };
@@ -107,12 +116,14 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   const lateSeed = typeof source.defaultSpec === "function" && source.spec === undefined ? source.defaultSpec : null;
   const latePivot = typeof source.defaultPivot === "function" && source.spec === undefined && source.pivot === undefined ? source.defaultPivot : null;
   const pivotSeed = typeof source.defaultPivot === "function" ? undefined : source.defaultPivot;
-  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(lateSeed ? undefined : (source.defaultSpec as Partial<ServerSpec> | undefined)) }, groups), source.onSpecChange);
+  const [spec, setSpec, seedSpec] = useControlled<ServerSpec>(source.spec, () => specOf({ pivot: pivotSeed, ...(typeof source.defaultSpec === "function" ? undefined : source.defaultSpec) }, groups), source.onSpecChange, "onSpecChange");
   const [ready, setReady] = useState(lateSeed === null && latePivot === null);
   const lateSeedRef = useRef({ seed: lateSeed, latePivot, pivotSeed, spec });
   // A function seed runs after mount, on the client only, so the server render and the first client render match.
   useLayoutEffect(() => {
     const { seed, latePivot: pivotOf, spec: first } = lateSeedRef.current;
+    // the seeds run once, and a StrictMode remount repeats this effect
+    lateSeedRef.current = { ...lateSeedRef.current, seed: null, latePivot: null };
     let { pivotSeed: pivot } = lateSeedRef.current;
     let value: Partial<ServerSpec> | undefined;
     if (seed) isolate("defaultSpec", () => (value = seed()));
@@ -121,26 +132,42 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
     setReady(true);
   }, [seedSpec, groups]);
   const live = useRef({ spec, afterChange, source });
+  const byWordRef = useRef(true);
   useLayoutEffect(() => {
     live.current = { spec, afterChange, source };
   });
   const changeSpec = useCallback(
     (next: Partial<ServerSpec>) => {
+      const before = serverSpecKey(live.current.spec);
       const merged = { ...live.current.spec, ...next };
       if (merged.groupBy?.length === 0) delete merged.groupBy;
       if (merged.filterJoin !== "or") delete merged.filterJoin;
+      delete merged.searchByWord;
+      if (!byWordRef.current && splitsPhrase(merged.searchText)) merged.searchByWord = false;
       if (!merged.pivot?.columnIds.length) delete merged.pivot;
       // Two changes in one effect (a URL restore) merge instead of overwriting each other.
       live.current.spec = merged;
       setSpec(merged);
-      live.current.afterChange();
+      // A filter row that waits for its value changes no row, so the page stays.
+      if (serverSpecKey(merged) !== before) live.current.afterChange();
     },
     [setSpec],
   );
-  const onSortChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
-  const onFilterChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
+  const onSortStateChange = useCallback((sorts: SortSpec[]) => changeSpec({ sorts }), [changeSpec]);
+  const onFilterStateChange = useCallback((filters: FilterNode[]) => changeSpec({ filters }), [changeSpec]);
+  // A seeded or controlled spec lacks the marks the grid sets from the columns; the request reads them without a spec change.
+  const [gridFilters, onGridFilters] = useState<readonly FilterNode[] | null>(null);
   const onFilterJoinChange = useCallback((join: "and" | "or") => changeSpec({ filterJoin: join === "or" ? "or" : undefined }), [changeSpec]);
   const onSearchTextChange = useCallback((searchText: string) => changeSpec({ searchText }), [changeSpec]);
+  // The flag reaches the spec only when it changes the answer, so opening Find on one word refetches nothing.
+  const onSearchByWordChange = useCallback(
+    (byWord: boolean) => {
+      if (byWordRef.current === byWord) return;
+      byWordRef.current = byWord;
+      if (splitsPhrase(live.current.spec.searchText)) changeSpec({});
+    },
+    [changeSpec],
+  );
   const onGroupByChange = useCallback((groupBy: readonly string[]) => changeSpec({ groupBy }), [changeSpec]);
   const onPivotChange = useCallback(
     (next: PivotSpec) => {
@@ -155,23 +182,32 @@ export function useServerSpec(source: ServerSpecOptions, afterChange: () => void
   // Keyed by the ids, so an equal controlled pivot keeps its identity and the grid skips the sync.
   const controlled = useMemo(() => {
     if (controlledKey === undefined) return undefined;
-    const columnIds = JSON.parse(controlledKey) as string[];
+    const parsed: unknown = JSON.parse(controlledKey);
+    const columnIds = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
     return columnIds.length ? { columnIds } : null;
   }, [controlledKey]);
   // An ungrouped request with `pivot` is refused, so `pivot` waits in the raw spec until `groupBy` returns.
   const shown = useMemo(() => {
-    const own = controlled === undefined ? spec : controlled === null ? withoutPivot(spec) : { ...spec, pivot: controlled };
+    const unpivoted = controlled === undefined ? spec : controlled === null ? withoutPivot(spec) : { ...spec, pivot: controlled };
+    const own = gridFilters && gridFilters !== unpivoted.filters && filterSpecKey(gridFilters) === filterSpecKey(unpivoted.filters) ? withMarks(unpivoted, gridFilters) : unpivoted;
     if (own.pivot && !own.groupBy?.length) return withoutPivot(own);
     // The grid reads the first pivot column id only, so the request carries that one.
     return own.pivot && own.pivot.columnIds.length > 1 ? { ...own, pivot: { columnIds: own.pivot.columnIds.slice(0, 1) } } : own;
-  }, [spec, controlled]);
+  }, [spec, controlled, gridFilters]);
   const pivot = shown.pivot ?? PIVOT_OFF;
-  return { spec: shown, ready, onSortChange, onFilterChange, onFilterJoinChange, onSearchTextChange, onGroupByChange, pivot, onPivotChange };
+  const [gridStores] = useState<GridStores>(() => new Set());
+  return { spec: shown, ready, onSortStateChange, onFilterStateChange, onFilterJoinChange, onSearchTextChange, onSearchByWordChange, onGroupByChange, pivot, onPivotChange, gridStores, onGridFilters };
 }
 
-/** The result of {@link useServerSpec}: the scroll hook takes it from its caller so the group engine and the flat engine share one spec. */
-/** The spec of a hook, plus the refresh of the other engine while this one does not answer the spec. */
-export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: () => void };
+/** The result of {@link useServerSpec}, shared by the group and flat engines, plus the refresh of the other engine while this one does not answer the spec. */
+export type ServerSpecState = ReturnType<typeof useServerSpec> & { refreshElsewhere?: (() => void) | undefined };
+
+/** `spec` with the grid's filters when their marks change the request; otherwise `spec` itself. */
+function withMarks(spec: ServerSpec, filters: readonly FilterNode[]): ServerSpec {
+  const marked = { ...spec, filters };
+  return serverSpecKey(marked) === serverSpecKey(spec) ? spec : marked;
+}
+
 
 const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   sorts: [...(seed?.sorts ?? EMPTY_SERVER_SPEC.sorts)],
@@ -182,6 +218,12 @@ const specOf = (seed?: Partial<ServerSpec>, groups = false): ServerSpec => ({
   ...(groups && seed?.aggregates?.length ? { aggregates: [...seed.aggregates] } : null),
   ...(groups && seed?.pivot?.columnIds.length ? { pivot: { columnIds: [...seed.pivot.columnIds] } } : null),
 });
+
+/** Whether a search of `text` by word differs from a search of it as one phrase. */
+function splitsPhrase(text: string): boolean {
+  const words = searchWords(text);
+  return text.trim() !== "" && !(words.length === 1 && words[0] === text.trim());
+}
 
 /** `spec` without `pivot`. */
 export function withoutPivot(spec: ServerSpec): ServerSpec {
@@ -197,7 +239,7 @@ type RevalidationInput = {
   /** A request is in flight: a due tick waits until this turns false and then runs once. */
   busy: boolean;
   /** `false` skips the tick and waits for the next one. */
-  canTick?: () => boolean;
+  canTick?: (() => boolean) | undefined;
   /** A change restarts the clock. */
   resetKey: string;
 };
@@ -246,14 +288,14 @@ export function useRevalidation({ interval: raw, onTick, busy, canTick, resetKey
   }, [fire]);
 
   useEffect(() => {
-    if (invalid && isDev() && !clock.current.warned) {
+    if (invalid && process.env.NODE_ENV !== "production" && !clock.current.warned) {
       clock.current.warned = true;
       console.warn("[data-grid-server] revalidateIntervalMs must be a number of milliseconds above 0, so revalidation is off");
     }
   }, [invalid]);
 
   useEffect(() => {
-    if (raised && isDev() && !clock.current.warnedRaised) {
+    if (raised && process.env.NODE_ENV !== "production" && !clock.current.warnedRaised) {
       clock.current.warnedRaised = true;
       console.warn(`[data-grid-server] revalidateIntervalMs below ${MIN_REVALIDATE_INTERVAL} ms is raised to ${MIN_REVALIDATE_INTERVAL} ms`);
     }
@@ -270,13 +312,13 @@ export function useRevalidation({ interval: raw, onTick, busy, canTick, resetKey
       else arm();
     };
     document.addEventListener("visibilitychange", onVisibility);
+    const ticking = clock.current;
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      if (clock.current.timer !== null) clearTimeout(clock.current.timer);
-      clock.current.timer = null;
+      if (ticking.timer !== null) clearTimeout(ticking.timer);
+      ticking.timer = null;
     };
     // `resetKey` restarts the clock.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [interval, resetKey, restart, arm, fire]);
 
   useEffect(() => {
@@ -301,7 +343,7 @@ type ReshapeInput = {
   /** A request is in flight: a due reshape waits until this turns false and then runs once. */
   busy: boolean;
   /** `false` drops a due reshape. */
-  canRun?: () => boolean;
+  canRun?: (() => boolean) | undefined;
   /** A change cancels the pending reshape: the request it starts fetches the rows anyway. */
   resetKey: string;
   warn: (kind: string, message: string) => void;
@@ -365,6 +407,7 @@ export function useReshape({ delay: raw, ordered, run, busy, canRun, resetKey, w
   );
 
   useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
     if (invalid) live.current.warn("reshapeDelayMs", "reshapeDelayMs must be a number of milliseconds above 0, so the reshape delay is off");
     else if (raised) live.current.warn("reshapeDelayMs", `reshapeDelayMs below ${MIN_RESHAPE_DELAY} ms is raised to ${MIN_RESHAPE_DELAY} ms`);
   }, [invalid, raised]);
@@ -396,5 +439,6 @@ type WiringSave = Parameters<typeof registerServerWiring>[1]["wrapSave"];
 
 /** Registers during render, not in `useMemo`: the React Compiler drops a memo whose result is unused. */
 export function useRegisteredWiring(props: { data: readonly unknown[] }, wrapSave: unknown) {
+  // the wiring is erased over the row type; each hook passes its own typed wrapSave
   registerServerWiring(props.data, { props, wrapSave: wrapSave as WiringSave });
 }

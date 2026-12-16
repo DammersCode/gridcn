@@ -50,6 +50,7 @@ export function ExportSelectionButton() {
   const { exportGrid } = useDataGridExport();
   return (
     <button
+      data-grid-keep-selection=""
       onClick={() =>
         exportGrid({
           format: "csv",
@@ -67,7 +68,7 @@ export function ExportSelectionButton() {
 }
 ```
 
-Render the button inside `DataGridProvider`.
+Render the button inside `DataGridProvider`. A press outside the grid clears the cell range before the click handler runs. The `data-grid-keep-selection` attribute on the button keeps it, so that `scope: "selection"` still sees a cell range.
 
 ## ExportGridOptions [#exportgridoptions]
 
@@ -81,12 +82,12 @@ Without a `source`, `scope: "view"` and `scope: "all"` cover the rows the grid h
 
 ## Shape and output [#shape-output]
 
-`columns`, `formatCell`, `output`, `source`, `maxBytes`, `signal`, and `onProgress` are fields of `ExportGridOptions`. `formatCell` returns an `ExportCellValue` (string, number, boolean, `Date`, `null`, or `undefined`). `exportRows(state, options, onBatch)` is the engine of a `source` export. See [Shape the export file](/docs/import-export/shape-export-file).
+`headers`, `columns`, `formatCell`, `output`, `source`, `maxBytes`, `signal`, and `onProgress` are fields of `ExportGridOptions`. `formatCell` returns an `ExportCellValue` (string, number, boolean, `Date`, `null`, or `undefined`). `exportRows(state, options, onBatch)` is the engine of a `source` export. See [Shape the export file](/docs/import-export/shape-export-file).
 
 ### Types [#types]
 
 - `ExportOutput` receives the finished `Blob` and `{ fileName, format, signal }`. It replaces the browser download.
-- `ExportCellContext` is what `formatCell` receives: `value`, `text`, `row`, and `column`.
+- `ExportCellContext` is what `formatCell` receives: `value`, `text`, `row`, `column`, and `signal`.
 - `FormatExportCell` is the type of `formatCell`.
 - `ExportRowsOptions` are the limits and callbacks of an export from a source.
 - `ExportProgress` is `{ rowCount, byteCount }`, the argument of the progress callback.

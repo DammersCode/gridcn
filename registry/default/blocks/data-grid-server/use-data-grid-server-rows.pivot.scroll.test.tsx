@@ -6,13 +6,14 @@ import { fakeServer, rowsOf, type Answer, type Row } from "./group-fake-server.t
 import { MAX_PIVOT_CELLS } from "./group-lists";
 import type { ServerRowsRequest } from "./read-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 const SUM: ServerAggregate = { columnId: "qty", reducer: "sum" };
 const COUNT: ServerAggregate = { columnId: "qty", reducer: "count" };
 const PIVOT_SPEC = { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } };
 const REGIONS = { A: 6, B: 3, C: 2 };
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => drain();
 const idOf = (region: string) => groupIdOf([{ columnId: "region", key: region }]);
 
 function mount(server: { fetchRows: unknown }, extra: Record<string, unknown> = {}, wrapper?: typeof strict) {
@@ -67,7 +68,7 @@ describe("a pivot scroll source", () => {
     const calls = server.fetchRows.mock.calls.length;
     act(() => result.current.refresh());
     await waitFor(() => expect(server.fetchRows.mock.calls.length).toBeGreaterThan(calls));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.groupLayout!.pivot).toBe(held);
     rows.push({ id: "Z", region: "A", city: "Z-c9", qty: 5 });
     act(() => result.current.refresh());
@@ -99,7 +100,7 @@ describe("a pivot scroll source", () => {
     const { result } = mount(server, extra);
     await waitFor(() => expect(result.current.gridProps.groupLayout?.pivot).toBeDefined());
     act(() => result.current.gridProps.onRenderedRowsChange({ start: 0, end: 3 }));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.data).toHaveLength(3);
     expect(server.calls.every((call) => call.childKind === "groups")).toBe(true);
   });
@@ -110,10 +111,10 @@ describe("a pivot scroll source", () => {
     await waitFor(() => expect(result.current.gridProps.groupLayout?.pivot).toBeDefined());
     act(() => result.current.gridProps.onExpandedChange!({ mode: "collapsed", ids: [idOf("A"), idOf("C")] }));
     act(() => result.current.gridProps.onRenderedRowsChange({ start: 0, end: 3 }));
-    await act(settle);
+    await settle();
     act(() => result.current.gridProps.onExpandedChange!({ mode: "expanded", ids: [] }));
     act(() => result.current.gridProps.onRenderedRowsChange({ start: 0, end: 3 }));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.groupLayout!.rows.map((slot) => slot.childCount)).toEqual([0, 0, 0]);
     expect(server.calls.every((call) => call.childKind === "groups")).toBe(true);
   });
@@ -134,7 +135,7 @@ describe("a pivot scroll source", () => {
   it("takes the held set again when the aggregates change", async () => {
     const server = fakeServer(rowsOf(REGIONS));
     const base = { ...PIVOT_SPEC, sorts: [], filters: [], searchText: "" };
-    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, spec, onSpecChange: () => {} }), { initialProps: { spec: base } });
+    const { result, rerender } = renderHook(({ spec }) => useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, spec, onSpecChange: () => {} }), { initialProps: { spec: base } });
     await waitFor(() => expect(result.current.gridProps.groupLayout?.pivot).toBeDefined());
     const held = result.current.gridProps.groupLayout!.pivot;
     rerender({ spec: { ...base, aggregates: [SUM, COUNT] } });
@@ -154,7 +155,7 @@ describe("a pivot scroll source", () => {
     const shown: unknown[] = [];
     const { result, rerender } = renderHook(
       ({ spec }) => {
-        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, spec, onSpecChange: () => {} });
+        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, spec, onSpecChange: () => {} });
         shown.push(rows.gridProps.groupLayout?.pivot);
         return rows;
       },
@@ -168,7 +169,7 @@ describe("a pivot scroll source", () => {
     shown.length = 0;
     rerender({ spec: { ...base, ...change } });
     await waitFor(() => expect(pending).toHaveLength(1));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.groupLayout!.rows).toHaveLength(3);
     expect(result.current.loading).toBe(true);
     expect(shown.every((pivot) => pivot === held)).toBe(true);
@@ -191,7 +192,7 @@ describe("a pivot scroll source", () => {
     act(() => result.current.gridProps.onSearchTextChange(""));
     await waitFor(() => expect(result.current.gridProps.groupLayout?.pivot).toBeDefined());
     late({ groups: [{ key: "stale", childCount: 1, totalRowCount: 1, pivotCells: [1] }], groupCount: 1, totalRowCount: 1, pivotColumns: [{ path: ["stale"], valueIndex: 0 }] });
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.groupLayout!.pivot!.columns).toHaveLength(6);
     expect(result.current.gridProps.groupLayout!.rows.map((slot) => slot.path[0]!.key)).toEqual(["A", "B", "C"]);
   });
@@ -220,13 +221,13 @@ describe("a pivot scroll source", () => {
     const seen = new Set<unknown>();
     renderHook(
       () => {
-        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows as never, loadDelayMs: 0, defaultSpec: PIVOT_SPEC, initialAnswer });
+        const rows = useDataGridServerRows<Row>({ mode: "scroll", fetchRows: server.fetchRows, loadDelayMs: 0, defaultSpec: PIVOT_SPEC, initialAnswer });
         seen.add(rows.gridProps.groupLayout?.pivot);
         return rows;
       },
       { wrapper: strict },
     );
-    await act(settle);
+    await settle();
     expect(seen.size).toBe(1);
     expect([...seen][0]).toMatchObject({ columnId: "city", omitted: 0 });
     expect(server.calls).toHaveLength(0);

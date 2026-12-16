@@ -3,11 +3,11 @@ import type { PointerEvent, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createDataGridStore } from "./create-store";
 import { getInternalActions } from "./internal-actions";
-import type { InternalSyncProps } from "./types";
 import { DataGridProvider, type SelectionChangeDetails, type SelectionState } from "../data-grid";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { useGridInteraction } from "../interaction/use-grid-interaction";
 import type { InteractionLayout } from "../data-grid-sdk";
+import { uniformGeometry } from "../virtualization/row-geometry";
 
 type Row = { id: string; name: string };
 const columns = [{ id: "name", header: "Name", accessorKey: "name" as const }];
@@ -16,7 +16,7 @@ const rows: Row[] = [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", 
 describe("onSelectionChange details.phase", () => {
   it('reports "end" for the press, "drag" for the steps after it, and one "end" with the settled selection on release', () => {
     const onSelectionChange = vi.fn<(next: SelectionState, details: SelectionChangeDetails) => void>();
-    const store = createDataGridStore({ data: rows, columns, getRowId: (row: unknown) => (row as Row).id, onSelectionChange } as unknown as InternalSyncProps);
+    const store = createDataGridStore({ data: rows, columns, getRowId: (row: unknown) => (row as Row).id, onSelectionChange });
     const unsubscribe = getInternalActions(store)._subscribeSelection();
     const internal = getInternalActions(store);
     internal._setSelectionPress(true);
@@ -39,7 +39,7 @@ describe("onSelectionChange details.phase", () => {
     const phases: string[] = [];
     const scrollElement = document.createElement("div");
     document.body.appendChild(scrollElement);
-    const layout: InteractionLayout = { trackLefts: [0], trackRights: [150], rowHeight: 36, dataRowTop: 36, pinnedBottomHeight: 0, pinnedLeftWidth: 0, pinnedRightWidth: 0, pins: [undefined] };
+    const layout: InteractionLayout = { trackLefts: [0], trackRights: [150], rowGeometry: uniformGeometry(1_000_000, 36), dataRowTop: 36, pinnedBottomHeight: 0, pinnedLeftWidth: 0, pinnedRightWidth: 0, pins: [undefined] };
     const wrapper = ({ children }: { children: ReactNode }) => (
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} onSelectionChange={(_, details) => phases.push(details.phase)}>
         {children}

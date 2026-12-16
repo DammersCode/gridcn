@@ -250,7 +250,7 @@ describe.each([
     expect(inner.groups.reduce((sum, group) => sum + group.totalRowCount, 0)).toBe(red.length);
     const rows = (await call({ groupBy: ["tag"], path: [{ columnId: "tag", key: "red" }] })) as unknown as { rows: Record<string, unknown>[] };
     expect(rows.rows.map((row) => row["id"]).sort()).toEqual(red.map((row) => row.id).sort());
-    await expect(scoped.fetchRows(body({ groupBy: ["tag"] }), {} as never)).rejects.toThrow();
+    await expect(scoped.fetchRows(body({ groupBy: ["tag"] }), {})).rejects.toThrow();
   });
 
   it("refuses a serverOnly group or aggregate column and the requests it cannot answer", async () => {

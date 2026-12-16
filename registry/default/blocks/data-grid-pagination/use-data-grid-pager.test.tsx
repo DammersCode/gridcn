@@ -30,7 +30,7 @@ describe("useDataGridPager", () => {
 
   it("the total follows a filter over every page", () => {
     const { result } = setup();
-    act(() => result.current.api.actions.setFilters([{ columnId: "n", operator: "gte", value: "20" }]));
+    act(() => result.current.api.actions.setFilterState([{ columnId: "n", operator: "gte", value: "20" }]));
     expect(result.current.pager).toMatchObject({ totalRowCount: 3, pageCount: 1 });
   });
 
@@ -73,6 +73,20 @@ describe("useDataGridPager, edge cases", () => {
     );
     const { result } = renderHook(() => ({ pager: useDataGridPager().pager, requested: useDataGridSelector<unknown, number>((s) => s.page) }), { wrapper });
     expect(result.current.requested).toBe(5);
+  });
+
+  it("clamps a deep-linked page once the rows arrive after an empty start", () => {
+    let data: Row[] = [];
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={data} columns={columns} getRowId={(row) => row.id} defaultPageSize={10} defaultPage={5}>
+        {children}
+      </DataGridProvider>
+    );
+    const { result, rerender } = renderHook(() => ({ pager: useDataGridPager().pager, requested: useDataGridSelector<unknown, number>((s) => s.page) }), { wrapper });
+    data = rows.slice(0, 5);
+    rerender();
+    expect(result.current.pager.page).toBe(1);
+    expect(result.current.requested).toBe(1);
   });
 
   it("a controlled pageSize of null shows every row and reports setPageSize(null)", () => {

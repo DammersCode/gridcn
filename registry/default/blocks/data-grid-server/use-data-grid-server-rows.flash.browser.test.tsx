@@ -1,4 +1,4 @@
-import { createRef, useState, type CSSProperties, type RefObject } from "react";
+import { createRef, useState, type RefObject } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, defineColumns, type DataGridApi, type ServerSpec } from "@/registry/default/blocks/data-grid/data-grid";
@@ -76,7 +76,7 @@ function Harness({ setup, fetchRows, handles }: { setup: Setup; fetchRows: (requ
   const server = useDataGridServerRows<Row>(options as never) as Server;
   handles.server.current = server;
   return (
-    <div style={{ height: 400, width: 700, ...(setup.barDelay ? { "--grid-loading-bar-delay": setup.barDelay } : null) } as CSSProperties}>
+    <div style={{ height: 400, width: 700, ...(setup.barDelay ? { "--grid-loading-bar-delay": setup.barDelay } : null) }}>
       <DataGrid ref={handles.api} {...server.gridProps} columns={columns} labels={labels} className="h-100 w-175" aria-label="Flash" />
     </div>
   );
@@ -103,10 +103,10 @@ const headerChanges = (before: FrameSample, after: FrameSample) => after.header 
 const pivoted = (setup: Setup) => setup.spec.pivot !== undefined || setup.pivot !== undefined;
 
 const ACTIONS: Action[] = [
-  { name: "sort", lands: (before, after, setup) => (setup.spec.groupBy ? null : rowsChange(before, after)), fetches: true, run: ({ api, grouped }) => api.actions.setSorts([{ columnId: grouped ? "region" : "qty", direction: "desc" }]) },
+  { name: "sort", lands: (before, after, setup) => (setup.spec.groupBy ? null : rowsChange(before, after)), fetches: true, run: ({ api, grouped }) => api.actions.setSortState([{ columnId: grouped ? "region" : "qty", direction: "desc" }]) },
   { name: "filter", fetches: true, run: ({ spec, setSpec }) => setSpec({ ...spec, filters: [{ columnId: "qty", operator: "gt", value: "0" }] }) },
-  { name: "search", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setSearch("a") },
-  { name: "search with no hit", lands: (_, after) => after.empty, fetches: true, run: ({ api }) => api.actions.setSearch("zzz") },
+  { name: "search", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setSearchText("a") },
+  { name: "search with no hit", lands: (_, after) => after.empty, fetches: true, run: ({ api }) => api.actions.setSearchText("zzz") },
   { name: "groupBy", lands: (before, after, setup) => (setup.mode === "pages" && !setup.spec.groupBy ? null : rowsChange(before, after)), fetches: (setup) => setup.mode === "scroll" || setup.spec.groupBy !== undefined, run: ({ api, grouped }) => api.actions.setGroupBy(grouped ? ["city"] : ["region"]) },
   { name: "ungroup", lands: rowsChange, fetches: true, run: ({ api }) => api.actions.setGroupBy([]), applies: (setup) => setup.spec.groupBy !== undefined },
   { name: "pivot column", lands: headerChanges, fetches: true, run: ({ spec, setSpec }) => setSpec({ ...spec, pivot: { columnIds: ["city"] } }), applies: (setup) => setup.spec.pivot !== undefined },
@@ -124,7 +124,13 @@ const frames = (count: number) => new Promise<void>((resolve) => {
   step(count);
 });
 
-async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number) {
+/** Holds until the loading bar paints, then one frame more so a held sample records it. */
+async function afterBarShows() {
+  for (let i = 0; i < 600 && !sampleGrid().loadingBar; i++) await frames(1);
+  await frames(1);
+}
+
+async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number | "bar") {
   const gate = gatedServer(setup.cursor === true, setup.rows);
   const handles: Handles = { api: createRef<DataGridApi<Row>>(), server: { current: null }, setSpec: { current: () => {} }, setLabels: { current: () => {} } };
   const screen = await render(<Harness setup={setup} fetchRows={gate.fetchRows} handles={handles} />);
@@ -144,7 +150,7 @@ async function flashOf(setup: Setup, action: Action, releaseAfterMs?: number) {
   const samples = await recordAcross(
     () => {
       action.run({ api: handles.api.current!, server: handles.server.current!, spec: handles.server.current!.spec, setSpec: handles.setSpec.current, setLabels: handles.setLabels.current, grouped: (setup.spec.groupBy?.length ?? 0) > 0 });
-      void (releaseAfterMs === undefined ? frames(4) : new Promise((resolve) => setTimeout(resolve, releaseAfterMs))).then(() => {
+      void (releaseAfterMs === undefined ? frames(4) : releaseAfterMs === "bar" ? afterBarShows() : new Promise((resolve) => setTimeout(resolve, releaseAfterMs))).then(() => {
         released = true;
         gate.release();
       });
@@ -167,7 +173,7 @@ describe("a server grid whose answer to a new spec fails", () => {
       await vi.waitFor(() => expect(sampleGrid().busy || sampleGrid().rows === "").toBe(false));
       const before = sampleGrid();
       gate.hold();
-      handles.api.current!.actions.setSearch("a");
+      handles.api.current!.actions.setSearchText("a");
       await frames(4);
       gate.release(true);
       await vi.waitFor(() => expect(handles.server.current!.status).toBe("error"));
@@ -216,7 +222,7 @@ describe("a held server grid shows the loading bar only for a slow answer", () =
     });
 
     it(`shows the bar after the show delay for a slow answer (${setup.name})`, async () => {
-      const { flashes, heldBusy, samples } = await flashOf(setup, filter, 600);
+      const { flashes, heldBusy, samples } = await flashOf(setup, filter, "bar");
       expect(flashes.slice(0, 3)).toEqual([]);
       expect(heldBusy).toBe(true);
       const shown = samples.filter((sample) => sample.loadingBar && !sample.released);
@@ -273,7 +279,7 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     grid.scrollTop = 6000;
     grid.dispatchEvent(new Event("scroll"));
     await vi.waitFor(() => expect(sampleGrid().busy || sampleGrid().placeholders > 0).toBe(false));
-    handles.api.current!.actions.setSearch("A c1");
+    handles.api.current!.actions.setSearchText("A c1");
     await vi.waitFor(() => expect(!sampleGrid().busy && sampleGrid().rows.split("\n").every((row) => row.startsWith("Ac1"))).toBe(true));
     await frames(3);
     const before = sampleGrid();
@@ -281,7 +287,7 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     let released = false;
     const samples = await recordAcross(
       () => {
-        handles.api.current!.actions.setSearch("");
+        handles.api.current!.actions.setSearchText("");
         void frames(4).then(() => {
           released = true;
           gate.release();
@@ -299,6 +305,36 @@ describe("a scrolled server grid whose row count grows back after a shrink", () 
     const shown = [...canvas.querySelectorAll<HTMLElement>("[role=row][data-grid-row-index]")].map((row) => Number(row.dataset["gridRowIndex"]));
     expect(Math.min(...shown)).toBe(ranges.at(-1)!.start);
     expect(Math.max(...shown) + 1).toBe(ranges.at(-1)!.end);
+    await screen.unmount();
+  });
+});
+function FirstLoad({ fetchRows }: { fetchRows: (request: ServerRowsRequest<never>) => Promise<unknown> }) {
+  const server = useDataGridServerRows<Row>({ fetchRows: fetchRows as never, defaultPageSize: 4 } as never) as Server;
+  return (
+    <div style={{ height: 400, width: 700 }}>
+      <DataGrid {...server.gridProps} columns={columns} className="h-100 w-175" aria-label="First load" />
+    </div>
+  );
+}
+
+describe("the first answer of a pages source", () => {
+  it.each([
+    ["rows", ROWS, false],
+    ["no rows", [], true],
+  ] as const)("with %s commits the empty state only after an answer with zero rows", async (_name, rows, empty) => {
+    let answer: (() => void) | undefined;
+    const fetchRows = (request: ServerRowsRequest<never>) => new Promise((resolve) => (answer = () => resolve({ rows: rows.slice(request.start, request.end), totalRowCount: rows.length })));
+    let emptyInserted = false;
+    const observer = new MutationObserver((records) => {
+      for (const record of records) for (const node of record.addedNodes) if (node instanceof Element && node.matches("[data-grid-empty-state], :has([data-grid-empty-state])")) emptyInserted = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const screen = await render(<FirstLoad fetchRows={fetchRows} />);
+    await expect.poll(() => answer !== undefined).toBe(true);
+    answer!();
+    await expect.poll(() => document.querySelector(empty ? "[data-grid-empty-state]" : "[role=gridcell]") !== null).toBe(true);
+    observer.disconnect();
+    expect(emptyInserted).toBe(empty);
     await screen.unmount();
   });
 });

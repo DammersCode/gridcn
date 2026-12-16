@@ -1,18 +1,18 @@
 ---
 title: Export
-icon: Upload
+icon: Download
 description: Download the rows of the grid as a CSV or XLSX file, or print them as a paged table, from a toolbar button or from code.
 type: feature
 aliases: ["csv export", "xlsx export", "xlsx download", "csv injection", "formula injection", "print"]
 ---
 
-Export writes the rows of the grid to a CSV or XLSX file. `DataGridExportButton` adds a toolbar button for it, and `exportGrid` does the same from code. In the demo, the toolbar button downloads the rows as XLSX or CSV:
+Export writes the rows of the grid to a CSV or XLSX file. `DataGridExportButton` adds a toolbar button for it, and `exportGrid` of `useDataGridExport()` does the same from code. In the demo, the toolbar button downloads the rows as XLSX or CSV:
 
 <ComponentPreview name="data-grid-io-demo" />
 
 <InstallCommand item="data-grid-io" manual manualSlot={<ManualInstall item="data-grid-io" />} />
 
-The add-on depends on `hucre` (pinned to 1.1.0) for XLSX and on `papaparse` for CSV import. `papaparse` loads with the add-on. The grid loads `hucre` on the first XLSX or XLS read or write.
+The add-on depends on `hucre` 1.1.0 for XLSX and on `papaparse` for CSV import. npm saves `hucre` as `^1.1.0`. Remove the `^` to pin it. The grid loads `papaparse` on the first CSV or TSV import, and `hucre` on the first XLSX or XLS read or write.
 
 ## Download a file [#export]
 
@@ -38,7 +38,7 @@ export function OrdersGrid() {
       <DataGridToolbar>
         <DataGridExportButton options={{ fileName: "orders" }} />
       </DataGridToolbar>
-      <DataGridRoot className="h-80">
+      <DataGridRoot aria-label="Rows" className="h-80">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -47,7 +47,7 @@ export function OrdersGrid() {
 }
 ```
 
-The button opens a menu with XLSX and CSV. With one format and no `source`, such as `formats={["csv"]}`, a click exports at once. The `options` prop passes every `exportGrid` option except `format`. `onError(error, format)` receives the error and the format of a failed export. Without it, a failure logs a warning in development only.
+The button opens a menu with XLSX and CSV. With one format and no `source`, such as `formats={["csv"]}`, a click exports at once. The `options` prop passes every `exportGrid` option except `format`. `onError` gets an `export-failed` event with `retry` and the failed `format`. Without it, a failure goes to the grid's [`onError`](/docs/events-state/event-shapes#operational-errors), else to a development warning.
 
 To start an export from your own control, call `exportGrid` from `useDataGridExport()`:
 
@@ -70,10 +70,12 @@ export function ExportAllButton() {
 
 `scope` picks the rows:
 
-- `view` (default) writes the rows of the current view, in sort order and after the filters. A grid that pages its view writes every page. Quick search does not narrow the view, so it does not narrow the export.
+- `view` (default) writes the rows of the current view, in sort order and after the filters. A grid that pages its view writes every page. A client search hides rows unless `searchMode="highlight"`, so it narrows the export too.
 - `page` writes the rows of the shown page. A grid without paging treats it as `view`.
 - `all` writes every row of `data` in data order, whatever the sort and the filters.
-- `selection` writes the rows that a cell range or a checked row marker covers, in view order. With `'until-cleared'` or `'across-filters'`, one checked row limits the export to the checked rows. [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions) exports the checked rows from a button.
+- `selection` writes the rows that a cell range or a checked row marker covers, in view order. With `'until-cleared'` or `'across-filters'`, one checked row limits the export to the checked rows.
+- `checked-rows` writes only the checked rows. See [Run bulk actions](/docs/recipes-custom-code/run-bulk-actions).
+- `ranges` writes the rows of the cell ranges, not the checked rows.
 
 Without `columns`, every scope writes the visible columns in view order. [Shape the export file](/docs/import-export/shape-export-file) picks other columns, hidden ones included. A cell range that covers part of a row still writes the whole row. `includeHeaders: false` drops the header row. `maxRows` keeps the first rows only and does not count the header row. When it cuts rows, the console warns in development.
 
@@ -81,9 +83,9 @@ Without `columns`, every scope writes the visible columns in view order. [Shape 
 
 Export writes each cell as the text that its cell type's `toText` gives. If `processCellForClipboard` is unset, copy gives the same text.
 
-A CSV file holds UTF-8 text with a byte order mark. Excel reads UTF-8 from a file that starts with that mark. Set `csvBom: false` for a reader that fails on the mark. `csvDelimiter` sets the separator (comma by default). The writer quotes a field that holds the delimiter, a quote, or a line break. Lines end with CRLF.
+A CSV file holds UTF-8 text with a byte order mark. Excel reads UTF-8 from a file that starts with that mark. Set `csvBom: false` for a reader that fails on the mark. `csvDelimiter` sets the separator (comma by default). The writer quotes a field that holds the delimiter, a quote, a line break, `;`, or a tab. Lines end with CRLF.
 
-A cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return gets a leading single quote. Plain numbers stay as they are, also in exponent form such as `-1e-7`. Spreadsheets read the quote as a text marker, so a cell such as `=HYPERLINK("http://x")` opens as text and does not run.
+A cell that starts with a formula character, listed in the warning below, gets a leading single quote. Plain numbers stay as they are, also in exponent form such as `-1e-7`. Spreadsheets read the quote as a text marker, so a cell such as `=HYPERLINK("http://x")` opens as text and does not run.
 
 <Callout type="warn">
   `sanitizeFormulas: false` writes the raw text. A spreadsheet runs a cell that starts with `=` as a formula. Set it only for a program that expects the exact text.
@@ -93,7 +95,7 @@ A cell that starts with `=`, `+`, `-`, `@`, a tab, or a carriage return gets a l
 
 ## Write an XLSX file
 
-An XLSX file holds one compressed sheet. A `number` column writes number cells. A `date` column writes date cells, and a `checkbox` column writes boolean cells. Excel can sum and sort them. Every other cell is a text cell with its `toText` string. A string never runs as a formula there. To write other typed cells, or to write a built-in column as text, return the value from [`formatCell`](/docs/import-export/shape-export-file#cell-values).
+An XLSX file holds one compressed sheet of at most 1,048,576 rows. A `number`, `date`, or `checkbox` column writes number, date, or boolean cells, which Excel can sum and sort. Every other cell is a text cell with its `toText` string. A string never runs as a formula there. To write other typed cells, or to write a built-in column as text, return the value from [`formatCell`](/docs/import-export/shape-export-file#cell-values).
 
 `sheetName` names the sheet (`Sheet1` by default). An export rejects a name that Excel does not allow:
 
@@ -124,24 +126,24 @@ export function useUploadWorkbook() {
 
 ## Print
 
-`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Print takes the same `scope` as export. It prints visible columns in view order.
+`printGrid(state, options)` fills a hidden frame with a plain table of the rows and opens the browser print dialog. It returns a promise of `{ rowCount, truncated }`. The dialog's "Save as PDF" creates a PDF. Call `useDataGridPrint()` inside the provider, or place `DataGridPrintButton` in the toolbar. The [Print example](/docs/basic-examples/print-example) shows the button with a page size picker. Its `scope` takes the export scopes, with visible columns in view order.
 
 - Each cell shows the display text of its cell type (`toDisplayText`, else `toText`), so a formatted value prints as it reads on screen.
 - A cell aligns with the `align` of its cell type, in reading direction, so an end-aligned number stays at the end in a right-to-left page.
 - A `cellClassName` does not reach the printed table.
+- Outside a pivot, print and export write data rows only. A detail row never shows, and a tree row has no indent. Under a pivot, they write the pivot rows: see [Pivot server rows](/docs/data-modes/pivot-server-rows#limits).
 - A call while a print frame is open replaces that frame and aborts a `source` that is still loading.
 - Print does nothing during server rendering.
 - `title` prints as a heading and sets the document title.
 - `orientation` defaults to `landscape` above 6 visible columns, else `portrait`.
-- `paperSize` is `"A4"` (default), `"A3"`, `"Letter"`, or `"Legal"`.
-- `maxRows` defaults to 10,000. A 500,000-cell ceiling cuts it further. `NaN` reads as the default, and a negative value counts as 0. A cut table ends with a note such as "Printed 10000 of 25000 rows".
+- `maxRows` defaults to 10,000. A 500,000-cell ceiling cuts it further. A cut table ends with a note such as "Printed 10,000 of 25,000 rows".
 - `direction` is `"ltr"` or `"rtl"`. It defaults to the reading direction of the page that prints.
 - A cell text over 32,767 characters is cut, as in XLSX.
 - `headers` maps a column id to its header text.
 - `css` adds rules after the built-in ones, in a second `<style>` node. It is text only and at most 65,536 characters. Build it from constants: a cell value in `css` can load a remote URL.
 - `signal` cancels the print. The promise rejects with the reason and no dialog opens.
-- `source` prints the whole server result, as in [Export the whole result](/docs/import-export/export-whole-result). It takes the export bounds: 1,000-row slices, `maxRows`, and the 500,000-cell ceiling. A cut table ends with a note such as "Printed the first 10000 rows".
-- `DataGridPrintButton` passes its `options` prop to `printGrid`. It sets `aria-busy` while a `source` loads, aborts the load on unmount, and a second click replaces the run.
+- `source` prints the whole server result, as in [Export the whole result](/docs/import-export/export-whole-result). It takes the export bounds: 1,000-row slices, `maxRows`, and the 500,000-cell ceiling. A cut table ends with a note such as "Printed the first 10,000 rows".
+- `DataGridPrintButton` passes its `options` prop to `printGrid`. It sets `aria-busy` while a `source` loads, aborts the load on unmount, and a second click replaces the run. A failed print goes to its `onError` prop, else to the grid's [`onError`](/docs/events-state/event-shapes#operational-errors), else to a development warning.
 
 ## Server mode
 

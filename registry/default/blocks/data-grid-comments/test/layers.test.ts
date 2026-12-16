@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createCommentEngine } from "../comment-engine";
-import { DEFAULT_COMMENTS_LABELS } from "../labels";
+import { DEFAULT_COMMENTS_LABELS, resolveCommentsLabels } from "../labels";
 import { commentMenuItems, createMenuItemsResolver } from "../menu-items";
 import type { CellComment, UseDataGridCommentsOptions } from "../types";
 
@@ -23,6 +23,12 @@ describe("comments labels layers", () => {
     expect(labels.locale).toBe("de-DE");
     expect(labels.save).toBe("Sichern");
     expect(labels.cancel).toBe("Hook cancel");
+  });
+
+  it("writes the counter in the grid locale", () => {
+    const engine = make();
+    engine.attachGrid({ readOnly: () => false, saveStatus: () => undefined, open: () => true, gridLabels: () => ({ locale: "de-DE" }) });
+    expect(engine.labels().counter(1234, 2000)).toBe("1.234 / 2.000");
   });
 
   it("lets a hook locale beat the grid locale", () => {
@@ -62,5 +68,18 @@ describe("menu items", () => {
     const once = resolve(ctx, [{ id: "copy" }]);
     expect(once.map((i) => i.id)).toEqual(["copy", "sep-comments", "comments"]);
     expect(resolve(ctx, once as { id: string }[])).toBe(once);
+  });
+});
+
+describe("failure labels", () => {
+  it("reads the save failure text from the default, the grid labels, then the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).saveFailed).toBe("The comment could not be saved.");
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }).saveFailed).toBe("Grid text");
+    expect(resolveCommentsLabels({ locale: "en", comments: { saveFailed: "Grid text" } }, { saveFailed: "Hook text" }).saveFailed).toBe("Hook text");
+  });
+
+  it("reads the load failure text from the default and the hook labels", () => {
+    expect(resolveCommentsLabels(undefined).loadFailed).toBe("Could not load comments.");
+    expect(resolveCommentsLabels(undefined, { loadFailed: "Hook text" }).loadFailed).toBe("Hook text");
   });
 });

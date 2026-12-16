@@ -5,7 +5,9 @@ icon: Cloud
 type: example
 ---
 
-A server grid sends its spec (`sorts`, `filters`, `searchText`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and sends it over PostgREST through your Supabase client. Each filter tree goes into one `or=(...)`, with every value quoted and escaped. This route serves an `items` table with an `id`, a `name`, and a `qty`.
+A server grid sends its spec (`sorts`, `filters`, `filterJoin`, `searchText`, `searchByWord`) and a row range (`start`, `end`) to your route. The [query layer](/docs/data-modes/query-layer) checks the request and sends it over PostgREST through your Supabase client. Each filter tree goes into one `or=(...)`, with every value quoted and escaped. This route serves an `items` table with an `id`, a `name`, and a `qty`.
+
+<ComponentPreview name="data-grid-server-query-demo" />
 
 <InstallCommand item="data-grid-server-query-supabase" />
 
@@ -38,7 +40,7 @@ export function itemsQuery(auth: string) {
 
 ```ts title="app/api/grid/route.ts"
 import { handleGridRequest } from "@/components/data-grid-server-query/data-grid-server-query";
-import { itemsQuery } from "./items-query";
+import { itemsQuery } from "../../../lib/items-query";
 
 export const POST = (req: Request) => {
   const auth = req.headers.get("Authorization");
@@ -78,11 +80,11 @@ A pivot takes 1 to 4 `groupBy` levels. The grid function answers the pivot keys 
 
 ## Limits [#limits]
 
-- `maxRows` (default 1,000) is the `max-rows` setting of PostgREST, which cuts an answer without an error. A read of more rows goes to `rpc`. Without `rpc`, creation throws while `limits.maxPageSize` is `maxRows` or more. Then set `rpc`, or lower `limits.maxPageSize`.
+- `maxRows` (default 1,000) is the `max-rows` setting of PostgREST, which cuts an answer without an error. A read of more rows goes to `rpc`. Without `rpc`, `limits.maxPageSize` defaults to `min(1000, maxRows - 1)`.
 - `maxUrlLength` (default 8,000) bounds the request URL. A longer request goes to `rpc`.
 - A literal `*` in a LIKE filter or the quick search answers `unsupported-value`, because PostgREST reads it as a wildcard.
 - LIKE filters on a native enum or uuid column answer `unsupported`.
-- The grid function caps the plan: `max_plan_bytes` 16 MiB, `max_nodes` 50,000, `max_list` 200,000, and `max_pivot_columns` 200 cells per group by default. The first three far exceed the adapter's plans. A wrapper can pass lower values by name to `gridcn.grid_query`. A lower `max_pivot_columns` cuts pivot keys, and `pivotOmitted` counts the cut columns. Keep it at or above the number of values of one request.
+- The grid function caps the plan: `max_plan_bytes` 16 MiB, `max_nodes` 50,000, `max_list` 200,000, and `max_pivot_columns` 200 cells per group by default. The first three far exceed the adapter's plans. A wrapper can pass other values to `gridcn.grid_query`. `max_limit` (1,001) must exceed `maxPageSize`. A lower `max_pivot_columns` cuts pivot keys, and `pivotOmitted` counts the cut columns. Keep it at or above the number of values of one request.
 - Keep the `gridcn` schema out of the exposed schemas of PostgREST, so calls go through a wrapper.
 - The grid function groups a `timestamp` or `timestamptz` column by its millisecond. A group drills to every row of its millisecond, such as the rows that `now()` filled.
 - Map scalar columns only. A group level on a composite column cannot open its groups, and an array pivot column fails with an error. A composite column mapped as `text` reads as `[object Object]`.
@@ -99,6 +101,8 @@ A `where` is safe only as the sole argument of one `.or()`, as in `.update(value
 
 ## Related
 
-- [Query layer](/docs/data-modes/query-layer): the column map, the route, and `rowScope`
-- [Query layer reference](/docs/contracts/query-layer-reference): every option, limit, and error code
+- [Query layer](/docs/data-modes/query-layer)
+- [Query layer reference](/docs/contracts/query-layer-reference)
 - [Pivot server rows](/docs/data-modes/pivot-server-rows#query-layer): pivots through the grid function
+- [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example)
+- [Prisma example](/docs/server-data-examples/orm-examples/prisma-example)

@@ -1,0 +1,61 @@
+---
+title: Select and checkbox
+icon: SquareCheck
+description: Offer one value from a fixed list of choices, tint the choices with colors, and toggle a boolean in a checkbox cell.
+type: feature
+aliases: ["dropdown", "select cell", "dropdown column", "checkbox column", "boolean column"]
+---
+
+A status or a role takes one value from a short, fixed list. A `select` cell holds that value and picks it from `choices`. A yes-or-no value takes a `checkbox` cell, which toggles in place. For several choices per cell, use the [multi-select column](/docs/cell-types/multi-select-cell). For choices that a server searches, use the [lookup cell](/docs/cell-types/lookup-cell).
+
+The Status column of the demo is a `select` column with a color on each choice. The Done column is a `checkbox` column:
+
+<ComponentPreview name="data-grid-select-checkbox-demo" />
+
+## Select [#select]
+
+A `select` cell stores the choice `value`, and a filter matches it. Display, search, sort, and copy use the `label`. Copy writes the `value` when the label reads as another choice on paste, such as an empty or a duplicate label. A string is its own value and label. Other values show as they are.
+
+A choice with a `color`, any CSS color such as `var(--chart-1)`, shows as a tinted chip. The editor list shows a dot of that color. Sort, filter, copy, paste, and export do not read `color`.
+
+Paste accepts a choice value, or a label in any letter case. Other text leaves the cell unchanged, and the grid reports it to `onValidationError`. Blank text empties the cell. Picking a choice commits at once.
+
+Pass a new `choices` array to change it, and never change it in place.
+
+This column has two choices, one with a color:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Person = { id: string; role: string | null };
+
+const columns = defineColumns<Person>()([
+  {
+    id: "role",
+    header: "Role",
+    accessorKey: "role",
+    type: "select",
+    options: {
+      choices: [
+        { value: "admin", label: "Admin", color: "var(--chart-1)" },
+        { value: "user", label: "User" },
+      ],
+    },
+  },
+]);
+```
+
+## Checkbox [#checkbox]
+
+A `checkbox` cell toggles in place and has no editor. A locked cell does not toggle. A toggle asks `onBeforeEditStart`. If `validate` rejects the new value, `onValidationError` reports it with `source: "edit"`. Copy writes `true` or `false`. Paste reads `true`, `1`, `yes`, `x`, and `on` in any letter case as `true`, and `false`, `0`, `no`, `off`, and blank text as `false`. Other text leaves the cell unchanged, and the grid reports it to `onValidationError`.
+
+## Server mode
+
+In server mode, filters send the choice `value`, not the `label`.
+
+## Related
+
+- [Built-in cell types](/docs/cell-types/built-cell-types): every type and its options.
+- [Multi-select column](/docs/cell-types/multi-select-cell): several choices per cell.
+- [Validation](/docs/editing-cells/validation): reject values by column.
+- [Cell type model](/docs/concepts/cell-type-model): the value pipeline behind every type.

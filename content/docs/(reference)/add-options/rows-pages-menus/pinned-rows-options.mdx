@@ -6,7 +6,7 @@ type: reference
 aliases: ["totals row options", "aggregate options", "totals band"]
 ---
 
-`useDataGridPinnedRows` returns a plugin that pins rows above or below the data rows. `aggregateRow` and `serverAggregateRow` declare a totals row that the band computes. `useDataGridAggregate` reduces columns into a row, and `DataGridAggregateReporter` carries that row out of the provider. The rules for pinned rows are on [Pinned rows](/docs/rows-pages-menus/pinned-rows).
+`useDataGridPinnedRows` returns a plugin that pins rows above or below the data rows. `aggregateRow` and `serverAggregateRow` declare a totals row that the band computes. `useDataGridAggregate` reduces columns into a row, and the deprecated `DataGridAggregateReporter` carries that row out of the provider. The rules for pinned rows are on [Pinned rows](/docs/rows-pages-menus/pinned-rows).
 
 | Symbol | Purpose | Guide |
 | --- | --- | --- |
@@ -15,13 +15,13 @@ aliases: ["totals row options", "aggregate options", "totals band"]
 | [`serverAggregateRow`](#serveraggregaterow) | Declares a totals row from your server | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | [`useDataGridServerAggregate`](#usedatagridserveraggregateoptions) | Reads totals that your server computes | [Show totals from a server](/docs/data-modes/show-server-totals) |
 | [`useDataGridAggregate`](#usedatagridaggregateoptions) | Reduces columns into a row | [Pinned rows](/docs/rows-pages-menus/pinned-rows#computing-a-totals-row) |
-| [`DataGridAggregateReporter`](#datagridaggregatereporterprops) | Carries the row out of the provider | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
+| [`DataGridAggregateReporter`](#datagridaggregatereporterprops) | Deprecated. Carries the row out of the provider | [Pinned rows](/docs/rows-pages-menus/pinned-rows) |
 
 ## useDataGridPinnedRows [#usedatagridpinnedrowsoptions]
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-pinned-rows/use-data-grid-pinned-rows.tsx" name="UseDataGridPinnedRowsOptions" />
 
-The result is `{ plugin, serverAggregates }`, typed `UseDataGridPinnedRowsResult`. Pass the plugin in `plugins`. `serverAggregates` lists the result of each `serverAggregateRow` entry. The plugin keeps its identity while the entries of `topRows` and `bottomRows` and the `status` stay equal. A row object counts by identity. An `aggregateRow` or `serverAggregateRow` counts by its content, so an inline array and an inline `aggregateRow` are fine.
+The result is `{ plugin, serverAggregates }`, typed `UseDataGridPinnedRowsResult`. Pass the plugin in `plugins`. `serverAggregates` lists the result of each `serverAggregateRow` entry. The plugin keeps its identity while the entries of `topRows` and `bottomRows` and the `status` stay equal. A plain row object counts by its own keys and values. Another row, such as a class instance, counts by identity. An `aggregateRow` or `serverAggregateRow` counts by its content, so an inline array and an inline `aggregateRow` are fine.
 
 ### status [#status]
 
@@ -45,7 +45,7 @@ The result is `{ plugin, serverAggregates }`, typed `UseDataGridPinnedRowsResult
 
 ## useDataGridServerAggregate [#usedatagridserveraggregateoptions]
 
-`useDataGridServerAggregate(options)` and `DataGridServerAggregateReporter` (the same options plus `onChange`) show totals that your server computes. The steps are on [Show totals from a server](/docs/data-modes/show-server-totals).
+`useDataGridServerAggregate(options)` shows totals that your server computes. The deprecated `DataGridServerAggregateReporter` takes the same options plus `onChange`. The steps are on [Show totals from a server](/docs/data-modes/show-server-totals).
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-pinned-rows/use-data-grid-server-aggregate.ts" name="UseDataGridServerAggregateOptions" />
 
@@ -67,8 +67,8 @@ A reducer has the type `AggregateReducer`: a name or a function.
 
 | Reducer | Result |
 | --- | --- |
-| `"sum"`, `"avg"`, `"min"`, `"max"` | The reducer uses finite numbers only. It skips numeric strings, `NaN`, dates, `null`, and `undefined`. With no number left, the result is `null`. |
-| `"count"` | The number of values that are not `null`, `undefined`, or `""` |
+| `"sum"`, `"avg"`, `"min"`, `"max"` | The reducer uses finite numbers. It skips numeric strings, `NaN`, `null`, and `undefined`. `min` and `max` also read a `Date` or ISO date text, and give the value as written. `sum` and `avg` skip dates. With nothing left to read, the result is `null`. |
+| `"count"` | The number of values that are not `null`, `undefined`, `""`, or an empty array |
 | `(values, rows) => unknown` | Your result. `values` holds every resolved value, empty ones included. `rows` holds the source rows. |
 
 The grid resolves values through `accessorKey` or `accessorFn`, so a computed column aggregates correctly. The result uses column ids as keys. `aggregateRow` shows it in the band. See [Totals row](/docs/rows-pages-menus/pinned-rows#computing-a-totals-row). The hook ignores a key of `specs` that matches no column id, and development builds warn once. `scope: "view"` (default) covers every row that the sort and filter leave, all pages of a client-paged grid.
@@ -77,7 +77,7 @@ The grid resolves values through `accessorKey` or `accessorFn`, so a computed co
 
 ## DataGridAggregateReporter [#datagridaggregatereporterprops]
 
-The reporter sits inside the provider and calls `onChange` with the row, so a component outside the provider can show it. It renders nothing.
+`DataGridAggregateReporter` is deprecated, and development builds warn once. Pin `aggregateRow(specs)` in a band, or call `useDataGridAggregate` in a component under the provider. The reporter sits inside the provider and calls `onChange` with the row. It renders nothing.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-pinned-rows/use-data-grid-aggregate.ts" name="DataGridAggregateReporterProps" />
 
@@ -113,7 +113,7 @@ export function PricesGrid() {
   const { plugin } = useDataGridPinnedRows({ bottomRows: [TOTALS] });
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       plugins={[plugin]}

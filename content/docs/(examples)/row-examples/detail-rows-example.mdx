@@ -1,0 +1,76 @@
+---
+title: "Detail rows example"
+description: Open a detail row under each order and edit its line items in a nested grid.
+icon: PanelBottomOpen
+type: example
+---
+
+Each order has line items. `renderDetail` puts a nested grid in a full-width row under the order. For the props and keys, see [Detail rows](/docs/rows-pages-menus/master-detail#show-detail).
+
+<ComponentPreview name="data-grid-master-detail-demo" />
+
+<InstallCommand item="data-grid-master-detail-demo" />
+
+## What the demo shows [#whats-in-the-demo]
+
+- Each of the 500 orders has a toggle. The first order starts open through `defaultDetailExpanded`.
+- The detail row holds a second `DataGrid` with the lines of that order.
+- `detailHeight` gives each detail row the height of its lines, so the nested grid needs no scrollbar.
+- An edit in the nested grid goes back to the order through `onDataChange`. The Items and Total columns follow.
+- `renderDetail` is wrapped in `useCallback`. A new function on each render draws every open detail row again.
+
+## Open a detail row [#open-detail-row]
+
+```tsx
+"use client";
+
+import { useCallback } from "react";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { detailRows } from "@/components/data-grid/detail-rows";
+
+type Order = { id: string; customer: string; lines: string[] };
+
+const columns = defineColumns<Order>()([
+  { id: "customer", header: "Customer", accessorKey: "customer" },
+]);
+
+const getRowId = (order: Order) => order.id;
+
+export function Orders({ orders }: { orders: Order[] }) {
+  const renderDetail = useCallback(
+    ({ row }: { row: Order }) => (
+      <ul>
+        {row.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    ),
+    [],
+  );
+  return (
+    <DataGrid
+      aria-label="Orders"
+      className="h-80"
+      defaultData={orders}
+      columns={columns}
+      getRowId={getRowId}
+      detail={detailRows}
+      renderDetail={renderDetail}
+      detailHeight="auto"
+    />
+  );
+}
+```
+
+## Save a form in a detail row [#form-detail-row]
+
+This demo saves a note from a form in the detail row through `editRows`, loads shipments from a fake server, and keeps one row open. [Edit and load detail rows](/docs/recipes-custom-code/edit-load-detail-rows) explains each part.
+
+<ComponentPreview name="data-grid-detail-form-demo" />
+
+<InstallCommand item="data-grid-detail-form-demo" />
+
+## Related
+
+- [Detail rows](/docs/rows-pages-menus/master-detail): keys, screen readers, and the detail actions
+- [Variable row heights](/docs/theme-style-language/variable-row-heights): give data rows their own height

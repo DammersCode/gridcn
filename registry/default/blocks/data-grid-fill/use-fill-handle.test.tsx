@@ -12,12 +12,12 @@ import {
   type GridRect,
   type GridSelection,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import {
-  type BulkResolution,
-  type InteractionLayout,
-  type DataGridStoreState,
+import type {
+  BulkResolution,
+  InteractionLayout,
+  DataGridStoreState,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { getInternalActions, useDataGridStoreApi as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
+import { getInternalActions, useDataGridRawStore as useRawStoreApi } from "@/registry/default/blocks/data-grid/store";
 import { lookupCellType } from "@/registry/default/blocks/data-grid-lookup/lookup-cell-type";
 import type { LookupValue } from "@/registry/default/blocks/data-grid-lookup/lookup-model";
 import { createFillStore } from "./fill-store";
@@ -109,6 +109,47 @@ describe("buildFillWrites", () => {
     expect(filled).toEqual([["6"], ["8"]]);
   });
 
+  it("extends a number series from the stored values, not the text rounded to decimals", () => {
+    const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 0 } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 1.4 }, { id: "2", name: "b", qty: 2.8 }, ...rows().slice(2)];
+    const s = fakeState({ data, columns: roundedColumns, visibleColumns: roundedColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([
+      { viewRowIndex: 2, columnId: "qty", value: 4 },
+      { viewRowIndex: 3, columnId: "qty", value: 6 },
+    ]);
+  });
+
+  it.each([{ locale: "de-DE" }, { locale: "de-DE", decimals: 3 }])("extends a series to a value a dot-grouping locale shows as 1.000 without reading it as 1000 (options %o)", (options) => {
+    const localeColumns = [columns[0]!, { ...columns[1]!, options }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 0.25 }, { id: "2", name: "b", qty: 0.625 }, { id: "3", name: "c", qty: null }, { id: "4", name: "d", qty: null }, { id: "5", name: "e", qty: null }];
+    const s = fakeState({ data, columns: localeColumns, visibleColumns: localeColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 3 });
+    expect(syncResolution(resolution).writes.map((write) => write.value)).toEqual([1, 1.375, 1.75]);
+  });
+
+  it("extends a number series whose stored values carry float noise", () => {
+    const roundedColumns = [columns[0]!, { ...columns[1]!, options: { decimals: 1 } }];
+    const data: Row[] = [{ id: "1", name: "a", qty: 0.1 + 0.2 }, { id: "2", name: "b", qty: 0.4 }, ...rows().slice(2)];
+    const s = fakeState({ data, columns: roundedColumns, visibleColumns: roundedColumns });
+    const { resolution } = buildFillWrites(s, { x: 1, y: 0, width: 1, height: 2 }, { x: 1, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([
+      { viewRowIndex: 2, columnId: "qty", value: 0.5 },
+      { viewRowIndex: 3, columnId: "qty", value: 0.6 },
+    ]);
+  });
+
+  it.each([{ decimals: 0 }, undefined])("fills a large integer rightward into another number column exactly (options %o)", (options) => {
+    type Wide = { id: string; a: number | null; b: number | null };
+    const wideColumns: readonly ColumnDef<Wide, unknown>[] = [
+      { id: "a", header: "A", accessorKey: "a", type: "number", options },
+      { id: "b", header: "B", accessorKey: "b", type: "number", options },
+    ];
+    const s = fakeState({ data: [{ id: "1", a: 9007199254740991, b: null }], columns: wideColumns, visibleColumns: wideColumns });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 1 }, { x: 1, y: 0, width: 1, height: 1 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 0, columnId: "b", value: 9007199254740991 }]);
+  });
+
   it("forceCopy (Alt-drag) tiles the source instead of extrapolating a series", () => {
     const s = fakeState();
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };
@@ -189,7 +230,7 @@ describe("buildFillWrites", () => {
       { id: "c2", header: "C2", accessorKey: "c2" },
     ];
     const data: WideRow[] = [{ id: "1", c0: "2", c1: "4", c2: "" }];
-    const s = fakeState({ data: data as unknown as Row[], columns: wideColumns as never, visibleColumns: wideColumns as never });
+    const s = fakeState({ data: data as unknown as Row[], columns: wideColumns, visibleColumns: wideColumns });
     const source: GridRect = { x: 0, y: 0, width: 2, height: 1 };
     const strip: GridRect = { x: 2, y: 0, width: 1, height: 1 };
     expect(syncResolution(buildFillWrites(s, source, strip).resolution).writes).toEqual([{ viewRowIndex: 0, columnId: "c2", value: "6" }]);
@@ -355,6 +396,29 @@ describe("buildFillWrites over a lazy (sparse) grid", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("leaves loaded targets alone when the source row is unloaded", () => {
+    const sparse: Row[] = new Array(3);
+    sparse[1] = { id: "2", name: "b", qty: 4 };
+    sparse[2] = { id: "3", name: "c", qty: 6 };
+    const s = fakeState({ data: sparse, viewIndex: [0, 1, 2] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+});
+
+describe("buildFillWrites over a grouped grid", () => {
+  it("leaves data targets alone when the source row is a group row", () => {
+    const s = fakeState({ viewIndex: [-1, 0, 1] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 2, height: 1 }, { x: 0, y: 1, width: 2, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([]);
+  });
+
+  it("tiles only the data rows of a source that spans a group row", () => {
+    const s = fakeState({ viewIndex: [0, -1, 2, 3] });
+    const { resolution } = buildFillWrites(s, { x: 0, y: 0, width: 1, height: 2 }, { x: 0, y: 2, width: 1, height: 2 });
+    expect(syncResolution(resolution).writes).toEqual([{ viewRowIndex: 2, columnId: "name", value: "a" }]);
+  });
 });
 
 describe("buildFillWrites with an async schema", () => {
@@ -373,7 +437,7 @@ describe("buildFillWrites with an async schema", () => {
   ];
 
   it("holds the writes as a Promise while `filled` stays available synchronously for processFill", async () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 1, y: 0, width: 1, height: 2 };
     const strip: GridRect = { x: 1, y: 2, width: 1, height: 2 };
     const { resolution, filled } = buildFillWrites(s, source, strip);
@@ -392,7 +456,7 @@ describe("buildFillWrites with an async schema", () => {
   });
 
   it("commits only the cells that pass", async () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 1, y: 0, width: 1, height: 1 };
     const strip: GridRect = { x: 1, y: 1, width: 1, height: 3 };
     const { resolution } = buildFillWrites(s, source, strip, { forceCopy: true });
@@ -410,7 +474,7 @@ describe("buildFillWrites with an async schema", () => {
   });
 
   it("a fill that touches only sync columns stays synchronous", () => {
-    const s = fakeState({ columns: asyncColumns as never, visibleColumns: asyncColumns as never });
+    const s = fakeState({ columns: asyncColumns, visibleColumns: asyncColumns });
     const source: GridRect = { x: 0, y: 0, width: 1, height: 1 };
     const strip: GridRect = { x: 0, y: 1, width: 1, height: 1 };
     expect(buildFillWrites(s, source, strip).resolution).not.toBeInstanceOf(Promise);
@@ -499,14 +563,66 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it("a series fill reads the first two rows as its seed, and a plain fill reads one", () => {
+    const sources: number[] = [];
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns), ({ source, cells }) => (sources.push(source.height), cells));
+    act(() => result.current.actions.extendToAt({ col: 1, row: 3 }));
+    act(() => result.current.fill.fillDown(true));
+    act(() => result.current.fill.fillDown());
+    expect(sources).toEqual([2, 1]);
+  });
+
+  it("a series fill to the right reads the first two columns as its seed", () => {
+    const widths: number[] = [];
+    const wide: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+      { id: "q2", header: "Q2", accessorKey: "qty", type: "number" },
+      { id: "q3", header: "Q3", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(wide), ({ source, cells }) => (widths.push(source.width), cells));
+    act(() => result.current.actions.selectCellAt({ col: 0, row: 0 }));
+    act(() => result.current.actions.extendToAt({ col: 3, row: 0 }));
+    act(() => result.current.fill.fillRight(true));
+    act(() => result.current.fill.fillRight());
+    expect(widths).toEqual([2, 1]);
+  });
+
+  it("a synchronous throw of processFill cancels the fill like a rejection, reports once, and the next fill works", () => {
+    const onDataChange = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    let fail = true;
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns, { onDataChange }), ({ cells }) => {
+      if (fail) throw new Error("fill");
+      return cells;
+    });
+
+    act(() => result.current.fill.fillDown());
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    fail = false;
+    act(() => result.current.fill.fillDown());
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it("rejects a fill value through the cell type's validate when the column declares none", () => {
     const onValidationError = vi.fn();
     const typedColumns: readonly ColumnDef<Row, unknown>[] = [
       { id: "name", header: "Name", accessorKey: "name" },
-      { id: "qty", header: "Qty", accessorKey: "qty", type: "noTwos" as never },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "noTwos" },
     ];
     const noTwos = { ...cellTypes.number, validate: (value: unknown) => (value === 2 ? "no twos" : null) };
-    const result = setUpFill(makeWrapper(typedColumns, { onValidationError, cellTypes: { noTwos } as never }));
+    const result = setUpFill(makeWrapper(typedColumns, { onValidationError, cellTypes: { noTwos } }));
 
     act(() => result.current.fill.fillDown());
 
@@ -540,11 +656,63 @@ describe("useFillHandle staleness guard — async fill held against a real store
     });
   });
 
+  it.each([
+    ["throws", () => { throw new Error("schema failed"); }],
+    ["rejects", () => Promise.reject(new Error("schema failed"))],
+  ])("refuses a filled cell whose schema %s", async (_name, validate) => {
+    const onValidationError = vi.fn();
+    const failingColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number", validate: { "~standard": { version: 1, vendor: "mock", validate } } as never },
+    ];
+    const result = setUpFill(makeWrapper(failingColumns, { onValidationError }));
+    act(() => result.current.fill.fillDown());
+    await settle();
+    expect(onValidationError).toHaveBeenCalledWith({
+      source: "fill",
+      rejected: [{ rowId: "2", columnId: "qty", viewRowIndex: 1, value: 2, message: "schema failed" }],
+    });
+  });
+
+  it.each([
+    ["held by an async schema", true, undefined],
+    ["after an async processFill", false, async ({ cells }: { cells: string[][] }) => cells],
+  ])("a setValue that returns a promise on a fill %s reports once to reportError, writes nothing, and frees the gate", async (_how, withSchema, processFill) => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    const held = heldSchema();
+    const columns = held.columns.map((column) => (column.id === "qty" ? { ...column, setValue: async (row: Row) => row, ...(withSchema ? {} : { validate: undefined }) } : column)) as ColumnDef<Row, unknown>[];
+    const onDataChange = vi.fn();
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill);
+    act(() => result.current.fill.fillDown());
+    held.release(2);
+    await settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", onUnhandled);
+    vi.unstubAllGlobals();
+    expect({ unhandled, reported: reportError.mock.calls.length, changes: onDataChange.mock.calls.length, pending: [...result.current.storeApi.getState().gatesPending] }).toEqual({ unhandled: [], reported: 1, changes: 0, pending: [] });
+    expect(String(reportError.mock.calls[0]![0])).toContain('setValue of column "qty" returned a promise');
+  });
+
   it("processFill returning false vetoes the fill and keeps the selection", () => {
     const onDataChange = vi.fn();
     const result = setUpFill(makeWrapper(columns, { onDataChange }), () => false);
     act(() => result.current.fill.fillDown());
     expect(onDataChange).not.toHaveBeenCalled();
+  });
+
+  it("a processFill that returns no rows cancels the fill with a dev warning instead of throwing", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onDataChange = vi.fn();
+    // a JavaScript caller that forgot the return
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), (() => undefined) as unknown as UseFillHandleOptions["processFill"]);
+    expect(() => act(() => result.current.fill.fillDown())).not.toThrow();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("processFill returned neither rows of text nor false"));
+    warn.mockRestore();
   });
 
   it("processFill can rewrite the values that the fill parses and writes", () => {
@@ -555,11 +723,50 @@ describe("useFillHandle staleness guard — async fill held against a real store
     expect(onDataChange.mock.calls[0]![1].ops).toEqual([expect.objectContaining({ rowId: "2", cells: [expect.objectContaining({ columnId: "qty", value: 99 })] })]);
   });
 
+  it("refuses a fill over maxWriteCells before it builds any text, warns, and announces; a fill of exactly maxWriteCells cells runs", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const onDataChange = vi.fn();
+    const processFill = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const plainColumns: readonly ColumnDef<Row, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
+    ];
+    const result = setUpFill(makeWrapper(plainColumns, { onDataChange, maxWriteCells: 2 }), processFill);
+    act(() => result.current.actions.extendToAt({ col: 1, row: 2 }));
+
+    act(() => result.current.fill.fillDown());
+    expect(processFill).not.toHaveBeenCalled();
+    expect(onDataChange).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith("[data-grid-fill] fill changed nothing: it covers 3 cells, more than maxWriteCells (2). Select fewer cells, or raise maxWriteCells.");
+    expect(result.current.storeApi.getState().liveAnnouncement).toMatchObject({ kind: "tooManyCells", count: 3 });
+
+    act(() => result.current.actions.extendToAt({ col: 1, row: 1 }));
+    act(() => result.current.fill.fillDown());
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("runs no processFill while the server hook holds the rows, and fills again after the hold", () => {
+    const onDataChange = vi.fn();
+    const processFill = vi.fn(({ cells }: { cells: string[][] }) => cells);
+    const result = setUpFill(makeWrapper(columns, { onDataChange }), processFill);
+
+    act(() => result.current.storeApi.setState({ serverHeld: true }));
+    act(() => result.current.fill.fillDown());
+    expect(processFill).not.toHaveBeenCalled();
+    expect(result.current.storeApi.getState().liveAnnouncement?.kind).toBe("writeHeld");
+
+    act(() => result.current.storeApi.setState({ serverHeld: false }));
+    act(() => result.current.fill.fillDown());
+    expect(processFill).toHaveBeenCalledTimes(1);
+    expect(onDataChange).toHaveBeenCalledTimes(1);
+  });
+
   describe("async processFill", () => {
     const heldProcess = () => {
       const resolvers: ((cells: string[][] | false) => void)[] = [];
       const seen: { signal?: AbortSignal } = {};
-      const processFill = vi.fn((ctx: { cells: string[][]; signal: AbortSignal }) => {
+      const processFill = vi.fn((_payload: { cells: string[][] }, ctx: { signal: AbortSignal }) => {
         seen.signal = ctx.signal;
         return new Promise<string[][] | false>((r) => resolvers.push(r));
       });
@@ -615,12 +822,16 @@ describe("useFillHandle staleness guard — async fill held against a real store
       await settle();
       expect(onDataChange).not.toHaveBeenCalled();
 
-      const rejecting = setUpFill(makeWrapper(columns, { onDataChange }), () => Promise.reject(new Error("down")));
-      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const reportError = vi.fn();
+      vi.stubGlobal("reportError", reportError);
+      const down = new Error("down");
+      const rejecting = setUpFill(makeWrapper(columns, { onDataChange }), () => Promise.reject(down));
       act(() => rejecting.current.fill.fillDown());
       await settle();
       expect(onDataChange).not.toHaveBeenCalled();
       expect(rejecting.current.storeApi.getState().gatesPending.has("processFill")).toBe(false);
+      expect(reportError.mock.calls).toEqual([[down]]);
+      vi.unstubAllGlobals();
     });
   });
 
@@ -651,7 +862,7 @@ describe("useFillHandle staleness guard — async fill held against a real store
     const result = setUpFill(wrapper);
 
     act(() => result.current.fill.fillDown());
-    act(() => result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     release(2);
     await settle();
 

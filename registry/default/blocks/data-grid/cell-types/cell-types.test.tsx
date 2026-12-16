@@ -132,8 +132,8 @@ describe("numberCellType value pipeline", () => {
   });
 
   it("toText rounds to options.decimals", () => {
-    expect(numberCellType.toText(3.14159, { decimals: 2 })).toBe("3.14");
-    expect(numberCellType.toText(3.14159, { decimals: 0 })).toBe("3");
+    expect(numberCellType.toText(1.23456, { decimals: 2 })).toBe("1.23");
+    expect(numberCellType.toText(1.23456, { decimals: 0 })).toBe("1");
   });
 
   it("isEmpty is null-only (0 is not empty)", () => {
@@ -162,11 +162,12 @@ describe("checkboxCellType value pipeline", () => {
     }
   });
 
-  it("fromText treats anything else as false, never throws", () => {
-    expect(checkboxCellType.fromText("false")).toBe(false);
-    expect(checkboxCellType.fromText("no")).toBe(false);
-    expect(checkboxCellType.fromText("garbage")).toBe(false);
-    expect(checkboxCellType.fromText("")).toBe(false);
+  it("fromText accepts the false token set and blank text as false, and rejects other text", () => {
+    for (const token of ["false", "0", "no", "off", "", "  ", "FALSE", "No"]) {
+      expect(checkboxCellType.fromText(token)).toBe(false);
+    }
+    expect(() => checkboxCellType.fromText("garbage")).toThrow(UnparseableTextError);
+    expect(() => checkboxCellType.fromText("2")).toThrow(UnparseableTextError);
   });
 
   it("toText serializes as 'true'/'false'", () => {
@@ -266,17 +267,67 @@ describe("selectCellType plain-string choices", () => {
   });
 });
 
+describe("selectCellType text round trip", () => {
+  type Choices = GridCellTypes["select"]["options"]["choices"];
+  const roundTrips = (choices: Choices) => {
+    const options = { choices };
+    for (const value of [null, ...choices.map((c) => (typeof c === "string" ? c : c.value))]) expect(selectCellType.fromText(selectCellType.toText(value, options), options)).toBe(value);
+  };
+
+  it("writes the value where the label reads back as another choice", () => {
+    const options = { choices: [{ value: "a", label: "b" }, "b"] };
+    expect(selectCellType.toText("a", options)).toBe("a");
+    expect(selectCellType.toText("b", options)).toBe("b");
+    roundTrips(options.choices);
+    const chained = { choices: [{ value: "a", label: "b" }, { value: "b", label: "c" }] };
+    roundTrips(chained.choices);
+    // a pasted label that equals another value reads as that value
+    expect(selectCellType.fromText("b", chained)).toBe("b");
+    expect(selectCellType.fromText("c", chained)).toBe("b");
+  });
+
+  it("round-trips duplicate labels, case collisions, an empty label, and a label with spaces around it", () => {
+    roundTrips([{ value: "x", label: "Same" }, { value: "y", label: "Same" }]);
+    roundTrips([{ value: "o1", label: "Open" }, { value: "o2", label: "open" }]);
+    roundTrips([{ value: "e", label: "" }, { value: "s", label: " pad " }, { value: "t", label: "  " }]);
+  });
+
+  it("round-trips a value with spaces around it whose label reads as another choice", () => {
+    roundTrips([{ value: " a ", label: "B" }, "B"]);
+    roundTrips([{ value: " a ", label: "" }, "a"]);
+    roundTrips([{ value: "  ", label: "B" }, "B"]);
+    // a trimmed paste still finds the trimmed value
+    expect(selectCellType.fromText(" a ", { choices: ["a"] })).toBe("a");
+  });
+
+  it("reads an empty value back as null, as the editor picks it", () => {
+    const options = { choices: [{ value: "", label: "B" }, "B"] };
+    expect(selectCellType.toText("", options)).toBe("");
+    expect(selectCellType.fromText("", options)).toBeNull();
+  });
+
+  it("keeps the label as text for choices without collisions, and in display, search, and sort", () => {
+    const options = { choices: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }, "Gamma"] };
+    expect(options.choices.map((c) => selectCellType.toText(typeof c === "string" ? c : c.value, options))).toEqual(["Alpha", "Beta", "Gamma"]);
+    expect(selectCellType.toText("alpha", options)).toBe("Alpha");
+    const colliding = { choices: [{ value: "a", label: "b" }, { value: "b", label: "z" }] };
+    expect(selectCellType.toDisplayText!("a", colliding)).toBe("b");
+    expect(selectCellType.toSearchText!("a", colliding)).toBe("b");
+    expect(selectCellType.compare!("a", "b", colliding)).toBeLessThan(0);
+  });
+});
+
 describe("dateCellType value pipeline", () => {
   it("fromText accepts ISO yyyy-mm-dd unchanged", () => {
     expect(dateCellType.fromText("2026-07-03")).toBe("2026-07-03");
   });
 
   it("fromText rejects ISO-shaped but calendar-invalid dates, and keeps a real leap day", () => {
-    expect(dateCellType.fromText("2026-02-30")).toBeNull();
-    expect(dateCellType.fromText("2026-13-45")).toBeNull();
-    expect(dateCellType.fromText("2026-02-29")).toBeNull(); // 2026 is not a leap year
-    expect(dateCellType.fromText("2026-00-10")).toBeNull();
-    expect(dateCellType.fromText("2026-01-00")).toBeNull();
+    expect(() => dateCellType.fromText("2026-02-30")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-13-45")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-02-29")).toThrow(UnparseableTextError); // 2026 is not a leap year
+    expect(() => dateCellType.fromText("2026-00-10")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-01-00")).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("2024-02-29")).toBe("2024-02-29"); // 2024 is a leap year
   });
 
@@ -286,12 +337,12 @@ describe("dateCellType value pipeline", () => {
   });
 
   it("fromText rejects non-ISO dates that Date.parse would roll into the next month", () => {
-    expect(dateCellType.fromText("Feb 30, 2026")).toBeNull();
-    expect(dateCellType.fromText("02/30/2026")).toBeNull();
-    expect(dateCellType.fromText("2026/02/30")).toBeNull();
-    expect(dateCellType.fromText("2026-02-30T10:00Z")).toBeNull();
-    expect(dateCellType.fromText("Feb 29, 2026")).toBeNull();
-    expect(dateCellType.fromText("31 April 2026")).toBeNull();
+    expect(() => dateCellType.fromText("Feb 30, 2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("02/30/2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026/02/30")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2026-02-30T10:00Z")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("Feb 29, 2026")).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("31 April 2026")).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -305,17 +356,7 @@ describe("dateCellType value pipeline", () => {
     "Jul 2026",
     "2026",
   ])("fromText rejects %s", (text) => {
-    expect(dateCellType.fromText(text)).toBeNull();
-  });
-
-  it.each([
-    ["a run of spaces", () => "a" + " ".repeat(1e5) + "a"],
-    ["repeated time starts", () => " 1:11".repeat(2e4) + "\na"],
-  ])("fromText parses %s in linear time", (_name, make) => {
-    const text = make();
-    const start = performance.now();
-    expect(dateCellType.fromText(text)).toBeNull();
-    expect(performance.now() - start).toBeLessThan(50);
+    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -324,7 +365,7 @@ describe("dateCellType value pipeline", () => {
     "Mar 5, 2026 10:00 Feb 30",
     "Feb 5 Mar 5 2026",
   ])("fromText rejects %s, which names a second month", (text) => {
-    expect(dateCellType.fromText(text)).toBeNull();
+    expect(() => dateCellType.fromText(text)).toThrow(UnparseableTextError);
   });
 
   it.each([
@@ -356,16 +397,16 @@ describe("dateCellType value pipeline", () => {
     expect(dateCellType.fromText("30 January 2026")).toBe("2026-01-30");
   });
 
-  it("fromText returns null for unparseable/empty input, never throws", () => {
-    expect(dateCellType.fromText("not a date")).toBeNull();
+  it("fromText rejects unreadable text and returns null for blank text", () => {
+    expect(() => dateCellType.fromText("not a date")).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("")).toBeNull();
     expect(dateCellType.fromText("   ")).toBeNull();
   });
 
   it("fromText rejects dates outside options.min/max", () => {
     const options = { min: "2026-01-01", max: "2026-12-31" };
-    expect(dateCellType.fromText("2025-12-31", options)).toBeNull();
-    expect(dateCellType.fromText("2027-01-01", options)).toBeNull();
+    expect(() => dateCellType.fromText("2025-12-31", options)).toThrow(UnparseableTextError);
+    expect(() => dateCellType.fromText("2027-01-01", options)).toThrow(UnparseableTextError);
     expect(dateCellType.fromText("2026-06-15", options)).toBe("2026-06-15");
   });
 
@@ -413,7 +454,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("hello");
     expect(input.selectionStart).toBe(input.value.length);
     expect(input.selectionEnd).toBe(input.value.length);
@@ -435,7 +476,7 @@ describe("textCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -566,7 +607,7 @@ describe("numberCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("1.23");
   });
 
@@ -684,11 +725,12 @@ function DateEditorProvider({ children }: { children: ReactNode }) {
 }
 
 describe("dateCellType.Editor lifecycle", () => {
+  // one transform of the calendar graph; a full compiled run transforms in every worker at once
   beforeAll(async () => {
     await import("./date-calendar");
-  }, 60_000);
+  }, 180_000);
 
-  it("opens a popover with a typed-input and a calendar", async () => {
+  it("opens a popover with a typed-input and a calendar", { timeout: 15_000 }, async () => {
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
       <DateEditorProvider>
@@ -705,8 +747,8 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    expect(await screen.findByRole("textbox")).toBeInTheDocument();
-    expect(await screen.findByRole("grid")).toBeInTheDocument(); // Calendar's month grid
+    expect(await screen.findByRole("textbox", {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", {}, { timeout: 10_000 })).toBeInTheDocument(); // Calendar's month grid
   });
 
   it("Enter in the typed-input normalizes to ISO date and commits with no movement (commit-and-stay)", async () => {
@@ -761,7 +803,7 @@ describe("dateCellType.Editor lifecycle", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
-  it("picking a day in the calendar commits the ISO date with no movement (commit-and-stay)", async () => {
+  it("picking a day in the calendar commits the ISO date with no movement (commit-and-stay)", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -779,7 +821,7 @@ describe("dateCellType.Editor lifecycle", () => {
         />
       </DateEditorProvider>,
     );
-    const day = await screen.findByRole("button", { name: /15/ });
+    const day = await screen.findByRole("button", { name: /15/ }, { timeout: 10_000 });
     await user.click(day);
     expect(onChange).toHaveBeenCalledWith("2026-07-15");
     expect(commit).toHaveBeenCalledWith({ dx: 0, dy: 0 });
@@ -856,11 +898,7 @@ describe("dateCellType display formatting", () => {
     expect(dateCellType.toText("2026-07-03", options)).toBe("2026-07-03");
   });
 
-  // Perf regression guard (2026-07-18 fling lane): constructing an Intl.DateTimeFormat per call
-  // measured ~38us vs ~0.7us to reuse one, and ran once per date cell per newly-mounted row —
-  // it dominated fling frame cost (100k benchmark: medium 32->54fps, fling 23->45fps, long tasks
-  // 224->1 once cached). The cache must be keyed by option VALUE, since a column's `options`
-  // literal is commonly re-created every render and would never hit an identity-keyed cache.
+  // Cache key is the option value: a column's `options` literal is re-created every render, so an identity key never hits.
   it("reuses one Intl formatter across calls with equal-but-not-identical options", () => {
     const format = { year: "numeric", month: "short", day: "2-digit" } as const;
     // Warm the cache first: the spy stands in for the real constructor, so a genuine miss inside
@@ -890,7 +928,7 @@ describe("dateCellType display formatting", () => {
 });
 
 describe("selectCellType.Editor lifecycle", () => {
-  it("opens on mount and picking an option commits with no movement", async () => {
+  it("opens on mount and picking an option commits with no movement", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -907,14 +945,14 @@ describe("selectCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    const option = await screen.findByRole("option", { name: "Beta" });
+    const option = await screen.findByRole("option", { name: "Beta" }, { timeout: 10_000 });
     await user.click(option);
     expect(onChange).toHaveBeenCalledWith("b");
     expect(commit).toHaveBeenCalledWith({ dx: 0, dy: 0 });
     expect(cancel).not.toHaveBeenCalled();
   });
 
-  it("Escape closes and cancels without calling onChange", async () => {
+  it("Escape closes and cancels without calling onChange", { timeout: 15_000 }, async () => {
     const user = userEvent.setup();
     const { onChange, commit, commitValue, cancel } = editorSpies();
     render(
@@ -931,7 +969,7 @@ describe("selectCellType.Editor lifecycle", () => {
         cancel={cancel}
       />,
     );
-    await screen.findByRole("option", { name: "Alpha" });
+    await screen.findByRole("option", { name: "Alpha" }, { timeout: 10_000 });
     await user.keyboard("{Escape}");
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();

@@ -72,9 +72,18 @@ describe("lookupCellType resolveTexts", () => {
     lookupCellType.toText(acme, options);
     await lookupCellType.resolveTexts!(["Acme", " Globex ", "Globex", "", "Nobody"], options, { signal });
     expect(resolveLabels).toHaveBeenCalledTimes(1);
-    expect(resolveLabels).toHaveBeenCalledWith({ labels: ["Globex", "Nobody"], signal });
+    expect(resolveLabels).toHaveBeenCalledWith({ labels: ["Globex", "Nobody"], signal }, { signal });
     expect(lookupCellType.fromText("globex", options)).toEqual(globex);
     expect(() => lookupCellType.fromText("Nobody", options)).toThrow(UnparseableTextError);
+  });
+
+  it("takes a plain answer of resolveLabels like a promise, and a sync throw as a rejection", async () => {
+    const options = makeOptions({ resolveLabels: (() => [globex]) as unknown as LookupOptions["resolveLabels"] });
+    await lookupCellType.resolveTexts!(["Globex"], options, { signal });
+    expect(lookupCellType.fromText("Globex", options)).toEqual(globex);
+    const down = new Error("down");
+    const throwing = makeOptions({ resolveLabels: () => { throw down; } });
+    await expect(lookupCellType.resolveTexts!(["Globex"], throwing, { signal })).rejects.toBe(down);
   });
 
   it("does nothing when every label is known or no resolveLabels is set", () => {
@@ -103,5 +112,19 @@ describe("lookupCellType filter", () => {
     expect(match(acme, spec("isNoneOf", ["c2"]))).toBe(true);
     expect(match(acme, spec("contains", "cm"))).toBe(true);
     expect(match(acme, spec("contains", "c1"))).toBe(false);
+  });
+});
+
+describe("lookupCellType isEqual", () => {
+  it("treats a pasted copy of the same key and label as equal, so the write is a no-op", () => {
+    expect(lookupCellType.isEqual?.(acme, { value: "c1", label: "Acme" })).toBe(true);
+    expect(lookupCellType.isEqual?.(null, null)).toBe(true);
+  });
+
+  it("tells apart another key, another label, an empty cell, and an unresolved key", () => {
+    expect(lookupCellType.isEqual?.(acme, globex)).toBe(false);
+    expect(lookupCellType.isEqual?.(acme, { value: "c1", label: "Acme Inc" })).toBe(false);
+    expect(lookupCellType.isEqual?.(acme, null)).toBe(false);
+    expect(lookupCellType.isEqual?.({ value: "c1", label: "" }, { value: "c1", label: "c1" })).toBe(false);
   });
 });

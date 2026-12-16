@@ -12,7 +12,13 @@ import {
 import { useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DataGridUrlState, useDataGridUrlState, type UseDataGridUrlStateOptions, type UseDataGridUrlStateResult } from "./data-grid-url-state";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const useThrottleClock = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+const flushThrottle = () => act(() => vi.advanceTimersByTimeAsync(700));
 
 type Row = { id: string; name: string; age: number };
 
@@ -249,6 +255,14 @@ describe("DataGridUrlState mount-apply", () => {
     warn.mockRestore();
   });
 
+  it("remembers at most 100 warned texts per grid", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ids = Array.from({ length: 64 }, (_, i) => i);
+    renderGrid({ searchParams: `?sort=${ids.map((i) => `ghost${i}%3Aasc`).join(",")}&filter=${ids.map((i) => `ghost${i + 64}%3Agt%3A1`).join(",")}` });
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("ghost")).length).toBe(100);
+    warn.mockRestore();
+  });
+
   it("namespaces URL keys with the prefix option, ignoring unprefixed/other-prefixed params", () => {
     const { getState } = renderGrid({
       prefix: "orders",
@@ -278,7 +292,7 @@ describe("DataGridUrlState excluded columns", () => {
     return () => latest!;
   }
 
-  it("drops a row for a hidden column inside a group and removes the emptied group", () => {
+  it("drops a row for an unfilterable column inside a group and removes the emptied group", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice,[or,id%3Aequals%3Ar0,],[or,id%3Aequals%3Ar1,name%3Acontains%3Ab,]");
     expect(getState().filter).toEqual([
@@ -288,19 +302,36 @@ describe("DataGridUrlState excluded columns", () => {
     warn.mockRestore();
   });
 
-  it("drops a negated group whole when a row in it is for a hidden column", () => {
+  it("drops a negated group whole when a row in it is for an unfilterable column", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice,[notor,name%3Acontains%3Ab,id%3Aequals%3Ar0,]");
     expect(getState().filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
     warn.mockRestore();
   });
 
-  it("drops URL sort specs for a sortable:false or hidden column and dev-warns", () => {
+  it("drops URL sort specs for a sortable:false column and dev-warns, and keeps one for a hidden column", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const getState = renderGuarded("?sort=age%3Aasc,id%3Adesc,name%3Aasc");
-    expect(getState().sort).toEqual([{ columnId: "name", direction: "asc" }]);
-    expect(warn.mock.calls.length).toBe(2);
+    expect(getState().sort).toEqual([
+      { columnId: "id", direction: "desc" },
+      { columnId: "name", direction: "asc" },
+    ]);
+    expect(warn.mock.calls.length).toBe(1);
     warn.mockRestore();
+  });
+
+  it("keeps a URL filter for a hidden column that stays filterable", () => {
+    const hiddenName = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, hidden: true }] as const);
+    let latest: { filter: unknown } | undefined;
+    render(
+      <NuqsTestingAdapter searchParams="?filter=name%3Aequals%3AAlice">
+        <DataGridProvider data={rows} columns={hiddenName} getRowId={(r) => r.id}>
+          <DataGridUrlState spec={ALL_SPEC_PARTS} />
+          <StateProbe onState={(s) => (latest = s)} />
+        </DataGridProvider>
+      </NuqsTestingAdapter>,
+    );
+    expect(latest!.filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
   });
 
   it("keeps a URL sort for a def-hidden column the user shows again", async () => {
@@ -317,14 +348,14 @@ describe("DataGridUrlState excluded columns", () => {
       </NuqsTestingAdapter>,
     );
     act(() => actions!.setColumnHidden("id", false));
-    act(() => actions!.setSorts([{ columnId: "id", direction: "desc" }]));
+    act(() => actions!.setSortState([{ columnId: "id", direction: "desc" }]));
     await act(async () => result!.applyFromUrl());
     expect(latest!.sort).toEqual([{ columnId: "id", direction: "desc" }]);
   });
 
-  it("drops a URL sort for a column the URL hide part hides", () => {
+  it("keeps a URL sort for a column the URL hide part hides", () => {
     const getState = renderGuarded("?sort=name%3Aasc&hide=name");
-    expect(getState().sort).toEqual([]);
+    expect(getState().sort).toEqual([{ columnId: "name", direction: "asc" }]);
   });
 
   it("keeps a URL sort for a def-hidden column the URL hide part shows", () => {
@@ -332,12 +363,12 @@ describe("DataGridUrlState excluded columns", () => {
     expect(getState().sort).toEqual([{ columnId: "id", direction: "desc" }]);
   });
 
-  it("drops a URL filter for a column the URL hide part hides", () => {
+  it("keeps a URL filter for a column the URL hide part hides", () => {
     const getState = renderGuarded("?filter=name%3Aequals%3AAlice&hide=name");
-    expect(getState().filter).toEqual([]);
+    expect(getState().filter).toEqual([{ filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" }]);
   });
 
-  it("drops URL filter specs for a filterable:false or hidden column", () => {
+  it("drops URL filter specs for a filterable:false column", () => {
     const getState = renderGuarded("?filter=id%3Aequals%3Ar0,name%3Aequals%3AAlice");
     expect(getState().filter).toEqual([
       { filterId: expect.any(String), columnId: "name", operator: "equals", value: "Alice" },
@@ -386,7 +417,7 @@ describe("DataGridUrlState filter groups", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ searchParams: "?join=or", onUrlUpdate });
     await act(async () => {
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }, { join: "or", filters: [{ columnId: "name", operator: "equals", value: "A" }] }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }, { join: "or", filters: [{ columnId: "name", operator: "equals", value: "A" }] }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -401,7 +432,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -413,7 +444,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -425,8 +456,8 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSearch("a");
-      getActions().setSearch("ab");
+      getActions().setSearchText("a");
+      getActions().setSearchText("ab");
     });
     await vi.waitFor(() => {
       const written = onUrlUpdate.mock.calls.map((c) => (c[0] as UrlUpdateEvent).searchParams.get("q")).filter((q) => q !== null);
@@ -438,7 +469,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -450,7 +481,7 @@ describe("DataGridUrlState state -> URL write", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ prefix: "orders", onUrlUpdate });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -462,6 +493,7 @@ describe("DataGridUrlState state -> URL write", () => {
 
 describe("DataGridUrlState back and forward", () => {
   async function mountAndNavigate(enableNavigationSync: boolean | undefined) {
+    useThrottleClock();
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     render(
       <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
@@ -471,9 +503,7 @@ describe("DataGridUrlState back and forward", () => {
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
     expect(probe.at(-1)!.sort).toEqual([{ columnId: "name", direction: "asc" }]);
     window.history.replaceState({}, "", "/?sort=age%3Adesc&q=bo");
     await act(async () => {
@@ -489,29 +519,51 @@ describe("DataGridUrlState back and forward", () => {
     expect(state.search).toBe("bo");
   });
 
-  it("sends one sort change to a server-sorted grid on popstate", async () => {
-    const onSortChange = vi.fn();
+  it("warns once about a dropped param that back and forward apply again", async () => {
+    useThrottleClock();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
-      <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
-        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} sortMode="server" onSortChange={onSortChange}>
+      <NuqsTestingAdapter searchParams="?sort=gone%3Aasc" hasMemory>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
           <UrlStateProbe onResult={() => {}} />
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
-    onSortChange.mockClear();
+    await flushThrottle();
+    for (const url of ["/?sort=age%3Adesc", "/?sort=gone%3Aasc&q=bo"]) {
+      window.history.replaceState({}, "", url);
+      await act(async () => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+    }
+    window.history.replaceState({}, "", "/");
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('column "gone"'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it("sends one sort change to a server-sorted grid on popstate", async () => {
+    useThrottleClock();
+    const onSortStateChange = vi.fn();
+    render(
+      <NuqsTestingAdapter searchParams="?sort=name%3Aasc" hasMemory>
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} sortMode="server" onSortStateChange={onSortStateChange}>
+          <UrlStateProbe onResult={() => {}} />
+        </DataGridProvider>
+      </NuqsTestingAdapter>,
+    );
+    await flushThrottle();
+    onSortStateChange.mockClear();
     window.history.replaceState({}, "", "/?sort=age%3Adesc");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     window.history.replaceState({}, "", "/");
-    expect(onSortChange).toHaveBeenCalledTimes(1);
-    expect(onSortChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
+    expect(onSortStateChange).toHaveBeenCalledTimes(1);
+    expect(onSortStateChange).toHaveBeenCalledWith([{ columnId: "age", direction: "desc" }]);
   });
 
   it("ignores a popstate that leaves the query unchanged, such as a hash-only navigation", async () => {
+    useThrottleClock();
     const probe: { sort: unknown }[] = [];
     let actions: ReturnType<typeof useDataGridActions> | undefined;
     render(
@@ -523,15 +575,13 @@ describe("DataGridUrlState back and forward", () => {
         </DataGridProvider>
       </NuqsTestingAdapter>,
     );
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
     window.history.replaceState({}, "", "/?sort=age%3Adesc");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(probe.at(-1)!.sort).toEqual([{ columnId: "age", direction: "desc" }]);
-    act(() => actions!.setSorts([{ columnId: "name", direction: "desc" }]));
+    act(() => actions!.setSortState([{ columnId: "name", direction: "desc" }]));
     window.history.replaceState({}, "", "/?sort=age%3Adesc#notes");
     await act(async () => {
       window.dispatchEvent(new PopStateEvent("popstate"));
@@ -548,6 +598,7 @@ describe("DataGridUrlState back and forward", () => {
 
 describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
   it("re-applies externally changed URL params to the store", async () => {
+    useThrottleClock();
     let urlState: UseDataGridUrlStateResult | undefined;
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     const tree = (searchParams: string) => (
@@ -567,15 +618,13 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
     expect(latest().sort).toEqual([{ columnId: "name", direction: "asc" }]);
 
     // let nuqs's throttle queue flush the mount write so no stale entry stomps the external change below
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 700));
-    });
+    await flushThrottle();
 
     // an external URL change (back/forward, a framework setSearchParams) arrives as new params —
     // after mount the store does NOT re-read the URL on its own
     await act(async () => {
       utils.rerender(tree("?filter=age%3Agt%3A30"));
-      await new Promise((r) => setTimeout(r, 700));
+      await vi.advanceTimersByTimeAsync(700);
     });
     expect(latest().filter).toEqual([]);
 
@@ -588,6 +637,7 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
   });
 
   it("applyFromUrl clears sort/filter/join/search whose param is gone from the URL", async () => {
+    useThrottleClock();
     let urlState: UseDataGridUrlStateResult | undefined;
     const probe: { sort: unknown; filter: unknown; search: string }[] = [];
     const tree = (searchParams: string) => (
@@ -606,7 +656,7 @@ describe("DataGridUrlState applyFromUrl (URL→store after mount)", () => {
 
     await act(async () => {
       utils.rerender(tree(""));
-      await new Promise((r) => setTimeout(r, 700));
+      await vi.advanceTimersByTimeAsync(700);
     });
 
     await act(async () => {
@@ -650,9 +700,9 @@ describe("DataGridUrlState spec", () => {
     const onUrlUpdate = vi.fn();
     const { getActions } = renderGrid({ onUrlUpdate, spec: ["sort"] });
     await act(async () => {
-      getActions().setSorts([{ columnId: "name", direction: "asc" }]);
-      getActions().setFilters([{ columnId: "age", operator: "gt", value: "30" }]);
-      getActions().setSearch("alice");
+      getActions().setSortState([{ columnId: "name", direction: "asc" }]);
+      getActions().setFilterState([{ columnId: "age", operator: "gt", value: "30" }]);
+      getActions().setSearchText("alice");
     });
     await vi.waitFor(() => {
       const last = onUrlUpdate.mock.calls.at(-1)?.[0] as UrlUpdateEvent | undefined;
@@ -667,7 +717,7 @@ describe("DataGridUrlState spec", () => {
     let urlState: UseDataGridUrlStateResult | undefined;
     const { getState, getActions } = renderGrid({ searchParams: url, spec: ["sort"], exposeUrlState: (r) => (urlState = r) });
     await act(async () => {
-      getActions().setSearch("bob");
+      getActions().setSearchText("bob");
     });
     await act(async () => {
       urlState!.applyFromUrl();

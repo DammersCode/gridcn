@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ColumnDef, FilterSpec } from "../types";
 import { DataGridProvider } from "../store";
 import { DataGridRoot } from "../root";
@@ -89,7 +89,7 @@ describe("DataGridHeader composition props", () => {
   });
 
   it("ignores sort and select gestures that start on interactive content in renderHeaderCell", () => {
-    const onSortChange = vi.fn();
+    const onSortStateChange = vi.fn();
     const onSelectionChange = vi.fn();
     const renderHeaderCell: HeaderCellRenderer = (ctx, Default) => (
       <>
@@ -97,6 +97,8 @@ describe("DataGridHeader composition props", () => {
         <button type="button" data-testid={`action-${ctx.column.id}`}>
           act
         </button>
+        <span role="switch" aria-checked="false" tabIndex={0} data-testid={`switch-${ctx.column.id}`} />
+        <span data-grid-control="" data-testid={`control-${ctx.column.id}`} />
       </>
     );
     function Harness({ behavior }: { behavior: "sort" | "select" }) {
@@ -106,7 +108,7 @@ describe("DataGridHeader composition props", () => {
           columns={columns}
           getRowId={(r) => r.id}
           headerClickBehavior={behavior}
-          onSortChange={onSortChange}
+          onSortStateChange={onSortStateChange}
           onSelectionChange={onSelectionChange}
         >
           <DataGridRoot className="h-[400px]">
@@ -116,14 +118,16 @@ describe("DataGridHeader composition props", () => {
         </DataGridProvider>
       );
     }
+    const controls = ["action-name", "switch-name", "control-name"];
     const { rerender } = render(<Harness behavior="sort" />);
-    const button = screen.getByTestId("action-name");
-    fireEvent.pointerDown(button);
-    fireEvent.click(button);
-    expect(onSortChange).not.toHaveBeenCalled();
+    for (const id of controls) {
+      fireEvent.pointerDown(screen.getByTestId(id));
+      fireEvent.click(screen.getByTestId(id));
+    }
+    expect(onSortStateChange).not.toHaveBeenCalled();
 
     rerender(<Harness behavior="select" />);
-    fireEvent.pointerDown(screen.getByTestId("action-name"));
+    for (const id of controls) fireEvent.pointerDown(screen.getByTestId(id));
     expect(onSelectionChange).not.toHaveBeenCalled();
 
     fireEvent.pointerDown(screen.getByText("Name"));

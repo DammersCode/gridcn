@@ -7,11 +7,11 @@ export type ExtendDirection = "up" | "down" | "left" | "right";
 /** Options for extendSelection. */
 export type ExtendSelectionOptions = {
   /** Grow all the way to the grid edge instead of by one cell. */
-  toEdge?: boolean;
+  toEdge?: boolean | undefined;
   rowCount: number;
   colCount: number;
   /** The column one step of `dx` from `col` lands on in `row`; one column without it. */
-  stepCol?: (col: number, dx: -1 | 1, row: number) => number;
+  stepCol?: ((col: number, dx: -1 | 1, row: number) => number) | undefined;
 };
 
 /**
@@ -37,10 +37,8 @@ export function extendSelection(
   const focusRow = cell.row <= top ? bottom : top;
   const step = (col: number, dx: -1 | 1) => (opts.stepCol ? opts.stepCol(col, dx, focusRow) : col + dx);
 
-  // Each direction either grows the far edge (anchor sits on the opposite edge)
-  // or shrinks the near edge back toward the anchor (anchor sits on this edge already).
-  // toEdge is unconditional on both edges (the moving end jumps to the
-  // boundary, crossing the anchor, rather than only collapsing the near edge).
+  // Each direction grows the far edge (the anchor sits on the opposite edge) or shrinks the near edge
+  // toward the anchor. toEdge jumps the moving end to the boundary, across the anchor.
   switch (direction) {
     case "up": {
       if (opts.toEdge) {

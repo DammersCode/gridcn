@@ -12,7 +12,7 @@ export const MAX_SEQUENTIAL_REVALIDATE_BLOCKS = 10;
 export const MIN_REVALIDATE_INTERVAL = 1000;
 export const MAX_REVALIDATE_INTERVAL = 2_147_483_647;
 
-export type FetchLimitOptions = { loadDelayMs?: number; maxConcurrentFetches?: number; maxLoadedRows?: number };
+export type FetchLimitOptions = { loadDelayMs?: number | undefined; maxConcurrentFetches?: number | undefined; maxLoadedRows?: number | undefined };
 
 export type FetchLimits = {
   loadDelayMs: number;
@@ -105,6 +105,20 @@ export function distanceToCentre(range: RowRange, centre: number): number {
   return Math.abs((range.start + range.end) / 2 - centre);
 }
 
+/** The index of the range nearest to `centre`; the first one wins a tie. `0` for no ranges. */
+export function nearestTo(ranges: readonly RowRange[], centre: number): number {
+  let nearest = 0;
+  let best = Number.NaN;
+  ranges.forEach((range, index) => {
+    const distance = distanceToCentre(range, centre);
+    if (index === 0 || distance < best) {
+      nearest = index;
+      best = distance;
+    }
+  });
+  return nearest;
+}
+
 export type EvictionPick = {
   /** A whole block of the result. */
   block: RowRange;
@@ -121,7 +135,7 @@ type EvictionInput = {
   blockSize: number;
   cap: number;
   /** The slots of the block whose loaded rows must stay. */
-  protectedSlots?: (block: RowRange) => readonly number[];
+  protectedSlots?: ((block: RowRange) => readonly number[]) | undefined;
 };
 
 /**
@@ -139,14 +153,14 @@ export function pickEvictions({ loaded, viewed, keep, blockSize, cap, protectedS
       sizes.set(index, (sizes.get(index) ?? 0) + overlap);
     }
   }
-  const candidates = [...sizes.keys()].filter((index) => !rangesIntersect({ start: index * blockSize, end: (index + 1) * blockSize }, keep));
-  candidates.sort((a, b) => (viewed.get(a) ?? 0) - (viewed.get(b) ?? 0) || a - b);
+  const candidates = [...sizes].filter(([index]) => !rangesIntersect({ start: index * blockSize, end: (index + 1) * blockSize }, keep));
+  candidates.sort(([a], [b]) => (viewed.get(a) ?? 0) - (viewed.get(b) ?? 0) || a - b);
   const picks: EvictionPick[] = [];
-  for (const index of candidates) {
+  for (const [index, size] of candidates) {
     if (total <= cap) break;
     const block = { start: index * blockSize, end: (index + 1) * blockSize };
     const kept = protectedSlots?.(block) ?? [];
-    const freed = sizes.get(index)! - kept.length;
+    const freed = size - kept.length;
     if (freed <= 0) continue;
     picks.push({ block, kept });
     total -= freed;

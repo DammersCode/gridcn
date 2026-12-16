@@ -67,7 +67,10 @@ export function OrdersGrid() {
     onSave: save,
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+      className="h-96" />
+  );
 }
 ```
 
@@ -83,7 +86,7 @@ The hook sets `sortMode="server"`, `filterMode="server"`, `totalRowCount`, and `
 | [Copy and paste](/docs/clipboard-undo/clipboard#server-mode) | Every displayed row. On a paged grid, the shown page. | The rows that `data` holds. In scroll mode, a copy gives empty cells for rows that are not loaded, and a paste skips them. |
 | [Checked rows](/docs/rows-live-data/select-server-rows) | The checks cover `data`. | `actions.selectAllMatching()` checks the whole result. Send `useDataGridSelectedRows()` to your server. |
 | [Export](/docs/import-export/export-whole-result) | Writes every row. | Writes the rows the grid holds. Pass a `source` to write the whole result. |
-| [Totals](/docs/data-modes/show-server-totals) | `useDataGridAggregate` totals every row. | `DataGridServerAggregateReporter` asks your server for the totals. |
+| [Totals](/docs/data-modes/show-server-totals) | `useDataGridAggregate` totals every row. | `serverAggregateRow` asks your server for the totals. |
 | [Saves](/docs/save-server/save-edits#server-source) | `onSave` on the grid. | `onSave` in the hook options. The hook fetches again after the saves settle. |
 | [Undo and redo](/docs/save-server/undo-server-data) | Writes the old values to `data`. | An undo is one more change that `onSave` sends. |
 | [Row operations](/docs/rows-live-data/change-server-rows) | Change `data`. | Send each `insert`, `delete`, and `move` to your API. |

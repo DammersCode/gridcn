@@ -15,7 +15,7 @@ export type DataGridMarkerHeaderProps = {
   /** The whole header block's height. */
   headerHeight: number;
   /** Header rows the cell spans. Default 1. */
-  rowSpan?: number;
+  rowSpan?: number | undefined;
 };
 
 /**
@@ -35,6 +35,7 @@ export function DataGridMarkerHeader(props: DataGridMarkerHeaderProps): ReactNod
   const state = useDataGridAllRowsSelected();
   const labels = useDataGridLabels();
   const pivot = useDataGridSelector((s) => s.pivot !== null);
+  const multiple = useDataGridSelector((s) => s.enableMultiRowSelection);
   const { renderMarkerHeader } = useDataGridRootContext();
 
   const style: CSSProperties = {
@@ -54,7 +55,9 @@ export function DataGridMarkerHeader(props: DataGridMarkerHeaderProps): ReactNod
       className={`flex items-center justify-center border-b border-border bg-muted ${COLUMN_BORDER}`}
       style={style}
     >
-      {renderMarkerHeader ? (
+      {!multiple ? (
+        <span className="sr-only">{labels.markers.columnHeader}</span>
+      ) : renderMarkerHeader ? (
         renderMarkerHeader({ allSelected: state, ariaLabel: labels.markers.selectAll, toggleAll: () => actions.setAllRowsChecked(state !== "checked") })
       ) : (
         <>

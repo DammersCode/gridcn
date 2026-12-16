@@ -40,6 +40,19 @@ function makeCsvFile(content: string): File {
 }
 
 describe("DataGridImportButton (browser)", () => {
+  it("does not put first focus on the X button of the dialog", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+        <DataGridImportButton createRow={(): Row => ({ id: "x", name: "", age: null })} onImport={() => {}} />
+      </DataGridProvider>,
+    );
+    await userEvent.click(page.getByRole("button", { name: "Import" }));
+    await expect.element(page.getByText("Import file")).toBeInTheDocument();
+    const close = page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).element();
+    await expect.poll(() => document.querySelector("[role=dialog]")?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(close);
+  });
+
   it("end-to-end: file -> preview -> confirm -> onImport rows correct", async () => {
     let imported: Row[] | null = null;
     let nextId = 0;
@@ -199,7 +212,7 @@ describe("DataGridImportButton (browser)", () => {
 
     await expect.element(page.getByRole("combobox", { name: "Delimiter" })).toHaveTextContent("Tab");
     await expect.element(page.getByRole("combobox", { name: 'Map "Name" to grid column' })).toHaveTextContent("Name");
-    await expect.element(page.getByRole("combobox", { name: 'Map "Extra" to grid column' })).toHaveTextContent("— Skip —");
+    await expect.element(page.getByRole("combobox", { name: 'Map "Extra" to grid column Skipped' })).toHaveTextContent("— Skip —");
   });
 
   it("the header row toggle is the shared Checkbox with a label", async () => {
@@ -435,7 +448,8 @@ describe("DataGridImportButton (browser)", () => {
     const quickSkipButtons = document.querySelectorAll<HTMLElement>('[aria-label="Skip column"]');
     expect(quickSkipButtons.length).toBe(2);
 
-    await userEvent.click(page.getByRole("button", { name: "Skip column" }).first());
+    await expect.element(page.getByRole("button", { name: "Skip column Age", exact: true })).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Skip column Name", exact: true }));
 
     // the Select for the first column now shows the skip label.
     const firstTrigger = document.querySelectorAll<HTMLElement>('th button')[0]!;
@@ -562,10 +576,15 @@ describe("DataGridImportButton (browser)", () => {
   });
 });
 
-/** Resolves after `ms`, so a test can observe the window where the import batch is held but not applied. */
-function delay(ms: number): Promise<void> {
+/** Simulated schema latency inside the mock, awaited by the code under test. */
+function mockLatency(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const frames = (count: number) => Array.from({ length: count }).reduce<Promise<unknown>>((chain) => chain.then(() => new Promise((resolve) => requestAnimationFrame(resolve))), Promise.resolve());
+
+// a test sets this to keep the schema pending until it releases it
+let schemaHold: Promise<void> | null = null;
 
 /** Async Standard Schema over the age column: rejects negatives, otherwise doubles. */
 const asyncAgeSchema = {
@@ -573,7 +592,7 @@ const asyncAgeSchema = {
     version: 1,
     vendor: "mock",
     validate: async (value: unknown) => {
-      await delay(30);
+      await (schemaHold ?? mockLatency(30));
       return typeof value === "number" && value < 0
         ? { issues: [{ message: "must be non-negative" }] }
         : { value: typeof value === "number" ? value * 2 : value };
@@ -615,12 +634,16 @@ describe("DataGridImportButton with an async schema", () => {
     await expect.element(page.getByText("Alice")).toBeInTheDocument();
 
     const confirm = page.getByRole("button", { name: "Import", exact: true });
+    const held = Promise.withResolvers<void>();
+    schemaHold = held.promise;
     await userEvent.click(confirm);
 
     // held: the dialog stays open and its confirm button is disabled — the existing pending affordance
-    await delay(5);
+    await frames(3);
     expect(imported).toBeNull();
     await expect.element(confirm).toBeDisabled();
+    schemaHold = null;
+    held.resolve();
 
     await vi.waitFor(() => expect(imported).not.toBeNull());
     // Alice's 30 doubled; Bob's -5 rejected, so his age falls back to the cell type's clearValue()
@@ -637,6 +660,7 @@ describe("DataGridImportButton with a rejecting onImport", () => {
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
         <DataGridImportButton
           createRow={(): Row => ({ id: "imported-0", name: "", age: null })}
+          // oxlint-disable-next-line prefer-promise-reject-errors -- the test covers a rejection without an Error
           onImport={() => Promise.reject(undefined)}
         />
         <DataGridRoot className="h-[200px]">
@@ -777,14 +801,15 @@ describe("DataGridImportDialog at a short viewport", () => {
     await expect.element(page.getByText("Showing 10 of 10 rows")).toBeInTheDocument();
 
     dialog!.scrollTop = dialog!.scrollHeight;
-    await delay(50);
     const cancelButton = page.getByRole("button", { name: "Cancel" }).query() as HTMLElement;
     expect(cancelButton).not.toBeNull();
-    const footerRect = cancelButton.getBoundingClientRect();
-    const dialogRect = dialog!.getBoundingClientRect();
     // scrolled to the bottom, the footer sits inside the visible dialog box.
-    expect(footerRect.bottom).toBeLessThanOrEqual(dialogRect.bottom + 1);
-    expect(footerRect.top).toBeGreaterThanOrEqual(dialogRect.top - 1);
+    await vi.waitFor(() => {
+      const footerRect = cancelButton.getBoundingClientRect();
+      const dialogRect = dialog!.getBoundingClientRect();
+      expect(footerRect.bottom).toBeLessThanOrEqual(dialogRect.bottom + 1);
+      expect(footerRect.top).toBeGreaterThanOrEqual(dialogRect.top - 1);
+    });
   });
 });
 
@@ -833,15 +858,17 @@ describe("DataGridImportButton default append (browser)", () => {
     ["a server count", { totalRowCount: 50 }, SERVER_REASON],
     ["an unknown server count", { totalRowCount: null }, SERVER_REASON],
     ["readOnly", { readOnly: true }, "Import is not available: this grid is read-only."],
-  ])("without onImport on a grid with %s, disables the trigger and says why", async (_name, gridProps, reason) => {
+  ])("without onImport on a grid with %s, marks the trigger unavailable and says why in the dialog", async (_name, gridProps, reason) => {
     await render(
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id} sortMode="client" filterMode="client" {...gridProps}>
         <DataGridImportButton createRow={(): Row => ({ id: "x", name: "", age: null })} />
       </DataGridProvider>,
     );
     const trigger = page.getByRole("button", { name: "Import" });
-    await expect.element(trigger).toBeDisabled();
+    await expect.element(trigger).toBeEnabled();
     await expect.element(trigger).toHaveAttribute("title", reason);
+    await userEvent.click(trigger);
+    await expect.element(page.getByRole("alert")).toHaveTextContent(reason);
   });
 
   it("without onImport on a server grid, a dialog opened from code shows the reason and disables Import", async () => {

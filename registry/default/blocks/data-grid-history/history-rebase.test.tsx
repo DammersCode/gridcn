@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { useDataGridHistory, type UseDataGridHistoryResult } from "./use-data-grid-history";
 
 type Row = { id: string; name: string; age: number };
@@ -20,9 +20,10 @@ function setup() {
   let history: UseDataGridHistoryResult<Row> | null = null;
   let store: StoreApi<DataGridStoreState> | null = null;
   const saves: DataChange<Row>[] = [];
+  let serverHeld = false;
 
   function Capture() {
-    store = useDataGridStoreApi();
+    store = useDataGridRawStore();
     return null;
   }
   function Harness() {
@@ -33,6 +34,7 @@ function setup() {
         data={data}
         columns={columns}
         getRowId={(row: Row) => row.id}
+        {...({ serverHeld } as object)}
         plugins={[h.plugin]}
         onDataChange={(next) => {
           data = next;
@@ -50,6 +52,10 @@ function setup() {
   const view = render(<Harness />);
   return {
     history: () => history!,
+    setServerHeld: (held: boolean) => {
+      serverHeld = held;
+      act(() => view.rerender(<Harness />));
+    },
     data: () => data,
     editName: (value: string) => act(() => store!.getState().actions.commitCellValueAt({ row: 0, col: 0 }, value)),
     editRows: (updates: Parameters<DataGridStoreState["actions"]["editRows"]>[0]) => act(() => void store!.getState().actions.editRows(updates)),
@@ -74,6 +80,20 @@ describe("editRows", () => {
     act(() => h.history().undo());
     expect(h.data().map((row) => [row.name, row.age])).toEqual([["Alice", 30], ["Bob", 25]]);
     expect(h.history().canUndo).toBe(false);
+  });
+});
+
+describe("server hold", () => {
+  it("canUndo and canRedo are false while the server hook holds the rows", () => {
+    const h = setup();
+    h.editName("Ann");
+    h.editName("Bea");
+    act(() => h.history().undo());
+    expect([h.history().canUndo, h.history().canRedo]).toEqual([true, true]);
+    h.setServerHeld(true);
+    expect([h.history().canUndo, h.history().canRedo]).toEqual([false, false]);
+    h.setServerHeld(false);
+    expect([h.history().canUndo, h.history().canRedo]).toEqual([true, true]);
   });
 });
 

@@ -72,7 +72,7 @@ export default function DataGridPinningDemo(): ReactNode {
             <DataGridToolbar>
               <DataGridColumnsMenu />
             </DataGridToolbar>
-            <DataGridRoot
+            <DataGridRoot aria-label="People"
               className="min-h-0 flex-1 rounded-none border-none"
               renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
             >

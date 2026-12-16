@@ -14,7 +14,7 @@ A pager gives the user a numbered page, a page size, and a "21-40 of 240" label.
 
 ## Page the grid [#client-mode]
 
-Pass the whole array as `data` and set `defaultPageSize` on the provider. The grid keeps every row and shows one page of the sorted and filtered view. `DataGridPaginationBar` with no props reads the pager from the provider:
+Pass the whole array as `data` or `defaultData`, and set `defaultPageSize` on the provider. The grid keeps every row and shows one page of the sorted and filtered view. `DataGridPaginationBar` with no props reads the pager from the provider:
 
 ```tsx
 "use client";
@@ -37,7 +37,7 @@ const columns = defineColumns<Order>()([
 function OrdersGrid({ rows }: { rows: Order[] }) {
   return (
     <DataGridProvider defaultData={rows} columns={columns} defaultPageSize={25}>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -49,24 +49,25 @@ function OrdersGrid({ rows }: { rows: Order[] }) {
 
 The provider keeps the page and the page size in its own state:
 
-- `defaultPage` and `defaultPageSize` seed them once.
+- `defaultPage` and `defaultPageSize` seed them once. Each also takes a function, which runs once on the client after mount, for example to read `localStorage`.
 - To control a value, pass `page` with `onPageChange`, or `pageSize` with `onPageSizeChange`.
 - `actions.setPage(page)` and `actions.setPageSize(size)` change them from code. `actions.setPageSize(null)` turns paging off and calls `onPageChange(1)` when the page was not 1.
 - A controlled `pageSize` of `null` shows every row, and `onPageSizeChange` receives `null` when paging turns off.
+- A `pageSize` that is not a number of 1 or more, such as `NaN`, `0`, or `Infinity`, counts as unset. The grid shows every row, and the hooks use the first of `pageSizeOptions`. A fraction rounds down.
 
-If the data shrinks, the grid shows the last page. A page-size change keeps the first visible row on screen. A filter change goes back to page 1 and calls `onPageChange(1)`, also when the filter comes from props.
+If the data shrinks, the grid shows the last page. A page-size change keeps the first visible row on screen. A sort, filter, client search, grouping, or pivot change goes back to page 1 and calls `onPageChange(1)`, also when the change comes from props. With a controlled `page`, the grid only calls `onPageChange(1)`, and not when the `page` prop already reads 1. A sort, filter, search, grouping, or pivot that a URL or a saved view restores while the grid mounts keeps the page.
 
-`onPageChange` and `onPageSizeChange` run after the grid writes the page or the size. If one throws, the change stays, and a size change still fires `onPageChange`. Then the grid rethrows the error. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
+`onPageChange` and `onPageSizeChange` run after the grid writes the page or the size. If one throws, the change stays, and a size change still fires `onPageChange`. The error goes to `reportError`. See [Callback timing and errors](/docs/events-state/event-shapes#callback-errors).
 
 {/* props: DataGridSyncProps */}
 
 | Prop | Type | Default |
 | --- | --- | --- |
 | `pageSize` | `number \| null` | none (every row shows) |
-| `defaultPageSize` | `number \| null` | none |
+| `defaultPageSize` | `number \| null \| () => number \| null \| undefined` | none |
 | `onPageSizeChange` | `(pageSize: number \| null) => void` | none |
 | `page` | `number` | `1` |
-| `defaultPage` | `number` | `1` |
+| `defaultPage` | `number \| () => number \| null \| undefined` | `1` |
 | `onPageChange` | `(page: number) => void` | none |
 
 ## The whole array stays in the grid [#client-slice-vs-server-mode]
@@ -74,11 +75,11 @@ If the data shrinks, the grid shows the last page. A page-size change keeps the 
 The grid holds every row. Only the rows on screen are one page. The footer shows the count of the rows that the sort and filter leave.
 
 - **Sort and filter** cover every row, not the page. A header click sorts the whole array.
-- **Quick search** counts the matches on every page, marks the ones on the shown page, and never filters. Next and previous match jump to the page of the match.
+- **Quick search** counts the matches on every page, marks the ones on the shown page, and hides the rows without a match. Next and previous match jump to the page of the match.
 - **Find and replace** searches every page. "Replace all" covers every page.
-- **Row order.** `reorderRows` and `moveRowsBy` take page rows, and a move stays inside the shown page. The checked rows and the active cell follow their rows. A sort or filter still blocks them.
+- **Row order.** `moveRowsAt`, `moveRowsBy`, and `moveRows` take page rows, and a move stays inside the shown page. The checked rows and the active cell follow their rows. A sort or filter still blocks them.
 - **Edits, inserts, and deletes** reach `onDataChange` with the whole array. Store it as it is.
-- **Selection** follows row ids. A page change clears the active cell. It also drops the checks and the cell range of rows that left the page. Search and find and replace still select the match they jump to. To keep the checks, pass `checkedRowsLifetime="across-filters"`: the grid remembers each check by row id and restores it on a return to the page. The header checkbox, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> (`toggleAllRows`), and `setAllRowsChecked` check the rows of the shown page only. The status bar then offers "Select all 120 matching", and `selectAllMatching()` checks the rows of every page.
+- **Selection** follows row ids. A page change clears the active cell. It also drops the checks and the cell range of rows that left the page. Search and find and replace still select the match they jump to. To keep the checks, pass `checkedRowsLifetime="across-filters"`: the grid remembers each check by row id and restores it on a return to the page. The header checkbox, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd> (`toggleAllRows`), and `setAllRowsChecked` check the rows of the shown page only. Unless the grid sets `isRowSelectable` or `enableMultiRowSelection={false}`, the status bar then offers "Select all 120 matching", and `selectAllMatching()` checks the rows of every page.
 - **Copy, paste, fill, and Delete** act on the shown page. A column selection covers the rows of the shown page, and a paste stops at the page's last row.
 - **Streaming patches** reach every row, also rows on other pages.
 - **Totals** from [pinned rows](/docs/rows-pages-menus/pinned-rows) cover every page. Pass `scope: "page"` to `aggregateRow` to total the shown page only.
@@ -169,7 +170,9 @@ The other parts are `DataGridPaginationPageSize` and `DataGridPaginationPages`. 
 
 ## Pages of groups [#group-pages]
 
-While `groupBy` is set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1. See [Row grouping](/docs/rows-pages-menus/row-grouping#pages).
+While `groupBy` is set, a page holds `pageSize` top-level groups with the rows opened under them. `pager.unit` is `"groups"`, and the footer reads `labels.pagination.rangeGroups`. A change of `groupBy` returns to page 1, except a URL or saved-view restore while the grid mounts. See [Row grouping](/docs/rows-pages-menus/row-grouping#pages).
+
+In a tree, a page holds `pageSize` top-level rows with the rows opened under them. `pager.unit` is `"roots"`, and the footer reads `labels.pagination.rangeRoots`. See [Tree data](/docs/rows-pages-menus/tree-data#pages).
 
 ## Server mode
 

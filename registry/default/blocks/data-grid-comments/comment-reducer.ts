@@ -1,4 +1,5 @@
 import type { ApplyRemoteVerdict, CellComment, CommentChange, CommentRejectedCtx, CommentRejectReason, CommentSource } from "./types";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { validateComment } from "./validate";
 import { authorChangeAllowed } from "./default-gate";
 import {
@@ -6,7 +7,7 @@ import {
   addTombstone,
   bump,
   cellCount,
-  changeAlias,
+  deleteAlias,
   dropCommentUi,
   editDraftKey,
   EMITTED_MEMORY_MS,
@@ -96,7 +97,7 @@ function tieWins(st: CommentsState, current: CellComment, incoming: CellComment,
   return (incoming.writeId ?? "") > (current.writeId ?? "");
 }
 
-type UpsertOpts = { server: boolean; fetchUntouched?: boolean };
+type UpsertOpts = { server: boolean; fetchUntouched?: boolean | undefined };
 
 /** Rules 3 to 5 for one incoming upsert of a known or unknown id. */
 function applyUpsert(c: Ctx, raw: CellComment, opts: UpsertOpts): "applied" | Skip {
@@ -149,7 +150,7 @@ function supersedePending(c: Ctx, p: Pending): void {
 
 function applyDelete(c: Ctx, change: Extract<CommentChange, { kind: "delete" }>, opts: UpsertOpts): "applied" | Skip {
   const { st } = c;
-  const d = changeAlias(st, change) as Extract<CommentChange, { kind: "delete" }>;
+  const d = deleteAlias(st, change);
   const id = d.id;
   const known = addrOf(st, id);
   if (known && (known.rowId !== d.rowId || known.columnId !== d.columnId)) return "invalid";
@@ -187,7 +188,7 @@ function finish(c: Ctx, source: CommentSource): void {
   if (c.changes.length > 0) c.out.push({ t: "change", changes: c.changes, source });
 }
 
-function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; message?: string; current?: CellComment | null; error?: unknown; thrown: boolean; discardOnly?: boolean }): void {
+function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; message?: string | undefined; current?: CellComment | null | undefined; error?: unknown; thrown: boolean; discardOnly?: boolean | undefined }): void {
   const { st } = c;
   const id = p.record.id;
   st.pending.delete(id);
@@ -214,7 +215,7 @@ function rollback(c: Ctx, p: Pending, ctx: { reason: CommentRejectReason; messag
   if (text !== undefined) {
     const asNew = p.action === "create" || !st.confirmed.has(id);
     const key = asNew ? newDraftKey(p.record.rowId, p.record.columnId) : editDraftKey(id);
-    putDraft(st, { key, kind: asNew ? "new" : "edit", commentId: asNew ? undefined : id, rowId: p.record.rowId, columnId: p.record.columnId, text, baseVersion: asNew ? 0 : p.baseVersion, baseWriteId: asNew ? undefined : p.baseWriteId });
+    putDraft(st, { key, ...(asNew ? { kind: "new" } : { kind: "edit", commentId: id }), rowId: p.record.rowId, columnId: p.record.columnId, text, baseVersion: asNew ? 0 : p.baseVersion, baseWriteId: asNew ? undefined : p.baseWriteId });
   }
   const rejected: CommentRejectedCtx = { action: p.action, change: p.change, reason: ctx.reason };
   if (ctx.message !== undefined) rejected.message = ctx.message;
@@ -311,8 +312,10 @@ function handleLocalWrite(c: Ctx, e: Extract<CommentEvent, { type: "localWrite" 
   } else if (!st.confirmed.has(id)) {
     return false;
   }
+  const writeId = e.change.kind === "upsert" ? e.change.comment.writeId : e.change.writeId;
+  if (writeId === undefined) return false;
   st.pending.set(id, {
-    writeId: e.change.kind === "upsert" ? (e.change.comment.writeId as string) : (e.change.writeId as string),
+    writeId,
     action: e.action,
     baseVersion: e.change.baseVersion ?? 0,
     baseWriteId: e.baseWriteId,
@@ -431,13 +434,13 @@ function handlePropChange(c: Ctx, next: readonly CellComment[]): void {
   const { st } = c;
   const nextMap = new Map<string, CellComment>();
   for (const record of next) {
-    if (typeof record !== "object" || record === null) {
+    if (!isRecord(record)) {
       st.dropped += 1;
       continue;
     }
     let id: unknown;
     try {
-      id = (record as { id?: unknown }).id;
+      id = record["id"];
     } catch {
       st.dropped += 1;
       continue;

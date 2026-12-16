@@ -43,7 +43,7 @@ function tagEnd(text: string, start: number): number {
   let quote = "";
   let braces = 0;
   for (let i = start; i < text.length; i++) {
-    const ch = text[i]!;
+    const ch = text.charAt(i);
     if (quote) {
       if (ch === quote) quote = "";
     } else if (ch === '"' || ch === "'") quote = ch;
@@ -59,7 +59,7 @@ type Props = Partial<Record<"path" | "name" | "item" | "items" | "command" | "ti
 function parseProps(tag: string): Props {
   const props: Record<string, string> = {};
   for (const match of tag.matchAll(/\s([A-Za-z]+)=(?:"([^"]*)"|\{([\s\S]*?)\}(?=\s+[A-Za-z]+=|\s*\/?>))/g)) {
-    props[match[1]!] = decodeEntities(match[2] ?? match[3] ?? "");
+    props[match[1] ?? ""] = decodeEntities(match[2] ?? match[3] ?? "");
   }
   return props;
 }
@@ -108,9 +108,9 @@ async function leaf(name: string, tag: string, resolvers: LlmsMarkdownResolvers)
 }
 
 function dedent(lines: string[]): string[] {
-  const indents = lines.filter((line) => line.trim()).map((line) => /^\s*/.exec(line)![0].length);
+  const indents = lines.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length);
   const cut = indents.length ? Math.min(...indents) : 0;
-  return lines.map((line) => line.slice(Math.min(cut, /^\s*/.exec(line)![0].length)));
+  return lines.map((line) => line.slice(Math.min(cut, line.length - line.trimStart().length)));
 }
 
 function inlineSkillInstall(line: string): string {
@@ -127,7 +127,7 @@ async function render(lines: string[], resolvers: LlmsMarkdownResolvers): Promis
   const out: string[] = [];
   let inFence = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    const line = lines[i] ?? "";
     if (FENCE.test(line)) inFence = !inFence;
     if (inFence || FENCE.test(line)) {
       out.push(line);
@@ -138,7 +138,7 @@ async function render(lines: string[], resolvers: LlmsMarkdownResolvers): Promis
     if (leafMatch) {
       let text = line.trimStart();
       while (tagEnd(text, 0) === -1 && i + 1 < lines.length) text += `\n${lines[++i]}`;
-      const markdown = await leaf(leafMatch[2]!, text, resolvers);
+      const markdown = await leaf(leafMatch[2] ?? "", text, resolvers);
       out.push(...markdown.split("\n").map((row) => (row ? leafMatch[1] + row : row)));
       continue;
     }
@@ -165,7 +165,7 @@ async function render(lines: string[], resolvers: LlmsMarkdownResolvers): Promis
     let depth = 1;
     let bodyFence = false;
     for (i++; i < lines.length; i++) {
-      const current = lines[i]!;
+      const current = lines[i] ?? "";
       if (FENCE.test(current)) bodyFence = !bodyFence;
       if (!bodyFence && !FENCE.test(current)) {
         if (new RegExp(`^\\s*<${name}\\b(?![^>]*/>)[^>]*>\\s*$`).test(current)) depth++;
@@ -195,7 +195,7 @@ export function findRawComponents(markdown: string): string[] {
     if (FENCE.test(line)) inFence = !inFence;
     if (inFence) continue;
     const match = tag.exec(line.replace(/`[^`]*`/g, ""));
-    if (match) found.push(match[1]!);
+    if (match) found.push(match[1] ?? "");
   }
   return found;
 }

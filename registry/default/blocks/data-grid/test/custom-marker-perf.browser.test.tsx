@@ -44,16 +44,9 @@ async function bestFullSwapFps(grid: HTMLElement): Promise<number> {
 }
 
 describe("custom marker renderers: full-window-swap FPS guardrail vs the built-in marker", () => {
-  // Same method and dataset as perf.browser.test.tsx (100k rows, 800px/frame forced-layout
-  // steps). This test adds the CUSTOM-marker side of that comparison: a module-scope renderMarker +
-  // renderMarkerHeader on the same grid. The ratio assertion is the machine-relative guard (a custom
-  // renderer should not cost more than ~30% of the built-in path on the same machine); the absolute
-  // 15fps floor is the fast-reference-machine guard, relaxed to a fraction of THIS machine's built-in
-  // fps on a slow/contended CI runner, where an absolute bar is not comparable (the built-in marker
-  // itself sits far below reference fps there). The ratio gets the same treatment: on a runner that
-  // cannot sustain a frame budget (built-in < 30fps), frame pacing dominates the ratio, so it binds
-  // at the same relaxed 0.5 fraction instead of 0.7.
-  it("keeps custom-marker full-swap FPS competitive with the built-in marker and above the floor", { timeout: 300_000 }, async () => {
+  // Same dataset as perf.browser.test.tsx. The ratio is the machine-relative guard; the absolute 15fps floor
+  // relaxes to a fraction of the built-in fps on a slow runner, and the ratio relaxes to 0.5 below 30fps built-in.
+  it("keeps custom-marker full-swap FPS competitive with the built-in marker and above the floor", { timeout: 300_000, retry: 0 }, async () => {
     const rows = makeRows(100_000);
 
     const custom = await render(

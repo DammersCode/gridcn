@@ -1,0 +1,129 @@
+---
+title: Built-in cell types
+icon: Type
+description: Pick a cell type for each column, see which add-on adds which type, and set the type and its options.
+type: feature
+aliases: ["time of day", "column type"]
+---
+
+A cell type decides how a column shows a value and which editor it opens. It also turns copied text back into a value. gridcn ships seven in the core: `text`, `number`, `checkbox`, `select`, `date`, `url`, and `longText`. Three add-ons add one type each. Set `type` on the column and pass the type's settings in `options`. A column without `type` shows and edits its values as `text`. For a time of day, store text and check it with `validate`.
+
+The [cell types example](/docs/basic-examples/cell-types-example) shows every built-in type in one grid:
+
+<ComponentPreview name="data-grid-cell-types-demo" />
+
+## Types and options [#built-in-cell-types]
+
+{/* props: GridCellTypes */}
+
+| Name | Value | Options | Page |
+|---|---|---|---|
+| `text` | `string` | None | [Text, long text, and URL](/docs/cell-types/text-long-text-url#text) |
+| `number` | `number \| null` | `min`, `max`, `step`, `decimals`, `format`, `locale`, `editAsPercent` | [Number, currency, and percent](/docs/cell-types/number-currency-percent) |
+| `checkbox` | `boolean` | None | [Select and checkbox](/docs/cell-types/select-checkbox#checkbox) |
+| `select` | `string \| null` | `choices` | [Select and checkbox](/docs/cell-types/select-checkbox) |
+| `date` | ISO `yyyy-mm-dd` string or `null` | `min`, `max`, `displayFormat`, `locale`, `calendarTrigger` | [Date cell](/docs/cell-types/date-cell) |
+| `url` | `string \| null` | `label` | [Text, long text, and URL](/docs/cell-types/text-long-text-url#url-links) |
+| `longText` | `string` | `maxLength`, `placeholder` | [Text, long text, and URL](/docs/cell-types/text-long-text-url#long-text) |
+
+Every type follows the same text pipeline, which [Cell type model](/docs/concepts/cell-type-model) describes.
+
+[Align a column](/docs/theme-style-language/style-overrides#align-a-column) changes the alignment of every type except `checkbox`. `number` and `date` cells align to the end, `checkbox` cells center, and the other types align to the start.
+
+## Add-on types [#add-on-types]
+
+To use an add-on type, install its item and register the type in the `cellTypes` prop of the grid. The page of each type shows the install command and the code:
+
+| Type | Item | Value | Page |
+|---|---|---|---|
+| `multiSelect` | `data-grid-multi-select` | `readonly string[]` of choice values | [Multi-select column](/docs/cell-types/multi-select-cell) |
+| `dateTime` | `data-grid-date-time` | ISO instant text in UTC or `null` | [Date-time cell](/docs/cell-types/date-time-cell) |
+| `lookup` | `data-grid-lookup` | `{ value, label }` or `null` | [Lookup cell](/docs/cell-types/lookup-cell) |
+
+For a type of your own, see [Write a cell type](/docs/recipes-custom-code/write-cell-type).
+
+## Column setup [#column-setup]
+
+This grid uses five of the types:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Person = {
+  id: string;
+  name: string;
+  age: number | null;
+  active: boolean;
+  role: string | null;
+  joined: string | null;
+};
+
+const columns = defineColumns<Person>()([
+  { id: "name", header: "Name", accessorKey: "name", type: "text" },
+  {
+    id: "age",
+    header: "Age",
+    accessorKey: "age",
+    type: "number",
+    options: { min: 0, max: 120 },
+  },
+  { id: "active", header: "Active", accessorKey: "active", type: "checkbox" },
+  {
+    id: "role",
+    header: "Role",
+    accessorKey: "role",
+    type: "select",
+    options: {
+      choices: [
+        { value: "admin", label: "Admin", color: "var(--chart-1)" },
+        { value: "user", label: "User" },
+      ],
+    },
+  },
+  { id: "joined", header: "Joined", accessorKey: "joined", type: "date" },
+]);
+
+export function People({ people }: { people: Person[] }) {
+  return <DataGrid aria-label="Rows" defaultData={people} columns={columns} />;
+}
+```
+
+Some types reject text. A `date` cell rejects text that names no real day. A `checkbox` cell rejects text outside its true and false words. A `number` cell rejects text that is not a number: see [Number, currency, and percent](/docs/cell-types/number-currency-percent#paste).
+
+A paste of rejected text keeps the cell value, and the grid reports the text to `onValidationError`. An import counts the cell as rejected. Blank text gives the empty value of the type. A column `validate` can refuse the empty value. See [Validation](/docs/editing-cells/validation).
+
+## Type details [#type-details]
+
+Each built-in type has its own section on a type page.
+
+### Number formatting [#number-formatting]
+
+[Number, currency, and percent](/docs/cell-types/number-currency-percent) covers rounding, `format`, currency and percent paste, and `editAsPercent`.
+
+### Date [#date-specifics]
+
+[Date cell](/docs/cell-types/date-cell) covers the stored text, `displayFormat`, `locale`, the editor, and `calendarTrigger`.
+
+### Select and checkbox [#select-checkbox]
+
+[Select and checkbox](/docs/cell-types/select-checkbox) covers `choices`, choice colors, paste, and the checkbox toggle.
+
+### URL links [#url-links]
+
+[URL links](/docs/cell-types/text-long-text-url#url-links) covers the link keys, `label`, and the protocols that render as links.
+
+### Long text [#long-text]
+
+[Long text](/docs/cell-types/text-long-text-url#long-text) covers the textarea editor, taller rows, and `maxLength`.
+
+## Server mode
+
+In server mode, filters send the stored value: the choice `value`, the plain number, and the ISO date. `format` and `displayFormat` stay in the browser.
+
+## Related
+
+- [Editable columns](/docs/editing-cells/editable-columns): the keys each editor reads.
+- [Validation](/docs/editing-cells/validation): reject values by column.
+- [Cell type model](/docs/concepts/cell-type-model): the value pipeline behind every type.
+- [Write a cell type](/docs/recipes-custom-code/write-cell-type): add a type of your own.
+- [Cell type contract](/docs/contracts/cell-type-contract): the members each type implements.

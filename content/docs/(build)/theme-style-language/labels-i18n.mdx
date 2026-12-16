@@ -6,13 +6,13 @@ type: feature
 aliases: ["translation", "rtl", "right to left", "language", "translate", "translate the ui", "localize"]
 ---
 
-Every user-facing string lives in one typed `DataGridLabels` object with English defaults, except the text of the lookup editor and the comments popover. Pass a partial `labels` object to translate it. Lookup columns take their own labels, listed under [Coverage by group](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages. The grid has no i18n dependency.
+Every user-facing string lives in one typed `DataGridLabels` object with English defaults. Pass a partial `labels` object to translate it. The comments popover takes [its own labels](#coverage-by-group). The `direction` prop flips the layout for right-to-left languages.
 
 <ComponentPreview name="data-grid-i18n-demo" />
 
 ## The `labels` prop
 
-Pass `labels` to `DataGridProvider` or `DataGrid`. The grid deep-merges it over `DEFAULT_LABELS`. Only the keys you set change, and the rest stay English:
+Pass `labels` to `DataGridProvider` or `DataGrid`. The grid deep-merges it over `DEFAULT_LABELS`. Only the keys you set change:
 
 ```tsx
 import {
@@ -28,30 +28,34 @@ const labels: DeepPartialLabels = {
 
 export function FrenchGrid() {
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" defaultData={[]} columns={[]} labels={labels} />
   );
 }
 ```
 
-A label that contains a value, such as a count, is a function. The grid calls it with the values:
+A label that contains a value, such as a count, is a function. The grid calls it with the values. `Intl.PluralRules` picks the plural form of a count, here for Polish:
 
 ```ts
 import type { DeepPartialLabels } from "@/components/data-grid/data-grid";
 
+const plural = new Intl.PluralRules("pl-PL");
+const rows: Record<string, string> = { one: "wiersz", few: "wiersze" };
+const word = (n: number) => rows[plural.select(n)] ?? "wierszy";
 const labels: DeepPartialLabels = {
   toolbar: { searchMatches: (current, total) => `${current}/${total}` },
+  grouping: { expanded: (label, n) => `${label}: ${n} ${word(n)}` },
 };
 ```
 
 ### Deep merging (`DeepPartialLabels`)
 
-The merge goes through plain objects key by key. A function, an array, or a string that you set replaces the default as a whole. The grid does not merge a function with the default function.
+The merge goes through plain objects key by key. A function, an array, or a string that you set replaces the default as a whole.
 
 Setting `toolbar.searchPlaceholder` leaves every other `toolbar` string and every other group in English. A key that you set to `undefined` keeps the default.
 
 ### Reading effective labels
 
-Call `useDataGridLabels()` under `DataGridProvider` to read the merged labels. Your own controls then use the same copy as the grid:
+Call `useDataGridLabels()` under `DataGridProvider` to give your own controls the merged labels:
 
 ```tsx
 import { useDataGridLabels } from "@/components/data-grid/data-grid";
@@ -64,7 +68,7 @@ function ClearFiltersButton() {
 
 ## Coverage by group
 
-`DataGridLabels` groups strings by the surface that owns them. Leave a group out and it stays in English.
+`DataGridLabels` groups strings by the surface that owns them.
 
 | Group | Covers | Owner |
 | --- | --- | --- |
@@ -75,6 +79,7 @@ function ClearFiltersButton() {
 | `keybindings` | shortcuts dialog and action names | `data-grid-keybindings` |
 | `markers` | select-all, row checkboxes, reorder handle and announcements | core |
 | `grouping` | group row text, toggle names, menu items, announcements | core |
+| `detail` | detail row toggle names, the detail cell name | core |
 | `pivot` | generated column headers, pivot menu items, the pivot column in the sort list | core |
 | `grid` | empty-state, progress, and error messages, date editor, announcements | core |
 | `io` | export, import dialog, print | `data-grid-io` |
@@ -82,18 +87,18 @@ function ClearFiltersButton() {
 | `statusBar` | count, sum, average, minimum, maximum, selection text | `data-grid-status-bar` |
 | `views` | the saved views button and menu | `data-grid-views` |
 | `findReplace` | panel fields, buttons, status lines | `data-grid-find-replace` |
-| `options.labels` of a lookup column | the lookup editor | `data-grid-lookup`, [lookup cell](/docs/editing-cells/lookup-cell) |
+| `lookup`, `multiSelect`, `dateTime` | the editors of those columns. A column's `options.labels` wins | [`data-grid-lookup`](/docs/cell-types/lookup-cell), [`data-grid-multi-select`](/docs/add-options/cell-types/multi-select-options), [`data-grid-date-time`](/docs/add-options/cell-types/date-time-options#datetimelabels) |
 | `labels` of `useDataGridComments` | the comments popover, its menu item, and its announcements | `data-grid-comments`, [Comments labels](/docs/add-options/server/comments-labels) |
 
 [Labels reference](/docs/components-props/labels) lists every field of every group.
 
-Some labels are functions of a count or a size, such as `grid.saveRejected` and `io.emptyDropzoneCaption`. `statusBar.allSelected` and `statusBar.selectAllMatching` receive `null` for an unknown result size.
+`statusBar.allSelected` and `statusBar.selectAllMatching` receive `null` for an unknown result size.
 
 `keybindings.actions` maps an action to its name. The defaults name the built-in actions. A custom action from `commands` that the map leaves out gets a name made from its own id.
 
 ## Full German example
 
-A representative override. Every key that it leaves out keeps its English default:
+All other keys keep their English default:
 
 ```tsx
 import type { DeepPartialLabels } from "@/components/data-grid/data-grid";
@@ -113,7 +118,7 @@ const de: DeepPartialLabels = {
     copy: "Kopieren",
     paste: "Einfügen",
     duplicateRows: (n) => (n > 1 ? "Zeilen duplizieren" : "Zeile duplizieren"),
-    deleteRow: "Zeile löschen",
+    deleteRows: (n) => (n > 1 ? "Zeilen löschen" : "Zeile löschen"),
     pinStart: "Am Anfang anheften",
     pinEnd: "Am Ende anheften",
     autosize: "Spaltenbreite anpassen",
@@ -130,7 +135,7 @@ const de: DeepPartialLabels = {
 
 ## Wire an i18n library [#wiring-a-real-i18n-library]
 
-`labels` is a plain object, so it works with any i18n library. Build it from your translate function:
+`labels` is a plain object. Build it with the translate function of any i18n library:
 
 ```tsx
 import {
@@ -145,20 +150,18 @@ export function OrdersGrid({ t }: { t: (key: string) => string }) {
   };
 
   return (
-    <DataGrid className="h-80" defaultData={[]} columns={[]} labels={labels} />
+    <DataGrid aria-label="Rows" defaultData={[]} columns={[]} labels={labels} />
   );
 }
 ```
 
-`t` stands for the translate function of your i18n library.
-
-The grid compares `labels` by content, so a literal object of strings needs no `useMemo`. A label that is a function, such as `pasteBlocked`, counts as changed unless it keeps its identity. Define such a label at module scope, or build the object with `useMemo` keyed on your active locale.
+The grid compares `labels` by content, so a literal object of strings needs no `useMemo`. A label that is a function, such as `pasteBlocked`, counts as changed unless it keeps its identity. Define it at module scope, or use `useMemo` keyed on your locale.
 
 ## Locale [#locale]
 
-The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It sets the language of the `number` columns that have `options.format` and the `date` columns that have `options.displayFormat`, the status bar, and the default labels. It also sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text.
+The `locale` prop of the provider is a BCP 47 tag such as `"de-DE"`. It formats the numbers in the default labels and the status bar. It sets the language of `dateTime` columns and of `number` and `date` columns with a format. A `date` column also reads typed text in its order. It sets the sort language unless you pass `sortLocale`. It defaults to `"en-US"`, so the server and the browser render the same text. Add-ons call `canonicalLocale(locale)` to read a bad tag as `"en-US"`.
 
-`options.locale` of a column and `formatValue` of the status bar win over `locale`. A column `options.locale` without a format groups the digits of a `number` cell and shows the medium date style in a `date` cell. A column with no format and no `options.locale` shows the plain number or the ISO text. See [Built-in cell types](/docs/editing-cells/built-cell-types).
+`options.locale` of a column and `formatValue` of the status bar win over `locale`. A column `options.locale` without a format groups the digits of a `number` cell and shows the medium date style in a `date` cell. Without a format and an `options.locale`, a `number` or `date` column shows the plain number or the ISO text. See [Built-in cell types](/docs/cell-types/built-cell-types).
 
 ## RTL layout
 
@@ -198,7 +201,7 @@ export function LocaleGrid({ locale }: { locale: keyof typeof TRANSLATIONS }) {
       labels={labels}
       locale={tag}
     >
-      <DataGridRoot className="h-80" direction={dir}>
+      <DataGridRoot aria-label="Rows" className="h-80" direction={dir}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -211,7 +214,7 @@ Without `direction`, the grid reads the direction it inherits from the page at m
 
 ### What mirrors [#what-mirrors]
 
-Direction mirrors the column order, pinned zones, row marker column, pin shadows, resize handles, drop indicators, and the pointer math for selection and drags.
+Direction mirrors the column order, pinned zones, row marker column, pin shadows, resize handles, drop lines, and the pointer math for selection and drags.
 
 - Arrow keys move visually. In `rtl`, <kbd>ArrowRight</kbd> moves toward the right edge of the screen, which is the previous column.
 - <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> leave the grid in both directions.

@@ -12,8 +12,12 @@ describe("categoryForAction", () => {
     }
   });
 
+  it("lists the cancel action under Selection", () => {
+    expect(categoryForAction("cancel")).toBe("selection");
+  });
+
   it("falls back to 'other' for an action absent from the map (consumer-added actions)", () => {
-    expect(categoryForAction("someConsumerAction" as GridAction)).toBe("other");
+    expect(categoryForAction("someConsumerAction")).toBe("other");
   });
 
   it("only ever returns a category from KEYBINDING_CATEGORIES", () => {
@@ -39,8 +43,12 @@ describe("labelForAction", () => {
     }
   });
 
+  it("shows the group and parent row wording for the expansion keys", () => {
+    expect(labelForAction("toggleGroupRow", DEFAULT_LABELS)).toBe("Open or close a group or parent row");
+  });
+
   it("humanizes an unmapped action name as a fallback", () => {
-    expect(labelForAction("someConsumerAction" as GridAction, DEFAULT_LABELS)).toBe("Some consumer action");
+    expect(labelForAction("someConsumerAction", DEFAULT_LABELS)).toBe("Some consumer action");
   });
 
   it("uses an overridden label from DataGridLabels.keybindings.actions", () => {

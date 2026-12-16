@@ -1,0 +1,119 @@
+---
+title: Date-time cell
+description: Add a cell type that stores an instant and shows and reads it as wall time in a time zone.
+icon: CalendarClock
+type: feature
+aliases: ["datetime", "timestamp", "time picker", "time zone column"]
+---
+
+A `date` column holds a day without a time. An event, a deadline, or a log entry needs a point in time that reads the same in every time zone. The `dateTime` cell type stores that instant as ISO text in UTC. Each column shows and reads it as wall time in its own `timeZone`.
+
+<ComponentPreview name="data-grid-date-time-demo" />
+
+<InstallCommand item="data-grid-date-time" manual manualSlot={<ManualInstall item="data-grid-date-time" />} />
+
+Register the type and give the column its zone:
+
+```tsx
+import { dateTimeCellType } from "@/components/data-grid-date-time/data-grid-date-time";
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Meeting = { id: string; startsAt: string | null };
+
+const columns = defineColumns<Meeting>()([
+  {
+    id: "startsAt",
+    header: "Starts",
+    accessorKey: "startsAt",
+    type: "dateTime",
+    options: { timeZone: "Europe/Berlin", locale: "de-DE" },
+  },
+]);
+
+export function Meetings({ meetings }: { meetings: Meeting[] }) {
+  return (
+    <DataGrid aria-label="Rows"
+      defaultData={meetings}
+      cellTypes={{ dateTime: dateTimeCellType }}
+      columns={columns}
+    />
+  );
+}
+```
+
+## The stored value [#stored-value]
+
+A cell holds the text of `Date.prototype.toISOString()`, such as `2026-11-27T13:30:00.000Z`, or `null`. The years 0000 to 9999 are valid. Every write of the grid stores this canonical form, so a plain text compare, such as one in your own code, orders the instants. Store the canonical form in your data too. The grid shows, filters, and sorts other ISO text with an offset, or without milliseconds, by its instant. With `valueType: "date"`, every write stores a `Date` instead. A `Date` in a column without that option shows as its instant and logs one development warning per grid.
+
+## Wall time and time zones [#wall-time]
+
+`timeZone` takes an IANA zone, such as `"Europe/Berlin"`, or a fixed offset, such as `"+05:30"`. The default is `"UTC"`. The cell shows the instant through `Intl.DateTimeFormat` in that zone, with `displayFormat` in the language of `locale`. `locale` defaults to the `locale` of the grid. If `Intl` rejects the zone, the locale, or the format, the cell shows the ISO text and logs one development warning. For the same text on the server and in the browser, pin `locale` and `timeZone`, and set `displayFormat` to `{ dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }`. See [DateTimeOptions](/docs/add-options/cell-types/date-time-options#datetimeoptions).
+
+On a daylight saving change, one wall time can name two instants or none. The type reads typed and pasted wall time with these rules:
+
+- A wall time that occurs twice is the earlier instant. In Berlin, `2026-10-25 02:30` stores `2026-10-25T00:30:00.000Z`. The editor keeps the offset of the value it replaces: `2026-10-25T01:30:00.000Z` edited to `02:45` stores `2026-10-25T01:45:00.000Z`.
+- A wall time that a gap skips moves forward by the length of the gap. In Berlin, `2026-03-29 02:30` stores 03:30, which is `2026-03-29T01:30:00.000Z`.
+- A day starts at its first instant. If the gap is at midnight, the day starts at the change.
+
+## Editing [#editing]
+
+The editor opens over the cell with a typed input above a calendar. The calendar loads on the first open. Its names and first weekday follow `locale`, and the grid labels `calendarPreviousMonth`, `calendarNextMonth`, and `calendarDay` name its buttons. The input shows the wall time as `yyyy-mm-dd hh:mm`, with seconds and milliseconds when they are not zero.
+
+| Key | Action |
+| --- | --- |
+| <kbd>Enter</kbd> | Commit the draft and move down. A draft that the type cannot read keeps the editor open, sets `aria-invalid` on the input, and shows the `invalid` label as an alert. |
+| <kbd>Escape</kbd> | Close the editor and keep the old value. |
+| <kbd>Tab</kbd> | Move between the input and the calendar. The focus wraps at both ends and stays in the editor. |
+
+A picked day replaces the day of the draft and keeps its time. A draft without a time gets `00:00`. The pick does not commit, and the focus goes back to the input.
+
+A click or a tap outside the editor commits a changed draft in place. A draft that the type cannot read keeps the old value. If an async check is pending, such a close hides the popup, and a rejection shows it again with the draft. <kbd>Escape</kbd> cancels the edit. A close without a change writes nothing: the seconds, the later 02:30 of a fall-back night, and an app write during the edit stay. A typed draft writes, also when it reads like the opening draft. <kbd>Enter</kbd> and <kbd>Escape</kbd> during an IME composition act on the composition.
+
+## Clipboard, fill, import, and export [#text-forms]
+
+- Copy, export, and a fill source write the stored ISO text. Print shows the display text.
+- A fill repeats the source values.
+- Quick search and find and replace read the wall time in the column zone, the text of the editor input. This runs in the browser only: a server that answers `searchText` matches its own text of the column.
+- Paste, fill, import, replace, and the editor read ISO text with `Z` or an offset. A `T` or a space separates the date and the time, and the seconds and the fraction are optional.
+- Text without a zone, `yyyy-mm-dd hh:mm[:ss[.fff]]`, is wall time in the column zone. A date alone, `yyyy-mm-dd`, is the start of that day in the zone. Blank text stores `null`.
+- The type rejects all other text, such as `Nov 27, 2026, 2:30 PM`, hour 24, or a day that does not exist. It also rejects text over 40 characters and text before `min` or after `max`. Digits past the millisecond, as in PostgreSQL text, are cut off. A rejected paste keeps the cell value.
+- Two values are equal when they hold the same instant with the same digits past the millisecond. A write of an equal value changes nothing. A paste of a cell with digits past the millisecond onto itself keeps the value. A paste onto another cell stores the value cut at the millisecond.
+- An XLSX date cell imports its stored date and time as wall time in the zone, in any number format, such as `dd/mm/yyyy` or `m/d/yy h:mm`.
+- XLSX export writes the ISO text, not an Excel date.
+
+## Sort, filter, and group [#sort-filter]
+
+The sort orders by instant, then text without an instant, with empty cells last. The filter operators are `equals`, `notEquals`, `gt`, `gte`, `lt`, `lte`, `isBetween`, `isAnyOf`, `isNoneOf`, `empty`, and `notEmpty`. The value input is a date picker.
+
+- A bound is a day `yyyy-mm-dd` in the column zone, or an instant with `Z` or an offset. An instant bound compares to the millisecond, so a cell with digits past the millisecond equals the bound of its millisecond. The type cannot read a bound with a nonzero digit past the millisecond.
+- A day bound covers the whole day. `equals` keeps its instants, `gt` keeps the later instants, and `lte` keeps the instants up to its end.
+- `isBetween` with a day bound runs to the end of the high day. Two instant bounds include both ends.
+- `isAnyOf` and `isNoneOf` take days, instants, and `""` for empty cells. `""` also matches a cell without a readable day in the column zone, which the header filter lists under the blanks. `isNoneOf` without `""` keeps these cells.
+- With a bound that the type cannot read, `equals` keeps no row, `notEquals` keeps every row, and a comparison keeps no row. An empty cell never passes a comparison.
+- The header filter lists the day of each row in the column zone, in the medium date style of `locale`.
+
+Group-by groups by the exact instant. To group by day, add a column that computes the day. The `count` aggregate counts the cells. The `min` and `max` aggregates do not read this type.
+
+## Server mode [#server-mode]
+
+The grid sends the filter values and the sort column as they are, and your server evaluates them. With `data-grid-server-query`, map the column as `{ type: "date", time: true }`. The Drizzle adapter infers this for a timestamp column. Filters, sorts, rows, writes, and import then use the time paths of each adapter. The query layer reads a day bound in its `timeZone` option.
+
+<Callout type="warn" title="Give the query layer the column zone">
+  Set the `timeZone` option of the query factory, such as `createDrizzleGridQuery`, to the `timeZone` of the column. With another zone, a day filter keeps other rows on the server than in the browser.
+</Callout>
+
+The query layer refuses these requests with `QueryError("unsupported")`, HTTP 501:
+
+- A pivot on a time column, on every adapter.
+- A group-by or a cursor-page sort on a time column, on Prisma with PostgreSQL, which reads time values in milliseconds.
+- Server set values of a time column on Prisma, and on SQLite with a `timeZone` other than `"UTC"`.
+- Server set values of a time column on PostgreSQL with Drizzle or Kysely, without `storage: "native"` or with a fixed-offset `timeZone`.
+
+Server set values fill the header filter and the `isAnyOf` list under `filterMode="server"` without `fetchFilterValues`. SQLite lists them as UTC days, so it answers only with `timeZone: "UTC"`.
+
+## Related
+
+- [Date-time options](/docs/add-options/cell-types/date-time-options): every option and label.
+- [Date cell](/docs/cell-types/date-cell): the `date` type for a day without a time.
+- [Query layer](/docs/data-modes/query-layer): the column map and the factory options.
+- [Header filter](/docs/sort-filter-search/header-filter): the set filter of a column.

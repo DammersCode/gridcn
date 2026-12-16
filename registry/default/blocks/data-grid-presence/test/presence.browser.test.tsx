@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
@@ -8,6 +8,10 @@ import { gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-
 import { cellAt, expectEdgesWithin, firstRowHeight, originRebased, scrollByTicks, unionRect } from "@/registry/default/blocks/data-grid/test/scroll-origin.test-helper";
 // real stylesheet so Tailwind's `grid`/color-mix()/CSS vars actually apply — paint placement is unverifiable without real layout
 import "@/app/global.css";
+
+const frames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
 
 type Row = { id: string; name: string; email: string; age: number };
 
@@ -38,6 +42,7 @@ async function renderEngine(opts: {
   rowCount?: number;
   width?: number;
   height?: number;
+  direction?: "ltr" | "rtl";
 }) {
   let setPresenceHighlights!: (h: ViewRangePresenceHighlight[]) => void;
 
@@ -46,7 +51,7 @@ async function renderEngine(opts: {
     setPresenceHighlights = setHighlights;
     return (
       <DataGridProvider data={makeRows(opts.rowCount ?? 200)} columns={opts.columns} getRowId={(r) => r.id} plugins={[plugin]}>
-        <DataGridRoot className={`h-[${opts.height ?? 300}px] w-[${opts.width ?? 400}px]`}>
+        <DataGridRoot direction={opts.direction} className={`h-[${opts.height ?? 300}px] w-[${opts.width ?? 400}px]`}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -70,7 +75,8 @@ describe("multiplayer presence — paint placement", () => {
     setPresenceHighlights([
       { id: "u1", color: "rgb(255, 0, 0)", range: { x: 0, y: 2, width: 1, height: 1 }, label: "Ada" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     const overlay = document.querySelector<HTMLElement>(gridAttrSelector("presenceOverlay"))!;
     expect(overlay).not.toBeNull();
@@ -93,7 +99,8 @@ describe("multiplayer presence — paint placement", () => {
       { id: "light", color: "rgb(250, 240, 120)", range: { x: 0, y: 0, width: 1, height: 1 }, label: "Light" },
       { id: "dark", color: "rgb(20, 30, 90)", range: { x: 1, y: 1, width: 1, height: 1 }, label: "Dark" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull());
+    await frames();
 
     const chipText = (name: string) => {
       const chip = [...document.querySelectorAll<HTMLElement>(gridAttrSelector("presenceLabel") + " span")].find((el) => el.textContent === name)!;
@@ -103,12 +110,22 @@ describe("multiplayer presence — paint placement", () => {
     expect(chipText("Dark")).toMatch(/^(rgb\(255, 255, 255\)|oklch\(1 )/);
   });
 
+  it("takes the chip text color from --grid-presence-label-foreground", async () => {
+    const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20 });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    document.querySelector<HTMLElement>("[role=grid]")!.style.setProperty("--grid-presence-label-foreground", "rgb(1, 2, 3)");
+    setPresenceHighlights([{ id: "u", color: "rgb(20, 30, 90)", range: { x: 0, y: 0, width: 1, height: 1 }, label: "User" }]);
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel") + " span")).not.toBeNull());
+    expect(getComputedStyle(document.querySelector(gridAttrSelector("presenceLabel") + " span")!).color).toBe("rgb(1, 2, 3)");
+  });
+
   it("paints an invalid color with the primary token", async () => {
     const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20 });
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     setPresenceHighlights([{ id: "u1", color: "not-a-color", range: { x: 0, y: 0, width: 1, height: 1 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     const overlay = document.querySelector<HTMLElement>(gridAttrSelector("presenceOverlay"))!;
     expect(getComputedStyle(overlay).getPropertyValue("--presence-color").trim()).toBe(
@@ -122,7 +139,8 @@ describe("multiplayer presence — paint placement", () => {
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
 
     setPresenceHighlights([{ id: "u1", color: "rgb(0, 128, 0)", range: { x: 0, y: 1, width: 2, height: 1 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelectorAll(gridAttrSelector("presenceOverlay")).length).toBe(2));
+    await frames();
 
     const overlays = [...document.querySelectorAll<HTMLElement>(gridAttrSelector("presenceOverlay"))];
     expect(overlays.length).toBe(2);
@@ -137,7 +155,7 @@ describe("multiplayer presence — paint placement", () => {
     // scroll — the pinned segment must stay put (counter-offset, not track position).
     grid.scrollLeft = 300;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 100));
+    await frames();
 
     const pinnedCellAfter = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinned", "start")}`)!;
     const pinnedOverlayAfter = document.querySelector<HTMLElement>(gridAttrSelector("presenceOverlay") + gridAttrSelector("pinned"))!;
@@ -153,7 +171,8 @@ describe("multiplayer presence — paint placement", () => {
     const firstCell = grid.querySelector<HTMLElement>('[role="gridcell"]')!;
     await userEvent.click(firstCell);
     setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 0, y: 2, width: 1, height: 1 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     const overlaysContainer = document.querySelector('[role="grid"]')!;
     const presence = overlaysContainer.querySelector(gridAttrSelector("presenceOverlay"))!;
@@ -172,7 +191,8 @@ describe("multiplayer presence — window-edge clamping", () => {
     // mounts a small virtualized subset + overscan, so the overlay must stop at the LAST actually
     // rendered row, not paint down to row 198's would-be (unrendered) position.
     setPresenceHighlights([{ id: "u1", color: "rgb(0,0,255)", range: { x: 0, y: 0, width: 1, height: 199 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     const overlay = document.querySelector<HTMLElement>(gridAttrSelector("presenceOverlay"))!;
     const renderedRows = [...document.querySelectorAll('[role="row"]')].filter((r) => r.getAttribute("aria-rowindex"));
@@ -190,7 +210,7 @@ describe("multiplayer presence — window-edge clamping", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     setPresenceHighlights([{ id: "u1", color: "rgb(0,0,255)", range: { x: 0, y: 150, width: 1, height: 1 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await frames(5);
 
     expect(document.querySelector(gridAttrSelector("presenceOverlay"))).toBeNull();
   });
@@ -202,11 +222,25 @@ describe("multiplayer presence — label chip visibility", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 0, y: 1, width: 1, height: 1 }, label: "Ada" }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull());
+    await frames();
 
     const chip = document.querySelector(gridAttrSelector("presenceLabel"));
     expect(chip).not.toBeNull();
     expect(chip!.textContent).toBe("Ada");
+  });
+
+  it("starts the chip at the range's right edge in a right-to-left grid", async () => {
+    const { setPresenceHighlights } = await renderEngine({ columns: makeColumns(3), rowCount: 20, direction: "rtl" });
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+
+    setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 1, y: 1, width: 2, height: 1 }, label: "Ada" }]);
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull());
+    await frames();
+
+    const cell = [...document.querySelectorAll<HTMLElement>('[role="gridcell"]')].find((c) => c.getAttribute("aria-colindex") === "2" && c.closest('[role="row"]') === document.querySelectorAll('[role="row"]')[2])!;
+    const chip = document.querySelector<HTMLElement>(`${gridAttrSelector("presenceLabel")} span`)!.getBoundingClientRect();
+    expect(Math.abs(chip.right - cell.getBoundingClientRect().right)).toBeLessThan(1);
   });
 
   it("hides the label chip once the top-left corner scrolls out of the rendered window", async () => {
@@ -216,13 +250,14 @@ describe("multiplayer presence — label chip visibility", () => {
 
     // range starts at row 0 (visible) but extends far past the window — top-left corner is on-window.
     setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 0, y: 0, width: 1, height: 1 }, label: "Ada" }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull());
+    await frames();
     expect(document.querySelector(gridAttrSelector("presenceLabel"))).not.toBeNull();
 
     // scroll row 0 out of view — the corner no longer survives the clamp, chip must disappear.
     grid.scrollTop = 3000;
     grid.dispatchEvent(new Event("scroll"));
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceLabel"))).toBeNull());
 
     expect(document.querySelector(gridAttrSelector("presenceLabel"))).toBeNull();
   });
@@ -232,7 +267,8 @@ describe("multiplayer presence — label chip visibility", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 0, y: 1, width: 1, height: 1 } }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull();
     expect(document.querySelector(gridAttrSelector("presenceLabel"))).toBeNull();
@@ -248,7 +284,8 @@ describe("multiplayer presence — overlapping highlights", () => {
       { id: "u1", color: "rgb(255, 0, 0)", range: { x: 0, y: 1, width: 2, height: 2 }, label: "Ada" },
       { id: "u2", color: "rgb(0, 0, 255)", range: { x: 1, y: 2, width: 2, height: 2 }, label: "Grace" },
     ]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelectorAll(gridAttrSelector("presenceOverlay")).length).toBe(2));
+    await frames();
 
     const overlays = [...document.querySelectorAll<HTMLElement>(gridAttrSelector("presenceOverlay"))];
     expect(overlays.length).toBe(2);
@@ -265,7 +302,8 @@ describe("multiplayer presence — overlapping highlights", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
 
     setPresenceHighlights([{ id: "u1", color: "rgb(255,0,0)", range: { x: 0, y: 1, width: 1, height: 1 }, label: "Ada" }]);
-    await new Promise((r) => setTimeout(r, 50));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("presenceOverlay"))).not.toBeNull());
+    await frames();
 
     const nodes = [...document.querySelectorAll<HTMLElement>(`${gridAttrSelector("presenceOverlay")}, ${gridAttrSelector("presenceLabel")}`)];
     expect(nodes.length).toBeGreaterThan(0);
@@ -292,12 +330,10 @@ describe("multiplayer presence — after a scroll beyond the origin rebase", () 
     await scrollByTicks(600, rowHeight);
     expect(originRebased()).toBe(true);
     setPresenceHighlights([{ id: "u1", color: "rgb(255, 0, 0)", range: { x: 1, y: 602, width: 2, height: 3 }, label: "Ada" }]);
-    await new Promise((r) => setTimeout(r, 100));
-    expectCovers(602, 604);
+    await vi.waitFor(() => expectCovers(602, 604));
 
     await scrollByTicks(0, rowHeight);
     setPresenceHighlights([{ id: "u1", color: "rgb(255, 0, 0)", range: { x: 1, y: 2, width: 2, height: 3 }, label: "Ada" }]);
-    await new Promise((r) => setTimeout(r, 100));
-    expectCovers(2, 4);
+    await vi.waitFor(() => expectCovers(2, 4));
   });
 });

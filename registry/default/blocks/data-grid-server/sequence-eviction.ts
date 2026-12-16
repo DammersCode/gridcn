@@ -4,6 +4,7 @@ import { subtractRanges } from "./range-math";
 import type { ProtectedRows } from "./refresh-guard";
 import type { Core } from "./scroll-core";
 import { protectedSlotsIn } from "./scroll-eviction";
+import { at } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 
 /** One landed block of a sequential chain: where its rows sit in `data` and the request that fetches it again. */
 export type SeqBlock = { local: number; length: number; server: number; serverEnd: number; cursor: unknown; evicted: boolean };
@@ -20,11 +21,16 @@ export function evictedBlocksIn(blocks: readonly SeqBlock[], range: RowRange): S
   let high = blocks.length;
   while (low < high) {
     const mid = (low + high) >> 1;
-    if (blocks[mid]!.local + blocks[mid]!.length <= range.start) low = mid + 1;
+    const block = at(blocks, mid);
+    if (block.local + block.length <= range.start) low = mid + 1;
     else high = mid;
   }
   const found: SeqBlock[] = [];
-  for (let index = low; index < blocks.length && blocks[index]!.local < range.end; index++) if (blocks[index]!.evicted) found.push(blocks[index]!);
+  for (let index = low; index < blocks.length; index++) {
+    const block = blocks[index];
+    if (block === undefined || block.local >= range.end) break;
+    if (block.evicted) found.push(block);
+  }
   return found;
 }
 

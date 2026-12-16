@@ -46,8 +46,9 @@ function StashMount({ box }: { box: PagerBox }): null {
 /** A plugin that hands `pager` to every bare `DataGridPaginationBar` under the grid that mounts it. */
 export function usePagerStashPlugin(pager: DataGridPaginationControls): DataGridPlugin {
   const [{ box, plugin }] = useState(() => {
-    const box: PagerBox = { pager, listeners: new Set(), onRead: () => (plugin as Record<symbol, (() => void) | undefined>)[PAGER_READ]?.() };
-    const plugin: DataGridPlugin = { name: "server-pager", Mount: () => <StashMount box={box} /> };
+    const box: PagerBox = { pager, listeners: new Set(), onRead: () => plugin[PAGER_READ]?.() };
+    // the server rows hook assigns PAGER_READ onto the plugins it receives
+    const plugin: DataGridPlugin & { [PAGER_READ]?: (() => void) | undefined } = { name: "server-pager", Mount: () => <StashMount box={box} /> };
     return { box, plugin };
   });
   useEffect(() => publish(box, pager), [box, pager]);
@@ -55,7 +56,7 @@ export function usePagerStashPlugin(pager: DataGridPaginationControls): DataGrid
 }
 
 /** The pager that a server hook stashed for the enclosing grid, or `null`. */
-export function useStashedPager(): DataGridPaginationControls | null {
+export function useDataGridStashedPager(): { pager: DataGridPaginationControls | null } {
   const store = useDataGridStoreApi();
   const box = useSyncExternalStore(
     subscribeRegistry,
@@ -71,5 +72,10 @@ export function useStashedPager(): DataGridPaginationControls | null {
     () => null,
   );
   useEffect(() => box?.onRead(), [box]);
-  return pager;
+  return { pager };
+}
+
+/** @deprecated Use {@link useDataGridStashedPager}, which returns `{ pager }`. */
+export function useStashedPager(): DataGridPaginationControls | null {
+  return useDataGridStashedPager().pager;
 }

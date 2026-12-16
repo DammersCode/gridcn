@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, recallOption, rememberOption, sanitizeOptions } from "../lookup-model";
+import { adoptOwner, isUnresolved, MAX_LOOKUP_TEXT, readLookup, recallOption, rememberOption, resolveLookupLabels, sanitizeOptions } from "../lookup-model";
 
 describe("readLookup", () => {
   it("reads a pair, a bare key, and nothing", () => {
@@ -76,6 +76,16 @@ describe("known options", () => {
     rememberOption(owner, { value: "a", label: "John Smith" });
     expect(recallOption(owner, "john smith")).toBeUndefined();
     expect(recallOption(owner, "b")).toEqual({ value: "b", label: "John Smith" });
+  });
+
+  it("recalls the old label of a renamed key with its new label, in either order", () => {
+    const owner = {};
+    rememberOption(owner, { value: "c1", label: "Acme" });
+    rememberOption(owner, { value: "c1", label: "Acme Corp" });
+    expect(recallOption(owner, "Acme")).toEqual({ value: "c1", label: "Acme Corp" });
+    expect(recallOption(owner, "acme corp")).toEqual({ value: "c1", label: "Acme Corp" });
+    rememberOption(owner, { value: "c1", label: "Acme" });
+    expect(recallOption(owner, "Acme Corp")).toEqual({ value: "c1", label: "Acme" });
   });
 
   it("forgets the oldest entry past the bound", () => {
@@ -156,5 +166,25 @@ describe("rememberOption on a repeated render", () => {
     expect(recallOption(owner, "Acme")).toBe(first);
     rememberOption(owner, { value: "c1", label: "Acme Corp" });
     expect(recallOption(owner, "Acme Corp")).toEqual({ value: "c1", label: "Acme Corp" });
+  });
+});
+
+describe("resolveLookupLabels", () => {
+  const noResultsDe = { locale: "de-DE", labels: { lookup: { noResults: "Keine Treffer" } } };
+
+  it("takes the grid labels over the defaults and the column labels over the grid labels", () => {
+    expect(resolveLookupLabels(noResultsDe, undefined).noResults).toBe("Keine Treffer");
+    expect(resolveLookupLabels(noResultsDe, { noResults: "Nichts" }).noResults).toBe("Nichts");
+    expect(resolveLookupLabels(noResultsDe, undefined).retry).toBe("Retry");
+  });
+
+  it("reads the load failure text from the default, the grid labels, then the column labels", () => {
+    expect(resolveLookupLabels(noResultsDe, undefined).loadFailed).toBe("Could not load options.");
+    expect(resolveLookupLabels({ locale: "en", labels: { lookup: { loadFailed: "Grid text" } } }, undefined).loadFailed).toBe("Grid text");
+    expect(resolveLookupLabels(noResultsDe, { loadFailed: "Column text" }).loadFailed).toBe("Column text");
+  });
+
+  it("reads the missing count in the grid locale", () => {
+    expect(resolveLookupLabels({ locale: "ar-EG", labels: {} }, undefined).typeMore(3)).toBe("Type ٣ more characters");
   });
 });

@@ -19,7 +19,7 @@ A column's `validate` rejects a value before it enters `data`. It takes a functi
 
 A schema message joins its issues with `"; "` and prefixes an issue path as `a.b: message`.
 
-A cell type can declare `validate` as a default for its columns. The type rule runs first, then the column rule. A schema on the cell type applies only to a column without its own `validate`. Undo and redo replay recorded changes and skip `validate`.
+A cell type can declare `validate` as a default for its columns. A function rule of the type runs first, then the column rule. A schema on the cell type applies only to a column without its own `validate`. Undo and redo replay recorded changes and skip `validate`.
 
 Install zod first with `pnpm add zod`. This grid uses both forms:
 
@@ -48,7 +48,7 @@ const columns = defineColumns<Person>()([
 ]);
 
 export function People({ people }: { people: Person[] }) {
-  return <DataGrid defaultData={people} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={people} columns={columns} />;
 }
 ```
 
@@ -88,7 +88,7 @@ If a validator throws or its promise rejects, the grid rejects the value and sho
 
 By default a rejection blocks the commit. Set `validationMode: "warn"` to commit the value and flag the cell instead. The flag uses the same ring, tint, and hover tooltip as a server error. The next valid commit of that cell clears it. The editor closes, because the commit succeeded.
 
-A soft rule follows these rules:
+These rules apply:
 
 - A rejection carries no transformed value, so a soft commit stores the raw input.
 - The flag works with the function form and with sync and async schemas.
@@ -132,7 +132,7 @@ const columns = defineColumns<Note>()([
 ]);
 
 export function Notes({ notes }: { notes: Note[] }) {
-  return <DataGrid defaultData={notes} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={notes} columns={columns} />;
 }
 ```
 
@@ -168,15 +168,16 @@ Delete and Cut validate the empty value of the cell type. A column that rejects 
 
 | Prop | Type |
 |---|---|
-| `source` | `"paste" \| "fill" \| "stream" \| "replace" \| "delete" \| "cut" \| "edit"` |
+| `source` | `DataChange["source"]` |
 | `rejected` | `GridBulkValidationError[]` |
 
 These sources apply:
 
-- `"stream"` marks an `updateCells` or `updateRows` call.
-- `"replace"` marks a find-and-replace batch.
+- `"stream"` marks an `updateCells` or `updateRows` call. A call with the `source` `"edit"` or `"replace"` reports that value.
+- `"replace"` also marks a find-and-replace batch.
 - `"delete"` and `"cut"` mark a Delete or Cut clear.
-- `"edit"` marks a rejected checkbox toggle or an `editRows` call.
+- `"edit"` also marks a rejected checkbox toggle and an `editRows` call.
+- An `applyCellUpdates` call with `rejected` reports its own `source`.
 
 Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A row outside the view reports `viewRowIndex: -1`.
 
@@ -202,14 +203,14 @@ Each entry has `rowId`, `columnId`, `viewRowIndex`, `value`, and `message`. A ro
 
 ## Server mode
 
-Validation runs in the browser in every data mode: local data, client and server pagination, scroll mode, controlled state, server sort, and server filter. `validate` runs before the grid emits `onDataChange` and `onSave`, so a blocking rule keeps a refused value from your server. A soft rule, a `validateRow` flag, `skipValidation`, undo or redo, and `actions.commitChange` let the value through. Check the same rules on your server.
+Validation runs in the browser in every data mode. `validate` runs before the grid emits `onDataChange` and `onSave`, so a blocking rule keeps a refused value from your server. A soft rule, a `validateRow` flag, `skipValidation`, undo or redo, and `actions.commitChange` let the value through. Check the same rules on your server.
 
 A server can still refuse a value after it commits. Paint that refusal with `actions.setCellErrors`. It marks the cell without a data change. See [Show errors on cells](/docs/save-server/show-errors-cells).
 
 ## Related
 
 - [Validation example](/docs/validation-examples/validation-example): the rules in one live grid
-- [Built-in cell types](/docs/editing-cells/built-cell-types): the empty value for unparseable text.
+- [Built-in cell types](/docs/cell-types/built-cell-types): the text that each type rejects.
 - [Edit and validation events](/docs/events-state/edit-validation-events): the event shapes.
 - [Show errors on cells](/docs/save-server/show-errors-cells): flag a cell after a server refusal.
 - [Row validation and async checks](/docs/editing-cells/validate-rows-cross-field): `validateRow`, `refine` rules, and async schemas.

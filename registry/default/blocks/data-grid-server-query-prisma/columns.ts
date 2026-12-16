@@ -1,17 +1,22 @@
 import { type ColumnMap, type ColumnMapOptions, type ColumnSpec, defineColumnMap } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 
 /** A column spec of a Prisma model: `nullable` mirrors the schema's `?` on the field. */
-export type PrismaColumnSpec = ColumnSpec & { nullable?: boolean };
-
-type FieldOf<K, S> = S extends { field: infer F extends string } ? F : K;
-type Nullability<M, F> = F extends keyof M ? (null extends M[F] ? { nullable: true } : { nullable?: false }) : unknown;
+export type PrismaColumnSpec = ColumnSpec & { nullable?: boolean | undefined };
 
 /**
  * Column specs whose `field` (or id, when `field` is absent) names a scalar field of the model, with `nullable: true`
  * exactly on the fields whose model type admits `null`.
  */
 export type PrismaColumnSpecs<M, Field extends string, C> = {
-  [K in keyof C]: PrismaColumnSpec & (K extends Field ? { field?: Field } : { field: Field }) & Nullability<M, FieldOf<K, C[K]>>;
+  [K in keyof C]: PrismaColumnSpec &
+    (K extends Field ? { field?: Field | undefined } : { field: Field }) &
+    ((C[K] extends { field: infer F extends string } ? F : K) extends infer F
+      ? F extends keyof M
+        ? null extends M[F]
+          ? { nullable: true }
+          : { nullable?: false | undefined }
+        : unknown
+      : never);
 };
 
 const nullableIds = new WeakMap<ColumnMap, ReadonlySet<string>>();
@@ -34,12 +39,12 @@ export function definePrismaColumnMap<M extends object>() {
     options: ColumnMapOptions<keyof C & string> = {},
   ): ColumnMap<keyof C & string> => {
     const known = new Set<string>(Object.values(fields));
-    for (const id of Object.keys(columns)) {
-      const name = columns[id]!.field ?? id;
+    for (const [id, spec] of Object.entries<PrismaColumnSpec>(columns)) {
+      const name = spec.field ?? id;
       if (!known.has(name)) throw new Error(`definePrismaColumnMap: column "${id}" names the field "${name}", which the model's scalar fields lack`);
     }
     const map = defineColumnMap(columns, options);
-    nullableIds.set(map, new Set(Object.keys(columns).filter((id) => columns[id]!.nullable === true)));
+    nullableIds.set(map, new Set(Object.entries<PrismaColumnSpec>(columns).flatMap(([id, spec]) => (spec.nullable === true ? [id] : []))));
     return map;
   };
 }

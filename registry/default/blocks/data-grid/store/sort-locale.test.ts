@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnyColumnDef } from "./types";
 
 const RealCollator = Intl.Collator;
@@ -23,6 +23,11 @@ async function loadUnderSwedishRuntime(): Promise<{ compute: Compute; cellTypes:
   return { compute, cellTypes };
 }
 
+// the first import pays the cold transform, which can pass the 5 s timeout of a case
+beforeAll(async () => {
+  await Promise.all([import("./compute"), import("../cell-types/cell-types"), import("../../data-grid-lookup/lookup-cell-type")]);
+}, 30_000);
+
 beforeEach(() => vi.resetModules());
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -31,7 +36,7 @@ afterEach(() => {
 
 const TYPES = [undefined, "text", "select", "url", "longText"] as const;
 const column = (type?: string): readonly AnyColumnDef[] => [
-  { id: "v", header: "V", accessorKey: "v", ...(type ? { type } : {}), ...(type === "select" ? { options: { choices: [{ value: "z", label: "z" }, { value: "ä", label: "ä" }] } } : {}) } as AnyColumnDef,
+  { id: "v", header: "V", accessorKey: "v", ...(type ? { type } : {}), ...(type === "select" ? { options: { choices: [{ value: "z", label: "z" }, { value: "ä", label: "ä" }] } } : {}) },
 ];
 const rows = (values: string[]) => values.map((v) => ({ v }));
 const orderOf = (data: { v: string }[], view: readonly number[]) => view.map((i) => data[i]!.v);
@@ -65,7 +70,7 @@ describe("text sort locale", () => {
     const { lookupCellType } = await import("../../data-grid-lookup/lookup-cell-type");
     const data = [{ v: { value: "1", label: "ä" } }, { v: { value: "2", label: "z" } }];
     const sort = (locale?: string) =>
-      compute.computeViewIndex(data, [{ id: "v", header: "V", accessorKey: "v", type: "lookup" } as AnyColumnDef], [{ columnId: "v", direction: "asc" }], [], undefined, { ...cellTypes, lookup: lookupCellType } as never, null, locale);
+      compute.computeViewIndex(data, [{ id: "v", header: "V", accessorKey: "v", type: "lookup" }], [{ columnId: "v", direction: "asc" }], [], undefined, { ...cellTypes, lookup: lookupCellType } as never, null, locale);
     expect(sort().map((i) => data[i]!.v.label)).toEqual(["ä", "z"]);
     expect(sort("sv").map((i) => data[i]!.v.label)).toEqual(["z", "ä"]);
   });

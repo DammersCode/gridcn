@@ -10,6 +10,8 @@ Before you start, [install the core grid](/docs/learning-path/install-gridcn).
 
 This step renders a grid with three columns and three rows. You can edit every cell.
 
+<ComponentPreview name="data-grid-minimal-demo" />
+
 ## Add the columns [#define-columns]
 
 A column maps one field of a row to one grid column.
@@ -62,7 +64,7 @@ export function PeopleGrid() {
 
 `className="h-96"` gives the grid a fixed height. `aria-label` names the grid for screen readers. Without it or `aria-labelledby`, development mode warns once. Without a bounded height the grid cannot virtualize. It draws at most 200 rows and, when more than 200 rows fit, warns once in development. In a flex column or a CSS grid track, give the grid `min-h-0 flex-1` or `h-full min-h-0` instead. Without `min-h-0`, a flex or grid item grows to fit every row.
 
-To keep the rows in your own state, see [Keep edits in state](/docs/learning-path/keep-edits-state).
+To keep the rows in your own state, see [Keep edits in state](/docs/learning-path/keep-edits-state). A grid with `data` instead of `defaultData` also needs `onDataChange`. Without it, the grid reverts each edit the next time it reads `data`, and development warns once. Set `readOnly` for a grid that never edits.
 
 ## Row ids
 
@@ -88,11 +90,11 @@ Click a cell, then use these keys:
 - While you edit, press <kbd>Enter</kbd> to commit and move down. Press <kbd>Escape</kbd> to cancel.
 - Press <kbd>Delete</kbd> to empty the selected cells.
 
-A click on a column header selects the whole column. It does not sort. To sort on a header click, see [Sort and filter rows](/docs/learning-path/sort-filter-rows).
+A click on a column header sorts the column. <kbd>Ctrl</kbd>+<kbd>Space</kbd> selects the whole column. See [Sort and filter rows](/docs/learning-path/sort-filter-rows).
 
 ## DataGrid parts [#datagrid-is-shorthand]
 
-`<DataGrid>` renders `DataGridProvider`, `DataGridRoot`, `DataGridHeader`, and `DataGridBody`. To place a toolbar above the grid, compose the parts yourself: the toolbar goes inside `DataGridProvider`, before `DataGridRoot`.
+`<DataGrid>` renders `DataGridProvider`, `DataGridRoot`, `DataGridHeader`, and `DataGridBody`. To place a toolbar above the grid, pass it in the `toolbar` prop. To place other parts, compose the grid yourself. In that layout, a toolbar goes inside `DataGridProvider`, before `DataGridRoot`.
 
 Next: [Define columns](/docs/learning-path/define-columns).
 

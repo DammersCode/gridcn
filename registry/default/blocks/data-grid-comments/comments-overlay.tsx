@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useLayoutEffect, useMemo, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { useDataGridVisibleColumns, type OverlayPluginCtx } from "@/registry/default/blocks/data-grid/data-grid";
@@ -15,13 +15,13 @@ type Marker = { key: string; rowId: string; columnId: string; viewRow: number; c
 
 type MarkerProps = {
   marker: Marker;
-  windowStart: number;
+  rowTracks: OverlayPluginCtx["rowTracks"];
   colOffset: number;
   pinStyle: CSSProperties | undefined;
   onOpen: (rowId: string, columnId: string) => void;
 };
 
-const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffset, pinStyle, onOpen }: MarkerProps) {
+const CommentMarker = memo(function CommentMarker({ marker, rowTracks, colOffset, pinStyle, onOpen }: MarkerProps) {
   return (
     <div
       data-grid-comment-marker-cell=""
@@ -33,8 +33,7 @@ const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffs
         inset: 0,
         gridColumnStart: marker.col + colOffset,
         gridColumnEnd: marker.col + colOffset + 1,
-        gridRowStart: marker.viewRow - windowStart + 1,
-        gridRowEnd: marker.viewRow - windowStart + 2,
+        ...rowTracks({ x: marker.col, y: marker.viewRow, width: 1, height: 1 })[0],
         // one step above the active cell it marks, so a pinned cell still covers an unpinned marker
         zIndex: (pinStyle ? GRID_LAYER.activePinnedCell : GRID_LAYER.activeCell) + 1,
         ...(pinStyle ? { inset: undefined, ...pinStyle } : {}),
@@ -44,7 +43,7 @@ const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffs
         aria-hidden="true"
         data-grid-comment-marker=""
         data-unresolved={marker.unresolved ? "" : undefined}
-        className="pointer-events-auto absolute end-[var(--data-grid-comment-marker-inset,0px)] top-0 block size-2 cursor-pointer pointer-coarse:size-6"
+        className="pointer-events-auto absolute end-[var(--grid-comment-marker-inset,0px)] top-0 block size-2 cursor-pointer pointer-coarse:size-6"
         onClick={(event) => {
           event.stopPropagation();
           onOpen(marker.rowId, marker.columnId);
@@ -53,7 +52,7 @@ const CommentMarker = memo(function CommentMarker({ marker, windowStart, colOffs
         onDoubleClick={(event) => event.stopPropagation()}
       >
         <span
-          className={`pointer-events-none absolute end-[var(--data-grid-comment-marker-inset,0px)] top-0 block size-2 ${
+          className={`pointer-events-none absolute end-[var(--grid-comment-marker-inset,0px)] top-0 block size-2 ${
             marker.unresolved
               ? "bg-primary [clip-path:polygon(0_0,100%_0,100%_100%)] rtl:[clip-path:polygon(0_0,100%_0,0_100%)] forced-colors:bg-[Highlight]"
               : "rounded-full border border-primary forced-colors:border-[CanvasText]"
@@ -98,13 +97,18 @@ function computeMarkers(
 /** The Overlay component of the plugin, closed over the engine. */
 export function createCommentsOverlay(engine: CommentEngine, getOptions: () => UseDataGridCommentsOptions): ComponentType<OverlayPluginCtx> {
   function CommentsOverlay(ctx: OverlayPluginCtx): ReactNode {
-    const { windowStart, clampRowStart, clampRowEnd, colOffset, pinTrack, splitRectByPinZones } = ctx;
+    const { rowTracks, clampRowStart, clampRowEnd, colOffset, pinTrack, splitRectByPinZones } = ctx;
     const revision = useStore(engine.store.ui, (s) => s.revision);
     const visibleColumns = useDataGridVisibleColumns();
+    const kept = useRef<{ viewIndex: unknown; data: unknown; getRowId: unknown; start: number; end: number; ids: readonly (string | undefined)[] } | null>(null);
     const rowIds = useDataGridSelector<unknown, readonly (string | undefined)[]>(
       useShallow((s) => {
+        const last = kept.current;
+        // a loaded hole changes `data`, so the ids are kept per view, data and getRowId
+        if (last && last.viewIndex === s.viewIndex && last.data === s.data && last.getRowId === s.getRowId && last.start === clampRowStart && last.end === clampRowEnd) return last.ids;
         const ids: (string | undefined)[] = [];
         for (let viewRow = clampRowStart; viewRow < clampRowEnd; viewRow += 1) ids.push(dataIndexAt(s, viewRow) === undefined ? undefined : rowIdAtViewRow(s, viewRow));
+        kept.current = { viewIndex: s.viewIndex, data: s.data, getRowId: s.getRowId, start: clampRowStart, end: clampRowEnd, ids };
         return ids;
       }),
     );
@@ -133,7 +137,7 @@ export function createCommentsOverlay(engine: CommentEngine, getOptions: () => U
             <CommentMarker
               key={marker.key}
               marker={marker}
-              windowStart={windowStart}
+              rowTracks={rowTracks}
               colOffset={colOffset}
               pinStyle={"pinStyle" in segment ? segment.pinStyle : undefined}
               onOpen={onOpen}

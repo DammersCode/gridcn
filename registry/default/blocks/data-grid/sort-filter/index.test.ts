@@ -10,6 +10,7 @@ import {
   matchesFilter,
   type CellAccessor,
 } from ".";
+import { textAccessorFor } from "../store/text-accessor";
 import type { FilterGroup, FilterNode, FilterSpec, SortSpec } from "../types";
 
 /** Builds a CellAccessor over a row-major table of column-id -> text. */
@@ -61,13 +62,6 @@ describe("matchesFilter", () => {
       expect(matchesFilter(text, filter)).toBe(expected);
     });
   }
-
-  it("treats a missing filter.value as an empty string for contains/equals-family operators", () => {
-    // an empty needle is a substring of everything, so a missing value on 'contains' matches all text
-    expect(matchesFilter("", { columnId: "c", operator: "contains" })).toBe(true);
-    expect(matchesFilter("x", { columnId: "c", operator: "contains" })).toBe(true);
-    expect(matchesFilter("x", { columnId: "c", operator: "equals" })).toBe(false);
-  });
 
   it("empty/notEmpty ignore filter.value", () => {
     expect(matchesFilter("", { columnId: "c", operator: "empty", value: "ignored" })).toBe(true);
@@ -126,11 +120,6 @@ describe("matchesFilter", () => {
     it("compares case-insensitively, like equals", () => {
       expect(matchesFilter("ACTIVE", anyOf(["active"]))).toBe(true);
       expect(matchesFilter("active", anyOf(["ACTIVE"]))).toBe(true);
-    });
-
-    it("matches nothing when the choice list is empty", () => {
-      expect(matchesFilter("active", anyOf([]))).toBe(false);
-      expect(matchesFilter("", anyOf([]))).toBe(false);
     });
 
     it("matches an empty cell only when the empty string is a listed choice", () => {
@@ -236,19 +225,42 @@ describe("matchesFilter", () => {
       expect(matchesFilter("9", filter)).toBe(false);
     });
 
-    it("both bounds empty matches every non-blank cell", () => {
-      const filter = { columnId: "c", operator: "isBetween" as const, value: ["", ""] as [string, string] };
-      expect(matchesFilter("anything", filter)).toBe(true);
-      expect(matchesFilter("0", filter)).toBe(true);
-    });
-
     it("blank cell text never satisfies isBetween", () => {
       expect(matchesFilter("", { columnId: "c", operator: "isBetween", value: ["1", "10"] })).toBe(false);
     });
+  });
+});
 
-    it("treats a missing/non-array value as an open range (both bounds empty)", () => {
-      expect(matchesFilter("anything", { columnId: "c", operator: "isBetween" })).toBe(true);
-    });
+describe("a blank operand", () => {
+  it.each([
+    ["contains", ""],
+    ["notContains", ""],
+    ["equals", ""],
+    ["notEquals", ""],
+    ["startsWith", ""],
+    ["endsWith", ""],
+    ["gt", ""],
+    ["gte", ""],
+    ["lt", ""],
+    ["lte", ""],
+    ["equals", undefined],
+    ["isBetween", ["", ""]],
+    ["isBetween", undefined],
+    ["isAnyOf", []],
+    ["isNoneOf", []],
+  ] as [FilterSpec["operator"], FilterSpec["value"]][])("%s %j matches every row", (operator, value) => {
+    const filter: FilterSpec = { columnId: "c", operator, value };
+    for (const text of ["", "x", "10"]) {
+      expect(matchesFilter(text, filter)).toBe(true);
+      expect(createFilterMatcher(filter)(text)).toBe(true);
+    }
+  });
+
+  it("keeps the meaning of empty, notEmpty, a one-sided range, and a blank list entry", () => {
+    expect(matchesFilter("x", { columnId: "c", operator: "empty" })).toBe(false);
+    expect(matchesFilter("", { columnId: "c", operator: "notEmpty" })).toBe(false);
+    expect(matchesFilter("", { columnId: "c", operator: "isBetween", value: ["", "10"] })).toBe(false);
+    expect(matchesFilter("x", { columnId: "c", operator: "isAnyOf", value: [""] })).toBe(false);
   });
 });
 
@@ -714,15 +726,19 @@ describe("custom filter.match (raw-value predicate)", () => {
     expect(surviving).toEqual([2]);
   });
 
+  const throwingMatch = () => {
+    throw new Error("boom");
+  };
+  const throwing = textAccessorFor([{ id: "n", header: "N", accessorFn: (row: unknown) => row, filter: { match: throwingMatch } }] as never, values);
+
   it("a thrown filter.match fails the row for that filter", () => {
-    const throwing: CellAccessor = {
-      getText: (rowIndex) => String(values[rowIndex]!),
-      getValue: (rowIndex) => values[rowIndex],
-      filterMatch: () => () => {
-        throw new Error("boom");
-      },
-    };
     const filter: FilterSpec = { columnId: "n", operator: "contains", value: "1" };
     expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [filter] })).toEqual([]);
+  });
+
+  it("a thrown filter.match inside a not group fails its leaf, so the group passes the row", () => {
+    const negated: FilterGroup = { filterId: "g", join: "and", not: true, filters: [{ columnId: "n", operator: "contains", value: "1" }] };
+    expect(buildViewIndex(values.length, throwing, { sorts: [], filters: [negated] })).toEqual([0, 1, 2]);
+    expect(values.map((_, row) => row).filter(makeFilterPredicate(throwing, [negated]))).toEqual([0, 1, 2]);
   });
 });

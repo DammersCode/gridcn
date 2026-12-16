@@ -17,7 +17,7 @@ const columns: ColumnDef<Row, unknown>[] = [
 
 afterEach(cleanup);
 
-function setup(props: { filterMode?: "client" | "server"; filterState?: FilterNode[]; onFilterChange?: (next: FilterNode[]) => void } = {}) {
+function setup(props: { filterMode?: "client" | "server"; filterState?: FilterNode[]; onFilterStateChange?: (next: FilterNode[]) => void } = {}) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <DataGridProvider data={data} columns={columns} getRowId={(row: Row) => row.id} {...props}>
       {children}
@@ -28,16 +28,16 @@ function setup(props: { filterMode?: "client" | "server"; filterState?: FilterNo
 
 describe("filter matchCase on the spec", () => {
   it.each(["client", "server"] as const)("marks the spec of a matchCase column in %s filter mode, so a server applies the same rule", (filterMode) => {
-    const onFilterChange = vi.fn();
-    const result = setup({ filterMode, onFilterChange });
-    act(() => result.current.actions.setFilters([{ columnId: "city", operator: "isAnyOf", value: ["Bonn"] }, { columnId: "code", operator: "equals", value: "a", matchCase: true }]));
-    const emitted = onFilterChange.mock.calls.at(-1)![0] as FilterNode[];
+    const onFilterStateChange = vi.fn();
+    const result = setup({ filterMode, onFilterStateChange });
+    act(() => result.current.actions.setFilterState([{ columnId: "city", operator: "isAnyOf", value: ["Bonn"] }, { columnId: "code", operator: "equals", value: "a", matchCase: true }]));
+    const emitted = onFilterStateChange.mock.calls.at(-1)![0] as FilterNode[];
     expect(emitted.map((node) => ("matchCase" in node ? node.matchCase : undefined))).toEqual([true, undefined]);
   });
 
   it("evaluates the client filter with the column rule", () => {
     const result = setup();
-    act(() => result.current.actions.setFilters([{ columnId: "city", operator: "isAnyOf", value: ["Bonn"] }]));
+    act(() => result.current.actions.setFilterState([{ columnId: "city", operator: "isAnyOf", value: ["Bonn"] }]));
     expect(result.current.view).toEqual([0]);
   });
 

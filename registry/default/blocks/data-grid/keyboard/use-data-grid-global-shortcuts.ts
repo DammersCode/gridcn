@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { GlobalShortcutsConfig } from "./global-shortcuts";
 import { bareGlobalBindings, enabledGlobalActions, globalShortcutsConfigKey, isMacPlatform, resolveGlobalShortcut } from "./global-shortcuts";
-import { isDev } from "../is-dev";
 import { GRID_ROLE_SELECTOR } from "../data-attributes";
 import { isPrintableKey } from "./is-printable-key";
 import { useDataGridContainer } from "../interaction/use-data-grid-container";
+import { closestGridRoot } from "../interaction/closest-grid-root";
 import {
   useDataGridKeymap,
-  useDataGridStoreApi,
+  useDataGridRawStore,
 } from "../store";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Multi-grid focus owner: the id of the last opted-in grid whose container received `focusin`. */
 let lastFocusedGrid: number | null = null;
@@ -24,7 +26,7 @@ const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [r
  */
 export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void {
   const containerRef = useDataGridContainer();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const keymap = useDataGridKeymap();
 
   // content-based dep (not the `config` object) so an inline config doesn't recompute per render;
@@ -48,7 +50,7 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
   const bareBindings = bareGlobalBindings(keymap, enabled).join(", ");
   const warnedRef = useRef(false);
   useEffect(() => {
-    if (!bareBindings || warnedRef.current || !isDev()) return;
+    if (!bareBindings || warnedRef.current || process.env.NODE_ENV === "production") return;
     warnedRef.current = true;
     console.warn(
       `[data-grid] global shortcut binding(s) without Ctrl/Cmd never fire outside the grid (${bareBindings}); add mod+ to the binding or handle the key in your own window listener`,
@@ -60,8 +62,9 @@ export function useDataGridGlobalShortcuts(config?: GlobalShortcutsConfig): void
     if (!container) return;
     const gridId = gridIdRef.current;
 
-    function onFocusIn() {
-      lastFocusedGrid = gridId;
+    // a nested grid owns its own focus; content in a detail row still counts for this grid
+    function onFocusIn(event: FocusEvent) {
+      if (closestGridRoot(event.target) === container) lastFocusedGrid = gridId;
     }
 
     function onKeyDown(event: KeyboardEvent) {

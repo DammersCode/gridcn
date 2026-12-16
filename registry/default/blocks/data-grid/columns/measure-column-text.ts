@@ -5,6 +5,9 @@ export const CELL_PADDING_BUFFER = 4;
 
 let sharedCanvas: HTMLCanvasElement | null = null;
 
+/** The canvas font of an element: its `font` shorthand, which reads as `""` for tabular digits, else its longhands. */
+export const canvasFont = (style: CSSStyleDeclaration) => style.font || `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
 /** Lazily creates (and caches) the offscreen canvas used for `measureText`; returns null when canvas is unavailable (SSR/jsdom without a 2d context). */
 function getMeasureContext(): CanvasRenderingContext2D | null {
   if (typeof document === "undefined") return null;
@@ -38,10 +41,10 @@ export function measureColumnAutosizeWidth(args: {
   headerText: string;
   cellTexts: readonly string[];
   font: string;
-  minWidth?: number;
-  maxWidth?: number;
+  minWidth?: number | undefined;
+  maxWidth?: number | undefined;
   /** Total horizontal padding (px) of one cell; defaults to the default spacing scale's 16. */
-  cellPadding?: number;
+  cellPadding?: number | undefined;
 }): number {
   const { headerText, cellTexts, font, minWidth = 0, maxWidth = Number.POSITIVE_INFINITY, cellPadding = DEFAULT_CELL_INLINE_PADDING } = args;
   const widest = measureTextWidths([headerText, ...cellTexts], font);

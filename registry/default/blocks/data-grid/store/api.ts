@@ -3,9 +3,16 @@ import type { DataGridApi, DataGridStoreWrapper } from "../types";
 import type { DataGridStoreState } from "./types";
 import { holeRowId } from "./compute";
 import { getInternalActions } from "./internal-actions";
-import { resolveRefOrWarn } from "./data-write";
+import { resolveRefOrWarn } from "./data-write-core";
+import { warnDevOnce } from "../is-dev";
 import { readSelectedRows } from "./selected-rows";
-import { dataIndexAt } from "./view-rows";
+import { firstIndexOfIds } from "../interaction/history";
+import { takenIdUpdates } from "./row-id-claims";
+import type { DataChange } from "../types";
+import { dataIndexAt, rowIdAtViewRow } from "./view-rows";
+
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const handles = new WeakMap<StoreApi<DataGridStoreState>, DataGridApi<unknown>>();
 const wrappers = new WeakMap<StoreApi<DataGridStoreState>, DataGridStoreWrapper>();
@@ -42,6 +49,23 @@ export function setServerReshapeHandler(wrapper: DataGridStoreWrapper, handler: 
 }
 
 /**
+ * The data index of each id in `rowIds` (its first row) in the current `data` of the grid behind `store` (`api.store`). It reads
+ * no row id while the row id map of the grid is current, and scans the loaded rows while it is not, such as after an
+ * insert, a delete, a move or new `data`. The map can hold more ids than asked.
+ */
+export function dataIndexesOf(store: DataGridStoreWrapper, rowIds: readonly string[]): ReadonlyMap<string, number> {
+  const s = storesByWrapper.get(store)?.getState();
+  if (!s) return new Map();
+  return s.dataWrite.rowIndexCache.peek(s.data) ?? firstIndexOfIds(s.data, new Set(rowIds), s.getRowId);
+}
+
+/** The ids that updates of `change` would give their rows while another row holds them; `commitChange` skips those updates. */
+export function takenRowIdsOf<TData>(store: DataGridStoreWrapper, change: DataChange<TData>): string[] {
+  const s = storesByWrapper.get(store)?.getState();
+  return s ? [...takenIdUpdates(s, change.ops).values()] : [];
+}
+
+/**
  * The grid's imperative handle, one identity per store. Its DOM gestures run through the impls
  * the mounted `DataGridRoot` registers, so it works anywhere under the provider.
  * @internal
@@ -52,7 +76,7 @@ export function apiHandleOf<TData>(storeApi: StoreApi<DataGridStoreState>): Data
     api = buildApiHandle(storeApi);
     handles.set(storeApi, api);
   }
-  return api as DataGridApi<TData>;
+  return api as DataGridApi<TData>; // the handle is built row-erased and read back at the caller's TData
 }
 
 function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unknown> {
@@ -81,20 +105,32 @@ function buildApiHandle(storeApi: StoreApi<DataGridStoreState>): DataGridApi<unk
     getSelectedRows() {
       return readSelectedRows(read());
     },
-    getRow(viewRowIndex) {
+    getRow(rowId) {
+      const s = read();
+      if (typeof rowId !== "string") {
+        if (process.env.NODE_ENV !== "production") warnDevOnce("getRow takes a row id, and a value that is not a string is not a row id. To read the row at a view index, call getRowAt.");
+        return undefined;
+      }
+      const dataRowIndex = s.dataWrite.rowIndexCache.resolveOne(s.data, s.getRowId, rowId);
+      return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
+    },
+    getRowAt(viewRowIndex) {
       const s = read();
       const dataRowIndex = dataIndexAt(s, viewRowIndex);
       return dataRowIndex === undefined ? undefined : s.data[dataRowIndex];
     },
+    getColumnLayout() {
+      const { widths, order, pins, hidden } = read().columnLayout;
+      return { widths: { ...widths }, order: [...order], pins: { ...pins }, hidden: [...hidden] };
+    },
     getViewRowIds(options) {
       const s = read();
       const ids: string[] = [];
-      for (const dataRowIndex of s.viewIndex) {
-        if (dataRowIndex < 0) continue;
-        const row = s.data[dataRowIndex];
-        if (row !== undefined) ids.push(s.getRowId(row, dataRowIndex));
-        else if (!options?.loaded) ids.push(holeRowId(dataRowIndex));
-      }
+      s.viewIndex.forEach((dataRowIndex, viewRow) => {
+        const id = rowIdAtViewRow(s, viewRow);
+        if (id !== undefined) ids.push(id);
+        else if (!options?.loaded && dataRowIndex >= 0) ids.push(holeRowId(dataRowIndex));
+      });
       return ids;
     },
   };

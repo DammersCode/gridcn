@@ -106,9 +106,38 @@ describe("useDataGridKeybindings + DataGridKeybindingsDialog", () => {
     expect(undoRow?.textContent).toContain("Undo");
     expect(undoRow?.textContent).toContain("Z");
 
-    const copyRow = document.querySelector('[data-keybindings-action="Copy"]');
+    const copyRow = document.querySelector('[data-keybindings-action="nativeCopy"]');
     expect(copyRow?.textContent).toContain("Copy");
     expect(copyRow?.textContent).toContain("C");
+  });
+
+  it("leaves out Delete rows and Move rows on a grid that allows neither", async () => {
+    await render(<Harness />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await userEvent.click(gridCell("Alice"));
+    await userEvent.keyboard("?");
+    await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+    expect(document.querySelector('[data-keybindings-action="moveRowsUp"]')).toBeNull();
+    expect(document.querySelector('[data-keybindings-action="undo"]')).not.toBeNull();
+  });
+
+  it("lists Open column filter only while a header filter renders", async () => {
+    const filterColumns = defineColumns<{ id: string; qty: number }>()([{ id: "qty", header: "Qty", accessorKey: "qty", type: "number", width: 140 }] as const);
+    for (const withSlot of [false, true]) {
+      const screen = await render(
+        <DataGridProvider data={[{ id: "r0", qty: 1 }]} columns={filterColumns} getRowId={(r) => r.id}>
+          <DataGridKeybindingsDialog trigger={<button type="button">Shortcuts</button>} />
+          <DataGridRoot className="h-[300px]" renderHeaderFilter={withSlot ? () => <button type="button" data-grid-header-filter-trigger="" /> : undefined}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(page.getByRole("button", { name: "Shortcuts" }));
+      await expect.element(page.getByRole("dialog")).toBeInTheDocument();
+      await expect.poll(() => document.querySelector('[data-keybindings-action="openColumnFilter"]') !== null).toBe(withSlot);
+      await screen.unmount();
+    }
   });
 
   it("lists a custom command with its label and group", async () => {

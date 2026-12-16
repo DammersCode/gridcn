@@ -3,11 +3,12 @@ title: Display override
 icon: Eye
 description: Draw a column's cells with your own React content while the cell type keeps editing, sorting, and copying.
 type: feature
-demos: none
 aliases: ["cell renderer", "rendercell", "custom display", "progress bar", "badge", "icon in cell", "photo", "image in cell", "star rating", "rating", "duration"]
 ---
 
 `renderCell` replaces how a column draws its cells and keeps everything else. The cell type still supplies the editor, the sort order, and the text for copy, paste, and export. Use it for a progress bar, a badge, or an icon on a value that a built-in type already stores and edits. If you need a new editor or a new way to read text, write a [cell type](/docs/recipes-custom-code/write-cell-type) instead.
+
+<ComponentPreview name="data-grid-render-cell-demo" />
 
 ## Override the display [#display-override-without-a-new-type]
 
@@ -38,7 +39,7 @@ const columns = defineColumns<Player>()([
 ]);
 
 export function Players({ players }: { players: Player[] }) {
-  return <DataGrid defaultData={players} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={players} columns={columns} />;
 }
 ```
 
@@ -72,11 +73,28 @@ const columns = defineColumns<Person>()([
 ]);
 
 export function People({ people }: { people: Person[] }) {
-  return <DataGrid defaultData={people} columns={columns} />;
+  return <DataGrid aria-label="Rows" defaultData={people} columns={columns} />;
 }
 ```
 
 The cell type stays `text`, so copy, paste, and export use the URL.
+
+## Put a control in a cell [#control-in-cell]
+
+Your node can hold controls. A control is a button, a link, an input, a select, a text area, an editable element, or an element with a widget role. The widget roles are `button`, `link`, `checkbox`, `switch`, `radio`, `combobox`, `slider`, `tab`, and `menuitem`. An element with a widget role other than `button` needs a `tabIndex` to be a control. A Base UI `Checkbox` has one. A display-only `role="checkbox"` without a `tabIndex` stays part of the cell. To make any other element a control, give it the `data-grid-control` attribute, which also makes each element with a `tabIndex` inside it a control.
+
+A control gets its own click. A press on the control also makes the cell the active cell and starts no drag selection. A double-click or double tap on the control opens no editor, and the double-click still fires `onCellClick` and `onCellDoubleClick`.
+
+From the keyboard:
+
+- <kbd>Tab</kbd> reaches a control. When a control takes the focus, its cell becomes the active cell. The selection stays, so <kbd>Shift</kbd>+<kbd>Arrow</kbd> extends that selection.
+- On a cell that cannot be edited, <kbd>Enter</kbd> or <kbd>F2</kbd> moves the focus to the first control of the cell. This also works for a control with `tabIndex={-1}`. On an editable cell, both keys start an edit. If the tree cell of a parent or the detail toggle cell cannot be edited, <kbd>Enter</kbd> and <kbd>Space</kbd> open or close the row.
+- In a control, <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move to the next or the previous control of the same cell. They skip a control that cannot take the focus, such as a hidden button. At the last or the first control, the browser moves the focus on. <kbd>Escape</kbd> returns the focus to the cell.
+- A focused control takes <kbd>Enter</kbd> and <kbd>Space</kbd>. Both keys press a button, <kbd>Space</kbd> flips a checkbox, and <kbd>Enter</kbd> follows a link.
+- <kbd>Space</kbd> on a focused link does what a browser does on a page: the grid scrolls one page, and the focus stays on the link.
+- An input, a select, a text area, and an editable element take every key except <kbd>Escape</kbd> and <kbd>Tab</kbd>. On any other control, the arrow keys move the active cell, so a `role="slider"` element gets only its press, <kbd>Enter</kbd>, and <kbd>Space</kbd>.
+
+The [row actions example](/docs/row-examples/row-actions-example) puts a row of buttons in each cell.
 
 ## Arguments [#render-arguments]
 
@@ -97,7 +115,7 @@ The grid skips a cell whose props did not change. A `renderCell` that reads othe
 
 ## Related
 
-- [Built-in cell types](/docs/editing-cells/built-cell-types): the types whose display you can override.
+- [Built-in cell types](/docs/cell-types/built-cell-types): the types whose display you can override.
 - [Cell type model](/docs/concepts/cell-type-model): which parts of the pipeline `renderCell` leaves in place.
 - [Column definition](/docs/components-props/column-def): the `renderCell` signature.
 - [Write a cell type](/docs/recipes-custom-code/write-cell-type): replace the editor and the text pipeline too.

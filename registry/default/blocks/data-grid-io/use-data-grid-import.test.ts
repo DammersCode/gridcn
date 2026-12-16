@@ -240,6 +240,21 @@ describe("useDataGridImportPreview — stale sheet parse after the file changed"
   });
 });
 
+describe("useDataGridImportPreview — ragged rows", () => {
+  it("gives a header to a column that only a later row has", async () => {
+    mockedParse.mockResolvedValue({ rows: [["Name"], ["Alice", "extra"]], delimiter: "," });
+    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (index) => `Column ${index}` }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.preview?.importHeaders).toEqual(["Name", "Column 2"]);
+    expect(result.current.preview?.mapping).toHaveLength(2);
+    act(() => result.current.setHasHeaderRow(false));
+    expect(result.current.preview?.importHeaders).toEqual(["Column 1", "Column 2"]);
+    vi.restoreAllMocks();
+  });
+});
+
 describe("useDataGridImportPreview — limit errors map to their own keys", () => {
   it("surfaces errorFileTooLarge for a file-too-large parse", async () => {
     mockedParse.mockRejectedValue(new Error("file-too-large"));
@@ -270,6 +285,26 @@ describe("useDataGridImportPreview — limit errors map to their own keys", () =
       await result.current.loadFile(FILE_B, TARGETS);
     });
     expect(result.current.error).toBe("errorTooManyCells");
+    vi.restoreAllMocks();
+  });
+});
+
+describe("useDataGridImportPreview — mapColumn", () => {
+  it("a synchronous throw of mapColumn falls back to the built-in match like a rejection and reports once", async () => {
+    mockedParse.mockResolvedValue({ rows: [["Name"], ["A-row"]], delimiter: "," });
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const mapColumn = () => {
+      throw new Error("map");
+    };
+    const { result } = renderHook(() => useDataGridImportPreview({ defaults: { mapColumn } }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }]);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 });
@@ -307,6 +342,29 @@ describe("useDataGridImportPreview — custom parseFile and defaults", () => {
       await result.current.loadFile(FILE_B, TARGETS);
     });
     expect(result.current.preview?.delimiter).toBe("|");
+  });
+
+  it("shows errorParseFailed for a throwing parseFile and reports the error, but not a bound or a built-in parse failure", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const broken = new Error("broken parser");
+    const { result } = renderHook(() => useDataGridImportPreview({ parseFile: async () => { throw broken; } }));
+    await act(async () => {
+      await result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(result.current.error).toBe("errorParseFailed");
+    const bounded = renderHook(() => useDataGridImportPreview({ parseFile: async () => ({ rows: [["a"], ["b"]] }), limits: { maxRows: 1 } }));
+    await act(async () => {
+      await bounded.result.current.loadFile(FILE_B, TARGETS);
+    });
+    mockedParse.mockRejectedValueOnce(new Error("corrupt file"));
+    const builtIn = renderHook(() => useDataGridImportPreview());
+    await act(async () => {
+      await builtIn.result.current.loadFile(FILE_B, TARGETS);
+    });
+    expect(builtIn.result.current.error).toBe("errorParseFailed");
+    expect(reportError.mock.calls).toEqual([[broken]]);
+    vi.unstubAllGlobals();
   });
 
   it("names a headerless column with the built-in label when called with no argument", async () => {

@@ -16,7 +16,7 @@ import {
   type DataGridPlugin,
   type RowBandRenderCtx,
 } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { EMPTY_PLUGINS, pluginCellMenuItems, mergePluginCommands, mergePluginKeymaps, resolvePluginsList } from "../store/plugins";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
@@ -47,7 +47,7 @@ function editChange(rowId: string, next: Row, prev: Row): DataChange<Row> {
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 
@@ -151,7 +151,7 @@ describe("plugin conflicts (decision 3 table)", () => {
     const p1 = { name: "p1", commands: { save: { run: () => {} } } };
     const p2 = { name: "p2", commands: { save: { run: () => {} } } };
     const merged = mergePluginCommands([p1, p2], null, warn)!;
-    expect(merged["save"]).toBe(p1.commands!.save);
+    expect(merged["save"]).toBe(p1.commands.save);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe("cmd-conflict:save:p1:p2");
     expect(warn.mock.calls[0]![1]).toContain("p1");
@@ -178,8 +178,8 @@ describe("plugin conflicts (decision 3 table)", () => {
     };
     const merged = mergePluginCommands([plugin], null, warn)!;
     expect(merged["selectAll"]).toBeUndefined();
-    expect(merged["fillDown"]).toBe(plugin.commands!.fillDown);
-    expect(merged["undo"]).toBe(plugin.commands!.undo);
+    expect(merged["fillDown"]).toBe(plugin.commands.fillDown);
+    expect(merged["undo"]).toBe(plugin.commands.undo);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]![0]).toBe("cmd-builtin:p:selectAll");
     expect(warn.mock.calls[0]![1]).toContain("built-in");
@@ -234,7 +234,7 @@ describe("plugin conflicts (decision 3 table)", () => {
 
   it("the consumer keymap overrides a plugin binding for its own command", () => {
     const plugin = { name: "p", commands: { custom: { run: () => {} } }, keymap: { custom: ["alt+k"] } };
-    const merged = mergePluginKeymaps([plugin], { custom: ["alt+j"] } as never, vi.fn()) as Record<string, string[]>;
+    const merged = mergePluginKeymaps([plugin], { custom: ["alt+j"] }, vi.fn()) as Record<string, string[]>;
     expect(merged["custom"]).toEqual(["alt+j"]);
   });
 
@@ -512,7 +512,7 @@ describe("plugin identity across renders", () => {
     const plugin = { name: "moving", Overlay: () => null } as const;
     const stores: Record<string, StoreApi<DataGridStoreState>> = {};
     function Capture({ id }: { id: string }) {
-      stores[id] = useDataGridStoreApi();
+      stores[id] = useDataGridRawStore();
       return null;
     }
     const pair = (aPlugins: readonly DataGridPlugin[], bPlugins: readonly DataGridPlugin[]) => (
@@ -539,7 +539,7 @@ describe("plugin identity across renders", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const stores: StoreApi<DataGridStoreState>[] = [];
     function Capture() {
-      stores.push(useDataGridStoreApi());
+      stores.push(useDataGridRawStore());
       return null;
     }
     const list = [plugin];
@@ -749,14 +749,14 @@ describe("the public surface stays read-only", () => {
 });
 
 describe("write guards on a readOnly grid", () => {
-  it("commitChange, applyCellUpdates, commitCellEdit, and commitCellValueAt write nothing and emit nothing", () => {
+  it("commitChange, applyCellUpdates, commitEditing, and commitCellValueAt write nothing and emit nothing", () => {
     const onDataChange = vi.fn();
     const h = mountGrid([], { data: rows, onDataChange, readOnly: true });
     const before = h.store().getState().data;
     act(() => {
       h.actions().commitChange(editChange("0", { ...rows[0]!, name: "Changed" }, rows[0]!));
-      h.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "edit");
-      h.actions().commitCellEdit("Changed");
+      h.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "edit" });
+      h.actions().commitEditing("Changed");
       h.actions().commitCellValueAt({ col: 0, row: 0 }, "Changed");
     });
     expect(h.store().getState().data).toBe(before);
@@ -886,7 +886,6 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
         storeApi: store!,
         scrollRef: { current: null },
         scrollCellIntoView: vi.fn(),
-        rowHeight: 36,
         preventDefault,
       });
     });
@@ -919,7 +918,7 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
     expect(data()[0]!.name).toBe(fillRows[0]!.name);
   });
 
-  it("a read-only grid lets the key through (no command, no preventDefault) and writes nothing", () => {
+  it("a read-only grid keeps the key from the browser and writes nothing", () => {
     render(<FillGrid readOnly />);
     const actions = store!.getState().actions;
     act(() => {
@@ -927,7 +926,7 @@ describe("fill plugin commands (mod+D / mod+R)", () => {
       actions.extendToAt({ col: 0, row: 1 });
     });
     const preventDefault = dispatch("fillDown");
-    expect(preventDefault).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(data()[1]!.name).toBe(fillRows[1]!.name);
   });
 
@@ -947,7 +946,7 @@ describe("command keys", () => {
   });
 
   it("the keymap prop wins over a command's keys", () => {
-    const merged = mergePluginKeymaps([], { saveAll: ["mod+alt+k"] } as never, vi.fn(), { saveAll: { run, keys: ["mod+alt+s"] } });
+    const merged = mergePluginKeymaps([], { saveAll: ["mod+alt+k"] }, vi.fn(), { saveAll: { run, keys: ["mod+alt+s"] } });
     expect((merged as Record<string, unknown>)["saveAll"]).toEqual(["mod+alt+k"]);
   });
 
@@ -968,7 +967,7 @@ describe("command keys", () => {
 
 describe("plugin cellMenuItems", () => {
   const ctx = { rowId: "a", viewRowIndex: 0, columnId: "x", targetRowIds: ["a"], actions: {} as never };
-  it("resolves in plugin order and isolates a throwing plugin", () => {
+  it("resolves in plugin order and isolates a throwing plugin", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const list = [
       { name: "a", cellMenuItems: () => [{ id: "a-item", label: "A" }] },
@@ -977,8 +976,23 @@ describe("plugin cellMenuItems", () => {
     ];
     const items = pluginCellMenuItems(resolvePluginsList(list, {}, vi.fn()), ctx);
     expect(items.map((item) => item.id)).toEqual(["a-item", "c-item"]);
+    await Promise.resolve();
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
+  });
+
+  it("sends the first throw of a plugin to reportError after the render that resolves the items", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("boom");
+    const list = [{ name: "b", cellMenuItems: () => { throw failure; } }];
+    const plugins = resolvePluginsList(list, {}, vi.fn());
+    expect(pluginCellMenuItems(plugins, ctx)).toEqual([]);
+    pluginCellMenuItems(plugins, ctx);
+    expect(reportError).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[failure]]);
+    vi.unstubAllGlobals();
   });
 });
 

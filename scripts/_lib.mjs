@@ -16,3 +16,15 @@ export function npmPackageName(specifier) {
     ? specifier.split("/").slice(0, 2).join("/")
     : specifier.split("/")[0];
 }
+
+/** Splits `tsc --pretty false` error lines into those in a file of `shipped` (install targets, a `src/` prefix ignored) and the rest. */
+export function splitTscErrorsByOwner(output, shipped) {
+  const result = { shipped: [], other: [] };
+  for (const line of output.split(/\r?\n/)) {
+    const match = /^(.+?)\(\d+,\d+\): error TS\d+/.exec(line);
+    if (!match) continue;
+    const file = match[1].replaceAll("\\", "/").replace(/^(\.\/)?(src\/)?/, "");
+    (shipped.has(file) ? result.shipped : result.other).push(line);
+  }
+  return result;
+}

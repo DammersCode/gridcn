@@ -2,7 +2,9 @@ import { serverSpecOf, type ServerSpec } from "../server-spec";
 import type { DataGridStoreState } from "./types";
 import { viewRowOfDataIndex } from "./row-index";
 import { matchingRowTotal } from "./matching-total";
-import { dataIndexAt, rowAtViewRow } from "./view-rows";
+import { dataIndexAt, dataIndexOf, rowAtViewRow } from "./view-rows";
+import { forEachMember } from "../selection/compact-selection";
+import { treeChecksOf } from "./checked-rows";
 
 /** The selection as a value a bulk action sends to a server. */
 export type DataGridSelectedRows =
@@ -22,11 +24,30 @@ export type DataGridSelectedRows =
       count: number | null;
       /** The sort, filters, and search text the grid held when the value was read. */
       spec: ServerSpec;
+    }
+  | {
+      mode: "tree";
+      /** The state of a row with no decided ancestor-or-self. */
+      all: boolean;
+      /** Rows checked with their subtree: each row below inherits the check up to the next decided row. */
+      checkedIds: readonly string[];
+      /** Rows unchecked with their subtree: each row below inherits the uncheck up to the next decided row. */
+      uncheckedIds: readonly string[];
+      /** Rows checked on their own: the row is selected, and its subtree acts as unchecked. */
+      exactIds: readonly string[];
+      /** Rows whose own state is checked but which show mixed: they are not selected. */
+      mixedIds: readonly string[];
+      /** The selected rows; `null` unless every subtree that inherits a check is loaded. */
+      count: number | null;
+      /** The spec every inheriting decision was made under: a row that inherits its check is selected only while `spec` keeps it. */
+      spec: ServerSpec;
     };
 
-type Source = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type RowsSelection = { selection: Pick<DataGridStoreState["selection"], "rows"> };
 
-type CountSource = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+type Source = Partial<Pick<DataGridStoreState, "checkSubtree" | "treeChecks">> & RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "getRowId" | "totalRowCount" | "sortState" | "filterState" | "filterJoin" | "searchText" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
+
+type CountSource = RowsSelection & Pick<DataGridStoreState, "hiddenCheckedRowIds" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode" | "serverHeld">>;
 
 const excludedOutsideViewCache = new WeakMap<ReadonlySet<string>, { data: readonly unknown[]; viewIndex: readonly number[]; count: number }>();
 
@@ -66,8 +87,24 @@ export function allMatchingCheckedCount(s: CountSource, resolveRowIds: () => Rea
   return Math.max(0, total - unchecked - excludedOutsideView(s, resolveRowIds));
 }
 
+type CheckedState = Pick<DataGridStoreState, "selection" | "hiddenCheckedRowIds" | "allMatching" | "data" | "viewIndex" | "totalRowCount" | "groupLayout"> & Partial<Pick<DataGridStoreState, "groupMode">>;
+
+/** The checked total: the data rows of the rows channel plus the hidden checked rows, or the "all matching" count (`null` for a result of unknown size). */
+export function checkedTotal(s: CheckedState, resolveRowIds: () => ReadonlyMap<string, number>): number | null {
+  if (s.allMatching) return allMatchingCheckedCount(s, resolveRowIds);
+  let rows = s.selection.rows.length;
+  if (s.groupLayout !== null) {
+    forEachMember(s.selection.rows.runs(), (viewRow) => {
+      if (dataIndexOf(s.viewIndex, viewRow) === undefined) rows -= 1;
+    });
+  }
+  return rows + s.hiddenCheckedRowIds.size;
+}
+
 /** Reads the checked rows as ids, or as "all matching except these ids". */
 export function readSelectedRows(s: Source): DataGridSelectedRows {
+  const tree = treeChecksOf(s)?.selectedRows({ ...s, treeChecks: s.treeChecks ?? null });
+  if (tree) return tree;
   const { rows } = s.selection;
   if (!s.allMatching) {
     const ids: string[] = [];
@@ -86,8 +123,9 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
   const uncheckedGap = (start: number, end: number): void => {
     for (let viewRow = start; viewRow < end; viewRow++) {
       const dataRow = dataIndexAt(s, viewRow);
-      const record = dataRow === undefined ? undefined : s.data[dataRow];
-      if (record !== undefined) excluded.add(s.getRowId(record, dataRow!));
+      if (dataRow === undefined) continue;
+      const record = s.data[dataRow];
+      if (record !== undefined) excluded.add(s.getRowId(record, dataRow));
     }
   };
   let cursor = 0;
@@ -95,8 +133,9 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
     uncheckedGap(cursor, Math.min(start, s.viewIndex.length));
     for (let viewRow = start; viewRow < Math.min(end, s.viewIndex.length); viewRow++) {
       const dataRow = dataIndexAt(s, viewRow);
-      const record = dataRow === undefined ? undefined : s.data[dataRow];
-      if (record !== undefined && excluded.size > 0) excluded.delete(s.getRowId(record, dataRow!));
+      if (dataRow === undefined) continue;
+      const record = s.data[dataRow];
+      if (record !== undefined && excluded.size > 0) excluded.delete(s.getRowId(record, dataRow));
     }
     cursor = Math.max(cursor, end);
   }
@@ -109,4 +148,27 @@ export function readSelectedRows(s: Source): DataGridSelectedRows {
     count: typeof total === "number" ? Math.max(0, total - excluded.size) : null,
     spec: serverSpecOf(s),
   };
+}
+
+/** True when every field {@link readSelectedRows} reads is the same in `a` and `b`; a value write that changes a row id bumps `rowIdentityVersion`, so `data` counts through it. */
+export function sameSelectedRowsInputs(a: DataGridStoreState, b: DataGridStoreState): boolean {
+  return (
+    a.selection.rows === b.selection.rows &&
+    a.hiddenCheckedRowIds === b.hiddenCheckedRowIds &&
+    a.allMatching === b.allMatching &&
+    a.viewIndex === b.viewIndex &&
+    a.getRowId === b.getRowId &&
+    a.totalRowCount === b.totalRowCount &&
+    a.sortState === b.sortState &&
+    a.filterState === b.filterState &&
+    a.filterJoin === b.filterJoin &&
+    a.searchText === b.searchText &&
+    a.searchOptions === b.searchOptions &&
+    a.rowIdentityVersion === b.rowIdentityVersion &&
+    a.serverHeld === b.serverHeld &&
+    a.treeChecks === b.treeChecks &&
+    a.groupLayout === b.groupLayout &&
+    a.groupMode === b.groupMode &&
+    a.checkSubtree === b.checkSubtree
+  );
 }

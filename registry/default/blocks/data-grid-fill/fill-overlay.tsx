@@ -5,8 +5,10 @@ import type { GridRect, OverlayPluginCtx } from "@/registry/default/blocks/data-
 import { GRID_LAYER, hasAnyPin } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { FillHandleHandlers } from "./use-fill-handle";
 
+type RowTrack = ReturnType<OverlayPluginCtx["rowTracks"]>[number];
+
 /** The dashed fill-drag preview rect, window-relative, grid-line placed like core's own RangeOverlay; pinned segments add their zone's counter-offset + z-index 2 (above pinned cells' z1). */
-function FillPreviewOverlay({ rect, windowStart, colOffset, pinStyle }: { rect: GridRect; windowStart: number; colOffset: number; pinStyle?: CSSProperties }) {
+function FillPreviewOverlay({ rect, tracks, colOffset, pinStyle }: { rect: GridRect; tracks: RowTrack; colOffset: number; pinStyle?: CSSProperties | undefined }) {
   return (
     <div
       data-grid-fill-preview=""
@@ -20,8 +22,7 @@ function FillPreviewOverlay({ rect, windowStart, colOffset, pinStyle }: { rect: 
         inset: 0,
         gridColumnStart: rect.x + colOffset,
         gridColumnEnd: rect.x + rect.width + colOffset,
-        gridRowStart: rect.y - windowStart + 1,
-        gridRowEnd: rect.y + rect.height - windowStart + 1,
+        ...tracks,
         ...(pinStyle ? { inset: undefined, ...pinStyle, zIndex: GRID_LAYER.pinnedOverlaySegment } : {}),
       }}
     />
@@ -31,15 +32,16 @@ function FillPreviewOverlay({ rect, windowStart, colOffset, pinStyle }: { rect: 
 /** The small draggable square at a range's bottom-right corner that starts a fill drag; adds the corner column's pin offset when it falls in a pinned zone. */
 function FillHandle({
   rect,
-  windowStart,
+  tracks,
   colOffset,
   pinStyle,
   onPointerDown,
 }: {
   rect: GridRect;
-  windowStart: number;
+  /** The tracks of the corner row, so the handle sits at its data bottom. */
+  tracks: RowTrack;
   colOffset: number;
-  pinStyle?: CSSProperties;
+  pinStyle?: CSSProperties | undefined;
   onPointerDown: FillHandleHandlers["onPointerDown"];
 }) {
   return (
@@ -54,8 +56,7 @@ function FillHandle({
       style={{
         gridColumnStart: rect.x + rect.width + colOffset - 1,
         gridColumnEnd: rect.x + rect.width + colOffset,
-        gridRowStart: rect.y + rect.height - windowStart,
-        gridRowEnd: rect.y + rect.height - windowStart + 1,
+        ...tracks,
         ...pinStyle,
       }}
       onPointerDown={onPointerDown}
@@ -67,7 +68,7 @@ function FillHandle({
  * Everything {@link renderFillOverlay} needs beyond the plugin `ctx` — the live selection/editing
  * state and drag preview, plus `onPointerDown` itself (sourced from the add-on's `fillStore`,
  * since the real handler is produced by the plugin's `Mount`, which renders in a different part of
- * the tree than this overlay — see fill-store.ts's doc comment on `onPointerDown`).
+ * the tree than this overlay).
  */
 export type FillOverlayState = {
   fillPreview: GridRect | null;
@@ -75,7 +76,7 @@ export type FillOverlayState = {
   primaryRange: GridRect | null;
   /** True while a cell is being edited — hides the handle. */
   editing: boolean;
-  /** Fill is disabled (grid readOnly or the add-on's `disabled: true` option), so the handle would be dead UI — hidden. */
+  /** Fill is disabled (grid readOnly or the add-on's `enableFill: false` option), so the handle would be dead UI — hidden. */
   disabled: boolean;
   /** `null` before the plugin's `Mount` mounts — hides the handle. */
   onPointerDown: FillHandleHandlers["onPointerDown"] | null;
@@ -89,7 +90,7 @@ export type FillOverlayState = {
  * matches the built-in layers.
  */
 export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx): ReactNode {
-  const { windowStart, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, selectionPointer, splitRectByPinZones, clampRectToWindow } = ctx;
+  const { rowTracks, clampRowStart, clampRowEnd, colCount, colOffset, pinTrack, selectionPointer, splitRectByPinZones, clampRectToWindow } = ctx;
   const pinned = hasAnyPin(pinTrack) ? pinTrack : undefined;
   const segment = (rect: GridRect) => (pinned ? splitRectByPinZones(rect, pinned) : [{ rect, pinStyle: undefined }]);
 
@@ -101,6 +102,7 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
   const onPointerDown = state.onPointerDown;
   const showFillHandle = onPointerDown && !state.editing && state.primaryRange && !state.disabled && selectionPointer !== "touch";
   const clampedPrimary = state.primaryRange ? clampRectToWindow(state.primaryRange, clampRowStart, clampRowEnd, colCount) : null;
+  const cornerTrack = state.primaryRange ? rowTracks({ ...state.primaryRange, y: state.primaryRange.y + state.primaryRange.height - 1, height: 1 })[0] : undefined;
   const cornerCol = state.primaryRange ? state.primaryRange.x + state.primaryRange.width - 1 : null;
   const fillHandlePinStyle =
     cornerCol !== null && pinned && pinned.pins[cornerCol] ? segment({ x: cornerCol, y: 0, width: 1, height: 1 })[0]?.pinStyle : undefined;
@@ -108,15 +110,17 @@ export function renderFillOverlay(state: FillOverlayState, ctx: OverlayPluginCtx
   return (
     <>
       {clampedFillPreview &&
-        segment(clampedFillPreview).map((seg, j) => (
-          <FillPreviewOverlay key={`fill-preview-${j}`} rect={seg.rect} windowStart={windowStart} colOffset={colOffset} pinStyle={seg.pinStyle} />
-        ))}
-      {showFillHandle && clampedPrimary && state.primaryRange &&
+        segment(clampedFillPreview).flatMap((seg, j) =>
+          rowTracks(seg.rect).map((tracks, t) => (
+            <FillPreviewOverlay key={`fill-preview-${j}-${t}`} rect={seg.rect} tracks={tracks} colOffset={colOffset} pinStyle={seg.pinStyle} />
+          )),
+        )}
+      {showFillHandle && clampedPrimary && state.primaryRange && cornerTrack &&
         clampedPrimary.y + clampedPrimary.height === state.primaryRange.y + state.primaryRange.height &&
         clampedPrimary.x + clampedPrimary.width === state.primaryRange.x + state.primaryRange.width && (
           <FillHandle
             rect={state.primaryRange}
-            windowStart={windowStart}
+            tracks={cornerTrack}
             colOffset={colOffset}
             pinStyle={fillHandlePinStyle}
             onPointerDown={onPointerDown}

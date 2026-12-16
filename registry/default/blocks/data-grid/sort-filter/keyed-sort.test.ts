@@ -5,7 +5,7 @@ import type { AnyColumnDef } from "../store/types";
 import type { CellType, FilterSpec, SortSpec } from "../types";
 import { isEmptyCell, makeFilterNodeTest, type CellAccessor } from "./build-view-index";
 import { buildViewIndex } from "./build-view-index";
-import { KEYED_SORT_MIN_ROWS, sortByKeys } from "./keyed-sort";
+import { KEYED_SORT_MIN_ROWS, PRESORT_MIN_TEXTS, sortByKeys } from "./keyed-sort";
 import { withSortLocale } from "./sort-collator";
 
 function seededRandom(seed: number): () => number {
@@ -20,7 +20,7 @@ function seededRandom(seed: number): () => number {
 }
 
 /** The comparator-chain sort the keyed fast path replaces, copied from the original `buildViewIndex`. */
-function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: SortSpec[], filters: FilterSpec[] = []): number[] {
+function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: SortSpec[], filters: FilterSpec[] = [], locale?: string): number[] {
   let indices: number[] = [];
   for (let i = 0; i < rowCount; i++) indices.push(i);
   for (const node of filters) {
@@ -28,7 +28,7 @@ function referenceViewIndex(rowCount: number, accessor: CellAccessor, sorts: Sor
     indices = indices.filter((row) => test(row));
   }
   if (sorts.length === 0) return indices;
-  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
   const comparators = sorts.map((sort) => {
     const custom = accessor.compare?.(sort.columnId);
     const dir = sort.direction === "asc" ? 1 : -1;
@@ -93,7 +93,7 @@ function makeRows(count: number, seed: number): Row[] {
       digits: rand() < 0.05 ? null : pick(DIGIT_STRINGS),
       int: n < 0.05 ? null : Math.floor(rand() * 60) - 20,
       float: n < 0.05 ? null : n < 0.1 ? (rand() < 0.5 ? 0 : -0) : (rand() - 0.5) * 2e6,
-      wide: n < 0.05 ? null : (rand() < 0.5 ? -1 : 1) * Math.floor(rand() * 4) * 1e300 * (rand() < 0.5 ? 1 : 1e-300),
+      wide: n < 0.05 ? null : n < 0.12 ? (n < 0.085 ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY) : (rand() < 0.5 ? -1 : 1) * Math.floor(rand() * 4) * 1e300 * (rand() < 0.5 ? 1 : 1e-300),
       dirty: n < 0.04 ? Number.NaN : n < 0.07 ? Number.POSITIVE_INFINITY : n < 0.1 ? "12" : n < 0.15 ? null : Math.floor(rand() * 30),
       mixed: n < 0.1 ? 42 : n < 0.2 ? null : pick(FIRST),
       custom: Math.floor(rand() * 8),
@@ -144,7 +144,7 @@ describe("keyed sort coverage", () => {
   const rows = makeRows(1000, 5);
   const accessor = textAccessorFor(columns, rows, builtinCellTypes as unknown as Record<string, CellType>);
   const indices = Array.from({ length: rows.length }, (_, i) => i);
-  const keyed = (columnId: string) => sortByKeys(indices, accessor, [spec(columnId, "asc")]) !== null;
+  const keyed = (columnId: string) => sortByKeys(indices, accessor, [spec(columnId, "asc")], rows.length) !== null;
 
   it("keys the built-in number and text columns and the untyped text column", () => {
     for (const columnId of ["name", "free", "digits", "int", "float"]) expect(keyed(columnId), columnId).toBe(true);
@@ -159,11 +159,15 @@ describe("keyed sort coverage", () => {
   });
 
   it("declines a column the plain comparator treats as unordered or custom", () => {
-    for (const columnId of ["wide", "dirty", "mixed", "custom"]) expect(keyed(columnId), columnId).toBe(false);
+    for (const columnId of ["dirty", "mixed", "custom"]) expect(keyed(columnId), columnId).toBe(false);
+  });
+
+  it("keys a column of numbers past 1e300 and both infinities, which the comparator orders by sign", () => {
+    expect(keyed("wide")).toBe(true);
   });
 
   it("declines when any sort key is declined", () => {
-    expect(sortByKeys(indices, accessor, [spec("int", "asc"), spec("custom", "asc")])).toBeNull();
+    expect(sortByKeys(indices, accessor, [spec("int", "asc"), spec("custom", "asc")], rows.length)).toBeNull();
   });
 });
 
@@ -179,6 +183,20 @@ describe("keyed sort matches the comparator-chain sort", () => {
       }
     }
   }
+
+  it("matches with kept sort keys after a direction change and under a filter, on every column", () => {
+    const rows = makeRows(1500, 21);
+    const scope = {};
+    const kept = (sorts: SortSpec[], filters: FilterSpec[] = []) => computeViewIndex(rows, columns, sorts, filters, undefined, builtinCellTypes as unknown as Record<string, CellType>, null, undefined, null, scope);
+    const filters: FilterSpec[] = [{ columnId: "int", operator: "gte", value: "300" }];
+    for (const columnId of COLUMN_IDS) {
+      kept([spec(columnId, "asc")]);
+      expect(kept([spec(columnId, "desc")]), columnId).toEqual(expected(rows, [spec(columnId, "desc")]));
+      const two = [spec(columnId, "desc"), spec("name", "asc")];
+      expect(kept(two, filters), columnId).toEqual(expected(rows, two, filters));
+      expect(kept([spec(columnId, "asc")], filters), columnId).toEqual(expected(rows, [spec(columnId, "asc")], filters));
+    }
+  });
 
   it("matches for already-sorted and reversed input", () => {
     const rows = makeRows(1200, 11);
@@ -321,6 +339,22 @@ describe("keyed sort matches the comparator-chain sort", () => {
     for (const columnId of ["name", "free"]) {
       const sorts = [spec(columnId, "asc")];
       expect(actual(rows, sorts)).toEqual(expected(rows, sorts));
+    }
+  });
+
+  it("matches the collator where the collator presort guesses wrong, under several sort locales", () => {
+    const traps = ["straße", "strasse", "strasser", "ß", "ss", "æ", "ae", "Æb", "aeb", "œuvre", "oeuvre", "a­b", "ab", "é", "é", " a", "0", "00", "000a", "a0", "a00", "a000b", "a0b", "12345678901234567890", "12345678901234567891", "9".repeat(40), "a-b", "a b", "a_b", "a.b", "chata", "hrad", "cizí", "aa", "å", "z", "ı", "I", "i", "İ", "y", "ü", "ø", "þ", ""];
+    // padding reaches the presort threshold, so the traps go through the presort and its collator check
+    const padded = [...traps, ...Array.from({ length: PRESORT_MIN_TEXTS }, (_, i) => `pad ${i}`)];
+    const outsideTable = [...padded, "Ω", "日本", "ж"];
+    for (const texts of [padded, outsideTable]) {
+      const rows: Row[] = texts.map((_, i) => ({ id: `r${i}`, name: texts[(i * 7919) % texts.length], free: texts[(i * 7883) % texts.length] }));
+      const accessor = textAccessorFor(columns, rows, builtinCellTypes as unknown as Record<string, CellType>);
+      for (const locale of ["en-US", "cs", "sv", "da", "tr", "de"]) {
+        for (const sorts of [[spec("name", "asc")], [spec("free", "desc")], [spec("name", "desc"), spec("free", "asc")]]) {
+          expect(withSortLocale(locale, () => actual(rows, sorts)), locale).toEqual(referenceViewIndex(rows.length, accessor, sorts, [], locale));
+        }
+      }
     }
   });
 

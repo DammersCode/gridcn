@@ -204,6 +204,12 @@ describe("parseSelection: bounds", () => {
     expect(codeOf(() => parse({ selection: { mode: "ids", ids: [] }, start: 0, end: 1001 }))).toBe("invalid-value end");
   });
 
+  it("mode tree is unsupported with the parseTreeSelection hint", () => {
+    const tree = { selection: { mode: "tree", all: false, checkedIds: ["1"], uncheckedIds: [], exactIds: [], mixedIds: [], count: null, spec: {} } };
+    expect(codeOf(() => parse(tree))).toBe("unsupported selection.mode");
+    expect(() => parse(tree)).toThrow("answer a tree selection in your own handler; read it with parseTreeSelection");
+  });
+
   it("is unsupported without one primary key, or for a key that is not a number or text", () => {
     const composite = defineColumnMap({ a: { type: "text" }, b: { type: "text" } }, { tieBreaker: ["a", "b"] });
     const dated = defineColumnMap({ day: { type: "date", primaryKey: true } });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   DataGridProvider,
   DataGridRoot,
@@ -119,6 +119,8 @@ export const currencyCellType: CellType<unknown, number | null, CurrencyOptions>
 
 type Product = { id: string; name: string; priceUsd: number | null; priceEur: number | null };
 
+const CELL_TYPES = { currency: currencyCellType };
+
 const PRODUCTS: Product[] = [
   { id: "p1", name: "Mechanical Keyboard", priceUsd: 129.99, priceEur: 119.5 },
   { id: "p2", name: "4K Monitor", priceUsd: 449, priceEur: 415 },
@@ -173,9 +175,9 @@ export default function DataGridCustomCellDemo(): ReactNode {
         <DataGridProvider
           defaultData={PRODUCTS}
           columns={columns}
-          cellTypes={{ currency: currencyCellType }}
+          cellTypes={CELL_TYPES}
         >
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Products" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

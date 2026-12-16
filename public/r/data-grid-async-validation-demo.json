@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-async-validation-demo",
+  "title": "Data Grid Async Validation Demo",
+  "author": "gridcn",
+  "description": "An async Standard Schema on a SKU column: a single edit waits for the check with the input read-only, and a paste commits only after every verdict is in.",
+  "registryDependencies": [
+    "@gridcn/data-grid"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-async-validation-demo.tsx",
+      "content": "\"use client\";\r\n\r\nimport { useState, type ReactNode } from \"react\";\r\nimport { DataGrid, defineColumns, type GridValidationErrorEvent, type StandardSchemaV1 } from \"@/registry/default/components/data-grid/data-grid\";\r\n\r\ntype Product = { id: string; name: string; sku: string; requested: string };\r\n\r\nconst TAKEN_SKUS = new Set([\"SKU-001\", \"SKU-002\"]);\r\n\r\n/** Stands in for a server check with about 800 ms of latency. */\r\nfunction isSkuFree(sku: string): Promise<boolean> {\r\n  return new Promise((resolve) => setTimeout(() => resolve(!TAKEN_SKUS.has(sku)), 800));\r\n}\r\n\r\n/** A Standard Schema whose `validate` returns a promise, so the grid waits for each verdict. */\r\nexport const skuSchema = {\r\n  \"~standard\": {\r\n    version: 1 as const,\r\n    vendor: \"gridcn-demo\",\r\n    validate: async (value: unknown) => {\r\n      const sku = String(value).trim();\r\n      return (await isSkuFree(sku)) ? { value: sku } : { issues: [{ message: \"Already in use\" }] };\r\n    },\r\n  },\r\n} satisfies StandardSchemaV1<string>;\r\n\r\nconst columns = defineColumns<Product>()([\r\n  { id: \"name\", header: \"Product\", accessorKey: \"name\", type: \"text\", width: 160, flex: 2 },\r\n  { id: \"sku\", header: \"SKU\", accessorKey: \"sku\", type: \"text\", validate: skuSchema, width: 120, flex: 1 },\r\n  { id: \"requested\", header: \"Requested SKU\", accessorKey: \"requested\", type: \"text\", readOnly: true, width: 140, flex: 1 },\r\n] as const);\r\n\r\nconst seedRows: Product[] = [\r\n  { id: \"p-1\", name: \"Desk lamp\", sku: \"SKU-101\", requested: \"SKU-001\" },\r\n  { id: \"p-2\", name: \"Office chair\", sku: \"SKU-102\", requested: \"SKU-201\" },\r\n  { id: \"p-3\", name: \"Monitor arm\", sku: \"SKU-103\", requested: \"SKU-002\" },\r\n  { id: \"p-4\", name: \"Cable tray\", sku: \"SKU-104\", requested: \"SKU-202\" },\r\n  { id: \"p-5\", name: \"Footrest\", sku: \"SKU-105\", requested: \"SKU-203\" },\r\n  { id: \"p-6\", name: \"Whiteboard\", sku: \"SKU-106\", requested: \"SKU-204\" },\r\n];\r\n\r\n/** One async SKU check: a single edit waits with the input read-only, and a paste commits only after every verdict is in. */\r\nexport default function DataGridAsyncValidationDemo(): ReactNode {\r\n  const [rejected, setRejected] = useState(\"No paste was rejected.\");\r\n  const onValidationError = (event: GridValidationErrorEvent) => setRejected(`The last ${event.source} dropped ${event.rejected.length} ${event.rejected.length === 1 ? \"cell\" : \"cells\"}.`);\r\n\r\n  return (\r\n    <div className=\"flex w-full flex-col gap-3\">\r\n      <p className=\"text-sm text-muted-foreground\">SKU-001 and SKU-002 are taken. Type one into a SKU cell, or copy the Requested SKU column and paste it onto the SKU column.</p>\r\n      <DataGrid\r\n        aria-label=\"Products\"\r\n        className=\"h-72 w-full\"\r\n        defaultData={seedRows}\r\n        columns={columns}\r\n        getRowId={(row) => row.id}\r\n        onValidationError={onValidationError}\r\n      />\r\n      <p className=\"text-sm\" aria-live=\"polite\">\r\n        {rejected}\r\n      </p>\r\n    </div>\r\n  );\r\n}\r\n",
+      "type": "registry:example",
+      "target": "components/data-grid-async-validation-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

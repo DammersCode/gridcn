@@ -33,7 +33,7 @@ Every page has exactly one type. The type decides the budget and the template. A
 | Feature | How does this work and how do I use it? | 400 to 1,200 / 1,500 | 8 | 2 to 8 | Problem paragraph; demo; install; behavior; server mode; props tables; Related |
 | Concept | Why does it work this way? | 300 to 1,000 / 1,200 | 6 | 2 to 5 | The question the reader has; the model in short sentences; consequences; Related. No props table |
 | Task | How do I do X? | 200 to 800 / 1,000 | 6 | 2 to 8 | Goal sentence; prerequisites that are not obvious; numbered steps; result; Related |
-| Step | What is the next step of the path? | 200 to 600 / 800 | 5 | 2 to 6 | Before you start (prerequisites); outcome; steps; visible result; Next link, or Where next on the last step |
+| Step | What is the next step of the path? | 200 to 600 / 800 | 5 | 2 to 6 | Before you start (prerequisites); outcome; live demo of the result, when the step changes what the grid shows; steps; visible result; Next link, or Where next on the last step |
 | Reference | What is the exact contract? | 300 to 1,500 / 2,000 | 14 | 3 to 10 | Summary table; one H3 or table row with an id per symbol; caveats; Related |
 | Example | What does a working demo look like? | 100 to 500 / 800 | 6 | 0 to 5 | Live demo; what it shows; Related |
 | Cheatsheet | What is the value or key? | tables only / 1,200 | 12 | 2 to 10 | Tables with a one-line purpose each; every row links to its page |
@@ -175,15 +175,15 @@ Every page has exactly one type. The type decides the budget and the template. A
 ## 6. Where a new page goes
 
 This table answers S14 before a page is written. A group of 7 pages is at its target (S3): plan the split before the next
-page. A page may still land until the group reaches 12 pages. Build holds 9 groups and Reference 8, so each area has room for one
-new group before the cap (S2).
+page. A page may still land until the group reaches 12 pages. Build holds 10 groups, the cap, so its next group splits the area
+(S2). Reference holds 8 and has room for one new group.
 
 | New thing | Hand-written places (S16) | Generated |
 |---|---|---|
 | Add-on | A page in the group of its topic, its own Add-on options page (one per add-on, grouped by the Build group of its topic), an example page when it has a demo | Task finder entry, feature matrix row, cheatsheet rows, model index, status line |
 | Server feature | A page in the Server group of its mode, a row in the data modes matrix, a step link in the Server path when it changes the route | Feature matrix row |
 | Event or callback | A section in the matching Events page | Row in the events cheatsheet, anchor (N9) |
-| Cell type | A section in the built-in cell types page, an example page | Cheatsheet rows |
+| Cell type | A page in Build > Cell types, or a section on the page of a related type; a row in the tables of the built-in cell types page; an example page | Cheatsheet rows |
 | Prop | A row in the matching props page | Props cheatsheet, anchor (N9) |
 | Behavior that needs a reason | A Concept page in Reference > Concepts. A topic with its own Reference group (plugins) or Evaluate group (performance, accessibility) keeps its concept pages there | |
 | Server feature that works in both modes | A page in Server > Data modes, a row in the data modes matrix, a "Server mode" section on the feature page (P13) | Feature matrix row |

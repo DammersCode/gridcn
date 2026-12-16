@@ -26,7 +26,7 @@
   },
   "registry/default/blocks/data-grid-io/import-dialog.tsx": {
     "DataGridImportDialog": [
-      "Immutability: Cannot access variable before it is declared"
+      "Refs: Cannot access refs during render"
     ]
   },
   "registry/default/blocks/data-grid-io/use-data-grid-import.ts": {
@@ -36,11 +36,6 @@
   },
   "registry/default/blocks/data-grid-pinned-rows/use-data-grid-aggregate.ts": {
     "DataGridAggregateReporter": [
-      "Refs: Cannot access refs during render"
-    ]
-  },
-  "registry/default/blocks/data-grid-presence/use-data-grid-presence.ts": {
-    "useDataGridPresence": [
       "Refs: Cannot access refs during render"
     ]
   },

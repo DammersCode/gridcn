@@ -2,6 +2,9 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { useDataGridUrlPagination, type UseDataGridUrlPaginationOptions, type UseDataGridUrlPaginationResult } from "./use-data-grid-url-pagination";
+import { DataGridProvider, defineColumns, useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { DataGridUrlState } from "./data-grid-url-state";
 
 afterEach(cleanup);
 
@@ -166,5 +169,44 @@ describe("useDataGridUrlPagination: identity stability", () => {
     );
     expect(seen[0]?.onPageChange).toBe(seen[1]?.onPageChange);
     expect(seen[0]?.onPageSizeChange).toBe(seen[1]?.onPageSizeChange);
+  });
+});
+
+describe("useDataGridUrlPagination with DataGridUrlState", () => {
+  type Row = { id: string; name: string };
+  const rows: Row[] = Array.from({ length: 50 }, (_, i) => ({ id: `r${i}`, name: `n${String(i).padStart(2, "0")}` }));
+  const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name" }] as const);
+
+  it.each([
+    ["a sort", "?sort=name%3Adesc&page=3"],
+    ["a search", "?q=n&page=3"],
+    ["a grouping", "?group=name&page=3"],
+  ])("keeps the page of a link that also restores %s, and goes back to page 1 on a later sort", async (_, searchParams) => {
+    const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>();
+    let probe: { actions: ReturnType<typeof useDataGridActions>; page: number } | undefined;
+    function Probe() {
+      probe = { actions: useDataGridActions(), page: useDataGridSelector((s) => s.page) };
+      return null;
+    }
+    function Grid() {
+      const pagination = useDataGridUrlPagination();
+      return (
+        <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} defaultGroupBy={[]} {...pagination}>
+          <DataGridUrlState spec={["sort", "group", "search"]} />
+          <Probe />
+        </DataGridProvider>
+      );
+    }
+    render(
+      <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate}>
+        <Grid />
+      </NuqsTestingAdapter>,
+    );
+    await act(async () => {});
+    expect(probe?.page).toBe(3);
+    expect(onUrlUpdate.mock.calls.map(([event]) => event.searchParams.get("page"))).not.toContain(null);
+    act(() => probe?.actions.toggleSort("name"));
+    await act(async () => {});
+    expect(onUrlUpdate.mock.lastCall?.[0].searchParams.get("page")).toBeNull();
   });
 });

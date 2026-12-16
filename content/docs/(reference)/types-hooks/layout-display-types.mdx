@@ -10,7 +10,7 @@ The `data-grid` module exports these types for the column layout, the marker col
 
 | Type | Shape | Meaning |
 | --- | --- | --- |
-| `ColumnLayout` | `{ widths, order, pins, hidden }` | A snapshot of the column layout. It is the payload of `onColumnLayoutChange`. The `columnLayout` and `defaultColumnLayout` props take it in `Partial` form. |
+| `ColumnLayout` | `{ widths, order, pins, hidden }` | A snapshot of the column layout. It is the payload of `onColumnLayoutChange` and the return value of `api.getColumnLayout()`. The `columnLayout` and `defaultColumnLayout` props take it in `Partial` form. |
 | `RowMarkersMode` | `"none"`, `"number"`, `"checkbox"`, `"both"`, `"reorder"`, or `"reorder-"` plus a content name | What the marker column shows. |
 | `CheckedRowsLifetime` | `"until-click" \| "until-cleared" \| "across-filters"` | How long checked rows stay checked. It is the type of the `checkedRowsLifetime` prop. |
 | `HeaderClickBehavior` | `"select" \| "sort" \| "none"` | What a header click does. |
@@ -23,7 +23,12 @@ The `data-grid` module exports these types for the column layout, the marker col
 | `ColumnPin` | `"start" \| "end"` | The inline side that a pinned column sticks to. The sides flip in a right-to-left page. |
 | `HeaderFilterRenderer` | `({ column, index }) => ReactNode` | The function that `renderHeaderFilter` takes to draw the filter control of a column header. |
 | `DataGridSortIndicatorProps` | `{ columnId, sortState?, className? }` | The props of `DataGridSortIndicator`. |
-| `DataGridCellProps` | The props of one rendered cell | The props of `DataGridCell`. |
+| `CellRenderProps` | `{ value, row, rowId, columnId, viewRowIndex, options, ... }` | The props of the `Cell` of a cell type and of `renderCell`. |
+| `CellEditorProps` | `{ value, initialText?, row, rowId, columnId, options, commitValue, ... }` | The props of the `Editor` of a cell type. The editor holds its own draft. |
+| `DataGridCell` | A component | The cell that the grid body and the pinned rows render for one row and column. App code renders cells through `renderCell`. |
+| `DataGridCellProps` | The props of one rendered cell | The props of `DataGridCell`. `classNameRevision` changes when the class hooks return other classes, so the memoized cell renders again. |
+| `DetailCellMeta` | `{ col, hasDetail, open }` | What the detail toggle of one row shows. It is the type of `DataGridCellProps.detail`. |
+| `CellClassNameReader` | `(ctx, revision?) => string \| undefined` | The stable reader of the cell class hook that `DataGridCellProps.getCellClassName` holds. Pass `revision` so a memoized cell reads again after a new hook. |
 | `KeysMatching<T, V>` | A union of keys | The keys of `T` whose value extends `V`. A nullable `V` also matches the non-null key type. |
 | `AccessorLike<TData>` | `{ id, accessorKey?, accessorFn?, setValue? }` | The accessor fields of a column literal that `defineColumns` reads. |
 | `InferredValue<TData, TCol>` | The value type of a column | The result type of `accessorFn`, else `TData[accessorKey]`, else `unknown`. |

@@ -1,8 +1,9 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsRequest } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
+import { useDataGridServerPager } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
 import { useDataGridFindReplace } from "./use-data-grid-find-replace";
 import "@/app/global.css";
 
@@ -63,5 +64,44 @@ describe("find over the server result", () => {
 
     const sibling = document.querySelector<HTMLElement>('[aria-label="Sibling grid"]')!;
     expect(sibling.querySelector('[role="gridcell"][data-active]')).toBeNull();
+  });
+});
+
+function PagedServer({ onPageChange }: { onPageChange: (page: number) => void }) {
+  const { gridProps } = useDataGridServerPager({ page: 1, pageSize: 10, totalRowCount: stored.length, onPageChange });
+  const findReplace = useDataGridFindReplace({ findScope: "result" });
+  return (
+    <DataGridProvider data={stored.slice(0, 10)} columns={columns} getRowId={(row) => row.id} {...gridProps} plugins={[...gridProps.plugins, findReplace.plugin]}>
+      <DataGridRoot className="h-[200px]" aria-label="Paged grid">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
+}
+
+describe("find over a paged server result", () => {
+  it("reports a throwing onPageChange and keeps focus in Find", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const boom = new Error("router push failed");
+    const onPageChange = vi.fn(() => { throw boom; });
+    try {
+      await render(<PagedServer onPageChange={onPageChange} />);
+      await expect.element(page.getByRole("gridcell").first()).toBeInTheDocument();
+      await page.getByRole("gridcell").first().click();
+      await userEvent.keyboard("{Control>}f{/Control}");
+      const find = page.getByRole("textbox", { name: "Find" });
+      await userEvent.keyboard("Name 5");
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(onPageChange).toHaveBeenCalledWith(2));
+      expect(reportError).toHaveBeenCalledWith(boom);
+      await expect.element(find).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(onPageChange).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

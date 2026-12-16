@@ -1,5 +1,7 @@
 import type { DataChange, DataOp } from "../types";
 import { defaultGetRowId } from "../store/types";
+import { at as itemAt } from "../lib/typed";
+import { warnDev } from "../is-dev";
 
 /** Inverts a single operation: update swaps row/prev, insert becomes delete, delete becomes insert. */
 function invertOp<TData>(op: DataOp<TData>): DataOp<TData> {
@@ -42,7 +44,7 @@ export function invertChange<TData>(change: DataChange<TData>, source: "history"
 /**
  * Applies a change to `data` immutably in O(n + k log(n + k)), returning a new array.
  * Rows are located by id (never by the operation's stored index, which is only a
- * hint for where an insert should land). If an id referenced by an
+ * hint for where an insert lands). If an id referenced by an
  * update/delete operation is no longer present (row was deleted by a later change),
  * that operation is skipped silently rather than throwing.
  *
@@ -57,9 +59,12 @@ export function applyChange<TData>(data: readonly TData[], change: DataChange<TD
   return applyChangeWith(data, change, getRowId);
 }
 
+/** The options of `applyChange`. */
 export type ApplyChangeOptions<TData> = {
   /** Picks the row an `update` operation writes, given the row currently in `data`. Default: the operation's own `row`. */
-  rowOfUpdate?: (op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData;
+  rowOfUpdate?: ((op: Extract<DataOp<TData>, { type: "update" }>, current: TData) => TData) | undefined;
+  /** The first data index of each id an update names, such as the grid's row index (`dataIndexesOf`). An update-only change then reads no row id. */
+  indexById?: ReadonlyMap<string, number> | undefined;
 };
 
 /** {@link applyChange} with options; internal to the add-ons, not on the consumer barrel. */
@@ -67,13 +72,14 @@ export function applyChangeWith<TData>(
   data: readonly TData[],
   change: DataChange<TData>,
   getRowId: (row: TData, index: number) => string,
-  { rowOfUpdate }: ApplyChangeOptions<TData> = {},
+  { rowOfUpdate, indexById: knownIndexes }: ApplyChangeOptions<TData> = {},
 ): TData[] {
+  if (change.ops.every((op) => op.type === "update")) return applyUpdates(data, change.ops, knownIndexes ?? firstIndexOfIds(data, new Set(change.ops.map((op) => op.rowId)), getRowId), rowOfUpdate);
   const indexById = new Map<string, number>();
   const idByIndex = new Array<string>(data.length);
   let hasDuplicateId = false;
   for (let i = 0; i < data.length; i++) {
-    const id = getRowId(data[i]!, i);
+    const id = getRowId(itemAt(data, i), i);
     idByIndex[i] = id;
     if (indexById.has(id)) hasDuplicateId = true;
     else indexById.set(id, i);
@@ -92,7 +98,7 @@ export function applyChangeWith<TData>(
       }
       const idx = indexById.get(op.rowId);
       if (idx === undefined) continue;
-      if (op.type === "update") updateById.set(op.rowId, rowOfUpdate ? rowOfUpdate(op, data[idx]!) : op.row);
+      if (op.type === "update") updateById.set(op.rowId, rowOfUpdate ? rowOfUpdate(op, itemAt(data, idx)) : op.row);
       else if (op.type === "delete") deleteIndices.add(idx);
       // a move is a delete + insert of the same row: the insert lands at the row's post-move slot
       else {
@@ -104,15 +110,15 @@ export function applyChangeWith<TData>(
     postDelete = [];
     for (let i = 0; i < data.length; i++) {
       if (deleteIndices.has(i)) continue;
-      const id = idByIndex[i]!;
+      const id = itemAt(idByIndex, i);
       const updated = updateById.get(id);
-      postDelete.push(updated !== undefined ? updated : data[i]!);
+      postDelete.push(updated !== undefined ? updated : itemAt(data, i));
     }
   } else {
-    // Duplicate row ids are invalid, but this path preserves the legacy first-occurrence scan.
+    // Duplicate row ids are invalid; when they occur, each operation targets the first occurrence not yet deleted.
     const indicesById = new Map<string, number[]>();
     for (let i = 0; i < data.length; i++) {
-      const id = idByIndex[i]!;
+      const id = itemAt(idByIndex, i);
       const indices = indicesById.get(id);
       if (indices) indices.push(i);
       else indicesById.set(id, [i]);
@@ -131,14 +137,14 @@ export function applyChangeWith<TData>(
 
     const updateByIndex = new Map<number, TData>();
     for (const idOps of opsById.values()) {
-      const indices = indicesById.get(idOps[0]!.rowId);
+      const indices = indicesById.get(itemAt(idOps, 0).rowId);
       if (!indices) continue;
       let next = 0;
       for (const op of idOps) {
         if (next >= indices.length) break;
-        const target = indices[next]!;
+        const target = itemAt(indices, next);
         if (op.type === "update") {
-          updateByIndex.set(target, rowOfUpdate ? rowOfUpdate(op, data[target]!) : op.row);
+          updateByIndex.set(target, rowOfUpdate ? rowOfUpdate(op, itemAt(data, target)) : op.row);
         } else {
           deleteIndices.add(target);
           if (op.type === "move") inserts.push({ type: "insert", rowId: op.rowId, row: op.row, index: op.to });
@@ -150,20 +156,22 @@ export function applyChangeWith<TData>(
     postDelete = [];
     for (let i = 0; i < data.length; i++) {
       if (deleteIndices.has(i)) continue;
-      postDelete.push(updateByIndex.get(i) ?? data[i]!);
+      postDelete.push(updateByIndex.get(i) ?? itemAt(data, i));
     }
   }
 
-  const sorted = [...inserts].sort((a, b) => a.index - b.index);
+  // a negative or NaN index inserts at the start, so no two rows compete for one slot
+  if (inserts.length === 0) return postDelete;
+  const sorted = inserts.map((op) => ({ row: op.row, index: Math.max(0, op.index) || 0 })).sort((a, b) => a.index - b.index);
   const total = postDelete.length + sorted.length;
   if (total === 0) return [];
 
-  // Fenwick slot placement reproduces the legacy clamped insert order.
+  // Fenwick slot placement keeps the clamped insert order.
   const bit = new Int32Array(total + 1);
   for (let i = 1; i <= total; i++) bit[i] = i & -i;
   const insertAt = new Int32Array(total).fill(-1);
   const addFree = (pos: number) => {
-    for (let i = pos + 1; i <= total; i += i & -i) bit[i]!--;
+    for (let i = pos + 1; i <= total; i += i & -i) bit[i] = (bit[i] ?? 0) - 1;
   };
   const findFreeSlot = (rank: number): number => {
     let idx = 0;
@@ -171,9 +179,9 @@ export function applyChangeWith<TData>(
     let mask = 1 << Math.floor(Math.log2(total));
     while (mask !== 0) {
       const next = idx + mask;
-      if (next <= total && bit[next]! < target) {
+      if (next <= total && itemAt(bit, next) < target) {
         idx = next;
-        target -= bit[next]!;
+        target -= itemAt(bit, next);
       }
       mask >>= 1;
     }
@@ -181,7 +189,7 @@ export function applyChangeWith<TData>(
   };
 
   for (let q = sorted.length - 1; q >= 0; q--) {
-    const at = Math.min(sorted[q]!.index, postDelete.length + q);
+    const at = Math.min(itemAt(sorted, q).index, postDelete.length + q);
     const pos = findFreeSlot(at + 1);
     insertAt[pos] = q;
     addFree(pos);
@@ -190,8 +198,32 @@ export function applyChangeWith<TData>(
   const out = new Array<TData>(total);
   let original = 0;
   for (let pos = 0; pos < total; pos++) {
-    const q = insertAt[pos]!;
-    out[pos] = q === -1 ? postDelete[original++]! : sorted[q]!.row;
+    const q = itemAt(insertAt, pos);
+    out[pos] = q === -1 ? itemAt(postDelete, original++) : itemAt(sorted, q).row;
+  }
+  return out;
+}
+
+/** The first data index of each id in `rowIds`, skipping holes; reading ids stops once every one is found. */
+export function firstIndexOfIds<TData>(data: readonly (TData | undefined)[], rowIds: ReadonlySet<string>, getRowId: (row: TData, index: number) => string): Map<string, number> {
+  const found = new Map<string, number>();
+  for (let i = 0; i < data.length && found.size < rowIds.size; i++) {
+    const row = data[i];
+    if (row === undefined) continue;
+    const id = getRowId(row, i);
+    if (rowIds.has(id) && !found.has(id)) found.set(id, i);
+  }
+  return found;
+}
+
+/** An update-only change: each update writes the first row with its id, the last update of an id wins. */
+function applyUpdates<TData>(data: readonly TData[], ops: readonly DataOp<TData>[], indexById: ReadonlyMap<string, number>, rowOfUpdate: ApplyChangeOptions<TData>["rowOfUpdate"]): TData[] {
+  const out = data.slice();
+  for (const op of ops) {
+    const index = indexById.get(op.rowId);
+    // the grid's index also names unloaded holes, which an update never writes
+    if (op.type !== "update" || index === undefined || data[index] === undefined) continue;
+    out[index] = rowOfUpdate ? rowOfUpdate(op, itemAt(data, index)) : op.row;
   }
   return out;
 }
@@ -199,7 +231,7 @@ export function applyChangeWith<TData>(
 /** Options for {@link createHistory}. */
 export type HistoryOptions = {
   /** Maximum number of entries kept on the undo stack; oldest entries are dropped past this. */
-  capacity?: number;
+  capacity?: number | undefined;
 };
 
 /**
@@ -211,6 +243,12 @@ export type History<TData> = {
   push(change: DataChange<TData>): void;
   /** Removes a recorded change (matched by identity) from both stacks; true when it was found. Pass the change `undo()` or `redo()` returned to remove its entry. */
   discard(change: DataChange<TData>): boolean;
+  /**
+   * The part of `change` a rollback reverts. A cell that a newer undo entry also writes stays, and that entry takes
+   * over the change's `prev` where it replaced the change's value, so an undo of it skips the rolled-back value.
+   * A change that is not on the undo stack comes back as is.
+   */
+  rollbackPart(change: DataChange<TData>): DataChange<TData>;
   /** Returns the inverted top-of-undo-stack change to apply, or null if nothing to undo. `rebase` maps the change before it is returned and tracked. */
   undo(rebase?: (change: DataChange<TData>) => DataChange<TData>): DataChange<TData> | null;
   /** Returns the original change, re-tagged source "history", to re-apply; or null if nothing to redo. `rebase` maps the change before it is returned and tracked. */
@@ -264,7 +302,15 @@ function rowPatch(oldRow: unknown, newRow: unknown): { set: [string, unknown][];
 
 /** Creates a row-id-based undo/redo history. */
 export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> {
-  let capacity = opts.capacity ?? 100;
+  let warnedCapacity = false;
+  // every length compare with NaN is false, so a NaN capacity would keep every entry
+  const toCapacity = (value: number): number => {
+    if (!Number.isNaN(value)) return value;
+    if (!warnedCapacity) warnDev("the history capacity is NaN, so the history keeps 100 entries. Pass a whole number from 0, or Infinity.");
+    warnedCapacity = true;
+    return 100;
+  };
+  let capacity = toCapacity(opts.capacity ?? 100);
   let undoStack: DataChange<TData>[] = [];
   let redoStack: DataChange<TData>[] = [];
   const applied = new WeakMap<DataChange<TData>, Applied<TData>>();
@@ -305,6 +351,46 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       redoStack = redoStack.filter((entry) => rootOf(entry) !== target);
       return undoStack.length + redoStack.length !== before;
     },
+    rollbackPart(change) {
+      const root = rootOf(applied.get(change)?.entry ?? change);
+      const at = undoStack.findIndex((entry) => rootOf(entry) === root);
+      const own = undoStack[at];
+      if (own === undefined) return change;
+      // the oldest newer entry that writes each cell
+      const owners = new Map<string, DataChange<TData>>();
+      for (const entry of undoStack.slice(at + 1)) {
+        for (const o of entry.ops) {
+          if (o.type !== "update" || !o.cells) continue;
+          for (const c of o.cells) if (!owners.has(`${o.rowId}\n${c.columnId}`)) owners.set(`${o.rowId}\n${c.columnId}`, entry);
+        }
+      }
+      const ownerOf = (rowId: string, columnId: string) => owners.get(`${rowId}\n${columnId}`);
+      const handed = new Map<DataChange<TData>, DataChange<TData>>();
+      for (const op of own.ops) {
+        if (op.type !== "update" || !op.cells) continue;
+        for (const cell of op.cells) {
+          const owner = ownerOf(op.rowId, cell.columnId);
+          if (!owner) continue;
+          const base = handed.get(owner) ?? owner;
+          handed.set(owner, {
+            ...base,
+            ops: base.ops.map((o) =>
+              o.type === "update" && o.rowId === op.rowId && o.cells
+                ? { ...o, cells: o.cells.map((c) => (c.columnId === cell.columnId && Object.is(c.prev, cell.value) ? { ...c, prev: cell.prev } : c)) }
+                : o,
+            ),
+          });
+        }
+      }
+      if (handed.size > 0) rewrite((entry) => handed.get(entry) ?? entry);
+      if (owners.size === 0) return own;
+      const ops = own.ops.flatMap((op) => {
+        if (op.type !== "update" || !op.cells) return [op];
+        const cells = op.cells.filter((cell) => !ownerOf(op.rowId, cell.columnId));
+        return cells.length > 0 ? [{ ...op, cells }] : [];
+      });
+      return { ...own, ops };
+    },
     undo(rebase) {
       const entry = undoStack.pop();
       if (!entry) return null;
@@ -330,12 +416,13 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       const at = from.findIndex((entry) => rootOf(entry) === rootOf(record.entry));
       if (at < 0) return false;
       const [entry] = from.splice(at, 1);
+      if (entry === undefined) return false;
       // a redo branch cannot sit under a newer undo entry
       if (record.direction === "redo" && at < from.length) return false;
       if (record.direction === "undo") {
-        undoStack.push(entry!);
+        undoStack.push(entry);
         if (undoStack.length > capacity) undoStack.shift();
-      } else redoStack.push(entry!);
+      } else redoStack.push(entry);
       return true;
     },
     replaceRowId(oldId, newId, oldRow, newRow) {
@@ -348,7 +435,7 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
         const next: Record<string, unknown> = { ...row };
         for (const key of patch.unset) delete next[key];
         for (const [key, value] of patch.set) next[key] = value;
-        return next as TData;
+        return next as TData; // next is the patched copy of row, still a TData
       };
       const rewriteOp = (op: DataOp<TData>): DataOp<TData> | null => {
         const swap = bySource.get(op.rowId);
@@ -389,7 +476,7 @@ export function createHistory<TData>(opts: HistoryOptions = {}): History<TData> 
       redoStack = [];
     },
     setCapacity(next) {
-      capacity = next;
+      capacity = toCapacity(next);
       if (undoStack.length > capacity) undoStack = undoStack.slice(undoStack.length - capacity);
     },
     get size() {

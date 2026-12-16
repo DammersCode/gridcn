@@ -3,7 +3,8 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /**
  * One remote user's (or cursor's) selection painted into the grid (multiplayer presence),
@@ -23,7 +24,7 @@ export type ViewRangePresenceHighlight = {
   color: string;
   range: GridRect;
   /** Optional name chip anchored at the range's top-left corner, only rendered while that corner is on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /**
@@ -40,7 +41,7 @@ export type RowIdPresenceHighlight = {
   rowId: string;
   columnId: string;
   /** Optional name chip anchored at the resolved cell, only rendered while it's on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /**
@@ -59,11 +60,15 @@ export type RowIdRangePresenceHighlight = {
   /** Stable column ids of the selected columns; any order, duplicates allowed. */
   columnIds: string[];
   /** Optional name chip anchored at each resolved fragment's top-left corner, only rendered while that corner is on-window. */
-  label?: string;
+  label?: string | undefined;
 };
 
 /** Any coordinate form a highlight entry can take — {@link ViewRangePresenceHighlight} (view-index rect), {@link RowIdPresenceHighlight} (rowId-native single cell), or {@link RowIdRangePresenceHighlight} (rowId-native range), distinguished by `rowId` / `rowIds`. When an entry carries BOTH `rowId` and `rowIds`, the single-cell form wins. */
 export type PresenceHighlightEntry = ViewRangePresenceHighlight | RowIdPresenceHighlight | RowIdRangePresenceHighlight;
+
+const isNonEmptyString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((id) => typeof id === "string");
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /**
  * True when `entry` is the rowId-native form — the discriminant used by the plugin to route to the
@@ -72,8 +77,7 @@ export type PresenceHighlightEntry = ViewRangePresenceHighlight | RowIdPresenceH
  * instead of being silently misrouted to the rowId path.
  */
 export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdPresenceHighlight {
-  const rowId = (entry as Partial<RowIdPresenceHighlight>).rowId;
-  return typeof rowId === "string" && rowId.length > 0;
+  return isObject(entry) && "rowId" in entry && isNonEmptyString(entry.rowId);
 }
 
 /**
@@ -83,20 +87,17 @@ export function isRowIdPresenceHighlight(entry: PresenceHighlightEntry): entry i
  * misrouted.
  */
 export function isRowIdRangePresenceHighlight(entry: PresenceHighlightEntry): entry is RowIdRangePresenceHighlight {
-  const rowIds = (entry as Partial<RowIdRangePresenceHighlight>).rowIds;
-  return Array.isArray(rowIds) && rowIds.every((id) => typeof id === "string");
+  return isObject(entry) && "rowIds" in entry && isStringArray(entry.rowIds);
 }
 
 /** A well-formed view-index `range`: all four coordinates finite (catches missing, null, and NaN). */
 function isValidRange(range: unknown): range is GridRect {
-  if (typeof range !== "object" || range === null) return false;
-  const r = range as Partial<GridRect>;
-  return Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.width) && Number.isFinite(r.height);
+  return isObject(range) && Number.isFinite(range["x"]) && Number.isFinite(range["y"]) && Number.isFinite(range["width"]) && Number.isFinite(range["height"]);
 }
 
 /** Dev-only warning, core's `warnDev` pattern with this add-on's own prefix (import-boundary rule: add-ons import only from core's block-root barrel). */
 export function warnDev(message: string): void {
-  if (isDev()) console.warn(`[data-grid-presence] ${message}`);
+  if (process.env.NODE_ENV !== "production") console.warn(`[data-grid-presence] ${message}`);
 }
 
 /** Shared empty-array identity for the no-highlights state, so a grid with none never allocates a fresh `[]` per render. */
@@ -112,10 +113,12 @@ export type PresenceStoreState = {
   clearPresenceHighlights(): void;
 };
 
+/** The store that holds the presence state of one grid. */
 export type PresenceStoreApi = StoreApi<PresenceStoreState>;
 
 /** Upper bounds on peer-supplied data; entries past a bound are dropped or truncated. */
 export const MAX_PRESENCE_ENTRIES = 1000;
+const MAX_WARNED_KEYS = 100;
 const MAX_PRESENCE_ID_LENGTH = 256;
 const MAX_PRESENCE_COLOR_LENGTH = 128;
 const MAX_PRESENCE_LABEL_LENGTH = 64;
@@ -141,19 +144,19 @@ function safeKey(entry: unknown): string {
 
 /** Returns a fresh, validated copy of a peer entry (only known fields), or the reason it was dropped. A malformed `color` falls back to the primary color; a non-string `label` is removed and a long one truncated. */
 function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
-  if (!entry || typeof entry !== "object") return "not an object";
-  const e = entry as Partial<Record<"id" | "color" | "label" | "rowId" | "columnId" | "rowIds" | "columnIds" | "range", unknown>>;
+  if (!isObject(entry)) return "not an object";
+  const e = { id: entry["id"], color: entry["color"], label: entry["label"], rowId: entry["rowId"], columnId: entry["columnId"], rowIds: entry["rowIds"], columnIds: entry["columnIds"], range: entry["range"] };
   if (!isBoundedString(e.id, MAX_PRESENCE_ID_LENGTH)) return "missing or oversized id";
   const base = {
     id: e.id,
     color: isBoundedString(e.color, MAX_PRESENCE_COLOR_LENGTH) ? e.color : "var(--color-primary)",
     ...(typeof e.label === "string" && e.label.length > 0 ? { label: e.label.slice(0, MAX_PRESENCE_LABEL_LENGTH) } : {}),
   };
-  if (isRowIdPresenceHighlight(e as PresenceHighlightEntry)) {
+  if (isNonEmptyString(e.rowId)) {
     if (!isBoundedString(e.rowId, MAX_PRESENCE_ID_LENGTH) || !isBoundedString(e.columnId, MAX_PRESENCE_ID_LENGTH)) return "rowId-native entries need a bounded rowId and columnId";
     return { ...base, rowId: e.rowId, columnId: e.columnId };
   }
-  if (isRowIdRangePresenceHighlight(e as PresenceHighlightEntry)) {
+  if (isStringArray(e.rowIds)) {
     const rowIds = boundedIdList(e.rowIds, MAX_PRESENCE_ID_LENGTH);
     const columnIds = boundedIdList(e.columnIds, MAX_PRESENCE_ID_LENGTH);
     if (!rowIds || !columnIds) return "rowId-native range entries need string arrays rowIds and columnIds";
@@ -165,9 +168,15 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
   return { ...base, range: { x, y, width, height } };
 }
 
+/** True when `setPresenceHighlights` keeps `value` and its `color` and `label` have the entry types: use it to check a parsed peer message. */
+export function isPresenceHighlightEntry(value: unknown): value is PresenceHighlightEntry {
+  if (typeof sanitizeEntry(value) === "string" || !isObject(value)) return false;
+  const label = value["label"];
+  return typeof value["color"] === "string" && (label === undefined || typeof label === "string");
+}
+
 /**
- * One store instance per `useDataGridPresence()` call, mirroring core's one-store-per-grid pattern
- * (store.tsx's `createDataGridStore`). `setPresenceHighlights` REPLACES the whole list (snapshot
+ * One store instance per `useDataGridPresence()` call, like the one store per grid of the core. `setPresenceHighlights` REPLACES the whole list (snapshot
  * semantics) and validates/coerces foreign entries on the way in: malformed entries (non-object,
  * missing/malformed `range`) and rowId-native entries without a usable `columnId` (single cell) or
  * `columnIds` string array (range) are DROPPED with a per-instance dev warning instead of painting
@@ -178,9 +187,10 @@ function sanitizeEntry(entry: unknown): PresenceHighlightEntry | string {
 export function createPresenceStore(): PresenceStoreApi {
   const warned = new Set<string>();
   const warnOnce = (key: () => string, message: string): void => {
-    if (!isDev()) return;
+    if (process.env.NODE_ENV === "production") return;
     const k = key();
-    if (warned.has(k)) return;
+    // peer data keys this set, so it stops at a cap
+    if (warned.has(k) || warned.size >= MAX_WARNED_KEYS) return;
     warned.add(k);
     warnDev(message);
   };
@@ -189,17 +199,17 @@ export function createPresenceStore(): PresenceStoreApi {
     setPresenceHighlights(highlights) {
       const cleaned: PresenceHighlightEntry[] = [];
       if (!Array.isArray(highlights)) {
-        warnOnce(() => "not-array", "setPresenceHighlights: ignored a payload that is not an array");
+        if (process.env.NODE_ENV !== "production") warnOnce(() => "not-array", "setPresenceHighlights: ignored a payload that is not an array");
         set({ highlights: EMPTY_HIGHLIGHTS });
         return;
       }
       for (const entry of highlights.slice(0, MAX_PRESENCE_ENTRIES)) {
         const result = sanitizeEntry(entry);
-        if (typeof result === "string") warnOnce(() => `${result}:${safeKey(entry)}`, `setPresenceHighlights: dropped an entry — ${result}`);
-        else cleaned.push(result);
+        if (typeof result !== "string") cleaned.push(result);
+        else if (process.env.NODE_ENV !== "production") warnOnce(() => `${result}:${safeKey(entry)}`, `setPresenceHighlights: dropped an entry — ${result}`);
       }
       if (highlights.length > MAX_PRESENCE_ENTRIES) {
-        warnOnce(() => "entries", `setPresenceHighlights: kept the first ${MAX_PRESENCE_ENTRIES} entries and dropped the rest`);
+        if (process.env.NODE_ENV !== "production") warnOnce(() => "entries", `setPresenceHighlights: kept the first ${MAX_PRESENCE_ENTRIES} entries and dropped the rest`);
       }
       set({ highlights: cleaned });
     },

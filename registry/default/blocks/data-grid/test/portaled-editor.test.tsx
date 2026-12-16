@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createPortal } from "react-dom";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGrid, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string; note: string };
 
@@ -22,7 +22,7 @@ const rows: Row[] = Array.from({ length: 4 }, (_, i) => ({ id: String(i), name: 
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 
@@ -30,6 +30,11 @@ beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => 360 });
 });
 afterEach(cleanup);
+
+const frames = () =>
+  act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 function mountEditing() {
   render(
@@ -45,7 +50,7 @@ describe("portaled custom editor without data-grid-cell-editor", () => {
     mountEditing();
     const before = store!.getState().selection;
     fireEvent.pointerDown(screen.getByTestId("portaled-editor"), { button: 0 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await frames();
     expect(store!.getState().editing).not.toBeNull();
     expect(store!.getState().selection).toBe(before);
   });
@@ -57,12 +62,27 @@ describe("portaled custom editor without data-grid-cell-editor", () => {
     expect(store!.getState().editing?.session).toBe(session);
   });
 
+  it("treats a click inside the editor like its double click and context menu: no cell callback fires", () => {
+    const onCellClick = vi.fn();
+    const onCellDoubleClick = vi.fn();
+    const onCellContextMenu = vi.fn();
+    render(
+      <DataGrid data={rows} columns={columns} getRowId={(r) => r.id} cellTypes={{ note: noteType as never }} plugins={[{ name: "capture", Mount: StoreCapture }]} onCellClick={onCellClick} onCellDoubleClick={onCellDoubleClick} onCellContextMenu={onCellContextMenu} />,
+    );
+    act(() => store!.getState().actions.startEditingAt({ col: 1, row: 1 }));
+    const editor = screen.getByTestId("portaled-editor");
+    fireEvent.click(editor);
+    fireEvent.doubleClick(editor);
+    fireEvent.contextMenu(editor);
+    expect([onCellClick, onCellDoubleClick, onCellContextMenu].map((fn) => fn.mock.calls.length)).toEqual([0, 0, 0]);
+    expect(store!.getState().editing).not.toBeNull();
+  });
+
   it("still clears the selection on a press outside the grid and the editor", async () => {
     mountEditing();
     act(() => store!.getState().actions.selectCellAt({ col: 1, row: 1 }));
     expect(store!.getState().selection.current).toBeTruthy();
     fireEvent.pointerDown(document.body, { button: 0 });
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(store!.getState().selection.current).toBeFalsy();
+    await waitFor(() => expect(store!.getState().selection.current).toBeFalsy());
   });
 });

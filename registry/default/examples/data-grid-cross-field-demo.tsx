@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DataGrid, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { generateDemoRows, type DemoRow } from "./demo-data";
 
@@ -15,6 +15,8 @@ const columns = defineColumns<TaskRow>()([
   { id: "start", header: "Start", accessorKey: "start", type: "number", width: 70, flex: 1 },
   { id: "end", header: "End", accessorKey: "end", type: "number", width: 70, flex: 1 },
 ] as const);
+
+const seedRows = initialRows();
 
 /**
  * Cross-field validation with `validateRow`: End must stay at or after Start. The rule sees the
@@ -31,8 +33,8 @@ export default function DataGridCrossFieldDemo(): ReactNode {
         again and the flag clears.
       </p>
       <div className="h-[280px] overflow-hidden rounded-md border border-border">
-        <DataGrid
-          defaultData={initialRows()}
+        <DataGrid aria-label="Tasks"
+          defaultData={seedRows}
           columns={columns}
           validateRow={(row) => (row.end < row.start ? { end: "End must be at or after Start" } : null)}
           className="h-full rounded-none border-none"

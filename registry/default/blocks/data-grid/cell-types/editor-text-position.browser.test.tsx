@@ -128,3 +128,78 @@ describe("popover editors open over the cell", () => {
     expect(Math.abs(popup.left - cell.getBoundingClientRect().left)).toBeLessThanOrEqual(0.5);
   });
 });
+
+describe("long text editor in a tall row", () => {
+  it("starts at the cell top with a short padding and no scrollbar", async () => {
+    await page.viewport(1280, 800);
+    const tall: Row[] = [{ id: "r0", text: "t", number: 1, date: "2026-03-04", notes: "line one\nline two\nline three", site: "https://example.com" }];
+    await render(<DataGrid data={tall} columns={columns} getRowId={(r) => r.id} getRowHeight={() => 220} className="h-[400px] w-[1100px]" />);
+    const cell = cellOf("notes") as HTMLElement;
+    await userEvent.click(cell);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor] textarea")).not.toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const textarea = document.querySelector("textarea")!;
+    const style = getComputedStyle(textarea);
+    expect(parseFloat(style.paddingTop)).toBeLessThanOrEqual(8);
+    expect(parseFloat(style.paddingBottom)).toBeLessThanOrEqual(8);
+    expect(textarea.scrollHeight).toBeLessThanOrEqual(textarea.clientHeight);
+    expect(Math.abs(textarea.getBoundingClientRect().top - cell.getBoundingClientRect().top)).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe.each([
+  { setup: "a right-to-left page", pageDir: "rtl", direction: undefined },
+  { setup: "a right-to-left grid on a left-to-right page", pageDir: "", direction: "rtl" },
+] as const)("popover editors open over the cell in $setup", ({ pageDir, direction }) => {
+  beforeEach(async () => {
+    await page.viewport(1280, 800);
+    document.documentElement.dir = pageDir;
+  });
+  afterEach(() => {
+    document.documentElement.dir = "";
+  });
+
+  it("long text: the first line starts where the display text starts", async () => {
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} direction={direction} className="h-[200px] w-[1100px]" />);
+    const cell = cellOf("notes") as HTMLElement;
+    await userEvent.click(cell);
+    const before = measureText(cell, true);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor] textarea")).not.toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const textarea = document.querySelector("textarea")!;
+    const style = getComputedStyle(textarea);
+    const textStart = textarea.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+    expect(Math.abs(textStart - before.x)).toBeLessThanOrEqual(1);
+  });
+
+  it("date: the calendar popup starts at the cell's right edge", async () => {
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} direction={direction} className="h-[200px] w-[1100px]" />);
+    const cell = cellOf("date") as HTMLElement;
+    await userEvent.click(cell);
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector("[data-grid-cell-editor]")).not.toBeNull();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const popup = document.querySelector("[data-grid-cell-editor]")!.getBoundingClientRect();
+    expect(Math.abs(popup.right - cell.getBoundingClientRect().right)).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe("date popover on touch", () => {
+  it("a touch tap on a day commits that day", async () => {
+    const changes: (readonly Row[])[] = [];
+    await render(<DataGrid data={rows} columns={columns} getRowId={(r) => r.id} onDataChange={(next) => changes.push(next)} className="h-[200px] w-[1100px]" />);
+    await userEvent.click(cellOf("date"));
+    await userEvent.keyboard("{F2}");
+    await expect.poll(() => document.querySelector('[data-grid-cell-editor] [data-day="2026-03-15"] button')).not.toBeNull();
+    const day = document.querySelector<HTMLElement>('[data-grid-cell-editor] [data-day="2026-03-15"] button')!;
+    const box = day.getBoundingClientRect();
+    const init = { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+    day.dispatchEvent(new PointerEvent("pointerdown", init));
+    day.dispatchEvent(new PointerEvent("pointerup", init));
+    day.click();
+    await expect.poll(() => changes.at(-1)?.[0]?.date).toBe("2026-03-15");
+    expect(changes).toHaveLength(1);
+  });
+});

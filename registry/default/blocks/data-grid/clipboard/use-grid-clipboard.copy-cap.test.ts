@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_MAX_WRITE_CELLS } from "../store/write-cap";
 import type { ColumnDef } from "../types";
 import { cellTypes } from "../cell-types/cell-types";
 import { emptySelection } from "../selection";
 import { CompactSelection } from "../selection/compact-selection";
-import { MAX_COPY_CELLS, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { resolveCopyScope, serializeCopyScope } from "./copy-scope";
 import type { DataGridStoreState } from "../store";
 
 type Row = { id: string; name: string; qty: number };
@@ -63,10 +64,10 @@ describe("serializeCopyScope cell-count cap", () => {
     expect(serializeCopyScope(s, scope)).toEqual([["row-0"], ["row-1"], ["row-2"]]);
   });
 
-  it("truncates a rows-scope copy that would exceed MAX_COPY_CELLS, keeping full-width rows up to the cap", () => {
+  it("truncates a rows-scope copy that would exceed DEFAULT_MAX_WRITE_CELLS, keeping full-width rows up to the cap", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    // 2 visible columns -> row cap is floor(MAX_COPY_CELLS / 2); pick a row count just over that.
-    const rowCap = Math.floor(MAX_COPY_CELLS / columns.length);
+    // 2 visible columns -> row cap is floor(DEFAULT_MAX_WRITE_CELLS / 2); pick a row count just over that.
+    const rowCap = Math.floor(DEFAULT_MAX_WRITE_CELLS / columns.length);
     const totalRows = rowCap + 10;
     const data = bigRows(totalRows);
     const s = fakeState({
@@ -80,7 +81,7 @@ describe("serializeCopyScope cell-count cap", () => {
     expect(result[rowCap - 1]).toEqual([`row-${rowCap - 1}`, String(rowCap - 1)]);
   });
 
-  it("truncates a columns-scope copy that would exceed MAX_COPY_CELLS, keeping full-width rows up to the cap", () => {
+  it("truncates a columns-scope copy that would exceed DEFAULT_MAX_WRITE_CELLS, keeping full-width rows up to the cap", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const selectedCols = 3;
     const wideColumns: readonly ColumnDef<Row, unknown>[] = Array.from({ length: selectedCols }, (_, i) => ({
@@ -88,7 +89,7 @@ describe("serializeCopyScope cell-count cap", () => {
       header: `C${i}`,
       accessorKey: "qty" as const,
     }));
-    const rowCap = Math.floor(MAX_COPY_CELLS / selectedCols);
+    const rowCap = Math.floor(DEFAULT_MAX_WRITE_CELLS / selectedCols);
     const totalRows = rowCap + 25;
     const data = bigRows(totalRows);
     const s = fakeState({
@@ -116,7 +117,7 @@ describe("serializeCopyScope cell-count cap", () => {
     ]);
   });
 
-  it("truncates a rect-scope copy above MAX_COPY_CELLS, keeping full-width rows top-down", () => {
+  it("truncates a rect-scope copy above DEFAULT_MAX_WRITE_CELLS, keeping full-width rows top-down", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const width = 3;
     const wideColumns: readonly ColumnDef<Row, unknown>[] = Array.from({ length: width }, (_, i) => ({
@@ -125,7 +126,7 @@ describe("serializeCopyScope cell-count cap", () => {
       accessorKey: "qty" as const,
       type: "number",
     }));
-    const rowCap = Math.max(1, Math.floor(MAX_COPY_CELLS / width));
+    const rowCap = Math.max(1, Math.floor(DEFAULT_MAX_WRITE_CELLS / width));
     const totalRows = rowCap + 5;
     const data = bigRows(totalRows);
     const s = fakeState({
@@ -138,9 +139,9 @@ describe("serializeCopyScope cell-count cap", () => {
     expect(result[rowCap - 1]).toEqual([String(rowCap - 1), String(rowCap - 1), String(rowCap - 1)]);
   });
 
-  it("caps a whole-grid rect from two-stage Ctrl+A at MAX_COPY_CELLS", () => {
+  it("caps a whole-grid rect from two-stage Ctrl+A at DEFAULT_MAX_WRITE_CELLS", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rowCap = Math.max(1, Math.floor(MAX_COPY_CELLS / columns.length));
+    const rowCap = Math.max(1, Math.floor(DEFAULT_MAX_WRITE_CELLS / columns.length));
     const totalRows = rowCap + 1;
     const data = bigRows(totalRows);
     const s = fakeState({ data });
@@ -150,10 +151,10 @@ describe("serializeCopyScope cell-count cap", () => {
     expect(result[rowCap - 1]).toEqual([`row-${rowCap - 1}`, String(rowCap - 1)]);
   });
 
-  it("dev-warns once when a copy truncates at MAX_COPY_CELLS (parity with the paste cap warn)", () => {
+  it("dev-warns once when a copy truncates at DEFAULT_MAX_WRITE_CELLS (parity with the paste cap warn)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const rowCap = Math.floor(MAX_COPY_CELLS / columns.length);
-    const totalRows = rowCap + 10;
+    const rowCap = Math.floor(DEFAULT_MAX_WRITE_CELLS / columns.length);
+    const totalRows = rowCap + 7;
     const data = bigRows(totalRows);
     const s = fakeState({
       data,
@@ -162,14 +163,15 @@ describe("serializeCopyScope cell-count cap", () => {
     const scope = resolveCopyScope(s)!;
     const result = serializeCopyScope(s, scope);
     expect(result.length).toBe(rowCap);
+    serializeCopyScope(s, scope);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(`[data-grid] copy truncated to ${rowCap} of ${totalRows} rows (MAX_COPY_CELLS)`);
+    expect(warn).toHaveBeenCalledWith(`[data-grid] copy covers ${totalRows * columns.length} cells, more than maxWriteCells (${DEFAULT_MAX_WRITE_CELLS}); only the first ${rowCap} rows were copied. Raise maxWriteCells.`);
   });
 
   it("copies 1,000,000 checked rows up to the cap without materializing the channel", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const totalRows = 1_000_000;
-    const rowCap = Math.floor(MAX_COPY_CELLS / columns.length);
+    const rowCap = Math.floor(DEFAULT_MAX_WRITE_CELLS / columns.length);
     const checked = CompactSelection.fromSingleSelection([0, totalRows]);
     const toArray = vi.spyOn(checked, "toArray");
     // Only the rows up to the cap are read, so the data stops there.
@@ -179,6 +181,6 @@ describe("serializeCopyScope cell-count cap", () => {
     expect(toArray).not.toHaveBeenCalled();
     expect(result.length).toBe(rowCap);
     expect(result[rowCap - 1]).toEqual([`row-${rowCap - 1}`, String(rowCap - 1)]);
-    expect(warn).toHaveBeenCalledWith(`[data-grid] copy truncated to ${rowCap} of ${totalRows} rows (MAX_COPY_CELLS)`);
+    expect(warn).toHaveBeenCalledWith(`[data-grid] copy covers ${totalRows * columns.length} cells, more than maxWriteCells (${DEFAULT_MAX_WRITE_CELLS}); only the first ${rowCap} rows were copied. Raise maxWriteCells.`);
   });
 });

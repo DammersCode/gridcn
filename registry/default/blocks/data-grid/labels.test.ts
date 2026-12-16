@@ -23,16 +23,30 @@ describe("DEFAULT_LABELS", () => {
     });
   });
 
+  it("context menu declares only the count-aware row labels the menu reads", () => {
+    expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("deleteRow");
+    expect(DEFAULT_LABELS.contextMenu).not.toHaveProperty("duplicateRow");
+  });
+
+  it("names a nameless imported view Imported view", () => {
+    expect(DEFAULT_LABELS.views.importedName).toBe("Imported view");
+  });
+
+  it("names the header menu move items Move start and Move end", () => {
+    expect(DEFAULT_LABELS.contextMenu.moveTowardStart).toBe("Move start");
+    expect(DEFAULT_LABELS.contextMenu.moveTowardEnd).toBe("Move end");
+  });
+
   it("interpolated function labels are callable and return non-empty strings", () => {
     expect(DEFAULT_LABELS.toolbar.searchMatches(3, 17)).toBe("3/17");
-    expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1000+");
+    expect(DEFAULT_LABELS.toolbar.searchMatchesCapped(1)).toBe("1/1,000+");
     expect(DEFAULT_LABELS.contextMenu.duplicateRows(1)).toBe("Duplicate row");
     expect(DEFAULT_LABELS.contextMenu.duplicateRows(3)).toBe("Duplicate rows");
     expect(DEFAULT_LABELS.contextMenu.deleteRows(1)).toBe("Delete row");
     expect(DEFAULT_LABELS.contextMenu.deleteRows(3)).toBe("Delete rows");
     expect(DEFAULT_LABELS.contextMenu.columnMenuAriaLabel("Name")).toBe("Name column menu");
     expect(DEFAULT_LABELS.markers.selectRow(4)).toBe("Select row 4");
-    expect(DEFAULT_LABELS.statusBar.hiddenChecked(3)).toBe("(+3 hidden)");
+    expect(DEFAULT_LABELS.statusBar.hiddenChecked(3)).toBe("(plus 3 hidden checked rows)");
     expect(DEFAULT_LABELS.statusBar.hiddenCheckedOnly(3)).toBe("3 hidden checked rows");
     expect(DEFAULT_LABELS.statusBar.hiddenCheckedOnly(1)).toBe("1 hidden checked row");
     expect(DEFAULT_LABELS.toolbar.filterValueAnyOfSummary(0)).toBe("Any value");
@@ -42,7 +56,7 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.toolbar.headerFilterAriaLabel("Name", true)).toBe("Filter Name, filtered");
     expect(DEFAULT_LABELS.toolbar.headerFilterLoadedRowsOnly).toBe("From loaded rows");
     expect(DEFAULT_LABELS.toolbar.headerFilterSelectedCount(2, 5)).toBe("2 of 5 selected");
-    expect(DEFAULT_LABELS.toolbar.headerFilterTooManySelected(1000)).toBe("Too many values selected. Select at most 1000.");
+    expect(DEFAULT_LABELS.toolbar.headerFilterTooManySelected(1000)).toBe("Too many values selected. Select at most 1,000.");
     expect(DEFAULT_LABELS.sort.sortReorderAnnouncement("Age", 1, 4)).toBe("Age sort moved to position 1 of 4");
     expect(DEFAULT_LABELS.io.columnFallback(3)).toBe("Column 3");
     expect(DEFAULT_LABELS.io.mapColumnAriaLabel("Email")).toBe('Map "Email" to grid column');
@@ -55,9 +69,28 @@ describe("DEFAULT_LABELS", () => {
     expect(DEFAULT_LABELS.io.maxFileSize(1536 * 1024)).toBe("up to 1.5 MB");
     expect(DEFAULT_LABELS.io.maxFileSize(512 * 1024)).toBe("up to 512 KB");
     expect(DEFAULT_LABELS.io.maxFileSize(800)).toBe("up to 800 B");
-    expect(DEFAULT_LABELS.io.maxFileSize(3 * 1024 ** 4)).toBe("up to 3072 GB");
+    expect(DEFAULT_LABELS.io.maxFileSize(3 * 1024 ** 4)).toBe("up to 3,072 GB");
+    const german = defaultLabelsFor("de-DE");
+    expect(german.io.maxFileSize(1536 * 1024)).toBe("up to 1,5 MB");
+    expect(german.toolbar.searchMatches(1234, 12345)).toBe("1.234/12.345");
+    expect(german.toolbar.searchMatchesCapped(5)).toBe("5/1.000+");
+    expect(german.markers.reorderAnnouncement(12345, 1234, 12345)).toBe("Row 12.345 moved to position 1.234 of 12.345");
+    expect(german.markers.selectRow(1234)).toBe("Select row 1.234");
+    expect(german.io.columnFallback(1234)).toBe("Column 1.234");
     expect(DEFAULT_LABELS.io.importRejectedCells(1)).toBe("1 cell failed validation and was left empty.");
     expect(DEFAULT_LABELS.io.importRejectedCells(3)).toBe("3 cells failed validation and were left empty.");
+  });
+});
+
+describe("detail labels", () => {
+  it("names the text of a detail row whose renderDetail threw, and keeps it overridable", () => {
+    expect(DEFAULT_LABELS.detail.error).toBe("Could not show this detail.");
+    expect(deepMergeLabels(DEFAULT_LABELS, { detail: { error: "Fehler" } }).detail).toMatchObject({ error: "Fehler", panel: DEFAULT_LABELS.detail.panel });
+  });
+
+  it("announces a detail row that opened or closed with the name of its row", () => {
+    expect(DEFAULT_LABELS.detail.opened("SO-1")).toBe("Detail of SO-1 opened");
+    expect(DEFAULT_LABELS.detail.closed("SO-1")).toBe("Detail of SO-1 closed");
   });
 });
 
@@ -67,13 +100,32 @@ describe("label layers", () => {
     expect(merged.toolbar.searchPlaceholder).toBe(DEFAULT_LABELS.toolbar.searchPlaceholder);
   });
 
+  it("ignores a __proto__ key of parsed labels, so the merge keeps its prototype", () => {
+    const parsed = JSON.parse('{"__proto__": {"injected": "x"}, "grid": {"__proto__": {"injected": "y"}}}') as never;
+    const deep = deepMergeLabels(DEFAULT_LABELS, parsed) as unknown as Record<string, Record<string, unknown>>;
+    const flat = mergeLabelLayers<Record<string, unknown>>({ a: "1" }, parsed);
+    expect([Object.getPrototypeOf(deep), Object.getPrototypeOf(deep["grid"]), Object.getPrototypeOf(flat)]).toEqual([Object.prototype, Object.prototype, Object.prototype]);
+    expect([deep["injected"], deep["grid"]!["injected"], flat["injected"]]).toEqual([undefined, undefined, undefined]);
+  });
+
   it("mergeLabelLayers skips undefined values and lets later layers win", () => {
     const merged = mergeLabelLayers<{ a: string; b: string }>({ a: "1", b: "2" }, { a: "x", b: undefined }, undefined, { b: "" });
     expect(merged).toEqual({ a: "x", b: "" });
   });
 
   it("the views default names the view limit", () => {
-    expect(DEFAULT_LABELS.views.limit).toContain(String(MAX_VIEWS));
+    expect(DEFAULT_LABELS.views.limit(MAX_VIEWS)).toContain(String(MAX_VIEWS));
+    expect(defaultLabelsFor("de-DE").views.limit(1500)).toContain("1.500");
+  });
+
+  it("the views over-limit default names the limits it receives, in the grid locale", () => {
+    const limits = { sorts: 64, filters: 64, filterGroups: 16, valueLength: 1000, listEntries: 1000, searchLength: 500, columnWidth: 10_000, layoutEntries: 1000 };
+    expect(defaultLabelsFor("de-DE").views.overLimit("layout", limits)).toBe("The column layout is over a view limit: a column wider than 10.000 px or a layout list over 1.000 entries. Reset the layout to save the view.");
+    expect(DEFAULT_LABELS.views.overLimit("sorts", { ...limits, sorts: 32 })).toBe("The sorts are over the view limit of 32. Remove one to save the view.");
+  });
+
+  it("the open-limit announcement fits a group, a tree parent, and a detail row", () => {
+    expect(DEFAULT_LABELS.grouping.tooManyOpen).toBe("Too many rows to open.");
   });
 });
 
@@ -101,6 +153,15 @@ describe("deepMergeLabels", () => {
     // untouched top-level groups survive untouched (by reference)
     expect(merged.contextMenu).toBe(DEFAULT_LABELS.contextMenu);
     expect(merged.keybindings).toBe(DEFAULT_LABELS.keybindings);
+  });
+
+  it("names the cancel action by what it does: clear the selection", () => {
+    expect(DEFAULT_LABELS.keybindings.actions.cancel).toBe("Clear selection");
+  });
+
+  it("names group rows and tree parents in the expansion key labels", () => {
+    const { toggleGroupRow, expandGroupRow, collapseGroupRow } = DEFAULT_LABELS.keybindings.actions;
+    expect([toggleGroupRow, expandGroupRow, collapseGroupRow]).toEqual(["Open or close a group or parent row", "Open a group or parent row", "Close a group or parent row"]);
   });
 
   it("labels the find actions and keeps them overridable", () => {

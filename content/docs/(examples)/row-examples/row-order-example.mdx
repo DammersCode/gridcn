@@ -5,7 +5,7 @@ icon: GripVertical
 type: example
 ---
 
-Three paths reorder rows. Drag the handle in the marker column. Press <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageUp</kbd>. Or call `reorderRows` or `moveRowsBy`. Each path reports one change with one `move` operation per moved row. If the pressed row has a check, the drag moves every checked row. The rows land together at the drop line.
+Three paths reorder rows. Drag the handle in the marker column. Press <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageUp</kbd>. Or call `moveRowsAt`, `moveRowsBy`, or `moveRows`. Each path reports one change with one `move` operation per moved row. If the pressed row has a check, the drag moves every checked row. The rows land together at the drop line.
 
 <ComponentPreview name="data-grid-row-reorder-demo" />
 
@@ -24,6 +24,8 @@ Three paths reorder rows. Drag the handle in the marker column. Press <kbd>Shift
 The checked rows and the active cell follow their rows after a move. This sample adds a Move down button and an Undo button:
 
 ```tsx
+"use client";
+
 import {
   DataGridBody,
   DataGridHeader,
@@ -64,16 +66,13 @@ function Playlist() {
       {...grid}
       columns={columns}
       rowMarkers="reorder-checkbox"
-      onDataChange={(next, change) => {
-        grid.onDataChange(next, change);
-        console.log(change.source, change.ops);
-      }}
+      onDataChange={(_next, change) => console.log(change.source, change.ops)}
     >
       <MoveDownButton />
       <Button disabled={!grid.history.canUndo} onClick={grid.history.undo}>
         Undo
       </Button>
-      <DataGridRoot>
+      <DataGridRoot aria-label="Rows">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -82,9 +81,11 @@ function Playlist() {
 }
 ```
 
+The `onDataChange` prop after the spread runs after the handler of the hook, so the hook still keeps the new order.
+
 ## Drag and code compared [#marker-drag-vs-programmatic]
 
-| | Handle drag | `reorderRows(rows, to)` | `moveRowsBy(rows, delta)` |
+| | Handle drag | `moveRowsAt(rows, to)` | `moveRowsBy(rows, delta)` |
 | --- | --- | --- | --- |
 | Input | The pressed row. A pressed row with a check drags every checked row | View indexes and the final index of the first row | View indexes and an offset |
 | Rows land | Together at the drop line | Together, from `to` on | Each row moves by `delta`, and the gaps stay |
@@ -93,7 +94,7 @@ function Playlist() {
 
 ## When a move does nothing [#no-op-guards]
 
-`reorderRows` and `moveRowsBy` return `false` and change nothing in these cases:
+`moveRowsAt` and `moveRowsBy` return `{ ok: false, reason }` and change nothing in these cases:
 
 - The grid is `readOnly`.
 - A sort is active, or a client filter is active. With `sortMode="server"`, the next fetch puts a moved row back in the server order.
@@ -103,7 +104,7 @@ function Playlist() {
 - For `moveRowsBy`, `delta` is 0.
 - For `moveRowsBy`, a row leaves the grid.
 
-Each no-op fires `onRowActionSkipped` with `action: "moveRows"` and a `reason`: `readOnly`, `disabled`, `view-ordered` (a sort or filter), `unloaded-rows`, or `nothing-to-do` (any other case above). On a paged grid, a move acts on the rows of the shown page.
+Each no-op fires `onRowActionSkipped` with `action: "moveRows"` and a `reason`. The reason is `readOnly`, `disabled`, `view-ordered` (a sort, filter, group, or tree), `server-groups`, `server-held`, `unloaded-rows`, or `nothing-to-do` (any other case above). On a paged grid, a move acts on the rows of the shown page.
 
 ## Related
 

@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type ColumnDef, type DataGridApi, type DataGridPlugin, type Keymap } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { DEFAULT_KEYMAP } from "../keyboard";
 import { enabledGlobalActions, resolveGlobalShortcut, type GlobalShortcutContext, type GlobalShortcutEvent } from "../keyboard/global-shortcuts";
 import { useDataGridFill } from "@/registry/default/blocks/data-grid-fill/data-grid-fill";
@@ -18,7 +18,7 @@ const getRowId = (row: Row) => row.id;
 
 let store: StoreApi<DataGridStoreState> | null = null;
 function StoreCapture() {
-  store = useDataGridStoreApi();
+  store = useDataGridRawStore();
   return null;
 }
 
@@ -30,7 +30,7 @@ function Mounted({ pick, extra, apiRef }: { pick: "history" | "fill" | "find" | 
   const find = useDataGridFindReplace();
   const plugins: DataGridPlugin[] = pick === "history" ? [history.plugin] : pick === "fill" ? [fill.plugin] : pick === "find" ? [find.plugin] : [];
   return (
-    <DataGridProvider ref={apiRef} data={rows} columns={columns} getRowId={getRowId} plugins={plugins} keymap={extra.keymap} commands={extra.commands as never}>
+    <DataGridProvider ref={apiRef} data={rows} columns={columns} getRowId={getRowId} plugins={plugins} keymap={extra.keymap} commands={extra.commands}>
       <DataGridRoot className="h-[200px]">
         <DataGridHeader />
         <DataGridBody />
@@ -80,15 +80,15 @@ describe("add-on shortcut actions", () => {
   });
 
   it("a consumer remaps an add-on action through keymap", () => {
-    expect(keymapOf("history", { keymap: { undo: ["mod+u"] } as Keymap })["undo"]).toEqual(["mod+u"]);
+    expect(keymapOf("history", { keymap: { undo: ["mod+u"] } })["undo"]).toEqual(["mod+u"]);
   });
 
   it("a consumer unbinds an add-on action with an empty list", () => {
-    expect(keymapOf("fill", { keymap: { fillDown: [] } as Keymap })["fillDown"]).toEqual([]);
+    expect(keymapOf("fill", { keymap: { fillDown: [] } })["fillDown"]).toEqual([]);
   });
 
   it("a consumer's own undo command binds through keymap without the history add-on", () => {
-    const keymap = keymapOf("none", { keymap: { undo: ["mod+z"] } as Keymap, commands: { undo: { run: () => {} } } });
+    const keymap = keymapOf("none", { keymap: { undo: ["mod+z"] }, commands: { undo: { run: () => {} } } });
     expect(keymap["undo"]).toEqual(["mod+z"]);
     expect(store!.getState().commands?.["undo"]).toBeDefined();
   });
@@ -97,7 +97,7 @@ describe("add-on shortcut actions", () => {
     const ref = createRef<DataGridApi<Row>>();
     render(<Mounted pick="find" extra={{}} apiRef={ref} />);
     expect(screen.queryByRole("dialog", { name: "Find and replace" })).toBeNull();
-    act(() => ref.current!.runShortcut("openFind" as never));
+    act(() => ref.current!.runShortcut("openFind"));
 
     expect(screen.getByRole("dialog", { name: "Find and replace" })).toBeTruthy();
   });

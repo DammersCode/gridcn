@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { DataGridProvider, defineColumns, useDataGridActions } from "@/registry/default/blocks/data-grid/data-grid";
@@ -23,7 +23,10 @@ const layout: ServerGroupLayout = {
   pivot: { columnId: "year", values: [SUM], columns: [{ path: [2025], valueIndex: 0 }], omitted: 0 },
 };
 
-const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 80))));
+const flush = () =>
+  act(async () => {
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
 
 describe("the URL writer under pivot", () => {
   it("writes no generated id after a generated column is resized", async () => {
@@ -46,8 +49,8 @@ describe("the URL writer under pivot", () => {
       actions!.setColumnWidth(generated, 200);
       actions!.setColumnWidth("region", 150);
     });
+    await waitFor(() => expect(updates.at(-1)?.searchParams.get("widths")).toBe("region:150"));
     await flush();
-    expect(updates.at(-1)?.searchParams.get("widths")).toBe("region:150");
     expect(updates.some((update) => update.queryString.includes("__pivot"))).toBe(false);
   });
 });

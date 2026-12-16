@@ -16,7 +16,7 @@ function setup(validateRow: (row: unknown, rowId: string) => Verdict | PromiseLi
   );
   const rowIndexCache = createRowIndexCache();
   const gates = createGateTracker({ publish: () => {}, subscribe: (listener) => store.subscribe(listener) });
-  const validation = createRowValidation({ getStore: () => store, rowIndexCache, gates, warnOnce: () => {} });
+  const validation = createRowValidation({ getStore: () => store, rowIndexCache, gates, reportScope: {} });
   const apply = (...rowIds: string[]) => {
     const ops = rowIds.map((rowId) => ({ type: "update", rowId }));
     return validation.apply(store.getState(), store.getState().cellErrors, data, ops as never);
@@ -49,6 +49,19 @@ describe("createRowValidation", () => {
     await Promise.resolve();
     expect(writes).toBe(1);
     expect(ctx.store.getState().cellErrors.size).toBe(2);
+  });
+
+  it("aborts the pending verdict of a deleted row with the reason changed", () => {
+    const aborted: string[] = [];
+    const data: Row[] = [{ id: "a" }];
+    const store = createStore<DataGridStoreState>(
+      () => ({ data, getRowId: (row: unknown) => (row as Row).id, cellErrors: new Map(), validateRow: () => new Promise(() => {}) }) as unknown as DataGridStoreState,
+    );
+    const gates = createGateTracker({ publish: () => {}, subscribe: (listener) => store.subscribe(listener), aborted: (_gate, reason) => aborted.push(reason) });
+    const validation = createRowValidation({ getStore: () => store, rowIndexCache: createRowIndexCache(), gates, reportScope: {} });
+    validation.apply(store.getState(), store.getState().cellErrors, data, [{ type: "update", rowId: "a" }] as never);
+    store.setState({ data: [] });
+    expect(aborted).toEqual(["changed"]);
   });
 
   it("drops the pending verdict of a row that was renamed", async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { GRID_ATTR, GRID_ROLE_SELECTOR, gridAttrSelector } from "../data-attributes";
-import { useDataGridStoreApi } from "../store";
+import { useDataGridRawStore } from "../store";
+import type { RowGeometry } from "./row-geometry";
 import { getElementStore } from "./use-scroll-snapshot";
 
 const ROW_SELECTOR = `[role="row"]:is(${gridAttrSelector("rowIndex")}, ${gridAttrSelector("pinnedRowIndex")})`;
@@ -8,14 +9,16 @@ const ROW_SELECTOR = `[role="row"]:is(${gridAttrSelector("rowIndex")}, ${gridAtt
 /**
  * Marks the body row under the pointer with `data-hovered`. A CSS `:hover` rule on rows makes Chrome
  * restyle the rows that move under a resting pointer on every scroll tick; an attribute that only
- * moves between scroll bursts costs nothing per tick. A `viewIndex` or `rowHeight` change moves the rows under a
+ * moves between scroll bursts costs nothing per tick. A `viewIndex` or `rowGeometry` change moves the rows under a
  * resting pointer (sort, filter, data, row height); the tint is then re-read from the pointer position. The store
  * subscription detects the change without a React render.
  */
-export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowHeight: number): void {
-  const storeApi = useDataGridStoreApi();
+export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowGeometry: RowGeometry): void {
+  const storeApi = useDataGridRawStore();
   const reevaluateRef = useRef<(() => void) | null>(null);
   const hoveredRef = useRef<HTMLElement | null>(null);
+  // A uniform geometry changes identity with the row count, which the viewIndex check below already covers.
+  const geometryKey = rowGeometry.uniform ?? rowGeometry;
 
   useEffect(() => {
     let frame = 0;
@@ -36,7 +39,7 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowHeight:
       unsubscribe();
       cancelAnimationFrame(frame);
     };
-  }, [storeApi, rowHeight]);
+  }, [storeApi, geometryKey]);
 
   useEffect(() => {
     const scrollElement = scrollRef.current;
@@ -60,7 +63,7 @@ export function useRowHover(scrollRef: RefObject<HTMLElement | null>, rowHeight:
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       pointer = { x: event.clientX, y: event.clientY };
-      if (!store.getSnapshot().isScrolling) setHovered(rowOf(event.target as Element | null));
+      if (!store.getSnapshot().isScrolling) setHovered(rowOf(event.target instanceof Element ? event.target : null));
     };
 
     const onPointerLeave = () => {

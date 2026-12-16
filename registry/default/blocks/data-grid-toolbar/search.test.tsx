@@ -22,6 +22,24 @@ const rows: Row[] = [
 
 const columns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100 }] as const);
 
+describe("DataGridSearch width", () => {
+  const mount = (className?: string) =>
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
+        <DataGridSearch className={className} />
+      </DataGridProvider>,
+    ).container.querySelector<HTMLElement>("[data-grid-search]")!;
+
+  it("is 18rem wide by default and takes the width of className", () => {
+    expect(mount().className).toContain("w-72");
+    cleanup();
+    const root = mount("w-full");
+    expect(root.className).toContain("w-full");
+    expect(root.className).not.toContain("w-72");
+    expect(root.firstElementChild!.className).not.toContain("w-72");
+  });
+});
+
 function renderSearch() {
   return render(
     <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id}>
@@ -33,6 +51,54 @@ function renderSearch() {
     </DataGridProvider>,
   );
 }
+
+describe("DataGridSearch field", () => {
+  it("takes at most 500 characters, the length the search keeps", () => {
+    renderSearch();
+    expect(screen.getByRole("textbox", { name: "Search grid" }).getAttribute("maxlength")).toBe("500");
+  });
+});
+
+describe("DataGridSearch byWord", () => {
+  it.each([
+    [undefined, 2],
+    [false, 1],
+  ] as const)("byWord=%s finds %i cells for 'alice bob'", (byWord, count) => {
+    const pairs: Row[] = [{ id: "r0", name: "Alice Bob" }, { id: "r1", name: "Bob Alice" }];
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider data={pairs} columns={columns} getRowId={(r) => r.id} searchMode="highlight" inputDebounceMs={0}>
+        <DataGridSearch byWord={byWord} />
+        <Probe />
+      </DataGridProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search grid" }), { target: { value: "alice bob" } });
+    fireEvent.blur(screen.getByRole("textbox", { name: "Search grid" }));
+    expect(store!.getState().searchMatches).toHaveLength(count);
+  });
+
+  it("byWord=false also searches a seeded text and a text restored through setSearchText as one phrase", () => {
+    const pairs: Row[] = [{ id: "r0", name: "Alice Bob" }, { id: "r1", name: "Bob Alice" }];
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider data={pairs} columns={columns} getRowId={(r) => r.id} searchMode="highlight" defaultSearchText="alice bob">
+        <DataGridSearch byWord={false} />
+        <Probe />
+      </DataGridProvider>,
+    );
+    expect(store!.getState().searchMatches).toHaveLength(1);
+    act(() => store!.getState().actions.setSearchText("bob alice"));
+    expect(store!.getState().searchMatches.map((match) => match.rowId)).toEqual(["r1"]);
+  });
+});
 
 describe("DataGridSearch debounce", () => {
   it("does not filter rows immediately on keystroke", () => {
@@ -111,7 +177,7 @@ describe("DataGridSearch debounce", () => {
   it("Escape clears immediately, bypassing the debounce", () => {
     vi.useFakeTimers();
     renderSearch();
-    const input = screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" });
     fireEvent.change(input, { target: { value: "alice" } });
     act(() => {
       vi.advanceTimersByTime(200);
@@ -144,7 +210,6 @@ describe("DataGridSearch debounce", () => {
 
 describe("DataGridSearch input rules", () => {
   function renderWith(providerProps: { inputDebounceMs?: number } = {}, searchProps: { debounceMs?: number } = {}) {
-    let latest = "";
     const view = render(
       <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} {...providerProps}>
         <DataGridSearch {...searchProps} />
@@ -154,7 +219,7 @@ describe("DataGridSearch input rules", () => {
         </DataGridRoot>
       </DataGridProvider>,
     );
-    return { view, input: screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement, latest: () => latest };
+    return { view, input: screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" }) };
   }
 
   it("the provider's inputDebounceMs sets the wait, and the component's debounceMs wins", () => {
@@ -192,7 +257,7 @@ describe("DataGridSearch input rules", () => {
       { id: "r2", name: "Alpha two" },
     ];
     render(
-      <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id}>
+      <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
         <DataGridSearch />
         <DataGridRoot>
           <DataGridHeader />
@@ -212,6 +277,42 @@ describe("DataGridSearch input rules", () => {
     vi.useRealTimers();
   });
 
+  it("Enter walks every match when two rows share one row id", () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let store: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      store = useDataGridStoreApi();
+      return null;
+    }
+    const twins: Row[] = [
+      { id: "a", name: "Alpha 1" },
+      { id: "a", name: "Alpha 2" },
+      { id: "b", name: "Alpha 3" },
+      { id: "c", name: "Alpha 4" },
+    ];
+    render(
+      <DataGridProvider data={twins} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
+        <DataGridSearch />
+        <DataGridRoot>
+          <DataGridHeader />
+          <DataGridBody />
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: "Search grid" });
+    fireEvent.change(input, { target: { value: "alpha" } });
+    const steps = [];
+    for (let i = 0; i < 4; i++) {
+      fireEvent.keyDown(input, { key: "Enter" });
+      steps.push({ badge: screen.getByText(/^\d+\/4$/).textContent, row: store!.getState().activeCell?.row });
+    }
+    expect(steps).toEqual([{ badge: "1/4", row: 0 }, { badge: "2/4", row: 1 }, { badge: "3/4", row: 2 }, { badge: "4/4", row: 3 }]);
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
   it("with controlled searchText, Enter after typing still jumps to the first match once the parent applies the text", () => {
     vi.useFakeTimers();
     let store: ReturnType<typeof useDataGridStoreApi> | null = null;
@@ -227,7 +328,7 @@ describe("DataGridSearch input rules", () => {
     function Controlled() {
       const [text, setText] = useState("");
       return (
-        <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchText={text} onSearchTextChange={setText}>
+        <DataGridProvider data={manyRows} columns={columns} getRowId={(r) => r.id} searchMode="highlight" searchText={text} onSearchTextChange={setText}>
           <DataGridSearch />
           <DataGridRoot>
             <DataGridHeader />
@@ -344,10 +445,41 @@ describe("DataGridSearch with controlled searchText", () => {
       );
     }
     render(<Controlled />);
-    const input = screen.getByRole("textbox", { name: "Search grid" }) as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Search grid" });
     fireEvent.change(input, { target: { value: "alice" } });
     act(() => void vi.advanceTimersByTime(200));
     expect(input.value).toBe("alice");
+    vi.useRealTimers();
+  });
+});
+
+describe("DataGridSearch after a stream write", () => {
+  it("keeps the counter and Next on the active hit when a write drops an earlier hit", () => {
+    vi.useFakeTimers();
+    const people: Row[] = [{ id: "r0", name: "Alice" }, { id: "r1", name: "Alina" }, { id: "r2", name: "Alma" }];
+    let api: ReturnType<typeof useDataGridStoreApi> | null = null;
+    function Probe() {
+      api = useDataGridStoreApi();
+      return null;
+    }
+    render(
+      <DataGridProvider defaultData={people} columns={columns} getRowId={(r) => r.id}>
+        <Probe />
+        <DataGridSearch />
+        <DataGridRoot>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search grid" }), { target: { value: "al" } });
+    act(() => void vi.advanceTimersByTime(200));
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByText("2/3")).toBeInTheDocument();
+    act(() => void api!.getState().actions.updateCells([{ rowId: "r0", columnId: "name", value: "Bob" }], { source: "stream" }));
+    expect(screen.getByText("1/2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect({ counter: screen.getByText("2/2").textContent, active: api!.getState().activeCell }).toEqual({ counter: "2/2", active: { col: 0, row: 2 } });
     vi.useRealTimers();
   });
 });

@@ -1,4 +1,4 @@
-import { type Column, SQL, type Table, getTableColumns, sql } from "drizzle-orm";
+import { type Column, SQL, type Table, type WithSubquery, getTableColumns, sql } from "drizzle-orm";
 import type { ColumnMap, GridQuery, QueryLimits, RowCountMode, RowScope } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 import {
   type CustomHandler,
@@ -9,48 +9,53 @@ import {
   createSqlRenderer,
   sqlCapabilities,
   mapOf,
+  getOrThrow,
 } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
 type Rows = Record<string, unknown>[];
-type Builder = PromiseLike<Rows> & {
-  from(table: Table): Builder;
-  where(condition: SQL): Builder;
-  orderBy(...order: SQL[]): Builder;
-  groupBy(...group: SQL[]): Builder;
-  limit(count: number): Builder;
-  offset(count: number): Builder;
-};
+// a Drizzle select drops each clause method once called, so each stage lists only the calls that follow it
+type Query = PromiseLike<Rows> & { _: { selectedFields: Record<string, unknown>; result: unknown }; getSQL(): SQL };
+type Limited = Query & { offset(count: number): Query };
+type Ordered = Query & { limit(count: number): Limited };
+type Grouped = Query & { orderBy(...order: SQL[]): Ordered };
+type Filtered = Query & { orderBy(...order: SQL[]): Ordered; groupBy(...group: SQL[]): Grouped };
+type Selecting = { select(fields: Record<string, unknown>): { from(table: Table): { where(condition: SQL): Filtered } } };
+
+/** The calls the adapter makes on a Drizzle database. */
+export type DrizzleQueryDatabase = Selecting & { $with(alias: string): { as(query: Query): WithSubquery }; with(...ctes: WithSubquery[]): Selecting };
 
 /** A Drizzle database of any driver. */
 export type DrizzleDatabase = { select: (...args: never[]) => unknown };
 
+/** The options of `createDrizzleGridQuery`. */
 export type DrizzleGridQueryOptions<TContext = never> = {
   db: DrizzleDatabase;
   table: Table;
   columns: ColumnMap;
   /** Equalities on mapped columns that every query ANDs in. Needs `context` on every call. */
-  rowScope?: RowScope<TContext>;
+  rowScope?: RowScope<TContext> | undefined;
   /** When a rows request also counts the result. Default `"firstBlock"`. */
-  rowCount?: RowCountMode;
-  limits?: QueryLimits;
+  rowCount?: RowCountMode | undefined;
+  limits?: QueryLimits | undefined;
   /** IANA zone or fixed offset of day filters on `time` columns. Default `"UTC"`. */
-  timeZone?: string;
+  timeZone?: string | undefined;
   /** Handlers for the custom operators the column map declares; each returns a Drizzle `sql` fragment and must bind `value` through it. */
-  customOperators?: Record<string, (ctx: { column: PlanColumn; value: unknown }) => SQL>;
+  customOperators?: Record<string, (ctx: { column: PlanColumn; value: unknown }) => SQL> | undefined;
   /** `"cursor"` pages `fetchRows` by keyset cursors and never counts; every sortable text column then needs `maxLength`. Default `"offset"`. */
-  paging?: "offset" | "cursor";
+  paging?: "offset" | "cursor" | undefined;
 };
 
 /** Reads and counts rows with Drizzle, from the column map and a request body. */
 export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext> & { paging: "cursor" }): GridQuery<TRow, TContext, SQL, SQL, string>;
-export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext> & { paging?: "offset" }): GridQuery<TRow, TContext, SQL, SQL>;
-/** A `paging` known only at run time may page by cursor, so the answer's cursor is typed. */
+export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext> & { paging?: "offset" | undefined }): GridQuery<TRow, TContext, SQL, SQL>;
+/** A `paging` known only at run time can page by cursor, so the answer's cursor is typed. */
 export function createDrizzleGridQuery<TRow = Record<string, unknown>, TContext = never>(options: DrizzleGridQueryOptions<TContext>): GridQuery<TRow, TContext, SQL, SQL, string>;
 export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQueryOptions<TContext>): GridQuery<TRow, TContext, SQL, SQL, string> {
   const { db, table, columns } = options;
-  const tableColumns = getTableColumns(table) as Record<string, Column>;
-  const first = Object.values(tableColumns)[0];
-  const dialect = first?.columnType.startsWith("SQLite") ? "sqlite" : "pg";
+  const tableColumns: Record<string, Column> = getTableColumns(table);
+  const columnType = Object.values(tableColumns)[0]?.columnType ?? "";
+  if (!/^(?:Pg|SQLite)/.test(columnType)) throw new Error("createDrizzleGridQuery: the table must be a PostgreSQL or SQLite table");
+  const dialect = columnType.startsWith("SQLite") ? "sqlite" : "pg";
   const physical = new Map<string, Column>();
   for (const column of mapOf(columns).byId.values()) {
     const found = Object.hasOwn(tableColumns, column.field) ? tableColumns[column.field] : undefined;
@@ -63,15 +68,17 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
     raw: (text) => sql.raw(text),
     // Drizzle expands a bare array into one parameter per entry; `sql.param` binds an id list as one.
     param: (value) => (Array.isArray(value) ? sql`${sql.param(value)}` : sql`${value}`),
-    column: (column) => sql`${physical.get(column.id)!}`,
+    column: (column) => sql`${getOrThrow(physical, column.id)}`,
     cat: (...parts) => sql.join(parts, sql.raw("")),
     native: (value) => {
       if (!(value instanceof SQL)) throw new Error("customOperators: a handler must return a Drizzle sql fragment");
       return value;
     },
   };
-  const renderer = createSqlRenderer(algebra, new Map(Object.entries(options.customOperators ?? {})) as ReadonlyMap<string, CustomHandler>);
-  const selectFrom = (fields: Record<string, unknown>) => (db as unknown as { select(fields: Record<string, unknown>): { from(table: Table): Builder } }).select(fields).from(table);
+  const renderer = createSqlRenderer(algebra, new Map(Object.entries<CustomHandler>(options.customOperators ?? {})));
+  // DrizzleDatabase stays wide so test doubles assign; every Drizzle database has this shape
+  const queryDb = db as DrizzleQueryDatabase;
+  const selectFrom = (fields: Record<string, unknown>) => queryDb.select(fields).from(table);
   const capabilities = sqlCapabilities(dialect);
 
   return createGridQuery<TRow, TContext, SQL, SQL, string>({
@@ -83,10 +90,12 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
     paging: options.paging,
     executor: {
       capabilities,
+      // A Drizzle column of data type "date" encodes a `Date` only: `timestamp()`, `date({ mode: "date" })`, and integer timestamps.
+      nativeValue: (column, value) => (typeof value === "string" && physical.get(column.id)?.dataType === "date" ? new Date(value) : value),
       where: (plan) => renderer.predicate(plan.where),
       orderBy: (plan) => renderer.orderBy(plan.orderBy),
       selectRows: (plan, page) => {
-        const fields: Record<string, unknown> = Object.fromEntries(plan.projection.map((column) => [column.id, physical.get(column.id)!]));
+        const fields: Record<string, unknown> = Object.fromEntries(plan.projection.map((column) => [column.id, getOrThrow(physical, column.id)]));
         for (const { column, as } of plan.keyText ?? []) fields[as] = renderer.keyText(column);
         return Promise.resolve(selectFrom(fields).where(renderer.predicate(plan.where)).orderBy(renderer.orderBy(plan.orderBy)).limit(page.limit).offset(page.offset));
       },
@@ -94,15 +103,14 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
         const rows = await selectFrom({ n: sql`count(*)` }).where(renderer.predicate(plan.where));
         return rows[0]?.["n"];
       },
-      selectValues: (plan, { limit }) => {
+      selectValues: async (plan, { limit }) => {
         const { key, value } = renderer.valueKey(plan.column, options.timeZone ?? "UTC");
-        return Promise.resolve(
-          selectFrom({ value, count: sql`count(*)` })
-            .where(renderer.valuesFilter(plan, options.timeZone ?? "UTC"))
-            .groupBy(key)
-            .orderBy(sql`count(*) DESC`, sql`${value} ASC`)
-            .limit(limit),
-        ) as Promise<{ value: unknown; count: unknown }[]>;
+        const rows = await selectFrom({ value, count: sql`count(*)` })
+          .where(renderer.valuesFilter(plan, options.timeZone ?? "UTC"))
+          .groupBy(key)
+          .orderBy(sql`count(*) DESC`, sql`${value} ASC`)
+          .limit(limit);
+        return rows.map((row) => ({ value: row["value"], count: row["count"] }));
       },
       selectGroups: async (plan, page) => {
         const key = renderer.groupKey(plan.level);
@@ -118,9 +126,8 @@ export function createDrizzleGridQuery<TRow, TContext>(options: DrizzleGridQuery
         const cells = renderer.pivotCells(plan);
         cells.forEach((cell, index) => (fields[`p${index}`] = cell));
         const { name, key: pageKey } = renderer.pivotPage;
-        const withPage = db as unknown as { $with(alias: string): { as(query: Builder): unknown }; with(...ctes: unknown[]): { select(fields: Record<string, unknown>): { from(table: Table): Builder } } };
-        const pageCte = withPage.$with(name).as(selectFrom({ [pageKey]: sql`${key}`.as(pageKey) }).where(where).groupBy(key).orderBy(order).limit(page.limit).offset(page.offset));
-        const rows = await withPage.with(pageCte).select(fields).from(table).where(sql`(${where}) AND ${renderer.pageBound(plan.level)}`).groupBy(key).orderBy(order);
+        const pageCte = queryDb.$with(name).as(selectFrom({ [pageKey]: sql`${key}`.as(pageKey) }).where(where).groupBy(key).orderBy(order).limit(page.limit).offset(page.offset));
+        const rows = await queryDb.with(pageCte).select(fields).from(table).where(sql`(${where}) AND ${renderer.pageBound(plan.level)}`).groupBy(key).orderBy(order);
         return rows.map((row) => ({ ...toGroup(row), pivotCells: cells.map((_, index) => row[`p${index}`]) }));
       },
       selectPivotKeys: async (plan, { limit }) => {

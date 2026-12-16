@@ -60,4 +60,18 @@ describe("DataGridColumnsMenu", () => {
     expect(name.textContent).toContain("Filtered or sorted");
     expect(screen.getByRole("menuitemcheckbox", { name: /Note/ }).textContent).not.toContain("Filtered or sorted");
   });
+
+  it.each([
+    [undefined, "Contact / Address"],
+    [{ toolbar: { columnGroupPath: (names: readonly string[]) => names.join(" › ") } }, "Contact › Address"],
+  ])("heads a nested group with its path (labels %#)", async (labels, heading) => {
+    render(
+      <DataGridProvider defaultData={[]} columns={columns} getRowId={(r: Row) => r.id} labels={labels} columnGroups={[{ id: "contact", header: "Contact", children: [{ id: "address", header: "Address", children: ["note"] }] }]}>
+        <DataGridColumnsMenu />
+      </DataGridProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /columns/i }));
+    await screen.findByRole("menuitemcheckbox", { name: "Note" });
+    expect(screen.getByText(heading)).toBeTruthy();
+  });
 });

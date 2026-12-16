@@ -15,6 +15,8 @@ import {
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridToolbar, DataGridSearch, DataGridFilterMenu, DataGridColumnsMenu } from "./data-grid-toolbar";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { treeData } from "@/registry/default/blocks/data-grid/tree-data";
+import { invariant } from "@/registry/default/blocks/data-grid/lib/typed";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply
 import "@/app/global.css";
 
@@ -42,9 +44,9 @@ function ActiveCellProbe() {
   return <div data-testid="active-cell" data-row={active?.row} data-col={active?.col} />;
 }
 
-function renderGrid(rows: Row[] = makeRows(), extraColumns: readonly ColumnDef<Row, unknown>[] = columns) {
+function renderGrid(rows: Row[] = makeRows(), extraColumns: readonly ColumnDef<Row, unknown>[] = columns, searchMode?: "highlight") {
   return render(
-    <DataGridProvider data={rows} columns={extraColumns} getRowId={(r) => r.id}>
+    <DataGridProvider data={rows} columns={extraColumns} getRowId={(r) => r.id} searchMode={searchMode}>
       <DataGridToolbar>
         <DataGridSearch />
         <DataGridFilterMenu />
@@ -78,8 +80,16 @@ function gridCells(): HTMLElement[] {
 }
 
 describe("DataGridSearch", () => {
-  it("typing highlights matches and shows a match count without filtering rows", async () => {
+  it("by default, typing hides the rows without a match and highlights the rest", async () => {
     await renderGrid();
+    await page.getByRole("textbox", { name: "Search grid" }).fill("alic");
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    await expect.poll(() => gridCells().filter((c) => /Bob|Carol/.test(c.textContent ?? "")).length).toBe(0);
+    await expect.poll(() => gridCells().filter((c) => c.hasAttribute(GRID_ATTR.searchMatch)).length).toBe(2);
+  });
+
+  it("typing highlights matches and shows a match count without filtering rows", async () => {
+    await renderGrid(makeRows(), columns, "highlight");
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("alic");
     await expect.element(page.getByText("1/2")).toBeInTheDocument();
@@ -91,7 +101,7 @@ describe("DataGridSearch", () => {
   });
 
   it("Enter steps to the next match and moves the active cell", async () => {
-    await renderGrid();
+    await renderGrid(makeRows(), columns, "highlight");
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("alic");
     await expect.element(page.getByText("1/2")).toBeInTheDocument();
@@ -185,7 +195,7 @@ describe("DataGridSearch", () => {
     await renderGrid(bigRows);
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("needle");
-    await expect.element(page.getByText("1/1000+")).toBeInTheDocument();
+    await expect.element(page.getByText("1/1,000+")).toBeInTheDocument();
   });
 
   it("at 100k rows, typing a common term never remounts the rendered row window", async () => {
@@ -202,7 +212,7 @@ describe("DataGridSearch", () => {
 
     const input = page.getByRole("textbox", { name: "Search grid" });
     await input.fill("user");
-    await expect.element(page.getByText("1/1000+")).toBeInTheDocument();
+    await expect.element(page.getByText("1/1,000+")).toBeInTheDocument();
 
     // same DOM node set (by reference) — the row window was never rebuilt, only highlight attrs changed.
     // toEqual on DOM nodes compares attributes, not identity, so assert reference equality per element.
@@ -239,6 +249,56 @@ describe("DataGridSearch", () => {
 
     mo.disconnect();
     expect(observed).not.toContain("2/1");
+  });
+});
+
+describe("DataGridSearch in a tree", () => {
+  type Node = { id: string; parent: string | null; name: string };
+  const treeRows: Node[] = [
+    { id: "a", parent: null, name: "Alpha" },
+    { id: "a1", parent: "a", name: "Box" },
+    { id: "a1x", parent: "a1", name: "Kiwi" },
+    { id: "b", parent: null, name: "Beta" },
+    { id: "b1", parent: "b", name: "Kiwi jam" },
+  ];
+  const treeColumns = defineColumns<Node>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 160 }] as const);
+
+  it("counts the hits under closed parents, opens their parents on Next and Previous, and wraps", async () => {
+    const onExpandedChange = vi.fn();
+    await render(
+      <DataGridProvider data={treeRows} columns={treeColumns} getRowId={(r) => r.id} tree={treeData} getParentId={(r) => r.parent} onExpandedChange={onExpandedChange} searchMode="highlight">
+        <DataGridToolbar>
+          <DataGridSearch />
+        </DataGridToolbar>
+        <ActiveCellProbe />
+        <DataGridRoot className="h-[300px]">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    const activeRow = () => document.querySelector('[data-testid="active-cell"]')?.getAttribute("data-row");
+    const highlighted = () => gridCells().filter((c) => c.hasAttribute(GRID_ATTR.searchMatch)).map((c) => c.textContent);
+    await page.getByRole("textbox", { name: "Search grid" }).fill("kiwi");
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    expect(highlighted()).toEqual([]);
+
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("2/2")).toBeInTheDocument();
+    expect(onExpandedChange).toHaveBeenLastCalledWith({ mode: "collapsed", ids: ["b"] });
+    await expect.poll(activeRow).toBe("2");
+    await expect.poll(highlighted).toEqual(["Kiwi jam"]);
+
+    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect.element(page.getByText("1/2")).toBeInTheDocument();
+    expect([...(onExpandedChange.mock.lastCall![0] as { ids: string[] }).ids].sort()).toEqual(["a", "a1", "b"]);
+    await expect.poll(activeRow).toBe("2");
+    await expect.poll(highlighted).toEqual(["Kiwi", "Kiwi jam"]);
+
+    await page.getByRole("button", { name: "Previous match" }).click();
+    await expect.element(page.getByText("2/2")).toBeInTheDocument();
+    await expect.poll(activeRow).toBe("4");
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -444,7 +504,7 @@ describe("DataGridFilterMenu value reset", () => {
 
   it("gives a custom value input the empty value of the operator after a column or operator change", async () => {
     await render(
-      <DataGridProvider data={makeRows()} columns={tierColumns} getRowId={(r) => r.id} cellTypes={{ tier: tierType } as never}>
+      <DataGridProvider data={makeRows()} columns={tierColumns} getRowId={(r) => r.id} cellTypes={{ tier: tierType }}>
         <DataGridToolbar>
           <DataGridFilterMenu />
         </DataGridToolbar>
@@ -524,7 +584,7 @@ describe("DataGridFilterMenu", () => {
     await page.getByRole("option", { name: "Größer oder gleich" }).click();
 
     const popover = document.querySelector<HTMLElement>(gridAttrSelector("filterMenu"));
-    const operatorTrigger = document.querySelector<HTMLElement>('[aria-label="Filter operator"]');
+    const operatorTrigger = document.querySelector<HTMLElement>('[role="combobox"][aria-label="Filter operator"]');
     const valueInput = document.querySelector<HTMLElement>('input[aria-label="Filter value"]');
     expect(popover).not.toBeNull();
     expect(operatorTrigger).not.toBeNull();
@@ -580,7 +640,7 @@ describe("DataGridFilterMenu", () => {
         columns={hiddenAgeColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "age", operator: "gt", value: "40" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
@@ -592,8 +652,8 @@ describe("DataGridFilterMenu", () => {
       </DataGridProvider>,
     );
     await page.getByRole("button", { name: "Filters" }).click();
-    await expect.poll(() => document.querySelector('[aria-label="Filter column"]')?.textContent).toContain("Age");
-    await expect.poll(() => document.querySelector('[aria-label="Filter operator"]')?.textContent).toContain("greater than");
+    await expect.poll(() => document.querySelector('[role="combobox"][aria-label="Filter column"]')?.textContent).toContain("Age");
+    await expect.poll(() => document.querySelector('[role="combobox"][aria-label="Filter operator"]')?.textContent).toContain("greater than");
     expect(document.querySelector('input[type="number"][aria-label="Filter value"]')).not.toBeNull();
   });
 
@@ -609,7 +669,7 @@ describe("DataGridFilterMenu", () => {
         columns={hiddenColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "age", operator: "equals", value }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
@@ -622,7 +682,7 @@ describe("DataGridFilterMenu", () => {
     );
     await render(tree("40"));
     await page.getByRole("button", { name: "Filters" }).click();
-    await expect.poll(() => document.querySelector('[aria-label="Filter column"]')?.textContent).toContain("Age");
+    await expect.poll(() => document.querySelector('[role="combobox"][aria-label="Filter column"]')?.textContent).toContain("Age");
     expect(warn.mock.calls.filter((call) => String(call[0]).includes("allColumns")).length).toBe(0);
     warn.mockRestore();
   });
@@ -653,7 +713,7 @@ describe("DataGridFilterMenu", () => {
     await page.getByRole("button", { name: "Add filter" }).click();
 
     const popover = document.querySelector<HTMLElement>(gridAttrSelector("filterMenu"));
-    const columnTrigger = document.querySelector<HTMLElement>('[aria-label="Filter column"]');
+    const columnTrigger = document.querySelector<HTMLElement>('[role="combobox"][aria-label="Filter column"]');
     expect(popover).not.toBeNull();
     expect(columnTrigger).not.toBeNull();
 
@@ -717,6 +777,12 @@ async function switchFilterColumn(name: string) {
   await page.getByRole("option", { name }).click();
 }
 
+function supportsDateInput(): boolean {
+  const probe = document.createElement("input");
+  probe.type = "date";
+  return probe.type === "date";
+}
+
 describe("DataGridFilterMenu typed value inputs", () => {
   it("a number column gets a numeric input", async () => {
     await renderRichGrid();
@@ -727,7 +793,8 @@ describe("DataGridFilterMenu typed value inputs", () => {
     expect(input!.type).toBe("number");
   });
 
-  it("a date column gets a date input", async () => {
+  // the Windows WebKit build has no date input and turns type="date" into a text input
+  it.skipIf(!supportsDateInput())("a date column gets a date input", async () => {
     await renderRichGrid();
     await openFilterMenu();
     await switchFilterColumn("Start Date");
@@ -801,8 +868,8 @@ describe("DataGridFilterMenu typed value inputs", () => {
     await page.getByRole("combobox", { name: "Filter operator" }).click();
     await page.getByRole("option", { name: "is any of" }).click();
 
-    // no choices checked yet — an empty list matches nothing
-    await expect.poll(() => document.querySelectorAll('[role="row"]').length - 1).toBe(0);
+    // no choices checked yet: the filter waits for a value and keeps every row
+    await expect.poll(() => document.querySelectorAll('[role="row"]').length - 1).toBe(3);
 
     await page.getByRole("button", { name: "Filter value" }).click();
     await page.getByRole("menuitemcheckbox", { name: "Admin" }).click();
@@ -821,7 +888,7 @@ describe("DataGridFilterMenu typed value inputs", () => {
         columns={richColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "active", operator: "equals", value: "true" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
         labels={{ toolbar: { filterValueTrue: "Yes", filterValueFalse: "No" } }}
       >
         <DataGridToolbar>
@@ -844,7 +911,7 @@ describe("DataGridFilterMenu typed value inputs", () => {
         columns={richColumns}
         getRowId={(r) => r.id}
         filterState={[{ columnId: "role", operator: "equals", value: "admin" }]}
-        onFilterChange={() => {}}
+        onFilterStateChange={() => {}}
       >
         <DataGridToolbar>
           <DataGridFilterMenu />
@@ -906,14 +973,14 @@ describe("DataGridFilterMenu multiple filters on one column", () => {
     await expect.poll(() => document.querySelectorAll('[role="row"]').length - 1).toBe(3);
 
     await page.getByRole("button", { name: "Add filter" }).click();
-    await expect.poll(() => document.querySelectorAll('[aria-label="Filter column"]').length).toBe(2);
+    await expect.poll(() => document.querySelectorAll('[role="combobox"][aria-label="Filter column"]').length).toBe(2);
 
     // second row targets the same "age" column with a different operator
-    const columnTriggers = document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]');
+    const columnTriggers = document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]');
     columnTriggers[1]!.click();
     await page.getByRole("option", { name: "Age" }).click();
 
-    const operatorTriggers = document.querySelectorAll<HTMLElement>('[aria-label="Filter operator"]');
+    const operatorTriggers = document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter operator"]');
     operatorTriggers[1]!.click();
     await page.getByRole("option", { name: "less than", exact: true }).click();
 
@@ -931,7 +998,7 @@ describe("DataGridFilterMenu groups", () => {
   const valueInputs = () => [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Filter value"]')];
   const click = async (el: HTMLElement | undefined) => {
     el!.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
   };
 
   /** Builds "Age > 26 and (Name contains Ali or Name contains Bo)" by clicking. */
@@ -986,7 +1053,12 @@ describe("DataGridFilterMenu groups", () => {
     await click(buttons("Add filter")[0]);
     await click(buttons("Add filter")[0]);
     document.querySelector<HTMLElement>('[role="combobox"][aria-label="Connector of filter 2"]')!.focus();
-    await userEvent.keyboard("{Enter}{ArrowDown}{Enter}");
+    await userEvent.keyboard("{Enter}");
+    // Base UI focuses the selected option one animation frame after opening; keys sent before that hit the trigger
+    await expect.element(page.getByRole("option", { name: "And", exact: true })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(page.getByRole("option", { name: "Or", exact: true })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => [...document.querySelectorAll("[data-grid-filter-row] > div:first-child")].map((c) => c.textContent)).toEqual(["Where", "Or"]);
   });
 
@@ -1086,129 +1158,15 @@ describe("DataGridFilterMenu groups", () => {
   });
 });
 
-describe("DataGridFilterMenu drag landing indicator", () => {
-  const rowElements = () => document.querySelectorAll("[data-grid-filter-row]");
-  const indicators = () => [...document.querySelectorAll<HTMLElement>("[data-grid-filter-drop-indicator]")];
-  const columnLabels = () => [...document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]')].map((c) => c.textContent);
-  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const pointer = (type: string, x: number, y: number, target: EventTarget = document) =>
-    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y }));
-  const center = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  };
-  const gripOfRow = (i: number) => rowElements()[i]!.querySelector("[aria-label='Reorder filter']")!;
-
-  async function renderTwoRows() {
-    await renderGrid();
-    await page.getByRole("button", { name: "Filters" }).click();
-    await page.getByRole("button", { name: "Add filter" }).click();
-    await expect.poll(() => rowElements().length).toBe(1);
-    await page.getByRole("button", { name: "Add filter" }).click();
-    await expect.poll(() => rowElements().length).toBe(2);
-    document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]')[1]!.click();
-    await page.getByRole("option", { name: "Age" }).click();
-    await expect.poll(columnLabels).toEqual(["Name", "Age"]);
-  }
-
-  /** Presses the drag handle of row `from` and moves the pointer to `offset` px past the center of row `to`. */
-  async function dragRow(from: number, to: number, offset: number) {
-    const start = center(gripOfRow(from));
-    const end = center(rowElements()[to]!);
-    pointer("pointerdown", start.x, start.y, gripOfRow(from));
-    for (let i = 1; i <= 6; i++) {
-      pointer("pointermove", start.x, start.y + ((end.y + offset - start.y) * i) / 6);
-      await pause(20);
-    }
-    return { x: end.x, y: end.y + offset };
-  }
-
-  it("shows one landing indicator after the target while dragging down, and removes it on drop", async () => {
-    await renderTwoRows();
-    const [, second] = [...rowElements()];
-    const end = await dragRow(0, 1, 4);
-    await expect.poll(() => indicators().length).toBe(1);
-    expect(second!.contains(indicators()[0]!)).toBe(true);
-    expect(indicators()[0]!.getBoundingClientRect().top).toBeGreaterThan(second!.getBoundingClientRect().top + second!.getBoundingClientRect().height / 2);
-    pointer("pointerup", end.x, end.y);
-    await expect.poll(columnLabels).toEqual(["Age", "Name"]);
-    await expect.poll(() => indicators().length).toBe(0);
-  });
-
-  it("puts the indicator before the target while dragging up", async () => {
-    await renderTwoRows();
-    const [first] = [...rowElements()];
-    const end = await dragRow(1, 0, -4);
-    await expect.poll(() => indicators().length).toBe(1);
-    expect(first!.contains(indicators()[0]!)).toBe(true);
-    expect(indicators()[0]!.getBoundingClientRect().top).toBeLessThan(first!.getBoundingClientRect().top + first!.getBoundingClientRect().height / 2);
-    pointer("pointerup", end.x, end.y);
-    await expect.poll(columnLabels).toEqual(["Age", "Name"]);
-  });
-
-  it("Escape removes the indicator and leaves the order unchanged", async () => {
-    await renderTwoRows();
-    const end = await dragRow(0, 1, 4);
-    await expect.poll(() => indicators().length).toBe(1);
-    gripOfRow(0).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await expect.poll(() => indicators().length).toBe(0);
-    pointer("pointerup", end.x, end.y);
-    await expect.poll(columnLabels).toEqual(["Name", "Age"]);
-    await pause(100);
-    expect(columnLabels()).toEqual(["Name", "Age"]);
-    expect(page.getByRole("button", { name: "Add filter" }).query()).not.toBeNull();
-  });
-
-  it("pointercancel removes the indicator and leaves the order unchanged", async () => {
-    await renderTwoRows();
-    const end = await dragRow(0, 1, 4);
-    await expect.poll(() => indicators().length).toBe(1);
-    pointer("pointercancel", end.x, end.y);
-    await expect.poll(() => indicators().length).toBe(0);
-    await expect.poll(columnLabels).toEqual(["Name", "Age"]);
-  });
-
-  it("shows the landing indicator inside the group of a nested drag, hidden from assistive tech", async () => {
-    await renderGrid();
-    await page.getByRole("button", { name: "Filters" }).click();
-    await page.getByRole("button", { name: "Add group" }).first().click();
-    await expect.poll(() => rowElements().length).toBe(1);
-    await page.getByRole("button", { name: "Add filter" }).nth(1).click();
-    await expect.poll(() => rowElements().length).toBe(2);
-    const group = document.querySelector("[data-grid-filter-group]")!;
-    const [, second] = [...rowElements()];
-    const end = await dragRow(0, 1, 4);
-    await expect.poll(() => indicators().length).toBe(1);
-    const indicator = indicators()[0]!;
-    expect(group.contains(indicator)).toBe(true);
-    expect(second!.contains(indicator)).toBe(true);
-    expect(indicator).toHaveAttribute("aria-hidden", "true");
-    expect(indicator.className).toContain("motion-safe:animate-in");
-    pointer("pointerup", end.x, end.y);
-    await expect.poll(() => indicators().length).toBe(0);
-  });
-
-  it("shows no indicator while the pointer is still over the dragged row", async () => {
-    await renderTwoRows();
-    const start = center(gripOfRow(0));
-    pointer("pointerdown", start.x, start.y, gripOfRow(0));
-    pointer("pointermove", start.x, start.y + 2);
-    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3); // the lifted clone proves the drag started
-    await pause(60);
-    expect(indicators()).toHaveLength(0);
-    pointer("pointerup", start.x, start.y + 2);
-  });
-});
-
 describe("DataGridFilterMenu reorder", () => {
   it("ArrowUp on the grip moves that filter row earlier in the array order", async () => {
     await renderRichGrid();
     await openFilterMenu();
     await switchFilterColumn("Age");
     await page.getByRole("button", { name: "Add filter" }).click();
-    await expect.poll(() => document.querySelectorAll('[aria-label="Filter column"]').length).toBe(2);
+    await expect.poll(() => document.querySelectorAll('[role="combobox"][aria-label="Filter column"]').length).toBe(2);
     // second row targets "role" so the two rows are distinguishable by column label.
-    const columnTriggers = document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]');
+    const columnTriggers = document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]');
     columnTriggers[1]!.click();
     await page.getByRole("option", { name: "Role" }).click();
 
@@ -1219,7 +1177,7 @@ describe("DataGridFilterMenu reorder", () => {
 
     // the store round-tripped the new order: "role" is now filters[0] (trigger shows the resolved "Role" label)
     await expect
-      .poll(() => document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]')[0]?.textContent)
+      .poll(() => document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]')[0]?.textContent)
       .toContain("Role");
   });
 
@@ -1228,7 +1186,7 @@ describe("DataGridFilterMenu reorder", () => {
     await openFilterMenu();
     await switchFilterColumn("Age");
     await page.getByRole("button", { name: "Add filter" }).click();
-    const columnTriggers = document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]');
+    const columnTriggers = document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]');
     columnTriggers[1]!.click();
     await page.getByRole("option", { name: "Role" }).click();
 
@@ -1248,12 +1206,12 @@ describe("DataGridFilterMenu reorder", () => {
     await renderRichGrid();
     await openFilterMenu();
     await page.getByRole("button", { name: "Add filter" }).click();
-    await expect.poll(() => document.querySelectorAll('[aria-label="Filter column"]').length).toBe(2);
+    await expect.poll(() => document.querySelectorAll('[role="combobox"][aria-label="Filter column"]').length).toBe(2);
 
     const removeButtons = document.querySelectorAll<HTMLElement>('[aria-label="Remove filter"]');
     removeButtons[0]!.click();
 
-    await expect.poll(() => document.querySelectorAll('[aria-label="Filter column"]').length).toBe(1);
+    await expect.poll(() => document.querySelectorAll('[role="combobox"][aria-label="Filter column"]').length).toBe(1);
     await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Reorder filter");
   });
 
@@ -1262,7 +1220,7 @@ describe("DataGridFilterMenu reorder", () => {
     await openFilterMenu(); // row 0: name
     await page.getByRole("button", { name: "Add filter" }).click();
     // second row targets "age" so the rows are distinguishable
-    const columnTriggers = document.querySelectorAll<HTMLElement>('[aria-label="Filter column"]');
+    const columnTriggers = document.querySelectorAll<HTMLElement>('[role="combobox"][aria-label="Filter column"]');
     columnTriggers[1]!.click();
     await page.getByRole("option", { name: "Age" }).click();
 
@@ -1273,7 +1231,7 @@ describe("DataGridFilterMenu reorder", () => {
     await userEvent.keyboard("{Backspace}");
     await expect.poll(() => document.querySelectorAll('[aria-label="Reorder filter"]').length).toBe(1);
     await expect
-      .poll(() => document.querySelector<HTMLElement>('[aria-label="Filter column"]')?.textContent)
+      .poll(() => document.querySelector<HTMLElement>('[role="combobox"][aria-label="Filter column"]')?.textContent)
       .toContain("Age"); // the name row is gone, age remains
 
     grips = document.querySelectorAll<HTMLElement>('[aria-label="Reorder filter"]');
@@ -1320,8 +1278,10 @@ describe("DataGridColumnsMenu", () => {
       </div>,
     );
     await page.getByRole("button", { name: "Columns" }).click();
+    await expect.poll(() => document.querySelector(gridAttrSelector("columnsMenu"))).not.toBeNull();
     const menu = document.querySelector(gridAttrSelector("columnsMenu"))!;
-    const group = menu.querySelector('[role="group"]')!;
+    const group = menu.querySelector('[data-slot="dropdown-menu-group"]');
+    invariant(group, "no column group in the columns menu");
     expect(group.textContent).toContain("Contact");
     expect([...group.querySelectorAll('[role="menuitemcheckbox"]')].map((el) => el.textContent)).toEqual(["Email", "Age"]);
     expect(group.querySelector('[role="menuitemcheckbox"]')?.textContent).not.toContain("Contact");

@@ -5,7 +5,7 @@ import { gitConfig } from "@/lib/shared";
 import { CLIENT_CODE, HEADLINE, SERVER_CODE, SUBLINE } from "./data";
 import { Code } from "./code";
 import { HeroGrid } from "./hero-grid";
-import { addOnTiles, COMPARISON_DATE, comparison, FEATURE_MATRIX_HREF, kitTiles } from "./items";
+import { addOnTiles, kitTiles } from "./items";
 import { HeroActions, ReleaseBadge } from "./hero";
 import { DataModesLink, Faq, focus, PerfStats, ServerHighlights, SiteLink } from "./parts";
 
@@ -108,88 +108,6 @@ function PerfPanel() {
   );
 }
 
-function CompareTable() {
-  return (
-    <>
-      <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-muted">
-            <tr>
-              <th scope="col" className="px-3 py-2 text-start font-medium">
-                Capability
-              </th>
-              {comparison.columns.map((c) => (
-                <th key={c} scope="col" className={c === "gridcn" ? "px-3 py-2 text-center font-semibold text-primary" : "px-3 py-2 text-center font-medium"}>
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {comparison.rows.map(({ feature, cells }) => (
-              <tr key={feature} className="border-b last:border-0">
-                <th scope="row" className="px-3 py-2 text-start font-medium">
-                  {feature}
-                </th>
-                {cells.map((cell, i) => (
-                  <td key={comparison.columns[i]} className="px-1 py-1 text-center">
-                    <SiteLink
-                      href={cell.href}
-                      aria-label={`${comparison.columns[i]}, ${feature}: ${cell.value}`}
-                      className={`inline-flex min-h-10 items-center px-2 hover:underline underline-offset-4 ${i === 0 ? "font-medium" : "text-muted-foreground"} ${focus}`}
-                    >
-                      {cell.value}
-                    </SiteLink>
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="grid gap-2 sm:hidden">
-        {comparison.rows.map(({ feature, cells }) => (
-          <li key={feature} className="rounded-lg border p-3 text-sm">
-            <p className="font-medium">{feature}</p>
-            <ul className="mt-1 grid grid-cols-3 gap-x-2 text-xs">
-              {cells.map((cell, i) => (
-                <li key={comparison.columns[i]}>
-                  <SiteLink
-                    href={cell.href}
-                    aria-label={`${comparison.columns[i]}, ${feature}: ${cell.value}`}
-                    className={`inline-flex min-h-10 items-center gap-1 ${focus}`}
-                  >
-                    <span className={i === 0 ? "font-semibold text-primary" : "text-foreground"}>{comparison.columns[i]}</span>
-                    <span className="text-muted-foreground">{cell.value}</span>
-                  </SiteLink>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function ComparePanel() {
-  return (
-    <Panel
-      id="compare"
-      title="How gridcn compares"
-      intro="Each cell links to the page that states it. gridcn ships the editing features free. It does not build row grouping, tree data, pivoting or master-detail."
-    >
-      <CompareTable />
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        Checked on {COMPARISON_DATE} against the vendors&apos; public documentation pages. Vendors change tiers: check the linked page.{" "}
-        <Link href={FEATURE_MATRIX_HREF} className="inline-flex min-h-10 items-center underline underline-offset-4">
-          Feature matrix of gridcn
-        </Link>
-      </p>
-    </Panel>
-  );
-}
-
 function AgentsPanel() {
   return (
     <Panel id="agents" title="Skills for your coding agent" intro="Five skills for Claude Code, Cursor, Codex and other agents. Each one is a step-by-step procedure for one gridcn task.">
@@ -262,7 +180,6 @@ export function LandingPage() {
     <div className="relative z-10 flex w-full max-w-5xl flex-col gap-12 px-4 pb-6 pt-6 sm:px-6">
       <Hero />
       <div className={group}>
-        <ComparePanel />
         <KitPanel />
       </div>
       <div className={group}>

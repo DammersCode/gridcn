@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { AnyColumnDef, GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
+import { emitAddonError, useDataGridSelector, useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { MAX_SET_FILTER_ENTRIES } from "./apply-set-filter";
 import { columnMatchCase, customOperatorsOf, narrowingFilters } from "./distinct-values";
 import type { SetFilterOption } from "./set-filter-list";
+import { useToolbarLabels } from "./toolbar-labels";
 
 const MAX_LABEL_LENGTH = 1000;
 
@@ -38,12 +40,13 @@ export function mergeKnownValues(
 
 /** Reads an untrusted provider response: string values only, one entry per lowercase value, at most {@link MAX_SET_FILTER_ENTRIES}. `null` when the shape is wrong. */
 export function sanitizeServerValues(response: unknown, matchCase = false): { options: ServerFilterOption[]; capped: boolean } | null {
-  const values = (response as { values?: unknown } | null)?.values;
+  const values = isRecord(response) ? response["values"] : undefined;
   if (!Array.isArray(values)) return null;
   const byKey = new Map<string, ServerFilterOption>();
   let capped = false;
   for (const entry of values) {
-    const value = (entry as { value?: unknown } | null)?.value;
+    if (!isRecord(entry)) continue;
+    const value = entry["value"];
     if (typeof value !== "string") continue;
     const text = value.slice(0, MAX_LABEL_LENGTH);
     const key = matchCase ? text : text.toLowerCase();
@@ -52,7 +55,8 @@ export function sanitizeServerValues(response: unknown, matchCase = false): { op
       capped = true;
       break;
     }
-    const { label, count } = entry as { label?: unknown; count?: unknown };
+    const label = entry["label"];
+    const count = entry["count"];
     byKey.set(key, {
       key,
       label: typeof label === "string" ? label.slice(0, MAX_LABEL_LENGTH) : text,
@@ -64,7 +68,7 @@ export function sanitizeServerValues(response: unknown, matchCase = false): { op
 }
 
 const hasChoices = (column: AnyColumnDef): boolean => {
-  const choices = (column.options as { choices?: unknown } | undefined)?.choices;
+  const choices = isRecord(column.options) ? column.options["choices"] : undefined;
   return Array.isArray(choices) && choices.length > 0;
 };
 
@@ -82,22 +86,36 @@ export function useServerFilterValuesEnabled(column: AnyColumnDef): boolean {
  * The server set values of `column` for `search`, or `null` when the provider is absent or the column has
  * `choices`. A new `search`, a column switch, and unmount abort the request in flight; a stale result is dropped.
  */
-export function useServerFilterValues(column: AnyColumnDef, search: string, pinned?: ReadonlyMap<string, unknown>, excludeCustomLists = true): ServerFilterValues | null {
+export function useServerFilterValues(
+  column: AnyColumnDef,
+  search: string,
+  pinned?: ReadonlyMap<string, unknown>,
+  excludeCustomLists = true,
+  onError?: (event: GridErrorEvent) => void,
+): ServerFilterValues | null {
   const enabled = useServerFilterValuesEnabled(column);
   const storeApi = useDataGridStoreApi();
-  const blanks = useDataGridLabels().toolbar.headerFilterBlanks;
+  const { headerFilterBlanks: blanks, headerFilterError } = useToolbarLabels().toolbar;
   const [result, setResult] = useState<ServerFilterValues>({ status: "loading", options: [], known: new Map(), capped: false });
   const columnId = column.id;
   const pinnedRef = useRef(pinned);
+  const onErrorRef = useRef(onError);
+  const errorTextRef = useRef(headerFilterError);
   useLayoutEffect(() => {
     pinnedRef.current = pinned;
+    onErrorRef.current = onError;
+    errorTextRef.current = headerFilterError;
   });
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     setResult((previous) => ({ ...previous, status: "loading" }));
-    void (async () => {
+    const fail = (error: unknown) => {
+      setResult((previous) => ({ ...previous, status: "error" }));
+      emitAddonError(onErrorRef.current, storeApi, { code: "filter-values-load-failed", message: errorTextRef.current, columnId, error });
+    };
+    const load = async () => {
       try {
         const state = storeApi.getState();
         const fetchValues = state.fetchFilterValues;
@@ -108,7 +126,7 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
         if (controller.signal.aborted) return;
         const clean = sanitizeServerValues(response, columnMatchCase(column, state.cellTypes));
         if (!clean) {
-          setResult((previous) => ({ ...previous, status: "error" }));
+          fail(new TypeError("fetchFilterValues resolved an answer without a values array"));
           return;
         }
         setResult((previous) => ({
@@ -117,10 +135,14 @@ export function useServerFilterValues(column: AnyColumnDef, search: string, pinn
           options: clean.options,
           known: mergeKnownValues(previous.known, clean.options, pinnedRef.current),
         }));
-      } catch {
-        if (!controller.signal.aborted) setResult((previous) => ({ ...previous, status: "error" }));
+      } catch (error) {
+        if (!controller.signal.aborted) fail(error);
       }
-    })();
+    };
+    // a microtask lets a StrictMode remount abort this run before it sends a request
+    queueMicrotask(() => {
+      if (!controller.signal.aborted) void load();
+    });
     return () => controller.abort();
   }, [enabled, storeApi, column, columnId, search, excludeCustomLists]);
 

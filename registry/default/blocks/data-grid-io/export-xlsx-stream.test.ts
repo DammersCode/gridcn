@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CellType, ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { buildXlsx, exportGrid, type ExportGridOptions, type XlsxWriterMode } from "./export-grid";
@@ -7,7 +7,7 @@ import { readXlsx } from "./xlsx-reader";
 type Row = { text: string; num: number | null; day: string; flag: boolean };
 
 const cellType = (toText: (value: unknown) => string): CellType<Row, unknown> =>
-  ({ Cell: () => null, Editor: () => null, toText, fromText: (t: string) => t, clearValue: () => "", isEmpty: (v: unknown) => v === "" || v === null }) as never;
+  ({ Cell: () => null, Editor: () => null, toText, fromText: (t: string) => t, clearValue: () => "", isEmpty: (v: unknown) => v === "" || v === null });
 
 const columns = [
   { id: "text", header: "Text", accessorKey: "text", type: "text" },
@@ -67,7 +67,7 @@ describe("xlsxWriter: stream", () => {
       expect(streamed.result).toEqual(buffered.result);
       expect(streamed.sheets).toEqual(buffered.sheets);
       expect(streamed.sheets[0]!.rows).toHaveLength(rows.length + 1);
-    });
+    }, 30_000);
   }
 
   it("keeps typed cells, the 32,767 cut, and formula-like text as text", async () => {
@@ -80,6 +80,24 @@ describe("xlsxWriter: stream", () => {
     expect(body[3]![0]).toBe("=SUM(A1:A9)");
     expect(body[5]![0]).toBe("שלום עולם مرحبا");
   });
+
+  it("keeps a decimal string past 15 significant digits as text, and a shorter one as a number", async () => {
+    const decimals = [{ ...rows[0]!, num: "123456789012345.67" as never }, { ...rows[0]!, num: "1.50" as never }];
+    for (const mode of ["stream", "buffered"] as const) {
+      const body = (await sheetOf(mode, "loaded", decimals)).sheets[0]!.rows;
+      expect(body[1]![1]).toBe("123456789012345.67");
+      expect(body[2]![1]).toBe(1.5);
+    }
+  });
+
+  it("caps an export of the loaded rows at the rows of an Excel worksheet and names that limit in the warning", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const many = Array.from({ length: 1_048_576 }, () => rows[0]!);
+    const result = await exportGrid(makeState(many), { format: "xlsx", xlsxWriter: "stream", columns: ["flag"], output: () => {} });
+    expect(result).toEqual({ rowCount: 1_048_575, truncated: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("rows (the Excel sheet limit)"));
+    warn.mockRestore();
+  }, 240_000); // a hang guard: the 1,048,576-row walk took 70 s under coverage on a loaded machine
 
   it("writes an empty sheet with only the header, and with no header at all", async () => {
     for (const how of ["loaded", "source"] as const) {

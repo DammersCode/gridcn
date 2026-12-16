@@ -44,7 +44,7 @@ Rules that make this work, and break silently if skipped:
   - A sequential source skips the refresh while the rendered rows plus `overscan` end beyond 10 blocks: call `server.refresh()` there. `server.retry()` repeats the failed blocks.
 - **Scroll mode limits the fetches.** A block starts after it stays in the wanted range for `loadDelayMs` ms (default 100; block 0, `refresh()`, `retry()`, and the refetch after a count change skip it). At most `maxConcurrentFetches` requests run (default 3). A request aborts when its block leaves the rendered rows by more than `overscan` plus one block, so pass `signal` to your client. `maxLoadedRows` (default 10,000; `Infinity` turns it off) unloads the least recently viewed blocks; rows with an open edit, a pending save, or an unsaved change, and the row under the active cell, stay. A sequential source uses `loadDelayMs` only.
 - **`revalidateIntervalMs` refreshes on a timer** (ms, at least 1000) while the page is visible, in both modes. A tick waits for a request in flight. A sequential source skips a tick while the rendered rows plus `overscan` end beyond 10 blocks. **`prefetchNextPage: true`** loads the next page in pages mode and shows it with no request; a refresh, a spec or page size change, a local insert, delete, or move, or the start of a save drops it.
-- **Pushes into a server grid.** `updateCells`/`updateRows`/`deleteRows(ids, { source: "stream" })` never reach `onSave`. A push that changes a column of the sort, the filter, or (with a search text) any column leaves the row in place, sets `data-row-stale` on it, and sets `viewStale`; the server places it again on a reshape. `reshapeDelayMs` (ms, at least 250, off by default) makes the hook reshape (a `refresh()`) once per delay after a stale push; `server.reshape()` and a push delete reshape on the next frame, or after `reshapeDelayMs` when it is set; `reconcileView()` and `reorder: "immediate"` reshape on the next frame. A sequential source skips every reshape while the rendered rows plus `overscan` end beyond 10 blocks; call `server.refresh()` there. Call `server.reshape()` when the server reports an inserted row. A `"stream"` push writes into `readOnly` grids, columns, and rows; other sources keep the read-only checks. A row that an answer delivered with a pushed value laid over it (a push made while the request was open, or between its landing and its render) stops being stale and can sit in the wrong place until the next reshape places it; a later push to it marks it again. A push to a row with a save in flight skips with `saving`, and a `"stream"` call takes at most 100,000 patches (`limit`).
+- **Pushes into a server grid.** `updateCells`/`updateRows`/`deleteRows(ids, { source: "stream" })` never reach `onSave`. A push that changes a column of the sort, the filter, or (with a search text) any column leaves the row in place, sets `data-row-stale` on it, and sets `viewStale`; the server places it again on a reshape. `reshapeDelayMs` (ms, at least 250; default 1000 while the spec has a sort or a filter, off otherwise; `false` turns it off) makes the hook reshape (a `refresh()`) once per delay after a stale push; `server.reshape()` and a push delete reshape on the next frame, or after `reshapeDelayMs` when it is set; `reconcileView()` and `reorder: "immediate"` reshape on the next frame. A sequential source skips every reshape while the rendered rows plus `overscan` end beyond 10 blocks; call `server.refresh()` there. Call `server.reshape()` when the server reports an inserted row. A `"stream"` push writes into `readOnly` grids, columns, and rows; other sources keep the read-only checks. A row that an answer delivered with a pushed value laid over it (a push made while the request was open, or between its landing and its render) stops being stale and can sit in the wrong place until the next reshape places it; a later push to it marks it again. A push to a row with a save in flight skips with `saving`, and a `"stream"` call takes at most 100,000 patches (`limit`).
 - `DataGridUrlState` mounts on this grid through a controlled `spec`/`onSpecChange` pair; the store keeps the URL spec and never re-sorts or re-filters the partial `data`.
 
 ## `data-grid-pagination` (server mode)
@@ -83,12 +83,12 @@ function OrdersGrid() {
     onPageSizeChange: setPageSize,
   });
 
-  const onSortChange = (next: SortSpec[]) => {
+  const onSortStateChange = (next: SortSpec[]) => {
     setSorts(next);
     setPage(1);
   };
 
-  const onFilterChange = (next: FilterNode[]) => {
+  const onFilterStateChange = (next: FilterNode[]) => {
     setFilters(next);
     setPage(1);
   };
@@ -105,12 +105,11 @@ function OrdersGrid() {
         columns={columns}
         totalRowCount={total}
         sortState={sorts}
-        onSortChange={onSortChange}
+        onSortStateChange={onSortStateChange}
         filterState={filters}
-        onFilterChange={onFilterChange}
+        onFilterStateChange={onFilterStateChange}
         searchText={searchText}
         onSearchTextChange={onSearchTextChange}
-        headerClickBehavior="sort"
       />
       <DataGridPaginationBar {...pager} />
     </>
@@ -120,7 +119,7 @@ function OrdersGrid() {
 
 Rules:
 
-- The grid only ever receives the fetched page (`rows`). Hold `sorts`, `filters`, and `searchText` in your state, send them to the fetch, and pass them back as `sortState`, `filterState`, and `searchText`. The rules above apply unchanged: `totalRowCount` makes both modes `"server"`, and header clicks sort only with `headerClickBehavior="sort"`.
+- The grid only ever receives the fetched page (`rows`). Hold `sorts`, `filters`, and `searchText` in your state, send them to the fetch, and pass them back as `sortState`, `filterState`, and `searchText`. The rules above apply unchanged: `totalRowCount` makes both modes `"server"`, and a header click sorts by default.
 - The `useEffect`'s `stale` flag is required in server mode: a page-2 response arriving after a page-3 request has already fired must not clobber page 3's rows.
 - The hook fires your `onPageChange` once with the clamped page when `totalRowCount` shrinks below the current page, and never while the count is 0. It never sets state itself.
 - With your own fetch state, a sort, filter, or search change must call `onPageChange(1)` by hand. A `DataGridProvider` with `pageSize` and `useDataGridServerRows` go back to page 1 by themselves.

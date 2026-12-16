@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 
 export { DataGridViews, type DataGridViewsProps } from "./views-menu";
 export type { DataGridViewsLabels } from "@/registry/default/blocks/data-grid/data-grid";
@@ -9,4 +9,4 @@ export {
   type UseDataGridViewsResult,
 } from "./use-data-grid-views";
 export { createLocalStorageViewsStorage, createMemoryViewsStorage, type DataGridViewsStorage } from "./view-storage";
-export type { DataGridView, DataGridViewState, DataGridViewsDocument, OverLimitPart } from "./view-state";
+export type { DataGridView, DataGridViewState, DataGridViewsDocument, OverLimitPart, ViewStatePart } from "./view-state";

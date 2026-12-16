@@ -1,9 +1,9 @@
 import { page, userEvent } from "vitest/browser";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import { defineColumns, DataGrid, DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridRawStore, type DataGridStoreState } from "../store";
 import { gridAttrSelector } from "../data-grid-sdk";
 import "@/app/global.css";
 
@@ -27,7 +27,21 @@ function watchRegion(): { seen: string[]; stop: () => void } {
   return { seen, stop: () => observer.disconnect() };
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+afterEach(() => vi.useRealTimers());
+
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
+/** Runs `trigger` under a fake clock and lets the 500 ms announcement debounce expire. */
+async function pastDebounce(trigger: () => void | Promise<void>) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await trigger();
+  await frames(3); // React commits and arms the debounce timer
+  await vi.advanceTimersByTimeAsync(700);
+  await frames(3);
+  vi.useRealTimers();
+}
 
 function checkActiveRow(grid: HTMLElement) {
   grid.dispatchEvent(new KeyboardEvent("keydown", { key: " ", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
@@ -70,8 +84,7 @@ describe("screen-reader announcements (live region)", () => {
     await expect.poll(() => statusTexts().length).toBe(1);
     const grid = await activateFirstCell();
     const watch = watchRegion();
-    grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    await sleep(700);
+    await pastDebounce(() => void grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
     watch.stop();
     expect(watch.seen.filter((text) => text !== "")).toEqual([]);
   });
@@ -107,19 +120,20 @@ describe("screen-reader announcements (live region)", () => {
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    await result.rerender(
-      <div style={{ height: 400 }}>
-        <DataGrid
-          data={makeRows(8)}
-          columns={columns}
-          getRowId={(r) => r.id}
-          className="h-[400px]"
-          filterState={[{ columnId: "name", operator: "contains", value: "4" }]}
-        />
-      </div>,
+    await pastDebounce(() =>
+      result.rerender(
+        <div style={{ height: 400 }}>
+          <DataGrid
+            data={makeRows(8)}
+            columns={columns}
+            getRowId={(r) => r.id}
+            className="h-[400px]"
+            filterState={[{ columnId: "name", operator: "contains", value: "4" }]}
+          />
+        </div>,
+      ),
     );
     await expect.poll(() => statusTexts().length).toBe(1);
-    await sleep(700);
     expect(statusTexts()).toEqual([""]);
   });
 
@@ -178,7 +192,7 @@ describe("screen-reader announcements (live region)", () => {
   it("a row move is announced", async () => {
     let store: StoreApi<DataGridStoreState> | undefined;
     function Capture() {
-      store = useDataGridStoreApi();
+      store = useDataGridRawStore();
       return null;
     }
     await render(
@@ -193,7 +207,7 @@ describe("screen-reader announcements (live region)", () => {
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    store!.getState().actions.reorderRows(0, 2);
+    store!.getState().actions.moveRowsAt(0, 2);
     await expect.poll(() => statusTexts()[0], { timeout: 2000 }).toMatch(/1.*3.*8/);
   });
 
@@ -205,9 +219,10 @@ describe("screen-reader announcements (live region)", () => {
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const grid = await activateFirstCell();
-    checkActiveRow(grid);
-    await result.unmount();
-    await sleep(700);
+    await pastDebounce(async () => {
+      checkActiveRow(grid);
+      await result.unmount();
+    });
     expect(statusTexts()).toEqual([]);
   });
 });

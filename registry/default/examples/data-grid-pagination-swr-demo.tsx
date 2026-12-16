@@ -11,7 +11,7 @@ import {
   type DataChange,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 const columns = defineColumns<DemoRow>()([
@@ -32,14 +32,16 @@ const columns = defineColumns<DemoRow>()([
  * The fetcher receives the key itself as its argument (SWR 2.x convention), hence the tuple
  * cast rather than destructured parameters.
  */
+const NO_ROWS: never[] = [];
+
 function PaginatedSwrGrid(): ReactNode {
   const server = useMemo(() => createRemoteServer(), []);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
   const { data, isLoading, mutate } = useSWR(
-    ["rows", page, pageSize] as [string, number, number],
-    (key) => server.fetchPage({ page: key[1], pageSize: key[2] }),
+    ["rows", page, pageSize] satisfies [string, number, number],
+    (key): Promise<{ rows: readonly DemoRow[]; total: number }> => server.fetchPage({ page: key[1], pageSize: key[2] }),
     { keepPreviousData: true },
   );
 
@@ -56,7 +58,7 @@ function PaginatedSwrGrid(): ReactNode {
 
   const onDataChange = useCallback(
     (next: readonly DemoRow[]) => {
-      void mutate({ rows: [...next], total: data?.total ?? server.total }, { revalidate: false });
+      void mutate({ rows: next, total: data?.total ?? server.total }, { revalidate: false });
     },
     [data?.total, mutate, server],
   );
@@ -75,8 +77,8 @@ function PaginatedSwrGrid(): ReactNode {
         {isLoading ? "Loading page…" : `Page ${pager.page} of ${pager.pageCount} · ${data?.total ?? 0} rows on the server`}
       </div>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={data?.rows ?? []} columns={columns} onDataChange={onDataChange} onSave={onSave}>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+        <DataGridProvider data={data?.rows ?? NO_ROWS} columns={columns} onDataChange={onDataChange} onSave={onSave}>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

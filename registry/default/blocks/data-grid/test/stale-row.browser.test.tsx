@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot } from "../data-grid";
 import { StoreProbe } from "./store-probe.test-helper";
-import { type DataGridStoreState } from "../data-grid-sdk";
+import type { DataGridStoreState } from "../data-grid-sdk";
 import "@/app/global.css";
 
 type Row = { id: string; name: string; price: number };
@@ -29,7 +29,7 @@ async function mount(): Promise<StoreApi<DataGridStoreState>> {
       </DataGridRoot>
     </DataGridProvider>,
   );
-  for (let i = 0; i < 200 && !api; i++) await new Promise((r) => setTimeout(r, 10));
+  await vi.waitFor(() => expect(api).not.toBeNull(), { timeout: 5000 });
   if (!api) throw new Error("store api never published");
   return api;
 }

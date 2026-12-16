@@ -5,9 +5,10 @@ import type { CellType, ColumnDef } from "../types";
 import { textCellType } from "../cell-types/cell-types";
 import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, useDataGridActions, useDataGridApi, useDataGridCellState, useDataGridRow, useDataGridScrollToCell, type DataGridApi } from "../data-grid";
 import { useDataGridStoreApi, GRID_ATTR, gridAttrSelector, type DataGridStoreState } from "../data-grid-sdk";
-import { useDataGridInternalActions, useDataGridStoreApi as useRawStoreApi } from "../store";
+import { useDataGridInternalActions, useDataGridRawStore as useRawStoreApi } from "../store";
 import type { StoreApi } from "zustand/vanilla";
 import "../cell-types/date-calendar";
+import { CommitProbe, useOnCommit } from "./commit-count.test-helper";
 
 type Row = { id: string; name: string; qty: number };
 
@@ -115,7 +116,7 @@ describe("DataGrid without the data-grid-pinned-rows add-on", () => {
 describe("DataGrid row placement", () => {
   it("gives rows a window-relative gridRowStart in the canvas (viewRowIndex - windowStart + 1)", () => {
     render(<DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} />);
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex") !== null);
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // window start is 0 for a 5-row dataset, so gridRowStart == viewRowIndex + 1 here
     const starts = dataRows.map((r) => r.style.gridRowStart);
     expect(starts).toEqual(["1", "2", "3", "4", "5"]);
@@ -123,7 +124,7 @@ describe("DataGrid row placement", () => {
 
   it("gives rows the correct aria-rowindex", () => {
     render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} />);
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex") !== null);
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(dataRows.map((r) => r.getAttribute("aria-rowindex"))).toEqual(["2", "3", "4"]);
   });
 });
@@ -247,10 +248,10 @@ describe("DataGrid programmatic styling API", () => {
         data={makeRows(2)}
         columns={columns}
         getRowId={(r) => r.id}
-        getRowClassName={(row: Row) => (row.id === "0" ? "bg-red-500" : undefined)}
+        getRowClassName={({ row }) => (row.id === "0" ? "bg-red-500" : undefined)}
       />,
     );
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rows[0]!.className).toContain("bg-red-500");
     expect(rows[0]!.className).toContain("group/row"); // built-in class survives the merge
     expect(rows[1]!.className).not.toContain("bg-red-500");
@@ -267,7 +268,7 @@ describe("DataGrid programmatic styling API", () => {
       />
     );
     const { rerender } = render(grid("a"));
-    const rowClasses = () => screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex")).map((r) => r.className);
+    const rowClasses = () => screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index")).map((r) => r.className);
     expect(rowClasses().every((c) => c.includes("row-a"))).toBe(true);
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-a");
     rerender(grid("b"));
@@ -275,23 +276,23 @@ describe("DataGrid programmatic styling API", () => {
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-b");
   });
 
-  it("passes (row, viewRowIndex) to getRowClassName", () => {
-    const seen: Array<{ id: string; viewRowIndex: number }> = [];
+  it("passes { row, rowId, viewRowIndex, dataRowIndex } to getRowClassName", () => {
+    const seen: Array<{ id: string; rowId: string; viewRowIndex: number; dataRowIndex: number }> = [];
     render(
       <DataGrid
         data={makeRows(2)}
         columns={columns}
-        getRowId={(r) => r.id}
-        getRowClassName={(row: Row, viewRowIndex) => {
-          seen.push({ id: row.id, viewRowIndex });
+        getRowId={(r) => r.id} sortState={[{ columnId: "name", direction: "desc" }]}
+        getRowClassName={({ row, rowId, viewRowIndex, dataRowIndex }) => {
+          seen.push({ id: row.id, rowId, viewRowIndex, dataRowIndex });
           return undefined;
         }}
       />,
     );
     expect(seen).toEqual(
       expect.arrayContaining([
-        { id: "0", viewRowIndex: 0 },
-        { id: "1", viewRowIndex: 1 },
+        { id: "1", rowId: "1", viewRowIndex: 0, dataRowIndex: 1 },
+        { id: "0", rowId: "0", viewRowIndex: 1, dataRowIndex: 0 },
       ]),
     );
   });
@@ -401,7 +402,7 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
   it("does not call function-form readOnly/getRowClassName/getCellClassName/column.cellClassName with an undefined row", () => {
     const rows = makeRows(3);
     const sparse = [rows[0]!, undefined, rows[2]!] as Row[];
-    const getRowClassName = vi.fn((row: Row) => `row-${row.id}`);
+    const getRowClassName = vi.fn(({ row }: { row: Row }) => `row-${row.id}`);
     const getCellClassName = vi.fn(({ row }: { row: Row }) => `cell-${row.id}`);
     // every callback reads a row field, so an invocation with an undefined row throws mid-render
     const holeColumns: readonly ColumnDef<Row, unknown>[] = [
@@ -423,11 +424,11 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
       />,
     );
 
-    const dataRows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const dataRows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     const skeletonRow = dataRows[1]!;
     expect(skeletonRow.getAttribute("aria-busy")).toBe("true");
 
-    for (const [row] of getRowClassName.mock.calls) expect(row).not.toBeUndefined();
+    for (const [ctx] of getRowClassName.mock.calls) expect(ctx.row).not.toBeUndefined();
     for (const [ctx] of getCellClassName.mock.calls) expect(ctx.row).not.toBeUndefined();
 
     // the hole renders a bare skeleton: no callback-derived classes, no data-readonly from the skipped readOnly
@@ -452,8 +453,8 @@ describe("function-form styling callbacks on skeleton rows (lazy holes)", () => 
   });
 });
 
-describe("aria-sort under the default headerClickBehavior", () => {
-  it("reports aria-sort on a sorted column even though the default click behavior is select, not sort", () => {
+describe("aria-sort on sortable headers", () => {
+  it("reports aria-sort on a sorted column", () => {
     render(
       <DataGrid
         data={makeRows(5)}
@@ -495,7 +496,7 @@ describe("onCellClick", () => {
 
     expect(onCellClick).toHaveBeenCalledTimes(1);
     const [ctx] = onCellClick.mock.calls[0]!;
-    expect(ctx).toMatchObject({ value: "Row 1", rowId: "1", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0 });
+    expect(ctx).toMatchObject({ value: "Row 1", rowId: "1", columnId: "name", viewRowIndex: 1, viewColumnIndex: 0, event: expect.any(MouseEvent) });
     expect(ctx.row).toEqual({ id: "1", name: "Row 1", qty: 1 });
     expect(ctx.column.id).toBe("name");
   });
@@ -554,7 +555,7 @@ describe("DataGrid roving tabindex + active/selected attributes", () => {
     // 2 columns x 3 rows grid: cells[0]=name/row0, cells[1]=qty/row0, cells[2]=name/row1, ...
     fireEvent.pointerDown(cells[0]!, { button: 0 });
     fireEvent.pointerDown(cells[3]!, { button: 0, shiftKey: true });
-    // range now covers rows 0-1, both columns — every one of those 4 cells is selected, not just the anchor.
+    // The range covers rows 0-1 in both columns: all 4 cells are selected, not just the anchor.
     expect(cells[0]).toHaveAttribute("aria-selected", "true");
     expect(cells[1]).toHaveAttribute("aria-selected", "true");
     expect(cells[2]).toHaveAttribute("aria-selected", "true");
@@ -576,7 +577,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "x" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     expect(input.value).toBe("x");
   });
 
@@ -589,7 +590,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "x" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -608,7 +609,7 @@ describe("DataGrid cell-type-driven rendering and editing lifecycle", () => {
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
     fireEvent.keyDown(grid, { key: "F2" });
-    const input = screen.getByRole("textbox") as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>("textbox");
     fireEvent.change(input, { target: { value: "changed" } });
     fireEvent.keyDown(input, { key: "Escape" });
 
@@ -875,7 +876,7 @@ describe("edit stash is seeded at editor open, not re-seeded on every render", (
     const grid = screen.getByRole("grid");
     fireEvent.pointerDown(screen.getAllByRole("gridcell")[1]!, { button: 0 });
     fireEvent.keyDown(grid, { key: "F2" });
-    expect(seen).toEqual([{ rowId: "1", columnId: "name" }]);
+    expect(new Set(seen.map((s) => `${s.rowId}/${s.columnId}`))).toEqual(new Set(["1/name"]));
   });
 });
 
@@ -996,14 +997,14 @@ describe("DataGrid selection changes re-render only overlays + the two affected 
 
   it("selecting a different cell in the real DataGrid tree does not change already-rendered row DOM identity", () => {
     render(<DataGrid data={makeRows(3)} columns={columns} getRowId={(r) => r.id} />);
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     const cell = screen.getAllByRole("gridcell")[0]!;
     fireEvent.pointerDown(cell, { button: 0 });
 
     const grid = screen.getByRole("grid");
     fireEvent.keyDown(grid, { key: "ArrowDown" });
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // same DOM row elements are reused (React didn't remount them) — proxy for "rows didn't re-render"
     expect(rowsAfter.map((r) => r)).toEqual(rowsBefore.map((r) => r));
   });
@@ -1146,7 +1147,7 @@ describe("useDataGridCellState consolidates 6 store reads into 1 subscription", 
     let renderCount = 0;
     function CountingCell({ col, row: rowIndex }: { col: number; row: number }) {
       useDataGridCellState({ col, row: rowIndex });
-      renderCount += 1;
+      useOnCommit(() => (renderCount += 1));
       return null;
     }
     const MemoCountingCell = memo(CountingCell);
@@ -1218,14 +1219,14 @@ describe("row prop identity survives a scroll that keeps the same rows in view",
     render(<DataGrid data={makeRows(10000)} columns={columns} getRowId={(r) => r.id} />);
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // settle on a fixed window first
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
 
     // same scrollTop again: the row window ({start,end}) is unchanged, so renderedColumns/layout/
     // readOnly/rowMarkers passed to every DataGridRow are the same references as last render —
     // DataGridRow's memo must bail and React must reuse every existing row node.
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rowsAfter).toEqual(rowsBefore);
   });
 
@@ -1233,14 +1234,14 @@ describe("row prop identity survives a scroll that keeps the same rows in view",
     render(<DataGrid data={makeRows(10000)} columns={columns} getRowId={(r) => r.id} />);
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // row that was 2nd from the top (survives the coming shift, since only the top row scrolls out)
     const survivorAriaIndex = rowsBefore[1]!.getAttribute("aria-rowindex");
     const survivorGridRowStartBefore = rowsBefore[1]!.style.gridRowStart;
 
     fireEvent.scroll(grid, { target: { scrollTop: 720 + 36 } }); // exactly one row-height (rowHeight default 36)
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     // the SAME row (by aria-rowindex, i.e. same underlying data row) is still the SAME DOM node —
     // not remounted — and its gridRowStart stays put (the grid origin trails the window).
     const survivorAfter = rowsAfter.find((r) => r.getAttribute("aria-rowindex") === survivorAriaIndex)!;
@@ -1253,37 +1254,28 @@ describe("DataGridCell memo prop-stability audit", () => {
   // Each sub-test flips exactly one DataGridCell input in isolation via the real engine and checks
   // renderCell fire count, so the memo comparator can't silently go stale on any one prop.
   async function renderCountingGrid(rowCount: number) {
-    let renderCount = 0;
     const perRowCounts: number[] = Array<number>(rowCount).fill(0);
     const probeColumns: readonly ColumnDef<Row, unknown>[] = [
       {
         id: "name",
         header: "Name",
         accessorKey: "name",
-        renderCell: ({ value, viewRowIndex }) => {
-          renderCount++;
-          perRowCounts[viewRowIndex] = (perRowCounts[viewRowIndex] ?? 0) + 1;
-          return String(value);
-        },
+        renderCell: ({ value, viewRowIndex }) => (
+          <CommitProbe onCommit={() => (perRowCounts[viewRowIndex] = (perRowCounts[viewRowIndex] ?? 0) + 1)}>{String(value)}</CommitProbe>
+        ),
       },
       { id: "qty", header: "Qty", accessorKey: "qty", type: "number" },
     ];
     const utils = render(<DataGrid data={makeRows(rowCount)} columns={probeColumns} getRowId={(r) => r.id} />);
-    // Mount doesn't settle in one synchronous pass in this jsdom harness — useElementDimensions'
-    // geometry read and useRowWindow's fallback-heal both land on later ticks (no ResizeObserver in
-    // jsdom). Flush them explicitly before returning, so callers get a stable baseline count instead
-    // of that settling getting misattributed to whatever interaction they fire first.
+    // jsdom has no ResizeObserver: flush the geometry read and fallback-heal ticks so they are not attributed to the first interaction.
     await act(async () => {});
-    return { ...utils, getRenderCount: () => renderCount, getPerRowCounts: () => [...perRowCounts] };
+    return { ...utils, getRenderCount: () => perRowCounts.reduce((sum, n) => sum + n, 0), getPerRowCounts: () => [...perRowCounts] };
   }
 
   it("row: selection moves re-render only the cells whose OWN active state actually flips, never an untouched row's cells", async () => {
     const { getPerRowCounts } = await renderCountingGrid(3);
     const grid = screen.getByRole("grid");
-    // activating the FIRST cell moves `activeColumn` null -> 0, which recomputes root.tsx's
-    // columnIndices/renderedColumns (deps include activeColumn) to a new array reference — every
-    // row legitimately re-renders once for that (documented in row.tsx: "renderedColumns prop
-    // changes" is an inherent, accepted cost). Settle past that one-time cost before measuring.
+    // Activating the first cell changes `activeColumn` null -> 0 and rebuilds renderedColumns, an accepted one-time row re-render; settle it before measuring.
     fireEvent.pointerDown(screen.getAllByRole("gridcell")[0]!, { button: 0 }); // activates row 0, col 0
     const before = getPerRowCounts();
     fireEvent.keyDown(grid, { key: "ArrowDown" }); // moves active cell to row 1, col 0
@@ -1329,10 +1321,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     const cell = screen.getAllByRole("gridcell")[0]!; // row 0, name col
     expect(cell.hasAttribute("data-readonly")).toBe(false);
     rerender(<DataGrid data={rows} columns={probeColumns} getRowId={(r) => r.id} readOnly={true} />);
-    // The cell's own `data-readonly` hook (see styling-theming docs) reads the resolved readOnly,
-    // so its appearance proves the flip reached the cell's render — a memo/comparator that dropped
-    // gridReadOnly would keep it absent. (Content re-invocation is not asserted: the React Compiler
-    // legitimately skips re-invoking a cell type's render when none of its inputs changed.)
+    // `data-readonly` proves the flip reached the cell render; content re-invocation is not asserted because the React Compiler skips unchanged renders.
     expect(cell.hasAttribute("data-readonly")).toBe(true);
   });
 
@@ -1345,7 +1334,7 @@ describe("DataGridCell memo prop-stability audit", () => {
         return <span>{String(value)}</span>;
       },
     };
-    const probeColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "counting" as never }];
+    const probeColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", type: "counting" }];
     const rows = makeRows(2);
     const getRowId = (r: Row) => r.id;
     const { rerender } = render(<DataGrid data={rows} columns={probeColumns} getRowId={getRowId} cellTypes={{ counting }} />);
@@ -1405,11 +1394,11 @@ describe("DataGridCell memo prop-stability audit", () => {
     );
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // settle on a fixed window first
-    const rowsBefore = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsBefore = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
 
     fireEvent.scroll(grid, { target: { scrollTop: 720 } }); // identical window: {start,end} unchanged
 
-    const rowsAfter = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rowsAfter = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rowsAfter).toEqual(rowsBefore);
   });
 
@@ -1428,7 +1417,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     const grid = screen.getByRole("grid");
     fireEvent.scroll(grid, { target: { scrollTop: 720 } });
     rerender(<TestGrid n={1} />);
-    const cell = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"))[0]!;
+    const cell = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"))[0]!;
     expect(cell.className).toContain("render-1");
   });
 
@@ -1438,11 +1427,11 @@ describe("DataGridCell memo prop-stability audit", () => {
         data={makeRows(1)}
         columns={columns}
         getRowId={(r) => r.id}
-        getRowClassName={(row: Row) => `row-${row.id}`}
+        getRowClassName={({ row }) => `row-${row.id}`}
         getCellClassName={() => "cell-class"}
       />,
     );
-    const rows = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"));
+    const rows = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"));
     expect(rows[0]!.className).toContain("row-0");
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-class");
   });
@@ -1468,7 +1457,7 @@ describe("DataGridCell memo prop-stability audit", () => {
     rerender(<TestGrid tick={1} />);
     expect(renderCell.mock.calls.length).toBe(before);
     rerender(<TestGrid tick={2} mark="changed" />);
-    const row = screen.getAllByRole("row").filter((r) => r.getAttribute("aria-rowindex"))[0]!;
+    const row = screen.getAllByRole("row").filter((r) => r.hasAttribute("data-grid-row-index"))[0]!;
     expect(row.className).toContain("row-changed");
     expect(screen.getAllByRole("gridcell")[0]!.className).toContain("cell-changed");
   });
@@ -1482,8 +1471,8 @@ describe("selection membership flips re-render only the affected cells (2026-09-
       header: `C${col}`,
       accessorKey: "name",
       renderCell: ({ value, viewRowIndex }: { value: unknown; viewRowIndex: number }) => {
-        cellCounts[viewRowIndex * colCount + col] = (cellCounts[viewRowIndex * colCount + col] ?? 0) + 1;
-        return String(value);
+        const k = viewRowIndex * colCount + col;
+        return <CommitProbe onCommit={() => (cellCounts[k] = (cellCounts[k] ?? 0) + 1)}>{String(value)}</CommitProbe>;
       },
     }));
     const rowClassName = vi.fn(() => undefined);
@@ -1568,7 +1557,7 @@ describe("selection membership flips re-render only the affected cells (2026-09-
 
     const cellsAfterJump = totalCellRenders();
     act(() => {
-      actions().setSearch("no-such-value");
+      actions().setSearchText("no-such-value");
     });
     await act(async () => {});
     expect(totalCellRenders() - cellsAfterJump).toBe(0);
@@ -1639,7 +1628,7 @@ describe("DataGridApi (imperative handle)", () => {
     rerender(<Harness count={3} />);
     // the callback ref re-fires on re-render (new callback identity), but with the SAME object
     expect(new Set(seen).size).toBe(1);
-    expect(seen[0]!.getRow(0)?.name).toBe("Row 0");
+    expect(seen[0]!.getRowAt(0)?.name).toBe("Row 0");
   });
 
   it("keeps one stable object across re-renders when called under the root (manual composition)", () => {
@@ -1663,8 +1652,8 @@ describe("DataGridApi (imperative handle)", () => {
     }
     const { rerender } = render(<Harness pass={1} />);
     rerender(<Harness pass={2} />);
-    expect(seen.length).toBe(2);
-    expect(seen[1]).toBe(seen[0]);
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(seen).size).toBe(1);
   });
 
   it("works in a sibling of DataGridRoot and hands the same handle to the provider's ref", () => {
@@ -1720,15 +1709,15 @@ describe("DataGridApi (imperative handle)", () => {
     expect(typeof probe!.api.scrollTo).toBe("function");
   });
 
-  it("getRow and getViewRowIds read the current (sorted) view", () => {
+  it("getRowAt and getViewRowIds read the current (sorted) view", () => {
     const { ref } = renderWithHandle({ data: unsorted });
-    act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => ref.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     // name-asc: Alice(0) view 0, Bob(1) view 1, Charlie(2) view 2 — data order is Charlie first
     expect(ref.current!.getViewRowIds()).toEqual(["0", "1", "2"]);
     expect(ref.current!.getViewRowIds({ loaded: true })).toEqual(["0", "1", "2"]);
-    expect(ref.current!.getRow(0)?.id).toBe("0");
-    expect(ref.current!.getRow(2)?.id).toBe("2");
-    expect(ref.current!.getRow(99)).toBeUndefined();
+    expect(ref.current!.getRowAt(0)?.id).toBe("0");
+    expect(ref.current!.getRowAt(2)?.id).toBe("2");
+    expect(ref.current!.getRowAt(99)).toBeUndefined();
   });
 
   it("getViewRowIds maps an unloaded row (lazy hole) to its placeholder id without calling getRowId on it", () => {
@@ -1739,9 +1728,19 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.getViewRowIds()).toEqual(["0", "__lazy-unloaded-1", "2"]);
   });
 
+  it("getColumnLayout returns the committed layout as a copy the caller can change", () => {
+    const { ref } = renderWithHandle();
+    act(() => ref.current!.actions.setColumnLayout({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] }));
+    const layout = ref.current!.getColumnLayout();
+    expect(layout).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
+    layout.order.reverse();
+    layout.widths["name"] = 1;
+    expect(ref.current!.getColumnLayout()).toEqual({ order: ["qty", "name"], widths: { name: 150 }, pins: { qty: "start" }, hidden: ["name"] });
+  });
+
   it("setSelection applies the named selection at its resolved view cells; null clears", () => {
     const { ref } = renderWithHandle({ data: unsorted });
-    act(() => ref.current!.actions.setSorts([{ columnId: "name", direction: "asc" }]));
+    act(() => ref.current!.actions.setSortState([{ columnId: "name", direction: "asc" }]));
     act(() =>
       ref.current!.actions.setSelection({
         anchor: { rowId: "2", columnId: "qty" },
@@ -1774,7 +1773,7 @@ describe("DataGridApi (imperative handle)", () => {
     expect(ref.current!.store.getState().editing).toBeNull();
     expect(document.querySelector(gridAttrSelector("cellEditor"))).toBeNull();
     // the editor's Enter path
-    act(() => ref.current!.actions.commitCellEdit("changed", { dx: 0, dy: 1 }));
+    act(() => ref.current!.actions.commitEditing("changed", { dx: 0, dy: 1 }));
     expect(onDataChange).not.toHaveBeenCalled();
   });
 

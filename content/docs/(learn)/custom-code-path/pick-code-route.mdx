@@ -13,7 +13,7 @@ Take the first row that fits. A lighter route leaves less code for you to keep.
 
 | If you need to | Route | Guide |
 | --- | --- | --- |
-| Format numbers, dates, or link text | The `type` and `options` of a column | [Built-in cell types](/docs/editing-cells/built-cell-types) |
+| Format numbers, dates, or link text | The `type` and `options` of a column | [Built-in cell types](/docs/cell-types/built-cell-types) |
 | Draw other content in a cell and keep the editor, the sort, and the copy | `renderCell` on the column | [Display override](/docs/editing-cells/display-override) |
 | Store a new kind of value, or edit it in a new way | A custom cell type in `cellTypes` | [Plan a cell type](/docs/custom-code-path/plan-cell-type) |
 | React to every change in your app | The `onDataChange` prop of the grid | [Data change events](/docs/events-state/data-change-events) |
@@ -88,7 +88,7 @@ export function Players({ players }: { players: Player[] }) {
 }
 ```
 
-The button passes `{ source: "edit" }`. Without `source`, the write is a push: it has no undo and never reaches `onSave`. A custom cell type attaches through the `cellTypes` prop in the same way. A plugin object attaches to one grid, so create one object for each grid. [Plan a plugin](/docs/custom-code-path/plan-plugin) writes `createAuditPlugin` in its own file.
+The button passes `{ source: "edit" }`. Every call needs a `source`, and a call without it writes nothing. A `source: "stream"` call is a push: it has no undo and never reaches `onSave`. A custom cell type attaches through the `cellTypes` prop in the same way. A plugin object attaches to one grid, so create one object for each grid. [Plan a plugin](/docs/custom-code-path/plan-plugin) writes `createAuditPlugin` in its own file.
 
 ## Result
 

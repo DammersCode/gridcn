@@ -5,7 +5,7 @@ import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineCol
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { serverAggregateRow, useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
-import { createRemoteServer, type RemoteFilterNode } from "./fake-remote-server";
+import { createRemoteServer } from "./fake-remote-server";
 import { generateSales, type SaleRow } from "./sales-data";
 
 const columns = defineColumns<SaleRow>()([
@@ -28,7 +28,7 @@ export default function DataGridServerTotalsDemo(): ReactNode {
         columnIds: ["price"],
         cells: { id: "__totals__", customer: "Total revenue" },
         fetchAggregates: async ({ spec, signal }) => {
-          const all = await remote.fetchRange({ start: 0, end: remote.total, filters: spec.filters as RemoteFilterNode[], signal });
+          const all = await remote.fetchRange({ start: 0, end: remote.total, filters: spec.filters, signal });
           return { price: all.rows.reduce((sum, row) => sum + row.price, 0) };
         },
       }),
@@ -38,7 +38,7 @@ export default function DataGridServerTotalsDemo(): ReactNode {
   const server = useDataGridServerRows<SaleRow>({
     mode: "scroll",
     fetchRows: async ({ start, end, signal, spec }) => {
-      const page = await remote.fetchRange({ start, end, filters: spec.filters as RemoteFilterNode[], signal });
+      const page = await remote.fetchRange({ start, end, filters: spec.filters, signal });
       return { rows: page.rows, totalRowCount: page.total };
     },
   });
@@ -54,10 +54,10 @@ export default function DataGridServerTotalsDemo(): ReactNode {
           {...server.providerProps}
           columns={columns}
           plugins={plugins}
-          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters as RemoteFilterNode[], signal })}
+          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters, signal })}
           readOnly
         >
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

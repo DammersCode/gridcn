@@ -1,0 +1,58 @@
+---
+title: Scroll scaling
+icon: MoveVertical
+description: Reach every row of a grid taller than the browser height limit. Above 15,000,000 px the grid scales its scroll range, and enableScrollScaling turns this off.
+type: feature
+aliases: ["enableScrollScaling", "scroll height limit", "unreachable rows"]
+---
+
+A browser limits how tall an element can be. A grid of 1,000,000 rows at 36 px needs 36,000,036 px, which is more than that limit. Scroll scaling keeps every row in reach. When the rows need more than 15,000,000 px, the grid caps its scroll range at 15,000,000 px and maps it to the rows. `enableScrollScaling` turns this off.
+
+The demo below holds 50 rows. Its rows never need 15,000,000 px, so it sets `enableScrollScaling={false}`:
+
+<ComponentPreview name="data-grid-scroll-scaling-off-demo" />
+
+<InstallCommand item="data-grid-scroll-scaling-off-demo" />
+
+## When scaling acts [#when]
+
+The grid adds the header, the pinned-row bands, and the heights of all rows of the view. Rows of [variable height](/docs/theme-style-language/variable-row-heights) and open [detail rows](/docs/rows-pages-menus/master-detail) count at their own height. If the sum is 15,000,000 px or less, scaling does nothing. The grid then scrolls exactly as it does with `enableScrollScaling={false}`.
+
+If the sum is more than 15,000,000 px, the grid scales:
+
+- A wheel or touch scroll moves the rows by the same px as the scroll.
+- The scrollbar maps to the rows in proportion. Its end shows the last row in full.
+- Ctrl+End, `api.scrollTo`, and the keyboard reach every row and show it in full.
+- A row that changes height above the first visible row keeps the visible rows in place.
+
+Above 15,000,000 rows, one scrollbar px spans more than one row, so a scrollbar drag skips rows. A development build then warns once per grid. The keyboard, the wheel, and `api.scrollTo` still reach every row.
+
+The grid turns scaling on and off when the sum crosses 15,000,000 px. The first visible row stays in place.
+
+A plugin that scrolls the grid by a step, such as an edge autoscroll, calls `scrollContentBy(scrollElement, px)` of `data-grid-sdk`. While the grid scales, a direct `scrollTop` step moves the rows farther: at 1,000,000 rows of 36 px, about 2.4 times as far.
+
+## Size and small grids [#size]
+
+The scaling code is part of the core of `data-grid`. Every grid downloads it, also a grid that never scales. `enableScrollScaling={false}` changes the behavior only. It saves 0 B of download, because a prop cannot remove code from a bundle.
+
+Set `enableScrollScaling={false}` when you want the native scroll range of the browser. Rows past the browser height limit are then out of reach. See [Row limits](/docs/performance/row-limits).
+
+## Server mode [#server-mode]
+
+A [scroll-mode source](/docs/scroll-mode/load-rows-while-scrolling) that reports `totalRowCount` scales the same way. The grid asks for rows by index, so the requests do not change. The test suite reaches and loads the last of 1,000,000 server rows.
+
+## Props [#props]
+
+| Prop | Type | Description | Default |
+|---|---|---|---|
+| `enableScrollScaling` | `boolean` | Scales the scroll range when the rows need more than 15,000,000 px. `false` keeps the native scroll range. | `true` |
+
+<Callout type="warn">
+Test the engines that you ship to. The test suite runs scroll scaling in Chromium, Firefox, and WebKit. A real touch device and momentum scrolling in Safari are not part of the suite.
+</Callout>
+
+## Related
+
+- [Row limits](/docs/performance/row-limits): the browser height limits
+- [Virtualization](/docs/performance/virtualization): what the grid mounts
+- [Load rows while scrolling](/docs/scroll-mode/load-rows-while-scrolling): fetch rows on demand

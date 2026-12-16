@@ -6,7 +6,7 @@ const gt1 = [{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as co
 describe.each(ALL_MODES)("result announcements in mode %s", (mode) => {
   it("a client filter announces the rows that remain, counted over the loaded rows", async () => {
     const grid = await mountMode(mode, { props: { announceResults: true } });
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     const live = grid.state().liveAnnouncement;
     if (mode === "FS") {
       expect(live).toBeNull();
@@ -18,7 +18,7 @@ describe.each(ALL_MODES)("result announcements in mode %s", (mode) => {
 
   it("a client sort announces the order change, a server sort stays silent", async () => {
     const grid = await mountMode(mode, { props: { announceResults: true } });
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     if (mode === "SS") expect(grid.state().liveAnnouncement).toBeNull();
     else expect(grid.state().liveAnnouncement).toMatchObject({ kind: "results" });
   });
@@ -31,8 +31,8 @@ describe.each(ALL_MODES)("result announcements in mode %s", (mode) => {
 
   it("stays silent without announceResults", async () => {
     const grid = await mountMode(mode);
-    grid.setFilters([...gt1] as never);
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setFilterState([...gt1] as never);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     expect(grid.state().liveAnnouncement).toBeNull();
   });
 });
@@ -40,7 +40,7 @@ describe.each(ALL_MODES)("result announcements in mode %s", (mode) => {
 describe("result announcements on a client-paged grid", () => {
   it("counts the rows of every page, like the footer", async () => {
     const grid = await mountMode("PC", { rows: makeRows(10), props: { announceResults: true } });
-    grid.setFilters([...gt1] as never);
+    grid.setFilterState([...gt1] as never);
     expect(grid.viewIds()).toHaveLength(4);
     expect(grid.state().liveAnnouncement).toMatchObject({ kind: "results", count: 8 });
   });
@@ -48,7 +48,7 @@ describe("result announcements on a client-paged grid", () => {
   it("announces a filter that changes only later pages", async () => {
     const grid = await mountMode("PC", { rows: makeRows(10), props: { announceResults: true } });
     const firstPage = grid.viewIds();
-    grid.setFilters([{ filterId: "f", columnId: "n", operator: "lt", value: "8" }] as never);
+    grid.setFilterState([{ filterId: "f", columnId: "n", operator: "lt", value: "8" }] as never);
     expect(grid.viewIds()).toEqual(firstPage);
     expect(grid.state().liveAnnouncement).toMatchObject({ kind: "results", count: 8 });
   });
@@ -57,7 +57,7 @@ describe("result announcements on a client-paged grid", () => {
 describe("result announcements with unloaded lazy rows", () => {
   it("marks the count as partial", async () => {
     const grid = await mountMode("Z", { props: { announceResults: true }, initialLoad: 3 });
-    grid.setSorts([{ columnId: "n", direction: "desc" }]);
+    grid.setSortState([{ columnId: "n", direction: "desc" }]);
     expect(grid.state().liveAnnouncement).toMatchObject({ kind: "results", partial: true });
   });
 });

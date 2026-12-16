@@ -1,10 +1,11 @@
 {
   "title": "Build",
   "icon": "Hammer",
-  "description": "Add editing, columns, rows, search, styles, and files",
+  "description": "Add editing, cell types, columns, rows, search, styles, and files",
   "root": true,
   "pages": [
     "editing-cells",
+    "cell-types",
     "clipboard-undo",
     "selection-shortcuts",
     "sort-filter-search",

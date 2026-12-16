@@ -1,17 +1,19 @@
+import { at } from "../lib/typed";
+
 /** Half-open integer slice [start, end). */
-type Slice = readonly [start: number, end: number];
+export type CompactSelectionSlice = readonly [start: number, end: number];
 
 let sharedEmpty: CompactSelection | undefined;
-let fromMergedSlices: (slices: readonly Slice[]) => CompactSelection;
+let fromMergedSlices: (slices: readonly CompactSelectionSlice[]) => CompactSelection;
 
 /**
  * Immutable run-length-encoded integer set: sorted, merged, half-open `[start, end)` slices.
  * Used for whole-row/whole-column selection channels; every mutation returns a new instance.
  */
 export class CompactSelection {
-  private readonly slices: readonly Slice[];
+  private readonly slices: readonly CompactSelectionSlice[];
 
-  private constructor(slices: readonly Slice[]) {
+  private constructor(slices: readonly CompactSelectionSlice[]) {
     this.slices = slices;
   }
 
@@ -34,12 +36,12 @@ export class CompactSelection {
   static fromArray(indices: readonly number[]): CompactSelection {
     if (indices.length === 0) return CompactSelection.empty();
     const sorted = [...indices].sort((a, b) => a - b);
-    const slices: Slice[] = [];
+    const slices: CompactSelectionSlice[] = [];
     // sorted.length > 0 per the guard above, so index 0 is always present
-    let start = sorted[0]!;
+    let start = at(sorted, 0);
     let end = start + 1;
     for (let i = 1; i < sorted.length; i++) {
-      const v = sorted[i]!; // i < sorted.length, in-bounds by loop condition
+      const v = at(sorted, i);
       if (v <= end) {
         if (v + 1 > end) end = v + 1;
       } else {
@@ -58,10 +60,10 @@ export class CompactSelection {
   }
 
   /** Merges a normalized (sorted, non-overlapping) slice into the sorted slice list. */
-  private static mergeSlice(slices: readonly Slice[], toAdd: Slice): Slice[] {
+  private static mergeSlice(slices: readonly CompactSelectionSlice[], toAdd: CompactSelectionSlice): CompactSelectionSlice[] {
     const [addStart, addEnd] = toAdd;
     if (addStart >= addEnd) return [...slices];
-    const result: Slice[] = [];
+    const result: CompactSelectionSlice[] = [];
     let start = addStart;
     let end = addEnd;
     let inserted = false;
@@ -85,7 +87,7 @@ export class CompactSelection {
 
   /** Returns a new selection with the given index or [start, end) range added. */
   add(input: number | [number, number]): CompactSelection {
-    const toAdd: Slice = typeof input === "number" ? [input, input + 1] : [input[0], input[1]];
+    const toAdd: CompactSelectionSlice = typeof input === "number" ? [input, input + 1] : [input[0], input[1]];
     if (toAdd[0] >= toAdd[1]) return this;
     const merged = CompactSelection.mergeSlice(this.slices, toAdd);
     return new CompactSelection(merged);
@@ -95,7 +97,7 @@ export class CompactSelection {
   remove(input: number | [number, number]): CompactSelection {
     const [remStart, remEnd] = typeof input === "number" ? [input, input + 1] : input;
     if (remStart >= remEnd) return this;
-    const result: Slice[] = [];
+    const result: CompactSelectionSlice[] = [];
     for (const [s, e] of this.slices) {
       if (e <= remStart || s >= remEnd) {
         result.push([s, e]);
@@ -127,13 +129,13 @@ export class CompactSelection {
   }
 
   /** Members inside the sorted, non-overlapping `[start, end)` spans, in one walk over slices and spans. */
-  countWithin(spans: readonly Slice[]): number {
+  countWithin(spans: readonly CompactSelectionSlice[]): number {
     let count = 0;
     let sliceIndex = 0;
     for (const [start, end] of spans) {
-      while (sliceIndex < this.slices.length && this.slices[sliceIndex]![1] <= start) sliceIndex++;
+      while (sliceIndex < this.slices.length && at(this.slices, sliceIndex)[1] <= start) sliceIndex++;
       for (let i = sliceIndex; i < this.slices.length; i++) {
-        const [s, e] = this.slices[i]!;
+        const [s, e] = at(this.slices, i);
         if (s >= end) break;
         count += Math.min(e, end) - Math.max(s, start);
       }
@@ -162,7 +164,7 @@ export class CompactSelection {
   /** Shifts every member by `delta` (used to keep row/col selection in sync with insert/delete). Negative results are dropped. */
   offset(delta: number): CompactSelection {
     if (delta === 0) return this;
-    const shifted: Slice[] = [];
+    const shifted: CompactSelectionSlice[] = [];
     for (const [s, e] of this.slices) {
       const ns = s + delta;
       const ne = e + delta;
@@ -210,8 +212,8 @@ export class CompactSelection {
     if (this === other) return true;
     if (this.slices.length !== other.slices.length) return false;
     for (let i = 0; i < this.slices.length; i++) {
-      const a = this.slices[i]!; // i < length by loop condition, both arrays same length (checked above)
-      const b = other.slices[i]!;
+      const a = at(this.slices, i);
+      const b = at(other.slices, i);
       if (a[0] !== b[0] || a[1] !== b[1]) {
         return false;
       }
@@ -221,14 +223,14 @@ export class CompactSelection {
 }
 
 /** A selection of the members of `runs`: half-open `[start, end)` runs in any order, overlapping or empty ones included. */
-export function compactSelectionFromRuns(runs: readonly Slice[]): CompactSelection {
+export function compactSelectionFromRuns(runs: readonly CompactSelectionSlice[]): CompactSelection {
   const sorted = runs.filter(([start, end]) => start < end).sort((a, b) => a[0] - b[0]);
   const first = sorted[0];
   if (!first) return CompactSelection.empty();
-  const merged: Slice[] = [];
+  const merged: CompactSelectionSlice[] = [];
   let [start, end] = first;
   for (let i = 1; i < sorted.length; i++) {
-    const [s, e] = sorted[i]!; // i < sorted.length by loop condition
+    const [s, e] = at(sorted, i);
     if (s <= end) {
       if (e > end) end = e;
     } else {
@@ -242,7 +244,7 @@ export function compactSelectionFromRuns(runs: readonly Slice[]): CompactSelecti
 }
 
 /** Calls `visit` with each member of `runs` in ascending order, stopping after `limit` members. */
-export function forEachMember(runs: readonly Slice[], visit: (index: number) => void, limit = Infinity): void {
+export function forEachMember(runs: readonly CompactSelectionSlice[], visit: (index: number) => void, limit = Infinity): void {
   let left = limit;
   for (const [start, end] of runs) {
     for (let index = start; index < end; index++) {
@@ -253,7 +255,7 @@ export function forEachMember(runs: readonly Slice[], visit: (index: number) => 
 }
 
 /** Member count of `runs`. */
-export function runsLength(runs: readonly Slice[]): number {
+export function runsLength(runs: readonly CompactSelectionSlice[]): number {
   let total = 0;
   for (const [start, end] of runs) total += Math.max(0, end - start);
   return total;

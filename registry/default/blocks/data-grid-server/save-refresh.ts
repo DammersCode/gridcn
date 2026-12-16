@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { DataChange, SaveAck, SaveContext } from "@/registry/default/blocks/data-grid/data-grid";
+import { callIsolated, isThenable } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
+
+const warnedPolicies = new WeakSet<object>();
 
 /** What `refreshAfterSave` sees when it decides: the saves that settled since the last refresh. */
 export type SaveRefreshReport = {
@@ -17,6 +22,20 @@ export type SaveRefreshReport = {
   pending: number;
 };
 
+/** The report as the hook sees it, with the changes typed by the row. */
+export type SaveRefreshReportOf<TData> = Omit<SaveRefreshReport, "changes"> & { changes: readonly DataChange<TData>[] };
+
+type SaveState<TData> = {
+  inflight: number;
+  counts: { saved: number; rejected: number; failed: number };
+  changes: DataChange<TData>[];
+  scheduled: boolean;
+  settleTimer: ReturnType<typeof setTimeout> | null;
+  mounted: boolean;
+  waitExpired: boolean;
+  maxWait: ReturnType<typeof setTimeout> | null;
+};
+
 /**
  * When the hook fetches again after `onSave` settles.
  * - `"settled"`: once, after every save in flight has settled (or after 10 seconds, so one stuck save cannot stop the refresh). A burst of saves costs one request. After the 10 seconds, each save still in flight refreshes when it settles, until a new save starts a new wait.
@@ -28,14 +47,13 @@ export type SaveRefreshReport = {
  */
 export type SaveRefreshPolicy = false | "each" | "settled" | ((report: SaveRefreshReport) => boolean);
 
+/** The save options of the server rows hooks: the save handler and when the hook fetches again after it. */
 export type SaveRefreshOptions<TData> = {
   /** Saves a change. Spread through `gridProps.onSave`; it behaves as the `DataGridProvider` prop of the same name. */
-  onSave?: (change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>;
+  onSave?: ((change: DataChange<TData>, ctx: SaveContext) => void | Promise<SaveAck<TData>>) | undefined;
   /** Default `"settled"` while `onSave` is set. */
-  refreshAfterSave?: SaveRefreshPolicy;
+  refreshAfterSave?: SaveRefreshPolicy | undefined;
 };
-
-const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof (value as PromiseLike<unknown> | null)?.then === "function";
 
 /** Longest wait for saves in flight before the `"settled"` policies decide anyway, so one save that never settles cannot stop every later refresh. */
 export const SAVE_REFRESH_MAX_WAIT_MS = 10_000;
@@ -46,16 +64,16 @@ type SaveFn<TData> = (change: DataChange<TData>, ctx: SaveContext) => void | Pro
  * Wraps the caller's `onSave` so the hook refreshes after saves settle by the caller's policy. `onSave` is `undefined` without an
  * `onSave` option, so spreading `gridProps` never overrides a provider `onSave` of your own. `wrapSave` tracks a provider `onSave` the same way.
  */
-export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, refresh: (report: SaveRefreshReport) => void): { onSave: SaveFn<TData> | undefined; wrapSave: (save: SaveFn<TData>) => SaveFn<TData> } {
+export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, refresh: (report: SaveRefreshReportOf<TData>) => void): { onSave: SaveFn<TData> | undefined; wrapSave: (save: SaveFn<TData>) => SaveFn<TData> } {
   const live = useRef({ options, refresh });
   useLayoutEffect(() => {
     live.current = { options, refresh };
   });
-  const state = useRef({ inflight: 0, counts: { saved: 0, rejected: 0, failed: 0 }, changes: [] as DataChange<unknown>[], scheduled: false, settleTimer: null as ReturnType<typeof setTimeout> | null, mounted: true, waitExpired: false, maxWait: null as ReturnType<typeof setTimeout> | null });
+  const state = useRef<SaveState<TData>>({ inflight: 0, counts: { saved: 0, rejected: 0, failed: 0 }, changes: [], scheduled: false, settleTimer: null, mounted: true, waitExpired: false, maxWait: null });
   useEffect(() => {
-    state.current.mounted = true;
+    const current = state.current;
+    current.mounted = true;
     return () => {
-      const current = state.current;
       current.mounted = false;
       if (current.maxWait !== null) clearTimeout(current.maxWait);
       if (current.settleTimer !== null) clearTimeout(current.settleTimer);
@@ -88,15 +106,15 @@ export function useSaveRefresh<TData>(options: SaveRefreshOptions<TData> = {}, r
       return;
     }
     current.waitExpired = (force || current.waitExpired) && current.inflight > 0;
-    const report: SaveRefreshReport = { ...current.counts, changes: current.changes, pending: current.inflight };
+    const report: SaveRefreshReportOf<TData> = { ...current.counts, changes: current.changes, pending: current.inflight };
     current.counts = { saved: 0, rejected: 0, failed: 0 };
     current.changes = [];
     if (typeof policy === "function") {
-      let wanted = false;
-      try {
-        wanted = policy(report);
-      } catch (error) {
-        console.error("[data-grid-server] refreshAfterSave threw", error);
+      let wanted: unknown = false;
+      callIsolated("refreshAfterSave threw:", () => (wanted = policy(report)), "[data-grid-server]");
+      if (process.env.NODE_ENV !== "production" && isThenable(wanted) && !warnedPolicies.has(policy)) {
+        warnedPolicies.add(policy);
+        console.warn("[data-grid-server] refreshAfterSave returned a promise, so the grid refreshes without waiting for it. Return a boolean synchronously.");
       }
       if (!wanted) return;
     }

@@ -25,7 +25,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 40))));
+let observed: () => string = () => "";
+
+/** Resolves once the hook, its requests and its rows hold still for several consecutive polls. */
+async function settle(stablePolls = 5) {
+  let last = "";
+  let stable = 0;
+  await waitFor(
+    () => {
+      const now = observed();
+      stable = now === last ? stable + 1 : 0;
+      last = now;
+      if (stable < stablePolls) throw new Error("still changing");
+    },
+    { interval: 1, timeout: 5000 },
+  );
+}
 
 type Options = { grouped?: boolean; sequential?: boolean; onSave?: boolean; withHistory?: boolean };
 
@@ -77,6 +92,10 @@ function setup({ grouped = false, sequential = false, onSave = false, withHistor
     );
   }
   render(<Harness />);
+  observed = () => {
+    const { data, groupLayout, serverHeld } = hook.providerProps;
+    return JSON.stringify([hook.status, serverHeld, requests.length, saves.length, changes.length, groupLayout?.rows.length, data.map((row) => (row ? `${row.id}:${row.city}` : null))]);
+  };
   const actions = () => store.getState().actions;
   const cityOf = (id: string) => hook.providerProps.data.find((row) => row?.id === id)?.city;
   return {
@@ -164,7 +183,7 @@ describe("a write while the old rows are held", () => {
   const holdOnSort = async (t: ReturnType<typeof setup>, city = "A-c0") => {
     await waitFor(() => expect(t.cityOf("A0")).toBe(city));
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await settle();
     expect(t.hook().providerProps.serverHeld).toBe(true);
   };
@@ -177,7 +196,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Held"));
     act(() => t.actions().startEditing({ rowId: "A0", columnId: "city" }));
     expect(t.state().editing).toBeNull();
-    expect(t.actions().reorderRows(4, 0)).toBe(false);
+    expect(t.actions().moveRowsAt(4, 0)).toMatchObject({ ok: false });
     expect(t.actions().selectAllMatching()).toEqual({ ok: false, reason: "server-held" });
     expect(t.cityOf("A0")).toBe("A-c0");
     await t.land();
@@ -194,8 +213,8 @@ describe("a write while the old rows are held", () => {
   const gestures: { name: string; withHistory?: boolean; before?: (t: Setup) => void; run: (t: Setup) => unknown; wrote: (t: Setup) => boolean; refused?: unknown }[] = [
     { name: "edit commit", run: (t) => t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Typed"), wrote: changedCity },
     { name: "edit start", run: (t) => t.actions().startEditing({ rowId: "A0", columnId: "city" }), wrote: (t) => t.state().editing !== null },
-    { name: "paste", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Pasted" }], "paste"), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Pasted") },
-    { name: "fill", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Filled" }], "fill"), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Filled") },
+    { name: "paste", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Pasted" }], { source: "paste" }), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Pasted") },
+    { name: "fill", run: (t) => t.actions().applyCellUpdates([{ viewRowIndex: 0, columnId: "city", value: "Filled" }], { source: "fill" }), wrote: (t) => t.hook().providerProps.data.some((row) => row?.city === "Filled") },
     { name: "cut", run: (t) => t.internal()._deleteCellsById(["A0"], ["city"]), wrote: changedCity },
     {
       name: "delete",
@@ -207,11 +226,11 @@ describe("a write while the old rows are held", () => {
     },
     { name: "replace", run: (t) => t.actions().updateCells([{ rowId: "A0", columnId: "city", value: "Replaced" }], { source: "replace" }), wrote: changedCity, refused: { applied: 0, skipped: [{ patchIndex: 0, reason: "server-held" }], pending: false } },
     { name: "import", run: (t) => t.actions().commitChange({ source: "import", ops: [{ type: "insert", rowId: "I1", row: { id: "I1", region: "I", city: "I-c0", qty: 1 }, index: 7 }] }), wrote: hasRow("I1") },
-    { name: "insert rows", run: (t) => t.actions().insertRows(0, 1), wrote: (t) => t.hook().providerProps.data.some((row) => row?.region === "N"), refused: { ok: false, reason: "server-held" } },
+    { name: "insert rows", run: (t) => t.actions().insertRowsAt(0, 1), wrote: (t) => t.hook().providerProps.data.some((row) => row?.region === "N"), refused: { ok: false, reason: "server-held" } },
     { name: "duplicate rows", run: (t) => t.actions().duplicateRowsAt([0]), wrote: (t) => t.hook().providerProps.data.some((row) => row?.id.endsWith("-copy")), refused: { ok: false, reason: "server-held" } },
     { name: "delete rows by id", run: (t) => t.actions().deleteRows(["B2"]), wrote: (t) => !hasRow("B2")(t), refused: { ok: false, reason: "server-held" } },
     { name: "delete rows", run: (t) => t.actions().deleteRowsAt([0]), wrote: (t) => t.hook().providerProps.data.filter((row) => row !== undefined).length < 7, refused: { ok: false, reason: "server-held" } },
-    { name: "move rows", run: (t) => t.actions().reorderRows(1, 0), wrote: (t) => t.hook().providerProps.data[0]?.id !== "A0", refused: false },
+    { name: "move rows", run: (t) => t.actions().moveRowsAt(1, 0), wrote: (t) => t.hook().providerProps.data[0]?.id !== "A0", refused: { ok: false, reason: "server-held" } },
     { name: "undo", withHistory: true, before: editBefore, run: (t) => t.history().undo(), wrote: (t) => city(t) === "A-c0" },
     {
       name: "redo",
@@ -277,7 +296,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().selectAllMatching());
     expect(t.selected()).toMatchObject({ mode: "allMatching", count: 7 });
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await settle();
     expect(t.selected()).toMatchObject({ mode: "allMatching", count: null });
     await t.land();
@@ -319,7 +338,7 @@ describe("a write while the old rows are held", () => {
     act(() => void t.actions().commitCellValue({ rowId: "A0", columnId: "city" }, "Saving"));
     expect(t.saves).toHaveLength(1);
     t.park();
-    act(() => t.hook().gridProps.onSortChange([{ columnId: "qty", direction: "desc" }]));
+    act(() => t.hook().gridProps.onSortStateChange([{ columnId: "qty", direction: "desc" }]));
     await t.land();
     expect(t.cityOf("A0")).toBe("Saving");
   });

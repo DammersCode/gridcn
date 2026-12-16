@@ -13,7 +13,7 @@ function mount(validate: InternalSyncProps["columns"][number]["validate"], onVal
     columns: [{ id: "email", header: "Email", accessorKey: "email", validate }],
     getRowId: (row: unknown) => (row as Row).id,
     onValidationError,
-  } as unknown as InternalSyncProps);
+  });
   return { store, emails: () => store.getState().data.map((row) => (row as Row).email), onValidationError };
 }
 
@@ -36,6 +36,24 @@ describe("validate ctx and unique()", () => {
     m.store.getState().actions.selectCellAt({ col: 0, row: 0 });
     pasteText(m.store.getState(), m.store.getState().actions, "bob@x\nann@x", undefined, m.store);
     expect(m.emails()).toEqual(["bob@x", "ann@x", ""]);
+  });
+
+  it("takes its default message from labels.grid.notUnique, and message wins over it", () => {
+    const rejectedText = (validate: ReturnType<typeof unique>) => {
+      const onValidationError = vi.fn();
+      const store = createDataGridStore({
+        defaultData: data(),
+        columns: [{ id: "email", header: "Email", accessorKey: "email", validate }],
+        getRowId: (row: unknown) => (row as Row).id,
+        labels: { grid: { notUnique: "Muss eindeutig sein" } },
+        onValidationError,
+      });
+      store.getState().actions.selectCellAt({ col: 0, row: 2 });
+      pasteText(store.getState(), store.getState().actions, "ann@x", undefined, store);
+      return onValidationError.mock.calls[0]?.[0].rejected.map((cell: { message: string }) => cell.message);
+    };
+    expect(rejectedText(unique())).toEqual(["Muss eindeutig sein"]);
+    expect(rejectedText(unique({ message: "Taken" }))).toEqual(["Taken"]);
   });
 
   it("checks an updateCells batch against the other rows and the batch", () => {

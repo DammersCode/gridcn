@@ -33,8 +33,8 @@ void okDuplicateRow;
 const badMoveUp: GlobalShortcutsConfig = { moveUp: true };
 void badMoveUp;
 
-// --- rejected: the removed `actions` array API -------------------------------------------
-// @ts-expect-error actions was removed; use per-action `true` flags instead
+// --- rejected: an `actions` array -------------------------------------------
+// @ts-expect-error actions is not a key; use per-action `true` flags instead
 const badActions: GlobalShortcutsConfig = { actions: ["selectAll"] };
 void badActions;
 

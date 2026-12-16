@@ -39,16 +39,16 @@ const columns = defineColumns<DemoRow>()([
   { id: "score", header: "Logins (30 days)", accessorKey: "score", type: "number", width: 70, flex: 1 },
 ] as const);
 
-let nextImportedRowId = 0;
-
 // Module-scope so the identity stays stable across renders (same rule as columns/data).
 function createImportedRow(index: number): DemoRow {
-  return { id: `imported-${nextImportedRowId++}`, name: "", email: "", age: 18, active: false, role: "User", joined: "", score: index };
+  return { id: crypto.randomUUID(), name: "", email: "", age: 18, active: false, role: "User", joined: "", score: index };
 }
+
+const seedRows = generateDemoRows(10);
 
 /** Import/export toolbar buttons: export downloads the current view as xlsx or csv; import parses a file and appends its rows as one undoable change. */
 export default function DataGridIODemo(): ReactNode {
-  const grid = useDataGridState(generateDemoRows(10), { getRowId: (row) => row.id });
+  const grid = useDataGridState(seedRows, { getRowId: (row) => row.id });
 
   return (
     <div className="w-full flex flex-col gap-3">
@@ -63,7 +63,7 @@ export default function DataGridIODemo(): ReactNode {
             <DataGridImportButton createRow={createImportedRow} />
             <DataGridExportButton />
           </DataGridToolbar>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

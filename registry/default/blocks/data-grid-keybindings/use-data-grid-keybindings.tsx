@@ -1,14 +1,18 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore, type ComponentType } from "react";
+import { useStore } from "zustand";
 import type { DataGridPlugin } from "@/registry/default/blocks/data-grid/data-grid";
+import { usePluginOptions, type PluginOptionsStore } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DataGridKeybindingsDialog } from "./keybindings-dialog";
 
+/** The options of `useDataGridKeybindings`. */
 export type UseDataGridKeybindingsOptions = {
   /** Merged into the root of the dialog. */
-  className?: string;
+  className?: string | undefined;
 };
 
+/** What `useDataGridKeybindings` returns. */
 export type UseDataGridKeybindingsResult = {
   /** One entry of the grid's `plugins`: the dialog, the `openKeybindings` command, and its `?` binding. */
   plugin: DataGridPlugin<unknown>;
@@ -39,8 +43,9 @@ function createOpenStore(): OpenStore {
   };
 }
 
-function KeybindingsMount({ store, className }: { store: OpenStore; className?: string }) {
+function KeybindingsMount({ store, options }: { store: OpenStore; options: PluginOptionsStore<UseDataGridKeybindingsOptions> }) {
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const className = useStore(options, (o) => o.className);
   return <DataGridKeybindingsDialog open={open} onOpenChange={store.set} className={className} />;
 }
 
@@ -50,17 +55,17 @@ function KeybindingsMount({ store, className }: { store: OpenStore; className?: 
  */
 export function useDataGridKeybindings(options: UseDataGridKeybindingsOptions = {}): UseDataGridKeybindingsResult {
   const [store] = useState(createOpenStore);
-  const { className } = options;
+  const optionsStore = usePluginOptions(options);
 
   const plugin = useMemo<DataGridPlugin<unknown>>(() => {
-    const Mount: ComponentType = () => <KeybindingsMount store={store} className={className} />;
+    const Mount: ComponentType = () => <KeybindingsMount store={store} options={optionsStore} />;
     return {
       name: "keybindings",
       Mount,
       commands: { openKeybindings: { run: () => store.set(true), group: "other" } },
       keymap: { openKeybindings: ["?"] },
     };
-  }, [store, className]);
+  }, [store, optionsStore]);
 
   return useMemo(() => ({ plugin, open: () => store.set(true), close: () => store.set(false) }), [plugin, store]);
 }

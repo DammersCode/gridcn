@@ -77,7 +77,7 @@ const columns = defineColumns<Row>()([
 
 export function SquareGrid({ rows }: { rows: Row[] }) {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       className="h-80 rounded-none"
       defaultData={rows}
       columns={columns}
@@ -89,7 +89,7 @@ export function SquareGrid({ rows }: { rows: Row[] }) {
 ## Visual defaults [#visual-defaults]
 
 - Selecting a row or a column highlights the whole row or column band.
-- An edge shadow appears on each side where more content lies beyond the view. At a pinned band, it sits at the band boundary. [Density and small screens](/docs/theme-style-language/density-small-screens#scroll-shadows) covers its variables.
+- A cue appears on each side where more content lies beyond the view. A side without a pinned zone fades its rows and columns. At a pinned band, a shadow sits at the band boundary. [Density and small screens](/docs/theme-style-language/density-small-screens#scroll-shadows) covers its variables.
 - Menus and popups follow the shadcn style that you chose at `shadcn init` (the `style` in `components.json`). Inline editors have no border or focus ring of their own. The active cell ring shows the focus.
 
 ## Related

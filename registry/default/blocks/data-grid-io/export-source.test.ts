@@ -166,11 +166,15 @@ describe("exportGrid with a source", () => {
     expect(await read()).toBe("");
   });
 
-  it("keeps exporting when onProgress throws", async () => {
+  it("keeps exporting when onProgress throws, and sends the throw to reportError", async () => {
     const read = captureDownload();
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await exportGrid(makeState(), { source: () => Promise.resolve([row("a")]), csvBom: false, onProgress: () => { throw new Error("ui"); } });
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("ui");
+    await exportGrid(makeState(), { source: () => Promise.resolve([row("a")]), csvBom: false, onProgress: () => { throw failure; } });
     expect(await read()).toBe("Name" + CRLF + "a");
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
   });
 
   it("downloads nothing from a loaded export whose signal aborted", async () => {
@@ -203,9 +207,16 @@ describe("exportGrid with a source", () => {
     captureDownload();
     const controller = new AbortController();
     const many = Array.from({ length: 400_000 }, (_, i) => row(`r${i}`));
-    const pending = exportGrid(makeState(), { source: () => many, signal: controller.signal });
-    setTimeout(() => controller.abort(new Error("stop")), 5);
-    await expect(pending).rejects.toThrow("stop");
+    // each clock read is 50 ms on, so the walk reaches its yield after every slice on any machine
+    let clock = performance.now();
+    const now = vi.spyOn(performance, "now").mockImplementation(() => (clock += 50));
+    try {
+      const pending = exportGrid(makeState(), { source: () => many, signal: controller.signal });
+      setTimeout(() => controller.abort(new Error("stop")), 0);
+      await expect(pending).rejects.toThrow("stop");
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("rejects a batch that is not an array and downloads nothing", async () => {
@@ -272,7 +283,7 @@ describe("exportGrid with a source per data mode", () => {
   it("filterMode server: the filters and search text reach the source", async () => {
     captureDownload();
     const source = vi.fn((_ctx: { spec: ServerSpec; signal: AbortSignal }) => Promise.resolve<Row[]>([]));
-    await exportGrid({ ...makeState(), filterState: filters } as unknown as DataGridStoreState, { source });
+    await exportGrid({ ...makeState(), filterState: filters }, { source });
     expect(source.mock.calls[0]![0].spec).toMatchObject({ filters, searchText: "ann" });
   });
 

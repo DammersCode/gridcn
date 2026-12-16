@@ -19,7 +19,7 @@ sorting and filtering the answer a second time. The [Server rows example](/docs/
 | [Counts](#row-count-and-unknown-totals) | Pass the filtered `totalRowCount`, or `null`. |
 | [Saves](#saving-and-refusals) | `onSave` resolves with the refused rows. |
 | [Races](#races-and-row-identity) | Drop the answer of a replaced request. |
-| [Request check](#parse-server-spec) | Run `parseServerSpec` on every request body. |
+| [Request check](/docs/contracts/server-request-checks) | Run `parseServerSpec` on every request body. |
 
 ## One hook for server rows
 
@@ -56,7 +56,8 @@ export function OrdersGrid() {
 
   return (
     <>
-      <DataGrid {...server.gridProps} columns={columns} className="h-96" />
+      <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+        className="h-96" />
       <DataGridPaginationBar {...server.pager} />
     </>
   );
@@ -68,16 +69,15 @@ The [Server rows example](/docs/server-data-examples/server-rows-example) shows 
 ## The contract
 
 1. Read the spec from the grid. Use the store hooks (`useDataGridSortState`,
-   `useDataGridFilterState`) or the controlled pairs (`sortState` and `onSortChange`).
+   `useDataGridFilterState`) or the controlled pairs (`sortState` and `onSortStateChange`).
 2. Send the spec to your API. Make one request for each view state.
 3. Pass the answer as `data`. Pass the count to the pager as `totalRowCount`, and pass the same count to the provider as `totalRowCount` (`null` when the server sends none). A `totalRowCount` makes `sortMode` and `filterMode` default to `"server"`, so a spec restored at mount never sorts or filters the window on the client. Set `sortMode="client"` or `filterMode="client"` to override one. A grid without `totalRowCount` keeps the `"client"` default, so set both props to `"server"` there.
 
-Set `headerClickBehavior="sort"` so that a header click sorts. The default, `"select"`, makes a
-header click select the column and sort nothing.
+A header click sorts.
 
 ### Sort
 
-The grid shows the sort indicator and `aria-sort`, and it calls `onSortChange`. It never reorders
+The grid shows the sort indicator and `aria-sort`, and it calls `onSortStateChange`. It never reorders
 `data`. The order of your answer is the displayed order. When the spec changes, refetch:
 
 ```tsx
@@ -111,11 +111,10 @@ export function OrdersGrid({ first }: { first: Order[] }) {
       getRowId={(row) => row.id}
       sortMode="server"
       filterMode="server"
-      headerClickBehavior="sort"
-      onSortChange={setSorts}
-      onFilterChange={setFilters}
+      onSortStateChange={setSorts}
+      onFilterStateChange={setFilters}
     >
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -129,30 +128,22 @@ new order.
 
 ### Filter
 
-The grid tracks the filter tree: the filter menu, the header filters, and the `data-filtered`
-indicator all show it. It never removes rows from `data`. Your backend applies the tree, and the
-answer holds the matching rows. The tree is untrusted input. Pass the request through `parseServerSpec` before
+The filter menu, the header filters, and `data-filtered` show the filter tree.
+The grid never removes rows from `data`. Your backend applies the tree.
+The tree is untrusted input. Pass the request through `parseServerSpec` before
 you build a query. It checks the depth, the size, the column ids, the operators, and the value shapes (the ORM examples, such as the [Drizzle example](/docs/server-data-examples/orm-examples/drizzle-example), call it). See [Query server rows](/docs/data-modes/query-server-rows#parse-the-spec).
 
-The header filter popover and the `isAnyOf` input of the filter menu list the values of the
-loaded rows. Pass `fetchFilterValues` to list the values of the whole column from your backend. See
+A built-in filter row without a value stays in the menu. `fetchRows` and `serverSpecOf` leave it out. `onFilterStateChange` and `useDataGridFilterState` still carry it, because the menu shows it. When you fetch from them, pass the state through `serverSpecOf` from `data-grid-sdk`, or through `pruneFilterSpecs` with `(f) => !hasBlankOperand(f)`.
+
+A filter row of a [custom operator](#custom-operators) without a value is left out in the same way. An operator with `requiresValue: false` or `input: "none"` is the exception. Its filter reaches `fetchRows` with `requiresValue: false`, and `parseServerSpec` and the query layer keep it. Any client can send that mark, so check a blank value on the server, as the sample below does.
+
+The header filter and the `isAnyOf` input list the values of the loaded rows.
+`fetchFilterValues` lists the whole column from your backend. See
 [Server values](/docs/sort-filter-search/header-filter#server-values).
 
-#### Check the request on your server [#parse-server-spec]
+#### Check the request [#check-the-request]
 
-`parseServerSpec(input, options)` checks a request body against `ParseServerSpecOptions`. Its `columns` option lists the ids a request can name, or maps each id to its `ServerSpecColumnRules`: `sortable`, `filterable`, `operators`, and custom operators. Its `limits` option is a `ServerSpecLimits`: `maxSorts` (64), `maxFilters` (64), `maxGroups` (16), `maxValueLength` (1000), `maxListLength` (1000), and `maxSearchLength` (500).
-
-URL state drops a filter value over 1,000 characters and cuts the search text to 500 characters. `maxValueLength` and `maxSearchLength` bound them on the server.
-
-The top-level entries combine with "and", or with "or" when the spec holds `filterJoin: "or"`. `parseServerSpec` reads `filterJoin` too: `"and"` or `"or"`. Any other value throws a `ServerSpecError` at the path `filterJoin`. The result holds the key only when it is `"or"`, so a spec without it means "and".
-
-A group in `filters` can hold `not: true`. Your server returns the rows that fail the group. `parseServerSpec` reads `not` as a boolean. Any other value throws a `ServerSpecError` at the path `filters[i].not`. The result holds `not` only when it is `true`. A cell that is NULL fails every condition except "empty", so the negated group keeps that row. An empty group matches every row, negated or not.
-
-#### Check a group request [#parse-group-path]
-
-A grouped request adds `groupBy` and `aggregates` to the spec, and `groupPath` and `childKind` to the request. `parseServerSpec` reads `groupBy` (at most `maxGroupLevels`, 4) and `aggregates` (at most `maxGroupAggregates`, 32, one reducer per column). `ServerSpecColumnRules` takes `groupable` and `aggregatable`.
-
-`parseGroupPath(body, spec)` returns `{ groupPath, childKind }`. The path follows `spec.groupBy` in order and is not longer. A key is a string of at most `maxGroupKeyLength` (1,024) characters, a finite number, a boolean, or `null`. `childKind` is `"groups"` while the path is shorter than `groupBy`, else `"rows"`. Pass every key to your query as a parameter.
+Check every request body on your server with `parseServerSpec`, and a group or tree request with `parseGroupPath` or `parseTreeParent`. See [Check server requests](/docs/contracts/server-request-checks).
 
 #### Custom operators [#custom-operators]
 
@@ -169,19 +160,21 @@ export function regionFilters(body: { spec: unknown }) {
   });
   // A group holds its own filters; walk it the same way.
   return spec.filters.flatMap((node) =>
-    "operator" in node && node.operator === "inRegion" ? [node.value] : [],
+    "operator" in node && node.operator === "inRegion" && node.value !== ""
+      ? [node.value]
+      : [],
   );
 }
 ```
 
-To walk the tree, `isFilterGroup(node)` from `data-grid` tells a group from a filter row.
+To walk the tree, `isFilterGroup(node)` from `data-grid-shared` tells a group from a filter row.
 
 ### Search
 
-The quick-search box highlights and navigates matches in the loaded rows. It never narrows the
-view, in any mode. To search the whole result, send `searchText` to your fetch. Read it with
+The quick-search box highlights and navigates matches in the loaded rows. With
+`filterMode="server"`, which `totalRowCount` sets, it hides no row. To search the whole result, send `searchText` to your fetch. Read it with
 `useDataGridSearchText`, or use the `searchText` and `onSearchTextChange` pair. Your answer
-holds the matching rows, and the box then highlights them.
+holds the matching rows, and the box then highlights them. Split the text with `searchWords`. A spec with `searchByWord: false` asks for one phrase.
 
 ## Pages or scroll mode
 
@@ -231,6 +224,7 @@ type DeleteProps = {
 
 export function DeleteSelected({ deleteOrders }: DeleteProps) {
   const selected = useDataGridSelectedRows();
+  if (selected.mode === "tree") throw new Error("Use parseTreeSelection");
   const body =
     selected.mode === "ids"
       ? { ids: selected.ids }
@@ -282,7 +276,7 @@ export function SavedOrders({ first, save, notify }: SavedProps) {
         notify(rejected[0]?.message ?? "Refused")
       }
     >
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>

@@ -241,8 +241,9 @@ parameters. The server recipe and the ORM recipes mirror this, with a recipe tes
 - **Eviction.** A collapse drops the list. Scrolling, `refresh()`, and `evict` never evict the group
   row of an open list. At most `MAX_EXPANDED_GROUPS` (10,000) open lists; a further expand is refused
   with a dev warning and `labels.grouping.tooManyOpen`.
-- **Expanded state.** `mode: "expanded"` normalizes to collapsed with one dev warning; `expandAll` is a
-  no-op. An expanded id whose row is not loaded counts as collapsed until it loads.
+- **Expanded state.** `mode: "expanded"` normalizes to collapsed with one dev warning; `expandAll` and
+  `expandToDepth(Infinity)` are no-ops. Modes `"depth"` and `"rule"` apply: the hook asks only for the
+  lists of the open groups in the window, and `expandToDepth(n)` sets the depth. An expanded id whose row is not loaded counts as collapsed until it loads.
 - **Errors.** A failed block shows the error and a Retry button in its first skeleton row.
   `retry()` queues the failed blocks inside the rendered rows plus `overscan`; the others fetch when
   they scroll in.
@@ -407,7 +408,7 @@ re-layouts with anchors, and the rule-based selection are the risky parts.
   parity test; Z, SS, FS cite the groups scroll test (it asserts `sortMode` and `filterMode`) and
   `group-mode.test.tsx`; the row `note` says SS and FS group only through
   the scroll hook (supported cells render no note, `verify-parity.mjs:103`). PS track `G2`.
-- `tree-data` options: `getParentId`, `treeColumn`, `expanded`, `defaultExpanded`, `onExpandedChange`
+- `tree-data` options: `getParentId`, `treeToggleColumn`, `expanded`, `defaultExpanded`, `onExpandedChange`
   (#68 adds the pair, `tree-data-spec.md:64-66`; `grouping` lists it too); L, PC, C, API cite
   `tests/parity/tree-data.parity.test.tsx`; *the `G3` cells note "Server tree data follows."
 - Z evidence: `row-check` → groups-selection test; `row-ops`, `streaming` → groups-save test; the rest

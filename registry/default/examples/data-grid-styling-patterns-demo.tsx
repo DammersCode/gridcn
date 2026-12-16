@@ -36,9 +36,9 @@ const DEALS: Deal[] = [
 ];
 
 // Module-scope so the identity is stable across renders (row/cell memoization + dev guardrail).
-const getRowClassName: GetRowClassName<Deal> = (row) =>
+const getRowClassName: GetRowClassName<Deal> = ({ row }) =>
   row.stage === "at-risk"
-    ? "border-s-2 border-s-destructive bg-destructive/5 text-destructive"
+    ? "border-s-2 border-s-destructive bg-destructive/5"
     : undefined;
 
 const columns = defineColumns<Deal>()([
@@ -97,7 +97,7 @@ export default function DataGridStylingPatternsDemo(): ReactNode {
 
   return (
     <div className="w-full flex h-[420px] flex-col gap-2">
-      <Select value={density} onValueChange={(value) => setDensity(value as DensityMode)}>
+      <Select value={density} onValueChange={(value) => value !== null && setDensity(value)}>
         <SelectTrigger aria-label="Density" className="w-40">
           <SelectValue />
         </SelectTrigger>
@@ -110,7 +110,7 @@ export default function DataGridStylingPatternsDemo(): ReactNode {
         </SelectContent>
       </Select>
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
-        <DataGrid
+        <DataGrid aria-label="Deals"
           defaultData={DEALS}
           columns={columns}
           className="h-full rounded-none border-none"

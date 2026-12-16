@@ -75,16 +75,19 @@ describe("mapColumn async", () => {
     expect(result.current.isParsing).toBe(false);
   });
 
-  it("a rejected mapColumn falls back to the built-in match and warns, with no stuck state", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("a rejected mapColumn falls back to the built-in match and goes to reportError, with no stuck state", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const down = new Error("down");
     vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name"], ["x"]], delimiter: "," });
-    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}`, defaults: { mapColumn: () => Promise.reject(new Error("down")) } }));
+    const { result } = renderHook(() => useDataGridImportPreview({ columnFallback: (i) => `Column ${i}`, defaults: { mapColumn: () => Promise.reject(down) } }));
     await act(async () => {
       await result.current.loadFile(FILE, TARGETS);
     });
     expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }]);
     expect(result.current.isParsing).toBe(false);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("mapColumn rejected"))).toBe(true);
+    expect(reportError.mock.calls).toEqual([[down]]);
+    vi.unstubAllGlobals();
   });
 
   it("gateTimeoutMs.mapColumn aborts a pending mapColumn and falls back to the built-in match", async () => {
@@ -141,6 +144,39 @@ describe("mapColumn signal", () => {
       },
     });
     expect(signals[0]!.aborted).toBe(false);
+  });
+
+  it("aborts the signal of the other pending mapColumn calls when one rejects", async () => {
+    vi.stubGlobal("reportError", vi.fn());
+    vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name", "Other"], ["x", "y"]], delimiter: "," });
+    const signals: AbortSignal[] = [];
+    const { result } = preview((_header, index, ctx) => {
+      signals.push(ctx.signal);
+      return index === 1 ? Promise.reject(new Error("bad header")) : new Promise<string>(() => {});
+    });
+    await act(async () => {
+      await result.current.loadFile(FILE, TARGETS);
+    });
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: null }]);
+    expect(signals[0]!.aborted).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it("aborts the signal of an earlier header's pending mapColumn when a later header's mapColumn throws", async () => {
+    vi.stubGlobal("reportError", vi.fn());
+    vi.mocked(parseImportFile).mockResolvedValue({ rows: [["Name", "Other"], ["x", "y"]], delimiter: "," });
+    const signals: AbortSignal[] = [];
+    const { result } = preview((_header, index, ctx) => {
+      signals.push(ctx.signal);
+      if (index === 1) throw new Error("bad header");
+      return new Promise<string>(() => {});
+    });
+    await act(async () => {
+      await result.current.loadFile(FILE, TARGETS);
+    });
+    expect(result.current.preview?.mapping).toEqual([{ importColumnIndex: 0, gridColumnId: "name" }, { importColumnIndex: 1, gridColumnId: null }]);
+    expect(signals[0]!.aborted).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it("aborts the previous parse's signal when a newer parse starts, and drops its mapping", async () => {

@@ -1,0 +1,98 @@
+---
+title: Add file columns as new columns
+icon: Columns3
+description: Keep the file columns that match no grid column by adding them to your columns state from onAddColumns.
+type: task
+aliases: ["import new columns", "add column on import", "create field on import", "onAddColumns"]
+---
+
+The app owns the grid columns, so the import dialog adds none by itself. Pass `onAddColumns` to keep a file column that matches no grid column. Each mapping menu then offers "Add as new column", and the column shows a "New column" badge.
+
+<ComponentPreview name="data-grid-import-new-columns-demo" />
+
+## Before you start
+
+- Install `data-grid-io`. See [Import](/docs/import-export/import).
+- Hold `columns` in state, so that the app can add a column.
+
+## Steps
+
+1. Pass `onAddColumns` to `DataGridImportButton` or `DataGridImportDialog`.
+2. In `onAddColumns`, add one column per `ImportNewColumn` entry, with `accessorKey: id`:
+
+```tsx
+"use client";
+
+import { useState } from "react";
+import {
+  DataGridBody,
+  DataGridHeader,
+  DataGridProvider,
+  DataGridRoot,
+  type ColumnDef,
+} from "@/components/data-grid/data-grid";
+import {
+  DataGridImportButton,
+  type ImportNewColumn,
+} from "@/components/data-grid-io/data-grid-io";
+
+type Contact = { id: string; name: string } & Record<string, unknown>;
+
+const initialColumns: ColumnDef<Contact>[] = [
+  { id: "name", header: "Name", accessorKey: "name" },
+];
+
+export function ContactsGrid({ contacts }: { contacts: Contact[] }) {
+  const [columns, setColumns] = useState(initialColumns);
+  const addColumns = (added: ImportNewColumn[]) =>
+    setColumns((current) => [
+      ...current,
+      ...added.map(({ id, header, type }) => ({
+        id,
+        header,
+        accessorKey: id,
+        type,
+      })),
+    ]);
+  return (
+    <DataGridProvider defaultData={contacts} columns={columns}>
+      <DataGridImportButton<Contact>
+        createRow={() => ({ id: crypto.randomUUID(), name: "" })}
+        onAddColumns={addColumns}
+      />
+      <DataGridRoot aria-label="Rows" className="h-80">
+        <DataGridHeader />
+        <DataGridBody />
+      </DataGridRoot>
+    </DataGridProvider>
+  );
+}
+```
+
+## Result
+
+The import runs in this order:
+
+1. The dialog builds the rows, with the values of a new column under its `id`.
+2. `checkImport` checks the rows. Back or Cancel there adds no column.
+3. The dialog calls `onAddColumns` with the columns that the grid lacks. The dialog stays busy until its promise settles and the grid renders the update.
+4. The rows go to `onImport` or to the default append.
+
+An `ImportNewColumn` is `{ id, header, type, importColumnIndex }`:
+
+- `id` comes from the header in camelCase, such as `unitPrice` for "Unit price". It never repeats a column id, an accessor key, or a field of the first row.
+- `type` is `number` or `date` when every non-empty value of the first 1,000 rows reads as one, and `text` otherwise. A `0` followed by a digit, such as the postal code `01234`, reads as text.
+
+If `onAddColumns` throws or rejects, the dialog writes nothing and shows the import error. If a column is still missing then, the dialog writes nothing and names the column. Add the columns with a state update before the promise settles.
+
+`useDataGridImportPreview` offers the same step: `setNewColumn(index)` marks a column, and `newColumns` lists the columns to add before `build()`. `skipUndecided()` sets every undecided column to skip.
+
+## Server mode
+
+`query.parseImportRows` of the query layer refuses a row field outside its column map with `unknown-column`. Before you pass `onAddColumns` on a server grid, add the field to the server columns as well.
+
+## Related
+
+- [Import](/docs/import-export/import): the dialog and its mapping step.
+- [Import into a server grid](/docs/import-export/import-server-grid): send the rows to your server.
+- [Import options](/docs/add-options/import-export/import-options): every import option and type.

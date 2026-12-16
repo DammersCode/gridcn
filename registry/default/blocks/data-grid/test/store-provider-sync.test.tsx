@@ -2,9 +2,10 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { memo, type ReactNode } from "react";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridInternalActions, useDataGridActiveCell, useDataGridIsRowSelected, useDataGridRow, useDataGridRowCellState, useDataGridRowIdToViewRow, useDataGridSearchMatches, useDataGridSelection, useDataGridSortState, useDataGridViewIndex, useDataGridVisibleColumns } from "../store";
+import { DataGridProvider, useDataGridInternalActions, useDataGridActiveCell, useDataGridIsRowSelected, useDataGridLabels, useDataGridRow, useDataGridRowCellState, useDataGridRowIdToViewRow, useDataGridSearchMatches, useDataGridSelection, useDataGridSortState, useDataGridStore, useDataGridViewIndex, useDataGridVisibleColumns } from "../store";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 import { type Row, columns, rows, makeWrapper, makeConfigWrapper } from "./store-setup.test-helper";
+import { useOnCommit } from "./commit-count.test-helper";
 
 describe("DataGridProvider instance isolation", () => {
   it("actions on one provider instance do not affect another", () => {
@@ -158,7 +159,7 @@ describe("_syncProps recompute", () => {
 });
 
 describe("viewIndex reference reuse", () => {
-  it("re-applying an identical sort (setSorts with a new but content-equal spec) keeps the viewIndex reference", () => {
+  it("re-applying an identical sort (setSortState with a new but content-equal spec) keeps the viewIndex reference", () => {
     const wrapper = makeWrapper();
     const { result, rerender } = renderHook(
       () => ({ actions: useDataGridInternalActions(), viewIndex: useDataGridViewIndex() }),
@@ -166,7 +167,7 @@ describe("viewIndex reference reuse", () => {
     );
 
     act(() => {
-      result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]);
+      result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]);
     });
     rerender();
     const afterFirstSort = result.current.viewIndex;
@@ -174,7 +175,7 @@ describe("viewIndex reference reuse", () => {
 
     // A fresh array with the same spec content re-derives the identical index order.
     act(() => {
-      result.current.actions.setSorts([{ columnId: "name", direction: "asc" }]);
+      result.current.actions.setSortState([{ columnId: "name", direction: "asc" }]);
     });
     rerender();
 
@@ -188,8 +189,8 @@ describe("atomic hook re-render counts", () => {
     let rendersRow1 = 0;
 
     const RowProbe = memo(function RowProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
-      const row = useDataGridRow(index) as Row | undefined;
+      useOnCommit(onRender);
+      const row = useDataGridRow<Row>(index);
       return <div data-testid={`row-${index}`}>{row?.name}</div>;
     });
 
@@ -270,7 +271,7 @@ describe("atomic hook re-render counts", () => {
 
       function Probe() {
         useDataGridRowIdToViewRow();
-        computeCount++;
+        useOnCommit(() => computeCount++);
         return null;
       }
 
@@ -317,7 +318,7 @@ describe("atomic hook re-render counts", () => {
       );
 
       act(() => {
-        result.current.actions.setFilters([{ filterId: "f1", columnId: "name", operator: "equals", value: "Alice" }]);
+        result.current.actions.setFilterState([{ filterId: "f1", columnId: "name", operator: "equals", value: "Alice" }]);
       });
       expect(result.current.map.size).toBe(1);
       expect(result.current.map.get("2")).toBe(0);
@@ -370,7 +371,7 @@ describe("atomic hook re-render counts", () => {
       expect(result.current.map.get("1")).toBe(0);
 
       act(() => {
-        result.current.actions.reorderRows(0, 2);
+        result.current.actions.moveRowsAt(0, 2);
       });
 
       // Alice(2)=row0, Bob(3)=row1, Charlie(1)=row2
@@ -407,7 +408,7 @@ describe("atomic hook re-render counts", () => {
       }
       const lazyId = (r: Row | undefined, index: number) => (r === undefined ? `hole-${index}` : r.id);
       const ui = (data: (Row | undefined)[]) => (
-        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId as never}>
+        <DataGridProvider data={data as Row[]} columns={columns} getRowId={lazyId}>
           <Probe />
         </DataGridProvider>
       );
@@ -426,7 +427,7 @@ describe("atomic hook re-render counts", () => {
 
       function Probe() {
         useDataGridRowIdToViewRow();
-        renderCount++;
+        useOnCommit(() => renderCount++);
         return null;
       }
 
@@ -463,7 +464,7 @@ describe("atomic hook re-render counts", () => {
         return (
           <>
             <Probe />
-            <button onClick={() => actions.insertRows(0, 1)}>insert</button>
+            <button onClick={() => actions.insertRowsAt(0, 1)}>insert</button>
             <button onClick={() => actions.deleteRowsAt(viewIndexes([0]))}>delete</button>
           </>
         );
@@ -489,7 +490,7 @@ describe("atomic hook re-render counts", () => {
     let rendersRow2 = 0;
 
     function SelectedProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
+      useOnCommit(onRender);
       const selected = useDataGridIsRowSelected(index);
       return <div data-testid={`sel-${index}`}>{String(selected)}</div>;
     }
@@ -498,7 +499,7 @@ describe("atomic hook re-render counts", () => {
       const actions = useDataGridInternalActions();
       return (
         <>
-          <button onClick={() => actions.selectRow(0)}>select-0</button>
+          <button onClick={() => actions.selectRowAt(0)}>select-0</button>
           <SelectedProbe index={0} onRender={() => rendersRow0++} />
           <SelectedProbe index={2} onRender={() => rendersRow2++} />
         </>
@@ -532,7 +533,7 @@ describe("useDataGridRowCellState (one subscription per row)", () => {
     let actionsRef: ReturnType<typeof useDataGridInternalActions> | null = null;
 
     function RowProbe({ index, onRender }: { index: number; onRender: () => void }) {
-      onRender();
+      useOnCommit(onRender);
       const state = useDataGridRowCellState(index);
       return <div data-testid={`row-${index}`}>{String(state.activeCol)}</div>;
     }
@@ -646,7 +647,7 @@ describe("non-writable columns (accessorFn-only) in batch writes", () => {
             { viewRowIndex: 0, columnId: "name", value: "Written" },
             { viewRowIndex: 0, columnId: "computed", value: "must-be-skipped" },
           ],
-          "fill",
+          { source: "fill" },
         );
       }),
     ).not.toThrow();
@@ -713,16 +714,20 @@ describe("hidden columns", () => {
 
     act(() => {
       // "40" only matches the hidden "age" column's value; visible "name" column never contains it.
-      result.current.actions.setSearch("40");
+      result.current.actions.setSearchText("40");
     });
 
     expect(result.current.matches).toEqual([]);
   });
 });
 
-describe("search never filters viewIndex", () => {
-  it("setSearch leaves viewIndex unchanged (highlight + navigate only)", () => {
-    const wrapper = makeWrapper();
+describe("searchMode highlight never filters viewIndex", () => {
+  it("setSearchText leaves viewIndex unchanged (highlight + navigate only)", () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} searchMode="highlight">
+        {children}
+      </DataGridProvider>
+    );
     const { result, rerender } = renderHook(
       () => ({
         actions: useDataGridInternalActions(),
@@ -734,13 +739,13 @@ describe("search never filters viewIndex", () => {
     const viewIndexBeforeSearch = result.current.viewIndex;
 
     act(() => {
-      result.current.actions.setSearch("Bob");
+      result.current.actions.setSearchText("Bob");
     });
     rerender();
 
     expect(result.current.viewIndex).toEqual(viewIndexBeforeSearch);
     expect(result.current.viewIndex).toEqual([0, 1, 2]);
-    expect(result.current.matches).toEqual([{ row: 2, columnId: "name" }]);
+    expect(result.current.matches).toEqual([{ row: 2, columnId: "name", rowId: "3" }]);
   });
 
   it("recomputes searchMatches (not viewIndex) when a matching column becomes hidden", () => {
@@ -750,7 +755,7 @@ describe("search never filters viewIndex", () => {
     ];
     function Harness() {
       return (
-        <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id}>
+        <DataGridProvider data={rows()} columns={cols} getRowId={(r) => r.id} searchMode="highlight">
           <Probe />
         </DataGridProvider>
       );
@@ -763,7 +768,7 @@ describe("search never filters viewIndex", () => {
         <div>
           <div data-testid="vi">{viewIndex.join(",")}</div>
           <div data-testid="matches">{matches.map((m) => `${m.row}:${m.columnId}`).join(",")}</div>
-          <button onClick={() => actions.setSearch("40")}>search-40</button>
+          <button onClick={() => actions.setSearchText("40")}>search-40</button>
           <button onClick={() => actions.setColumnHidden("age", true)}>hide-age</button>
         </div>
       );
@@ -860,5 +865,26 @@ describe("toggleSort additive preserves column priority", () => {
       { columnId: "name", direction: "desc" },
       { columnId: "age", direction: "asc" },
     ]);
+  });
+});
+
+describe("a locale-only prop change", () => {
+  it("updates the store locale and the locale-formatted labels", () => {
+    function Probe() {
+      const locale = useDataGridStore((s) => s.locale);
+      const labels = useDataGridLabels();
+      return <span data-testid="probe">{`${locale}|${labels.markers.selectRow(2)}`}</span>;
+    }
+    function Grid({ locale }: { locale: string }) {
+      return (
+        <DataGridProvider data={rows()} columns={columns} getRowId={(r) => r.id} locale={locale}>
+          <Probe />
+        </DataGridProvider>
+      );
+    }
+    const { rerender } = render(<Grid locale="ar-EG" />);
+    expect(screen.getByTestId("probe").textContent).toBe("ar-EG|Select row ٢");
+    rerender(<Grid locale="en-US" />);
+    expect(screen.getByTestId("probe").textContent).toBe("en-US|Select row 2");
   });
 });

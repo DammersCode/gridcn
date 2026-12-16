@@ -44,6 +44,10 @@ function Harness({ options = {}, readOnly = false, dir }: { options?: UseDataGri
 const markers = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(gridAttrSelector("commentMarker")));
 const popup = (): HTMLElement | null => document.querySelector<HTMLElement>(gridAttrSelector("commentsPopup"));
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 describe("comments: markers", () => {
   it("paints one aria-hidden marker per commented cell, filled while unresolved and a ring when resolved only", async () => {
     await render(<Harness options={{ defaultComments: [comment(), comment({ id: "c2", rowId: "r2", resolved: true })] }} />);
@@ -56,7 +60,8 @@ describe("comments: markers", () => {
 
   it("hideResolved hides the marker of a resolved-only cell", async () => {
     await render(<Harness options={{ hideResolved: true, defaultComments: [comment({ resolved: true })] }} />);
-    await new Promise((r) => setTimeout(r, 100));
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    await frames(10);
     expect(markers()).toHaveLength(0);
   });
 
@@ -89,6 +94,8 @@ describe("comments: keyboard", () => {
     await render(<Harness />);
     await page.getByRole("gridcell").first().click();
     await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    // typing starts once the composer holds the focus, which Firefox moves there a little later
+    await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Write a comment");
     await userEvent.keyboard("half written");
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => popup()).toBeNull();
@@ -199,6 +206,14 @@ describe("comments: remote", () => {
 });
 
 describe("comments: rtl", () => {
+  it("lays the popover out right to left in an rtl grid on an ltr page", async () => {
+    await render(<Harness dir="rtl" />);
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Shift>}{F2}{/Shift}");
+    await expect.poll(() => popup()).not.toBeNull();
+    expect(getComputedStyle(popup()!).direction).toBe("rtl");
+  });
+
   it("places the marker at the inline-end corner", async () => {
     await render(<Harness dir="rtl" options={{ defaultComments: [comment()] }} />);
     await expect.poll(() => markers().length).toBe(1);
@@ -207,5 +222,14 @@ describe("comments: rtl", () => {
     const m = marker.getBoundingClientRect();
     const c = cell.getBoundingClientRect();
     expect(Math.abs(m.left - c.left)).toBeLessThan(2);
+  });
+
+  it("moves the marker in from the end edge by --grid-comment-marker-inset", async () => {
+    await render(<Harness dir="rtl" options={{ defaultComments: [comment()] }} />);
+    await expect.poll(() => markers().length).toBe(1);
+    (document.querySelector("[role=grid]") as HTMLElement).style.setProperty("--grid-comment-marker-inset", "10px");
+    const marker = markers()[0] as HTMLElement;
+    const cell = marker.closest("[data-grid-comment-marker-cell]") as HTMLElement;
+    await expect.poll(() => Math.round(marker.getBoundingClientRect().left - cell.getBoundingClientRect().left)).toBe(10);
   });
 });

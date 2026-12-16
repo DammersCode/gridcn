@@ -50,7 +50,7 @@ async function renderGrid(variant: Variant = {}) {
         defaultExpanded={{ mode: "expanded", ids: [] }}
         direction={variant.direction}
         rowMarkers={variant.markers ? "checkbox" : "none"}
-        className="h-[480px]"
+        className="h-[720px]"
         aria-label="Sales"
       />
     </div>,

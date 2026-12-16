@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "@/registry/default/blocks/data-grid/types";
 import { gateTrackerOf } from "./internal-actions";
-import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, getInternalActions, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from "@/registry/default/blocks/data-grid/store";
 
 type Row = { id: string; name: string };
 const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name" }];
@@ -12,7 +12,7 @@ const rows: Row[] = [{ id: "a", name: "A" }, { id: "b", name: "B" }];
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const view = render(
@@ -60,6 +60,24 @@ describe("gate abort reasons", () => {
     expect(error).toHaveBeenCalledWith("[data-grid] onGateAborted threw:", expect.anything());
   });
 
+  it("sends a throw of onGateAborted to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const failure = new Error("gate log failed");
+    const m = mount({
+      onGateAborted: () => {
+        throw failure;
+      },
+      onBeforeEditStart: () => new Promise<boolean>(() => {}),
+    });
+    act(() => m.state().actions.selectCellAt({ row: 0, col: 0 }));
+    act(() => m.state().actions.startEditingAt({ row: 0, col: 0 }));
+    act(() => m.state().actions.selectCellAt({ row: 1, col: 0 }));
+    await flush();
+    expect(reportError).toHaveBeenCalledWith(failure);
+    vi.unstubAllGlobals();
+  });
+
   it("a second startEditing while onBeforeEditStart is pending aborts the first run as 'superseded' and starts a newer one", () => {
     const onGateAborted = vi.fn();
     const signals: AbortSignal[] = [];
@@ -82,7 +100,7 @@ describe("gate abort reasons", () => {
     const onGateAborted = vi.fn();
     let api!: StoreApi<DataGridStoreState>;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(

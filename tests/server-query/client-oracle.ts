@@ -10,8 +10,8 @@ export type FilterTree = readonly Record<string, unknown>[];
 
 /** The ids the grid's own client filter engine keeps, evaluated over the fixture literals (never over driver rows). */
 export function oracleIds(filters: FilterTree, rows: readonly FixtureRow[] = FIXTURE_ROWS, join?: "and" | "or"): number[] {
-  const accessor = rowAccessorFor(COLUMNS as never, rows, undefined);
-  const keep = makeFilterPredicate(accessor, withRootJoin(filters as never, join) as never);
+  const accessor = rowAccessorFor(COLUMNS, rows, undefined);
+  const keep = makeFilterPredicate(accessor, withRootJoin(filters as never, join));
   return rows.filter((_, index) => keep(index)).map((row) => row.id);
 }
 
@@ -27,10 +27,10 @@ export type OracleGroup = { key: GroupKey; count: number; childCount: number; ag
 export type OraclePath = readonly { columnId: string; key: GroupKey }[];
 
 function oracleTree(filters: FilterTree, groupBy: readonly string[], options: { directions?: ReadonlyMap<string, "asc" | "desc">; aggregates?: readonly GroupAggregateSpec[] }): GroupTree {
-  const accessor = rowAccessorFor(GROUP_COLUMNS as never, FIXTURE_ROWS, undefined);
+  const accessor = rowAccessorFor(GROUP_COLUMNS, FIXTURE_ROWS, undefined);
   const keep = makeFilterPredicate(accessor, filters as never);
   const leaves = FIXTURE_ROWS.flatMap((_, index) => (keep(index) ? [index] : []));
-  const view = buildGroupView({ leaves, accessor, groupBy, directions: options.directions, aggregates: options.aggregates }, { mode: "collapsed", ids: [] });
+  const view = buildGroupView({ leaves, accessor, groupBy, directions: options.directions, aggregates: options.aggregates }, () => false);
   return view!.layout.tree as GroupTree;
 }
 
@@ -98,7 +98,7 @@ export type OraclePivotAnswer = { groups: { key: GroupKey; pivotCells: (number |
 /** The pivot answer of the grid's own `buildPivot` over the fixture literals, or over `rows`: the held set and the cells of the child groups of `path`. */
 export function oracleClientPivot(request: OracleRequest & { pivot: string; rows?: readonly FixtureRow[] }): OraclePivotAnswer {
   const { filters, groupBy, path = [], directions, aggregates = [], pivot, rows = FIXTURE_ROWS } = request;
-  const accessor = rowAccessorFor(GROUP_COLUMNS as never, rows, undefined);
+  const accessor = rowAccessorFor(GROUP_COLUMNS, rows, undefined);
   const keep = makeFilterPredicate(accessor, filters as never);
   const leaves = rows.flatMap((_, index) => (keep(index) ? [index] : []));
   const built = buildPivot({ leaves, accessor, groupBy, directions, pivotColumnId: pivot, values: aggregates });

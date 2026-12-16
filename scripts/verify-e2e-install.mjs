@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // End-to-end consumer smoke test: installs registry items into a fresh app through the shadcn CLI, then builds and serves it.
-// Usage: node scripts/verify-e2e-install.mjs [--all] [--reuse] [--vite] [--smoke] [items...]
+// Usage: node scripts/verify-e2e-install.mjs [--all] [--reuse] [--vite] [--smoke] [--strict] [items...]
+// --strict (Next.js mode): also type-checks the app with the flags of tsconfig.strict.json plus noUncheckedIndexedAccess,
+// and fails on an error in a file that a gridcn payload installs; errors in other files (shadcn ui, the scaffold) are listed only.
 import { spawn, execSync, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync, openSync, closeSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, rmSync, openSync, closeSync } from "node:fs";
 import { join, dirname, extname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import net from "node:net";
 import { SMOKE_ITEMS, writeRemountPage } from "./e2e-smoke.mjs";
+import { splitTscErrorsByOwner } from "./_lib.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 // Windows dev default matches the documented temp convention; CI (ubuntu-latest) uses os.tmpdir().
@@ -22,12 +25,13 @@ const reuse = args.includes("--reuse");
 const all = args.includes("--all");
 const viteMode = args.includes("--vite");
 const forceSmoke = args.includes("--smoke");
-const itemArgs = args.filter((a) => !["--reuse", "--all", "--vite", "--smoke"].includes(a));
+const strictTypes = args.includes("--strict");
+const itemArgs = args.filter((a) => !["--reuse", "--all", "--vite", "--smoke", "--strict"].includes(a));
 
-// data-grid-url-state-demo is excluded: it hardcodes nuqs/adapters/next/app (imports
+// data-grid-url-state-demo and data-grid-url-pages-demo are excluded: both hardcode nuqs/adapters/next/app (imports
 // next/navigation), which is the correct choice for the docs site's own Next.js demo but fails to
-// build under Vite by design — see content/docs/addons/url-state.mdx, which tells a Vite consumer
-// to use nuqs/adapters/react instead. Not a gridcn bug; pass it explicitly to still exercise it.
+// build under Vite by design — see content/docs/(build)/sort-filter-search/url-state.mdx, which tells a Vite consumer
+// to use nuqs/adapters/react instead. Not a gridcn bug; pass one explicitly to still exercise it.
 const VITE_DEFAULT_ITEMS = [
   "data-grid-demo",
   "data-grid-io-demo",
@@ -50,7 +54,9 @@ function killTree(pid) {
     } else {
       process.kill(-pid, "SIGKILL"); // negative pid: whole process group (spawned with detached below)
     }
-  } catch {}
+  } catch {
+    // the process already exited
+  }
 }
 
 function tailFile(path, n = 60) {
@@ -93,7 +99,9 @@ function run(cmd, cmdArgs, { cwd, logFile, timeoutMs, env }) {
       clearTimeout(timer);
       try {
         closeSync(fd);
-      } catch {}
+      } catch {
+        // already closed
+      }
       resolve({ code: -1, timedOut: false });
     });
   });
@@ -135,7 +143,9 @@ async function waitForHttp200(url, timeoutMs) {
     try {
       const res = await fetch(url);
       if (res.status === 200) return true;
-    } catch {}
+    } catch {
+      // not serving yet; poll again
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   return false;
@@ -407,6 +417,27 @@ async function runNextFlow() {
   );
   if (tscResult.code !== 0) {
     problems.push(`tsc --noEmit failed (see ${tscLog}):\n` + tailFile(tscLog, 80));
+  }
+
+  if (strictTypes) {
+    const flags = Object.entries(JSON.parse(readFileSync(join(root, "tsconfig.strict.json"), "utf8")).compilerOptions).filter(([, value]) => value === true);
+    writeFileSync(
+      join(scaffoldDir, "tsconfig.strict.json"),
+      JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { ...Object.fromEntries(flags), noUncheckedIndexedAccess: true, incremental: false } }, null, 2),
+    );
+    const strictLog = join(LOG_DIR, "tsc-strict.log");
+    await mark("tsc-strict", () =>
+      run("npx", ["tsc", "--noEmit", "-p", "tsconfig.strict.json", "--pretty", "false"], { cwd: scaffoldDir, logFile: strictLog, timeoutMs: 3 * 60_000 }),
+    );
+    const shippedFiles = new Set(
+      readdirSync(join(root, "public", "r"))
+        .filter((name) => name.endsWith(".json") && name !== "registry.json")
+        .flatMap((name) => (JSON.parse(readFileSync(join(root, "public", "r", name), "utf8")).files ?? []).map((file) => file.target)),
+    );
+    const errors = splitTscErrorsByOwner(readFileSync(strictLog, "utf8"), shippedFiles);
+    log(`tsc --strict: ${errors.shipped.length} errors in files gridcn ships, ${errors.other.length} in files it does not ship`);
+    for (const line of errors.other) log(`  not shipped by gridcn: ${line}`);
+    if (errors.shipped.length > 0) problems.push(`tsc --strict failed in files gridcn ships (see ${strictLog}):\n` + errors.shipped.slice(0, 40).join("\n"));
   }
 
   // --- 7. next build ---------------------------------------------------------------------------

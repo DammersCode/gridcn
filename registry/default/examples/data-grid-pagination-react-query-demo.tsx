@@ -11,7 +11,7 @@ import {
   type DataChange,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 const columns = defineColumns<DemoRow>()([
@@ -28,6 +28,8 @@ const columns = defineColumns<DemoRow>()([
  * the edit into the cached page, and `onSave` writes it to the fake server, then `invalidateQueries`
  * drops the cached pages so the grid refetches and shows the server's truth.
  */
+const NO_ROWS: never[] = [];
+
 function PaginatedReactQueryGrid(): ReactNode {
   const server = useMemo(() => createRemoteServer(), []);
   const queryClient = useQueryClient();
@@ -38,6 +40,8 @@ function PaginatedReactQueryGrid(): ReactNode {
     queryKey: ["rows", page, pageSize],
     queryFn: () => server.fetchPage({ page, pageSize }),
     placeholderData: keepPreviousData,
+    // Structural sharing stores a copy of the rows, so the grid would treat each edit as new data.
+    structuralSharing: false,
   });
 
   const { pager } = useDataGridServerPager({
@@ -53,7 +57,7 @@ function PaginatedReactQueryGrid(): ReactNode {
 
   const onDataChange = useCallback(
     (next: readonly DemoRow[]) => {
-      queryClient.setQueryData(["rows", page, pageSize], { rows: [...next], total: query.data?.total ?? server.total });
+      queryClient.setQueryData(["rows", page, pageSize], { rows: next, total: query.data?.total ?? server.total });
     },
     [page, pageSize, query.data?.total, queryClient, server],
   );
@@ -72,8 +76,8 @@ function PaginatedReactQueryGrid(): ReactNode {
         {query.isPending ? "Loading page…" : `Page ${pager.page} of ${pager.pageCount} · ${query.data?.total ?? 0} rows on the server`}
       </div>
       <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={query.data?.rows ?? []} columns={columns} onDataChange={onDataChange} onSave={onSave}>
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none">
+        <DataGridProvider data={query.data?.rows ?? NO_ROWS} columns={columns} onDataChange={onDataChange} onSave={onSave}>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1 rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

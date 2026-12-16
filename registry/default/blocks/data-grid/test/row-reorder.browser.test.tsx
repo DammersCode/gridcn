@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { defineColumns, DataGrid } from "../data-grid";
 import { gridAttrSelector } from "../data-grid-sdk";
+import { frames } from "./frame-wait.test-helper";
 import type { DataChange } from "../types";
+import { detailRows } from "@/registry/default/blocks/data-grid/detail-rows";
+import { useDataGridPinnedRows } from "@/registry/default/blocks/data-grid-pinned-rows/data-grid-pinned-rows";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply (same convention as column-ux.browser.test.tsx)
 import "@/app/global.css";
 
@@ -29,7 +32,7 @@ function dataCell(row: HTMLElement): HTMLElement {
 function visualOrder(): string[] {
   return [...rows()]
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-    .map((r) => dataCell(r).textContent!);
+    .map((r) => dataCell(r).textContent);
 }
 
 function markerCell(viewRowIndex: number): HTMLElement {
@@ -170,7 +173,7 @@ describe("row reorder (marker drag)", () => {
       .toBe(3);
   });
 
-  it("shows exactly one drop indicator at the boundary row's edge during the drag", async () => {
+  it("shows exactly one drop indicator starting at the boundary row's edge as in 2.1, keeps the rows in place, and drops there", async () => {
     await render(
       <div style={{ height: 400 }}>
         <DataGrid data={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" rowMarkers="reorder" />
@@ -181,6 +184,7 @@ describe("row reorder (marker drag)", () => {
     const rect = dragged.getBoundingClientRect();
     const target = rows().find((r) => dataCell(r).textContent === "Person 3")!;
     const targetRect = target.getBoundingClientRect();
+    const before = rows().map((row) => row.getBoundingClientRect().toJSON());
 
     // arm the drag by hovering the TOP half of row 3 (indicator above row 3)
     await dragged.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: rect.left + 2, clientY: rect.top + rect.height / 2 }));
@@ -189,11 +193,78 @@ describe("row reorder (marker drag)", () => {
 
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
     const indicatorRect = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
-    expect(Math.abs(indicatorRect.top - targetRect.top)).toBeLessThan(2);
+    // the 2.1 bar: 2px high, starting at the boundary
+    expect(indicatorRect.height).toBe(2);
+    expect(Math.abs(indicatorRect.top - targetRect.top)).toBeLessThanOrEqual(0.5);
     expect(document.querySelector(gridAttrSelector("dropIndicator"))).toHaveAttribute("aria-hidden", "true");
+    expect(rows().map((row) => row.getBoundingClientRect().toJSON())).toEqual(before);
 
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+    await expect.poll(visualOrder).toEqual(["Person 1", "Person 2", "Person 0", "Person 3", "Person 4", "Person 5", "Person 6", "Person 7"]);
+  });
+
+  it.each([
+    ["before the first row", 3, "Person 0", "before"],
+    ["after the last row", 0, "Person 3", "after"],
+  ] as const)("keeps the line inside the rows %s", async (_name, from, targetName, edge) => {
+    await render(<DataGrid data={makeRows(4)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const target = rows().find((r) => dataCell(r).textContent === targetName)!.getBoundingClientRect();
+    const y = edge === "before" ? target.top + 3 : target.bottom - 3;
+    const handle = markerCell(from).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.height).toBe(2);
+    expect(line.top).toBeGreaterThanOrEqual(target.top - 0.5);
+    expect(line.bottom).toBeLessThanOrEqual(target.bottom + 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
+  it("keeps the line below the sticky header before the top row of a scrolled view", async () => {
+    await render(<DataGrid data={makeRows(40)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" />);
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const rowHeight = rows()[0]!.getBoundingClientRect().height;
+    grid.scrollTop = 5 * rowHeight;
+    await expect.poll(() => rows().some((r) => dataCell(r).textContent === "Person 8")).toBe(true);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const headerBottom = document.querySelector('[role="columnheader"]')!.getBoundingClientRect().bottom;
+    const top = rows().find((r) => dataCell(r).textContent === "Person 5")!.getBoundingClientRect();
+    expect(Math.abs(top.top - headerBottom)).toBeLessThanOrEqual(1);
+    const handle = markerCell(8).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: top.top + top.height / 2 - 2 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.top).toBeGreaterThanOrEqual(headerBottom - 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
+  it("keeps the line below a pinned-top band before the first scrollable row", async () => {
+    function Pinned() {
+      const { plugin } = useDataGridPinnedRows({ topRows: [{ id: "total", name: "Total" }] });
+      return <DataGrid data={makeRows(6)} columns={columns} getRowId={(r) => r.id} className="h-[300px]" rowMarkers="reorder" plugins={[plugin]} />;
+    }
+    await render(<Pinned />);
+    await expect.element(page.getByText("Total")).toBeInTheDocument();
+    const band = page.getByText("Total").element().closest<HTMLElement>('[role="row"]')!.getBoundingClientRect();
+    const first = rows().find((r) => dataCell(r).textContent === "Person 0")!.getBoundingClientRect();
+    const handle = markerCell(3).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    await handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: first.top + 4 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    expect(line.top).toBeGreaterThanOrEqual(band.bottom - 0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
   });
 
@@ -238,8 +309,7 @@ describe("row reorder (marker drag)", () => {
       .toBe("Row 1 moved to position 3 of 8");
   });
 
-  // Regression: plain selection modes must never arm the reorder gesture — a selection drag in
-  // 'both' mode used to become a reorder the moment it crossed the 5px threshold and left the row.
+  // Plain selection modes never arm the reorder gesture, even past the 5px threshold.
   it("a plain marker drag in 'both' mode stays the row-select gesture (no reorder, no indicator)", async () => {
     await render(
       <div style={{ height: 400 }}>
@@ -402,7 +472,7 @@ describe("row reorder (marker drag)", () => {
     function selectedLabels(): string[] {
       return rows()
         .filter((r) => r.querySelector(gridAttrSelector("markerCell"))!.hasAttribute("data-row-selected"))
-        .map((r) => dataCell(r).textContent!);
+        .map((r) => dataCell(r).textContent);
     }
 
     function draggedMarkerCount(): number {
@@ -586,7 +656,7 @@ describe("row reorder (marker drag)", () => {
     await expect.poll(() => grid.scrollTop, { timeout: 15_000 }).toBeGreaterThan(scrollTopBefore);
     // hold a moment longer so the window and the re-hit boundary track the scrolled content —
     // releasing on the very first scrolled frame would drop on a stale (or null) overRow
-    await new Promise((r) => setTimeout(r, 500));
+    await frames(30);
 
     // the indicator tracked the scrolling content, so the release drops well past the start row
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
@@ -638,5 +708,54 @@ describe("row reorder (marker drag)", () => {
     await new Promise((r) => requestAnimationFrame(r));
     await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
     expect(visualOrder()[0]).toBe("Person 0");
+  });
+});
+
+describe("row reorder over an open detail row", () => {
+  it.each([
+    ["before the row under the detail", "before"],
+    ["after the row that owns the detail", "after"],
+  ] as const)("starts the line at the boundary %s, as in 2.1", async (_name, edge) => {
+    await render(<DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" detail={detailRows} renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />);
+    await expect.element(page.getByText("Detail")).toBeInTheDocument();
+    const handle = markerCell(5).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    const owner = rows().find((row) => dataCell(row).textContent === "Person 1")!.getBoundingClientRect();
+    const below = rows().find((row) => dataCell(row).textContent === "Person 2")!.getBoundingClientRect();
+    const panel = document.querySelector<HTMLElement>(gridAttrSelector("detail"))!.getBoundingClientRect();
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    const y = edge === "before" ? below.top + 4 : owner.bottom - 4;
+    document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: start.left + 2, clientY: y }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(1);
+    const line = document.querySelector(gridAttrSelector("dropIndicator"))!.getBoundingClientRect();
+    // both boundaries lie at the bottom of the panel, between Person 1 with its detail and Person 2
+    expect(Math.abs(below.top - panel.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(line.top - below.top)).toBeLessThanOrEqual(0.5);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await expect.poll(() => document.querySelectorAll(gridAttrSelector("dropIndicator")).length, { timeout: 2000 }).toBe(0);
+  });
+
+  it.each([0.25, 0.75])("drops after the data row of the detail when released at %s of the panel height", async (fraction) => {
+    await render(
+      <div style={{ height: 600 }}>
+        <DataGrid defaultData={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[600px]" rowMarkers="reorder" detail={detailRows} renderDetail={() => <div>Detail</div>} detailHeight={120} defaultDetailExpanded={{ mode: "collapsed", ids: ["row-1"] }} />
+      </div>,
+    );
+    await expect.element(page.getByText("Detail")).toBeInTheDocument();
+    const handle = markerCell(5).querySelector<HTMLElement>(gridAttrSelector("reorderHandle"))!;
+    const start = handle.getBoundingClientRect();
+    const target = rows().find((row) => dataCell(row).textContent === "Person 3")!.getBoundingClientRect();
+    const panel = document.querySelector<HTMLElement>(gridAttrSelector("detail"))!.getBoundingClientRect();
+    const move = async (clientX: number, clientY: number) => {
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX, clientY }));
+      await new Promise((r) => requestAnimationFrame(r));
+    };
+    handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: start.left + 2, clientY: start.top + start.height / 2 }));
+    // Arm over a data row first, as a real drag does, then move onto the panel.
+    await move(start.left + 2, target.top + target.height / 2);
+    await move(start.left + 2, panel.top + panel.height * fraction);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
+    await new Promise((r) => requestAnimationFrame(r));
+    await expect.poll(visualOrder).toEqual(["Person 0", "Person 1", "Person 5", "Person 2", "Person 3", "Person 4", "Person 6", "Person 7"]);
   });
 });

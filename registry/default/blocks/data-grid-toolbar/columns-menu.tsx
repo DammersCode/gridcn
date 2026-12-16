@@ -16,15 +16,15 @@ import {
   useDataGridActions,
   useDataGridAllColumns,
   useDataGridIsColumnHidden,
-  useDataGridLabels,
   useDataGridSortState,
   type AnyColumnDef,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { columnLabelText, groupPathOf, useDataGridColumnGroupModel, useDataGridIsColumnFiltered, type ColumnGroupModel } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridColumnsMenu}. */
 export type DataGridColumnsMenuProps = {
-  className?: string;
+  className?: string | undefined;
 };
 
 /** One column's visibility row; a separate component so each row subscribes to its own hidden state. */
@@ -34,7 +34,7 @@ function ColumnRow(props: { column: AnyColumnDef }): ReactNode {
   const hidden = useDataGridIsColumnHidden(column.id);
   const filtered = useDataGridIsColumnFiltered(column.id);
   const sorted = useDataGridSortState().some((sort) => sort.columnId === column.id);
-  const hint = useDataGridLabels().toolbar.columnsMenuActiveHint;
+  const hint = useToolbarLabels().toolbar.columnsMenuActiveHint;
 
   return (
     <DropdownMenuCheckboxItem
@@ -51,7 +51,7 @@ function ColumnRow(props: { column: AnyColumnDef }): ReactNode {
 type MenuSection = { key: string; heading: string | null; columns: AnyColumnDef[] };
 
 /** Consecutive columns of the same innermost group form one section, headed by the group path. */
-function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel | null): MenuSection[] {
+function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel | null, joinPath: (names: readonly string[]) => string): MenuSection[] {
   const sections: MenuSection[] = [];
   for (const column of columns) {
     const path = groupPathOf(model, column.id);
@@ -64,12 +64,12 @@ function menuSections(columns: readonly AnyColumnDef[], model: ColumnGroupModel 
     const heading =
       path.length === 0
         ? null
-        : path
-            .map((id) => {
+        : joinPath(
+            path.map((id) => {
               const def = model?.groups.get(id)?.def;
               return def ? columnLabelText(def) : id;
-            })
-            .join(" / ");
+            }),
+          );
     sections.push({ key, heading, columns: [column] });
   }
   return sections;
@@ -84,8 +84,9 @@ export function DataGridColumnsMenu(props: DataGridColumnsMenuProps): ReactNode 
   const { className } = props;
   const columns = useDataGridAllColumns();
   const model = useDataGridColumnGroupModel();
-  const sections = useMemo(() => menuSections(columns, model), [columns, model]);
-  const labels = useDataGridLabels();
+  const labels = useToolbarLabels();
+  const joinPath = labels.toolbar.columnGroupPath;
+  const sections = useMemo(() => menuSections(columns, model, joinPath), [columns, model, joinPath]);
 
   return (
     <DropdownMenu>
@@ -102,7 +103,7 @@ export function DataGridColumnsMenu(props: DataGridColumnsMenuProps): ReactNode 
           section.heading === null ? (
             section.columns.map((column) => <ColumnRow key={column.id} column={column} />)
           ) : (
-            <DropdownMenuGroup key={`${section.key}:${section.columns[0]!.id}`}>
+            <DropdownMenuGroup key={`${section.key}:${section.columns[0]?.id ?? ""}`}>
               <DropdownMenuLabel>{section.heading}</DropdownMenuLabel>
               {section.columns.map((column) => (
                 <ColumnRow key={column.id} column={column} />

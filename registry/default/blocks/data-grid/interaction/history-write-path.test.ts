@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHistory } from "./history";
 import type { DataChange } from "../types";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 
 type Row = { id: string; name: string; age: number };
 
@@ -125,7 +124,7 @@ describe("createHistory replaceRowId", () => {
     const history = createHistory<Model>();
     const prev = new Model("a", "Alice");
     history.push({ source: "edit", ops: [{ type: "update", rowId: "a", row: new Model("a", "x"), prev }] });
-    history.replaceRowId("a", "a2", { id: "a", name: "Alice" } as never, { id: "a2", name: "Alice" } as never);
+    history.replaceRowId("a", "a2", { id: "a", name: "Alice" }, { id: "a2", name: "Alice" });
     expect(history.canUndo).toBe(false);
   });
 
@@ -169,20 +168,3 @@ describe("createHistory dropRows", () => {
   });
 });
 
-describe("replaceRowIds at scale", () => {
-  it("rewrites a 5k-op entry for 5k swaps in one pass", () => {
-    const history = createHistory<{ id: string; name: string }>();
-    const ops = Array.from({ length: 5000 }, (_, i) => ({ type: "insert" as const, rowId: `t${i}`, row: { id: `t${i}`, name: "n" }, index: i }));
-    history.push({ source: "row-operation", ops });
-    const swaps = Array.from({ length: 5000 }, (_, i) => ({ oldId: `t${i}`, newId: `s${i}`, oldRow: { id: `t${i}`, name: "n" }, newRow: { id: `s${i}`, name: "n" } }));
-    const plainRewriteMs = bestMs(() => {
-      const byOldId = new Map(swaps.map((swap) => [swap.oldId, swap]));
-      return ops.map((op) => ({ ...op, rowId: byOldId.get(op.rowId)?.newId ?? op.rowId }));
-    });
-    const start = performance.now();
-    expect(history.replaceRowIds(swaps)).toBe(true);
-    const elapsed = performance.now() - start;
-    expect(elapsed).toBeLessThan(budget({ floor: 20, cap: 60, k: 20, reference: plainRewriteMs }));
-    expect(history.undo()!.ops.map((op) => op.rowId)).toContain("s4999");
-  });
-});

@@ -1,1 +1,1 @@
-export { createKyselyGridQuery, type KyselyGridQueryOptions } from "./create-kysely-grid-query";
+export { createKyselyGridQuery, type KyselyGridQueryOptions, type KyselyFragment } from "./create-kysely-grid-query";

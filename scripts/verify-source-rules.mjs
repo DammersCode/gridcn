@@ -9,8 +9,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const CHANNEL_LIST_ALLOWLIST = new Map([
   ["registry/default/blocks/data-grid/selection/compact-selection.ts", { count: 1, reason: "adopt rebuilds a structural channel that has only toArray" }],
   ["registry/default/blocks/data-grid/selection/selected-view-rows.ts", { count: 2, reason: "getSelectedViewRows returns every selected view row as a list" }],
-  ["registry/default/blocks/data-grid/body.tsx", { count: 1, reason: "reorderRows takes the dragged rows as a list, and its move plan is linear in the row count" }],
-  ["registry/default/blocks/data-grid/clipboard/use-grid-clipboard.ts", { count: 1, reason: "the column channel holds at most one member per visible column" }],
+  ["registry/default/blocks/data-grid/body.tsx", { count: 1, reason: "moveRowsAt takes the dragged rows as a list, and its move plan is linear in the row count" }],
+  ["registry/default/blocks/data-grid/clipboard/copy-scope.ts", { count: 1, reason: "the column channel holds at most one member per visible column" }],
 ]);
 
 const CHANNEL_SPREAD = /(?:\.\.\.\s*|Array\.from\(\s*)[\w.]*selection\.(?:rows|columns)\b(?!\.runs\(\))/;
@@ -83,6 +83,25 @@ function* walk(dir, pattern) {
   }
 }
 
+const FADE_GATE_MESSAGE = "gate the fade with supports-[animation-timeline:scroll()]: or @supports (animation-timeline: scroll()) so a browser without scroll timelines shows no static fade";
+/** A scroll-fade class (both axes or one edge) whose variant chain lacks the scroll-timeline gate. */
+const UNGATED_FADE_CLASS = /(?:^|[\s"'`])(?![^\s"'`;]*supports-\[animation-timeline:scroll\(\)\]:)(?:[^\s"'`;]*:)?scroll-fade(?:-[xytbselr])?(?=[\s"'`;]|$)/;
+
+/** Line numbers of a CSS file that @apply an ungated fade class outside an `@supports (animation-timeline: scroll())` block. */
+export function ungatedCssFadeLines(css) {
+  const lines = [];
+  let depth = 0;
+  let gateDepth = -1;
+  css.split(/\r?\n/).forEach((line, i) => {
+    if (gateDepth < 0 && /@supports\s*\(\s*animation-timeline:\s*scroll\(\)\s*\)/.test(line)) gateDepth = depth;
+    if (gateDepth < 0 && /@apply\b/.test(line) && UNGATED_FADE_CLASS.test(line)) lines.push(i + 1);
+    depth += (line.match(/\{/g)?.length ?? 0) - (line.match(/\}/g)?.length ?? 0);
+    // shortcut: assumes the @supports brace opens on its own line; track braces per character if a stylesheet breaks it.
+    if (gateDepth >= 0 && depth <= gateDepth) gateDepth = -1;
+  });
+  return lines;
+}
+
 export function sourceRuleProblems(root) {
   const problems = [];
   const scan = (dirs, filePattern, linePattern, message, skip = () => false) => {
@@ -96,11 +115,17 @@ export function sourceRuleProblems(root) {
     }
   };
 
-  scan(["registry/default/blocks"], /\.tsx?$/, /process\.env\.NODE_ENV/, "read the environment through isDev", (file) => basename(file) === "is-dev.ts");
+  scan(["registry/default/blocks"], /\.tsx?$/, /\bisDev\(\)/, "read process.env.NODE_ENV directly; minifiers fold the literal but not an isDev() call, so its dev code stays in production", (file) => basename(file) === "is-dev.ts");
   scan(["registry/default/blocks"], /\.tsx?$/, /\.isComposing\b/, "read IME state through isComposingKey, which also covers the Safari keyCode 229 confirm key", (file) => basename(file) === "is-composing-key.ts");
   scan(["registry/default/blocks"], /\.tsx?$/, /Math\.(?:min|max)\(\.\.\./, "reduce or loop instead of spreading into Math.min or Math.max; a large array throws RangeError");
   scan(["registry/default/blocks"], /\.tsx?$/, /\[-?\d+(?:\.\d+)?px\]/, "use a Tailwind scale value or a CSS variable with a fallback; a preset cannot change a fixed px size");
   scan(["registry/default/examples", "components", "app"], /\.tsx?$/, /toLocale(?:Date|Time)?String\(\)|Intl\.(?:NumberFormat|DateTimeFormat)\((?:undefined)?\)/, "pin the locale so server and client render the same text");
+  scan(["components", "registry/default", "app"], /\.tsx?$/, UNGATED_FADE_CLASS, FADE_GATE_MESSAGE);
+  for (const dir of ["components", "registry/default", "app"]) {
+    for (const file of walk(join(root, dir), /\.css$/)) {
+      for (const line of ungatedCssFadeLines(readFileSync(file, "utf8"))) problems.push(`${relative(root, file)}:${line} — ${FADE_GATE_MESSAGE}`);
+    }
+  }
   scan(["registry/default/examples"], /\.tsx?$/, /onDataChange=\{\(\s*(\w+)[^)]*\)\s*=>\s*\w+\(\[\.\.\.\1\]\)/, "store the array onDataChange hands over as given; a copy defeats the store's echo check");
 
   const blockFiles = [...walk(join(root, "registry", "default", "blocks"), /\.tsx?$/)].map((file) => ({

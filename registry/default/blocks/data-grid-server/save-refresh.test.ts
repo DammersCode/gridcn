@@ -95,6 +95,19 @@ describe("useSaveRefresh", () => {
     expect(m.refresh).not.toHaveBeenCalled();
   });
 
+  it("sends the rejection of an async policy to reportError", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const boom = new Error("policy down");
+    const m = mount({ onSave: async () => {}, refreshAfterSave: (() => Promise.reject(boom)) as never });
+    await m.save();
+    await flush();
+    expect(reportError.mock.calls).toEqual([[boom]]);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("a rejected promise rethrows to the grid and, with no save answered, skips the refresh", async () => {
     const m = mount({ onSave: () => Promise.reject(new Error("down")) });
     await expect(m.save()).rejects.toThrow("down");

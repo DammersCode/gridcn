@@ -1,7 +1,11 @@
 import type { FilterNode, SortSpec } from "../types";
 import { withRootJoin } from "./filter-tree";
-import { isEmptyCell, makeFilterNodeTest, type CellAccessor, type ViewIndexOptions } from "./build-view-index";
+import { isEmptyCell, makeFilterNodeTest, readThrowChecks, type CellAccessor, type ViewIndexOptions } from "./build-view-index";
 import { defaultCompareText } from "./default-compare-text";
+import { getOrThrow } from "../lib/typed";
+
+// One monomorphic reader for in-range view indices; the shared `at()` cost a megamorphic call per read here.
+const viewAt = (list: readonly number[], index: number): number => list[index] ?? 0;
 
 /**
  * Above this many touched rows, {@link updateViewIndex} refuses the incremental path and the caller
@@ -67,10 +71,11 @@ function compareOnColumn(
  * find one uniquely-correct insertion point.
  */
 export function makeViewComparator(accessor: CellAccessor, sorts: readonly SortSpec[]): (a: number, b: number) => number {
-  // Resolved ONCE per column here, not per comparison — mirrors the rebuild's per-sort resolution.
+  // Resolved once per column here, not per comparison.
   const columns = sorts.map((sort) => ({
     columnId: sort.columnId,
-    dir: (sort.direction === "asc" ? 1 : -1) as 1 | -1,
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint reads the conditional as 1 | -1, tsc widens it to number
+    dir: (sort.direction === "asc" ? 1 : -1) as 1 | -1, // a conditional of number literals widens to number
     custom: accessor.compare?.(sort.columnId),
   }));
   return (a, b) => {
@@ -86,7 +91,8 @@ export function makeViewComparator(accessor: CellAccessor, sorts: readonly SortS
 export function makeFilterPredicate(accessor: CellAccessor, filters: readonly FilterNode[]): (row: number) => boolean {
   if (filters.length === 0) return () => true;
   const tests = filters.map((node) => makeFilterNodeTest(accessor, node));
-  return (row) => tests.every((test) => test(row));
+  const readThrows = readThrowChecks(accessor, filters);
+  return (row) => tests.every((test) => test(row)) && !readThrows.some((check) => check(row));
 }
 
 /** Index in `view` where `row` belongs under `compare`; `view` must already be sorted by it. */
@@ -95,7 +101,7 @@ export function lowerBound(view: readonly number[], row: number, compare: (a: nu
   let hi = view.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (compare(view[mid]!, row) < 0) lo = mid + 1;
+    if (compare(viewAt(view, mid), row) < 0) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -105,7 +111,7 @@ export function lowerBound(view: readonly number[], row: number, compare: (a: nu
  * Rebuilds `prevViewIndex` for a value patch that touched `touchedRows` (data indices), instead of
  * re-sorting all `n` rows. Per touched row: remove it from the order, re-test filter membership
  * against the NEW values, and binary-search it back in under the identical comparator chain — so a
- * value change may also add a row to, or drop it from, the filtered set.
+ * value change can also add a row to, or drop it from, the filtered set.
  *
  * `touchedRows` must name EVERY row whose values changed since `prevViewIndex` was built (a caller
  * holding deferred batches has to pass their rows too) — every other row's key is assumed unchanged,
@@ -122,7 +128,7 @@ export function lowerBound(view: readonly number[], row: number, compare: (a: nu
  * binary-search invariant, exactly as for the default text comparator.
  */
 export function updateViewIndex(
-  prevViewIndex: readonly number[],
+  prevViewIndex: number[],
   touchedRows: readonly number[],
   accessor: CellAccessor,
   opts: ViewIndexOptions,
@@ -137,12 +143,12 @@ export function updateViewIndex(
   const compare = makeViewComparator(accessor, opts.sorts);
   const positions = locateRows(prevViewIndex, rows);
 
-  if (everyRowStaysPut(prevViewIndex, rows, positions, survives, compare)) return { viewIndex: prevViewIndex as number[], bail: null };
-  if (rows.length === 1 && positions[0] !== -1 && survives(rows[0]!)) {
-    return { viewIndex: moveRow(prevViewIndex, positions[0]!, compare), bail: null };
+  if (everyRowStaysPut(prevViewIndex, rows, positions, survives, compare)) return { viewIndex: prevViewIndex, bail: null };
+  if (rows.length === 1 && positions[0] !== -1 && survives(viewAt(rows, 0))) {
+    return { viewIndex: moveRow(prevViewIndex, viewAt(positions, 0), compare), bail: null };
   }
   if (rows.length <= SPLICE_ROW_LIMIT) return { viewIndex: spliceRows(prevViewIndex, rows, survives, compare), bail: null };
-  return { viewIndex: mergeRows(prevViewIndex, rows, survives, compare), bail: null };
+  return { viewIndex: mergeRows(prevViewIndex, rows, positions, survives, compare), bail: null };
 }
 
 /** At or below this many touched rows, `indexOf` plus `splice` beat the one-pass merge. */
@@ -156,8 +162,8 @@ function locateRows(view: readonly number[], rows: readonly number[]): number[] 
   const mark = markRows(rows);
   const positions = new Array<number>(rows.length).fill(-1);
   for (let i = 0; i < view.length; i++) {
-    const row = view[i]!;
-    if (row < mark.length && mark[row] === 1) positions[slotOf.get(row)!] = i;
+    const row = viewAt(view, i);
+    if (row < mark.length && mark[row] === 1) positions[getOrThrow(slotOf, row)] = i;
   }
   return positions;
 }
@@ -183,11 +189,11 @@ function everyRowStaysPut(
   compare: (a: number, b: number) => number,
 ): boolean {
   for (let slot = 0; slot < rows.length; slot++) {
-    const row = rows[slot]!;
-    const position = positions[slot]!;
+    const row = viewAt(rows, slot);
+    const position = viewAt(positions, slot);
     if (position === -1 || !survives(row)) return false;
-    if (position > 0 && compare(view[position - 1]!, row) >= 0) return false;
-    if (position < view.length - 1 && compare(row, view[position + 1]!) >= 0) return false;
+    if (position > 0 && compare(viewAt(view, position - 1), row) >= 0) return false;
+    if (position < view.length - 1 && compare(row, viewAt(view, position + 1)) >= 0) return false;
   }
   return true;
 }
@@ -195,17 +201,17 @@ function everyRowStaysPut(
 /** Moves the row at `position` to its sorted place: one copy of the view plus a shift of the rows it passes. */
 function moveRow(view: readonly number[], position: number, compare: (a: number, b: number) => number): number[] {
   const next = view.slice();
-  const row = next[position]!;
+  const row = viewAt(next, position);
   let low = 0;
   let high = next.length - 1;
   while (low < high) {
     const mid = (low + high) >>> 1;
-    if (compare(next[mid < position ? mid : mid + 1]!, row) < 0) low = mid + 1;
+    if (compare(viewAt(next, mid < position ? mid : mid + 1), row) < 0) low = mid + 1;
     else high = mid;
   }
   // `copyWithin` runs about 80x slower than a plain loop on a number[] in V8.
-  for (let i = position; i < low; i++) next[i] = next[i + 1]!;
-  for (let i = position; i > low; i--) next[i] = next[i - 1]!;
+  for (let i = position; i < low; i++) next[i] = viewAt(next, i + 1);
+  for (let i = position; i > low; i--) next[i] = viewAt(next, i - 1);
   next[low] = row;
   return next;
 }
@@ -229,27 +235,56 @@ function spliceRows(
   return next;
 }
 
-/** One pass that drops the touched rows, then stitches the surviving ones back in at their sorted places. */
+/** {@link lowerBound} over the entries of `view` that `mark` leaves; a marked entry still holds its old place in the order, so it is skipped. */
+function lowerBoundUnmarked(view: readonly number[], mark: Uint8Array, row: number, compare: (a: number, b: number) => number): number {
+  let lo = 0;
+  let hi = view.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    let probe = mid;
+    while (probe < hi && isMarked(mark, viewAt(view, probe))) probe++;
+    // Every entry from mid to hi is marked: a place among them is the same place among the unmarked rows.
+    if (probe === hi) hi = mid;
+    else if (compare(viewAt(view, probe), row) < 0) lo = probe + 1;
+    else hi = probe;
+  }
+  return lo;
+}
+
+const isMarked = (mark: Uint8Array, row: number): boolean => row < mark.length && mark[row] === 1;
+
+/**
+ * Binary-searches each surviving touched row into the untouched order, then copies the view in slices
+ * around the touched rows' old `positions` and their new places: no pass over every row in script.
+ */
 function mergeRows(
   view: readonly number[],
   rows: readonly number[],
+  positions: readonly number[],
   survives: (row: number) => boolean,
   compare: (a: number, b: number) => number,
 ): number[] {
   const mark = markRows(rows);
-  const rest: number[] = [];
-  for (let i = 0; i < view.length; i++) {
-    const row = view[i]!;
-    if (row >= mark.length || mark[row] !== 1) rest.push(row);
-  }
   const inserts = rows.filter(survives).sort(compare);
+  const places = inserts.map((row) => lowerBoundUnmarked(view, mark, row, compare));
+  const removals = positions.filter((position) => position !== -1).sort((a, b) => a - b);
   const parts: number[][] = [];
   let from = 0;
-  for (const row of inserts) {
-    const at = lowerBound(rest, row, compare);
-    parts.push(rest.slice(from, at), [row]);
-    from = at;
+  let k = 0;
+  const insertUpTo = (end: number) => {
+    for (; k < inserts.length && viewAt(places, k) <= end; k++) {
+      const place = Math.max(from, viewAt(places, k));
+      parts.push(view.slice(from, place), [viewAt(inserts, k)]);
+      from = place;
+    }
+  };
+  for (const removal of removals) {
+    insertUpTo(removal);
+    parts.push(view.slice(from, removal));
+    from = removal + 1;
   }
-  parts.push(rest.slice(from));
-  return ([] as number[]).concat(...parts);
+  insertUpTo(view.length);
+  parts.push(view.slice(from));
+  const joined: number[] = [];
+  return joined.concat(...parts);
 }

@@ -11,7 +11,7 @@ In scroll mode, `useDataGridServerRows` owns the sparse row array and the block 
 
 <InstallCommand item="data-grid-lazy-demo" />
 
-The status line shows the loaded rows, the 2,000-row cap (`maxLoadedRows`), and the requests started and aborted. The buttons try the failure paths. A permanent failure lasts until you press Fix backend. Evict loaded rows removes every loaded row until it scrolls into view again.
+The status line shows the loaded rows, the 2,000-row cap (`maxLoadedRows`), and the requests started and aborted. The buttons try the failure paths.
 
 ## Write the fetcher [#the-seam]
 
@@ -33,14 +33,20 @@ export function PeopleGrid() {
   const server = useDataGridServerRows<Person>({
     mode: "scroll",
     fetchRows: async ({ start, end, signal }) => {
-      const query = `offset=${start}&limit=${end - start}`;
-      const response = await fetch(`/api/people?${query}`, { signal });
+      const url = `/api/people?offset=${start}&limit=${end - start}`;
+      const response = await fetch(url, { signal });
       const answer = await response.json();
       return { rows: answer.rows, totalRowCount: answer.total };
     },
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} className="h-96" />;
+  return (
+    <DataGrid
+      aria-label="Rows"
+      {...server.gridProps}
+      columns={columns} className="h-96"
+    />
+  );
 }
 ```
 

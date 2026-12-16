@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const page = (path: string) => readFileSync(`content/docs/${path}.mdx`, "utf8").replace(/\r\n/g, "\n");
@@ -7,7 +7,7 @@ const keyboard = () => page("(reference)/cheatsheets-messages/keyboard-shortcuts
 const MESSAGE_PAGES = ["index", "setup", "data", "grid-parts", "thrown-errors", "server", "addons", "shown-text"];
 const messages = () => MESSAGE_PAGES.map((name) => page(`(reference)/cheatsheets-messages/messages/${name}`)).join("\n");
 // The generator compiles the blocks with TypeScript: about 1 s alone, several seconds under a parallel run.
-const GENERATOR_TIMEOUT_MS = 60_000;
+const GENERATOR_TIMEOUT_MS = 180_000;
 
 describe("docs-generate check", { timeout: GENERATOR_TIMEOUT_MS }, () => {
   it("finds no stale page and no message without a row", () => {
@@ -55,9 +55,25 @@ describe("messages page", () => {
   });
 
   it("has a row for each new development warning", () => {
-    for (const fragment of ["has no accessible name", "defaultData seeds the grid once", "has not settled after 30 seconds", "before the history plugin mounted", "build() found no grid", "nothing read pager"]) {
+    for (const fragment of ["has only the default accessible name", "defaultData seeds the grid once", "has not settled after 30 seconds", "before the history plugin mounted", "build() found no grid", "nothing read pager"]) {
       expect(messages(), fragment).toContain(fragment);
     }
+  });
+
+  it("has a row for each tree and detail callback that throws", () => {
+    for (const name of ["getParentId", "getRowHeight", "detailHeight", "hasDetail"]) expect(messages(), name).toContain(`${name} threw`);
+  });
+
+  it("has a row for a duplicate row id in a tree", () => {
+    expect(messages()).toContain("getRowId returned one id for more than one row of the tree");
+  });
+
+  it("has a row for a duplicate row id outside a tree", () => {
+    expect(messages()).toContain("so a write by that id changes only the first of those rows");
+  });
+
+  it("has a row for a detail toggle at the open id limit", () => {
+    expect(messages()).toContain("so toggleDetail changed nothing");
   });
 
   it("gives every row an anchor", () => {
@@ -72,12 +88,72 @@ describe("messages page", () => {
     expect(messages()).toContain("| Message | When it shows | Page |");
   });
 
+  it("has a row for each failure label", () => {
+    for (const text of ["Could not read this value.", "rows that are not loaded yet", "the rows no longer exist", "failed validation and", "Showing the first values only."]) expect(messages(), text).toContain(text);
+  });
+
   it("has a row for the rejected fetchRows error", () => {
     expect(messages()).toContain("fetchRows rejected");
   });
 
+  it("has a row for each ServerSpecError reason", () => {
+    for (const reason of ["cannot be sorted", "must follow groupBy in order", "nests groups deeper than", "holds more than <max> ids"]) expect(messages(), reason).toContain(reason);
+  });
+
   it("drops the removed class function identity warnings", () => {
     expect(messages()).not.toContain("getRowClassName identity changed");
+  });
+});
+
+describe("message scan", { timeout: GENERATOR_TIMEOUT_MS }, () => {
+  const file = "registry/default/blocks/data-grid/store/create-store.ts";
+
+  it("counts a const line that holds a message call, and skips a bare declaration", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '  const warnDup = (id: string) => isTree() || warnStoreOnce("dup", `same id ${id}`);')).toBe(true);
+    expect(isMessageSite(file, "export function warnDev(message: string): void {")).toBe(false);
+  });
+
+  it("counts a warnerOf(x)( call and a ServerSpecError throw", async () => {
+    const { isMessageSite } = await import("../scripts/docs-generate.mjs");
+    expect(isMessageSite(file, '    warnerOf(memory)("expanded depth", message);')).toBe(true);
+    expect(isMessageSite("registry/default/blocks/data-grid-server/parse-server-spec.ts", '  throw new ServerSpecError("sorts", "must be an array");')).toBe(true);
+  });
+
+  it("does not let the next label cover a failure label", async () => {
+    const { failureLabelAt } = await import("../scripts/docs-generate.mjs");
+    const lines = ['      editorTextRejected: "Could not read this value.",', '      longTextTooLong: (max) => `Too long: max ${max}`,'];
+    expect(failureLabelAt(lines, 0)).toEqual({ key: "editorTextRejected", window: lines[0] });
+    const wrapped = ["      importFailed: (count) =>", "        `${count} rows failed`,"];
+    expect(failureLabelAt(wrapped, 0)?.window).toBe(wrapped.join("\n"));
+    const keys = ['  limit: (max) => "x",', '  refused: "x",', '  rowBusyHint: "x",', '  changedByOther: "x",', '  delimiter: "x",'].map((line) => failureLabelAt([line], 0)?.key);
+    expect(keys).toEqual(["limit", "refused", "rowBusyHint", "changedByOther", undefined]);
+    const limitKeys = ['  printTruncated: (printed, total) =>', '  approximate: (count) => `x`,'].map((line) => failureLabelAt([line], 0)?.key);
+    expect(limitKeys).toEqual(["printTruncated", "approximate"]);
+  });
+
+  it("finds a label by its use as a state tooltip or title, whatever its key name", async () => {
+    const { stateLabelUses } = await import("../scripts/docs-generate.mjs");
+    const labelsOf = (src: string) => stateLabelUses(src).map((use: { label: string }) => use.label);
+    expect(labelsOf("      tooltip: tree.held ? labels.grouping.heldOpen : undefined,")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("tooltip: blocked && !readOnly ? hint(labels.contextMenu.pasteBlocked) : undefined")).toEqual(["contextMenu.pasteBlocked"]);
+    expect(labelsOf("tooltip: ok ? undefined : labels.contextMenu.rowActionReadOnly,")).toEqual(["contextMenu.rowActionReadOnly"]);
+    expect(labelsOf("<Badge title={reasons && labels.io.invalidReasonsTitle(reasons)}>")).toEqual(["io.invalidReasonsTitle"]);
+    expect(labelsOf("<Item tooltip={held ? labels.grouping.heldOpen : undefined} />")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("    confirmHint: undecidedCount > 0 ? labels.io.columnsNotMapped(undecidedCount) : null,")).toEqual(["io.columnsNotMapped"]);
+    expect(labelsOf("  const tooltip = held\n    ? labels.grouping.heldOpen\n    : undefined;\n  run();")).toEqual(["grouping.heldOpen"]);
+    expect(labelsOf("  const blockedTooltip = all ? labels.contextMenu.rowActionAllMatching : hidden ? labels.contextMenu.rowActionHiddenChecked : undefined;")).toEqual(["contextMenu.rowActionAllMatching", "contextMenu.rowActionHiddenChecked"]);
+    expect(labelsOf("<b title={labels.io.close} aria-label={open ? labels.io.open : labels.io.shut} />")).toEqual([]);
+    expect(labelsOf("title={selectedLabel ?? labels.io.chooseMapping}")).toEqual([]);
+    expect(labelsOf("title={labels.findReplace.previousTitle} disabled={!canStep}")).toEqual([]);
+    expect(stateLabelUses("a();\n  tooltip: held ? labels.grouping.heldOpen : undefined,")[0]?.line).toBe(2);
+  });
+
+  it("reads the key of a callback that prints as key threw", async () => {
+    const { callbackKeyAt } = await import("../scripts/docs-generate.mjs");
+    expect(callbackKeyAt('    reportColumnOnce(typeof grid === "object" ? grid : undefined, readOnly, column.id, "readOnly", error);')).toBe("readOnly");
+    expect(callbackKeyAt('  const link = callOnce(href, "href", () => href(value), () => null);')).toBe("href");
+    expect(callbackKeyAt("    reportOnce(storeApi, name, error);")).toBeNull();
   });
 });
 
@@ -87,6 +163,40 @@ describe("props page", { timeout: GENERATOR_TIMEOUT_MS }, () => {
     const file = "registry/default/blocks/data-grid/types.ts";
     expect(jsdocOf(file, "ColumnDef", "filter")).toContain("Filter capabilities of this column");
     expect(jsdocOf(file, "CellType", "filter")).toContain("Filter capabilities for this type");
+  });
+
+  it("routes a prop to its feature page only when the table entry is the generic all-props row", async () => {
+    const { propTarget } = await import("../scripts/docs-generate.mjs");
+    const generic = { url: "/docs/components-props/data-grid-props", anchor: "all-props" };
+    const own = { url: "/docs/rows-pages-menus/pivot", anchor: "all-props" };
+    const specific = { url: "/docs/components-props/data-grid-props", anchor: "rows-and-ids" };
+    expect(propTarget(generic, "/docs/a", "/docs/f")).toEqual({ target: "/docs/a", viaFeaturePage: true });
+    expect(propTarget(undefined, "/docs/a", "/docs/f")).toEqual({ target: "/docs/a", viaFeaturePage: true });
+    expect(propTarget(own, "/docs/a", "/docs/f").target).toBe("/docs/rows-pages-menus/pivot#all-props");
+    expect(propTarget(specific, "/docs/a", "/docs/f").viaFeaturePage).toBe(false);
+    expect(propTarget(undefined, undefined, "/docs/f").target).toBe("/docs/f");
+  });
+
+  it("sets each default value in code font and keeps a thousands separator inside the value", async () => {
+    const { codeDefault } = await import("../scripts/docs-generate.mjs");
+    expect(codeDefault("Most cells. Default 200,000. `Infinity` lifts it.")).toBe("Most cells. Default `200,000`. `Infinity` lifts it.");
+    expect(codeDefault("Sizes. Default 10, 25, 50, 100.")).toBe("Sizes. Default `10`, `25`, `50`, `100`.");
+    expect(codeDefault("Wait. Default 200, then commit.")).toBe("Wait. Default `200`, then commit.");
+    expect(codeDefault("Flag. Default true.")).toBe("Flag. Default `true`.");
+  });
+
+  it("links every provider prop of props-z to a page other than the generic all-props table", () => {
+    const page = readFileSync("content/docs/(reference)/cheatsheets-messages/props-z.mdx", "utf8");
+    const provider = page.slice(page.indexOf("## Provider props"), page.indexOf("## Root props"));
+    expect(provider.split("\n").filter((line) => line.includes("#all-props"))).toEqual([]);
+  });
+
+  it("flags a hand-written default that the JSDoc does not carry", async () => {
+    const { driftedDefaults, docsMentioning } = await import("../scripts/docs-generate.mjs");
+    expect(driftedDefaults("Waits. Default 200.", "Default 200.")).toEqual([]);
+    expect(driftedDefaults("Waits. Default 300.", "Default 200.")).toEqual(["300"]);
+    expect(driftedDefaults("Sizes. Default 10, 25, 50, 100.", "(default 10, 25, 50, 100)")).toEqual([]);
+    expect(docsMentioning("x.ts", "wait", "/** Default 200. */\n  wait?: number;\n/** Other. */\n  other?: number;")).toContain("200");
   });
 
   it("writes a default as a code span", () => {
@@ -214,17 +324,10 @@ describe("options page", () => {
 });
 
 describe("docs-generate write mode", { timeout: GENERATOR_TIMEOUT_MS }, () => {
-  it("leaves current pages untouched, including CRLF checkouts", () => {
-    const file = "content/docs/(reference)/cheatsheets-messages/messages/index.mdx";
-    const original = readFileSync(file);
-    const crlf = Buffer.from(original.toString("utf8").replace(/\r\n/g, "\n").replace(/\n/g, "\r\n"));
-    writeFileSync(file, crlf);
-    try {
-      execFileSync("node", ["scripts/docs-generate.mjs"], { stdio: "pipe" });
-      expect(readFileSync(file).equals(crlf)).toBe(true);
-    } finally {
-      writeFileSync(file, original);
-    }
+  it("counts a page as current in an LF or a CRLF checkout, and a changed page as stale", async () => {
+    const { isCurrent } = await import("../scripts/docs-generate.mjs");
+    const text = "# Title\n\nBody\n";
+    expect([isCurrent(text, text), isCurrent("# Title\r\n\r\nBody\r\n", text), isCurrent("# Title\n\nOther\n", text)]).toEqual([true, true, false]);
   });
 });
 

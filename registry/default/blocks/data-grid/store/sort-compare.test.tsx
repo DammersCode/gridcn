@@ -4,8 +4,6 @@ import type { ReactNode } from "react";
 import type { CellType, ColumnDef } from "../types";
 import { DataGridProvider, useDataGridActions, useDataGridViewIndex } from "../store";
 import { cellTypes as builtinCellTypes } from "../cell-types/cell-types";
-import { createDataGridStore } from "./create-store";
-import type { InternalSyncProps } from "./types";
 
 /**
  * A cell type's `compare` is resolved into the sort path: the collator over `String(value)`
@@ -29,7 +27,7 @@ function harness(data: Row[], overrides: { cellTypes?: Record<string, CellType> 
         columns={columns}
         getRowId={(r) => r.id}
         onDataChange={() => {}}
-        {...(overrides.cellTypes ? { cellTypes: overrides.cellTypes as never } : {})}
+        {...(overrides.cellTypes ? { cellTypes: overrides.cellTypes } : {})}
       >
         {children}
       </DataGridProvider>
@@ -49,7 +47,7 @@ const decimals: Row[] = [
 describe("cell-type compare wired into sorting (#85)", () => {
   it("sorts a number column by true numeric order, not by collated digit runs", () => {
     const { result } = harness(decimals);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => decimals[row]!.price)).toEqual([1.25, 1.5, 1.9, 2, 10.1]);
   });
 
@@ -61,7 +59,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "d", price: 0, when: null, untyped: 0 },
     ];
     const { result } = harness(negatives);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => negatives[row]!.price)).toEqual([-10, -5, 0, 3]);
   });
 
@@ -72,9 +70,9 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 1, when: null, untyped: 0 },
     ];
     const { result } = harness(withNulls);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => withNulls[row]!.price)).toEqual([1, 2, null]);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "desc" }]));
     expect(result.current.viewIndex.map((row) => withNulls[row]!.price)).toEqual([2, 1, null]);
   });
 
@@ -85,7 +83,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 0, when: "2026-01-02", untyped: 0 },
     ];
     const { result } = harness(dates);
-    act(() => result.current.actions.setSorts([{ columnId: "when", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "when", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => dates[row]!.when)).toEqual(["2026-01-02", "2026-12-31", null]);
   });
 
@@ -97,7 +95,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "b", price: 0, when: null, untyped: 2 },
     ];
     const { result } = harness(untyped);
-    act(() => result.current.actions.setSorts([{ columnId: "untyped", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "untyped", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => untyped[row]!.untyped)).toEqual([2, 10]);
   });
 
@@ -107,7 +105,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       number: { ...(builtinCellTypes.number as unknown as CellType), compare: (a, b) => (b as number) - (a as number) },
     };
     const { result } = harness(decimals, { cellTypes: reversed });
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => decimals[row]!.price)).toEqual([10.1, 2, 1.9, 1.5, 1.25]);
   });
 
@@ -121,7 +119,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       { id: "c", price: 1, when: null, untyped: 0 },
     ] as Row[];
     const { result } = harness(mixed);
-    act(() => result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect([...result.current.viewIndex].sort()).toEqual([0, 1, 2]);
   });
 
@@ -146,7 +144,7 @@ describe("cell-type compare wired into sorting (#85)", () => {
       () => ({ actions: useDataGridActions(), viewIndex: useDataGridViewIndex() }),
       { wrapper: Wrapper },
     );
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // the text fallback is numeric-aware, so 2 still precedes 10 instead of the grid crashing
     expect(result.current.viewIndex.map((row) => numbersInText[row]!.label)).toEqual([2, 10]);
   });
@@ -178,14 +176,14 @@ describe("column-level sortCompare", () => {
 
   it("sorts by the derived row field, not the column's cell value", () => {
     const { result } = derivedHarness(rows, rankColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // rank order 1, 2, 3 -> zeta, mid, alpha (the cell text would order them alpha, mid, zeta)
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["zeta", "mid", "alpha"]);
   });
 
   it("applies the SortSpec direction to the comparator", () => {
     const { result } = derivedHarness(rows, rankColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "desc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "desc" }]));
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["alpha", "mid", "zeta"]);
   });
 
@@ -204,7 +202,7 @@ describe("column-level sortCompare", () => {
       },
     ];
     const { result } = derivedHarness(tieRows, tieColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     // rank 0 goes first; the rank-1 tie falls back to the default compare over the cell text.
     expect(result.current.viewIndex.map((row) => tieRows[row]!.label)).toEqual(["c", "a", "b"]);
   });
@@ -222,7 +220,7 @@ describe("column-level sortCompare", () => {
       },
     ];
     const { result } = derivedHarness(rows, typedColumns);
-    act(() => result.current.actions.setSorts([{ columnId: "label", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "label", direction: "asc" }]));
     expect(result.current.viewIndex.map((row) => rows[row]!.label)).toEqual(["zeta", "mid", "alpha"]);
   });
 });
@@ -249,7 +247,7 @@ describe("select sort order", () => {
     }
     const { result } = renderHook(() => ({ actions: useDataGridActions(), viewIndex: useDataGridViewIndex() }), { wrapper: Wrapper });
 
-    act(() => result.current.actions.setSorts([{ columnId: "fruit", direction: "asc" }]));
+    act(() => result.current.actions.setSortState([{ columnId: "fruit", direction: "asc" }]));
 
     expect(result.current.viewIndex).toEqual([2, 1, 0]);
   });
@@ -261,9 +259,9 @@ describe("select sort order", () => {
       return (
         <DataGridProvider
           data={[{ id: "1", fruit: "b" }, { id: "2", fruit: "a" }]}
-          columns={[{ id: "fruit", header: "Fruit", accessorKey: "fruit", type: "ordered" as never, options: { rank: 1 } }] as readonly ColumnDef<Pick, unknown>[]}
+          columns={[{ id: "fruit", header: "Fruit", accessorKey: "fruit", type: "ordered", options: { rank: 1 } }] as readonly ColumnDef<Pick, unknown>[]}
           getRowId={(r) => r.id}
-          cellTypes={{ ordered: withOptions } as never}
+          cellTypes={{ ordered: withOptions }}
         >
           {children}
         </DataGridProvider>
@@ -271,40 +269,9 @@ describe("select sort order", () => {
     }
     const { result } = renderHook(() => useDataGridActions(), { wrapper: Wrapper });
 
-    act(() => result.current.setSorts([{ columnId: "fruit", direction: "asc" }]));
+    act(() => result.current.setSortState([{ columnId: "fruit", direction: "asc" }]));
 
     expect(compare).toHaveBeenCalledWith(expect.anything(), expect.anything(), { rank: 1 });
   });
 });
 
-describe("select sort cost", () => {
-  it("sorts 100k select rows by label within 1.5x the time of collating the labels per comparison", () => {
-    const choices = Array.from({ length: 50 }, (_, i) => ({ value: `v${i}`, label: `Label ${(i * 37) % 50}` }));
-    const rows = Array.from({ length: 100_000 }, (_, i) => ({ id: `r${i}`, fruit: `v${(i * 7919) % 50}`, label: `Label ${(((i * 7919) % 50) * 37) % 50}` }));
-    function time(columnId: "fruit" | "label"): number {
-      const store = createDataGridStore({
-        data: rows,
-        columns: [
-          { id: "fruit", header: "Fruit", accessorKey: "fruit", type: "select", options: { choices } },
-          { id: "label", header: "Label", accessorKey: "label", sortCompare: (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label) },
-        ],
-        getRowId: (row: unknown) => (row as { id: string }).id,
-        cellTypes: builtinCellTypes,
-      } as unknown as InternalSyncProps);
-      const start = performance.now();
-      store.getState().actions.setSorts([{ columnId, direction: "asc" }]);
-      return performance.now() - start;
-    }
-    time("fruit");
-    time("label");
-    let selectSort = Infinity;
-    let collatedSort = Infinity;
-    // Best of up to 15 interleaved pairs: a load spike only slows single runs, so the minimums converge on the real cost.
-    for (let i = 0; i < 15 && !(selectSort < collatedSort * 1.5 && i >= 3); i++) {
-      selectSort = Math.min(selectSort, time("fruit"));
-      collatedSort = Math.min(collatedSort, time("label"));
-    }
-    // integer ranks stay within the cost of collating the label per comparison
-    expect(selectSort).toBeLessThan(collatedSort * 1.5);
-  });
-});

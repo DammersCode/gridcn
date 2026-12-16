@@ -39,7 +39,14 @@ const rows: Person[] = [
 ];
 
 export function PeopleGrid() {
-  return <DataGrid defaultData={rows} columns={columns} className="h-60" />;
+  return (
+    <DataGrid
+      aria-label="Rows"
+      defaultData={rows}
+      columns={columns}
+      className="h-60"
+    />
+  );
 }
 ```
 

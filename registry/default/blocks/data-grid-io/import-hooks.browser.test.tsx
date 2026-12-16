@@ -75,15 +75,24 @@ describe("import hook points in the dialog", () => {
     expect(onImport.mock.calls[0]![0]).toEqual([{ id: "imported-0", name: "Ann", age: "3" }]);
   });
 
-  it("says the rows could not be prepared when a row hook throws, and never calls onImport", async () => {
+  it.each([
+    ["processImportRows throws", { processImportRows: () => { throw new Error("bad hook"); } }],
+    ["processImportRows rejects", { processImportRows: () => Promise.reject(new Error("bad hook")) }],
+    ["createRow throws", { createRow: () => { throw new Error("bad hook"); } }],
+    ["createRow rejects", { createRow: () => Promise.reject(new Error("bad hook")) }],
+  ] as const)("says the rows could not be prepared when %s, reports the error once, and never calls onImport", async (_name, hooks) => {
     const onImport = vi.fn();
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    await render(<Harness onImport={onImport} processImportRows={() => { throw new Error("bad hook"); }} />);
+    await render(<Harness onImport={onImport} {...(hooks as Partial<DataGridImportButtonProps<Row>>)} />);
     await openAndUpload(csv("Name,Age" + NL + "Ann,3"));
     await expect.element(page.getByText("Showing 1 of 1 rows")).toBeInTheDocument();
     await confirm();
     await expect.element(page.getByText("The rows could not be prepared for import. Check the file and try again.")).toBeInTheDocument();
     expect(onImport).not.toHaveBeenCalled();
+    expect(reportError.mock.calls.map((call) => String(call[0]))).toEqual(["Error: bad hook"]);
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -107,6 +116,32 @@ describe("import hook points in the dialog", () => {
     await confirm();
     await expect.element(page.getByRole("alert")).toBeInTheDocument();
     expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it("hands the build signal to a processCellFromClipboard that the import falls back to", async () => {
+    const onImport = vi.fn();
+    const seen: unknown[] = [];
+    await render(
+      <DataGridProvider data={[] as Row[]} columns={columns} getRowId={(r) => r.id} processCellFromClipboard={(text, ctx) => (seen.push(ctx.signal), text)}>
+        <DataGridImportButton createRow={createRow} onImport={onImport} />
+      </DataGridProvider>,
+    );
+    await openAndUpload(csv("Name,Age\nann,3"));
+    await expect.element(page.getByText("Showing 1 of 1 rows")).toBeInTheDocument();
+    await confirm();
+    await vi.waitFor(() => expect(onImport).toHaveBeenCalled());
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+
+  it("offers Close, not Cancel, once rows are written and cells were cleared", async () => {
+    await render(<Harness onImport={() => {}} />);
+    await openAndUpload(csv("Name,Age\nAnn,3\nBob,x"));
+    await expect.element(page.getByText("Showing 2 of 2 rows")).toBeInTheDocument();
+    await confirm();
+    await expect.element(page.getByText("Imported 2 rows. Age: 1 value was left empty.")).toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Close", exact: true }).first()).toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   });
 
   it("parses each cell with processCellFromText, and the value still goes through validate", async () => {

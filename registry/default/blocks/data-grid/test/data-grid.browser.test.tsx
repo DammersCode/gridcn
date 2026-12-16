@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { useEffect, useRef, useState } from "react";
-import type { ColumnDef, ColumnLayout, DataChange, Keymap, SelectionState } from "../types";
+import type { ColumnDef, ColumnLayout, DataChange, SelectionState } from "../types";
 import {
   defineColumns,
   DataGrid,
@@ -15,13 +15,17 @@ import {
 } from "../data-grid";
 import { useDataGridState } from "@/registry/default/blocks/data-grid-history/data-grid-history";
 import { GRID_ATTR, gridAttrSelector } from "../data-grid-sdk";
+import { frame, frames, stableJson as stable } from "./frame-wait.test-helper";
 // real stylesheet so Tailwind's `grid`/`overflow-auto` actually apply — without it the layout bug can't reproduce
 import "@/app/global.css";
+import { clipboardEvent, tabReachesButtonsAndLinks } from "./engine.test-helper";
 
 /** Typed `onDataChange` spy so `.mock.calls[0]` destructures as `TData[]`, not `any[]`. */
 function mockDataChangeFn<TData>() {
   return vi.fn<(next: readonly TData[], change: DataChange<TData>) => void>();
 }
+
+const renderedRowSignature = () => [...document.querySelectorAll("[aria-rowindex]")].map((el) => el.getAttribute("aria-rowindex")).join();
 
 type Row = {
   id: string;
@@ -80,12 +84,10 @@ describe("DataGrid in a real browser", () => {
   });
 
   // regression: this froze the browser tab on first ship (100k-track grid layout hang)
-  it("renders 100k rows without freezing the main thread", { timeout: 15_000 }, async () => {
-    const start = performance.now();
+  it("renders 100k rows without freezing the main thread", { timeout: 10_000 }, async () => {
     await renderGrid(100_000);
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    // a frozen main thread never reaches here; also assert it's not just slow
-    expect(performance.now() - start).toBeLessThan(10_000);
+    // a frozen main thread never reaches here: the test timeout is the hang guard
     expect(renderedDataRowCount()).toBeLessThan(80);
   });
 
@@ -101,7 +103,7 @@ describe("DataGrid in a real browser", () => {
     expect(renderedDataRowCount()).toBeLessThanOrEqual(200);
   });
 
-  it("renders 10k rows x 100 columns virtualized without stalling", { timeout: 15_000 }, async () => {
+  it("renders 10k rows x 100 columns virtualized without stalling", { timeout: 5_000 }, async () => {
     const wide = [
       ...columns,
       ...Array.from({ length: 95 }, (_, i) => ({
@@ -112,14 +114,12 @@ describe("DataGrid in a real browser", () => {
         width: 90,
       })),
     ];
-    const start = performance.now();
     await render(
       <div style={{ height: 600 }}>
         <DataGrid data={makeRows(10_000)} columns={wide} getRowId={(r) => r.id} className="h-[600px]" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
-    expect(performance.now() - start).toBeLessThan(5_000);
     expect(renderedDataRowCount()).toBeLessThan(80);
     // column virtualization: only a virtualized subset of the 100 columns render per row
     expect(document.querySelectorAll('[role="columnheader"]').length).toBeLessThan(40);
@@ -174,12 +174,12 @@ describe("DataGrid in a real browser", () => {
       const before = new Set(renderedColIndicesPerRow());
 
       grid.scrollLeft = 80 * 100; // scroll ~80 columns' worth to the right
-      await new Promise((r) => setTimeout(r, 200));
-
-      const after = new Set(renderedColIndicesPerRow());
-      expect(after).not.toEqual(before);
-      // the window should have moved meaningfully toward the higher-index columns
-      expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
+      await vi.waitFor(() => {
+        const after = new Set(renderedColIndicesPerRow());
+        expect(after).not.toEqual(before);
+        // the window should have moved meaningfully toward the higher-index columns
+        expect(Math.max(...after)).toBeGreaterThan(Math.max(...before));
+      });
     });
 
     it("keeps a pinned-left column rendered at any scrollLeft", { timeout: 15_000 }, async () => {
@@ -189,12 +189,14 @@ describe("DataGrid in a real browser", () => {
 
       expect(renderedColIndicesPerRow()).toContain(1); // pinned column is aria-colindex 1
 
+      const start = Math.max(...renderedColIndicesPerRow());
       grid.scrollLeft = 80 * 100;
-      await new Promise((r) => setTimeout(r, 200));
+      await vi.waitFor(() => expect(Math.max(...renderedColIndicesPerRow())).toBeGreaterThan(start));
       expect(renderedColIndicesPerRow()).toContain(1);
 
+      const far = Math.max(...renderedColIndicesPerRow());
       grid.scrollLeft = 5_000;
-      await new Promise((r) => setTimeout(r, 200));
+      await vi.waitFor(() => expect(Math.max(...renderedColIndicesPerRow())).toBeLessThan(far));
       expect(renderedColIndicesPerRow()).toContain(1);
     });
 
@@ -209,14 +211,12 @@ describe("DataGrid in a real browser", () => {
 
       const { unmount } = await renderWith(0);
       await expect.element(page.getByRole("grid")).toBeInTheDocument();
-      await new Promise((r) => setTimeout(r, 100)); // let the post-mount heal pass settle the window
-      const noOverscan = renderedColIndicesPerRow();
+      const noOverscan = await stable(renderedColIndicesPerRow); // the post-mount heal pass settles the window
       await unmount();
 
       await renderWith(undefined);
       await expect.element(page.getByRole("grid")).toBeInTheDocument();
-      await new Promise((r) => setTimeout(r, 100));
-      const defaultOverscan = renderedColIndicesPerRow();
+      const defaultOverscan = await stable(renderedColIndicesPerRow);
 
       // at rest (scrollLeft=0, no velocity) the start edge is already clamped at 0, so the
       // default 1-column overscan shows up exactly once, on the trailing edge
@@ -231,13 +231,13 @@ describe("DataGrid in a real browser", () => {
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
 
     grid.scrollTop = 5_000 * 36;
-    await new Promise((r) => setTimeout(r, 200));
-
-    const indices = [...document.querySelectorAll("[aria-rowindex]")]
-      .map((el) => Number(el.getAttribute("aria-rowindex")))
-      .filter((n) => n > 1);
-    const min = Math.min(...indices);
-    expect(min).toBeGreaterThan(4_000);
+    const minRowIndex = () =>
+      Math.min(
+        ...[...document.querySelectorAll("[aria-rowindex]")]
+          .map((el) => Number(el.getAttribute("aria-rowindex")))
+          .filter((n) => n > 1),
+      );
+    await vi.waitFor(() => expect(minRowIndex()).toBeGreaterThan(4_000));
     expect(renderedDataRowCount()).toBeLessThan(80);
   });
 
@@ -331,8 +331,9 @@ describe("DataGrid in a real browser", () => {
         assertCanvasCoversViewport(grid);
       }
 
-      // repeat after settle
-      await new Promise((r) => setTimeout(r, 250));
+      // repeat after the 150 ms scroll-idle debounce has run
+      await frames(15);
+      await stable(renderedRowSignature);
       assertCanvasCoversViewport(grid);
     });
 
@@ -344,12 +345,12 @@ describe("DataGrid in a real browser", () => {
 
       grid.scrollTop = 5_000 * 36;
       grid.dispatchEvent(new Event("scroll"));
-      await new Promise((r) => setTimeout(r, 200));
+      await stable(renderedRowSignature);
 
       // grid's own 1px border offsets its bounding rect from its content box, where the header sits.
       const gridRect = grid.getBoundingClientRect();
       const expectedTop = gridRect.top + grid.clientTop;
-      expect(header.getBoundingClientRect().top).toBeCloseTo(expectedTop, 0);
+      await vi.waitFor(() => expect(header.getBoundingClientRect().top).toBeCloseTo(expectedTop, 0));
     });
 
     it("keeps a pinned-left column cell at the grid's left edge after horizontal scroll", async () => {
@@ -373,13 +374,12 @@ describe("DataGrid in a real browser", () => {
 
       grid.scrollLeft = 2_000;
       grid.dispatchEvent(new Event("scroll"));
-      await new Promise((r) => setTimeout(r, 200));
-
-      const pinnedCell = document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinned", "start")}`)!;
+      const pinnedCellLeft = () => document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("pinned", "start")}`)!.getBoundingClientRect().left;
+      await stable(() => document.querySelectorAll('[role="gridcell"]').length);
       // grid's own 1px border offsets its bounding rect from its content box, where the cell sits.
       const gridRect = grid.getBoundingClientRect();
       const expectedLeft = gridRect.left + grid.clientLeft;
-      expect(pinnedCell.getBoundingClientRect().left).toBeCloseTo(expectedLeft, 0);
+      await vi.waitFor(() => expect(pinnedCellLeft()).toBeCloseTo(expectedLeft, 0));
     });
   });
 
@@ -512,14 +512,14 @@ describe("DataGrid in a real browser", () => {
       const o = origin.getBoundingClientRect();
       await origin.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: o.left + 5, clientY: o.top + 5 }));
       // pause well past the first animation frame — the loop has self-terminated by now
-      await new Promise((r) => setTimeout(r, 120));
+      await frames(8);
       // then move slowly: several small steps crossing two row boundaries
       const b = below.getBoundingClientRect();
       const steps = 6;
       for (let i = 1; i <= steps; i++) {
         const y = o.top + 5 + ((b.top + 5 - (o.top + 5)) * i) / steps;
         document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: o.left + 5, clientY: y }));
-        await new Promise((r) => setTimeout(r, 25));
+        await frames(2);
       }
       await new Promise((r) => requestAnimationFrame(r));
       document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
@@ -590,7 +590,7 @@ describe("DataGrid in a real browser", () => {
       expect(activeRect.bottom).toBeLessThanOrEqual(gridRect.bottom + 1);
     });
 
-    it("mod+Enter scrolls the active cell into view without moving it", async () => {
+    it("mod+Backspace scrolls the active cell into view without moving it", async () => {
       await renderGrid(200);
       await expect.element(page.getByRole("grid")).toBeInTheDocument();
       const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
@@ -598,16 +598,15 @@ describe("DataGrid in a real browser", () => {
 
       grid.scrollTop = 5000;
       grid.dispatchEvent(new Event("scroll"));
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await stable(renderedRowSignature);
       expect(grid.scrollTop).toBeGreaterThan(0);
 
-      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-
-      expect(grid.scrollTop).toBe(0);
-      const row0 = document.querySelector<HTMLElement>("[role='row'][aria-rowindex='2']");
-      const activeCell = row0?.querySelector<HTMLElement>("[role='gridcell'][data-active='true']");
-      expect(activeCell).not.toBeNull();
+      grid.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", ctrlKey: true, bubbles: true }));
+      await vi.waitFor(() => expect(grid.scrollTop).toBe(0));
+      await vi.waitFor(() => {
+        const row0 = document.querySelector<HTMLElement>("[role='row'][aria-rowindex='2']");
+        expect(row0?.querySelector<HTMLElement>("[role='gridcell'][data-active='true']")).not.toBeNull();
+      });
     });
 
     it("gutter and page-area pointerdowns clear the selection, fire onSelectionChange with an empty selection once, and detach the outside-click listener", async () => {
@@ -832,7 +831,7 @@ describe("DataGrid in a real browser", () => {
         ];
         for (const init of composing) {
           input.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true }));
-          await new Promise((resolve) => setTimeout(resolve, 0));
+          await frame();
           expect(cell, `${JSON.stringify(init)} on column ${col}`).toHaveAttribute(GRID_ATTR.editing, "true");
         }
         await userEvent.keyboard("{Escape}");
@@ -965,7 +964,7 @@ describe("DataGrid in a real browser", () => {
 
         // Resolve AFTER Escape — the race guard must drop this, not commit or surface an error.
         resolvers[0]!({ value: 50 });
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await frames(3);
         expect(onDataChange).not.toHaveBeenCalled();
       });
     });
@@ -1081,10 +1080,7 @@ describe("DataGrid in a real browser", () => {
         expect(onDataChange).not.toHaveBeenCalled();
         expect(document.querySelector(gridAttrSelector("editing", "true"))).not.toBeNull();
 
-        // Re-open and pick a different option — must commit (before the fix the guard latched on
-        // the rejection, so this pick was silently dropped and the edit session was stranded).
-        // The re-picked value re-validates (same as the number-editor flow), so the
-        // test resolves the second verdict with success.
+        // Re-open and pick another option: it must commit, and its re-validation resolves with success.
         await document.querySelector<HTMLElement>(`[role="gridcell"]${gridAttrSelector("editing", "true")} [aria-label="Role"]`)!.click();
         await page.getByRole("option", { name: "Owner" }).click();
         await vi.waitFor(() => expect(resolvers).toHaveLength(2));
@@ -1342,13 +1338,9 @@ describe("DataGrid in a real browser", () => {
         await userEvent.keyboard("{Enter}");
         expect(document.querySelector(gridAttrSelector("cellEditor"))).not.toBeNull();
 
-        // The select popup is modal (base-ui default): it renders an inert backdrop over the rest
-        // of the page, so a real Playwright click on an "outside" element is blocked by that
-        // backdrop's own actionability check before it ever reaches the app. Real dismissal instead
-        // happens off document-level pointerdown capture (useDismiss), so that's what's dispatched
-        // here — this is the same mechanism a genuine outside mouse press goes through.
+        // The modal select popup's inert backdrop blocks a real click, so dispatch the document-level pointerdown that useDismiss listens to.
         document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: "mouse" }));
-        await new Promise((r) => setTimeout(r, 0));
+        await frame();
 
         expect(document.querySelector(gridAttrSelector("cellEditor"))).toBeNull();
         expect(document.querySelector(gridAttrSelector("editing", "true"))).toBeNull();
@@ -1538,7 +1530,7 @@ describe("DataGrid in a real browser", () => {
             getRowId={(r) => r.id}
             className="h-[300px]"
             commands={{ logEdit: { run, scope: "editing" } }}
-            keymap={{ logEdit: ["mod+shift+e"] } as Keymap}
+            keymap={{ logEdit: ["mod+shift+e"] }}
           />
         </div>,
       );
@@ -1772,9 +1764,9 @@ describe("DataGrid in a real browser", () => {
       const dataTransfer = new DataTransfer();
       if (data?.text !== undefined) dataTransfer.setData("text/plain", data.text);
       if (data?.html !== undefined) dataTransfer.setData("text/html", data.html);
-      const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: dataTransfer });
+      const event = clipboardEvent(type, dataTransfer);
       grid.dispatchEvent(event);
-      await new Promise((r) => setTimeout(r, 0));
+      await frame();
       return dataTransfer;
     }
 
@@ -1821,9 +1813,9 @@ describe("DataGrid in a real browser", () => {
         for (const type of ["copy", "cut", "paste"] as const) {
           const dataTransfer = new DataTransfer();
           if (type === "paste") dataTransfer.setData("text/plain", "Pasted");
-          const event = new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: dataTransfer });
+          const event = clipboardEvent(type, dataTransfer);
           target.dispatchEvent(event);
-          await new Promise((r) => setTimeout(r, 0));
+          await frame();
           expect(event.defaultPrevented, `${type} from ${testId}`).toBe(false);
         }
       }
@@ -1858,9 +1850,9 @@ describe("DataGrid in a real browser", () => {
 
       const dataTransfer = new DataTransfer();
       dataTransfer.setData("text/plain", "Pasted");
-      const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: dataTransfer });
+      const event = clipboardEvent("paste", dataTransfer, { composed: true });
       input.dispatchEvent(event);
-      await new Promise((r) => setTimeout(r, 0));
+      await frame();
 
       expect(event.defaultPrevented).toBe(false);
       expect(onDataChange).not.toHaveBeenCalled();
@@ -1931,8 +1923,8 @@ describe("DataGrid in a real browser", () => {
 
         const dataTransfer = new DataTransfer();
         dataTransfer.setData("text/plain", "Pasted");
-        innerActive.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dataTransfer }));
-        await new Promise((r) => setTimeout(r, 0));
+        innerActive.dispatchEvent(clipboardEvent("paste", dataTransfer));
+        await frame();
 
         expect(onInnerChange).toHaveBeenCalledTimes(1);
         expect(onOuterChange).not.toHaveBeenCalled();
@@ -2163,7 +2155,7 @@ describe("DataGrid a11y — roving tabindex bootstrap (real keyboard Tab)", () =
     expect(grid).toHaveAttribute("tabindex", "0");
 
     await userEvent.click(document.body); // clear any focus vitest-browser-react left on mount
-    (document.querySelector("button")! as HTMLButtonElement).focus();
+    (document.querySelector<HTMLButtonElement>("button")!).focus();
     await userEvent.keyboard("{Tab}");
 
     // the root's onFocus seeds (0,0) synchronously and cell.tsx's own layout effect immediately
@@ -2199,15 +2191,17 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
     expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
   });
 
-  it("Shift+Tab from the first cell moves focus to the previous focusable element", async () => {
+  it("Shift+Tab from the first cell moves focus to the previous focusable element", async ({ skip }) => {
+    skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
     await renderBetweenButtons();
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
   });
 
-  it.each([["checkbox"], ["reorder-checkbox"]] as const)(
+  it.for(["checkbox", "reorder-checkbox"] as const)(
     "marker checkboxes, select-all and the header menu trigger are not tab stops in '%s' mode",
-    async (mode) => {
+    async (mode, { skip }) => {
+      skip(!(await tabReachesButtonsAndLinks()), "Tab skips buttons and links here, as in Safari");
       await render(
         <div>
           <button type="button">before</button>
@@ -2227,7 +2221,8 @@ describe("DataGrid a11y: Tab is not a keyboard trap", () => {
       await userEvent.click(dataCell());
       await userEvent.keyboard("{Tab}");
       expect(document.activeElement).toBe(page.getByRole("button", { name: "after" }).element());
-      await userEvent.click(dataCell());
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(dataCell());
       await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
       expect(document.activeElement).toBe(page.getByRole("button", { name: "before" }).element());
     },
@@ -2311,7 +2306,7 @@ describe("controlled selection and layout: the controlled loop adds no extra wor
         await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}");
         await new Promise((r) => requestAnimationFrame(r));
       }
-      await new Promise((r) => setTimeout(r, 100));
+      await stable(() => renderCount);
       const count = renderCount;
       await view.unmount();
       return count;
@@ -2365,7 +2360,8 @@ describe("controlled selection and layout: the controlled loop adds no extra wor
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     await new Promise((r) => requestAnimationFrame(r));
     await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(onColumnLayoutChange).toHaveBeenCalledTimes(1));
+    await frames(5);
 
     expect(onColumnLayoutChange).toHaveBeenCalledTimes(1); // one commit at release
     // The consumer feeds the fired snapshot back (echo): the width holds, no snap-back, no second commit.

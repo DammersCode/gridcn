@@ -2,19 +2,21 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { DataGridPlugin, RowBandRenderCtx } from "@/registry/default/blocks/data-grid/data-grid";
-import { isDev } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { objectIdOf, useStableByKey } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DataGridPinnedRowBand } from "./pinned-row-band";
 import { forwardSource, isPinnedRowSource, type PinnedRowSource } from "./pinned-row-source";
 import { PENDING_SERVER_AGGREGATE, type ServerAggregateResult, type ServerAggregateStatus } from "./use-data-grid-server-aggregate";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** Options for {@link useDataGridPinnedRows}. */
 export type UseDataGridPinnedRowsOptions = {
   /** Rows pinned in a sticky band directly under the header, a SEPARATE array from `data`, not indices into it. An `aggregateRow` or `serverAggregateRow` entry shows computed totals; any other entry is a row object. Omit (or pass `[]`) for no top band. */
-  topRows?: readonly unknown[];
+  topRows?: readonly unknown[] | undefined;
   /** Rows pinned in a sticky band at the viewport's bottom edge; see {@link UseDataGridPinnedRowsOptions.topRows}. */
-  bottomRows?: readonly unknown[];
+  bottomRows?: readonly unknown[] | undefined;
   /** Marks both bands while server values load, go stale, or fail: the bands dim and set `data-status`, and set `aria-busy` only while values load or go stale. Default: the status of the band's `serverAggregateRow` entries, else `"ready"`. */
-  status?: ServerAggregateStatus;
+  status?: ServerAggregateStatus | undefined;
 };
 
 /** Return value of {@link useDataGridPinnedRows}. */
@@ -47,15 +49,10 @@ class ServerResults {
 
 const EMPTY_ROWS: readonly never[] = [];
 
-const valueIds = new WeakMap<object, number>();
-let nextValueId = 0;
-
 function valueKey(value: unknown): string {
   if (typeof value === "string") return JSON.stringify(value);
   if ((typeof value !== "object" && typeof value !== "function") || value === null) return `${typeof value}:${String(value)}`;
-  let id = valueIds.get(value);
-  if (id === undefined) valueIds.set(value, (id = nextValueId++));
-  return `#${id}`;
+  return `#${objectIdOf(value)}`;
 }
 
 /** Equal own keys and values give equal keys; with `skipFunctions`, every function gives the same key. */
@@ -71,21 +68,9 @@ function entryKey(entry: unknown): string {
   return `server${shallowKey(entry.cells)}${shallowKey(entry.options, true)}`;
 }
 
-class EntriesHolder {
-  private key: string | null = null;
-  private rows: readonly unknown[] = EMPTY_ROWS;
-
-  /** The rows held for `key`: the last rows with an equal key, so a new array of equal entries keeps the identity. */
-  hold(key: string, rows: readonly unknown[]): readonly unknown[] {
-    if (key !== this.key) [this.key, this.rows] = [key, rows];
-    return this.rows;
-  }
-}
-
-// Keyed by content and held outside state, so an entry that changes on every render gives a new array instead of a render loop.
+// Keyed by content, so an entry that changes on every render keeps the held array.
 function useStableEntries(rows: readonly unknown[]): readonly unknown[] {
-  const [holder] = useState(() => new EntriesHolder());
-  const held = holder.hold(rows.map(entryKey).join("|"), rows);
+  const held = useStableByKey(rows.map(entryKey).join("|"), rows);
   useLayoutEffect(() => {
     held.forEach((entry, i) => {
       if (isPinnedRowSource(entry) && isPinnedRowSource(rows[i])) forwardSource(entry, rows[i]);
@@ -97,7 +82,7 @@ function useStableEntries(rows: readonly unknown[]): readonly unknown[] {
 function useWarnSharedServerRow(topRows: readonly unknown[], bottomRows: readonly unknown[]): void {
   const warned = useRef(false);
   useEffect(() => {
-    if (!isDev() || warned.current) return;
+    if (process.env.NODE_ENV === "production" || warned.current) return;
     const seen = new Set<unknown>();
     for (const entry of [...topRows, ...bottomRows]) {
       if (!isPinnedRowSource(entry) || entry.kind !== "server-aggregate") continue;
@@ -117,7 +102,7 @@ function useWarnSharedServerRow(topRows: readonly unknown[], bottomRows: readonl
  * that arithmetic and calls this plugin's `rowBands.render` per band segment). Cells render via the
  * same `DataGridCell`/cell-type pipeline as data rows (same columns, alignment, formatting) but
  * never edit: they have no pointer, click, or double-click handlers and no tab stop, so they are not
- * keyboard-navigable. A column's `readOnly: false` changes only their `data-readonly` attribute, unless the column has no `accessorKey` and no `setValue`.
+ * keyboard-navigable. Their cells always carry `data-readonly`.
  */
 export function useDataGridPinnedRows(options: UseDataGridPinnedRowsOptions = {}): UseDataGridPinnedRowsResult {
   const { status } = options;

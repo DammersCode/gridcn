@@ -6,7 +6,7 @@ import {
   DataGridProvider,
   useDataGridActions,
   useDataGridCellErrors,
-  useDataGridStoreApi,
+  useDataGridRawStore,
   type DataGridSyncProps,
 } from "../store";
 import { DataGrid } from "../data-grid";
@@ -46,7 +46,7 @@ function makeCustomType(validate?: (value: unknown, row: unknown) => string | nu
 function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
   const columns: readonly ColumnDef<Row, unknown>[] = [
     { id: "fruit", header: "Fruit", accessorKey: "fruit", type: "select", options: { choices: CHOICES } },
-    { id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" as never },
+    { id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" },
   ];
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -54,7 +54,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
         data={[{ id: "1", fruit: "v1", qty: 3 }, { id: "2", fruit: "v2", qty: 7 }]}
         columns={columns}
         getRowId={(r) => r.id}
-        cellTypes={{ "custom-qty": makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)) } as never}
+        cellTypes={{ "custom-qty": makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)) }}
         {...overrides}
       >
         {children}
@@ -66,7 +66,7 @@ function makeWrapper(overrides: Partial<DataGridSyncProps<Row>> = {}) {
 function useHarness() {
   const actions = useDataGridActions();
   const cellErrors = useDataGridCellErrors();
-  const store = useDataGridStoreApi();
+  const store = useDataGridRawStore();
   return { actions, cellErrors, store };
 }
 
@@ -76,7 +76,7 @@ describe("cell type `validate` as the fallback for commit validation", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit(99);
+      result.current.actions.commitEditing(99);
     });
 
     expect(result.current.store.getState().editing).not.toBeNull();
@@ -90,8 +90,8 @@ describe("cell type `validate` as the fallback for commit validation", () => {
 
     act(() => {
       result.current.actions.startEditingAt({ row: 0, col: 1 });
-      result.current.actions.commitCellEdit(99);
-      result.current.actions.commitCellEdit(4);
+      result.current.actions.commitEditing(99);
+      result.current.actions.commitEditing(4);
     });
 
     expect(onDataChange).toHaveBeenCalledTimes(1);
@@ -132,14 +132,14 @@ describe("select quick search matches the choice label, not the stored value", (
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setSearch("Cherry");
+      result.current.actions.setSearchText("Cherry");
     });
     const byLabel = result.current.store.getState().searchMatches;
     expect(byLabel).toHaveLength(1);
     expect(byLabel[0]!.columnId).toBe("fruit");
 
     act(() => {
-      result.current.actions.setSearch("v1");
+      result.current.actions.setSearchText("v1");
     });
     expect(result.current.store.getState().searchMatches).toHaveLength(0);
   });
@@ -148,7 +148,7 @@ describe("select quick search matches the choice label, not the stored value", (
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setSearch("ragon");
+      result.current.actions.setSearchText("ragon");
     });
     expect(result.current.store.getState().searchMatches).toHaveLength(1);
   });
@@ -159,7 +159,7 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v2"] }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v2"] }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([1]);
   });
@@ -168,7 +168,7 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isNoneOf", value: ["v2"] }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isNoneOf", value: ["v2"] }]);
     });
     expect(result.current.store.getState().viewIndex).not.toContain(1);
     expect(result.current.store.getState().viewIndex).toContain(0);
@@ -178,25 +178,25 @@ describe("select filters match the stored value, not the label", () => {
     const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "equals", value: "v1" }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "equals", value: "v1" }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([0]);
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "equals", value: "Cherry" }]);
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "equals", value: "Cherry" }]);
     });
     expect(result.current.store.getState().viewIndex).toEqual([]);
   });
 
   it("search still finds the label while a value filter is active", () => {
-    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper() });
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ searchMode: "highlight" }) });
 
     act(() => {
-      result.current.actions.setFilters([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v1", "v2"] }]);
-      result.current.actions.setSearch("Dragon");
+      result.current.actions.setFilterState([{ filterId: "f", columnId: "fruit", operator: "isAnyOf", value: ["v1", "v2"] }]);
+      result.current.actions.setSearchText("Dragon");
     });
     expect(result.current.store.getState().viewIndex).toEqual([0, 1]);
-    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "fruit" }]);
+    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "fruit", rowId: "2" }]);
   });
 });
 
@@ -204,13 +204,13 @@ describe("quick search falls back to the cell type's toText", () => {
   it("a type without toSearchText searches its toText output", () => {
     const tagged = { ...makeCustomType(), toText: (value: unknown) => (value == null ? "" : `#${String(value)}`) };
     const { result } = renderHook(() => useHarness(), {
-      wrapper: makeWrapper({ cellTypes: { "custom-qty": tagged } as never }),
+      wrapper: makeWrapper({ searchMode: "highlight", cellTypes: { "custom-qty": tagged } }),
     });
 
     act(() => {
-      result.current.actions.setSearch("#7");
+      result.current.actions.setSearchText("#7");
     });
-    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "qty" }]);
+    expect(result.current.store.getState().searchMatches).toEqual([{ row: 1, columnId: "qty", rowId: "2" }]);
   });
 });
 
@@ -222,23 +222,34 @@ describe("a custom type's numeric and filter capabilities", () => {
   });
 
   it("numeric renders the type's cells with tabular-nums", () => {
-    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" as never }];
+    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" }];
     const { container } = render(
       <DataGrid
         data={[{ id: "1", fruit: null, qty: 3 }]}
         columns={columns}
         getRowId={(r) => r.id}
-        cellTypes={{ "custom-qty": { ...makeCustomType(), numeric: true } } as never}
+        cellTypes={{ "custom-qty": { ...makeCustomType(), numeric: true } }}
       />,
     );
     expect(container.querySelector('[role="gridcell"]')!.className).toContain("tabular-nums");
   });
 
+  it("a replaced cellTypes entry reaches the mounted cells", () => {
+    const columns: readonly ColumnDef<Row, unknown>[] = [{ id: "qty", header: "Qty", accessorKey: "qty", type: "custom-qty" }];
+    const data = [{ id: "1", fruit: null, qty: 3 }];
+    const marked = (mark: string) => ({ ...makeCustomType(), Cell: ({ value }: { value: unknown }) => <span>{`${mark}:${String(value)}`}</span> });
+    const grid = (mark: string) => <DataGrid data={data} columns={columns} getRowId={(r) => r.id} cellTypes={{ "custom-qty": marked(mark) }} />;
+    const { container, rerender } = render(grid("old"));
+    expect(container.querySelector('[role="gridcell"]')!.textContent).toBe("old:3");
+    rerender(grid("new"));
+    expect(container.querySelector('[role="gridcell"]')!.textContent).toBe("new:3");
+  });
+
   it("filter.match decides which rows a filter keeps", () => {
     const atLeast = { ...makeCustomType(), filter: { match: (value: unknown, filter: { value?: unknown }) => Number(value) >= Number(filter.value) } };
-    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } as never }) });
+    const { result } = renderHook(() => useHarness(), { wrapper: makeWrapper({ cellTypes: { "custom-qty": atLeast } }) });
 
-    act(() => result.current.actions.setFilters([{ columnId: "qty", operator: "equals", value: "5" }]));
+    act(() => result.current.actions.setFilterState([{ columnId: "qty", operator: "equals", value: "5" }]));
 
     expect(result.current.store.getState().viewIndex).toEqual([1]);
   });
@@ -249,7 +260,7 @@ describe("cell type `validate` on the paste path", () => {
     const onValidationError = vi.fn();
     const numericQty = { ...makeCustomType((value) => (typeof value === "number" && value > 5 ? "Too big" : null)), fromText: Number };
     const { result } = renderHook(() => useHarness(), {
-      wrapper: makeWrapper({ onValidationError, cellTypes: { "custom-qty": numericQty } as never }),
+      wrapper: makeWrapper({ onValidationError, cellTypes: { "custom-qty": numericQty } }),
     });
     act(() => result.current.actions.selectCellAt({ col: 1, row: 0 }));
 

@@ -1,13 +1,14 @@
 import type { GridAction, Keymap } from "../types";
+import { at } from "../lib/typed";
 
 /**
  * Default keyboard bindings. `mod` resolves to Cmd on
  * macOS, Ctrl elsewhere; `ctrl` is the literal physical Ctrl key on every platform (used where
- * Cmd is reserved by the OS, e.g. Ctrl+Space vs. macOS Spotlight). Consumers may
+ * Cmd is reserved by the OS, e.g. Ctrl+Space vs. macOS Spotlight). Consumers can
  * override/extend via the `keymap` prop.
  */
 export const DEFAULT_KEYMAP: Keymap = {
-  // first, so they win a tie with edit and the arrows; the grid offers them on a group row only
+  // first, so they win a tie with edit and the arrows; the grid offers them on a group row and in the tree column
   toggleGroupRow: ["Enter", " "],
   expandGroupRow: ["ArrowRight"],
   collapseGroupRow: ["ArrowLeft"],
@@ -20,8 +21,8 @@ export const DEFAULT_KEYMAP: Keymap = {
   moveDownKeepSelection: ["alt+ArrowDown"],
   moveLeftKeepSelection: ["alt+ArrowLeft"],
   moveRightKeepSelection: ["alt+ArrowRight"],
-  // primary+Enter scrolls the active cell into view without moving it.
-  scrollActiveIntoView: ["mod+Enter"],
+  // Excel's Ctrl+Backspace
+  scrollActiveIntoView: ["mod+Backspace"],
   moveRowStart: ["Home"],
   moveRowEnd: ["End"],
   jumpUp: ["mod+ArrowUp"],
@@ -56,8 +57,10 @@ export const DEFAULT_KEYMAP: Keymap = {
   toggleAllRows: ["mod+shift+Enter"],
   // alt+ArrowDown is moveDownKeepSelection and Shift+F10 opens the cell context menu
   openColumnMenu: ["shift+alt+ArrowDown"],
-  // mirrors openColumnMenu; Alt+Arrow produces no character on any layout, so it never collides with AltGr
+  // Alt+Arrow produces no character on any layout, so it never collides with AltGr
   openColumnFilter: ["shift+alt+ArrowUp"],
+  // adds the column as a further sort level, like Shift+click on its header; the arrow chords of GNOME and Intel drivers are avoided
+  addSort: ["mod+shift+alt+PageDown"],
   focusSearch: ["mod+f"],
   edit: ["Enter", "F2", " "],
   cancel: ["Escape"],
@@ -72,22 +75,29 @@ export const DEFAULT_KEYMAP: Keymap = {
   // shift+alt+Arrow opens the header menu and filter; PageUp/PageDown with shift+alt is unbound in the browsers and OSes, and Alt alone never forms AltGr
   moveRowsUp: ["shift+alt+PageUp"],
   moveRowsDown: ["shift+alt+PageDown"],
-  // The keyboard path to reorder and resize columns; unbound, since every free chord collides somewhere.
-  moveColumnTowardStart: [],
-  moveColumnTowardEnd: [],
-  widenColumn: [],
-  narrowColumn: [],
-  // Enter is edit; alt+Enter was free
+  // shift+alt+Arrow/Home/End: Alt alone never forms AltGr and no browser binds these
+  moveColumnTowardStart: ["shift+alt+ArrowLeft"],
+  moveColumnTowardEnd: ["shift+alt+ArrowRight"],
+  widenColumn: ["shift+alt+End"],
+  narrowColumn: ["shift+alt+Home"],
+  // the common data grid chord for a detail panel; alt+Enter is openLink
+  toggleDetail: ["mod+Enter"],
   openLink: ["alt+Enter"],
-  // unbound: a browser or OS opens the native menu on Shift+F10 and the ContextMenu key
-  openCellMenu: [],
+  // Shift+F10 has no native menu on macOS; Windows and Linux open the same menu. The ContextMenu key stays native.
+  openCellMenu: ["shift+F10"],
 };
 
 /**
  * Every built-in action name — the `DEFAULT_KEYMAP` keys plus `typeToReplace`, which has no default
  * binding (the implicit printable-key fallback) but is still shadowable by a `commands` entry.
  */
-export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_KEYMAP) as GridAction[]), "typeToReplace"];
+export const BUILTIN_ACTIONS: readonly GridAction[] = [...(Object.keys(DEFAULT_KEYMAP) as GridAction[]), "typeToReplace"]; // Object.keys returns string[] for a keyed record
+const BUILTIN_ACTION_SET: ReadonlySet<string> = new Set(BUILTIN_ACTIONS);
+
+/** Whether `name` is one of {@link BUILTIN_ACTIONS}. */
+export function isBuiltInAction(name: string): name is GridAction {
+  return BUILTIN_ACTION_SET.has(name);
+}
 
 /**
  * Content equality for `keymap` props: the same action keys and the same binding strings in the
@@ -99,7 +109,7 @@ export function keymapContentEqual(a: Keymap | undefined, b: Keymap | undefined)
   const kb = b ? Object.keys(b) : [];
   if (ka.length !== kb.length) return false;
   for (let i = 0; i < ka.length; i++) {
-    const key = ka[i]! as GridAction;
+    const key = at(ka, i);
     if (key !== kb[i]) return false;
     const ba = a?.[key] ?? [];
     const bb = b?.[key] ?? [];

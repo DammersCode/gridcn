@@ -1,0 +1,123 @@
+---
+title: Number, currency, and percent
+description: Round, clamp, and format a number column, paste its own currency and percent text, and edit a percent in percentage points.
+icon: Percent
+type: feature
+aliases: ["number format", "number cell", "currency", "percent", "money column", "percent column", "editAsPercent"]
+---
+
+A `number` cell stores a plain number. `format` shows it as currency, a percent, or a compact number, and `locale` sets the language of that display. Paste reads the column's own currency and percent text, and `editAsPercent` lets the user edit a percent in percentage points.
+
+<ComponentPreview name="data-grid-number-format-demo" />
+
+This column stores a price and shows it as euros:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Product = { id: string; price: number | null; discount: number | null };
+
+const columns = defineColumns<Product>()([
+  {
+    id: "price",
+    header: "Price",
+    accessorKey: "price",
+    type: "number",
+    options: {
+      format: { style: "currency", currency: "EUR" },
+      locale: "de-DE",
+      decimals: 2,
+    },
+  },
+  {
+    id: "discount",
+    header: "Discount",
+    accessorKey: "discount",
+    type: "number",
+    options: {
+      format: { style: "percent" },
+      editAsPercent: true,
+      min: 0,
+      max: 1,
+    },
+  },
+]);
+```
+
+## Rounding, clamping, and stepping [#rounding]
+
+The type rounds to `decimals` and clamps to `min` and `max`, in the editor and on paste. In the editor, <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd> step the draft by `step` (default `1`) within `min` and `max`. With `decimals` set, the step is never smaller than the last decimal place.
+
+- The clamp runs before a column `validate`, so a typed, pasted, or filled value outside `min` and `max` never reaches it.
+- A value that code writes with `updateCells` is not clamped.
+- A value that `processCellFromClipboard` (paste) or `processCellFromText` (import) returns skips the clamp, unless the hook returns the result of the `fromText` it receives.
+
+## Format and locale [#format]
+
+`format` takes `Intl.NumberFormatOptions`. `locale` sets the language of `format`. Alone, it groups the digits in that language. On a column with `format`, it defaults to the grid `locale`, or `"en-US"` without one. A column without `format` ignores the grid `locale`.
+
+The editor, copy, sort, and export keep the plain number, so a stored `0.25` under `style: "percent"` shows `25%` and copies as `0.25`. When the format sets no fraction digits, `decimals` sets both the minimum and the maximum. A format that `Intl` rejects shows the plain number and logs one development warning per locale and format. A decimal string keeps its exact digits. Copy, export, search, and fill round it to `decimals`.
+
+## Paste and parse [#paste]
+
+A column without `format` and `locale` reads text without a currency or percent sign by these rules:
+
+- `1,234.50`, `1,234,567`, and `1.234,50` read as grouped numbers.
+- A single comma that is not followed by three digits is the decimal point, so `1,5` stores `1.5`.
+- `1,234` can mean `1234` or `1.234`, so the type rejects it. `1.234` stores `1.234`.
+- A bare `25` on a percent column stores `25`. The copy of a percent cell writes `0.25`, so a copy and paste keeps the value.
+
+A column with `format` or `locale` first reads text in the group and decimal symbols of its locale, as the cell shows it. On a `de-DE` column, `1.234` stores `1234` and `1,234` stores `1.234`. On an `en-US` column, `1,234` stores `1234`. Text in another shape falls back to the rules above.
+
+The copy text never reads as another number: where the locale groups with `.`, a value such as `1.234` copies and exports as `1.2340`. Fill, a replace that keeps part of the cell text, and import text that is not the file's own read the plain number only. The editor shows the plain number, so it reads the plain number first: typed `1.234` stays 1.234.
+
+Such a column also reads text with its own currency or percent sign. This applies to paste, find and replace, the editor, and import. The signs and numbers follow these rules:
+
+- The currency sign is the symbol of the format or its ISO code, such as `USD` or `eur`. The percent sign is the one of the locale. Each sign sits at the start or the end, and a minus sign can stand on either side of the currency sign.
+- The number uses the group and decimal symbols of the locale, with groups of three digits or no groups.
+- A percent sign moves the decimal point two places left without a float step, so `25%` stores exactly `0.25`. Then `decimals` and the `min` and `max` clamp apply.
+- No-break spaces count as spaces, and the minus sign `−` counts as `-`. The bidi marks of he, ar, and fa text around a sign drop out. A bidi mark between the first and the last digit rejects the text. Text with a currency or percent sign over 64 characters is rejected.
+
+| Column | Text | Stores |
+| --- | --- | --- |
+| `en-US` `USD` | `$1,234.56`, `-$5`, `USD 5` | `1234.56`, `-5`, `5` |
+| `de-DE` `EUR` | `1.234,56 €`, `1.234 €`, `1.234` | `1234.56`, `1234`, `1234` |
+| `de-CH` `CHF` | `CHF 5`, `CHF-5.00` | `5`, `-5` |
+| `en-US` percent | `25%`, `12.5%` | `0.25`, `0.125` |
+| `de-DE` percent | `25 %` | `0.25` |
+| `tr-TR` percent | `%25` | `0.25` |
+
+The type rejects any other shape, so a wrong guess never changes a value:
+
+- The symbol of another currency, and a percent sign on a currency column.
+- Compact text such as `1.2K`, unit text, and accounting negatives such as `(5)`.
+- Scientific notation with a currency or percent sign, and the lakh groups of `12,34,567`.
+
+A rejected paste or fill leaves the cell unchanged, and `onValidationError` reports it with the message `labels.grid.editorTextRejected`. A rejected typed value keeps the editor open and shows `labels.grid.editorTextRejected` as the cell error. To read other formats, set `processCellFromClipboard` for paste, or `processCellFromText` for import.
+
+Import reads only the file's own text this way. A CSV cell and a text cell of a workbook read with the currency and percent signs of the column. A numeric XLSX cell in a number, currency, or percent format imports its stored number when its text is not a plain number. A row that `processImportRows` or `parseFile` builds as a new array, and a cell text that a hook changes, read only as plain numbers.
+
+## Edit a percent in percentage points [#edit-as-percent]
+
+With `editAsPercent: true`, the editor shows and reads the value in percentage points. Use it with `format: { style: "percent" }`.
+
+- A stored `0.25` opens as `25`. A typed `25`, or `25` with the percent sign of the locale, such as `25%` in `en-US`, stores `0.25`. The editor moves the decimal point as text, so `0.07` opens as `7`.
+- `decimals`, `min`, and `max` stay in stored units. With `decimals: 4`, `0.1235` opens as `12.35`, and `max: 1` stops a typed `150` at `1`.
+- <kbd>ArrowUp</kbd> and <kbd>ArrowDown</kbd> step by `step` percentage points, default `1`. The step is never smaller than the last stored decimal place, so `decimals: 1` steps by 10 points.
+- If the user changes nothing, the value stays, also a value with more digits than the draft shows. A typed draft writes what it shows.
+- Paste, fill, import, copy, and export keep the stored units.
+
+<Callout type="warn" title="Filter bounds stay in stored units">
+  The filter row reads its bounds as stored values. On a percent column, type `0.25` to filter for 25%.
+</Callout>
+
+## Server mode [#server-mode]
+
+The browser parses the text, so the server receives plain numbers in every data mode. Filters send the stored number. `format` and `locale` stay in the browser.
+
+## Related
+
+- [Built-in cell types](/docs/cell-types/built-cell-types): every type and its options.
+- [Validation](/docs/editing-cells/validation): reject values by column.
+- [Clipboard and paste](/docs/clipboard-undo/clipboard): the paste hooks.
+- [Cell type model](/docs/concepts/cell-type-model): the value pipeline behind every type.

@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo } from "react";
 import { useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
-import { fullViewOf, effectivePage, pageUnitsOf, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { fullViewOf, effectivePage, pageUnitsOf, useDataGridSelector, viewShapeOf } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_PAGE_SIZES, pageCount } from "./pagination-math";
 import type { DataGridPaginationControls } from "./use-data-grid-pagination";
 
 /** Options of {@link useDataGridPager}. */
 export type UseDataGridPagerOptions = {
   /** Page sizes the footer offers. Default: the provider's `pageSizeOptions`, else 10, 25, 50, 100. */
-  pageSizeOptions?: readonly number[];
+  pageSizeOptions?: readonly number[] | undefined;
 };
 
 /**
@@ -24,13 +24,13 @@ export function useDataGridPager(options: UseDataGridPagerOptions = {}): { pager
   const requestedPage = useDataGridSelector<unknown, number>((s) => s.page);
   const configuredSize = useDataGridSelector<unknown, number | null>((s) => s.pageSize);
   const total = useDataGridSelector<unknown, number>((s) => pageUnitsOf(fullViewOf(s.viewIndex)));
-  const unit = useDataGridSelector<unknown, "rows" | "groups">((s) => (s.groupLayout ? "groups" : "rows"));
+  const unit = useDataGridSelector<unknown, "rows" | "groups" | "roots">((s) => (s.groupLayout ? "groups" : viewShapeOf(s) ? "roots" : "rows"));
   const pageSize = configuredSize ?? Math.max(1, total);
   const page = effectivePage(requestedPage, total, pageSize);
 
   useEffect(() => {
     if (configuredSize !== null && total > 0 && page !== requestedPage) actions.setPage(page);
-  }, [actions, configuredSize, page, requestedPage]);
+  }, [actions, configuredSize, page, requestedPage, total]);
 
   const pager = useMemo<DataGridPaginationControls>(() => {
     const lastPage = pageCount(total, pageSize);
@@ -41,7 +41,7 @@ export function useDataGridPager(options: UseDataGridPagerOptions = {}): { pager
       pageSizeOptions,
       totalRowCount: total,
       hasMore: page < lastPage,
-      ...(unit === "groups" ? { unit } : {}),
+      ...(unit === "rows" ? {} : { unit }),
       onPageChange: (next) => actions.setPage(next),
       onPageSizeChange: (next) => actions.setPageSize(next),
     };

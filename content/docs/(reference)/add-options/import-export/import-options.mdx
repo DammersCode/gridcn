@@ -46,16 +46,17 @@ Render it inside `DataGridProvider`.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/match-import-column.ts" name="ImportDefaults" />
 
-`defaultHeaderRow` defaults to `true`. Without `importDefaults`, the header row toggle is on, CSV files get a detected delimiter, and each column matches by header text.
+By default, `defaultHeaderRow` is `true`, CSV files get a detected delimiter, and each column matches by header text.
 
-The user can change every default in the open dialog.
+The user can change each default in the dialog.
 
-- With `defaultDelimiter` set, the dialog reads CSV files with that delimiter and does not detect one.
-- `mapColumn` wins over `defaultSkipColumns`. If a promise from `mapColumn` rejects, the dialog drops every answer of `mapColumn` and uses the built-in match with `defaultSkipColumns`.
+- A `defaultDelimiter` of type `CsvDelimiter` skips detection. Any other value detects one and warns in development.
+- `mapColumn` wins over `defaultSkipColumns`. If `mapColumn` throws or rejects, the dialog drops all its answers and uses the built-in match with `defaultSkipColumns`.
+- If two file columns get one grid column, from `mapColumn` or the built-in match, the later one maps to "skip".
 
 ## ImportLimits [#importlimits]
 
-`parseImportFile` rejects a file over any limit. It never cuts the file. An omitted field takes its value from `DEFAULT_IMPORT_LIMITS`, which the add-on exports.
+`parseImportFile` rejects a file over any limit and never cuts it. An omitted field takes its value from `DEFAULT_IMPORT_LIMITS`, which the add-on exports.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/parse-import-file.ts" name="ImportLimits" />
 
@@ -63,13 +64,15 @@ An XLSX part has a cap of `maxDecompressedBytes` bytes after unpacking. Without 
 
 ## Excel files [#excel-files]
 
-A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then reads the bytes: a zip file reads as XLSX, and an OLE2 file (the container of Excel 97-2003 files) reads as XLS.
+A file with an `.xlsx` or `.xls` name goes to the Excel parser. The parser then reads the bytes: a zip file reads as XLSX, and an OLE2 file (the Excel 97-2003 container) reads as XLS.
 
-- An XLSX cell comes in as the text that Excel shows, so a date, a currency, or a percentage follows its number format. A number without a format keeps 15 significant digits, so `0.1 + 0.2` comes in as `0.3`.
+- An XLSX cell comes in as the text that Excel shows, so a currency or a percentage follows its number format. A number without a format keeps 15 significant digits, so `0.1 + 0.2` comes in as `0.3`. A `date` column reads the stored date: `15/01/2024` becomes `2024-01-15`.
 - A boolean comes in as `TRUE` or `FALSE`. An error cell comes in as its code, such as `#DIV/0!`.
 - An XLS cell has no number format. A date comes in as an ISO date such as `2024-01-15`, and a date with a time comes in as `2024-01-15 13:45:00`.
 
-`valueMode: "raw"` in `importDefaults` (or in the options of `parseImportFile`) reads the stored value of each cell instead of its formatted text. A number comes in as `String(n)`, a date as ISO 8601 (`2024-01-15`, or `2024-01-15T13:45:00` with a time), and a boolean as `true` or `false`. An XLSX error cell comes in empty. A string stays as it is. CSV files ignore `valueMode`. The default is `"formatted"`.
+`valueMode: "raw"` in `importDefaults` or `parseImportFile` reads the stored value of each cell. A number comes in as `String(n)`, a date as ISO 8601 (`2024-01-15`, or `2024-01-15T13:45:00.250` with a time), and a boolean as `true` or `false`. An XLSX error cell comes in empty. CSV files ignore `valueMode`. The default is `"formatted"`.
+
+Rows a hook rebuilds read only plain numbers in `number` columns.
 
 The dialog rejects an HTML table, Excel 2003 XML, or an Excel 5.0 file with an `.xls` name. The message asks for an `.xlsx` file.
 
@@ -90,6 +93,8 @@ A damaged file, or a workbook that the size check cannot follow, gets a read-err
 If you control the open state yourself, use the dialog.
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/import-dialog.tsx" name="DataGridImportDialogProps" />
+
+<AutoTypeTable path="./registry/default/blocks/data-grid-io/import-new-columns.ts" name="ImportNewColumn" />
 
 ## Functions [#functions]
 
@@ -127,21 +132,24 @@ The function resolves to a `ParsedImportFile`:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="BuildImportedRowsOptions" />
 
-The result lists each cleared cell:
+The result lists cleared cells:
 
 <AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="BuildImportedRowsResult" />
 
 The function always returns a promise. An abort of `signal` rejects it with `"import-cancelled"`, which the add-on exports as `IMPORT_CANCELLED_MESSAGE`. When the abort lands depends on the build:
 
 - A build over 5,000 data rows, or one with `processCellFromText`, checks `signal` between chunks.
-- A smaller build checks `signal` once, after an async `createRow` settles.
-- A small build with synchronous hooks ignores `signal`.
+- A smaller build checks `signal` after an async `createRow`, after async `validate` calls, and in `validateRow`.
 
-If two entries of `mapping` name one grid column, the first entry wins, and development mode warns once for that column.
+If two entries of `mapping` name one grid column, the first wins, and development mode warns once for that column.
 
-`mapping` is a list of `ImportColumnMapping` entries: `{ importColumnIndex, gridColumnId }`, with `null` as `gridColumnId` for a skipped column. `rejected` lists `ImportRejectedCell` entries for cleared cells. `flagged` lists the cells of `validationMode: "warn"` columns that keep their value.
+`mapping` lists `ImportColumnMapping` entries. A skipped column has `null` as `gridColumnId`:
 
-With `validateRow`, the function runs once per built row, in chunks, and gets the row id from `getRowId` (default: the row index as text). A verdict entry for a mapped column clears that cell and adds it to `rejected`. An entry for a column outside the mapping adds a `flagged` cell with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict. The import dialog passes the grid's `validateRow` when `onImport` is set. The default append runs it when the rows commit.
+<AutoTypeTable path="./registry/default/blocks/data-grid-io/build-imported-rows.ts" name="ImportColumnMapping" />
+
+`rejected` lists `ImportRejectedCell` entries for cleared cells. `flagged` lists the cells of `validationMode: "warn"` columns that keep their value.
+
+`validateRow` runs once per built row and gets the row id from `getRowId` (default: the index as text). A verdict entry for a mapped column clears that cell and adds it to `rejected`. An entry for an unmapped column adds a `flagged` cell with `importColumnIndex` `-1`. A throw or a rejection gives that row no verdict, and the first of each kind goes to `reportError`. The import dialog passes the grid's `validateRow` when `onImport` is set. The default append runs it when the rows commit.
 
 ## useDataGridImportPreview [#usedatagridimportpreview]
 
@@ -160,13 +168,13 @@ To build the rows, call `build(options)` from the hook. To build them yourself, 
 - `columns` and `cellTypes`: the values from the read state.
 - `createRow`: your own function.
 
-`setMapping(importColumnIndex, gridColumnId)` sets one menu, and `null` skips the column. It does not check for a grid column that another source column already holds. `setHasHeaderRow`, `setDelimiter`, and `setSheetName` are the calls for the header toggle, the delimiter menu, and the sheet picker of your UI. `previewRows` holds at most 10 rows.
+`setMapping(importColumnIndex, gridColumnId)` sets one menu, and `null` skips the column. It does not check for a grid column that another source column already holds. `setHasHeaderRow`, `setDelimiter`, and `setSheetName` drive the header toggle, the delimiter menu, and the sheet picker. `previewRows` holds at most 10 rows.
 
 ### checkImport [#checkimport]
 
 `checkImport` runs after the build and before `onImport`. The dialog writes nothing while it runs. An answer without `rejected` entries goes on to `onImport`. An answer with entries opens a check step. The step shows the summary and the first 100 entries as row, column, and message. Its buttons are "Import anyway", which calls `onImport`, and "Back".
 
-A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`. The import can be retried. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. A `columnId` that is not a grid column shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
+A throw, a rejection, or an answer in another shape shows `labels.io.checkFailed`, and allows a retry. The dialog keeps 1,000 entries and counts the rest as "and more". A `rowIndex` is an integer inside the built rows. The step numbers rows from 1, and row 1 is the first built row, not the header row. An unknown `columnId` shows the entry without a column. A `message` is cut at 200 characters. `signal` aborts when the user cancels, closes the dialog, or loads a new file.
 
 On the server, `parseImportRows` gives the `rejected` list. See [Query layer reference](/docs/contracts/query-layer-reference#import-rows).
 
@@ -178,27 +186,28 @@ On the server, `parseImportRows` gives the `rejected` list. See [Query layer ref
 | Prop | Type | Default | What it does |
 |---|---|---|---|
 | `accept` | `DropzoneAccept` | every file | Maps MIME types to extensions, such as `{ "text/csv": [".csv"] }`. |
-| `maxFiles` | `number` | unlimited | Sets the most files per drop or pick. `1` turns off multiple files. |
-| `maxSize` | `number` | none | Sets the largest file, in bytes. |
-| `minSize` | `number` | none | Sets the smallest file, in bytes. |
+| `maxFiles` | `number` | unlimited | Most files per drop or pick. `1` takes one. `0`, less, or `NaN` takes none. |
+| `maxSize` | `number` | none | The largest file, in bytes. |
+| `minSize` | `number` | none | The smallest file, in bytes. |
 | `disabled` | `boolean` | `false` | Ignores drops, clicks, and keys. |
 | `compact` | `boolean` | `false` | Shows the zone as one row. |
 | `onDrop` | `(accepted: File[], rejections: DropzoneRejection[]) => void` | none | Receives the accepted files and the rejections after a drop or a pick. |
-| `files` | `File[]` | none | Holds the files to show. `DropzoneEmptyState` hides while it holds a file, and `DropzoneContent` lists them. |
+| `files` | `File[]` | none | Holds the files that `DropzoneContent` lists. `DropzoneEmptyState` hides while it holds one. |
 | `children` | `ReactNode` | `DropzoneEmptyState` and `DropzoneContent` | Replaces the default content. |
 | `className` | `string` | none | Merges after the built-in classes. |
 | `aria-label` | `string` | none | Names the drop surface. |
-| `accessibleDescription` | `string` | The accepted types and the size limit, in English | Replaces the screen reader description of the accepted files. `DataGridImportDialog` sets it from `labels.io.dropzoneDescription`. |
-| `aria-labelledby` | `string` | none | Names the drop surface by the element with this id. It wins over `aria-label`. |
+| `accessibleDescription` | `string` | The accepted types and the size limit, in English | Replaces the screen reader text. `DataGridImportDialog` sets it from `labels.io.dropzoneDescription`. |
+| `aria-labelledby` | `string` | none | Names the drop surface by an element id, ahead of `aria-label`. |
+| `formatSize` | `(bytes: number) => string` | `"1.5 MB"` in English | Formats each size the zone shows. |
 
-A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult`: `accepted` holds the accepted files, and `rejections` holds the rejections. `matchesAccept(file, accept)` tests one file. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
+A `DropzoneRejection` is `{ file, reasons }`. Each reason is `accept`, `maxSize`, `minSize`, or `maxFiles`. `filterFiles(files, options)` applies the same rules and returns a `FilterFilesResult` of `accepted` and `rejections`. `matchesAccept(file, accept)` tests one file, and `acceptedTypeNames(accept)` lists its extensions or MIME types. `DropzoneEmptyState` takes a `title` and a `description`. `DropzoneContent` shows its `children` in place of the file list.
 
 The root carries `data-drag-active` during a drag and `data-disabled` while `disabled` is `true`.
 
 ## Types [#types]
 
-- `ProcessCellFromText` converts the text of one imported cell. It receives the text and `{ row, column, source, signal, fromText }`. `fromText` is the own parser of the column, for the cells you do not change. The column `validate` still checks the value that the hook returns. The hook can throw or reject, and `fromText` can throw on text it cannot read. In both cases the grid rejects that one cell and reports it like unreadable text. The rest of the import goes on.
-- `ProcessImportRows` rewrites or drops the data rows before the grid maps them. It receives `{ rows, headers, mapping, signal }` and returns the rows, or `false` to cancel.
+- `ProcessCellFromText` converts the text of one imported cell. It receives the text and `{ row, column, source, signal, fromText }`. `fromText` is the own parser of the column, for the cells you do not change. The column `validate` still checks the value that the hook returns. The hook can throw or reject, and `fromText` can throw on text it cannot read. Either way the grid rejects that cell, reports it like unreadable text, and imports the rest.
+- `ProcessImportRows` rewrites or drops the data rows before the grid maps them. It receives `({ rows, headers, mapping }, { signal })` and returns the rows, or `false` to cancel.
 - `BuildImportOptions` are the options of `build()` in `useDataGridImportPreview`. They add `processImportRows` and `checkImport`. With `checkImport`, the result carries `check`.
 - `CheckImport` is the type of `checkImport`. It receives the built rows and `{ signal, mapping, fileName, sheetName, rejected }`. It returns an `ImportCheckAnswer`: `{ rejected?, summary? }`.
 - `ParseFile` parses a `File` into rows. It receives the file and `{ signal, limits, sheetName, csvDelimiter, valueMode }`.

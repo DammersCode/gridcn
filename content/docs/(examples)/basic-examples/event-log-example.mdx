@@ -17,9 +17,9 @@ The grid reports each user action through a callback prop. In the demo, every ca
 - A click, a double-click, and a right-click on a cell log `onCellClick`, `onCellDoubleClick`, and `onCellContextMenu`. A move of the active cell logs `onActiveCellChange`.
 - An edit logs `onBeforeEditStart`, then `onEditEnd`. A committed value logs `onDataChange` with the change.
 - A drag over cells logs `onSelectionChange`. The panel shows the first five rows of `details.getValues()`.
-- A header click logs `onSortChange`, because the demo sets `headerClickBehavior="sort"`. The filter menu logs `onFilterChange`.
+- A header click sorts and logs `onSortStateChange`. The filter menu logs `onFilterStateChange`.
 - A scroll logs `onRenderedRowsChange`. A column resize logs `onColumnResizing` on each drag frame and `onColumnLayoutChange` on release. A pin or a hide from the header menu logs `onColumnLayoutChange`.
-- A paste or fill that refuses a cell logs `onValidationError`. A single refused edit logs `onEditEnd` with `result: "rejected"`.
+- A paste or fill that refuses a cell logs `onValidationError`. A single refused edit logs `onEditRejected`.
 - A fill-handle drag logs one `onDataChange`.
 - Quick search logs no entry.
 - The Simulate presence highlight button calls `setPresenceHighlights` of `useDataGridPresence`. The panel logs the highlights that it sets.
@@ -27,6 +27,8 @@ The grid reports each user action through a callback prop. In the demo, every ca
 Each callback appends one entry to a capped list:
 
 ```tsx
+"use client";
+
 import { useCallback, useState } from "react";
 import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
 
@@ -48,11 +50,12 @@ export function LoggedGrid() {
   return (
     <>
       <DataGrid
+        aria-label="Rows"
+        className="h-80"
         defaultData={rows}
         columns={columns}
-        headerClickBehavior="sort"
         onDataChange={(_next, change) => record("onDataChange", change)}
-        onSortChange={(sorts) => record("onSortChange", sorts)}
+        onSortStateChange={(sorts) => record("onSortStateChange", sorts)}
       />
       <pre>{JSON.stringify(log, null, 2)}</pre>
     </>

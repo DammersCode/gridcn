@@ -10,7 +10,7 @@ The top level of `filterState` combines with `"and"` or `"or"`. Groups keep thei
 
 ## Evaluation
 
-- Client: `viewFilters(mode, filters, join)` evaluates the list as one `or` group when `join` is `"or"` and the list holds two or more entries. `buildViewIndex` takes the same `filterJoin` option.
+- Client: `viewFilters(mode, filters, { join })` evaluates the list as one `or` group when `join` is `"or"` and the list holds two or more entries. `buildViewIndex` takes the same `filterJoin` option.
 - Quick search never filters. `rowScope` ANDs on top: `rowScope AND (root filters joined by or)`.
 - Header filters edit their own top-level entry (a set entry for their column). The join does not change. Under `"or"` that entry widens the result like any other root entry, and the value list of a header filter (client and `fetchFilterValues`) is not narrowed by the other entries.
 

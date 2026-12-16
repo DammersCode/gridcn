@@ -4,7 +4,9 @@
   "pages": [
     "cell-type-contract",
     "server-rows-contract",
+    "server-request-checks",
     "query-layer-reference",
+    "query-layer-errors",
     "style-contract",
     "operation-engine-contract"
   ]

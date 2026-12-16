@@ -55,7 +55,7 @@ describe("useColumnLayout marker column integration", () => {
     const { result } = renderHook(() => useColumnLayout(internalColumns), { wrapper: wrapperWithMarkers("number") });
     expect(result.current.markerWidth).toBe(44);
     expect(result.current.template).toBe("44px 100px 120px");
-    // data-column track positions shift by the marker width — column 0 ("a") now starts at 44, not 0.
+    // Column 0 ("a") starts at 44: tracks shift by the marker width.
     expect(result.current.trackLefts).toEqual([44, 144]);
     expect(result.current.trackRights).toEqual([144, 264]);
     expect(result.current.totalWidth).toBe(264);
@@ -148,8 +148,7 @@ describe("useColumnLayout flex distribution", () => {
     act(() => {
       result.current.actions.previewColumnWidth("a", 150);
     });
-    // "a" is now fixed at its override (150), and no longer receives the leftover — "b" stays at
-    // its own base width too, since it was never given `flex`.
+    // "a" keeps its override (150) and gets no leftover; "b" has no `flex`, so it stays at its base width.
     expect(result.current.layout.widths).toEqual([150, 100]);
   });
 });

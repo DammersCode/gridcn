@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FilterNode, FilterOperator, FilterSpec } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter } from "./apply-set-filter";
+import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, planSetValuesToggles, setValuesOperator } from "./apply-set-filter";
 
 const BOTH: FilterOperator[] = ["contains", "isAnyOf", "isNoneOf"];
 const keys = ["a", "b", "c", "d", "e", "f"];
@@ -232,6 +232,14 @@ describe("planServerSetFilter", () => {
   });
 });
 
+describe("planServerSetFilter on a column without isAnyOf", () => {
+  it("writes isNoneOf of the unchecked texts", () => {
+    const known = new Map([["a", "A"], ["b", "B"], ["c", "C"]]);
+    const result = planServerSetFilter({ filters: [], columnId: "city", known, checked: new Set(["a"]), allowed: ["isNoneOf"] });
+    expect(result).toEqual({ status: "apply", filters: [{ columnId: "city", operator: "isNoneOf", value: ["B", "C"] }] });
+  });
+});
+
 describe("planServerSetFilter with coded values", () => {
   it("writes the value of a checked entry, not its label", () => {
     const known = new Map([["de", "DE"], ["fr", "FR"]]);
@@ -260,5 +268,68 @@ describe("operator choice", () => {
     const known = new Map([["a", "A"], ["b", "B"], ["c", "C"]]);
     const result = planServerSetFilter({ filters: [], columnId: "city", known, checked: new Set(["a"]), allowed: BOTH, operator: "isNoneOf" });
     expect(result).toEqual({ status: "apply", filters: [{ columnId: "city", operator: "isNoneOf", value: ["B", "C"] }] });
+  });
+});
+
+describe("planSetValuesToggles", () => {
+  const anyRow: FilterSpec = { filterId: "y", columnId: "tags", operator: "isAnyOf", value: ["blue", "green", "teal"] };
+  const noneRow: FilterSpec = { filterId: "n", columnId: "tags", operator: "isNoneOf", value: ["red", "purple"] };
+  const known = new Map([["blue", "blue"], ["green", "green"], ["red", "red"]]);
+  const run = (filters: FilterNode[], toggles: [string, boolean][]) => planSetValuesToggles({ filters, columnId: "tags", known, toggles: new Map(toggles) });
+
+  it("leaves a column with at most one set row to the other planners", () => {
+    expect(run([noneRow], [["green", false]])).toBeUndefined();
+  });
+
+  it("adds an unchecked value to the isNoneOf row and keeps every other value of both rows", () => {
+    expect(run([anyRow, noneRow], [["green", false]])).toEqual({ status: "apply", filters: [anyRow, { ...noneRow, value: ["red", "purple", "green"] }] });
+  });
+
+  it("adds a checked value to every isAnyOf row, takes it out of the isNoneOf rows, and drops an emptied isNoneOf row", () => {
+    const other: FilterSpec = { columnId: "age", operator: "gt", value: "3" };
+    const onlyRed: FilterSpec = { ...noneRow, value: ["red"] };
+    expect(run([anyRow, other, onlyRed], [["red", true]])).toEqual({ status: "apply", filters: [{ ...anyRow, value: ["blue", "green", "teal", "red"] }, other] });
+  });
+
+  it("takes an unchecked value out of the isAnyOf rows when the column holds no isNoneOf row", () => {
+    const second: FilterSpec = { columnId: "tags", operator: "isAnyOf", value: ["green", "blue"] };
+    expect(run([anyRow, second], [["green", false]])).toEqual({ status: "apply", filters: [{ ...anyRow, value: ["blue", "teal"] }, { ...second, value: ["blue"] }] });
+  });
+
+  it("leaves a set row without choices alone: every value reads checked and a toggle applies", () => {
+    const blank: FilterSpec = { filterId: "b", columnId: "tags", operator: "isAnyOf", value: [] };
+    expect(checkedKeysFromFilters([blank], "tags", ["blue", "red"])).toEqual(new Set(["blue", "red"]));
+    expect(run([blank, noneRow], [["green", false]])).toBeUndefined();
+    expect(planSetFilter({ filters: [blank], columnId: "tags", keys: ["blue", "red"], checked: new Set(["blue"]), allowed: BOTH })).toEqual({ status: "apply", filters: [blank, { columnId: "tags", operator: "isAnyOf", value: ["blue"] }] });
+  });
+
+  it("reports unchanged for a toggle that matches the rows, and blocks when nothing stays checked", () => {
+    expect(run([anyRow, noneRow], [["green", true], ["red", false]])).toEqual({ status: "unchanged" });
+    expect(run([anyRow, noneRow], [["blue", false], ["green", false]])).toEqual({ status: "blocked", reason: "none-checked" });
+  });
+
+  it("blocks a row past the entry cap", () => {
+    const full: FilterSpec = { ...noneRow, value: Array.from({ length: MAX_SET_FILTER_ENTRIES }, (_, i) => `v${i}`) };
+    expect(run([anyRow, full], [["green", false]])).toEqual({ status: "blocked", reason: "too-many" });
+  });
+});
+
+describe("setValuesOperator", () => {
+  const noneRow: FilterSpec = { columnId: "tags", operator: "isNoneOf", value: ["red", "purple"] };
+
+  it("picks isAnyOf, or isNoneOf when the column holds a top-level isNoneOf row", () => {
+    expect(setValuesOperator([], "tags")).toBe("isAnyOf");
+    expect(setValuesOperator([{ columnId: "tags", operator: "isAnyOf", value: ["red"] }], "tags")).toBe("isAnyOf");
+    expect(setValuesOperator([noneRow], "tags")).toBe("isNoneOf");
+    expect(setValuesOperator([{ join: "and", filters: [noneRow] }], "tags")).toBe("isAnyOf");
+  });
+
+  it("keeps the never-loaded values of a server isNoneOf row, and leaves the row unchanged without a toggle", () => {
+    const known = new Map([["blue", "blue"], ["green", "green"], ["red", "red"]]);
+    const filters = [noneRow];
+    const serverPlan = (checked: string[]) =>
+      planServerSetFilter({ filters, columnId: "tags", known, checked: new Set(checked), allowed: BOTH, operator: setValuesOperator(filters, "tags") });
+    expect(serverPlan(["blue"])).toEqual({ status: "apply", filters: [{ columnId: "tags", operator: "isNoneOf", value: ["green", "red", "purple"] }] });
+    expect(serverPlan(["blue", "green"])).toEqual({ status: "unchanged" });
   });
 });

@@ -9,6 +9,16 @@ function mockSchema<TValue>(
   return { "~standard": { version: 1, vendor: "mock", validate } };
 }
 
+describe("runValidatePending with a thenable schema answer", () => {
+  it("waits for a thenable that is not a native Promise", async () => {
+    // oxlint-disable-next-line unicorn/no-thenable -- a schema library that answers with its own thenable
+    const thenable = { then: (resolve: (result: { value: unknown }) => void) => resolve({ value: "parsed" }) };
+    const pending = runValidatePending(mockSchema(() => thenable as never), "raw", {});
+    expect(pending).toBeInstanceOf(Promise);
+    expect(await pending).toEqual({ value: "parsed" });
+  });
+});
+
 describe("isStandardSchema", () => {
   it("detects an object with a '~standard' key", () => {
     const schema = mockSchema((v) => ({ value: v }));
@@ -118,7 +128,7 @@ describe("runValidatePending", () => {
 
   it("returns the schema's own Promise when it is async — no wrapper allocated", async () => {
     const promise = Promise.resolve({ value: 42 });
-    const schema = mockSchema<number>(() => promise as never);
+    const schema = mockSchema<number>(() => promise);
     const pending = runValidatePending(schema, 1, {});
     expect(pending).toBe(promise);
     await promise;

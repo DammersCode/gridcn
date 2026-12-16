@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { type ColumnSpec, defineColumnMap } from "./column-map";
 import { type AdapterCapabilities, type QueryExecutor, type RowsAnswer, createGridQuery } from "./create-grid-query";
-import { bestMs, budget } from "@/registry/default/blocks/data-grid/test/perf-budget.test-helper";
 import { QueryError } from "./errors";
 import type { Predicate, RowsPlan } from "./plan";
 
@@ -194,7 +193,7 @@ describe("cursor paging: pages", () => {
     await fetch(page(spec, { start: 2, end: 4, cursor: first.nextCursor }));
     expect(show(calls[1]!.plan.where)).toBe("(qty cmp AND tenant exact AND id gt 2)");
     const plan = query.parse(page(spec, { cursor: first.nextCursor }), { context: { tenant: 1 } });
-    expect(show(query.where(plan) as Predicate)).toBe("(qty cmp AND tenant exact)");
+    expect(show(query.where(plan))).toBe("(qty cmp AND tenant exact)");
   });
 
   it("skips maxOffset for a request with a cursor, and keeps it without one", async () => {
@@ -228,7 +227,7 @@ describe("cursor paging: pages", () => {
   });
 
   it("keeps a column id such as __proto__ a plain key", async () => {
-    const proto = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text", maxLength: 8 } } as Record<string, ColumnSpec>);
+    const proto = defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text", maxLength: 8 } });
     const row: Row = {};
     Object.defineProperty(row, "__proto__", { value: "k", enumerable: true });
     Object.defineProperty(row, "id", { value: 1, enumerable: true });
@@ -332,15 +331,6 @@ describe("cursor paging: bad cursors", () => {
       `${cursor.slice(0, -2)}`,
     ];
     for (const value of bad) await expectBadCursor(fetch(page({}, { cursor: value })));
-  });
-
-  it("refuses an over-long cursor before it decodes it", async () => {
-    const { fetch } = await realCursor();
-    const decodeMs = bestMs(() => { try { JSON.parse(atob("A".repeat(5_000_000))); } catch { /* the cost under test is the decode */ } });
-    const started = performance.now();
-    await expectBadCursor(fetch(page({}, { cursor: "A".repeat(5_000_000) })));
-    const elapsed = performance.now() - started;
-    expect(elapsed).toBeLessThan(budget({ floor: 1, cap: 4, k: 0.5, reference: decodeMs }));
   });
 
   it("answers bad-cursor when the filter or the sort changed", async () => {

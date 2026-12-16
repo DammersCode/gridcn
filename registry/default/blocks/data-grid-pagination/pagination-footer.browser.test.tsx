@@ -1,7 +1,8 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { Component, useState, type ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import axe from "axe-core";
 import { DataGrid, DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridPagination } from "./use-data-grid-pagination";
 import { useDataGridServerPager } from "./use-data-grid-server-pager";
@@ -32,12 +33,12 @@ const columns = defineColumns<Row>()([
   { id: "name", header: "Name", accessorKey: "name", type: "text", width: 160 },
 ] as const);
 
-function PaginatedGrid() {
+function PaginatedGrid({ onPageChange }: { onPageChange?: () => void }) {
   const { pageData, pager } = useDataGridPagination({ data: makeRows(101), defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
-      <DataGridPaginationBar {...pager} />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGridPaginationBar {...pager} onPageChange={(page: number) => { onPageChange?.(); pager.onPageChange(page); }} />
     </div>
   );
 }
@@ -48,7 +49,7 @@ function SlidingPaginatedGrid({ windowSize }: { windowSize?: number }) {
   const { pageData, pager } = useDataGridPagination({ data: slidingRows, defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
       <DataGridPaginationBar {...pager} windowSize={windowSize} />
     </div>
   );
@@ -58,7 +59,7 @@ function CustomPaginatedGrid() {
   const { pageData, pager } = useDataGridPagination({ data: makeRows(101), defaultPageSize: 25 });
   return (
     <div style={{ height: 360, width: 400 }}>
-      <DataGrid data={pageData!} columns={columns} getRowId={(r) => r.id} className="h-72" />
+      <DataGrid data={pageData} columns={columns} getRowId={(r) => r.id} className="h-72" />
       <DataGridPaginationBar {...pager}>
         <DataGridPaginationPrev />
         <DataGridPaginationNext />
@@ -108,6 +109,18 @@ describe("DataGridPaginationBar: default layout", () => {
     await expect.element(page.getByRole("combobox", { name: "Rows per page" })).toHaveTextContent("25 / page");
   });
 
+  it("the open page-size list sits inside a region for axe", async () => {
+    await render(
+      <main>
+        <PaginatedGrid />
+      </main>,
+    );
+    await page.getByRole("combobox", { name: "Rows per page" }).click();
+    await expect.element(page.getByRole("option", { name: "50 / page" })).toBeVisible();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(results.violations.map((v) => `${v.id}:${v.nodes.length}`)).toEqual([]);
+  });
+
   it("changing the page-size select re-slices the grid and resets the visible range", async () => {
     await render(<PaginatedGrid />);
     await page.getByRole("combobox", { name: "Rows per page" }).click();
@@ -130,6 +143,21 @@ describe("DataGridPaginationBar: first/last", () => {
     await page.getByRole("button", { name: "First page" }).click();
     await expect.element(page.getByText("1–25 of 101")).toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "First page" })).toBeDisabled();
+  });
+});
+
+describe("DataGridPaginationBar: keyboard focus at the edges", () => {
+  it("keeps the focus on Next when Enter reaches the last page, and marks it aria-disabled", async () => {
+    const turn = vi.fn();
+    await render(<PaginatedGrid onPageChange={turn} />);
+    const next = page.getByRole("button", { name: "Next page" });
+    next.element().focus();
+    for (let i = 0; i < 5; i++) await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("101–101 of 101")).toBeInTheDocument();
+    expect(document.activeElement).toBe(next.element());
+    expect(turn).toHaveBeenCalledTimes(4); // the fifth Enter is blocked
+    await expect.element(next).toHaveAttribute("aria-disabled", "true");
+    expect(next.element().hasAttribute("disabled")).toBe(false);
   });
 });
 

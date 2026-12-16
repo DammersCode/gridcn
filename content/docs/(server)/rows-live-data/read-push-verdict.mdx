@@ -19,12 +19,16 @@ aliases: ["UpdateCellsVerdict", "skipped patches", "skip reason", "updateCells r
 | `unknown-row` | The row id is not in `data`. |
 | `unknown-column` | The column id is not a known column. |
 | `hole` | The id is the placeholder id of an unloaded scroll-mode row. A push by the real id of a row that is not loaded gets `unknown-row`. |
-| `readonly` | A call with no `source` on a `readOnly` grid gets it. A call with another `source` gets it when the grid is `readOnly`, the column is read-only, or the row is read-only through `readOnly(row)`. A `"stream"` call gets this reason for a column with no write path (`accessorFn` without `setValue`). |
+| `readOnly` | A call with a `source` other than `"stream"` gets it on a `readOnly` grid, a read-only column, or a row that `readOnly(row)` marks. A `"stream"` call gets it only for a column with no write path (`accessorFn` without `setValue`). |
 | `saving` | A stream call: the row has a save in flight. The grid holds the patch and applies it once the row's save settles. A later push to the same cell replaces it. |
 | `limit` | A stream call: the call carried more than 100,000 patches, and this patch came after them. |
-| `no-source` | The call passed no `source`. The grid writes nothing. Pass `{ source: "stream" }` or `{ source: "edit" }`. |
+| `server-held` | A call with a user gesture source while `useDataGridServerRows` holds the rows of the previous spec. The gesture sources are `paste`, `fill`, `cut`, `delete`, `replace`, `row-operation`, `history`, and `import`. Pass `source: "stream"` or `"edit"` for a write of your own, or wait for the answers. |
+| `no-source` | The call passed no `source`. The grid checks this first, so every patch of the call gets it. The grid writes nothing. Pass `{ source: "stream" }` or `{ source: "edit" }`. |
 | `invalid` | The column's `validate` rejected the value. |
+| `id-taken` | The write gives the row an id that another row holds, or that an earlier patch of the call gave another row. |
 | `no-op` | The value equals the current value. |
+
+<ComponentPreview name="data-grid-push-verdict-demo" />
 
 ## Read the verdict [#read-verdict]
 

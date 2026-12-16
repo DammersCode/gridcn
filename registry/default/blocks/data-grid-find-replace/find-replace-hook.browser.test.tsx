@@ -34,6 +34,10 @@ function Harness({ onDataChange, withHidden, ...options }: UseDataGridFindReplac
   );
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 async function replaceAll(): Promise<void> {
   await page.getByRole("gridcell").first().click();
   await userEvent.keyboard("{Shift>}{Alt>}{Enter}{/Alt}{/Shift}");
@@ -70,7 +74,7 @@ describe("processReplace", () => {
     await replaceAll();
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 replaced");
     expect(processReplace.mock.calls[0]![0].plan.patches).toHaveLength(2);
-    expect(processReplace.mock.calls[0]![0]).toHaveProperty("signal");
+    expect((processReplace.mock.calls[0] as unknown[])[1]).toHaveProperty("signal");
     const written = onDataChange.mock.calls.at(-1)![0] as Row[];
     expect(written.map((row) => row.name)).toEqual(["pin one", "needle two", "plain"]);
   });
@@ -111,9 +115,14 @@ describe("processReplace", () => {
 
   it("cancels when the hook throws or returns something that is not a plan", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const throwing = await render(<Harness processReplace={() => Promise.reject(new Error("no"))} />);
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    const no = new Error("no");
+    const throwing = await render(<Harness processReplace={() => Promise.reject(no)} />);
     await replaceAll();
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("Replace cancelled");
+    expect(reportError.mock.calls).toEqual([[no]]);
+    vi.unstubAllGlobals();
     await throwing.unmount();
     await render(<Harness processReplace={(() => ({ patches: "all" })) as never} />);
     await replaceAll();
@@ -125,14 +134,14 @@ describe("processReplace", () => {
     const onDataChange = vi.fn();
     let release!: (value: { patches: { rowId: string; columnId: string; value: string }[]; skipped: never[]; remaining: boolean }) => void;
     const processReplace = vi.fn(() => new Promise<{ patches: { rowId: string; columnId: string; value: string }[]; skipped: never[]; remaining: boolean }>((resolve) => (release = resolve)));
-    await render(<Harness processReplace={processReplace as never} onDataChange={onDataChange} />);
+    await render(<Harness processReplace={processReplace} onDataChange={onDataChange} />);
     await replaceAll();
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalled());
     await userEvent.click(page.getByRole("textbox", { name: "Find" }));
     await userEvent.keyboard("s");
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("No results");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -141,20 +150,20 @@ describe("processReplace", () => {
     type Plan = { patches: { rowId: string; columnId: string; value: string }[]; skipped: never[]; remaining: boolean };
     let release!: (value: Plan) => void;
     const processReplace = vi.fn(() => new Promise<Plan>((resolve) => (release = resolve)));
-    await render(<Harness processReplace={processReplace as never} onDataChange={onDataChange} />);
+    await render(<Harness processReplace={processReplace} onDataChange={onDataChange} />);
     await replaceAll();
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalledTimes(1));
     await userEvent.click(page.getByRole("textbox", { name: "Replace with" }));
     await userEvent.keyboard("x");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
 
     await userEvent.click(page.getByRole("button", { name: "Replace all" }));
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalledTimes(2));
     await userEvent.click(page.getByRole("button", { name: "Match case" }));
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -163,13 +172,13 @@ describe("processReplace", () => {
     type Plan = { patches: { rowId: string; columnId: string; value: string }[]; skipped: never[]; remaining: boolean };
     let release!: (value: Plan) => void;
     const processReplace = vi.fn(() => new Promise<Plan>((resolve) => (release = resolve)));
-    await render(<Harness processReplace={processReplace as never} onDataChange={onDataChange} />);
+    await render(<Harness processReplace={processReplace} onDataChange={onDataChange} />);
     await replaceAll();
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalled());
     await userEvent.click(page.getByRole("textbox", { name: "Find" }));
     await userEvent.keyboard("s");
     release({ patches: [{ rowId: "a", columnId: "name", value: "stale" }], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 
@@ -187,15 +196,15 @@ describe("processReplace", () => {
     const onDataChange = vi.fn();
     let release!: (value: false | { patches: never[]; skipped: never[]; remaining: boolean }) => void;
     const processReplace = vi.fn(() => new Promise<false | { patches: never[]; skipped: never[]; remaining: boolean }>((resolve) => (release = resolve)));
-    await render(<Harness processReplace={processReplace as never} onDataChange={onDataChange} />);
+    await render(<Harness processReplace={processReplace} onDataChange={onDataChange} />);
     await replaceAll();
     await vi.waitFor(() => expect(processReplace).toHaveBeenCalled());
-    const signal = (processReplace.mock.calls as unknown as [{ signal: AbortSignal }][])[0]![0].signal;
+    const signal = (processReplace.mock.calls as unknown as [unknown, { signal: AbortSignal }][])[0]![1].signal;
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
     expect(signal.aborted).toBe(true);
     release({ patches: [], skipped: [], remaining: false });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await frames(10);
     expect(onDataChange).not.toHaveBeenCalled();
   });
 });

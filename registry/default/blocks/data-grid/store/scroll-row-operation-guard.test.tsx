@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { holeRowId } from "../data-grid-sdk";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import { viewIndexes } from "@/registry/default/blocks/data-grid/types";
 
 type Row = { id: string; name: string };
@@ -19,7 +19,7 @@ function sparse(): (Row | undefined)[] {
 function mount() {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const onDataChange = vi.fn<(next: readonly Row[], change: DataChange<Row>) => void>();
@@ -93,8 +93,8 @@ describe("row operations over unloaded lazy rows", () => {
   it("insertRows anchored on a hole inserts nothing, above or below", () => {
     spyWarn();
     const m = mount();
-    act(() => m.actions().insertRows(2, 1, "above"));
-    act(() => m.actions().insertRows(3, 2, "below"));
+    act(() => m.actions().insertRowsAt(2, 1, "above"));
+    act(() => m.actions().insertRowsAt(3, 2, "below"));
     expect(m.length()).toBe(6);
     expect(m.onDataChange).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
@@ -102,7 +102,7 @@ describe("row operations over unloaded lazy rows", () => {
 
   it("insertRow anchored on a loaded row still inserts", () => {
     const m = mount();
-    act(() => m.actions().insertRow(1, "below"));
+    act(() => m.actions().insertRowsAt(1, 1, "below"));
     expect(m.length()).toBe(7);
   });
 
@@ -111,7 +111,7 @@ describe("row operations over unloaded lazy rows", () => {
     const m = mount();
     act(() => m.actions().deleteRowsAt(viewIndexes([2])));
     act(() => m.actions().duplicateRowsAt(viewIndexes([2])));
-    act(() => m.actions().insertRow(2, "below"));
+    act(() => m.actions().insertRowsAt(2, 1, "below"));
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });

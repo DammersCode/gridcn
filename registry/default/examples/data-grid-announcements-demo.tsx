@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   DataGridBody,
   DataGridHeader,
   DataGridProvider,
   DataGridRoot,
   defineColumns,
+  useDataGridLabels,
+  useDataGridLiveAnnouncement,
 } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
 import { generateDemoRows, type DemoRow } from "./demo-data";
@@ -17,34 +19,20 @@ const columns = defineColumns<DemoRow>()([
   { id: "score", header: "Logins (30 days)", accessorKey: "score", type: "number", width: 90, flex: 1 },
 ] as const);
 
-function useSpokenText(): string {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    let regionObserver: MutationObserver | undefined;
-    const read = (region: Element) => {
-      const spoken = region.textContent?.trim();
-      if (spoken) setText(spoken);
-    };
-    const attach = (): boolean => {
-      const region = document.querySelector("[data-grid-live-region]");
-      if (!region) return false;
-      regionObserver = new MutationObserver(() => read(region));
-      regionObserver.observe(region, { childList: true, characterData: true, subtree: true });
-      return true;
-    };
-    const bodyObserver = new MutationObserver(() => attach() && bodyObserver.disconnect());
-    if (!attach()) bodyObserver.observe(document.body, { childList: true });
-    return () => {
-      bodyObserver.disconnect();
-      regionObserver?.disconnect();
-    };
-  }, []);
-  return text;
+/** This grid announces only checked rows and result counts. A grid with more features has more kinds. */
+function LastAnnouncement(): ReactNode {
+  const record = useDataGridLiveAnnouncement();
+  const { grid } = useDataGridLabels();
+  const spoken = record === null ? "none yet" : record.kind === "rowsChecked" ? grid.rowsChecked(record.count) : record.count === 0 ? grid.noResults : grid.resultsCount(record.count);
+  return (
+    <p className="m-0 min-h-6 rounded-md border px-2 py-1 text-sm" aria-hidden="true">
+      Last announcement: <span className="font-medium">{spoken}</span>
+    </p>
+  );
 }
 
 export default function DataGridAnnouncementsDemo(): ReactNode {
   const rows = useMemo(() => generateDemoRows(50), []);
-  const spoken = useSpokenText();
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -52,11 +40,9 @@ export default function DataGridAnnouncementsDemo(): ReactNode {
         Check rows with the markers or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, or filter a column.
         The line below shows the text a screen reader hears from the grid&apos;s live region.
       </p>
-      <p className="m-0 min-h-6 rounded-md border px-2 py-1 text-sm" aria-hidden="true">
-        Last announcement: <span className="font-medium">{spoken || "none yet"}</span>
-      </p>
       <DataGridProvider defaultData={rows} columns={columns} rowMarkers="checkbox" announceResults>
-        <DataGridRoot className="h-[360px]" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
+        <LastAnnouncement />
+        <DataGridRoot aria-label="People" className="h-[360px]" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>

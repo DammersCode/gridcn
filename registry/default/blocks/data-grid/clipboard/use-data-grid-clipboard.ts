@@ -2,10 +2,12 @@
 
 import { useCallback, useMemo } from "react";
 import { serializeCells } from "./serialize-cells";
-import { useDataGridActions, useDataGridInternalActions, useDataGridStoreApi, type DataGridStoreState } from "../store";
+import { useDataGridActions, useDataGridInternalActions, useDataGridRawStore, type DataGridStoreState } from "../store";
 import { rowIdAtViewRow } from "../store/compute";
+import { checkedRowsUnloaded, checkedRowsView } from "../store/checked-rows";
 import { useBulkGeneration } from "../validation/bulk-generation";
-import { copyScopeCellIds, pasteText, resolveCopyScope, serializeCopyScope } from "./use-grid-clipboard";
+import { copyCells, pasteGuards, pasteRefused, pasteText } from "./use-grid-clipboard";
+import { copyScopeCellIds, resolveCopyScope } from "./copy-scope";
 
 /** The paste result: `"ok"` (a paste started), `"permission-denied"`, `"empty"` (no text on the clipboard), or `"refused"` (the grid started no paste). */
 export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "refused";
@@ -13,7 +15,7 @@ export type PasteFromClipboardResult = "ok" | "permission-denied" | "empty" | "r
 /** Options for {@link useDataGridClipboard}. */
 export type UseDataGridClipboardOptions = {
   /** Prefix formula-like cells with `'` in the copied text and HTML (see {@link serializeCells}); default: the grid's `sanitizeClipboardFormulas` prop. */
-  sanitizeFormulas?: boolean;
+  sanitizeFormulas?: boolean | undefined;
 };
 
 /** Whether a view rebuild kept the range (only its anchor followed the cursor) or collapsed it onto the cursor's record and column. */
@@ -113,24 +115,26 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
   const { sanitizeFormulas } = options;
   const actions = useDataGridActions();
   const internalActions = useDataGridInternalActions();
-  const storeApi = useDataGridStoreApi();
+  const storeApi = useDataGridRawStore();
   const guard = useBulkGeneration();
 
   const copy = useCallback((): Promise<"ok" | "fallback" | "failed" | "no-selection"> => {
-    const s = storeApi.getState();
+    const s = checkedRowsView(storeApi.getState());
     const scope = resolveCopyScope(s);
     if (!scope) return Promise.resolve("no-selection");
-    const { text, html } = serializeCells(serializeCopyScope(s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
+    const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
     return writeToClipboard(text, html);
   }, [storeApi, sanitizeFormulas]);
 
   const cut = useCallback(async (): Promise<"ok" | "fallback" | "failed" | "no-selection" | "refused"> => {
-    const s = storeApi.getState();
+    const s = checkedRowsView(storeApi.getState());
     // the open editor would commit its draft over the cleared cell
     if (s.editing) return "refused";
+    const unloaded = checkedRowsUnloaded(s, true);
+    if (unloaded) return storeApi.setState(unloaded), "refused";
     const scope = resolveCopyScope(s);
     if (!scope) return "no-selection";
-    const { text, html } = serializeCells(serializeCopyScope(s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
+    const { text, html } = serializeCells(copyCells(storeApi, s, scope), { sanitizeFormulas: sanitizeFormulas ?? s.sanitizeClipboardFormulas });
     const { rowIds, columnIds } = copyScopeCellIds(s, scope);
     const result = await writeToClipboard(text, html);
     // A view rebuild keeps, drops, or collapses the range; a new or cleared range from the user cancels the delete.
@@ -145,7 +149,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
 
   const pasteFromClipboard = useCallback(async (): Promise<PasteFromClipboardResult> => {
     const before = storeApi.getState();
-    if (before.readOnly || before.editing) return "refused";
+    if (pasteRefused(before)) return "refused";
     let text: string;
     try {
       text = await navigator.clipboard.readText();
@@ -154,7 +158,7 @@ export function useDataGridClipboard(options: UseDataGridClipboardOptions = {}):
     }
     if (!text) return "empty";
     const s = storeApi.getState();
-    const applied = pasteText(s, actions, text, guard, storeApi);
+    const applied = pasteText(s, actions, text, pasteGuards.get(storeApi) ?? guard, storeApi);
     return applied ? "ok" : "refused";
   }, [storeApi, actions, guard]);
 

@@ -1,9 +1,9 @@
 export const HEADLINE = "A React data grid you own";
-export const SUBLINE = "Range selection, paste from Excel, a fill handle and undo, free under Apache‑2.0. One shadcn command copies the source into your app.";
+export const SUBLINE = "Range selection, paste from Excel, a fill handle and undo, free under Apache‑2.0.";
 
 export const perfStats = [
   {
-    value: "200 ms limit",
+    value: "700 ms floor",
     title: "Long-task budget of the fast-scroll test",
     detail: "The tests scroll 100,000 rows in real Chromium and fail when frame rate, long tasks or blank rows cross a limit.",
     source: "Benchmark results: thresholds",
@@ -17,7 +17,7 @@ export const perfStats = [
     href: "/docs/performance/benchmark-results#sort-speed",
   },
   {
-    value: "190 KiB",
+    value: "244 KiB",
     title: "Core grid, gzip",
     detail: "A minified esbuild build of the core import, with React left out. Add-ons add their own source.",
     source: "Bundle size: core",
@@ -50,7 +50,7 @@ export const faq = [
   },
   {
     question: "How many rows can it hold?",
-    answer: "The tests scroll 100,000 rows. Past that, the browser's height limit decides.",
+    answer: "The tests scroll 100,000 rows, and 1,000,000 with scroll scaling, which keeps every row in reach.",
     links: [{ text: "Row limits", href: "/docs/performance/row-limits" }],
   },
   {
@@ -63,7 +63,7 @@ export const faq = [
   },
 ];
 
-export const perfRunHref = "/docs/performance/run-benchmark";
+export const perfRunHref = "/benchmark";
 
 export const serverHighlights = [
   { title: "Pages", text: "Each request loads one page: with a row count, without one, or with a cursor.", href: "/docs/server-pagination/load-rows-page" },

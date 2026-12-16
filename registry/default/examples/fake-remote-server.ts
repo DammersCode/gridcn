@@ -1,19 +1,24 @@
 import { applyChange, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
+import { searchWords } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
 import { generateDemoRows, type DemoRow } from "./demo-data";
 
 const collator = new Intl.Collator("en-US", { numeric: true, sensitivity: "base" });
 
 export type RemoteSort = { columnId: string; direction: "asc" | "desc" };
-export type RemoteFilter = { columnId: string; operator: string; value?: string | [string, string] | string[] };
-export type RemoteFilterGroup = { join: "and" | "or"; not?: boolean; filters: readonly RemoteFilterNode[] };
+export type RemoteFilter = { columnId: string; operator: string; value?: string | [string, string] | string[] | undefined };
+export type RemoteFilterGroup = { join: "and" | "or"; not?: boolean | undefined; filters: readonly RemoteFilterNode[] };
 export type RemoteFilterNode = RemoteFilter | RemoteFilterGroup;
 export type RemoteQuery = {
   page: number;
   pageSize: number;
-  search?: string;
-  sorts?: readonly RemoteSort[];
-  filters?: readonly RemoteFilterNode[];
-  signal?: AbortSignal;
+  search?: string | undefined;
+  sorts?: readonly RemoteSort[] | undefined;
+  filters?: readonly RemoteFilterNode[] | undefined;
+  /** How the top-level filters combine. Default "and". */
+  join?: "and" | "or" | undefined;
+  /** `false` searches the whole text as one phrase. */
+  searchByWord?: false | undefined;
+  signal?: AbortSignal | undefined;
 };
 
 const LATENCY_MS = 300;
@@ -29,8 +34,9 @@ function assertFilterTree(nodes: readonly RemoteFilterNode[], allowed: ReadonlyS
   let leaves = 0;
   let groups = 0;
   const walk = (list: readonly RemoteFilterNode[], depth: number) => {
-    if (!Array.isArray(list)) throw new Error("invalid filter tree");
-    for (const node of list as readonly RemoteFilterNode[]) {
+    const untrusted: unknown = list;
+    if (!Array.isArray(untrusted)) throw new Error("invalid filter tree");
+    for (const node of list) {
       if (isGroup(node)) {
         if (depth >= MAX_FILTER_DEPTH || ++groups > MAX_FILTER_GROUPS || (node.join !== "and" && node.join !== "or")) throw new Error("invalid filter group");
         walk(node.filters, depth + 1);
@@ -40,6 +46,15 @@ function assertFilterTree(nodes: readonly RemoteFilterNode[], allowed: ReadonlyS
     }
   };
   walk(nodes, 0);
+}
+
+function hasKey<T extends object>(row: T, key: string): key is Extract<keyof T, string> {
+  return key in row;
+}
+
+/** The value of a row field; a demo column id is the name of its field. */
+function field<T extends object>(row: T, columnId: string): unknown {
+  return hasKey(row, columnId) ? row[columnId] : undefined;
 }
 
 function delay(signal?: AbortSignal): Promise<void> {
@@ -60,19 +75,19 @@ function delay(signal?: AbortSignal): Promise<void> {
  */
 export function createRemoteServer<T extends { id: string }>(options: { rows: readonly T[] }): RemoteServer<T>;
 export function createRemoteServer(): RemoteServer<DemoRow>;
-export function createRemoteServer<T extends { id: string }>(options: { rows?: readonly T[] } = {}): RemoteServer<T> {
-  return createServer(options);
+export function createRemoteServer<T extends { id: string }>(options?: { rows: readonly T[] }): RemoteServer<T> | RemoteServer<DemoRow> {
+  if (options === undefined) return createServer(generateDemoRows(1000), DEMO_FILTERABLE_COLUMNS);
+  return createServer(options.rows, new Set(Object.keys(options.rows[0] ?? {})));
 }
 
 export type RemoteServer<T extends { id: string } = DemoRow> = ReturnType<typeof createServer<T>>;
 
-function createServer<T extends { id: string }>(options: { rows?: readonly T[] }) {
-  const rows = new Map<string, T>((options.rows ?? (generateDemoRows(1000) as unknown as readonly T[])).map((row) => [row.id, row]));
-  const filterable = options.rows ? new Set(Object.keys(options.rows[0] ?? {})) : DEMO_FILTERABLE_COLUMNS;
-  let order = [...rows.keys()];
+function createServer<T extends { id: string }>(initialRows: readonly T[], filterable: ReadonlySet<string>) {
+  // A Map keeps insertion order, so its values are the server order.
+  const rows = new Map<string, T>(initialRows.map((row) => [row.id, row]));
 
   const cell = (row: T, columnId: string): string => {
-    const value = row[columnId as keyof T];
+    const value = field(row, columnId);
     return value == null ? "" : String(value);
   };
 
@@ -80,6 +95,7 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
     const text = cell(row, filter.columnId);
     const num = Number(text);
     const v = filter.value;
+    const list: readonly string[] = Array.isArray(v) ? v : [];
     switch (filter.operator) {
       case "contains":
         return text.toLowerCase().includes(String(v).toLowerCase());
@@ -106,25 +122,26 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
       case "lte":
         return !Number.isNaN(num) && num <= Number(v);
       case "isBetween": {
-        const [min, max] = v as [string, string];
+        const [min = "", max = ""] = list;
         if (!Number.isNaN(num)) return (min === "" || num >= Number(min)) && (max === "" || num <= Number(max));
         return (min === "" || text >= min) && (max === "" || text <= max);
       }
       case "isAnyOf":
-        return (v as string[]).some((entry) => entry.toLowerCase() === text.toLowerCase());
+        return list.some((entry) => entry.toLowerCase() === text.toLowerCase());
       case "isNoneOf":
-        return !(v as string[]).some((entry) => entry.toLowerCase() === text.toLowerCase());
+        return !list.some((entry) => entry.toLowerCase() === text.toLowerCase());
       default:
         return true;
     }
   };
 
-  async function select(query: Pick<RemoteQuery, "search" | "sorts" | "filters" | "signal">): Promise<T[]> {
+  async function select(query: Pick<RemoteQuery, "search" | "searchByWord" | "sorts" | "filters" | "join" | "signal">): Promise<T[]> {
     await delay(query.signal);
-    let list = order.map((id) => rows.get(id)!);
-    if (query.search) {
-      const needle = query.search.toLowerCase();
-      list = list.filter((row) => Object.values(row).some((value) => String(value).toLowerCase().includes(needle)));
+    let list = [...rows.values()];
+    const search = query.search ?? "";
+    const words = (query.searchByWord === false ? [search] : searchWords(search)).map((word) => word.trim().toLowerCase()).filter((word) => word !== "");
+    if (words.length > 0) {
+      list = list.filter((row) => words.every((word) => Object.values(row).some((value) => String(value).toLowerCase().includes(word))));
     }
     const filters = query.filters ?? [];
     if (filters.length > 0) {
@@ -135,14 +152,14 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
         const match = node.join === "or" ? node.filters.some((f) => matchNode(row, f)) : node.filters.every((f) => matchNode(row, f));
         return node.not === true ? !match : match;
       };
-      list = list.filter((row) => filters.every((f) => matchNode(row, f)));
+      list = list.filter((row) => matchNode(row, { join: query.join ?? "and", filters }));
     }
     const sorts = query.sorts ?? [];
     if (sorts.length > 0) {
       list = [...list].sort((a, b) => {
         for (const s of sorts) {
-          const av = a[s.columnId as keyof T];
-          const bv = b[s.columnId as keyof T];
+          const av = field(a, s.columnId);
+          const bv = field(b, s.columnId);
           const delta = typeof av === "number" && typeof bv === "number" ? av - bv : collator.compare(String(av), String(bv));
           if (delta !== 0) return s.direction === "asc" ? delta : -delta;
         }
@@ -165,7 +182,7 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
   }
 
   /** A keyset page: the rows after the opaque `after` cursor, and the cursor of the next page (`null` at the end). No count. */
-  async function fetchAfter(query: Omit<RemoteQuery, "page" | "pageSize"> & { after?: string; limit: number }): Promise<{ rows: T[]; next: string | null }> {
+  async function fetchAfter(query: Omit<RemoteQuery, "page" | "pageSize"> & { after?: string | undefined; limit: number }): Promise<{ rows: T[]; next: string | null }> {
     const list = await select(query);
     const last = query.after === undefined ? -1 : query.after.startsWith("after:") ? Number(query.after.slice("after:".length)) : Number.NaN;
     if (!Number.isSafeInteger(last) || last < -1) throw new Error("invalid cursor");
@@ -188,10 +205,18 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
   }
 
   function applyOps(ops: DataChange<T>["ops"]): void {
-    const next = applyChange(order.map((id) => rows.get(id)!), { ops, source: "app" }, (row) => row.id);
+    // An update that lists cells writes only those fields (a demo column's id is its field), so the other values stay.
+    const latest = new Map(rows);
+    const written = ops.map((op) => {
+      const stored = latest.get(op.rowId);
+      if (op.type !== "update" || !op.cells?.length || stored === undefined) return op;
+      const row = { ...stored, ...Object.fromEntries(op.cells.map((cell) => [cell.columnId, cell.value])) };
+      latest.set(op.rowId, row);
+      return { ...op, row };
+    });
+    const next = applyChange([...rows.values()], { ops: written, source: "app" }, (row) => row.id);
     rows.clear();
     for (const row of next) rows.set(row.id, row);
-    order = next.map((row) => row.id);
   }
 
   /** Sets a new value on the server for the number column `columnId` of each known row and returns the matching pushes. */
@@ -200,7 +225,7 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
     for (const id of ids) {
       const row = rows.get(id);
       if (!row) continue;
-      const value = next(Number(row[columnId as keyof T]));
+      const value = next(Number(field(row, columnId)));
       rows.set(id, { ...row, [columnId]: value });
       pushes.push({ rowId: id, changes: { [columnId]: value } });
     }
@@ -210,7 +235,6 @@ function createServer<T extends { id: string }>(options: { rows?: readonly T[] }
   /** Deletes rows on the server, as another client would. */
   function remove(ids: readonly string[]): void {
     for (const id of ids) rows.delete(id);
-    order = order.filter((id) => rows.has(id));
   }
 
   return { total: rows.size, fetchPage, fetchRange, fetchAfter, fetchValues, applyOps, bumpNumbers, remove };

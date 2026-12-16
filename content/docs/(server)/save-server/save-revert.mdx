@@ -10,6 +10,8 @@ Send every edit to your API from `onSave`. The grid shows the edit at once. If t
 
 The samples keep the rows in your own state, and `onDataChange` writes each change into it. The samples take `Order` and `columns` from `orders.ts`. The `DataChange` shape is on [Data change events](/docs/events-state/data-change-events).
 
+<ComponentPreview name="data-grid-save-revert-demo" />
+
 ## Load the rows [#initial-fetch]
 
 Fetch once, hold the rows in state, and pass the setter to `onDataChange`:
@@ -42,12 +44,13 @@ export function OrdersGrid() {
   }
 
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       data={data}
       columns={columns}
       getRowId={(row) => row.id}
       onDataChange={setData}
       onSave={save}
+      onSaveRejected={() => alert("Could not save. The change was reverted.")}
     />
   );
 }
@@ -65,7 +68,7 @@ async function send(method: string, url: string, body?: unknown) {
   const response = await fetch(url, {
     method,
     headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? null : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 }
@@ -87,18 +90,11 @@ export function opsToRequests(ops: DataOp<Order>[]) {
         return [];
     }
   });
-  const moves = ops.flatMap((op) =>
-    op.type === "move"
-      ? [
-          {
-            rowId: op.rowId,
-            to: op.to,
-            afterRowId: op.afterRowId,
-            beforeRowId: op.beforeRowId,
-          },
-        ]
-      : [],
-  );
+  const moves = ops.flatMap((op) => {
+    if (op.type !== "move") return [];
+    const { rowId, to, afterRowId, beforeRowId } = op;
+    return [{ rowId, to, afterRowId, beforeRowId }];
+  });
   if (moves.length > 0) {
     requests.push(send("POST", "/api/orders/reorder", moves));
   }
@@ -114,44 +110,21 @@ Each move also carries `afterRowId` and `beforeRowId`, the ids of the rows aroun
 
 ## Strategy A: roll back on failure [#strategy-a-optimistic-roll-back-on-failure]
 
-Let `onSave` return the promise of the requests, as in [Load the rows](#initial-fetch). If the promise rejects, the grid reverts the whole change and calls `onSaveRejected`. Add that prop to tell the user:
+Let `onSave` return the promise of the requests, as in [Load the rows](#initial-fetch). If the promise rejects, the grid reverts the whole change and calls `onSaveRejected`, which tells the user in that sample.
 
-```tsx fragment="props of the DataGrid above"
-onSaveRejected={() => alert("Could not save. The change was reverted.")}
-```
-
-The revert is one more `onDataChange` call with `source: "rollback"`. `onSave` never receives that call, so a revert does not go back to the server. A cell reverts only while it still holds the refused value, so a newer edit of the same cell stays.
+The revert is one more `onDataChange` call with `source: "rollback"`. `onSave` never receives that call, so a revert does not go back to the server. A cell reverts only when no newer saved edit wrote it and it still holds the refused value. So a newer edit of the same cell stays, also when it wrote the same value.
 
 If one request of a batch fails and the others succeed, the whole batch reverts. To revert only the refused rows, see [Handle refused saves](/docs/save-server/handle-refused-saves).
 
 ## Strategy B: refetch after the save [#strategy-b-refetch-on-settle]
 
-If the server recomputes values, for example a price that triggers a discount, pick this strategy. Replace `data` with a fresh fetch after the write succeeds:
+If the server recomputes values, for example a price that triggers a discount, pick this strategy. Replace `data` with a fresh fetch after the write succeeds. In `OrdersGrid` above, `save` becomes:
 
-```tsx
-import { useState } from "react";
-import { DataGrid, type DataChange } from "@/components/data-grid/data-grid";
-import { columns, type Order } from "./orders";
-import { opsToRequests } from "./ops-to-requests";
-
-export function RefetchingGrid({ rows }: { rows: Order[] }) {
-  const [data, setData] = useState<readonly Order[]>(rows);
-
-  async function save(change: DataChange<Order>) {
-    await Promise.all(opsToRequests(change.ops));
-    const response = await fetch("/api/orders");
-    setData(await response.json());
-  }
-
-  return (
-    <DataGrid
-      data={data}
-      columns={columns}
-      getRowId={(row) => row.id}
-      onDataChange={setData}
-      onSave={save}
-    />
-  );
+```tsx fragment="replaces save in OrdersGrid above"
+async function save(change: DataChange<Order>) {
+  await Promise.all(opsToRequests(change.ops));
+  const response = await fetch("/api/orders");
+  setData(await response.json());
 }
 ```
 

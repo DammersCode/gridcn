@@ -5,6 +5,7 @@ import type { CellEditorProps, CellRenderProps, CellType, GridCellTypes } from "
 import { CellSpan } from "./cell-span";
 import { TEXT_FILTER_OPERATORS } from "./capabilities";
 import { useCommitGuard } from "../interaction/use-commit-guard";
+import { isFocusFree, isPressOutsideGrid, usePressedControl } from "../interaction/focus-is-free";
 import { useCellTextInsets } from "../interaction/use-cell-editor";
 import { isComposingKey } from "../interaction/is-composing-key";
 import { columnLabelText } from "../columns/column-format-helpers";
@@ -21,6 +22,9 @@ function LongTextCell({ value, options }: CellRenderProps<unknown, string, GridC
   return <CellSpan text={displayText(longTextCellType, value, options)} />;
 }
 
+/** Most px the editor pads above its first line: a tall row centers the one-line trigger far below the top, where multi-line content starts. */
+const MAX_EDITOR_PAD_TOP = 8;
+
 /** Popover + textarea (the date editor's pattern): the cell stays one line, the editor takes a real multi-line surface. Outside press commits the draft; Escape cancels. */
 function LongTextEditor({
   value,
@@ -31,19 +35,38 @@ function LongTextEditor({
   column,
   pending,
   rejectionCount,
+  initialText,
 }: CellEditorProps<unknown, string, GridCellTypes["longText"]["options"]>) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { triggerRef, measure } = useCellTextInsets();
-  const [text, setText] = useState(longTextCellType.toText(value));
+  const { triggerRef, measure, align, dir } = useCellTextInsets();
+  const [text, setText] = useState(() => initialText ?? longTextCellType.toText(value));
+  const touched = useRef(initialText !== undefined);
+  const setDraft = (draft: string) => {
+    touched.current = true;
+    setText(draft);
+  };
   const [open, setOpen] = useState(true);
-  const committed = useCommitGuard();
-
-  // Re-arm on each rejection, not on pending->false (that also fires on the cancel right before unmount); see CellEditorProps.rejectionCount.
-  const lastRejectionCount = useRef(rejectionCount ?? 0);
-  useEffect(() => {
-    if ((rejectionCount ?? 0) !== lastRejectionCount.current) committed.reset();
-    lastRejectionCount.current = rejectionCount ?? 0;
-  }, [rejectionCount, committed]);
+  // Whether a reopened popup takes the focus, fixed when the rejection lands and kept until it closes.
+  const reopenFocus = useRef<boolean | null>(null);
+  const pressed = usePressedControl();
+  const refocusFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(refocusFrame.current), []);
+  const committed = useCommitGuard({
+    rejectionCount,
+    onRejected: () => {
+      // a click outside closed the popup during the validation; the rejected edit stays, so its popup shows again
+      if (open) return;
+      reopenFocus.current = isFocusFree(triggerRef.current, pressed.current);
+      setOpen(true);
+      // a sync rejection lands before the popup unmounts, so its ref does not run again
+      if (!reopenFocus.current) return;
+      textareaRef.current?.focus({ preventScroll: true });
+      // WebKit finishes the focus move of the outside press after this call and lands on the grid.
+      refocusFrame.current = requestAnimationFrame(() => {
+        if (reopenFocus.current && isFocusFree(triggerRef.current, pressed.current)) textareaRef.current?.focus({ preventScroll: true });
+      });
+    },
+  });
 
   // The portal commits its content one render after mount; a mount effect would read a null ref.
   const setTextareaRef = useCallback((el: HTMLTextAreaElement | null) => {
@@ -51,15 +74,16 @@ function LongTextEditor({
     if (!el) return;
     // first line sits on the display text, so opening the editor moves nothing
     const { start, top } = measure();
-    el.style.padding = `${top}px ${start}px`;
+    el.style.padding = `${Math.min(top, MAX_EDITOR_PAD_TOP)}px ${start}px`;
+    if (reopenFocus.current === false) return;
     el.focus({ preventScroll: true });
     const end = el.value.length;
     el.setSelectionRange(end, end);
   }, [measure]);
 
-  const commitValue = (nextValue: string, movement?: { dx: number; dy: number }) => {
+  const commitDraft = (movement: { dx: number; dy: number }) => {
     if (!committed.tryCommit()) return;
-    onChange(nextValue);
+    if (touched.current) onChange(longTextCellType.fromText(text));
     commit(movement);
   };
 
@@ -67,7 +91,7 @@ function LongTextEditor({
     const el = textareaRef.current;
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? text.length;
-    setText(text.slice(0, start) + "\n" + text.slice(end));
+    setDraft(text.slice(0, start) + "\n" + text.slice(end));
     // restore the caret after React re-renders the controlled value
     requestAnimationFrame(() => el?.setSelectionRange(start + 1, start + 1));
   };
@@ -82,10 +106,11 @@ function LongTextEditor({
         }
         setOpen(next);
         if (!next) {
+          reopenFocus.current = null;
           // Escape cancels the edit; any other close (outside press) commits the draft.
-          // commitValue owns the one-shot guard; cancel is idempotent.
+          // commitDraft owns the one-shot guard; cancel is idempotent.
           if (details.reason === "escape-key") cancel();
-          else commitValue(longTextCellType.fromText(text), { dx: 0, dy: 0 });
+          else commitDraft({ dx: 0, dy: 0 });
         }
       }}
     >
@@ -93,10 +118,14 @@ function LongTextEditor({
         {displayText(longTextCellType, value, options)}
       </PopoverTrigger>
       <PopoverContent
+        aria-label={columnLabelText(column)}
         data-grid-cell-editor=""
         // Base UI's open-focus wins the rAF race and resets the caret; the mount effect owns focus.
         initialFocus={false}
-        align="start"
+        // a press on a button or link outside keeps the focus off the trigger, also where Safari did not focus it
+        finalFocus={() => !isPressOutsideGrid(pressed.current, triggerRef.current)}
+        align={align}
+        dir={dir}
         alignOffset={() => -measure().start}
         sideOffset={() => -measure().textBottomToCellTop}
         className="w-100 max-w-[calc(100vw-1rem)] p-0 data-open:animate-none data-closed:animate-none"
@@ -114,13 +143,15 @@ function LongTextEditor({
           aria-label={columnLabelText(column)}
           maxLength={options?.maxLength ?? LONG_TEXT_DEFAULT_MAX_LENGTH}
           placeholder={options?.placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
+          // React fires no onChange when typed text replaces equal text, but the user still typed it
+          onInput={() => (touched.current = true)}
           onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
             if (isComposingKey(e)) return;
             if (e.key !== "Enter") return;
             e.preventDefault();
             if (e.shiftKey || e.altKey) insertLineBreak();
-            else commitValue(longTextCellType.fromText(text), { dx: 0, dy: 1 });
+            else commitDraft({ dx: 0, dy: 1 });
           }}
           className="block max-h-75 min-h-37.5 w-full resize-none overflow-y-auto border-none bg-transparent text-[length:inherit] shadow-none outline-none"
         />
@@ -140,8 +171,8 @@ export const longTextCellType: CellType<unknown, string, GridCellTypes["longText
   clearValue: () => "",
   isEmpty: (value) => value == null || value === "",
   compare: (a, b) => sortCollator().compare(toSafeText(a), toSafeText(b)),
-  validate: (value, _row, options) => {
+  validate: (value, _row, { options, labels }) => {
     const max = options?.maxLength ?? LONG_TEXT_DEFAULT_MAX_LENGTH;
-    return toSafeText(value).length > max ? `Too long: max ${max} characters` : null;
+    return toSafeText(value).length > max ? labels.grid.longTextTooLong(max) : null;
   },
 };

@@ -14,18 +14,25 @@ import type { HeaderFilterRenderer, HeaderMenuRenderer } from "./layout-context"
 import type { GridDirection } from "./virtualization/direction";
 import { useDataGridCellTypes, useDataGridIsColumnFiltered, useDataGridLabels, useDataGridSelector, type AnyColumnDef } from "./store";
 import { offersSetFilter } from "./cell-types/capabilities";
-import { warnDev } from "./is-dev";
+import { warnDevOnce } from "./is-dev";
 import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/column-format-helpers";
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
+import { fromInteractiveContent } from "./interaction/event-ownership";
+import type { CellType } from "./types";
 
-const INTERACTIVE_CONTENT = 'button, a, input, select, textarea, [role="button"], [contenteditable]:not([contenteditable="false"])';
+type HeaderButtonContext = { hasHeaderMenu: boolean; hasHeaderFilter: boolean; cellTypes: Record<string, CellType> };
 
-/** Whether an event starts on interactive content inside the header cell, which owns its own gestures. */
-function fromInteractiveContent(event: { target: EventTarget; currentTarget: EventTarget }): boolean {
-  const target = event.target instanceof Element ? event.target.closest(INTERACTIVE_CONTENT) : null;
-  return target !== null && target !== event.currentTarget && (event.currentTarget as Element).contains(target);
+function showsHeaderFilter(column: AnyColumnDef, { hasHeaderFilter, cellTypes }: HeaderButtonContext): boolean {
+  return hasHeaderFilter && offersSetFilter(column, cellTypes[column.type ?? "text"]);
 }
+
+/** Whether the header of `column` shows a menu trigger or a filter button; with zero rows, such a button is the tab stop of the grid. */
+export function hasHeaderButton(column: AnyColumnDef, ctx: HeaderButtonContext): boolean {
+  return (ctx.hasHeaderMenu && !isPivotColumn(column)) || showsHeaderFilter(column, ctx);
+}
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const POPUP_SELECTOR = `${gridAttrSelector("headerMenuPopup")}, ${gridAttrSelector("headerFilterPopup")}`;
 
@@ -48,7 +55,7 @@ export type HeaderCellRenderCtx = {
  * Per-column header cell slot, called once per visible column. It returns the CONTENTS of the
  * grid-owned header cell, which keeps its placement, pinned inset, `role`, `aria-colindex`, gestures,
  * and resize handle. The cell's sort, select, and reorder gestures ignore events that start on
- * interactive content (button, link, form control, `role="button"`, contenteditable). `Default` is the built-in contents (label, sort indicator, header menu
+ * interactive content (button, link, form control, a widget role such as `role="checkbox"`, `data-grid-control`, contenteditable). `Default` is the built-in contents (label, sort indicator, header menu
  * trigger): return it to keep them, or a custom node to replace them. Pass a stable identity. (The
  * column-level `renderCell` covers body cells — a different slot.)
  */
@@ -61,9 +68,9 @@ export type DataGridHeaderCellProps = {
   width: number;
   gridColOffset: number;
   /** First header row the cell sits in (1-based). Default 1. */
-  rowStart?: number;
+  rowStart?: number | undefined;
   /** Header rows the cell spans, so a column outside a group (or in a shallower one) reaches the bottom row. Default 1. */
-  rowSpan?: number;
+  rowSpan?: number | undefined;
   headerClickBehavior: HeaderClickBehavior;
   sortState: readonly SortSpec[];
   resize: {
@@ -84,11 +91,11 @@ export type DataGridHeaderCellProps = {
   onSelect: (index: number, event: ReactPointerEvent<HTMLElement>) => void;
   onSort: (columnId: string, options: { additive: boolean }) => void;
   /** Optional per-column header menu slot (root `renderHeaderMenu` prop) — renders a ghost chevron trigger when provided. */
-  renderHeaderMenu?: HeaderMenuRenderer;
+  renderHeaderMenu?: HeaderMenuRenderer | undefined;
   /** Optional per-column header filter slot (root `renderHeaderFilter` prop) — rendered for columns that offer a set filter. */
-  renderHeaderFilter?: HeaderFilterRenderer;
+  renderHeaderFilter?: HeaderFilterRenderer | undefined;
   /** Replaces the cell's contents; see {@link HeaderCellRenderer}. */
-  renderHeaderCell?: HeaderCellRenderer;
+  renderHeaderCell?: HeaderCellRenderer | undefined;
 };
 
 /** A stable component around the slot, so a component passed as `renderHeaderFilter` keeps its hooks. */
@@ -124,7 +131,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
   const cellTypes = useDataGridCellTypes();
   const filtered = useDataGridIsColumnFiltered(column.id);
   const viewIsEmpty = useDataGridSelector((s) => s.viewIndex.length === 0);
-  const showHeaderFilter = Boolean(renderHeaderFilter) && offersSetFilter(column, cellTypes[column.type ?? "text"]);
+  const showHeaderFilter = showsHeaderFilter(column, { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes });
   const pinned = column.pin;
   const cellRef = useRef<HTMLDivElement | null>(null);
   const columnResizable = resizeProps.enabled && (column.resizable ?? true);
@@ -173,7 +180,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
 
   const unnamedNodeHeader = typeof column.header !== "string" && column.headerText === undefined && !columnHeaderText(column);
   useEffect(() => {
-    if (unnamedNodeHeader) warnDev(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
+    if (process.env.NODE_ENV !== "production" && unnamedNodeHeader) warnDevOnce(`column "${column.id}" has a node header with no plain text; set headerText so menus, export, and assistive technology can name it`);
   }, [unnamedNodeHeader, column.id]);
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (

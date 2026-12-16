@@ -1,13 +1,15 @@
 "use client";
 
-import { useContext, useRef, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useContext, useRef, useState, type HTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { useDirection } from "@base-ui/react/direction-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import type { AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, GRID_ATTR, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { useDataGridActions, useDataGridApi } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   DataGridHeaderMenuItemsContext,
@@ -15,6 +17,7 @@ import {
   useDefaultHeaderMenuItems,
   type HeaderMenuItemsResolver,
 } from "./menu-items";
+import { useContextMenuLabels } from "./context-menu-labels";
 
 /** Props for {@link DataGridHeaderDropdown} — matches the core's `renderHeaderMenu` render-prop ctx exactly. */
 export type DataGridHeaderDropdownProps = {
@@ -22,16 +25,16 @@ export type DataGridHeaderDropdownProps = {
   column: AnyColumnDef;
   /** The column's visible-column index. */
   index: number;
-  /** The core's own ghost-chevron trigger element (styling/aria-label owned by `header-cell.tsx`). */
+  /** The core's own ghost-chevron trigger element, styled by `header-cell.tsx`; its `aria-label` comes from the `DataGridContextMenu` labels around it. */
   trigger: ReactElement;
   /**
    * Resolves this dropdown's item set the same way `DataGridContextMenu`'s `getHeaderMenuItems`
    * does. When the dropdown renders inside a `DataGridContextMenu` wrapper, the wrapper's
    * resolver applies automatically; this prop overrides it for this dropdown only.
    */
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
   /** Merged into the classes of the menu content. */
-  className?: string;
+  className?: string | undefined;
 };
 
 /**
@@ -41,7 +44,7 @@ export type DataGridHeaderDropdownProps = {
 function HeaderDropdownItems(props: {
   columnId: string;
   scrollRoot: HTMLElement | null;
-  getHeaderMenuItems?: HeaderMenuItemsResolver;
+  getHeaderMenuItems?: HeaderMenuItemsResolver | undefined;
   inheritedResolver: HeaderMenuItemsResolver | null;
 }): ReactNode {
   const { columnId, scrollRoot, getHeaderMenuItems, inheritedResolver } = props;
@@ -64,33 +67,46 @@ export function DataGridHeaderDropdown(props: DataGridHeaderDropdownProps): Reac
   const scrollRoot = useDataGridContainer();
   const inheritedResolver = useContext(DataGridHeaderMenuItemsContext);
   const api = useDataGridApi();
+  const labels = useContextMenuLabels();
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
+  // a keyboard-opened menu ignores hover until the pointer really moves: a resting pointer under the popup took the first item's focus
+  const [hoverHighlights, setHoverHighlights] = useState(true);
+  const dir = useDirection();
 
   return (
     <DropdownMenu
+      highlightItemOnHover={hoverHighlights}
       onOpenChange={(open, details) => {
         if (!open) return;
-        keyboardOpenedRef.current = (details.event?.target as HTMLElement | null)?.hasAttribute(GRID_ATTR.keyboardOpen) ?? false;
-        const focused = document.activeElement as HTMLElement | null;
-        openerRef.current = keyboardOpenedRef.current && focused?.closest("[role='columnheader']") ? focused : null;
+        const target = details.event?.target;
+        keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
+        setHoverHighlights(!keyboardOpenedRef.current);
+        const focused = document.activeElement;
+        openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
       }}
     >
-      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuTrigger render={isValidElement<HTMLAttributes<HTMLElement>>(trigger) ? cloneElement(trigger, { "aria-label": labels.contextMenu.columnMenuAriaLabel(columnLabelText(column)) }) : trigger} />
       {/* data-grid-header-menu-popup marks this a portal (React-tree-only bubble target) so
           header-cell.tsx's own pointerdown/click handlers can ignore events that originate here
           (its label press otherwise reassigns e.g. a "Hide column" click into a column-select). */}
       <DropdownMenuContent
         data-grid-header-dropdown=""
         data-grid-header-menu-popup=""
+        // the popup portals to body, so it takes the grid's direction for its `rtl:` styles
+        dir={dir}
         align="end"
-        className={className}
+        // size to the labels, not the chevron anchor, so no label wraps; a narrow viewport truncates them
+        className={cn("w-auto max-w-(--available-width) whitespace-nowrap", className)}
+        onPointerMove={(event) => {
+          if (!hoverHighlights && (event.movementX !== 0 || event.movementY !== 0)) setHoverHighlights(true);
+        }}
         // the trigger is a tab stop only at zero rows; openColumnMenu opens it from a focused header button or the active cell
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
-          if (focusIsFree) {
+          const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-menu-popup], [" + GRID_ATTR.headerMenuTrigger + "]") !== null;
+          if (focusOnPage) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }

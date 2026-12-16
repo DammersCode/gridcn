@@ -1,0 +1,171 @@
+---
+title: Variable row heights
+icon: StretchVertical
+description: Give each row its own height through getRowHeight, with exact scrolling, hit-testing, and paging, and a scroll that stays still when a row above changes.
+type: feature
+aliases: ["getRowHeight", "refreshRowHeights", "row height per row", "tall rows", "variable height"]
+---
+
+Some rows hold more than others: a ticket with a note, an order with several lines. `getRowHeight` returns the height of each row in px. The grid places, scrolls, and hit-tests every row at its own height.
+
+<ComponentPreview name="data-grid-variable-heights-demo" />
+
+<InstallCommand item="data-grid-variable-heights-demo" />
+
+## Set the heights [#set-heights]
+
+Pass `getRowHeight` to `DataGrid` or `DataGridProvider`. It receives the row and its [data index](/docs/concepts/state-view-index), the position of the row in `data`. It returns a number or `"auto"`. This grid gives rows with a note three lines:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import type { RowHeightCtx } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string; note: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+  {
+    id: "note",
+    header: "Note",
+    accessorKey: "note",
+    renderCell: ({ value }) => (
+      <div className="line-clamp-3 whitespace-normal">{value}</div>
+    ),
+  },
+] as const);
+
+const getRowHeight = (task: Task, _index: number, ctx: RowHeightCtx) =>
+  task.note ? ctx.rowHeight + 40 : ctx.rowHeight;
+
+export function Tasks({ tasks }: { tasks: Task[] }) {
+  return (
+    <DataGrid
+      aria-label="Tasks"
+      className="h-150"
+      defaultData={tasks}
+      columns={columns}
+      getRowHeight={getRowHeight}
+    />
+  );
+}
+```
+
+A number sets the height of the row. Return `"auto"` to let the grid measure the row instead. The built-in cell types do not wrap text: a cell shows one line, and a taller row centers it. To show more lines, return the text from `renderCell` with `whitespace-normal`, as in the sample. No column option wraps text.
+
+## Measured rows [#auto]
+
+An `"auto"` row takes `rowHeight` until it renders. Then the grid measures its cells and lays the row out at that height, at least `rowHeight`. The grid measures again when the content of the row changes size. It keeps the measure of each row while the row is in the data, so a row that scrolls back in does not jump. This function measures the rows with a note:
+
+```tsx
+type Task = { id: string; title: string; note: string };
+
+const getRowHeight = (task: Task, _i: number, ctx: { rowHeight: number }) =>
+  task.note ? "auto" : ctx.rowHeight;
+```
+
+A measured row that shares its line with an open [detail row](/docs/rows-pages-menus/master-detail) keeps the height it had before the detail row opened. The grid measures only the cells it renders, so a column outside the horizontal view counts when it scrolls in, and its row grows then. To measure every column from the start, pass `columnOverscan={Infinity}`: every column mounts, and the rows stay virtualized. While you scroll up, a row that grows at the top edge moves the rows above it, and the rows below it stay still. At rest, the row at the top edge stays still.
+
+{/* props: DataGridSyncProps */}
+
+| Prop | Type | Default |
+| --- | --- | --- |
+| `getRowHeight` | `(row: ReadonlyRow<TData>, dataRowIndex: number, ctx) => number \| "auto"` | none |
+
+`ctx.rowHeight` is the height of a plain row: `rowHeight`, or the `density` height. Build on it, so a density change resizes every row. See [Density and small screens](/docs/theme-style-language/density-small-screens).
+
+## Rules for the result [#rules]
+
+- The result depends only on the row, its data index, and `ctx.rowHeight`. The grid keeps each height until one of them changes.
+- The grid rounds the result to whole px and clamps it to 16 to 10,000 px.
+- Any other result, not `"auto"` and not a finite number of at least 1, takes `rowHeight`. A development build warns once per grid: [the message](/docs/cheatsheets-messages/messages/grid-parts#getrowheight-returned-value-for-data-row-index-which).
+- Group rows, unloaded rows, and the [pinned row](/docs/rows-pages-menus/pinned-rows) bands take `rowHeight`. Tree rows take `getRowHeight`.
+
+## When the grid reads the heights again [#refresh]
+
+When the row object changes, the grid reads the height of that row again. An edit, a paste, a stream update, and a new `data` array give a row a new object.
+
+`getRowHeight` can be an inline function. When its identity changes, the grid calls it for 32 sampled rows and the row of the active cell. If one of these heights differs from the cached height, the grid reads every row again. Otherwise it keeps the cached heights.
+
+A height can depend on a value outside the row, such as a set of open rows. When that value changes, call `refreshRowHeights()`. It reads every row again with the current `getRowHeight`:
+
+```tsx
+"use client";
+
+import { useCallback, useRef } from "react";
+import {
+  DataGrid,
+  defineColumns,
+  type DataGridApi,
+  type RowHeightCtx,
+} from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+]);
+
+export function Tasks({ tasks }: { tasks: Task[] }) {
+  const api = useRef<DataGridApi<Task>>(null);
+  const openRows = useRef(new Set<string>());
+  const getRowHeight = useCallback(
+    (task: Task, _index: number, ctx: RowHeightCtx) =>
+      openRows.current.has(task.id) ? ctx.rowHeight * 3 : ctx.rowHeight,
+    [],
+  );
+  const toggleActiveRow = () => {
+    const rowId = api.current?.getSelection().anchor?.rowId;
+    if (rowId === undefined) return;
+    const rows = openRows.current;
+    if (rows.has(rowId)) rows.delete(rowId);
+    else rows.add(rowId);
+    api.current?.actions.refreshRowHeights();
+  };
+  return (
+    <>
+      <button data-grid-keep-selection="" onClick={toggleActiveRow}>
+        Toggle details
+      </button>
+      <DataGrid
+        ref={api}
+        aria-label="Tasks"
+        className="h-150"
+        defaultData={tasks}
+        columns={columns}
+        getRowHeight={getRowHeight}
+      />
+    </>
+  );
+}
+```
+
+A sort, a filter, or a client page change keeps the cached heights and only rebuilds the offsets of the view.
+
+## Scroll position and keys [#scroll-keys]
+
+- When a row above the first visible row changes height, the grid moves the scroll by the difference. The first visible row keeps its place on the screen.
+- <kbd>PageUp</kbd> and <kbd>PageDown</kbd> move by the height of the viewport without the header and the pinned row bands. <kbd>PageUp</kbd> lands on the first row at or below that distance, so both keys move the same rows.
+- Keyboard moves, `scrollTo`, and every edit start scroll a row into view. A row taller than the viewport shows its top. Inside that row, arrow keys do not scroll.
+
+## Server mode [#server-mode]
+
+`getRowHeight` runs in the browser on the loaded rows. The request and the answer do not change.
+
+- In [scroll mode](/docs/scroll-mode/load-rows-while-scrolling), an unloaded row takes `rowHeight`. When its block loads, the row takes its own height. A loaded row above the first visible row moves the scroll by the difference, as for any height change.
+- With [server pagination](/docs/server-pagination/load-rows-page), each page change reads the heights of the new page.
+- `sortMode="server"` and `filterMode="server"` change nothing for the heights.
+
+## Limits [#limits]
+
+- Export and print ignore `getRowHeight`. A printed row takes the height of its text.
+- If all rows together need more than 15 million px, the grid scales its scroll range, so every row stays in reach. See [Scroll scaling](/docs/performance/scroll-scaling). With `enableScrollScaling={false}`, a development build warns once, and rows past the browser height limit are out of reach.
+- At 100,000 rows, the tests hold the offset rebuild, the read of every height, and a stream update to thresholds. See [Benchmark results](/docs/performance/benchmark-results#variable-heights).
+- The tests run in Chromium, Firefox, and WebKit. The tests for seams at a zoom factor and the scroll FPS tests run in Chromium only. Test variable row heights in each browser that you ship to.
+
+## Related
+
+- [Density and small screens](/docs/theme-style-language/density-small-screens): `rowHeight` and `density`
+- [Virtualization](/docs/performance/virtualization): what the grid mounts
+- [Row limits](/docs/performance/row-limits): the browser height limits
+- [DataGrid props](/docs/components-props/data-grid-props#all-props): every provider prop
+- [Display override](/docs/editing-cells/display-override): `renderCell`

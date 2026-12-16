@@ -26,14 +26,17 @@ const columns = defineColumns<Row>()([
 const rows: Row[] = [{ id: "1", name: "Ada" }];
 
 function MyGrid() {
-  return <DataGrid defaultData={rows} columns={columns} rowMarkers="both" />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      rowMarkers="both" />
+  );
 }
 ```
 
 | Mode | Shows | Width |
 | --- | --- | --- |
 | `"none"` | No marker column. | none |
-| `"number"` | The 1-based view row index. | 44 px |
+| `"number"` | The 1-based view row index. In a grouped grid or a tree, the 1-based position among its siblings. | 44 px |
 | `"checkbox"` | A row checkbox, and a select-all checkbox in the header. | 36 px |
 | `"both"` | The row number. A checkbox replaces it on hover and on a selected row. | 56 px |
 | `"reorder"` | A drag handle in the whole cell. | 32 px |
@@ -47,6 +50,8 @@ function MyGrid() {
 | --- | --- | --- |
 | `rowMarkers` | `RowMarkersMode` | `"none"` |
 | `enableRowSelection` | `boolean` | `true` |
+| `enableMultiRowSelection` | `boolean` | `true` |
+| `isRowSelectable` | `(row, rowId) => boolean` | every row |
 
 ## Selecting rows
 
@@ -57,6 +62,44 @@ The checkboxes are not tab stops. Use <kbd>Shift</kbd>+<kbd>Space</kbd> to selec
 The `reorder` family adds a drag handle to the marker cell. Only the handle starts a reorder. The number and the checkbox keep selecting rows. See [Row order](/docs/rows-pages-menus/row-order).
 
 The built-in checkboxes take their aria-labels from `labels.markers.selectRow` and `labels.markers.selectAll`.
+
+## Limit which rows can be checked [#unselectable-rows]
+
+`isRowSelectable(row, rowId)` returns `false` for a row that the user cannot check. The row stays visible and its checkbox turns off. No click, key, span, header checkbox, tree check, or select all matching checks it:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+
+type Order = { id: string; status: string };
+
+const columns = defineColumns<Order>()([
+  { id: "status", header: "Status", accessorKey: "status" },
+]);
+
+function Orders({ orders }: { orders: Order[] }) {
+  return (
+    <DataGrid
+      aria-label="Orders"
+      data={orders}
+      columns={columns}
+      rowMarkers="checkbox"
+      isRowSelectable={(row) => row.status !== "shipped"}
+    />
+  );
+}
+```
+
+Pass a stable function, defined outside the component or wrapped in `useCallback`. A new function makes the grid read every row again. The header checkbox reads checked once every selectable row holds a check. In a tree, a checked parent checks its selectable descendants and skips the others.
+
+The host decides over the rows it sets. `checkedRowIds`, `selection`, and `actions.setCheckedRowIds` keep an unselectable row that they name. A user action never adds another one. With `totalRowCount`, select all checks the loaded rows only.
+
+A result can outrun the shown rows: another page, closed groups, or `totalRowCount`. Then `selectAllMatching()` on a flat grid returns `"needs-across-filters"` or `"disabled"`. A server tree returns `"disabled"`. A client tree checks its selectable rows, on every page with `"across-filters"`.
+
+`isRowSelectable` guards the UI only. A server that acts on the checked rows checks each row again, for example with [`rowScope`](/docs/data-modes/query-layer#row-scope).
+
+## Check one row at a time [#single-row]
+
+`enableMultiRowSelection={false}` lets one row hold the check. A new check replaces the old one, also a check that a filter hides. The header checkbox disappears. A Shift click, a marker drag, and a Ctrl or Cmd click check only the row they end on. Select all does nothing. In a tree, a check covers the row alone, not its descendants. `selectAllMatching()` returns the reason `"disabled"`.
 
 ## Custom markers
 
@@ -70,11 +113,11 @@ The built-in checkboxes take their aria-labels from `labels.markers.selectRow` a
 | `renderMarkerHeader` | `MarkerHeaderRenderer` | built-in select-all checkbox |
 | `markerWidth` | `number` | width of the mode |
 
-`renderMarker` receives `rowId`, the 0-based `viewRowIndex`, and two flags. If the row is checked, `isChecked` is true. If the selection covers at least one cell of the row, `isCellSelected` is true. A cell click sets the second flag and never sets the first. With `'until-click'` (the default for markers without a checkbox), a cell click also clears the checked rows.
+`renderMarker` receives `rowId`, the 0-based `viewRowIndex`, and four flags. If `isRowSelectable` allows the row to be checked, `isSelectable` is true. If the row is checked, `isChecked` is true. Under `checkSubtree`, `isMixed` is true for a parent with checked and unchecked descendants. If the selection covers at least one cell of the row, `isCellSelected` is true. A cell click sets `isCellSelected` and never sets `isChecked` or `isMixed`. With `'until-click'` (the default for markers without a checkbox), a cell click also clears the checked rows.
 
 In a mode of the `reorder` family, `renderMarker` also receives `reorderHandleProps`. Spread it onto an element of the marker to make that element the drag handle. If the renderer never reads `reorderHandleProps`, the grid adds its own drag handle next to the custom content. `renderMarkerHeader` receives `allSelected`, which is `"checked"`, `"indeterminate"`, or `"unchecked"`. It also receives `ariaLabel`, the name of the select-all control, and `toggleAll()`, which checks every row or clears the checked rows. In modes without a checkbox, the header is blank, so the renderer fills the blank cell.
 
-The mode sets the width in px. `markerWidth` overrides it, for a wide row number or wide custom content. With `"none"`, the grid renders no marker column and calls neither function. In the other modes, a press or drag on a custom marker cell still selects rows. In `"reorder-number"`, `"reorder-checkbox"`, and `"reorder-both"`, `renderMarker` replaces the drag handle too, so a marker without `reorderHandleProps` has no handle. In `"reorder"`, the whole cell stays the drag handle zone. Define both functions at module scope, because a new function on every render re-renders every marker cell:
+The mode sets the width in px. `markerWidth` overrides it, for a wide row number or wide custom content. With `"none"`, the grid renders no marker column and calls neither function. `enableMultiRowSelection={false}` skips `renderMarkerHeader`. In the other modes, a press or drag on a custom marker cell still selects rows. In `"reorder"`, the whole cell stays the drag handle zone. Define both functions at module scope, because a new function on every render re-renders every marker cell:
 
 ```tsx
 import { Check, Circle } from "lucide-react";
@@ -98,7 +141,7 @@ const renderMarker: MarkerCellRenderer = ({ isChecked }) =>
 
 function MyGrid() {
   return (
-    <DataGrid
+    <DataGrid aria-label="Rows"
       defaultData={rows}
       columns={columns}
       rowMarkers="number"

@@ -3,8 +3,6 @@
   "icon": "SquarePen",
   "pages": [
     "editable-columns",
-    "built-cell-types",
-    "lookup-cell",
     "validation",
     "validate-rows-cross-field",
     "cancel-async-gates",

@@ -1,0 +1,60 @@
+---
+title: "Tree data example"
+description: Show 2,050 project files as a tree and search them, also inside folders that are closed.
+icon: FolderTree
+type: example
+---
+
+This grid shows a file tree. Each row names its parent through `getParentId`. A search finds rows inside closed folders, and Next opens the folder of each match. For the props and keys, see [Tree data](/docs/rows-pages-menus/tree-data#build-tree).
+
+<ComponentPreview name="data-grid-tree-search-demo" />
+
+<InstallCommand item="data-grid-tree-search-demo" />
+
+## What the demo shows [#whats-in-the-demo]
+
+- The grid holds 2,050 rows in a flat array. `tree={treeData}` and `getParentId` build the tree from it.
+- `defaultExpanded` is `{ mode: "expanded", ids }`. Every folder starts open except the three in `ids`.
+- Type `roadmap` in the search box. Two files match, each inside a closed folder. Press Next to open the folder and move to the match.
+- The Name column shows the indent and the toggle, because it is the first visible column.
+
+## Build the tree [#build-tree]
+
+```tsx
+"use client";
+
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import { treeData } from "@/components/data-grid/tree-data";
+
+type FileRow = { id: string; parent: string | null; name: string };
+
+const columns = defineColumns<FileRow>()([
+  { id: "name", header: "Name", accessorKey: "name" },
+]);
+
+const getRowId = (row: FileRow) => row.id;
+const getParentId = (row: FileRow) => row.parent;
+
+export function Files({ rows }: { rows: FileRow[] }) {
+  return (
+    <DataGrid
+      aria-label="Project files"
+      className="h-80"
+      defaultData={rows}
+      columns={columns}
+      getRowId={getRowId}
+      tree={treeData}
+      getParentId={getParentId}
+    />
+  );
+}
+```
+
+## Choose which parents start open [#start-open]
+
+`defaultExpanded` also takes a depth or a rule. `{ mode: "depth", depth: 2, ids: [] }` opens the levels up to 2. With `{ mode: "rule", ids: [] }`, the function `isExpandedByDefault` decides for each parent. See [Open rows by default](/docs/rows-pages-menus/tree-data#open-rows).
+
+## Related
+
+- [Tree data](/docs/rows-pages-menus/tree-data): server trees, paging, keys, and screen readers
+- [Row grouping](/docs/rows-pages-menus/row-grouping): rows that group by a column value instead of a parent id

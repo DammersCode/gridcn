@@ -54,7 +54,9 @@
       "feature": "Sort",
       "options": [
         "sortState",
+        "enableMultiSort",
         "defaultSortState",
+        "onSortStateChange",
         "onSortChange",
         "sortMode",
         "sortLocale",
@@ -123,6 +125,7 @@
       "options": [
         "filterState",
         "defaultFilterState",
+        "onFilterStateChange",
         "onFilterChange",
         "filterMode",
         "filterJoin",
@@ -258,7 +261,7 @@
         "defaultSearchText",
         "onSearchTextChange"
       ],
-      "note": "The grid's search highlights and navigates loaded rows and never narrows them. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.",
+      "note": "The grid search highlights and navigates loaded rows. `useDataGridServerRows` sends the text as `spec.searchText`, so your server can narrow the result.",
       "cells": {
         "L": {
           "status": "supported",
@@ -306,6 +309,108 @@
         }
       },
       "doc": "/docs/sort-filter-search/quick-search"
+    },
+    {
+      "id": "ignore-diacritics",
+      "feature": "Accent-insensitive filter and search",
+      "options": [
+        "ignoreDiacritics"
+      ],
+      "note": "A server request does not carry it.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "Z": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/ignore-diacritics.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "n/a",
+          "reason": "Your server compares the text."
+        },
+        "API": {
+          "status": "n/a",
+          "reason": "Filter and search write no data."
+        }
+      },
+      "doc": "/docs/sort-filter-search/filtering"
+    },
+    {
+      "id": "search-mode",
+      "feature": "Search hides rows",
+      "options": [
+        "searchMode"
+      ],
+      "note": "`searchMode=\"filter\"` hides the rows without a search match in a client view. A tree keeps the parents of each match.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "n/a",
+          "reason": "The server returns the rows, and `searchMode` changes only a client view. Your server narrows the rows by `spec.searchText`."
+        },
+        "Z": {
+          "status": "n/a",
+          "reason": "The server returns the rows, and `searchMode` changes only a client view. Your server narrows the rows by `spec.searchText`."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/store/search-filter.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "n/a",
+          "reason": "`searchMode` hides rows and does not sort them."
+        },
+        "FS": {
+          "status": "n/a",
+          "reason": "Under `filterMode=\"server\"`, the search only highlights. Your server narrows the rows by `spec.searchText`."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-find-replace/find-replace.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/sort-filter-search/quick-search#search-mode"
     },
     {
       "id": "server-search",
@@ -369,7 +474,12 @@
       "options": [
         "rowMarkers",
         "enableRowSelection",
+        "enableMultiRowSelection",
+        "isRowSelectable",
         "checkedRowsLifetime",
+        "checkedRowIds",
+        "defaultCheckedRowIds",
+        "onCheckedRowIdsChange",
         "selection",
         "defaultSelection",
         "onSelectionChange",
@@ -382,7 +492,8 @@
         "L": {
           "status": "supported",
           "evidence": [
-            "registry/default/blocks/data-grid/store/checked-rows-lifetime.test.tsx"
+            "registry/default/blocks/data-grid/store/checked-rows-lifetime.test.tsx",
+            "registry/default/blocks/data-grid/store/selectable-rows.test.ts"
           ]
         },
         "PC": {
@@ -573,6 +684,7 @@
         "expanded",
         "defaultExpanded",
         "onExpandedChange",
+        "isExpandedByDefault",
         "groupMode",
         "groupLayout"
       ],
@@ -587,7 +699,7 @@
           "status": "supported",
           "evidence": [
             "tests/parity/grouping.parity.test.tsx",
-            "registry/default/blocks/data-grid/store/group-pages.test.ts"
+            "registry/default/blocks/data-grid/store/view-paging.test.ts"
           ]
         },
         "PS": {
@@ -635,6 +747,279 @@
           ]
         }
       }
+    },
+    {
+      "id": "tree-data",
+      "feature": "Tree data",
+      "options": [
+        "tree",
+        "getParentId",
+        "treeToggleColumn"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.pages.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree.scroll.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-data.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree.parity.test.tsx"
+          ]
+        }
+      }
+    },
+    {
+      "id": "check-subtree",
+      "feature": "Tree subtree selection",
+      "options": [
+        "checkSubtree"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid-server/use-data-grid-server-rows.tree-checks.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/tree-checks.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/tree-checks.test.tsx"
+          ]
+        }
+      }
+    },
+    {
+      "id": "row-heights",
+      "feature": "Variable row heights",
+      "options": [
+        "getRowHeight"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/row-heights.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/row-heights.test.ts"
+          ]
+        }
+      },
+      "doc": "/docs/theme-style-language/variable-row-heights"
+    },
+    {
+      "id": "detail",
+      "feature": "Detail rows",
+      "options": [
+        "detail",
+        "detailHeight",
+        "hasDetail",
+        "detailToggleColumn",
+        "keepDetailsMounted",
+        "detailExpanded",
+        "defaultDetailExpanded",
+        "onDetailExpandedChange",
+        "renderDetail"
+      ],
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ],
+          "note": "A page swap keeps the open ids; a row opens again when its page returns."
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ],
+          "note": "An unloaded row has no detail row; its open id stays, and the row opens again when its block loads."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ],
+          "note": "A server filter that drops a row keeps its open id; the row opens again when the filter returns it."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/detail.parity.test.tsx",
+            "registry/default/blocks/data-grid/store/detail-state.test.ts"
+          ]
+        }
+      },
+      "doc": "/docs/rows-pages-menus/master-detail"
     },
     {
       "id": "server-pivot",
@@ -828,6 +1213,7 @@
       "feature": "Column pin, hide, order and size",
       "options": [
         "columns",
+        "defaultColumn",
         "columnGroups",
         "columnLayout",
         "defaultColumnLayout",
@@ -899,7 +1285,8 @@
         "processCellForClipboard",
         "processCellFromClipboard",
         "processPaste",
-        "sanitizeClipboardFormulas"
+        "sanitizeClipboardFormulas",
+        "copyHeaders"
       ],
       "cells": {
         "L": {
@@ -959,8 +1346,10 @@
     {
       "id": "fill",
       "feature": "Fill",
-      "options": [],
-      "note": "Fill skips rows not loaded yet and warns.",
+      "options": [
+        "maxWriteCells"
+      ],
+      "note": "Fill skips rows not loaded yet and warns. A fill or a Delete over maxWriteCells cells changes nothing; rows not loaded yet count.",
       "cells": {
         "L": {
           "status": "supported",
@@ -1343,6 +1732,7 @@
         "createRow",
         "duplicateRow",
         "enableRowDelete",
+        "enablePasteNewRows",
         "onBeforeDeleteRows",
         "gateTimeoutMs",
         "onGateAborted",
@@ -2604,7 +2994,8 @@
         "onPageChange",
         "onPageSizeChange",
         "defaultPageSize",
-        "defaultPage"
+        "defaultPage",
+        "unit"
       ],
       "cells": {
         "L": {
@@ -2666,6 +3057,7 @@
         "labels",
         "cellTypes",
         "commands",
+        "onCellKeyDown",
         "plugins"
       ],
       "note": "Mode-neutral.",
@@ -3194,6 +3586,64 @@
       "doc": "/docs/theme-style-language/labels-i18n#rtl-layout"
     },
     {
+      "id": "scroll-scaling",
+      "feature": "Scroll scaling",
+      "options": [],
+      "note": "Mode-neutral: the grid scales the scroll range, and the rows stay in index space, so requests do not change. `enableScrollScaling` is a root prop.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid/test/scroll-scaling.browser.test.tsx"
+          ]
+        }
+      },
+      "modeNeutral": true,
+      "doc": "/docs/performance/scroll-scaling"
+    },
+    {
       "id": "unknown-total",
       "feature": "Unknown total and cursor paging",
       "options": [
@@ -3556,7 +4006,61 @@
           ]
         }
       },
-      "doc": "/docs/editing-cells/lookup-cell"
+      "doc": "/docs/cell-types/lookup-cell"
+    },
+    {
+      "id": "multi-select-cell",
+      "feature": "Multi-select cell",
+      "options": [],
+      "note": "Client match, sort, and header filter on local data, client pagination, and controlled filterState and sortState. The server modes need the app's own backend. onCreateChoice and Backspace removal act in the editor only, so they work the same in every mode; a created choice reaches the server as a value in onDataChange.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-cell-type.test.tsx",
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "Z": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-editor.browser.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "FS": {
+          "status": "gap",
+          "track": "MS",
+          "note": "The grid sends isAnyOf, isNoneOf, empty, and notEmpty with choice values, and a sort sends the column id. Your own server evaluates them. data-grid-server-query refuses a multiSelect column without kind. Load and save the column in your own handler."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-multi-select/test/multi-select-cell-type.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/cell-types/multi-select-cell"
     },
     {
       "id": "server-query",
@@ -3613,6 +4117,65 @@
         }
       },
       "doc": "/docs/data-modes/query-layer"
+    },
+    {
+      "id": "date-time-cell",
+      "feature": "Date-time cell (data-grid-date-time)",
+      "options": [],
+      "note": "The cell stores the canonical ISO instant. The client reads filter days and header-filter days in the column timeZone. data-grid-server-query maps the column as a date column with time: true. Its timeZone option must name the same zone.",
+      "cells": {
+        "L": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/date-time-cell.parity.test.tsx"
+          ]
+        },
+        "PC": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/date-time-cell.parity.test.tsx"
+          ]
+        },
+        "PS": {
+          "status": "supported",
+          "evidence": [
+            "tests/server-query/date-time-cell.test.ts"
+          ]
+        },
+        "Z": {
+          "status": "supported",
+          "evidence": [
+            "tests/server-query/date-time-cell.test.ts"
+          ]
+        },
+        "C": {
+          "status": "supported",
+          "evidence": [
+            "tests/parity/date-time-cell.parity.test.tsx"
+          ]
+        },
+        "SS": {
+          "status": "supported",
+          "evidence": [
+            "tests/server-query/date-time-cell.test.ts"
+          ],
+          "note": "Prisma on PostgreSQL, which reads time values in milliseconds, refuses a cursor-page sort on a time column (HTTP 501)."
+        },
+        "FS": {
+          "status": "supported",
+          "evidence": [
+            "tests/server-query/date-time-cell.test.ts"
+          ],
+          "note": "Server set values need storage \"native\" and an IANA zone on PostgreSQL with Drizzle or Kysely; Prisma refuses them, and SQLite refuses them unless timeZone is UTC (HTTP 501). Pivot on a time column is refused on every adapter, and group-by on a time column on Prisma with PostgreSQL."
+        },
+        "API": {
+          "status": "supported",
+          "evidence": [
+            "registry/default/blocks/data-grid-date-time/test/date-time-editor.browser.test.tsx"
+          ]
+        }
+      },
+      "doc": "/docs/cell-types/date-time-cell"
     }
   ]
 }

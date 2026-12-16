@@ -8,7 +8,7 @@ import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const args = Object.fromEntries(
-  process.argv.slice(2).reduce((acc, arg, i, all) => (arg.startsWith("--") ? [...acc, [arg.slice(2), all[i + 1]]] : acc), []),
+  process.argv.slice(2).flatMap((arg, i, all) => (arg.startsWith("--") ? [[arg.slice(2), all[i + 1]]] : [])),
 );
 const URLS = (args.url ?? "http://localhost:3000/dev/interaction-bench").split(",");
 const ROW_COUNTS = (args.rows ?? "1000,100000").split(",").map(Number);

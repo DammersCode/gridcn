@@ -86,10 +86,10 @@ describe("useDataGridServerRows", () => {
     act(() => result.current.pager.onPageChange(4));
     await waitFor(() => expect(result.current.gridProps.loading).toBe(false));
     expect(result.current.pager.page).toBe(4);
-    act(() => result.current.gridProps.onFilterChange([{ filterId: "f", columnId: "id", operator: "contains", value: "1" }] as never));
+    act(() => result.current.gridProps.onFilterStateChange([{ filterId: "f", columnId: "id", operator: "contains", value: "1" }] as never));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.filters).toHaveLength(1));
     expect(fetchRows.mock.calls.at(-1)![0].page).toBe(1);
-    act(() => result.current.gridProps.onSortChange([{ columnId: "id", direction: "desc" }]));
+    act(() => result.current.gridProps.onSortStateChange([{ columnId: "id", direction: "desc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.sorts).toEqual([{ columnId: "id", direction: "desc" }]));
     act(() => result.current.gridProps.onSearchTextChange("zz"));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.searchText).toBe("zz"));
@@ -263,8 +263,8 @@ describe("useDataGridServerRows", () => {
       return [
         gridProps.getRowId,
         gridProps.onDataChange,
-        gridProps.onSortChange,
-        gridProps.onFilterChange,
+        gridProps.onSortStateChange,
+        gridProps.onFilterStateChange,
         gridProps.onSearchTextChange,
         providerProps.onDataChange,
         rootProps.onRetry,
@@ -387,7 +387,7 @@ describe("useDataGridServerRows", () => {
       fail = true;
       act(() => result.current.pager.onPageChange(2));
       await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-      expect(onError.mock.calls[0]![0]).toBeInstanceOf(Error);
+      expect(onError.mock.calls[0]![0].error).toBeInstanceOf(Error);
       expect(onLoaded).toHaveBeenCalledTimes(1);
     });
 
@@ -474,7 +474,7 @@ describe("useDataGridServerRows", () => {
         vi.fn<Fetch>(() => new Promise(() => {})),
         { page: 3, onPageChange },
       );
-      act(() => result.current.gridProps.onSortChange([{ columnId: "id", direction: "desc" }]));
+      act(() => result.current.gridProps.onSortStateChange([{ columnId: "id", direction: "desc" }]));
       expect(onPageChange).not.toHaveBeenCalled();
     });
 
@@ -539,5 +539,16 @@ describe("useDataGridServerRows default getRowId", () => {
     await waitFor(() => expect(result.current.gridProps.loading).toBe(false));
     expect(result.current.gridProps.getRowId({ id: "r1" }, 0)).toBe("r1");
     expect(result.current.gridProps.data).toHaveLength(10);
+  });
+});
+
+describe("a pageSize that is not a usable size", () => {
+  it.each([Number.NaN, 0, -5, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])("%s falls back to the first of pageSizeOptions", async (pageSize) => {
+    const { renderHook } = await import("@testing-library/react");
+    const { useDataGridServerRows } = await import("./use-data-grid-server-rows");
+    const sizes: number[] = [];
+    const fetchRows = async ({ pageSize: size }: { pageSize: number }) => (sizes.push(size), { rows: [], totalRowCount: 0 });
+    const { result } = renderHook(() => useDataGridServerRows<{ id: string }>({ getRowId: (r) => r.id, fetchRows: fetchRows, pageSize, pageSizeOptions: [20, 50], onPageSizeChange: () => {} }));
+    expect(result.current.pager.pageSize).toBe(20);
   });
 });

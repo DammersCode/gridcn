@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef } from "../types";
-import { DataGridProvider, getInternalActions, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, getInternalActions, useDataGridRawStore, type DataGridStoreState } from ".";
 
 type Row = { id: string; name: string; note: string };
 const required = (value: unknown) => (value ? null : "Required");
@@ -11,7 +11,7 @@ const rows = (): Row[] => [{ id: "a", name: "Ada", note: "x" }];
 function mount(nameColumn: Partial<ColumnDef<Row, unknown>>, extra: Record<string, unknown> = {}) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   const columns: ColumnDef<Row, unknown>[] = [
@@ -23,7 +23,7 @@ function mount(nameColumn: Partial<ColumnDef<Row, unknown>>, extra: Record<strin
       <Probe />
     </DataGridProvider>,
   );
-  return api! as StoreApi<DataGridStoreState>;
+  return api!;
 }
 
 const name = (store: StoreApi<DataGridStoreState>) => (store.getState().data as Row[])[0]!.name;
@@ -104,5 +104,14 @@ describe("clearing a cell waits for an async schema", () => {
     act(() => locked.setState({ readOnly: true }));
     await settle();
     expect(name(locked)).toBe("Ada");
+  });
+
+  it("drops the held clear when a server hold starts while the schema is pending", async () => {
+    const accepting = { "~standard": { ...asyncRequired["~standard"], validate: async (value: unknown) => ({ value }) } };
+    const held = mount({ validate: accepting });
+    clear(held, "delete");
+    act(() => held.setState({ serverHeld: true }));
+    await settle();
+    expect(name(held)).toBe("Ada");
   });
 });

@@ -11,11 +11,13 @@ const DOCS_ONLY_BASELINE_FILE = "research/parity-docs-only-baseline.json";
 const PAGE_FILE = "content/docs/(server)/data-modes/data-mode-support.mdx";
 const BLOCKS = "registry/default/blocks";
 const OPTION_SOURCES = [
-  { file: `${BLOCKS}/data-grid/store/types.ts`, type: "DataGridSyncProps" },
+  { file: `${BLOCKS}/data-grid/store/sync-props-types.ts`, type: "DataGridSyncProps" },
+  { file: `${BLOCKS}/data-grid/store/feature-props.ts`, type: "DataGridFeatureProps" },
+  { file: `${BLOCKS}/data-grid/store/key-props.ts`, type: "DataGridKeyProps" },
   { file: `${BLOCKS}/data-grid-server/use-data-grid-server-rows.ts`, type: "UseDataGridServerRowsOptions" },
   { file: `${BLOCKS}/data-grid-server/scroll-blocks.ts`, type: "UseDataGridServerRowsScrollOptions" },
-  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationClientOptions" },
-  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationServerOptions" },
+  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-pagination.ts`, type: "UseDataGridPaginationOptions" },
+  { file: `${BLOCKS}/data-grid-pagination/use-data-grid-server-pager.ts`, type: "UseDataGridServerPagerOptions" },
 ];
 /** Evidence under this prefix counts for a mode only when the test file runs that mode. */
 const PARITY_TESTS = "tests/parity/";
@@ -206,7 +208,8 @@ function main() {
     console.error(`Parity matrix problems:\n${problems.map((p) => `  ${p}`).join("\n")}`);
     process.exit(1);
   }
-  const counts = matrix.features.flatMap((r) => Object.values(r.cells)).reduce((acc, c) => ({ ...acc, [c.status]: (acc[c.status] ?? 0) + 1 }), { supported: 0, gap: 0, "n/a": 0, unverified: 0 });
+  const counts = { supported: 0, gap: 0, "n/a": 0, unverified: 0 };
+  for (const c of matrix.features.flatMap((r) => Object.values(r.cells))) counts[c.status] = (counts[c.status] ?? 0) + 1;
   console.log(`parity matrix ok: ${JSON.stringify(counts)}`);
   if (counts.unverified > 0) console.log(`parity matrix: ${counts.unverified} unverified cell(s); a release needs none`);
 }

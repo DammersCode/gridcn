@@ -1,33 +1,38 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { SetFilterList, type SetFilterOption } from "./set-filter-list";
-
-const checkboxRenders = vi.hoisted(() => ({ count: 0 }));
-
-vi.mock("@/components/ui/checkbox", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/ui/checkbox")>();
-  return {
-    ...actual,
-    Checkbox: (props: React.ComponentProps<typeof actual.Checkbox>) => {
-      checkboxRenders.count++;
-      return actual.Checkbox(props);
-    },
-  };
-});
 
 afterEach(cleanup);
 
 const options: SetFilterOption[] = Array.from({ length: 200 }, (_, i) => ({ key: `v${i}`, label: `Value ${i}`, count: 1 }));
 const noop = () => {};
 
-const list = (checked: ReadonlySet<string>) => <SetFilterList options={options} checked={checked} onToggle={noop} onEnter={noop} idPrefix="t" ariaLabel="Values" />;
+const listOf = (list: SetFilterOption[], checked: ReadonlySet<string>) => <SetFilterList options={list} checked={checked} onToggle={noop} onEnter={noop} idPrefix="t" ariaLabel="Values" />;
+const numbered: SetFilterOption[] = options.map((option, i) => ({ ...option, count: i }));
 
 describe("SetFilterList rendering", () => {
   it("re-renders only the rows whose checked state changes", async () => {
-    const view = await render(list(new Set(["v0"])));
-    checkboxRenders.count = 0;
-    await view.rerender(list(new Set(["v0", "v1"])));
-    expect(checkboxRenders.count).toBe(1);
+    // a row formats its own count when it renders, so the formatted counts name the rendered rows
+    const rendered = new Set<number>();
+    const format = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format")!;
+    Object.defineProperty(Intl.NumberFormat.prototype, "format", {
+      configurable: true,
+      get(this: Intl.NumberFormat) {
+        const bound: (count: number) => string = format.get!.call(this);
+        return (count: number) => (rendered.add(count), bound(count));
+      },
+    });
+    try {
+      const view = await render(listOf(numbered, new Set(["v0"])));
+      expect(rendered.size).toBeGreaterThan(1);
+      rendered.clear();
+      await view.rerender(listOf(numbered, new Set(["v0", "v1"])));
+      expect(view.container.querySelectorAll('[aria-selected="true"]')).toHaveLength(2);
+      // aria-selected proves the changed row updated; under the compiler it reuses its count, so only other rows are checked
+      expect([...rendered].filter((count) => count !== 1)).toEqual([]);
+    } finally {
+      Object.defineProperty(Intl.NumberFormat.prototype, "format", format);
+    }
   });
 });
 

@@ -2,7 +2,7 @@
 name: gridcn-data-source
 description: "gridcn data sources: pick plain data, server pages, scroll loading, or streaming, and wire it. Use when connecting a grid to a backend or to a dataset too large for one payload, or when sort, filter, or search must run on the server. Triggers: server-side filtering or sorting, `filterMode`, `sortMode`, `fetchFilterValues`, nested filter groups sent to an API, async gates with a server check."
 metadata:
-  gridcn-version: "2.1.0"
+  gridcn-version: "2.2.0"
 ---
 
 Pick exactly one loading strategy for the dataset, then make every sort/filter/search path see the full dataset, not just what happened to load.
@@ -90,12 +90,13 @@ Completion for this step: the grid renders and the chosen hook's `gridProps`/`pa
 
 ## 3. Put sort/filter/search on the server if the grid scrolls or pages
 
-A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is worse: it never narrows rows at all, only highlights matches already in `data`, on any grid.
+A scroll grid or a server-paged grid without `totalRowCount` has an uncontrolled sort/filter/search that only ever sees the rows currently loaded (the sparse array's loaded ranges, or the one page in `data`; a `DataGridProvider` with `pageSize` holds every row and sorts them all) — never a warning, never an error, just a wrong-looking result over part of the dataset. `searchText` is the same: a client search hides the loaded rows without a match unless `searchMode="highlight"`, and never sees the unloaded ones.
 
 Decide per gesture, for the chosen strategy:
 
-- **Full dataset must be searchable/sortable/filterable** → move that gesture server-side: hold the spec in your own state, send it to your fetch call, set `sortMode="server"` plus `onSortChange` and `filterMode="server"` plus `onFilterChange`, in scroll and paged server mode alike, and set `headerClickBehavior="sort"` so header clicks reach `onSortChange` (`useDataGridServerRows` sets it). Full wiring, including the exact controlled-prop rules and reset-on-spec-change requirement, is in `references/server-mode.md` — read it before writing this code.
+- **Full dataset must be searchable/sortable/filterable** → move that gesture server-side: hold the spec in your own state, send it to your fetch call, set `sortMode="server"` plus `onSortStateChange` and `filterMode="server"` plus `onFilterStateChange`, in scroll and paged server mode alike. A header click sorts by default and reaches `onSortStateChange`. Full wiring, including the exact controlled-prop rules and reset-on-spec-change requirement, is in `references/server-mode.md` — read it before writing this code.
 - **Page-local or range-local result is acceptable and disclosed to the user** → leave it uncontrolled, but say so in the completion record (step 5) rather than leaving it undecided.
+- Checked rows are controlled by id: `checkedRowIds` with `onCheckedRowIdsChange` (seed with `defaultCheckedRowIds`). The ids survive a filter, a sort, and a page change, so keep them in your own state and send them with a bulk server call.
 
 `useDataGridServerRows` sets both server modes and owns the spec, so its grids take this path by default. A hand-wired grid with a sparse `data` array gets a one-time development warning from the core when a client sort or filter changes over unloaded rows; it does not block the gesture or fix production behavior.
 
@@ -103,7 +104,7 @@ Decide per gesture, for the chosen strategy:
 
 Applies to scroll mode:
 
-- `useDataGridServerRows` sends `spec` to `fetchRows` and starts the blocks over when its content changes; the hook owns it unless you pass `spec` and `onSpecChange`. `retry()` repeats the failed blocks; `onError(error)` has no range. `refresh()` refetches the rendered blocks in place.
+- `useDataGridServerRows` sends `spec` to `fetchRows` and starts the blocks over when its content changes; the hook owns it unless you pass `spec` and `onSpecChange`. `retry()` repeats the failed blocks; `onError` gets a `load-failed` event with `retry` and no range. `refresh()` refetches the rendered blocks in place.
 - `DataGridUrlState` (from `data-grid-url-state`) mounts on a scroll grid through a controlled `spec`/`onSpecChange` pair, or with both `sortMode="server"` and `filterMode="server"`. Fetch the rows for the restored spec.
 - Every answer carries `totalRowCount` for a counted source; a changed count starts the blocks over.
 - With `sortMode="server"` the header indicator, `aria-sort`, and `DataGridSortList` track the spec and the grid never reorders `data`; a controlled-empty `sortState` is the old workaround and blanks them.
@@ -167,7 +168,7 @@ Applies to streaming on top of either:
 - Resolve a refused save with `resolveSaveConflict({ rowId, mine, theirs, change, message, signal })`. It runs for a refused row that has `current`. Return `"theirs"` (the default), `"mine"`, or `{ row }` (a merged row with the same id). `"mine"` and `{ row }` commit one `source: "merge"` change that reaches `onSave`. An async resolver keeps the row `saving`.
 - Swap a client id for the server's id with `actions.replaceRowId(oldId, row)` after `onSave` creates the row. It fires one `source: "id-swap"` change that `onSave` does not receive. Only a row in `data` can swap. `actions.replaceRowIds([{ oldId, row }])` swaps several rows in that one change.
 - Gates that call your server (`processPaste`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `onBeforeDeleteRows`) receive an `AbortSignal` as the last argument. Pass it to `fetch`. `useDataGridGatePending()` reports the pending gates. `gateTimeoutMs` on the provider (one number, or one per gate name; off by default) aborts a gate that never settles, and `onGateAborted({ gate, reason })` reports it.
-- Row actions (`insertRow`, `insertRows`, `duplicateRows`, `duplicateRowsAt`, `deleteRows`, `deleteRowsAt`) return a `RowActionResult`: `{ ok: true }` or `{ ok: false, reason }`, for example `"unloaded-rows"`, `"gate-declined"`, or `"readOnly"`.
+- Row actions (`insertRowsAt`, `duplicateRows`, `duplicateRowsAt`, `deleteRows`, `deleteRowsAt`, `moveRows`, `moveRowsAt`, `moveRowsBy`) return a `RowActionResult`: `{ ok: true }` or `{ ok: false, reason }`, for example `"unloaded-rows"`, `"gate-declined"`, or `"readOnly"`.
 - `onRowActionSkipped({ action, reason })` on the provider sees every skip of a call. It sees the skip of a matching shortcut when the grid is read-only, a factory is missing, or hidden or all-matching rows are checked.
 - Otherwise a shortcut calls the action. Insert row with no active cell reports nothing. Duplicate row and Delete rows with no selection and no active cell report nothing.
 - A disabled menu item fires nothing.

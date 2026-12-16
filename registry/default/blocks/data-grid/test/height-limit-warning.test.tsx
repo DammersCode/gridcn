@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DataGrid,
@@ -7,6 +7,8 @@ import {
   DataGridRoot,
   type ColumnDef,
 } from "../data-grid";
+import { useHeightLimitWarning } from "../root-dev-warnings";
+import { uniformGeometry } from "../virtualization/row-geometry";
 
 type Row = { id: string };
 
@@ -37,14 +39,14 @@ function heightWarnings(warn: { mock: { calls: unknown[][] } }): unknown[][] {
   );
 }
 
-function mount(rowCount: number, rowHeight?: number) {
+function mount(rowCount: number, rowHeight?: number, enableScrollScaling = false) {
   return render(
     <DataGrid
       defaultData={makeRows(rowCount)}
       columns={columns}
       getRowId={(row) => row.id}
     >
-      <DataGridRoot rowHeight={rowHeight}>
+      <DataGridRoot rowHeight={rowHeight} enableScrollScaling={enableScrollScaling}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -53,7 +55,7 @@ function mount(rowCount: number, rowHeight?: number) {
 }
 
 describe("browser height limit warning", () => {
-  it("warns once per instance when rows x rowHeight exceeds the limit", () => {
+  it("warns once per instance when rows x rowHeight exceeds the limit with enableScrollScaling={false}", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const view = mount(900_000);
     view.rerender(
@@ -62,7 +64,7 @@ describe("browser height limit warning", () => {
         columns={columns}
         getRowId={(row) => row.id}
       >
-        <DataGridRoot>
+        <DataGridRoot enableScrollScaling={false}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -79,16 +81,41 @@ describe("browser height limit warning", () => {
     expect(String(heightWarnings(warn)[0]?.[0])).toContain("above about 8,900 rows at this row height. Chromium cannot reach the rows past about 16,000");
   });
 
+  it("stays silent with scroll scaling on, which keeps every row in reach", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mount(900_000, undefined, true);
+    expect(heightWarnings(warn)).toHaveLength(0);
+  });
+
   it("stays silent at 480,000 rows with the default row height", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mount(480_000);
     expect(heightWarnings(warn)).toHaveLength(0);
   });
 
-  it("stays silent in production", () => {
-    vi.stubEnv("NODE_ENV", "production");
+  it("logs exactly one height warning for variable heights over the limit with enableScrollScaling={false}", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mount(900_000);
-    expect(heightWarnings(warn)).toHaveLength(0);
+    render(
+      <DataGrid defaultData={makeRows(300_000)} columns={columns} getRowId={(row) => row.id} getRowHeight={() => 90}>
+        <DataGridRoot enableScrollScaling={false}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGrid>,
+    );
+    expect(heightWarnings(warn)).toHaveLength(1);
+    expect(String(heightWarnings(warn)[0]?.[0])).toContain("with getRowHeight");
   });
+
+  it("warns once with scroll scaling on only when one scrollbar px spans more than one row", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const spans = (rowCount: number) => warn.mock.calls.filter(([message]) => String(message).includes(`${rowCount} rows need more than`));
+    renderHook(() => useHeightLimitWarning(true, 15_000_000, 36, uniformGeometry(15_000_000, 36)));
+    expect(spans(15_000_000)).toHaveLength(0);
+    const view = renderHook(({ rowCount }) => useHeightLimitWarning(true, rowCount, 36, uniformGeometry(rowCount, 36)), { initialProps: { rowCount: 15_000_001 } });
+    view.rerender({ rowCount: 15_000_002 });
+    expect(spans(15_000_001)).toHaveLength(1);
+    expect(spans(15_000_002)).toHaveLength(0);
+  });
+
 });

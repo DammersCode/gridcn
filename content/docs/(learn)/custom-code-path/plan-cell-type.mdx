@@ -12,7 +12,7 @@ Before you start, [pick a code route](/docs/custom-code-path/pick-code-route) an
 1. **The stored value.** Store a serializable primitive, such as a number or an ISO date string. Do not store a class instance.
 2. **The text form.** `toText` turns the value into plain text. `fromText` parses typed, pasted, and imported text back into a value. For every value, `fromText(toText(value))` returns the same value. If `fromText` cannot parse the text, call `rejectText()`: the cell keeps its value. Return `clearValue()` only to empty the cell on purpose.
 3. **The empty value.** `isEmpty` says which values count as empty. In the rating type below, `0` is a real rating, so `isEmpty` returns `true` for `null` only.
-4. **The display.** `Cell` draws the value. If print, column autosize, and the header filter need formatted text, add `toDisplayText`.
+4. **The display.** `Cell` draws the value. If print, column autosize, and the header filter need formatted text, add `toDisplayText`. If `Cell` draws chips, [add `chips`](/docs/cell-types/multi-select-cell#own-chip-type), so autosize fits them.
 5. **The editor.** Build a text editor on `useCellEditor`. It owns the draft, the focus, and the commit on Enter and on blur.
 
 A cell type needs six members: `Cell`, `Editor`, `toText`, `fromText`, `clearValue`, and `isEmpty`. Every other member is optional. If the default sort does not fit your value, add `compare`.
@@ -25,6 +25,7 @@ This type stores a rating from 0 to the `max` option, or `null`:
 "use client";
 
 import {
+  CELL_INPUT_CLASS,
   defineCellType,
   rejectText,
   useCellEditor,
@@ -59,7 +60,8 @@ function Editor(props: CellEditorProps<unknown, Value, Options>) {
     toDraft: (value) => (value === null ? "" : String(value)),
     toValue: (draft) => ratingCellType.fromText(draft, props.options),
   });
-  return <Input ref={ref} {...bindings} className="h-full text-end" />;
+  const cls = `${CELL_INPUT_CLASS} text-end`;
+  return <Input ref={ref} {...bindings} className={cls} />;
 }
 
 export const ratingCellType = defineCellType("rating", {
@@ -87,4 +89,4 @@ Next: [Plan a plugin](/docs/custom-code-path/plan-plugin), or write the type in 
 - [Cell type model](/docs/concepts/cell-type-model)
 - [CellType contract](/docs/contracts/cell-type-contract)
 - [Write a cell type](/docs/recipes-custom-code/write-cell-type)
-- [Built-in cell types](/docs/editing-cells/built-cell-types)
+- [Built-in cell types](/docs/cell-types/built-cell-types)

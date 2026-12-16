@@ -1,4 +1,4 @@
-import type { GridAction, Keymap } from "../types";
+import type { Keymap } from "../types";
 import { DEFAULT_KEYMAP } from "./default-keymap";
 
 /** Parsed form of a binding string (see `Keymap` in ../types for the string format). */
@@ -37,12 +37,19 @@ export type KeymapEvent = {
   shiftKey: boolean;
   altKey: boolean;
   /** Windows reports AltGr as Ctrl+Alt; `getModifierState("AltGraph")` tells it apart from a real Ctrl+Alt chord. */
-  altGraph?: boolean;
+  altGraph?: boolean | undefined;
+  /** A raw `KeyboardEvent` carries AltGr here instead of in `altGraph`. */
+  getModifierState?: ((key: string) => boolean) | undefined;
+  /** Physical key (`KeyA`); a Ctrl or Cmd letter binding falls back to it when `key` is a non-ASCII letter and Alt is up. */
+  code?: string | undefined;
 };
 
-function keysEqual(eventKey: string, bindingKey: string): boolean {
+function keysEqual(event: KeymapEvent, bindingKey: string): boolean {
+  const eventKey = event.key;
   if (eventKey.length === 1 && bindingKey.length === 1) {
-    return eventKey.toLowerCase() === bindingKey.toLowerCase();
+    if (eventKey.toLowerCase() === bindingKey.toLowerCase()) return true;
+    // a key typing a non-ASCII letter (Cyrillic, Greek, Hebrew, also Turkish F ğ, BÉPO é) matches by place; all-ASCII layouts such as AZERTY never fall back
+    return (event.ctrlKey || event.metaKey) && !event.altKey && /^[a-z]$/i.test(bindingKey) && eventKey.charCodeAt(0) > 0x7f && event.code === `Key${bindingKey.toUpperCase()}`;
   }
   return eventKey === bindingKey;
 }
@@ -53,9 +60,11 @@ function isShiftAgnosticKey(binding: ParsedBinding): boolean {
 }
 
 function matchesBinding(event: KeymapEvent, binding: ParsedBinding, isMac: boolean): boolean {
-  if (!keysEqual(event.key, binding.key)) return false;
+  if (!keysEqual(event, binding.key)) return false;
   if (event.shiftKey !== binding.shift && !isShiftAgnosticKey(binding)) return false;
   if (event.altKey !== binding.alt) return false;
+  // Windows reports AltGr as Ctrl+Alt, so a Ctrl+Alt binding must not fire while the layout's AltGr is held
+  if ((event.altGraph ?? event.getModifierState?.("AltGraph")) && binding.alt && (binding.ctrl || (binding.mod && !isMac))) return false;
 
   // literal ctrl: bypasses mod/Cmd resolution entirely, e.g. Ctrl+Space must stay Ctrl on mac
   if (binding.ctrl) {
@@ -70,37 +79,52 @@ function matchesBinding(event: KeymapEvent, binding: ParsedBinding, isMac: boole
 }
 
 /**
- * Resolves a keyboard event to a `GridAction` using `keymap`, or null if unbound. `include`
+ * Resolves a keyboard event to an action of `keymap` (a `GridAction` or a custom command name), or null if unbound. `include`
  * limits the candidates to the actions it accepts. When several actions share a combo, the most
  * modifier-specific binding wins; on a tie a keymap binding that is not one of the action's
  * defaults beats a default, and a tie between two defaults keeps the earlier entry.
+ * Each keymap object is parsed once; pass a new object after a change.
  */
 export function matchKeymap(
   event: KeymapEvent,
   keymap: Keymap,
   isMac: boolean,
-  include?: (action: GridAction) => boolean,
-): GridAction | null {
-  let best: { action: GridAction; specificity: number; consumer: boolean } | null = null;
+  include?: (action: keyof Keymap) => boolean,
+): keyof Keymap | null {
+  let best: CompiledBinding | null = null;
 
-  for (const [action, bindings] of Object.entries(keymap) as [GridAction, string[] | undefined][]) {
-    if (!bindings) continue;
+  for (const { action, bindings } of compileKeymap(keymap)) {
     if (include && !include(action)) continue;
-    for (const raw of bindings) {
-      const parsed = parseBinding(raw);
-      if (!matchesBinding(event, parsed, isMac)) continue;
-      const consumer = !isDefaultBinding(action, raw);
-      const specificity =
-        (parsed.mod ? 1 : 0) + (parsed.ctrl ? 1 : 0) + (parsed.shift ? 1 : 0) + (parsed.alt ? 1 : 0);
-      if (!best || specificity > best.specificity) {
-        best = { action, specificity, consumer };
-      } else if (specificity === best.specificity && consumer && !best.consumer) {
-        best = { action, specificity, consumer };
-      }
+    for (const binding of bindings) {
+      if (!matchesBinding(event, binding.parsed, isMac)) continue;
+      if (!best || binding.specificity > best.specificity || (binding.specificity === best.specificity && binding.consumer && !best.consumer)) best = binding;
     }
   }
 
   return best?.action ?? null;
+}
+
+type CompiledBinding = { action: keyof Keymap; parsed: ParsedBinding; specificity: number; consumer: boolean };
+
+const compiledKeymaps = new WeakMap<Keymap, readonly { action: keyof Keymap; bindings: readonly CompiledBinding[] }[]>();
+
+/** The bindings of `keymap`, parsed once per keymap object: the grid treats a keymap as read-only. */
+function compileKeymap(keymap: Keymap): readonly { action: keyof Keymap; bindings: readonly CompiledBinding[] }[] {
+  const cached = compiledKeymaps.get(keymap);
+  if (cached) return cached;
+  const compiled = Object.entries(keymap).flatMap(([action, bindings]) => {
+    if (!bindings) return [];
+    return [{
+      action,
+      bindings: bindings.map((raw) => {
+        const parsed = parseBinding(raw);
+        const specificity = (parsed.mod ? 1 : 0) + (parsed.ctrl ? 1 : 0) + (parsed.shift ? 1 : 0) + (parsed.alt ? 1 : 0);
+        return { action, parsed, specificity, consumer: !isDefaultBinding(action, raw) };
+      }),
+    }];
+  });
+  compiledKeymaps.set(keymap, compiled);
+  return compiled;
 }
 
 /**
@@ -118,7 +142,7 @@ export function bindingSignature(binding: string, ctrlIsMod = false): string {
 }
 
 /** True when `binding` restates one of `action`'s `DEFAULT_KEYMAP` bindings (modifier order and key case aside). */
-export function isDefaultBinding(action: GridAction, binding: string): boolean {
+export function isDefaultBinding(action: keyof Keymap, binding: string): boolean {
   const defaults: readonly string[] | undefined = DEFAULT_KEYMAP[action];
   if (!defaults) return false;
   const signature = bindingSignature(binding);

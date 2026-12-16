@@ -1,9 +1,10 @@
 import axe, { type AxeResults } from "axe-core";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGridProvider, type ColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
 import { DataGridFilterMenu } from "./filter-menu";
+import DataGridSortingFilteringDemo from "@/registry/default/examples/data-grid-sorting-filtering-demo";
 import "@/app/global.css";
 
 type Row = { id: string; name: string };
@@ -27,6 +28,20 @@ async function newRowOperatorText(filterMode: "client" | "server") {
 const violationsOutsideFocusGuards = (results: AxeResults) =>
   results.violations.filter((v) => v.nodes.some((n) => !n.html.includes("data-base-ui-focus-guard"))).map((v) => v.id);
 
+describe("DataGridFilterMenu keyboard open", () => {
+  it("moves the focus into the panel and shows the rows of the applied filters", async () => {
+    await render(
+      <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id} defaultFilterState={[{ columnId: "name", operator: "contains", value: "a" }]}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    document.querySelector<HTMLElement>('button[aria-label="Filters"]')!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
+    await expect.poll(() => document.activeElement?.closest("[data-grid-filter-menu]") ?? null).not.toBeNull();
+  });
+});
+
 describe("DataGridFilterMenu custom operators", () => {
   it("starts a new row on an operator that can narrow rows under client filtering", async () => {
     expect(await newRowOperatorText("client")).not.toContain("In region");
@@ -37,10 +52,53 @@ describe("DataGridFilterMenu custom operators", () => {
   });
 });
 
+describe("DataGridFilterMenu custom operator without a value", () => {
+  it("keeps the page and the badge until the row gets a value", async () => {
+    const rows = Array.from({ length: 10 }, (_, i): Row => ({ id: `r${i}`, name: i % 2 ? "Tokyo" : "Berlin" }));
+    const inRegion = { id: "inRegion", label: "In region", match: (text: string) => text === "Tokyo" };
+    const pages: number[] = [];
+    await render(
+      <DataGridProvider data={rows} columns={[{ id: "name", header: "Name", accessorKey: "name", filter: { operators: [inRegion] } }]} getRowId={(r) => r.id} pageSize={2} defaultPage={4} onPageChange={(page) => pages.push(page)}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(1);
+    expect(pages).toEqual([]);
+    expect(document.querySelector("[data-grid-filter-count]")).toBeNull();
+    await userEvent.type(document.querySelector<HTMLElement>('[data-grid-filter-row] input[aria-label="Filter value"]')!, "asia");
+    await expect.poll(() => document.querySelector("[data-grid-filter-count]")?.textContent).toBe("1");
+    expect(pages).toEqual([1]);
+  });
+});
+
+describe("DataGridFilterMenu column change", () => {
+  it("keeps the operator when the new column offers no operator", async () => {
+    type RegionRow = { id: string; name: string; region: string };
+    const regionColumns: readonly ColumnDef<RegionRow, unknown>[] = [
+      { id: "name", header: "Name", accessorKey: "name" },
+      { id: "region", header: "Region", accessorKey: "region", filter: { operators: [{ id: "inRegion", label: "In region" }] } },
+    ];
+    let filters: unknown = null;
+    await render(
+      <DataGridProvider data={[]} columns={regionColumns} getRowId={(r) => r.id} onFilterStateChange={(next) => (filters = next)}>
+        <DataGridFilterMenu />
+      </DataGridProvider>,
+    );
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Add filter"]')!);
+    await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter column"]')!);
+    await page.getByRole("option", { name: "Region", exact: true }).click();
+    await expect.poll(() => filters).toMatchObject([{ columnId: "region", operator: "contains" }]);
+  });
+});
+
 describe("DataGridFilterMenu custom operator list", () => {
   async function operatorOptions(filterMode: "client" | "server") {
     await newRowOperatorText(filterMode);
     await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label="Filter operator"]')!);
+    await expect.poll(() => document.querySelectorAll('[role="option"]').length).toBeGreaterThan(0);
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.textContent ?? "");
   }
 
@@ -94,6 +152,14 @@ describe("DataGridFilterMenu row grouping", () => {
     expect(order[3]).toBe("Reorder filter");
   });
 
+  it("keeps an open operator list inside a region for axe", async () => {
+    await openWithOneRow();
+    await userEvent.click(document.querySelector<HTMLElement>('[data-grid-filter-row] [aria-label*="perator" i]')!);
+    await expect.poll(() => document.querySelector('[data-slot="select-content"]')).not.toBeNull();
+    const results = await axe.run(document.body, { runOnly: ["region"] });
+    expect(violationsOutsideFocusGuards(results)).toEqual([]);
+  });
+
   it("has no axe violations and does not overflow at a narrow viewport", async () => {
     await openWithOneRow();
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
@@ -125,7 +191,7 @@ describe("DataGridFilterMenu row alignment", () => {
 });
 
 describe("DataGridFilterMenu group header summary", () => {
-  it("states the group join on the left and keeps the icon group inside the box", async () => {
+  it("states the group join before the icon group, which stays inside the box", async () => {
     await render(
       <DataGridProvider data={[]} columns={columns} getRowId={(r) => r.id}>
         <DataGridFilterMenu />
@@ -138,7 +204,10 @@ describe("DataGridFilterMenu group header summary", () => {
     expect(summary.textContent).toBe("Any of the following are true…");
     const header = document.querySelector<HTMLElement>("[data-grid-filter-group-header]")!;
     const box = header.closest("[data-grid-filter-group]")!.getBoundingClientRect();
-    expect(summary.getBoundingClientRect().right).toBeLessThanOrEqual(header.getBoundingClientRect().left);
+    // a narrow box wraps the icon group under the summary, so the full summary stays readable
+    const text = summary.getBoundingClientRect();
+    const icons = header.getBoundingClientRect();
+    expect(text.right <= icons.left || text.bottom <= icons.top).toBe(true);
     expect(header.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(violationsOutsideFocusGuards(results)).toEqual([]);
@@ -185,5 +254,18 @@ describe("DataGridFilterMenu group Not toggle", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(violationsOutsideFocusGuards(results)).toEqual([]);
+  });
+});
+
+describe("DataGridFilterMenu nested group width", () => {
+  it("keeps every value field at least 7rem wide inside a group of the docs demo, so its text stays readable", async () => {
+    await page.viewport(1024, 768);
+    await render(<DataGridSortingFilteringDemo />);
+    await userEvent.click(document.querySelector<HTMLElement>('button[aria-label="Filters"]')!);
+    await expect.poll(() => document.querySelectorAll("[data-grid-filter-row]").length).toBe(3);
+    const popup = document.querySelector<HTMLElement>("[data-slot=popover-content]")!;
+    const widths = [...popup.querySelectorAll<HTMLElement>("[data-grid-filter-value]")].map((el) => el.offsetWidth);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(7 * rem);
   });
 });

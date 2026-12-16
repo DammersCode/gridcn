@@ -8,10 +8,12 @@ aliases: ["paging cursor", "nextcursor", "bad-cursor", "seek paging"]
 
 An offset page makes the database skip every row before `start`, and the route counts the result. A keyset cursor reads the rows after the last row of the page before, and the route runs no count. Set `paging: "cursor"` on the factory of the [query layer](/docs/data-modes/query-layer). The grid loads the pages as the cursor chain of [Load without row count](/docs/scroll-mode/load-without-row-count).
 
+<ComponentPreview name="data-grid-cursor-query-demo" />
+
 ## Set up cursor paging [#set-up]
 
-1. Set `maxLength` on every sortable text and `select` column.
-2. Pass `paging: "cursor"` to `createDrizzleGridQuery` or `createKyselyGridQuery`.
+1. Set `maxLength` on every sortable text and `select` column. On Prisma, set `sortable: false` on a native enum.
+2. Pass `paging: "cursor"` to the factory of your adapter: Drizzle, Kysely, Prisma, or Supabase.
 3. Pass `ordersQuery.fetchRows` to `handleGridRequest`, as in [Add the route](/docs/data-modes/query-layer#route).
 4. Pass `string` as the second type argument of `useDataGridServerRows`.
 5. Send the whole request, `cursor` included, to the route.
@@ -62,12 +64,15 @@ export function OrdersGrid() {
       const body = JSON.stringify(request);
       const init = { method: "POST", body, signal };
       const response = await fetch("/api/orders", init);
-      if (!response.ok) throw new Error("The request failed");
+      if (!response.ok) throw Error((await response.json()).error);
       return response.json();
     },
   });
 
-  return <DataGrid {...server.gridProps} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" {...server.gridProps} columns={columns}
+      className="h-96" />
+  );
 }
 ```
 
@@ -91,14 +96,14 @@ A keyset cursor is base64url JSON. It holds a version, a plan hash, and one key 
 ## Cursor limits [#limits]
 
 - `maxCursorBytes` (default 2,048) bounds the cursor text. A longer cursor answers `bad-cursor` before the route decodes it.
-- The factory throws at creation for a sortable text or `select` column, or a text tie-breaker, without `maxLength`. A native `enum` or `uuid` column needs none. If the longest cursor of a sort on one column is over `maxCursorBytes`, it also throws. Lower `maxLength`, set `sortable: false`, or raise `maxCursorBytes`.
+- The factory throws at creation for a sortable text or `select` column, or a text tie-breaker, without `maxLength`. A native `enum` or `uuid` column needs none. Prisma throws for a sortable native `enum`, because its enum filter has no `gt` or `lt`. If the longest cursor of a sort on one column is over `maxCursorBytes`, it also throws. Lower `maxLength`, set `sortable: false`, or raise `maxCursorBytes`.
 - A sort on several long text columns can still pass `maxCursorBytes`. Such a request answers `limit-exceeded`.
 - A stored text longer than `maxLength` still compares. If the next cursor passes `maxCursorBytes`, the route answers `limit-exceeded`.
 - The route answers only cursors that it accepts. A key that no cursor can carry answers `limit-exceeded`. Such keys are a number over `maxNumberLength`, a float NaN or infinity, and an integer that the driver read past 2^53 as a number.
 
 ## Time keys [#time-keys]
 
-A `date` column with `time: true` sorts by the exact UTC text of each value, to the microsecond. On `epoch-ms` and `epoch-s` storage, the key is the ISO text of the value, exact to the millisecond. Drizzle and Kysely read time keys exactly. An adapter that cannot read them answers `unsupported` for a sort on a `time` column.
+A `date` column with `time: true` sorts by the exact UTC text of each value, to the microsecond. On `epoch-ms` and `epoch-s` storage, the key is the ISO text of the value, exact to the millisecond. Drizzle, Kysely, Supabase, and Prisma on SQLite read time keys exactly. Prisma on PostgreSQL reads only milliseconds, so it answers `unsupported` for a sort on a `time` column.
 
 A PostgreSQL `infinity` or `-infinity` timestamp has no exact text. A page that ends on such a row answers `limit-exceeded`, so no page skips the finite rows after it.
 

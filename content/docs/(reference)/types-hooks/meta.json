@@ -3,9 +3,18 @@
   "icon": "Braces",
   "pages": [
     "exported-types",
+    "plugin-event-types",
+    "addon-types",
     "layout-display-types",
     "typescript-generics",
     "store-hooks",
+    "sdk-helpers",
+    "query-layer-types",
+    "sdk-server-query-helpers",
+    "sdk-rows-groups-pivots",
+    "sdk-filters-validation-history",
+    "sdk-store-hooks-gates",
+    "sdk-layout-selection-columns",
     "use-debounce",
     "use-debounced-input",
     "is-composing-key"

@@ -6,6 +6,7 @@ import { groupKeyOf, groupKeyText } from "../store/group-state";
 import { buildGroupTree, ownersOf, type GroupBucket, type GroupBuildInput, type GroupTree } from "./build-group-view";
 import type { CellAccessor } from "./build-view-index";
 import { sortCollator } from "./sort-collator";
+import { at } from "../lib/typed";
 
 /** Most cells a client pivot holds: group rows times generated columns, the cap of the server pivot store. */
 export const MAX_PIVOT_CELLS = 1_000_000;
@@ -19,7 +20,7 @@ export type PivotBuildInput = GroupBuildInput & {
   /** One generated column per held key and value. */
   values: readonly ServerAggregate[];
   /** The held set of the last build: its `columns` array returns while the generated ids stay equal. */
-  previous?: ServerPivotLayout;
+  previous?: ServerPivotLayout | undefined;
 };
 
 /** The group tree, each node carrying the `pivotCells` of its subtree, and the held set of the whole result. */
@@ -45,13 +46,13 @@ function heldKeys(keys: Iterable<Key>, limit: number, compare: (a: Key, b: Key) 
       empty = key;
       continue;
     }
-    if (held.length === limit && compare(key, held[limit - 1]!) >= 0) continue;
+    if (held.length === limit && compare(key, at(held, limit - 1)) >= 0) continue;
     if (!accepts(key)) continue;
     let lo = 0;
     let hi = held.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (compare(key, held[mid]!) < 0) hi = mid;
+      if (compare(key, at(held, mid)) < 0) hi = mid;
       else lo = mid + 1;
     }
     held.splice(lo, 0, key);
@@ -64,9 +65,9 @@ function heldKeys(keys: Iterable<Key>, limit: number, compare: (a: Key, b: Key) 
 const sameIds = (previous: ServerPivotLayout, columnId: string, values: readonly ServerAggregate[], columns: readonly PivotColumnDescriptor[]): boolean =>
   previous.columnId === columnId &&
   previous.values.length === values.length &&
-  previous.values.every((value, i) => value.columnId === values[i]!.columnId && value.reducer === values[i]!.reducer) &&
+  previous.values.every((value, i) => value.columnId === at(values, i).columnId && value.reducer === at(values, i).reducer) &&
   previous.columns.length === columns.length &&
-  previous.columns.every((column, i) => column.valueIndex === columns[i]!.valueIndex && groupKeyText(column.path[0] ?? null) === groupKeyText(columns[i]!.path[0] ?? null));
+  previous.columns.every((column, i) => column.valueIndex === at(columns, i).valueIndex && groupKeyText(column.path[0] ?? null) === groupKeyText(at(columns, i).path[0] ?? null));
 
 /**
  * The client pivot of `input.leaves`: the keys of the pivot column in group order, the empty key last, at most
@@ -84,7 +85,8 @@ export function buildPivot(input: PivotBuildInput): PivotBuild | PivotTooLarge |
   const keyIdOf = new Int32Array(size);
   const byText = new Map<string, Key>();
   if (valueCount > 0) {
-    const read = accessor.getValue ? (row: number) => accessor.getValue!(row, pivotColumnId) : (row: number) => accessor.getText(row, pivotColumnId);
+    const { getValue } = accessor;
+    const read = getValue ? (row: number) => getValue(row, pivotColumnId) : (row: number) => accessor.getText(row, pivotColumnId);
     for (const row of leaves) {
       const key = groupKeyOf(read(row));
       const text = typeof key === "string" ? key : groupKeyText(key);
@@ -139,7 +141,7 @@ export function buildPivot(input: PivotBuildInput): PivotBuild | PivotTooLarge |
 
   const rankOf = new Int32Array(byText.size).fill(-1);
   held.forEach((key, rank) => (rankOf[key.id] = rank));
-  const reducer = pivotReducer(accessor, values, width, (row) => rankOf[keyIdOf[row]!]!);
+  const reducer = pivotReducer(accessor, values, width, (row) => rankOf[keyIdOf[row] ?? 0] ?? -1);
   for (const root of tree.roots) reducer.finish(root, reducer.fill(root, null));
   tree.pivot = pivot;
   return { tree, pivot };
@@ -158,7 +160,7 @@ export function refreshPivotCells(tree: GroupTree, pivot: ServerPivotLayout, tou
   if (stale.size === 0) return replaced;
   const valueCount = pivot.values.length;
   const rankByText = new Map<string, number>();
-  for (let rank = 0; rank * valueCount < pivot.columns.length; rank++) rankByText.set(groupKeyText(pivot.columns[rank * valueCount]!.path[0] ?? null), rank);
+  for (let rank = 0; rank * valueCount < pivot.columns.length; rank++) rankByText.set(groupKeyText(at(pivot.columns, rank * valueCount).path[0] ?? null), rank);
   const read = readerOf(accessor, pivot.columnId);
   const reducer = pivotReducer(accessor, pivot.values, pivot.columns.length, (row) => {
     const key = groupKeyOf(read(row));
@@ -169,7 +171,10 @@ export function refreshPivotCells(tree: GroupTree, pivot: ServerPivotLayout, tou
   return replaced;
 }
 
-const readerOf = (accessor: CellAccessor, columnId: string) => (accessor.getValue ? (row: number) => accessor.getValue!(row, columnId) : (row: number) => accessor.getText(row, columnId));
+const readerOf = (accessor: CellAccessor, columnId: string) => {
+  const { getValue } = accessor;
+  return getValue ? (row: number) => getValue(row, columnId) : (row: number) => accessor.getText(row, columnId);
+};
 
 /** The reduction that {@link buildPivot} and {@link refreshPivotCells} share, so both sum in the same order. */
 function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[], width: number, rankOfRow: (row: number) => number) {
@@ -184,28 +189,30 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
     return { cells, counted: hasAvg ? new Float64Array(width) : null };
   };
 
+  // Float64Array reads stay in range; `?? 0` only answers noUncheckedIndexedAccess, where `at()` cost a call per cell.
   const addValue = (into: Cells, slot: number, reducer: ServerAggregate["reducer"], v: unknown): void => {
     if (reducer === "count") {
-      if (isCounted(v)) into.cells[slot]!++;
+      if (isCounted(v)) into.cells[slot] = (into.cells[slot] ?? 0) + 1;
       return;
     }
     if (typeof v !== "number" || !Number.isFinite(v)) return;
-    if (reducer === "avg") into.counted![slot]!++;
-    into.cells[slot] = combine(reducer, into.cells[slot]!, v);
+    if (reducer === "avg" && into.counted) into.counted[slot] = (into.counted[slot] ?? 0) + 1;
+    into.cells[slot] = combine(reducer, (into.cells[slot] ?? 0), v);
   };
 
   const merge = (into: Cells, from: Cells): void => {
     for (let slot = 0; slot < width; slot++) {
-      const v = from.cells[slot]!;
+      const v = from.cells[slot] ?? 0;
       if (Number.isNaN(v)) continue;
-      const reducer = reducers[slot % valueCount]!;
-      if (reducer === "avg") into.counted![slot]! += from.counted![slot]!;
-      into.cells[slot] = combine(reducer, into.cells[slot]!, v);
+      const reducer = reducers[slot % valueCount];
+      if (!reducer) continue;
+      if (reducer === "avg" && into.counted && from.counted) into.counted[slot] = (into.counted[slot] ?? 0) + (from.counted[slot] ?? 0);
+      into.cells[slot] = combine(reducer, (into.cells[slot] ?? 0), v);
     }
   };
 
   const finish = (bucket: GroupBucket, own: Cells): void => {
-    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && own.counted[slot]! > 0) own.cells[slot]! /= own.counted[slot]!;
+    if (own.counted) for (let slot = 0; slot < width; slot++) if (reducers[slot % valueCount] === "avg" && (own.counted[slot] ?? 0) > 0) own.cells[slot] = (own.cells[slot] ?? 0) / (own.counted[slot] ?? 0);
     bucket.node = { ...bucket.node, pivotCells: own.cells, ...(bucket.leaves ? { childCount: 0 } : null) };
   };
 
@@ -217,12 +224,17 @@ function pivotReducer(accessor: CellAccessor, values: readonly ServerAggregate[]
       for (const row of bucket.leaves) {
         const k = rankOfRow(row);
         if (k < 0) continue;
-        for (let a = 0; a < valueCount; a++) addValue(own, k * valueCount + a, reducers[a]!, readers[a]!(row));
+        for (let a = 0; a < valueCount; a++) {
+          const reducer = reducers[a];
+          const read = readers[a];
+          if (reducer && read) addValue(own, k * valueCount + a, reducer, read(row));
+        }
       }
     } else {
-      for (const child of bucket.groups!) {
-        if (stale && !stale.has(child) && !hasAvg) {
-          merge(own, { cells: child.node.pivotCells!, counted: null });
+      for (const child of bucket.groups ?? []) {
+        const keptCells = child.node.pivotCells;
+        if (stale && !stale.has(child) && !hasAvg && keptCells) {
+          merge(own, { cells: keptCells, counted: null });
           continue;
         }
         const sub = fill(child, stale);

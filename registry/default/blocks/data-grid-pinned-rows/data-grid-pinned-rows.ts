@@ -1,4 +1,4 @@
-/** Public entry point — the only module consumers/docs should import from. */
+/** Public entry point — the only module consumers/docs import from. */
 export { useDataGridPinnedRows, type UseDataGridPinnedRowsOptions, type UseDataGridPinnedRowsResult } from "./use-data-grid-pinned-rows";
 export {
   aggregateRow,

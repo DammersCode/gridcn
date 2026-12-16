@@ -5,7 +5,7 @@ import useSWRInfinite from "swr/infinite";
 import { Button } from "@/components/ui/button";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerPager, DataGridPaginationBar } from "@/registry/default/blocks/data-grid-pagination/data-grid-pagination";
-import { type DemoRow } from "./demo-data";
+import type { DemoRow } from "./demo-data";
 import { createRemoteServer } from "./fake-remote-server";
 
 type CursorPage = { rows: DemoRow[]; next: string | null };
@@ -46,11 +46,12 @@ function InfiniteScroll(): ReactNode {
           data={rows}
           columns={columns}
           getRowId={getRowId}
+          readOnly
           onRenderedRowsChange={({ end }) => {
             if (hasNextPage && !isValidating && data?.length === loadedPages && end >= rows.length - 20) void setSize(loadedPages + 1);
           }}
         >
-          <DataGridRoot className="h-full">
+          <DataGridRoot aria-label="People" className="h-full">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -61,6 +62,7 @@ function InfiniteScroll(): ReactNode {
 }
 
 const PAGE_SIZE = 10;
+const NO_ROWS: never[] = [];
 
 function Pages(): ReactNode {
   const { data, setSize, isValidating, hasNextPage } = useCursorRows(PAGE_SIZE);
@@ -81,8 +83,8 @@ function Pages(): ReactNode {
     <div className="flex flex-col gap-2">
       <div className="text-sm text-muted-foreground">{isValidating ? "Fetching…" : "Pages already loaded come from the SWR cache."}</div>
       <div className="flex h-[360px] flex-col overflow-hidden rounded-md border border-border">
-        <DataGridProvider data={data?.[page - 1]?.rows ?? []} columns={columns} getRowId={getRowId}>
-          <DataGridRoot className="min-h-0 flex-1">
+        <DataGridProvider data={data?.[page - 1]?.rows ?? NO_ROWS} columns={columns} getRowId={getRowId} readOnly>
+          <DataGridRoot aria-label="People" className="min-h-0 flex-1">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { ColumnDef, FilterSpec, SortSpec } from "../data-grid";
-import { DataGridProvider, useDataGridInternalActions, useDataGridStoreApi, useDataGridViewStale } from "../store";
+import { DataGridProvider, useDataGridInternalActions, useDataGridRawStore, useDataGridViewStale } from "../store";
 
 type Row = { id: string; name: string; price: number };
 
@@ -29,7 +29,7 @@ type Props = {
 function renderGrid(initial: Props) {
   let props = initial;
   const hook = renderHook(
-    () => ({ actions: useDataGridInternalActions(), store: useDataGridStoreApi(), viewStale: useDataGridViewStale() }),
+    () => ({ actions: useDataGridInternalActions(), store: useDataGridRawStore(), viewStale: useDataGridViewStale() }),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
         <DataGridProvider
@@ -92,6 +92,16 @@ describe("stale rows under a server spec", () => {
     const grid = renderGrid({ data: seed(), sortMode: "server", sortState: sortByName, searchText: "ali" });
     grid.push([{ rowId: "c", columnId: "price", value: 41 }]);
     expect(grid.stale()).toEqual([]);
+  });
+
+  it("keeps stale rows through an equal sort array while a phrase search is on", () => {
+    const props = { data: seed(), sortMode: "server" as const, sortState: sortByName, searchText: "ali bob" };
+    const grid = renderGrid(props);
+    act(() => grid.result.current.store.getState().actions.setSearchText("ali bob", { byWord: false }));
+    grid.push([{ rowId: "a", columnId: "name", value: "Aaron" }]);
+    expect(grid.stale()).toEqual(["a"]);
+    grid.update({ ...props, data: grid.result.current.store.getState().data as Row[], sortState: [{ columnId: "name", direction: "asc" }] });
+    expect(grid.stale()).toEqual(["a"]);
   });
 
   it("marks nothing without a server spec", () => {
@@ -282,10 +292,10 @@ describe("stale row prune", () => {
 
   it("clears the marks when the grid sorts itself in uncontrolled state", () => {
     const grid = renderGrid({ data: seed(), sortMode: "server" });
-    act(() => grid.result.current.actions.setSorts(sortByName));
+    act(() => grid.result.current.actions.setSortState(sortByName));
     grid.push([{ rowId: "a", columnId: "name", value: "Aaron" }]);
     expect(grid.stale()).toEqual(["a"]);
-    act(() => grid.result.current.actions.setSorts([{ columnId: "price", direction: "asc" }]));
+    act(() => grid.result.current.actions.setSortState([{ columnId: "price", direction: "asc" }]));
     expect(grid.stale()).toEqual([]);
   });
 });

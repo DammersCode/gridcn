@@ -2,7 +2,7 @@
 title: Open a detail panel
 description: Show the active row in a side panel that opens on a click or a key and follows the active cell.
 type: task
-aliases: ["master detail", "expand row"]
+aliases: ["side panel", "row panel"]
 icon: PanelRight
 ---
 
@@ -12,7 +12,7 @@ Show the active row in a side panel that opens on a click or a key and follows t
 
 ## Before you start
 
-Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A numeric `id` becomes a string row id. If the task must stop until the user answers, use a dialog instead. A dialog traps focus and blocks the grid.
+To open the content under its row instead, use [detail rows](/docs/rows-pages-menus/master-detail). Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A numeric `id` becomes a string row id. If the task must stop until the user answers, use a dialog instead. A dialog traps focus and blocks the grid.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Give every row a stable `id`. If rows have no `id` field, pass `getRowId`. A num
 
 ## Wire the panel, the click, and the key
 
-Enter, F2, Space, and a double-click edit the cell, so the open gesture needs its own key. The default keymap binds `mod+Enter` to `scrollActiveIntoView` and `mod+shift+Enter` to `toggleAllRows`, so the sample binds `shift+Enter`.
+Enter, F2, Space, and a double-click edit the cell, so the open gesture needs its own key. The default keymap binds `mod+Enter` to `toggleDetail` and `mod+shift+Enter` to `toggleAllRows`, so the sample binds `shift+Enter`.
 
 `onCellClick` fires for a click on any data cell, and a checkbox column fires it too. The sample skips the `active` column. The `data-[open=false]` classes slide the closed panel out of view:
 
@@ -75,7 +75,7 @@ export function OrdersWithPanel({ orders }: { orders: Order[] }) {
 
   return (
     <div className="relative overflow-hidden">
-      <DataGrid
+      <DataGrid aria-label="Rows"
         ref={gridRef}
         className="h-[400px]"
         data={rows}
@@ -125,3 +125,4 @@ A click on a cell, or `Shift+Enter` on the active cell, opens the panel. The pan
 - [Custom commands](/docs/selection-shortcuts/shortcut-remapping#custom-commands): how `commands`, `keys`, and `keymap` fit together.
 - [Selection and cell events](/docs/events-state/selection-cell-events): the `onCellClick` and `onActiveCellChange` callbacks.
 - [Edit a row with a form](/docs/editing-cells/edit-rows-forms): put a form in the panel and save it as one undoable change.
+- [Detail rows](/docs/rows-pages-menus/master-detail): a full-width row under its data row, with `renderDetail`.

@@ -11,23 +11,27 @@ import type { CellRange, CellRef, GridRect, GridSelection, SelectionState, ViewC
 import { CompactSelection, forEachMember } from "../selection/compact-selection";
 import { rectContains, rectFromCorners, rectsEqual } from "../selection/rects";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
+import type { TreeChecks } from "./checked-rows";
 import type { RowIndexCache } from "./row-index";
 import { viewRowOfDataIndex } from "./row-index";
 import { holeRowId, holeRowIndex } from "./compute";
-import { isDev } from "../is-dev";
 import { warnDev } from "../is-dev";
 import { dataIndexAt } from "./view-rows";
+import { at, isRecord } from "../lib/typed";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 /** The fields derivation and resolution read off the store. */
 type SelectionStateSource = {
   selection: GridSelection;
+  treeChecks?: TreeChecks | null | undefined;
   viewIndex: readonly number[];
   data: readonly unknown[];
   getRowId: DataGridStoreState["getRowId"];
   visibleColumns: readonly AnyColumnDef[];
 };
 
-const frozen = <T extends object>(value: T): T => Object.freeze(value) as T;
+const frozen = <T extends object>(value: T): T => Object.freeze(value) as T; // Object.freeze returns Readonly<T>
 
 /** The shared empty {@link SelectionState}: the cleared / no-selection value. Frozen, so a consumer cannot corrupt the shared default. */
 export const EMPTY_SELECTION_STATE: SelectionState = frozen({ anchor: null, range: null, rangeStack: frozen([]), rowIds: frozen([]), columnIds: frozen([]) });
@@ -50,7 +54,7 @@ export function selectionStatesEqual(a: SelectionState, b: SelectionState): bool
   if (!cellRefsEqual(a.anchor, b.anchor)) return false;
   if (!rangeEqual(a.range, b.range)) return false;
   if (a.rangeStack.length !== b.rangeStack.length) return false;
-  for (let i = 0; i < a.rangeStack.length; i++) if (!rangeEqual(a.rangeStack[i]!, b.rangeStack[i]!)) return false;
+  for (let i = 0; i < a.rangeStack.length; i++) if (!rangeEqual(at(a.rangeStack, i), at(b.rangeStack, i))) return false;
   if (a.rowIds.length !== b.rowIds.length) return false;
   for (let i = 0; i < a.rowIds.length; i++) if (a.rowIds[i] !== b.rowIds[i]) return false;
   if (a.columnIds.length !== b.columnIds.length) return false;
@@ -68,7 +72,7 @@ export function gridSelectionsEqual(a: GridSelection, b: GridSelection): boolean
   if (ca.cell.row !== cb.cell.row || ca.cell.col !== cb.cell.col) return false;
   if (!rectsEqual(ca.range, cb.range)) return false;
   if (ca.rangeStack.length !== cb.rangeStack.length) return false;
-  for (let i = 0; i < ca.rangeStack.length; i++) if (!rectsEqual(ca.rangeStack[i]!, cb.rangeStack[i]!)) return false;
+  for (let i = 0; i < ca.rangeStack.length; i++) if (!rectsEqual(at(ca.rangeStack, i), at(cb.rangeStack, i))) return false;
   return a.rows.equals(b.rows) && a.columns.equals(b.columns);
 }
 
@@ -82,8 +86,9 @@ export function cellRefAtViewCoord(s: SelectionStateSource, coord: ViewCoord): C
   };
 }
 
-/** Row ids of the row channel, view order; an unloaded lazy row carries its placeholder id. */
+/** Row ids of the row channel, view order, or the checked set in tree order on a tree with a check rule; an unloaded lazy row carries its placeholder id. */
 export function deriveRowIds(s: SelectionStateSource): string[] {
+  if (s.treeChecks) return [...s.treeChecks.checkedIds];
   const out: string[] = [];
   forEachMember(s.selection.rows.runs(), (viewRow) => {
     const dataRowIndex = dataIndexAt(s, viewRow);
@@ -127,7 +132,7 @@ export function resolveSelectionState(
   warned: ResolveWarnFlag,
 ): { grid: GridSelection; selection: SelectionState; activeCell: ViewCoord | undefined } {
   const warn = () => {
-    if (isDev() && !warned.value) {
+    if (process.env.NODE_ENV !== "production" && !warned.value) {
       warned.value = true;
       warnDev("a controlled selection value names rows, columns, or range corners that no longer resolve (a row left the data, a column is hidden); the resolvable subset was applied");
     }
@@ -158,7 +163,7 @@ export function resolveSelectionState(
       warn();
       return null;
     }
-    const r = ref as CellRef;
+    const r = ref as CellRef; // ref is a cell ref in this branch
     const row = resolveRow(r.rowId);
     const col = resolveCol(r.columnId);
     if (row === -1 || col === -1) {
@@ -199,10 +204,8 @@ export function resolveSelectionState(
   const rangeStackRects: GridRect[] = [];
   if (!Array.isArray(value.rangeStack)) warn();
   for (const entry of Array.isArray(value.rangeStack) ? value.rangeStack : []) {
-    // value is a consumer-supplied shape: guard the corners structurally, never by blind cast.
-    const e = entry as { start?: unknown; end?: unknown } | null | undefined;
-    const start = resolveRef(e?.start);
-    const end = resolveRef(e?.end);
+    const start = resolveRef(isRecord(entry) ? entry["start"] : undefined);
+    const end = resolveRef(isRecord(entry) ? entry["end"] : undefined);
     if (start && end) {
       rangeStack.push({ start: { rowId: start.rowId, columnId: start.columnId }, end: { rowId: end.rowId, columnId: end.columnId } });
       rangeStackRects.push(rectFromCorners({ row: start.row, col: start.col }, { row: end.row, col: end.col }));

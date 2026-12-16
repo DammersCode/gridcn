@@ -6,6 +6,7 @@ import { groupIdOf, type ExpandedState } from "@/registry/default/blocks/data-gr
 import type { ServerRowsAnswer, ServerRowsRequest } from "./read-answer";
 import type { ServerGroupRow, ServerGroupsAnswer } from "./read-groups-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 type Row = { id: string; region: string; city: string; qty: number };
 type Answer = ServerRowsAnswer<Row, never> | ServerGroupsAnswer;
@@ -40,7 +41,7 @@ function fakeServer(rows: readonly Row[], answerFor?: (request: ServerRowsReques
 }
 
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => drain();
 const idOf = (region: string) => groupIdOf([{ columnId: "region", key: region }]);
 const open = (...ids: string[]): ExpandedState => ({ mode: "collapsed", ids });
 const REGIONS = { A: 120, B: 60, C: 10 };
@@ -50,7 +51,7 @@ function mount(server: ReturnType<typeof fakeServer>, extra: Record<string, unkn
     () =>
       useDataGridServerRows<Row>({
         mode: "scroll",
-        fetchRows: server.fetchRows as never,
+        fetchRows: server.fetchRows,
         blockSize: 20,
         overscan: 0,
         loadDelayMs: 0,
@@ -79,6 +80,14 @@ describe("grouped scroll source", () => {
     expect(result.current.gridProps.groupBy).toEqual(["region"]);
     expect(result.current.totalRowCount).toBe(190);
     expect(result.current.status).toBe("ready");
+  });
+
+  it("leaves a blank filter row out of the group request", async () => {
+    const server = fakeServer(rowsOf(REGIONS));
+    const kept = { columnId: "city", operator: "contains", value: "c" } as const;
+    const { result } = mount(server, { defaultSpec: { groupBy: ["region"], filters: [kept, { columnId: "qty", operator: "gt", value: "" }] } });
+    await waitFor(() => expect(result.current.gridProps.groupLayout?.rows).toHaveLength(3));
+    expect(server.calls[0]!.spec.filters).toEqual([kept]);
   });
 
   it("fetches the rows of a group by its path when it opens, and nothing for a closed group", async () => {

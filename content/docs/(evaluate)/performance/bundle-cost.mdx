@@ -10,9 +10,9 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 | Part | What it adds to the bundle | When it loads |
 | --- | --- | --- |
-| Core (`data-grid`) | About 555 KiB minified, 190 KiB gzip, with React left out. See [Core](#core). | With the grid |
-| `data-grid-io` | `papaparse` for CSV import. The xlsx reader and writer of `hucre`. | `papaparse` with the add-on. `hucre` on the first xlsx or xls file. See [Parts that load on first use](#lazy-parts). |
-| `data-grid-toolbar`, `data-grid-sort-list` | `@dnd-kit/dom` and `@dnd-kit/react` for drag to reorder | With the toolbar or sort list import. A bundler that tree-shakes drops it from a toolbar import that uses no filter menu. `data-grid-sort-list` always loads it. |
+| Core (`data-grid`) | About 707 KiB minified, 244 KiB gzip, with React left out. See [Core](#core). | With the grid |
+| `data-grid-io` | `papaparse` for CSV import. The xlsx reader and writer of `hucre`. | `papaparse` on the first CSV or TSV import. `hucre` on the first xlsx or xls file. See [Parts that load on first use](#lazy-parts). |
+| `data-grid-toolbar`, `data-grid-sort-list` | `@dnd-kit/dom` and `@dnd-kit/react` for drag to reorder | After the filter menu or the sort button mounts. See [Parts that load on first use](#lazy-parts). |
 | `data-grid-url-state` | `nuqs` | With the URL state hooks |
 | Other add-ons | Their own source and the shadcn/ui components they use. Their npm packages, such as `lucide-react` and `zustand`, are packages of the core too. | With the add-on |
 
@@ -20,11 +20,11 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 ## Core [#core]
 
-A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 555 KiB, or 190 KiB gzip (1 KiB is 1,024 bytes). The size counts the entry chunk and its shared chunk, and leaves out the date picker chunk. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
+A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 707 KiB, or 244 KiB gzip (1 KiB is 1,024 bytes). The size adds the entry chunk and its shared chunks, and leaves out the date picker chunk and the `select` editor chunk. The first-load budget check (`verify-feature-closure.mjs`) uses another method and reads 177,883 bytes gzip. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
 
-| Share | Minified size (KiB) |
+| Share | Minified size (KiB), earlier build |
 | --- | --- |
-| gridcn code | 326 |
+| gridcn code | 420 |
 | `@base-ui/react` | 156 |
 | `cn` | 25 |
 
@@ -34,7 +34,13 @@ The shadcn/ui components of the core, such as `button`, `popover`, and `calendar
 
 The date picker loads on the first calendar open. `react-day-picker` and `date-fns` add about 72 KiB minified, or 22 KiB gzip, in a chunk of their own. A grid without a `date` column never fetches it.
 
-`data-grid-io` imports the xlsx reader and the xlsx writer with a dynamic `import()`. Your bundler puts each one in its own chunk. The browser fetches the chunk on the first xlsx or xls import, or on the first xlsx export. CSV import and export never fetch it.
+The `select` editor loads in a chunk of its own. The grid requests it in idle time after the first editable `select` cell mounts. If an edit starts before the chunk is in, the cell shows its value, and Escape ends the edit. A grid without a `select` column never fetches it.
+
+`data-grid-io` imports the xlsx reader and the xlsx writer with a dynamic `import()`. Your bundler puts each one in its own chunk. The browser fetches the chunk on the first xlsx or xls import, or on the first xlsx export. CSV import and export never fetch it. `papaparse` loads the same way, in a chunk of its own, on the first CSV or TSV import.
+
+The filter menu of `data-grid-toolbar` and the sort button of `data-grid-sort-list` import `@dnd-kit` with a dynamic `import()`. The browser fetches it in a chunk of its own when it is idle after the add-on mounts, or when the menu opens first. Until the chunk is in, the rows show and work without pointer drag. ArrowUp and ArrowDown on the drag handle reorder them. Pointer drag works from the first open after the chunk is in.
+
+When the chunk fails to load, the grid sends the error to `reportError` once. The next open of the menu asks for the chunk again. Some browsers and bundlers keep a failed chunk until the page reloads.
 
 The rest of gridcn loads with the module that imports it. To defer a whole add-on, import the component that uses it with `React.lazy` or `next/dynamic`.
 

@@ -1,0 +1,105 @@
+---
+title: SDK filter, validation, and history helpers
+icon: ListFilter
+description: Look up the data-grid-sdk helpers for filter operators, filter trees, validation, bulk writes, and rollback, such as runValidateBatch.
+type: reference
+aliases: ["filter tree helpers", "validate cell helpers", "bulk write helpers", "rollback helpers"]
+---
+
+These `data-grid-sdk` exports serve add-ons that filter, validate, or write many cells. [SDK helpers](/docs/types-hooks/sdk-helpers) lists the cell text parsing helpers. The version policy covers every export.
+
+## Filter operators [#operators]
+
+| Export | Meaning |
+| --- | --- |
+| `TEXT_FILTER_OPERATORS` | The operators that every column type offers. |
+| `COMPARISON_FILTER_OPERATORS` | The operators added for orderable types, such as `gt` and `isBetween`. |
+| `SET_FILTER_OPERATORS` | The set operators `isAnyOf` and `isNoneOf`. |
+| `operatorsForColumnType` | Returns the default operators of a type name. `number` and `date` add the comparison and set operators. `select`, `text`, and no type add the set operators. |
+| `isBuiltInOperator` | True when an operator name is a built-in operator. |
+| `resolveFilterOperators` | Returns the operators of a column: its own `filter.operators`, else the ones of its cell type, else the default. |
+| `resolveCustomFilterOperators` | Returns the custom operators that a column or its cell type registers, by id. A built-in id never gets shadowed. |
+| `filterOperatorInput` | Returns the value shape of an operator, such as `single`. A custom operator gives its `input`. |
+| `resolveFilterValueInput` | Returns the value widget of the filter row for a column. |
+| `makeFilterPredicate` | Builds a test that says whether a row passes the active filters. |
+| `setFilterListBound` | Returns the list bound of an `isAnyOf` or `isNoneOf` list that was restored from a link or a saved view. |
+| `setFilterValuesOf` | Returns the values that such a restored list can keep, per column. |
+| `SetFilterValuesInput` | What `setFilterValuesOf` reads: the columns, the data, the cell types, and the filter mode. |
+| `createTextMatcher` | Builds the cell text test for one word of the quick search. Pass each word of `searchWords`. Blank text gives `null`, and so does a text of only accent marks (U+0300 to U+036F) under `ignoreDiacritics`. |
+| `stripDiacritics` | Removes the marks U+0300 to U+036F from a text after Unicode decomposition, as `ignoreDiacritics` compares. `й` reads `и`. Hebrew and Arabic points, kana voicing marks, and `ł`, `ø` and `ß` stay. |
+
+## Filter trees and limits [#trees]
+
+| Export | Meaning |
+| --- | --- |
+| `MAX_FILTER_GROUP_DEPTH` | The deepest group nesting of a filter tree: 2. |
+| `MAX_SPEC_SEARCH_LENGTH` | The longest search text: 500. `setSearchText`, the Find field, URL state, saved views, and `parseServerSpec` cut or refuse a longer one. |
+| `MAX_SPEC_SORTS` | The most sort entries that URL state restores: 64. |
+| `groupChildren` | Returns the children of a filter group. A bad value from a controlled `filterState` reads as empty. |
+| `forEachFilterSpec` | Calls your function for every single filter at every level. |
+| `countFilterSpecs` | Counts the single filters of a tree. Groups do not count. |
+| `pruneFilterSpecs` | Keeps the filters that your function accepts and drops groups left empty. |
+| `hasBlankOperand` | Tells whether a filter has no value yet: `""` or only accent marks (U+0300 to U+036F), `[]`, or `["", ""]`. A custom filter with no `value` counts too, unless it has `requiresValue: false`. A single value that is not text, or a list or range that is not an array, counts as blank too. The grid ignores such a filter. `parseServerSpec` and `parseQuery` ignore `""`, text of only those marks, `[]` and `["", ""]`. `parseServerSpec` throws a `ServerSpecError` for a value that is not text, or a list or range that is not an array. `parseQuery` answers `invalid-value` for a number, boolean or object value, and ignores a `null` or missing value. |
+| `filterSpecKey` | Returns a key that compares two filter trees by content. It leaves out the `filterId`s, a `not: false`, and the `matchCase` and `requiresValue` marks that the grid sets. |
+| `hasActiveFilters` | Tells whether any filter of a tree has a value, so that it narrows the rows. |
+| `EMPTY_SERVER_SPEC` | A server spec with no sort, no filter, and no search. |
+| `serverSpecOf` | Returns the server spec of a grid state. |
+| `ServerAggregate` | One reducer that the server computes for a column of every group row. |
+
+`createFilterMatcher` and `createFilterTreeMatcher` pass every row for a blank filter. A custom filter with `""` and no `requiresValue: false` is blank, so it matches every row.
+
+## Validation [#validate]
+
+| Export | Meaning |
+| --- | --- |
+| `CellValidate` | A cell rule: a function, or a Standard Schema. |
+| `ValidateResult` | The answer of one validation: `{ value }` when it passes, or `{ error }` with a message. |
+| `isStandardSchema` | True when a value is a Standard Schema. It checks the shape and never uses `instanceof`. |
+| `formatIssues` | Turns schema issues into one message. The first issue wins, and a path prefixes it. |
+| `runValidateSync` | Runs a rule at once. A schema that answers with a promise is refused. |
+| `runValidatePending` | Runs a rule for one cell and returns the result, or a promise of it. |
+| `runValidateBatch` | Runs the rules of many cells and returns one result for each, in order. It stays synchronous when every rule does. An aborted optional `signal` starts no more async rules. |
+| `resolveBulkWrites` | Validates candidate writes and splits them into accepted writes and rejected ones. |
+| `resolveColumnValidate` | Returns the rule of a column: the rule of its cell type first, then the rule of the column. |
+| `validateContextsFor` | Builds one rule context for each column of a write. |
+| `VALIDATE_CONCURRENCY` | The most async validations in flight at once: 32. |
+| `ValidateBatchItem` | One cell of a batch for `runValidateBatch`: its rule, value, and row. |
+| `BulkCandidate` | One cell that a bulk write wants to set. |
+| `BulkWrite` | One accepted cell write of a bulk write. |
+| `BulkResolution` | The accepted `writes`, the `rejected` cells, and the `warnings` of a bulk write. |
+| `useBulkGeneration` | Returns a counter that marks a held async batch as old when a newer one starts. |
+| `BulkGeneration` | The type of that counter. |
+| `snapshotBulkBatch` | Reads the target rows and the view specs that a held batch was chosen under. |
+| `BulkBatchSnapshot` | The type of that snapshot. |
+| `candidateRowIds` | Returns the distinct row ids that a batch of view indexes targets. |
+| `isBulkBatchCurrent` | True when a held batch can still apply. It drops when a target row is gone. |
+
+## Cell text and choices [#text]
+
+| Export | Meaning |
+| --- | --- |
+| `exportText` | Returns the `toText` of the cell type for copy and export. A throw falls back to the safe text. |
+| `toSafeText` | Turns a value into text and returns an empty string when the conversion throws. |
+| `resolveSelectChoices` | Returns the `{ value, label }` list of a `choices` array. A string becomes a choice with equal value and label. |
+| `Choice` | One choice of a select column: `{ value, label, color? }`. |
+
+## History and rollback [#history]
+
+| Export | Meaning |
+| --- | --- |
+| `createHistory` | Creates an undo and redo stack. |
+| `HistoryOptions` | The options of `createHistory`. |
+| `History` | What `createHistory` returns. `push` records a change, and `undo` and `redo` return the change to apply, or `null`. `canUndo`, `canRedo`, and `size` read the stacks. `clear`, `setCapacity`, `discard`, `restore`, `rollbackPart`, `replaceRowId`, `replaceRowIds`, and `dropRows` edit them. |
+| `applyChangeWith` | Applies a change to the rows with options. The consumer barrel does not export it. |
+| `ApplyChangeOptions` | The options of `applyChangeWith`. |
+| `buildRollback` | `(change, source, orphans?)` builds the inverse of a change. A cell reverts only while it still holds the value of the change. |
+| `OrphanReverts` | The reverts that found no row, by row id. `buildRollback` keeps them in its third argument, and a later rollback that puts the row back applies them. |
+| `RollbackSource` | What `buildRollback` reads from the store: `data`, `getRowId`, `columns`, and an optional `indexById`. |
+| `rebaseOntoCurrent` | Aims an undo or redo change at the rows as they are. An update with cells writes only those cells. |
+| `takenRowIdsOf` | Takes `api.store` and a change, and returns the ids that its updates give rows while other rows hold them. `commitChange` skips those updates. |
+| `dataIndexesOf` | Takes `api.store` and row ids, and returns a map from each id to its data index. A duplicate id maps to its first row. An id with no row is not in the map, and the map can hold more ids than you asked for. It uses the row id map of the grid while the map is current. Otherwise it scans the loaded rows, for example after an insert, a delete, a move, or new `data`. |
+
+## Related
+
+- [Exported types](/docs/types-hooks/exported-types): the types of the main module.
+- [Store hooks](/docs/types-hooks/store-hooks): the hooks that read grid state.

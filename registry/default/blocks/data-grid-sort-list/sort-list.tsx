@@ -1,15 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { AutoScroller } from "@dnd-kit/dom";
-import { DragDropProvider } from "@dnd-kit/react";
-import { useSortable } from "@dnd-kit/react/sortable";
+import { flushSync } from "react-dom";
 import { ArrowUpDown, GripVertical, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   useDataGridActions,
@@ -18,26 +16,59 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
   type DataGridLabels,
+  type DataGridSortLabels,
+  type DeepPartialLabels,
   type SortSpec,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { columnLabelText, useDataGridSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { withLocalLabels } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { columnLabelText, DropLine, dropEdgeAt, reportCallbackError, useDataGridSelector, type DropEdge } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+
+type SortableModule = typeof import("./sortable");
+let sortableModule: SortableModule | null = null;
+let sortableLoad: Promise<unknown> | null = null;
+let sortableFailed = false;
+
+// @dnd-kit loads after mount instead of with every page that shows the sort button. A failed load reports once for all instances; only the next open loads again.
+function loadSortable(): void {
+  sortableLoad ??= import("./sortable").then(
+    (module) => (sortableModule = module),
+    (error: unknown) => {
+      sortableLoad = null;
+      sortableFailed = true;
+      reportCallbackError("the drag code of the sort rows failed to load:", error, "[data-grid-sort-list]");
+    },
+  );
+}
+
+const preloadSortable = () => {
+  if (!sortableFailed) loadSortable();
+};
+
+const noop = () => {};
+// Until @dnd-kit is in, the rows render the same elements without pointer drag; the keys of the drag handle still reorder.
+const INERT_SORTABLE: SortableModule = {
+  SortableList: ({ children }) => children,
+  Sortable: ({ children }) => children({ ref: noop, handleRef: noop, isDragSource: false }),
+};
 
 /** Props for {@link DataGridSortList}. */
 export type DataGridSortListProps = {
-  className?: string;
+  className?: string | undefined;
   /**
    * Offer every column (including hidden ones) when adding or changing a sort instead of only the
    * visible columns; default false. A sort row on a hidden column always shows that column,
    * whatever this flag says.
    */
-  allColumns?: boolean;
+  allColumns?: boolean | undefined;
+  /** Overrides the strings of the sort list. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridSortLabels> | undefined;
 };
 
-/** dnd-kit drag payload for a sort row: compiler-checked in place of `Record<string, any>`. */
+/** Drag payload of a sort row. */
 type SortRowDragData = { index: number; columnId: string };
 
 /** Moves the item at `fromIndex` to `toIndex`, returning a new array (no mutation of `list`). */
-function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
+function moveItem<T>(list: readonly T[], fromIndex: number, toIndex: number): readonly T[] {
   const next = list.slice();
   const [moved] = next.splice(fromIndex, 1);
   if (moved === undefined) return list;
@@ -45,23 +76,35 @@ function moveItem<T>(list: T[], fromIndex: number, toIndex: number): T[] {
   return next;
 }
 
+type KeyedRow = { columnId: string; key: number };
+
+/** A key per row that moves with its column and stays when the column of a row changes, so no row element is remounted or swaps values. */
+function keyRows(previous: readonly KeyedRow[], columnIds: readonly string[]): readonly KeyedRow[] {
+  let next = previous.reduce((max, row) => Math.max(max, row.key + 1), 0);
+  return columnIds.map((columnId, index) => {
+    const replaced = previous[index];
+    const key = previous.find((row) => row.columnId === columnId)?.key ?? (replaced && !columnIds.includes(replaced.columnId) ? replaced.key : next++);
+    return { columnId, key };
+  });
+}
+
 /**
  * Popover listing active sorts as one aligned grid row per sort (field select, direction select,
- * trash icon-button, drag handle; footer "Add sort"/"Reset sorting" buttons), built from this
+ * trash icon-button, drag handle; footer "Add sort" and "Clear all" (`labels.sort.clearSorts`) buttons), built from this
  * repo's own Base UI components. Reordering uses `@dnd-kit/react`'s
- * sortable primitives (handle-initiated pointer drag with a lifted-row feel via `isDragSource`),
+ * sortable primitives (handle-initiated pointer drag; the rows stay in place and a {@link DropLine} shows where the row lands),
  * plus a plain ArrowUp/ArrowDown-on-drag handle fallback that always wins over the library's own keyboard
  * sensor (see {@link SortRow}'s `onKeyDown`). Precedence is array order in `SortSpec[]`; a
- * reorder round-trips through `setSorts` in the new order. Rows are keyed by index (not a stable
- * id, unlike `FilterSpec`) since a column can appear at most once in the list.
+ * reorder round-trips through `setSortState` in the new order.
  */
 export function DataGridSortList(props: DataGridSortListProps): ReactNode {
-  const { className, allColumns = false } = props;
+  const { className, allColumns = false, labels: localLabels } = props;
   const actions = useDataGridActions();
   const sorts = useDataGridSortState();
   const visibleColumns = useDataGridVisibleColumns();
   const gridColumns = useDataGridAllColumns();
-  const labels = useDataGridLabels();
+  const gridLabels = useDataGridLabels();
+  const labels = useMemo(() => withLocalLabels(gridLabels, "sort", localLabels), [gridLabels, localLabels]);
   const pivotColumnId = useDataGridSelector((s) => (s.pivot === null ? undefined : s.pivotColumnIds[0]));
   // Under a pivot the pivot column is hidden, and its sort orders the generated columns.
   const pivotColumn = useMemo(() => {
@@ -71,6 +114,12 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   const columns = (allColumns ? gridColumns : visibleColumns).filter((c) => c.id !== pivotColumnId);
   const sortableColumns = (pivotColumn ? [...columns, pivotColumn] : columns).filter((c) => c.sortable !== false);
   const sortedColumnIds = useMemo(() => new Set(sorts.map((s) => s.columnId)), [sorts]);
+
+  // The rows stay in place while a row is dragged; the line shows where it lands, and the sort changes once, on drop.
+  const [slot, setSlot] = useState<{ fromIndex: number; toIndex: number } | null>(null);
+  const rowIds = sorts.map((s) => s.columnId);
+  const [keyedRows, setKeyedRows] = useState(() => keyRows([], rowIds));
+  if (keyedRows.length !== rowIds.length || keyedRows.some((row, i) => row.columnId !== rowIds[i])) setKeyedRows(keyRows(keyedRows, rowIds));
 
   const [announcement, setAnnouncement] = useState("");
   const gripRefs = useRef(new Map<string, HTMLButtonElement | null>());
@@ -93,6 +142,22 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   }, []);
   const unlockRootScroll = useCallback(() => rootScrollLockRef.current?.(), []);
 
+  // Taken when the popup opens, so a load that lands while it is open never remounts the rows.
+  const [dnd, setDnd] = useState(() => sortableModule ?? INERT_SORTABLE);
+  useEffect(() => {
+    if (sortableModule) return;
+    if (typeof requestIdleCallback !== "function") {
+      const timer = setTimeout(preloadSortable);
+      return () => clearTimeout(timer);
+    }
+    const idle = requestIdleCallback(preloadSortable);
+    return () => cancelIdleCallback(idle);
+  }, []);
+  const takeSortable = () => {
+    setDnd(sortableModule ?? INERT_SORTABLE);
+    if (!sortableModule) loadSortable();
+  };
+
   useEffect(() => {
     const pendingId = pendingFocusColumnIdRef.current;
     if (!pendingId) return;
@@ -104,14 +169,14 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
 
   const updateSort = useCallback(
     (index: number, next: Partial<SortSpec>) => {
-      actions.setSorts(sorts.map((s, i) => (i === index ? { ...s, ...next } : s)));
+      actions.setSortState(sorts.map((s, i) => (i === index ? { ...s, ...next } : s)));
     },
     [actions, sorts],
   );
 
   const removeSort = useCallback(
     (index: number) => {
-      actions.setSorts(sorts.filter((_, i) => i !== index));
+      actions.setSortState(sorts.filter((_, i) => i !== index));
       const nextFocusId = sorts[index + 1]?.columnId ?? sorts[index - 1]?.columnId;
       if (nextFocusId) pendingFocusColumnIdRef.current = nextFocusId;
       else requestAnimationFrame(() => addButtonRef.current?.focus({ preventScroll: true }));
@@ -132,27 +197,31 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
     (fromIndex: number, toIndex: number, columnId: string) => {
       if (fromIndex === toIndex) return;
       const next = moveItem(sorts, fromIndex, toIndex);
-      actions.setSorts(next);
+      actions.setSortState(next);
       pendingFocusColumnIdRef.current = columnId;
       announceMove(columnId, toIndex, next.length);
     },
     [actions, sorts, announceMove],
   );
 
+  const multiSort = useDataGridSelector((s) => s.enableMultiSort !== false);
   const addSort = useCallback(() => {
     const first = sortableColumns.find((c) => !sortedColumnIds.has(c.id));
     if (!first) return;
-    actions.setSorts([...sorts, { columnId: first.id, direction: "asc" }]);
-  }, [actions, sortableColumns, sortedColumnIds, sorts]);
+    actions.setSortState([...sorts, { columnId: first.id, direction: "asc" }]);
+    // Without multi-sort the button unmounts, so focus goes to the new row instead of the body.
+    if (!multiSort) pendingFocusColumnIdRef.current = first.id;
+  }, [actions, multiSort, sortableColumns, sortedColumnIds, sorts]);
 
   const resetSorting = useCallback(() => {
-    actions.setSorts([]);
+    actions.setSortState([]);
   }, [actions]);
 
+  const showAddSort = multiSort || sorts.length === 0;
   const canAddSort = sortableColumns.some((c) => !sortedColumnIds.has(c.id));
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && takeSortable()}>
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} aria-label={labels.sort.sortAriaLabel}>
@@ -160,7 +229,7 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
             {labels.sort.sort}
             {sorts.length > 0 && (
               <Badge data-grid-sort-count="" variant="secondary" className="ms-1">
-                {sorts.length}
+                {labels.grid.number(sorts.length)}
               </Badge>
             )}
           </Button>
@@ -168,58 +237,75 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
       />
       <PopoverContent align="start" className="flex w-full min-w-95 flex-col gap-3.5 p-4">
         <div data-grid-sort-list="" className="flex flex-col gap-3.5">
-          <h4 className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</h4>
+          <PopoverTitle className="font-medium leading-none text-muted-foreground">{labels.sort.sort}</PopoverTitle>
           {sorts.length === 0 && <p className="text-sm text-muted-foreground">{labels.sort.noSortsApplied}</p>}
           <div aria-live="polite" role="status" className="sr-only">
             {announcement}
           </div>
           {sorts.length > 0 && (
-            <DragDropProvider<SortRowDragData>
-              // No AutoScroller: the popover portals to body, so an edge drag would scroll the page.
-              plugins={(defaults) => defaults.filter((p) => p !== AutoScroller)}
-              onDragStart={lockRootScroll}
-              onDragEnd={(event) => {
+            <dnd.SortableList<SortRowDragData>
+              onDragStart={(sourceData) => {
+                lockRootScroll();
+                if (sourceData) setSlot({ fromIndex: sourceData.index, toIndex: sourceData.index });
+              }}
+              onDragOver={(sourceData, targetData) => {
+                setSlot(sourceData && targetData ? { fromIndex: sourceData.index, toIndex: targetData.index } : null);
+              }}
+              onDragEnd={(sourceData, targetData, canceled) => {
                 unlockRootScroll();
-                if (event.canceled) return;
-                const sourceData = event.operation.source?.data;
-                const targetData = event.operation.target?.data;
-                const fromIndex = sourceData?.index;
-                const toIndex = targetData?.index;
-                const columnId = sourceData?.columnId;
-                if (fromIndex === undefined || toIndex === undefined || !columnId) return;
-                reorderSorts(fromIndex, toIndex, columnId);
+                // dnd-kit calls this in a transition; a sync commit lets a controlled sortState land before the browser paints the old order.
+                flushSync(() => {
+                  setSlot(null);
+                  const columnId = sourceData?.columnId;
+                  if (canceled || !columnId || !targetData) return;
+                  // by column, so a sort change from outside during the drag never moves the wrong row
+                  const fromIndex = sorts.findIndex((s) => s.columnId === columnId);
+                  const toIndex = sorts.findIndex((s) => s.columnId === targetData.columnId);
+                  if (fromIndex === -1 || toIndex === -1) return;
+                  reorderSorts(fromIndex, toIndex, columnId);
+                });
               }}
             >
-              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
-                {sorts.map((sort, index) => {
+              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
+                {keyedRows.map((row, index) => {
+                  const sort = sorts.find((s) => s.columnId === row.columnId);
+                  if (!sort) return null;
+                  const sortIndex = sorts.indexOf(sort);
                   // a column already used by another row is excluded from this row's own options, not from every row.
                   const offered = sortableColumns.filter((c) => c.id === sort.columnId || !sortedColumnIds.has(c.id));
                   const own = gridColumns.find((c) => c.id === sort.columnId);
                   const availableColumns = own && !offered.some((c) => c.id === own.id) ? [...offered, own] : offered;
                   return (
-                    <SortRow
-                      key={index}
-                      sort={sort}
-                      index={index}
-                      total={sorts.length}
-                      availableColumns={availableColumns}
-                      labels={labels}
-                      onUpdate={updateSort}
-                      onRemove={removeSort}
-                      onArrowReorder={(toIndex) => reorderSorts(index, toIndex, sort.columnId)}
-                      gripRef={(el) => {
-                        gripRefs.current.set(sort.columnId, el);
-                      }}
-                    />
+                    <dnd.Sortable key={row.key} id={sort.columnId} index={index} data={{ index, columnId: sort.columnId }}>
+                      {(sortable) => (
+                        <SortRow
+                          sort={sort}
+                          index={sortIndex}
+                          total={sorts.length}
+                          availableColumns={availableColumns}
+                          labels={labels}
+                          sortable={sortable}
+                          dropEdge={dropEdgeAt(index, slot)}
+                          onUpdate={updateSort}
+                          onRemove={removeSort}
+                          onArrowReorder={(toIndex) => reorderSorts(sortIndex, toIndex, sort.columnId)}
+                          gripRef={(el) => {
+                            gripRefs.current.set(sort.columnId, el);
+                          }}
+                        />
+                      )}
+                    </dnd.Sortable>
                   );
                 })}
               </div>
-            </DragDropProvider>
+            </dnd.SortableList>
           )}
           <div className="flex w-full items-center gap-2">
-            <Button type="button" ref={addButtonRef} onClick={addSort} disabled={!canAddSort}>
-              {labels.sort.addSort}
-            </Button>
+            {showAddSort && (
+              <Button type="button" ref={addButtonRef} onClick={addSort} disabled={!canAddSort}>
+                {labels.sort.addSort}
+              </Button>
+            )}
             {sorts.length > 0 && (
               <Button type="button" variant="outline" onClick={resetSorting}>
                 {labels.sort.clearSorts}
@@ -232,28 +318,28 @@ export function DataGridSortList(props: DataGridSortListProps): ReactNode {
   );
 }
 
+type SortableRow = import("./sortable").SortableRow;
+
 type SortRowProps = {
   sort: SortSpec;
   index: number;
   total: number;
-  availableColumns: { id: string; header: string | ReactNode; headerText?: string }[];
+  availableColumns: { id: string; header: string | ReactNode; headerText?: string | undefined }[];
   labels: DataGridLabels;
+  sortable: SortableRow;
+  dropEdge: DropEdge | undefined;
   onUpdate: (index: number, next: Partial<SortSpec>) => void;
   onRemove: (index: number) => void;
   onArrowReorder: (toIndex: number) => void;
   gripRef: (el: HTMLButtonElement | null) => void;
 };
 
-/** One sort row: `useSortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
+/** One sort row: `sortable` wires pointer-drag reorder via `@dnd-kit/react`; the drag handle's `onKeyDown` implements the ArrowUp/ArrowDown fallback, which always takes precedence over dnd-kit's own keyboard sensor (checked first, `stopPropagation`'d). */
 function SortRow(props: SortRowProps): ReactNode {
-  const { sort, index, total, availableColumns, labels, onUpdate, onRemove, onArrowReorder, gripRef } = props;
-  // No plugins: dnd-kit's optimistic DOM moves fight React's re-render after a drop; `onGripKeyDown` is the keyboard path.
-  const { ref, handleRef, isDragSource } = useSortable<SortRowDragData>({
-    id: sort.columnId,
-    index,
-    data: { index, columnId: sort.columnId },
-    plugins: [],
-  });
+  const { sort, index, total, availableColumns, labels, sortable, dropEdge, onUpdate, onRemove, onArrowReorder, gripRef } = props;
+  const { ref, handleRef, isDragSource } = sortable;
+  const sorted = availableColumns.find((c) => c.id === sort.columnId);
+  const columnText = sorted ? columnLabelText(sorted) : sort.columnId;
 
   const onGripKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLButtonElement>) => {
@@ -279,10 +365,12 @@ function SortRow(props: SortRowProps): ReactNode {
       data-grid-sort-row=""
       role="listitem"
       className={cn(
-        "flex items-center gap-1.5 transition-transform",
-        isDragSource && "z-10 scale-[1.01] opacity-90 shadow-lg",
+        "relative flex items-center gap-1.5 transition-transform motion-reduce:transition-none",
+        isDragSource && "z-10 scale-[1.01] opacity-60 shadow-lg",
       )}
     >
+      {/* the scrolling list clips a line in the gap past the first or the last row */}
+      {dropEdge && <DropLine edge={dropEdge} gap={2} place={(dropEdge === "before" ? index === 0 : index === total - 1) ? "inside" : "center"} />}
       <ButtonGroup className="min-w-0 flex-1">
       <Select
         value={sort.columnId}
@@ -292,13 +380,13 @@ function SortRow(props: SortRowProps): ReactNode {
           onUpdate(index, { columnId: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-[0_0_55%] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.columnAriaLabel}>
+        <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.columnAriaLabel} title={columnText}>
           {/* explicit label lookup: SelectValue only resolves a mounted SelectItem's label, which
               the popup content isn't until first opened — this control's own trigger text must be
               correct on first render (no open required), same rationale as the filter menu's group select. */}
-          <SelectValue className="truncate">{(value: string) => { const c = availableColumns.find((col) => col.id === value); return c ? columnLabelText(c) : value; }}</SelectValue>
+          <SelectValue className="truncate">{() => columnText}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.sort.columnAriaLabel}>
           {availableColumns.map((c) => (
             <SelectItem key={c.id} value={c.id}>
               {columnLabelText(c)}
@@ -309,15 +397,21 @@ function SortRow(props: SortRowProps): ReactNode {
       <Select
         value={sort.direction}
         onValueChange={(value) => {
-          if (value === null) return;
-          onUpdate(index, { direction: value as SortSpec["direction"] });
+          if (value !== "asc" && value !== "desc") return;
+          onUpdate(index, { direction: value });
         }}
       >
-        <SelectTrigger className="h-8 min-w-0 flex-1 bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
+        <SelectTrigger className="h-8 min-w-0 flex-[0_1_auto] bg-muted dark:bg-muted dark:hover:bg-muted/80" aria-label={labels.sort.directionAriaLabel}>
           {/* explicit label lookup, same rationale as the column select above. */}
-          <SelectValue className="truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
+          {/* every row reserves the wider direction, so the rows line up */}
+          <span className="grid min-w-0 grid-cols-[minmax(0,max-content)] justify-items-start *:col-start-1 *:row-start-1">
+            {[labels.sort.ascending, labels.sort.descending].map((word, key) => (
+            <span key={key} aria-hidden="true" data-word={word} className="invisible h-0 whitespace-nowrap before:content-[attr(data-word)]" />
+          ))}
+            <SelectValue className="max-w-full truncate">{(value: SortSpec["direction"]) => (value === "desc" ? labels.sort.descending : labels.sort.ascending)}</SelectValue>
+          </span>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent role="dialog" aria-label={labels.sort.directionAriaLabel}>
           <SelectItem value="asc">{labels.sort.ascending}</SelectItem>
           <SelectItem value="desc">{labels.sort.descending}</SelectItem>
         </SelectContent>

@@ -77,7 +77,7 @@ A view range is a `ViewRangePresenceHighlight`:
 
 The overlay drops a row that a filter hides. For a single cell with a hidden or unknown column, it drops the entry and warns once in development. For a range, it drops the missing columns and warns once. A range with no resolved row or no resolved column paints nothing. A filter that splits a range paints one rect per contiguous fragment. An entry that carries both `rowId` and `rowIds` paints as a single cell.
 
-`color` takes any CSS color or token. An invalid color or an undefined token paints as `var(--color-primary)`. The chip text is black on light colors and white on dark ones. Set `--presence-label-foreground` for one fixed chip text color.
+`color` takes any CSS color or token. An invalid color or an undefined token paints as `var(--color-primary)`. The chip text is black on light colors and white on dark ones. Set `--grid-presence-label-foreground` for one fixed chip text color.
 
 ## Guards [#guards]
 
@@ -126,7 +126,10 @@ export function PresenceGrid() {
     ]);
   }, [setPresenceHighlights]);
 
-  return <DataGrid defaultData={rows} columns={columns} plugins={[plugin]} />;
+  return (
+    <DataGrid aria-label="Rows" defaultData={rows} columns={columns}
+      plugins={[plugin]} />
+  );
 }
 ```
 

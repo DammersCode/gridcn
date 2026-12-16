@@ -10,6 +10,8 @@ Before you start, [render your first grid](/docs/learning-path/render-your-first
 
 This step adds settings to the columns of that grid. Name stays in place at the start side, Age gets limits, and a computed Group column fills the leftover width.
 
+<ComponentPreview name="data-grid-learn-columns-demo" />
+
 ## Edit the columns [#edit-the-columns]
 
 Replace `columns.ts` with this file:
@@ -64,6 +66,8 @@ Result: the grid shows a fourth column. Group reads Adult or Minor from the age 
 
 The `id` of a column stays stable and never comes from the header text.
 
+If server code reads `columns.ts`, import `defineColumns` from `data-grid-shared`. See [Share the columns with the server](/docs/support-upgrades/server-rendering#shared-columns).
+
 Next: [Edit cells](/docs/learning-path/edit-cells).
 
 ## Related
@@ -71,4 +75,4 @@ Next: [Edit cells](/docs/learning-path/edit-cells).
 - [Column definition](/docs/components-props/column-def)
 - [Column sizing](/docs/columns/column-sizing)
 - [Column order and pinning](/docs/columns/column-order-pinning)
-- [Built-in cell types](/docs/editing-cells/built-cell-types)
+- [Built-in cell types](/docs/cell-types/built-cell-types)

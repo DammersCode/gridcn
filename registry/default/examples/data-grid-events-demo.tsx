@@ -8,7 +8,7 @@ import {
   DataGridHeader,
   DataGridBody,
   defineColumns,
-  type CellClickCtx,
+  type CellMouseCtx,
   type ViewCellRef,
   type ColumnLayout,
   type DataChange,
@@ -65,24 +65,26 @@ function EventLogPanel({ entries }: { entries: LogEntry[] }): ReactNode {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <h3 className="text-sm font-semibold text-foreground">Event inspector</h3>
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-2">
-        {entries.length === 0 ? (
-          <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
-        ) : (
-          <ol className="flex flex-col gap-2">
-            {entries.map((entry) => (
-              <li key={entry.id} className="rounded-sm border border-border bg-background p-2">
-                <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-foreground">{entry.source}</span>
-                  <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
-                </div>
-                <pre className="overflow-x-auto text-[11px] leading-snug text-muted-foreground">
-                  {JSON.stringify(entry.payload, null, 2)}
-                </pre>
-              </li>
-            ))}
-          </ol>
-        )}
+      <div className="flex min-h-0 flex-1 flex-col rounded-md border border-border bg-muted/30 has-focus-visible:ring-2 has-focus-visible:ring-ring/50 forced-colors:has-focus-visible:outline-2 forced-colors:has-focus-visible:outline-[Highlight]">
+        <div role="region" aria-label="Event inspector" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto p-2 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y">
+          {entries.length === 0 ? (
+            <p className="p-2 text-xs text-muted-foreground">Interact with the grid to see events appear here.</p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {entries.map((entry) => (
+                <li key={entry.id} className="rounded-sm border border-border bg-background p-2">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-foreground">{entry.source}</span>
+                    <span className="text-muted-foreground">{new Date(entry.at).toLocaleTimeString("en-US")}</span>
+                  </div>
+                  <pre className="text-[11px] leading-snug whitespace-pre-wrap break-all text-muted-foreground">
+                    {JSON.stringify(entry.payload, null, 2)}
+                  </pre>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -116,8 +118,8 @@ function PresenceReadBackButton({
  * Events & state showcase (docs/events-state): grid on the left, live inspector on the right
  * pretty-printing the latest payload per event source, most recent first. Wires every event source
  * from the page's numbered sections — onDataChange, onSelectionChange (with details.getValues()),
- * onSortChange, onFilterChange, onCellClick, onRenderedRowsChange, onColumnLayoutChange + onColumnResizing,
- * onBeforeEditStart/onEditEnd, onActiveCellChange, onValidationError, onCellDoubleClick/onCellContextMenu,
+ * onSortStateChange, onFilterStateChange, onCellClick, onRenderedRowsChange, onColumnLayoutChange + onColumnResizing,
+ * onBeforeEditStart/onEditEnd/onEditRejected, onActiveCellChange, onValidationError, onCellDoubleClick/onCellContextMenu,
  * and presence read-back as the two-sided contrast.
  */
 export default function DataGridEventsDemo(): ReactNode {
@@ -148,12 +150,12 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onSortChange = useCallback((next: SortSpec[]) => {
-    setLog((prev) => pushLog(prev, { source: "onSortChange", at: Date.now(), payload: next }));
+  const onSortStateChange = useCallback((next: SortSpec[]) => {
+    setLog((prev) => pushLog(prev, { source: "onSortStateChange", at: Date.now(), payload: next }));
   }, []);
 
-  const onFilterChange = useCallback((next: FilterNode[]) => {
-    setLog((prev) => pushLog(prev, { source: "onFilterChange", at: Date.now(), payload: next }));
+  const onFilterStateChange = useCallback((next: FilterNode[]) => {
+    setLog((prev) => pushLog(prev, { source: "onFilterStateChange", at: Date.now(), payload: next }));
   }, []);
 
   const onRenderedRowsChange = useCallback((range: { start: number; end: number }) => {
@@ -169,7 +171,7 @@ export default function DataGridEventsDemo(): ReactNode {
   }, []);
 
   // The provider infers DemoRow from its own data prop, so the click callbacks are typed without a cast (see events-state.mdx).
-  const onCellClick = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellClick = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellClick",
@@ -179,7 +181,7 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onCellDoubleClick = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellDoubleClick = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellDoubleClick",
@@ -189,7 +191,7 @@ export default function DataGridEventsDemo(): ReactNode {
     );
   }, []);
 
-  const onCellContextMenu = useCallback((ctx: CellClickCtx<DemoRow, unknown>) => {
+  const onCellContextMenu = useCallback((ctx: CellMouseCtx<DemoRow>) => {
     setLog((prev) =>
       pushLog(prev, {
         source: "onCellContextMenu",
@@ -209,6 +211,10 @@ export default function DataGridEventsDemo(): ReactNode {
 
   const onEditEnd = useCallback((event: GridEditEndEvent) => {
     setLog((prev) => pushLog(prev, { source: "onEditEnd", at: Date.now(), payload: event }));
+  }, []);
+
+  const onEditRejected = useCallback((cell: ViewCellRef) => {
+    setLog((prev) => pushLog(prev, { source: "onEditRejected", at: Date.now(), payload: cell }));
   }, []);
 
   const onValidationError = useCallback((event: GridValidationErrorEvent) => {
@@ -235,19 +241,19 @@ export default function DataGridEventsDemo(): ReactNode {
             columns={columns}
             onDataChange={onDataChange}
             onSelectionChange={onSelectionChange}
-            onSortChange={onSortChange}
-            onFilterChange={onFilterChange}
+            onSortStateChange={onSortStateChange}
+            onFilterStateChange={onFilterStateChange}
             onColumnLayoutChange={onColumnLayoutChange}
             onColumnResizing={onColumnResizing}
             onActiveCellChange={onActiveCellChange}
             onBeforeEditStart={onBeforeEditStart}
             onEditEnd={onEditEnd}
+            onEditRejected={onEditRejected}
             onValidationError={onValidationError}
             onCellDoubleClick={onCellDoubleClick}
             onCellContextMenu={onCellContextMenu}
             onCellClick={onCellClick}
             onRenderedRowsChange={onRenderedRowsChange}
-            headerClickBehavior="sort"
             plugins={plugins}
           >
             <DataGridToolbar>
@@ -257,6 +263,7 @@ export default function DataGridEventsDemo(): ReactNode {
             </DataGridToolbar>
             <DataGridContextMenu className="flex min-h-0 flex-1 flex-col">
               <DataGridRoot<DemoRow>
+                aria-label="People"
                 className="h-full rounded-none border-none"
                 renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
               >

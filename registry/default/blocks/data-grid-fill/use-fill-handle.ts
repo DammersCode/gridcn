@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { getCellValue, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
+import { getCellValue, numberCellType, useDataGridActions, type CellRef, type GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   applyInlineScrollDelta,
   combineRects,
+  scrollContentBy,
   isColumnReadOnly,
-  isDev,
   isThenable,
-  toSafeText,
+  reportCallbackError,
   inlineAutoScrollStep,
   candidateRowIds,
   gridAttrSelector,
@@ -25,6 +25,7 @@ import {
   type ParsedCellText,
   snapshotBulkBatch,
   useBulkGeneration,
+  useDataGridAnnounce,
   useDataGridStoreApi,
   useDataGridGateTracker,
   type BulkCandidate,
@@ -33,11 +34,30 @@ import {
   type InteractionLayout,
   type DataGridReadState,
   GRID_ROLE_SELECTOR,
+  sourceRefusal,
+  warnDevOnce,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { at, isRecord } from "@/registry/default/blocks/data-grid/data-grid-sdk-shared";
+import { withPayloadSignal } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import type { GateContext } from "@/registry/default/blocks/data-grid/data-grid";
 import { computeFillTarget, fillDirection, generateFill, rectRelativeTo, type FillDirection, type SeriesDescriptor } from "./fill";
 import type { FillStoreApi } from "./fill-store";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
+const fillRefused = (s: Parameters<typeof sourceRefusal>[0]) => sourceRefusal(s, "fill") !== null;
+const fillThrew = (error: unknown) => reportCallbackError("a callback threw during the fill, so the fill is cancelled:", error, "[data-grid-fill]");
 const rowsOf = (rect: GridRect) => Array.from({ length: rect.height }, (_, i) => ({ viewRowIndex: rect.y + i }));
+/** Holds `run` as the fill in flight; the returned settle releases it and reports whether the run still counts. */
+function holdRun(gates: ReturnType<typeof useDataGridGateTracker>, heldRun: { current: GateRun | null }, run: GateRun): () => boolean {
+  heldRun.current = run;
+  gates.hold(run);
+  return () => {
+    gates.settle(run);
+    if (heldRun.current === run) heldRun.current = null;
+    return !run.aborted;
+  };
+}
 
 /** Cells a fill is about to write, resolved before the write so a re-sort cannot shift them. */
 function flashCellsFor(s: DataGridReadState, writes: readonly { viewRowIndex: number; columnId: string }[]): CellRef[] {
@@ -45,6 +65,16 @@ function flashCellsFor(s: DataGridReadState, writes: readonly { viewRowIndex: nu
     const rowId = rowIdAtViewRow(s, w.viewRowIndex);
     return rowId === undefined ? [] : [{ rowId, columnId: w.columnId }];
   });
+}
+
+const plainOptionsOf = new WeakMap<object, object>();
+
+/** Fill text is plain number text, so a number column reads it without its locale: `1.234` stays 1.234 in a de-DE column. */
+function fillTextOptions(cellType: { fromText: unknown }, options: unknown): unknown {
+  if (cellType.fromText !== numberCellType.fromText || typeof options !== "object" || options === null) return options;
+  let plain = plainOptionsOf.get(options);
+  if (plain === undefined) plainOptionsOf.set(options, (plain = { ...options, format: undefined, locale: undefined }));
+  return plain;
 }
 
 /** rAF-throttled auto-scroll step (px), matching `useGridInteraction`'s drag auto-scroll. */
@@ -60,7 +90,7 @@ export type ProcessFillContext = {
   target: GridRect;
   /** The fill text for `target`, before parsing and validation. */
   cells: string[][];
-  /** Aborts when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts. Pass it to the request an async `processFill` makes. */
+  /** @deprecated Read `ctx.signal`, the second argument; removed in 3.0. */
   signal: AbortSignal;
 };
 
@@ -69,16 +99,17 @@ export type UseFillHandleOptions = {
   scrollRef: RefObject<HTMLElement | null>;
   layout: InteractionLayout;
   /** Turns the whole fill feature off (handle hidden, `fillDown`/`fillRight` no-op). Default `false`; a read-only grid disables fill regardless of this option. */
-  disabled?: boolean;
+  disabled?: boolean | undefined;
   /**
    * Runs before a fill writes (drag release, fill down, fill right). Return the text grid to write, which goes through each column's `fromText` and `validate` like a paste, or `false` to veto the
    * fill: nothing is written and the selection does not expand. A promise holds the fill as the `processFill` gate
-   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves.
+   * (`useDataGridGatePending`, `gateTimeoutMs`); the selection expands and the cells write once it resolves. `ctx.signal` aborts
+   * when a newer fill supersedes this one, the grid turns read-only, or the grid unmounts: pass it to the request an async `processFill` makes.
    */
-  processFill?: (ctx: ProcessFillContext) => string[][] | false | Promise<string[][] | false>;
-  /** Replaces the built-in series detector (`detectSeries`) â€” the add-on's default remains the built-in one. */
-  detectSeries?: (values: readonly string[]) => SeriesDescriptor | null;
-  /** This add-on's local fill-preview store â€” owns the in-progress drag rect (kept out of core). */
+  processFill?: ((payload: ProcessFillContext, ctx: GateContext) => string[][] | false | Promise<string[][] | false>) | undefined;
+  /** Replaces the built-in series detector (`detectSeries`) — the add-on's default remains the built-in one. */
+  detectSeries?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined;
+  /** This add-on's local fill-preview store — owns the in-progress drag rect (kept out of core). */
   fillStore: FillStoreApi;
 };
 
@@ -92,7 +123,10 @@ function cellText(s: DataGridReadState, viewRow: number, colIndex: number): stri
   if (!cellType) return "";
   // explicit TData=unknown: row's `undefined`-narrowed type ({} | null) would otherwise drive inference instead of column's own already-unknown TData.
   const value = getCellValue<unknown, typeof column>(row, column);
-  return cellType.toText(value, column.options);
+  const decimals = isRecord(column.options) ? column.options["decimals"] : undefined;
+  if (cellType.toText !== numberCellType.toText || decimals === undefined || typeof value !== "number" || !Number.isFinite(value)) return cellType.toText(value, column.options);
+  // the stored number, not the text rounded to `decimals`; 15 digits drop float noise such as 0.1 + 0.2, and `fromText` rounds each result again
+  return Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(15)));
 }
 
 /** The source cell the plain copy puts at strip cell (`row`, `col`): its column and stored value. */
@@ -114,7 +148,7 @@ function tiledSourceCell(
   return { columnId: column.id, value: getCellValue<unknown, typeof column>(dataRow, column) };
 }
 
-/** Reads `rect` as a 2D string grid via each cell type's `toText` â€” the fill algorithm's raw input. */
+/** Reads `rect` as a 2D string grid via each cell type's `toText` — the fill algorithm's raw input. */
 export function readRectAsText(s: DataGridReadState, rect: GridRect): string[][] {
   const out: string[][] = [];
   for (let row = rect.y; row < rect.y + rect.height; row++) {
@@ -134,7 +168,7 @@ export function generateFillText(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): string[][] {
   const sourceValues = readRectAsText(s, source);
   return generateFill(sourceValues, rectRelativeTo(strip, source), fillDirection(source, strip), opts);
@@ -147,7 +181,7 @@ export function plainFillOf(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): PlainFill {
   const direction = fillDirection(source, strip);
   const relativeStrip = rectRelativeTo(strip, source);
@@ -185,40 +219,43 @@ export function buildFillCandidatesFromText(s: DataGridReadState, strip: GridRec
       const colIndex = strip.x + col;
       const column = s.visibleColumns[colIndex];
       if (!column) continue;
-      if (isColumnReadOnly(column, dataRow)) continue;
+      if (isColumnReadOnly(column, dataRow, s)) continue;
 
       const cellType = s.cellTypes[column.type ?? "text"];
       if (!cellType) continue;
 
       const text = filled[row]?.[col];
       if (text === undefined) continue;
-      const parsed = safeFromText(cellType, text, column.options, resolveColumnValidate(column, cellType));
+      const parsed = safeFromText(cellType, text, fillTextOptions(cellType, column.options), resolveColumnValidate(column, cellType, s.labels));
       if (plain && text !== plain.tiled[row]?.[col]) seriesRuns.add(runOf(row, col));
       if (plain && text !== "" && (isRejectedText(parsed) || (!isUnparseable(parsed) && cellType.isEmpty(parsed.value)))) rejectedRuns.add(runOf(row, col));
       entries.push({ row, col, viewRow, column, cellType, dataRow, rowId, parsed });
     }
   }
 
-  const candidates: BulkCandidate[] = entries.map((entry) => {
+  const candidates: BulkCandidate[] = entries.flatMap((entry) => {
     let { value, validate } = entry.parsed;
     if (plain) {
       const run = runOf(entry.row, entry.col);
       const rejected = rejectedRuns.has(run);
       if (rejected || !seriesRuns.has(run)) {
         const sourceCell = tiledSourceCell(s, plain.source, plain.relativeStrip, plain.direction, entry.row, entry.col);
-        if (sourceCell?.columnId === entry.column.id) {
+        // a group row or an unloaded row has no value to copy, so its empty text must not clear the target
+        if (!sourceCell) return [];
+        if (sourceCell.columnId === entry.column.id) {
           value = sourceCell.value;
-          validate = resolveColumnValidate(entry.column, entry.cellType);
+          validate = resolveColumnValidate(entry.column, entry.cellType, s.labels);
         } else if (rejected) {
-          ({ value, validate } = safeFromText(entry.cellType, plain.tiled[entry.row]![entry.col]!, entry.column.options, resolveColumnValidate(entry.column, entry.cellType)));
+          ({ value, validate } = safeFromText(entry.cellType, at(at(plain.tiled, entry.row), entry.col), fillTextOptions(entry.cellType, entry.column.options), resolveColumnValidate(entry.column, entry.cellType, s.labels)));
         }
       }
     }
-    return { viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" };
+    return [{ viewRowIndex: entry.viewRow, columnId: entry.column.id, value, validate, row: entry.dataRow, rowId: entry.rowId, warn: entry.column.validationMode === "warn" }];
   });
-  if (skippedHoleRows > 0 && isDev()) {
-    console.warn(
-      `[data-grid-fill] the fill target skipped ${skippedHoleRows} unloaded row(s) (lazy grid): unloaded cells are never filled and the selection still expands over them. Fill over a lazy grid covers loaded rows only.`,
+  if (skippedHoleRows > 0 && process.env.NODE_ENV !== "production") {
+    warnDevOnce(
+      `the fill target skipped ${skippedHoleRows} unloaded row(s) (lazy grid): unloaded cells are never filled and the selection still expands over them. Fill over a lazy grid covers loaded rows only.`,
+      "[data-grid-fill]",
     );
   }
   return candidates;
@@ -229,7 +266,7 @@ export function buildFillCandidates(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): { candidates: BulkCandidate[]; filled: string[][] } {
   const filled = generateFillText(s, source, strip, opts);
   return { candidates: buildFillCandidatesFromText(s, strip, filled, plainFillOf(s, source, strip, opts)), filled };
@@ -237,93 +274,59 @@ export function buildFillCandidates(
 
 /**
  * The fill resolution (accepted writes plus rejected cells) plus `generateFill`'s raw text grid.
- * `resolution` is a Promise when a filled column's schema validates asynchronously â€” the hook holds
+ * `resolution` is a Promise when a filled column's schema validates asynchronously — the hook holds
  * the batch until it resolves, then applies the passing cells as one `applyCellUpdates`.
  */
 export function buildFillWrites(
   s: DataGridReadState,
   source: GridRect,
   strip: GridRect,
-  opts: { forceCopy?: boolean; detect?: (values: readonly string[]) => SeriesDescriptor | null } = {},
+  opts: { forceCopy?: boolean | undefined; detect?: ((values: readonly string[]) => SeriesDescriptor | null) | undefined } = {},
 ): { resolution: BulkResolution | Promise<BulkResolution>; filled: string[][] } {
   const { candidates, filled } = buildFillCandidates(s, source, strip, opts);
   return { resolution: resolveBulkWrites(candidates, s), filled };
 }
 
-/** Handlers for the fill-handle drag gesture (see fill-overlay.tsx's handle square) and the fillDown/fillRight shortcuts. */
+/** Handlers for the fill-handle drag gesture and the fillDown/fillRight shortcuts. */
 export type FillHandleHandlers = {
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   /** mod+D: fills the selection's top row downward across the rest of the range (no-op when height <= 1). */
-  fillDown: () => void;
+  fillDown: (series?: boolean) => void;
   /** mod+R: fills the selection's left column rightward across the rest of the range (no-op when width <= 1). */
-  fillRight: () => void;
+  fillRight: (series?: boolean) => void;
   /** Escape: discards an in-progress drag without applying any writes; no-op when no drag is active. */
   cancelFillDrag: () => void;
 };
 
-/**
- * Drives the fill-handle drag: pointerdown on the handle starts a document-level drag (capture +
- * rAF-throttled move + auto-scroll), live-updates
- * the add-on's local `fillStore` via `computeFillTarget` (orthogonal axis snap), and on release
- * runs the shared fill pipeline (`buildFillWrites`) as one `applyCellUpdates` batch, expanding the
- * selection to `combineRects(source, strip)`. Alt held at release forces plain-copy tiling over
- * series inference.
- */
-export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers {
-  const { scrollRef, layout, processFill, detectSeries, fillStore } = options;
-  const disabled = options.disabled === true;
+type FillStoreApiOf = ReturnType<typeof useDataGridStoreApi>;
+type FillCallbacks = Pick<UseFillHandleOptions, "processFill" | "detectSeries">;
+
+type ProcessFillRun = { processFill: FillCallbacks["processFill"]; source: GridRect; strip: GridRect; filled: string[][]; run: GateRun };
+
+/** Calls `processFill` on the generated text, or passes the text through without one; null when it threw, which cancels the fill. */
+function runProcessFill({ processFill, source, strip, filled, run }: ProcessFillRun): { processed: ReturnType<NonNullable<FillCallbacks["processFill"]>> } | null {
+  try {
+    const gate = { signal: run.signal };
+    return { processed: processFill ? processFill(withPayloadSignal({ source, target: strip, cells: filled }, gate), gate) : filled };
+  } catch (error) {
+    run.cancel();
+    reportCallbackError("processFill threw, so the fill is cancelled:", error, "[data-grid-fill]");
+    return null;
+  }
+}
+
+type FillRunInput = {
+  storeApi: FillStoreApiOf;
+  callbacksRef: { current: FillCallbacks };
+};
+
+/** Applies processed fill text: one `applyCellUpdates` batch, held while an async schema validates, and the selection expanded over source and strip. */
+function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
   const actions = useDataGridActions();
-  const storeApi = useDataGridStoreApi();
   // One counter for this add-on's fill surface: a newer fill supersedes a still-validating one.
   const guard = useBulkGeneration();
   const gates = useDataGridGateTracker();
-  const heldRun = useRef<GateRun | null>(null);
-
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
-  const callbacksRef = useRef({ processFill, detectSeries });
-  callbacksRef.current = { processFill, detectSeries };
-
-  const dragRef = useRef<{ pointerId: number; source: GridRect } | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const lastPointerRef = useRef<{ clientX: number; clientY: number; altKey: boolean } | null>(null);
-  const captureElementRef = useRef<Element | null>(null);
-  const documentListenersRef = useRef<(() => void) | null>(null);
-
-  const stopLoop = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-  }, []);
-
-  const runFrame = useCallback(() => {
-    const scrollElement = scrollRef.current;
-    const pointer = lastPointerRef.current;
-    const drag = dragRef.current;
-    if (!scrollElement || !pointer || !drag) {
-      rafRef.current = null;
-      return;
-    }
-    const rect = scrollElement.getBoundingClientRect();
-
-    if (pointer.clientY < rect.top + AUTO_SCROLL_ZONE) scrollElement.scrollTop -= AUTO_SCROLL_STEP;
-    else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollElement.scrollTop += AUTO_SCROLL_STEP;
-    const direction = layoutRef.current.direction ?? "ltr";
-    const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
-    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
-
-    const s = storeApi.getState();
-    const rowCount = s.viewIndex.length;
-    const colCount = s.visibleColumns.length;
-    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
-
-    const strip = computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount, colCount });
-    fillStore.getState().setFillPreview(strip);
-
-    rafRef.current = requestAnimationFrame(runFrame);
-  }, [fillStore, scrollRef, storeApi]);
-
+  const heldRunRef = useRef<GateRun | null>(null);
   const finishFill = useCallback(
     (s: ReturnType<typeof storeApi.getState>, source: GridRect, strip: GridRect, processed: string[][]) => {
       const { detectSeries } = callbacksRef.current;
@@ -333,27 +336,21 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       if (resolution instanceof Promise) {
         const token = guard.begin();
         const snapshot = snapshotBulkBatch(s, candidateRowIds(s, candidates));
-        if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-        const run = (heldRun.current = gates.begin("validate", (now) => now.readOnly));
-        gates.hold(run);
-        const settle = () => {
-          gates.settle(run);
-          if (heldRun.current === run) heldRun.current = null;
-          return !run.aborted;
-        };
+        if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
+        const settle = holdRun(gates, heldRunRef, gates.begin("validate", fillRefused));
         void resolution.then((resolved) => {
           const current = storeApi.getState();
-          if (!settle() || current.readOnly || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
           const applied = guard.reresolve(current, resolved.writes);
           const flashed = flashCellsFor(current, applied);
           // rejected cells are reported by the write itself (same source, after the write's emit)
-          actions.applyCellUpdates(applied, "fill", resolved.rejected, resolved.warnings);
+          actions.applyCellUpdates(applied, { source: "fill", rejected: resolved.rejected, warnings: resolved.warnings });
           // Pulse the cells that actually landed — the re-resolved batch, not the held one.
           actions.flashCells(flashed);
-        }, settle);
+        }, settle).catch(fillThrew);
       } else {
         const flashed = flashCellsFor(storeApi.getState(), resolution.writes);
-        actions.applyCellUpdates(resolution.writes, "fill", resolution.rejected, resolution.warnings);
+        actions.applyCellUpdates(resolution.writes, { source: "fill", rejected: resolution.rejected, warnings: resolution.warnings });
         actions.flashCells(flashed);
       }
 
@@ -363,60 +360,91 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       actions.selectCellAt({ col: combined.x, row: combined.y });
       actions.extendToAt({ col: combined.x + combined.width - 1, row: combined.y + combined.height - 1 });
     },
-    [actions, gates, guard, storeApi],
+    [actions, gates, guard, storeApi, callbacksRef],
   );
+  return { finishFill, guard, gates, heldRunRef };
+}
 
-  /**
-   * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
-   * `processFill` (which can rewrite or veto, and may answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
-   * the selection to `combineRects(source, strip)`.
-   *
-   * With an async schema on a filled column the write batch is HELD: the selection still expands
-   * right away (the gesture's own feedback, unrelated to validation), and the cells commit in one
-   * batch once every validator resolves. `guard` drops that resolution when a newer fill has started
-   * or the rows it targeted are gone. An async `processFill` holds the whole fill, selection included, under the same rules.
-   */
-  const runFill = useCallback(
-    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean } = {}) => {
+/**
+ * Runs the shared fill pipeline: generates the fill text for `strip` (extending `source`), runs
+ * `processFill` (which can rewrite or veto, and can answer with a promise), parses, validates, applies one `applyCellUpdates` batch, and expands
+ * the selection to `combineRects(source, strip)`.
+ *
+ * With an async schema on a filled column the write batch is HELD: the selection still expands
+ * right away (the gesture's own feedback, unrelated to validation), and the cells commit in one
+ * batch once every validator resolves. `guard` drops that resolution when a newer fill has started
+ * or the rows it targeted are gone. An async `processFill` holds the whole fill, selection included, under the same rules.
+ */
+function useRunFill(input: FillRunInput) {
+  const { storeApi, callbacksRef } = input;
+  const announce = useDataGridAnnounce();
+  const { finishFill, guard, gates, heldRunRef } = useFinishFill(input);
+  return useCallback(
+    (source: GridRect, strip: GridRect, opts: { forceCopy?: boolean | undefined } = {}) => {
       const s = storeApi.getState();
+      const refusal = sourceRefusal(s, "fill");
+      if (refusal) {
+        // the handle stays live through a hold, so a refused drag says why
+        if (refusal === "server-held") announce("writeHeld", 0);
+        return;
+      }
+      // Checked before any text is built: the source is read whole, and the strip is generated whole. The store resolves the default.
+      const cells = source.width * source.height + strip.width * strip.height;
+      const max = s.maxWriteCells ?? Infinity;
+      if (cells > max) {
+        if (process.env.NODE_ENV !== "production") warnDevOnce(`fill changed nothing: it covers ${cells} cells, more than maxWriteCells (${max}). Select fewer cells, or raise maxWriteCells.`, "[data-grid-fill]");
+        announce("tooManyCells", cells);
+        return;
+      }
       const { processFill, detectSeries } = callbacksRef.current;
       const filled = generateFillText(s, source, strip, { ...opts, detect: detectSeries });
-      if (heldRun.current && !heldRun.current.aborted) gates.abortRun(heldRun.current, "superseded");
-      const run = gates.begin("processFill", (now) => now.readOnly);
-      const processed = processFill ? processFill({ source, target: strip, cells: filled, signal: run.signal }) : filled;
+      if (heldRunRef.current && !heldRunRef.current.aborted) gates.abortRun(heldRunRef.current, "superseded");
+      const run = gates.begin("processFill", fillRefused);
+      const result = runProcessFill({ processFill, source, strip, filled, run });
+      if (!result) return;
+      const { processed } = result;
       if (!isThenable<string[][] | false>(processed)) {
-        if (processed !== false) finishFill(s, source, strip, processed);
+        if (Array.isArray(processed)) finishFill(s, source, strip, processed);
+        else if (processed !== false && process.env.NODE_ENV !== "production") warnDevOnce("processFill returned neither rows of text nor false, so the fill is cancelled. Return the rows, or false.", "[data-grid-fill]");
         return;
       }
 
-      heldRun.current = run;
-      gates.hold(run);
+      const settle = holdRun(gates, heldRunRef, run);
       const token = guard.begin();
       const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
-      const settle = () => {
-        gates.settle(run);
-        if (heldRun.current === run) heldRun.current = null;
-        return !run.aborted;
-      };
       void processed.then(
         (final) => {
           const current = storeApi.getState();
-          if (!settle() || final === false || current.readOnly || !guard.isCurrent(token, current, snapshot)) return;
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot)) return;
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {
-          if (settle() && isDev()) console.warn(`[data-grid] processFill rejected, so the fill is cancelled: ${toSafeText(error)}`);
+          if (settle()) reportCallbackError("processFill rejected, so the fill is cancelled:", error, "[data-grid-fill]");
         },
-      );
+      ).catch(fillThrew);
     },
-    [finishFill, gates, guard, storeApi],
+    [announce, finishFill, gates, guard, storeApi, callbacksRef, heldRunRef],
   );
+}
 
+type DragRefs = {
+  dragRef: { current: { pointerId: number; source: GridRect } | null };
+  rafRef: { current: number | null };
+  lastPointerRef: { current: { clientX: number; clientY: number; altKey: boolean } | null };
+  captureElementRef: { current: Element | null };
+  documentListenersRef: { current: (() => void) | null };
+};
+
+type DragEndInput = DragRefs & { fillStore: FillStoreApi; stopLoop: () => void; runFill: ReturnType<typeof useRunFill> };
+
+/** The end of a fill drag: a release fills the previewed strip, Escape or a cancel drops it. */
+function useFillDragEnd({ fillStore, stopLoop, runFill, dragRef, lastPointerRef, captureElementRef, documentListenersRef }: DragEndInput) {
   /** Releases pointer capture and clears all drag refs/listeners/rAF loop; returns the drag that was active, if any. */
   const teardownDrag = useCallback(() => {
     const drag = dragRef.current;
     const pointerId = drag?.pointerId;
-    const captureEl = captureElementRef.current as (Element & { hasPointerCapture?: (id: number) => boolean; releasePointerCapture?: (id: number) => void }) | null;
+    // optional methods: jsdom elements have no pointer capture
+    const captureEl = captureElementRef.current;
     if (captureEl && pointerId !== undefined && captureEl.hasPointerCapture?.(pointerId)) {
       captureEl.releasePointerCapture?.(pointerId);
     }
@@ -427,7 +455,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     documentListenersRef.current?.();
     documentListenersRef.current = null;
     return drag;
-  }, [stopLoop]);
+  }, [stopLoop, dragRef, captureElementRef, lastPointerRef, documentListenersRef]);
 
   const endDrag = useCallback(() => {
     const pointer = lastPointerRef.current;
@@ -438,7 +466,7 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     if (!strip) return;
 
     runFill(drag.source, strip, { forceCopy: pointer?.altKey === true });
-  }, [fillStore, runFill, teardownDrag]);
+  }, [fillStore, runFill, teardownDrag, lastPointerRef]);
 
   /** Escape mid-drag: tears down the drag and clears the preview without applying any writes. */
   const cancelFillDrag = useCallback(() => {
@@ -446,7 +474,23 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
     if (!drag) return;
     fillStore.getState().setFillPreview(null);
   }, [fillStore, teardownDrag]);
+  return { endDrag, cancelFillDrag };
+}
 
+type DragStartInput = DragRefs & {
+  scrollRef: RefObject<HTMLElement | null>;
+  storeApi: FillStoreApiOf;
+  disabled: boolean;
+  runFrame: () => void;
+  previewAtPointer: () => void;
+  stopLoop: () => void;
+  endDrag: () => void;
+  cancelFillDrag: () => void;
+};
+
+/** The start of a fill drag on the handle: pointer capture, the frame loop, and the document listeners that end it. */
+function useFillDragStart(input: DragStartInput) {
+  const { scrollRef, storeApi, disabled, runFrame, previewAtPointer, stopLoop, endDrag, cancelFillDrag, dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef } = input;
   const beginDrag = useCallback(
     (source: GridRect, pointerId: number, captureElement?: Element) => {
       dragRef.current = { pointerId, source };
@@ -460,7 +504,11 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         };
         const onUp = (event: PointerEvent) => {
           if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
-          if (lastPointerRef.current) lastPointerRef.current.altKey = event.altKey;
+          if (lastPointerRef.current) {
+            lastPointerRef.current.altKey = event.altKey;
+            // A release in the same frame as the last move would end the drag before that move's frame runs.
+            previewAtPointer();
+          }
           endDrag();
         };
         const onCancel = (event: PointerEvent) => {
@@ -485,13 +533,21 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
         };
       }
     },
-    [runFrame, endDrag, cancelFillDrag],
+    [runFrame, previewAtPointer, endDrag, cancelFillDrag, dragRef, captureElementRef, rafRef, documentListenersRef, lastPointerRef],
   );
 
-  useEffect(() => () => documentListenersRef.current?.(), []);
+  // An <Activity> hide mid-drag runs this cleanup and keeps the hook, so the next press must find no stale drag.
+  useEffect(
+    () => () => {
+      documentListenersRef.current?.();
+      documentListenersRef.current = null;
+      dragRef.current = null;
+    },
+    [documentListenersRef, dragRef],
+  );
   useEffect(() => stopLoop, [stopLoop]);
 
-  const onPointerDown = useCallback(
+  return useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0 || disabled) return;
       const s = storeApi.getState();
@@ -508,28 +564,105 @@ export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers
       safeSetPointerCapture(captureElement, event.pointerId);
       beginDrag(s.selection.current.range, event.pointerId, captureElement);
     },
-    [beginDrag, disabled, scrollRef, storeApi],
+    [beginDrag, disabled, scrollRef, storeApi, lastPointerRef],
   );
+}
 
-  const fillDown = useCallback(() => {
+/** mod+D and mod+R: fill the selection from its first row or column, or from its first two with `series`. */
+function useFillShortcuts(disabled: boolean, storeApi: FillStoreApiOf, runFill: ReturnType<typeof useRunFill>) {
+  const fillDown = useCallback((series = false) => {
     if (disabled) return;
     const range = storeApi.getState().selection.current?.range;
     if (!range || range.height <= 1) return;
-    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: 1 };
-    const strip: GridRect = { x: range.x, y: range.y + 1, width: range.width, height: range.height - 1 };
+    // a series seed is the first two rows, so a third row and below take the next values
+    const seed = series && range.height > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: range.width, height: seed };
+    const strip: GridRect = { x: range.x, y: range.y + seed, width: range.width, height: range.height - seed };
     runFill(source, strip);
   }, [disabled, runFill, storeApi]);
 
-  const fillRight = useCallback(() => {
+  const fillRight = useCallback((series = false) => {
     if (disabled) return;
     const range = storeApi.getState().selection.current?.range;
     if (!range || range.width <= 1) return;
-    const source: GridRect = { x: range.x, y: range.y, width: 1, height: range.height };
-    const strip: GridRect = { x: range.x + 1, y: range.y, width: range.width - 1, height: range.height };
+    const seed = series && range.width > 2 ? 2 : 1;
+    const source: GridRect = { x: range.x, y: range.y, width: seed, height: range.height };
+    const strip: GridRect = { x: range.x + seed, y: range.y, width: range.width - seed, height: range.height };
     runFill(source, strip);
   }, [disabled, runFill, storeApi]);
+  return { fillDown, fillRight };
+}
 
-  // Stable object identity when none of the four callbacks changed â€” the add-on's own plugin
+/**
+ * Drives the fill-handle drag: pointerdown on the handle starts a document-level drag (capture +
+ * rAF-throttled move + auto-scroll), live-updates
+ * the add-on's local `fillStore` via `computeFillTarget` (orthogonal axis snap), and on release
+ * runs the shared fill pipeline (`buildFillWrites`) as one `applyCellUpdates` batch, expanding the
+ * selection to `combineRects(source, strip)`. Alt held at release forces plain-copy tiling over
+ * series inference.
+ */
+export function useFillHandle(options: UseFillHandleOptions): FillHandleHandlers {
+  const { scrollRef, layout, processFill, detectSeries, fillStore } = options;
+  const disabled = options.disabled === true;
+  const storeApi = useDataGridStoreApi();
+
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const callbacksRef = useRef({ processFill, detectSeries });
+  callbacksRef.current = { processFill, detectSeries };
+
+  const dragRef = useRef<{ pointerId: number; source: GridRect } | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastPointerRef = useRef<{ clientX: number; clientY: number; altKey: boolean } | null>(null);
+  const captureElementRef = useRef<Element | null>(null);
+  const documentListenersRef = useRef<(() => void) | null>(null);
+
+  const stopLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const previewAtPointer = useCallback(() => {
+    const scrollElement = scrollRef.current;
+    const pointer = lastPointerRef.current;
+    const drag = dragRef.current;
+    if (!scrollElement || !pointer || !drag) return;
+    const s = storeApi.getState();
+    const rowCount = s.viewIndex.length;
+    const colCount = s.visibleColumns.length;
+    const coord = pointerToCoord(pointer.clientX, pointer.clientY, scrollElement, layoutRef.current, rowCount);
+    fillStore.getState().setFillPreview(computeFillTarget(drag.source, coord, { allowedDirections: "orthogonal", rowCount, colCount }));
+  }, [fillStore, scrollRef, storeApi]);
+
+  const runFrame = useCallback(() => {
+    const scrollElement = scrollRef.current;
+    const pointer = lastPointerRef.current;
+    const drag = dragRef.current;
+    if (!scrollElement || !pointer || !drag) {
+      rafRef.current = null;
+      return;
+    }
+    const rect = scrollElement.getBoundingClientRect();
+
+    if (pointer.clientY < rect.top + AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, -AUTO_SCROLL_STEP);
+    else if (pointer.clientY > rect.bottom - AUTO_SCROLL_ZONE) scrollContentBy(scrollElement, AUTO_SCROLL_STEP);
+    const direction = layoutRef.current.direction ?? "ltr";
+    const inlineStep = inlineAutoScrollStep(pointer.clientX, rect, AUTO_SCROLL_ZONE, direction);
+    if (inlineStep !== 0) applyInlineScrollDelta(scrollElement, inlineStep * AUTO_SCROLL_STEP, direction);
+
+    previewAtPointer();
+    rafRef.current = requestAnimationFrame(runFrame);
+  }, [previewAtPointer, scrollRef]);
+
+  const runFill = useRunFill({ storeApi, callbacksRef });
+  const dragRefs = { dragRef, rafRef, lastPointerRef, captureElementRef, documentListenersRef };
+  const { endDrag, cancelFillDrag } = useFillDragEnd({ fillStore, stopLoop, runFill, ...dragRefs });
+  const onPointerDown = useFillDragStart({ scrollRef, storeApi, disabled, runFrame, previewAtPointer, stopLoop, endDrag, cancelFillDrag, ...dragRefs });
+  const { fillDown, fillRight } = useFillShortcuts(disabled, storeApi, runFill);
+
+  // Stable object identity when none of the four callbacks changed — the add-on's own plugin
   // closure and DataGridRoot's context value depend on this reference, so a fresh literal here
   // would defeat that memo on every render.
   return useMemo(

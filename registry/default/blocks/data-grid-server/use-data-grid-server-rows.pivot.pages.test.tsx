@@ -5,15 +5,16 @@ import { groupIdOf, type ServerAggregate } from "@/registry/default/blocks/data-
 import { fakeServer, rowsOf, type Answer, type Row } from "./group-fake-server.test-helper";
 import type { ServerRowsRequest } from "./read-answer";
 import { useDataGridServerRows } from "./use-data-grid-server-rows";
+import { drain } from "@/registry/default/blocks/data-grid/test/drain.test-helper";
 
 const SUM: ServerAggregate = { columnId: "qty", reducer: "sum" };
 const REGIONS = { A: 4, B: 2, C: 2, D: 2, E: 1 };
 const strict = ({ children }: { children: ReactNode }) => <StrictMode>{children}</StrictMode>;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+const settle = () => drain();
 const keysOf = (result: { current: { gridProps: { groupLayout?: { rows: readonly { path: readonly { key: unknown }[] }[] } } } }) => result.current.gridProps.groupLayout?.rows.map((slot) => slot.path[0]!.key);
 
 function mount(server: ReturnType<typeof fakeServer<Row>>, extra: Record<string, unknown> = {}, wrapper?: typeof strict) {
-  return renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, ...extra }), { wrapper });
+  return renderHook(() => useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, ...extra }), { wrapper });
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -35,7 +36,7 @@ describe("a pivot pages source (server pagination)", () => {
     expect(result.current.gridProps.groupLayout!.rows[0]!.childCount).toBe(0);
     act(() => result.current.refresh());
     await waitFor(() => expect(server.calls.at(-1)!.reason).toBe("refresh"));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.groupLayout!.pivot).toBe(held);
   });
 
@@ -74,7 +75,7 @@ describe("a pivot pages source (server pagination)", () => {
     act(() => result.current.pager.onPageChange(2));
     await waitFor(() => expect(keysOf(result)).toEqual(["C", "D"]));
     act(() => result.current.gridProps.onExpandedChange!({ mode: "collapsed", ids: [groupIdOf([{ columnId: "region", key: "C" }])] }));
-    await act(settle);
+    await settle();
     expect(result.current.gridProps.data).toHaveLength(2);
     expect(server.calls.every((call) => call.childKind === "groups")).toBe(true);
   });
@@ -103,13 +104,13 @@ describe("a pivot pages source (server pagination)", () => {
     const seen = new Set<unknown>();
     renderHook(
       () => {
-        const rows = useDataGridServerRows<Row>({ fetchRows: server.fetchRows as never, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, initialAnswer });
+        const rows = useDataGridServerRows<Row>({ fetchRows: server.fetchRows, defaultPageSize: 2, pageSizeOptions: [2, 3], defaultSpec: { groupBy: ["region"], aggregates: [SUM], pivot: { columnIds: ["city"] } }, initialAnswer });
         seen.add(rows.gridProps.groupLayout?.pivot);
         return rows;
       },
       { wrapper: strict },
     );
-    await act(settle);
+    await settle();
     expect(seen.size).toBe(1);
     expect([...seen][0]).toMatchObject({ columnId: "city", omitted: 0 });
     expect(server.calls).toHaveLength(0);

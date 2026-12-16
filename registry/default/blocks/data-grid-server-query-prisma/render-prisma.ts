@@ -1,5 +1,5 @@
 import { QueryError } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
-import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
+import { type Operand, type OrderTerm, type PlanColumn, type Predicate, type Test, escapeLike, isTextual, isRecord } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query-sdk";
 
 /** A Prisma `where` input of the model. */
 export type PrismaWhere = Record<string, unknown>;
@@ -27,7 +27,7 @@ export const field = (column: PlanColumn, filter: unknown): PrismaWhere => own({
 export { isTextual };
 /** Whether a stored `''` counts as blank in a group key or a set value, as the SQL renderers fold it into NULL. */
 export const foldsEmptyText = (column: PlanColumn): boolean => isTextual(column) && column.native === undefined;
-export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id]);
+export const unsupported = (column: PlanColumn): QueryError => new QueryError("unsupported", [column.id], "the Prisma adapter declines this request on the column; answer it in your own handler, or use the Drizzle or Kysely adapter");
 
 // A Prisma Boolean filter has no `in` or `notIn`.
 const hasNoList = (column: PlanColumn): boolean => column.kind === "checkbox";
@@ -47,10 +47,12 @@ function join(key: "AND" | "OR", items: readonly PrismaNode[]): PrismaNode {
       continue;
     }
     const keys = Object.keys(item);
-    if (keys.length === 1 && keys[0] === key && Array.isArray(item[key])) out.push(...(item[key] as PrismaWhere[]));
+    const nested = item[key];
+    if (keys.length === 1 && keys[0] === key && Array.isArray(nested)) out.push(...nested.filter(isRecord));
     else out.push(item);
   }
-  return out.length === 0 ? neutral : out.length === 1 ? out[0]! : own({}, key, out);
+  const [first] = out;
+  return first === undefined ? neutral : out.length === 1 ? first : own({}, key, out);
 }
 
 export const and = (items: readonly PrismaNode[]): PrismaNode => join("AND", items);
@@ -60,22 +62,22 @@ const not = (item: PrismaNode): PrismaNode => (typeof item === "boolean" ? !item
 
 export const toWhere = (node: PrismaNode): PrismaWhere => (node === true ? {} : node === false ? { OR: [] } : node);
 
-const isPlainObject = (value: object): boolean => {
+const isPlainObject = (value: object): value is Record<string, unknown> => {
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
 
 /** The bound values of an input; throws on `undefined`, which Prisma drops silently, and on `{}` inside `OR`, which matches nothing. */
 export function boundValues(node: unknown, inOr = false): number {
-  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter");
+  if (node === undefined) throw new Error("gridcn Prisma adapter: an undefined value would drop a filter; report this as a gridcn bug");
   if (node === null) return 0;
   if (typeof node !== "object" || !(Array.isArray(node) || isPlainObject(node))) return 1;
   if (Array.isArray(node)) return node.reduce((sum: number, item: unknown) => sum + boundValues(item, inOr), 0);
   const keys = Object.keys(node);
-  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing");
+  if (inOr && keys.length === 0) throw new Error("gridcn Prisma adapter: an empty filter inside OR would match nothing; report this as a gridcn bug");
   let count = 0;
   for (const key of keys) {
-    const value = (node as Record<string, unknown>)[key];
+    const value = node[key];
     if (key === "mode" && typeof value === "string") continue;
     count += boundValues(value, key === "OR");
   }
@@ -87,7 +89,7 @@ export const maxBoundIds = (provider: PrismaProvider): number => BIND_BUDGET[pro
 
 /** Refuses a statement whose `where` binds more values than the provider takes: Prisma splits a plain `in` beyond it and merges wrong results. */
 export function assertBindBudget(where: unknown, provider: PrismaProvider, reserved = RESERVED_BINDS): void {
-  if (boundValues(where) + reserved > BIND_BUDGET[provider]) throw new QueryError("limit-exceeded", []);
+  if (boundValues(where) + reserved > BIND_BUDGET[provider]) throw new QueryError("limit-exceeded", [], `the Prisma statement binds more values than ${provider} takes; send fewer filter values or ids, or use the Drizzle or Kysely adapter`);
 }
 
 /** The operand as the Prisma field type takes it: `BigInt` for int8, text for decimals, `Date` for native dates. */
@@ -117,7 +119,10 @@ export function nativeValue(column: PlanColumn, operand: Operand): unknown {
 /** A validated write value as the Prisma field type takes it: integers as numbers or `BigInt`, dates as `Date`. */
 export function writeValue(column: PlanColumn, value: unknown): unknown {
   if (value === null) return null;
-  if (column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal") return nativeValue(column, { kind: "bigint", v: BigInt(value as number | string) });
+  if (column.kind === "number" && column.numeric !== "float" && column.numeric !== "decimal") {
+    // `String()` keeps a value of another type failing in `BigInt`, never written raw
+    return nativeValue(column, { kind: "bigint", v: BigInt(typeof value === "number" || typeof value === "bigint" ? value : String(value)) });
+  }
   if (column.kind === "date" && typeof value === "string") return nativeValue(column, { kind: column.time ? "instant" : "date", v: value });
   return value;
 }

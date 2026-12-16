@@ -6,7 +6,7 @@ type: task
 aliases: ["RowActionResult", "gateTimeoutMs", "onGateAborted", "ok false", "gate pending", "delete did nothing", "shortcut does nothing", "row not deleted", "onRowActionSkipped"]
 ---
 
-`insertRow`, `insertRows`, `duplicateRows`, `duplicateRowsAt`, `deleteRows`, and `deleteRowsAt` can do nothing. They tell you why. A gate such as `onBeforeDeleteRows` can also wait forever. This page covers both. See [Change server rows](/docs/rows-live-data/change-server-rows) for the actions.
+The row actions that insert, duplicate, delete, and move rows can do nothing. They tell you why. A gate such as `onBeforeDeleteRows` can also wait forever. This page covers both. See [Change server rows](/docs/rows-live-data/change-server-rows) for the actions.
 
 In this demo, `onBeforeDeleteRows` asks a slow mock server, and `gateTimeoutMs` stops the wait after 2 seconds. The log shows each result, skip, and aborted gate:
 
@@ -14,7 +14,7 @@ In this demo, `onBeforeDeleteRows` asks a slow mock server, and `gateTimeoutMs` 
 
 ## Read the result of an action [#action-results]
 
-Each of the six row actions returns `{ ok: true }` once it ran or an async gate started. Otherwise it returns `{ ok: false, reason }`. The `reason` names the cause:
+Each row action returns `{ ok: true }` once it ran or an async gate started. Otherwise it returns `{ ok: false, reason }`. The `reason` names the cause:
 
 | `reason` | Meaning |
 | --- | --- |
@@ -25,7 +25,7 @@ Each of the six row actions returns `{ ok: true }` once it ran or an async gate 
 | `"gate-declined"` | `onBeforeDeleteRows` returned `false`, or its promise resolved with `false`. |
 | `"gate-threw"` | `onBeforeDeleteRows`, `createRow`, or `duplicateRow` threw or rejected. |
 | `"nothing-to-do"` | No target row matched, `count` was 0, or a row move had nowhere to go. |
-| `"view-ordered"` | A row move was refused because an active sort or filter owns the row order. |
+| `"view-ordered"` | A row move was refused because an active sort, filter, `groupBy`, or tree (`getParentId`) owns the row order. |
 | `"group-row"` | An insert or a duplicate started on a group row, which holds no data. |
 | `"server-groups"` | Insert, duplicate, delete, or move ran while the server owns the groups (`groupMode="server"`). The grid does not hold the rows of a whole group. |
 | `"all-matching"` | A key or menu row action found all matching on, so the checked rows are not in the grid. |
@@ -34,7 +34,7 @@ Each of the six row actions returns `{ ok: true }` once it ran or an async gate 
 
 A call with `source: "stream"` returns `{ ok: true }` when no id matched, because a server push can repeat a delete.
 
-`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRows`, `duplicateRows`, `deleteRows`, or `moveRows`. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
+`onRowActionSkipped({ action, reason, count })` fires for every skip of `insertRowsAt`, `duplicateRows`, `deleteRows`, or `moveRows`, the `RowActionName` union. A shortcut, a drag, a menu item, or a call can start the action. One handler shows a message for all four.
 
 `count` holds the number of unloaded rows that a delete skipped.
 
@@ -43,7 +43,7 @@ A new insert, duplicate, or delete aborts the previous one while its promise has
 These cases differ:
 
 - A `deleteRows` call with `source: "stream"` never fires it.
-- `insertRow` reports the action as `"insertRows"`, `deleteRowsAt` as `"deleteRows"`, and `duplicateRowsAt` as `"duplicateRows"`.
+- `insertRowsAt` reports the action as `"insertRowsAt"`, `deleteRowsAt` as `"deleteRows"`, `duplicateRowsAt` as `"duplicateRows"`, and `moveRowsAt` and `moveRowsBy` as `"moveRows"`.
 - Insert row with no active cell reports nothing, even in a read-only grid.
 - Duplicate row and Delete rows with no selection and no active cell report nothing when no reason applies.
 
@@ -70,7 +70,7 @@ const columns = defineColumns<Order>()([
 const MESSAGES: Partial<Record<RowActionSkipReason, string>> = {
   readOnly: "The grid is read-only.",
   "unloaded-rows": "Scroll to the rows first.",
-  "view-ordered": "Clear the sort or filter to move rows.",
+  "view-ordered": "The sort, filter, groups, or tree own the row order.",
   "all-matching": "Use your server to act on all matching rows.",
 };
 
@@ -79,7 +79,7 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 
   return (
     <>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         defaultData={rows}
         columns={columns}
         getRowId={(row) => row.id}
@@ -91,11 +91,9 @@ export function OrdersGrid({ rows }: { rows: Order[] }) {
 }
 ```
 
-`reorderRows` and `moveRowsBy` return `true` or `false` and report their skips as `action: "moveRows"`.
-
 ## Stop a gate that never settles [#gate-timeout]
 
-Set `gateTimeoutMs` to abort an async gate whose promise has not settled in time. The gates are `onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, the import `mapColumn`, and an async column `validate`. The import step has no timeout, but its `mapColumn` gate has one. Pass one number, or a number per gate name. The default is off. This prop gives the delete gate two seconds and sets no limit for the others:
+Set `gateTimeoutMs` to abort an async gate whose promise has not settled in time. The gates are `onBeforeDeleteRows`, `validateRow`, `onBeforeEditStart`, `createRow`, `duplicateRow`, `processPaste`, `processCellFromClipboard`, `processReplace`, and the import `mapColumn`. An async column `validate`, `processFill` of the fill add-on, and `resolveTexts` of a lookup paste are gates too. The import step has no timeout, but its `mapColumn` gate has one. Pass one number, or a number per gate name. The default is off. This prop gives the delete gate two seconds and sets no limit for the others:
 
 ```tsx fragment="a prop of the DataGrid"
 gateTimeoutMs={{ onBeforeDeleteRows: 2000 }}

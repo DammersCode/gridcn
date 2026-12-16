@@ -8,7 +8,7 @@ import { fakeServer } from "@/registry/default/blocks/data-grid-server/group-fak
 import { useDataGridServerRows, type UseDataGridServerRowsResult } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { fullViewOf } from "@/registry/default/blocks/data-grid/store/compute";
 import { matchingRowTotal } from "@/registry/default/blocks/data-grid/store/matching-total";
-import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/group-pages";
+import { pageUnitsOf } from "@/registry/default/blocks/data-grid/store/view-paging";
 import { isGroupRowId } from "@/registry/default/blocks/data-grid/store/group-state";
 import { rowIdAtViewRow } from "@/registry/default/blocks/data-grid/store/view-rows";
 import { mountMode, type ModeId, type MountOptions, type Mounted, type Row } from "./modes";
@@ -156,7 +156,11 @@ async function mountServer(kind: ServerKind) {
   render(<Harness />);
   await waitFor(() => expect(hook.providerProps.data.length).toBeGreaterThan(0));
   act(() => hook.providerProps.onRenderedRowsChange?.({ start: 0, end: 12 }));
-  await waitFor(() => expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(5));
+  // the hook holds the page on render; the store adopts it in a passive effect after it
+  await waitFor(() => {
+    expect(hook.providerProps.data.filter((row) => row !== undefined)).toHaveLength(5);
+    expect(store.getState().data).toBe(hook.providerProps.data);
+  });
   return { server, state: () => store.getState(), hook: () => hook };
 }
 

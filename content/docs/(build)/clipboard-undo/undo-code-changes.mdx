@@ -4,10 +4,11 @@ description: Make changes that your code applies undoable with record or a chang
 type: feature
 aliases: ["programmatic undo", "undo api"]
 icon: Clock
-demos: none
 ---
 
 History records the changes that go through the grid's write path. A change that your code makes by replacing the `data` prop does not go through it, so the history never sees it. To make such a change undoable, apply it with `record`, or choose which sources the history keeps. [Undo and redo](/docs/clipboard-undo/undo-redo) shows the basic setup.
+
+<ComponentPreview name="data-grid-record-undo-demo" />
 
 ## Programmatic changes: record [#programmatic-changes-record]
 
@@ -45,7 +46,7 @@ function MyGrid() {
   return (
     <>
       <button onClick={addRow}>Add row</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}
@@ -74,7 +75,7 @@ Every change carries a `source`. By default the history records these sources:
 | `replace` | A find and replace |
 | `app` | `record` |
 
-The history never records `history` (an undo or a redo), `rollback`, `merge`, or `id-swap`, whatever the list says. It skips `stream` by default, so a live feed of `updateCells` batches cannot fill the stack. If you pass no `source`, `updateCells` tags its batch `"stream"`. To make a batch undoable, pass `source: "edit"`. Render the component under the grid's provider, for example in a toolbar:
+The history never records `history` (an undo or a redo), `rollback`, `merge`, or `id-swap`, whatever the list says. It skips `stream` by default, so a live feed of `updateCells` batches cannot fill the stack. Every `updateCells` call needs a `source`. A call without it writes nothing. To make a batch undoable, pass `source: "edit"`. Render the component under the grid's provider, for example in a toolbar:
 
 ```tsx
 import { useDataGridApi } from "@/components/data-grid/data-grid";
@@ -138,7 +139,7 @@ function MyGrid() {
   return (
     <>
       <button onClick={() => openDataset("2026")}>Open 2026</button>
-      <DataGrid
+      <DataGrid aria-label="Rows"
         data={data}
         columns={columns}
         onDataChange={setData}

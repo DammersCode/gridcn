@@ -1,6 +1,6 @@
 import { act, render, waitFor } from "@testing-library/react";
 import type { StoreApi } from "zustand/vanilla";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import { describe, expect, it } from "vitest";
 import { useDataGridViews, type UseDataGridViewsResult } from "@/registry/default/blocks/data-grid-views/use-data-grid-views";
 import { createMemoryViewsStorage } from "@/registry/default/blocks/data-grid-views/view-storage";
@@ -67,9 +67,9 @@ describe.each(ALL_MODES)("saved views in mode %s", (mode) => {
 
   it("a saved view restores the spec after the grid changed", async () => {
     const { grid, views } = await mountViews(mode);
-    grid.setSorts([{ columnId: "n", direction: "asc" }]);
+    grid.setSortState([{ columnId: "n", direction: "asc" }]);
     grid.act(() => void views().saveView("Ascending"));
-    grid.setSorts([]);
+    grid.setSortState([]);
     await waitFor(() => expect(views().modified).toBe(true));
     const saved = views().views.find((v) => v.name === "Ascending")!;
     grid.act(() => views().selectView(saved.id));
@@ -88,7 +88,7 @@ describe("saved views under a server filter with fetchFilterValues", () => {
     let api: StoreApi<DataGridStoreState> | null = null;
     function Child() {
       latest = useDataGridViews({ storage: createMemoryViewsStorage(stored) });
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     const choiceColumns: readonly ColumnDef<Row, unknown>[] = [{ id: "name", header: "Name", accessorKey: "name", options: { choices: ["a", "b"] } }];

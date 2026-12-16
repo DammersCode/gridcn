@@ -21,6 +21,11 @@ function deferred<T>() {
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 const warnings = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+const reports = () => {
+  const reportError = vi.fn();
+  vi.stubGlobal("reportError", reportError);
+  return reportError;
+};
 
 function mount(overrides: Partial<InternalSyncProps> = {}) {
   const base = { data: rows(), columns, getRowId: (row: unknown) => (row as Row).id, ...overrides } as InternalSyncProps;
@@ -30,13 +35,16 @@ function mount(overrides: Partial<InternalSyncProps> = {}) {
     state: () => store.getState(),
     ids: () => store.getState().data.map((row) => (row as Row).id),
     sync: (next: Partial<InternalSyncProps>) => {
-      getInternalActions(store)._syncConfig({ ...base, ...next } as InternalSyncProps);
-      getInternalActions(store)._syncProps({ ...base, ...next } as InternalSyncProps);
+      getInternalActions(store)._syncConfig({ ...base, ...next });
+      getInternalActions(store)._syncProps({ ...base, ...next });
     },
   };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("validateRow async", () => {
   const edit = (m: ReturnType<typeof mount>, value: string, rowId = "a") => m.state().actions.updateCells([{ rowId, columnId: "name", value }], { source: "stream" });
@@ -83,15 +91,28 @@ describe("validateRow async", () => {
     expect(m.state().cellErrors.size).toBe(0);
   });
 
-  it("a rejection adds no error, keeps the write, and warns once", async () => {
-    const warn = warnings();
-    const m = mount({ validateRow: () => Promise.reject(new Error("boom")) });
+  it("a rejection adds no error, keeps the write, and goes to reportError once per grid", async () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ validateRow: () => Promise.reject(boom) });
     edit(m, "x");
     edit(m, "y");
     await settle();
     expect((m.state().data[0] as Row).name).toBe("y");
     expect(m.state().cellErrors.size).toBe(0);
-    expect(warn.mock.calls.filter(([message]) => String(message).includes("validateRow rejected"))).toHaveLength(1);
+    expect(reportError.mock.calls).toEqual([[boom]]);
+  });
+
+  it("a throw adds no error, keeps the write, and goes to reportError once per grid", async () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ validateRow: () => { throw boom; } });
+    edit(m, "x");
+    edit(m, "y");
+    expect((m.state().data[0] as Row).name).toBe("y");
+    expect(m.state().cellErrors.size).toBe(0);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
   });
 
   it("drops the verdict when the row is gone, and keeps it when the consumer re-created the row", async () => {
@@ -175,14 +196,15 @@ describe("onBeforeEditStart async", () => {
     expect(m.state().editing?.rowId).toBe("c");
   });
 
-  it("a rejection cancels, warns, and leaves the gate usable", async () => {
-    const warn = warnings();
-    const results = [Promise.reject(new Error("down")), Promise.resolve(true)];
+  it("a rejection cancels, goes to reportError, and leaves the gate usable", async () => {
+    const reportError = reports();
+    const down = new Error("down");
+    const results = [Promise.reject(down), Promise.resolve(true)];
     const m = mount({ onBeforeEditStart: () => results.shift()! });
     m.state().actions.startEditingAt({ row: 0, col: 0 });
     await settle();
     expect(m.state().editing).toBeNull();
-    expect(warn.mock.calls.some(([message]) => String(message).includes("onBeforeEditStart rejected"))).toBe(true);
+    expect(reportError.mock.calls).toEqual([[down]]);
     m.state().actions.startEditingAt({ row: 0, col: 0 });
     await settle();
     expect(m.state().editing?.rowId).toBe("a");
@@ -231,7 +253,7 @@ describe("createRow async", () => {
 
   it("a sync factory inserts in the same tick", () => {
     const m = mount({ createRow: create });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(m.ids()).toEqual(["a", "new-1", "b", "c"]);
   });
 
@@ -239,7 +261,7 @@ describe("createRow async", () => {
     const onDataChange = vi.fn();
     const d = deferred<Row>();
     const m = mount({ createRow: () => d.promise, onDataChange });
-    m.state().actions.insertRow(1, "below");
+    m.state().actions.insertRowsAt(1, 1, "below");
     expect(m.ids()).toEqual(["a", "b", "c"]);
     d.resolve({ id: "x", name: "X" });
     await settle();
@@ -249,7 +271,7 @@ describe("createRow async", () => {
 
   it("builds several rows with a mix of sync and async results", async () => {
     const m = mount({ createRow: (i) => (i % 2 === 0 ? Promise.resolve({ id: `p${i}`, name: "P" }) : { id: `s${i}`, name: "S" }) });
-    m.state().actions.insertRows(0, 3, "below");
+    m.state().actions.insertRowsAt(0, 3, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "s1", "p2", "s3", "b", "c"]);
   });
@@ -259,32 +281,43 @@ describe("createRow async", () => {
     const d = deferred<Row>();
     const createRow = vi.fn(() => d.promise);
     const m = mount({ createRow });
-    m.state().actions.insertRow(0, "below");
-    m.state().actions.insertRow(0, "below");
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     expect(createRow).toHaveBeenCalledTimes(3);
     d.resolve({ id: "x", name: "X" });
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
   });
 
-  it("a rejection writes nothing and leaves the gate usable", async () => {
-    const warn = warnings();
-    const results: Promise<Row>[] = [Promise.reject(new Error("down")), Promise.resolve({ id: "x", name: "X" })];
+  it("a rejection writes nothing, goes to reportError, and leaves the gate usable", async () => {
+    const reportError = reports();
+    const down = new Error("down");
+    const results: Promise<Row>[] = [Promise.reject(down), Promise.resolve({ id: "x", name: "X" })];
     const m = mount({ createRow: () => results.shift()! });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
-    expect(warn.mock.calls.some(([message]) => String(message).includes("createRow rejected"))).toBe(true);
-    m.state().actions.insertRow(0, "below");
+    expect(reportError.mock.calls).toEqual([[down]]);
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
+  });
+
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ createRow: () => d.promise });
+    m.state().actions.insertRowsAt(0, 1, "below");
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
   it("drops the result when the grid went readOnly or the anchor row is gone, and follows a reorder", async () => {
     const ro = deferred<Row>();
     const m = mount({ createRow: () => ro.promise });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     m.sync({ readOnly: true });
     ro.resolve({ id: "x", name: "X" });
     await settle();
@@ -292,7 +325,7 @@ describe("createRow async", () => {
 
     const gone = deferred<Row>();
     const m2 = mount({ createRow: () => gone.promise });
-    m2.state().actions.insertRow(1, "below");
+    m2.state().actions.insertRowsAt(1, 1, "below");
     m2.sync({ data: rows(["a", "c"]) });
     gone.resolve({ id: "x", name: "X" });
     await settle();
@@ -300,7 +333,7 @@ describe("createRow async", () => {
 
     const moved = deferred<Row>();
     const m3 = mount({ createRow: () => moved.promise });
-    m3.state().actions.insertRow(0, "below");
+    m3.state().actions.insertRowsAt(0, 1, "below");
     m3.sync({ data: rows(["c", "b", "a"]) });
     moved.resolve({ id: "x", name: "X" });
     await settle();
@@ -310,7 +343,7 @@ describe("createRow async", () => {
   it("does not reorder rows locally under sortMode=\"server\"", async () => {
     const d = deferred<Row>();
     const m = mount({ sortMode: "server", sortState: [{ columnId: "name", direction: "desc" }] as never, createRow: () => d.promise });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     d.resolve({ id: "x", name: "A" });
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
@@ -324,17 +357,53 @@ describe("hostile rejections", () => {
   it("a createRow rejection without a string form is cancelled and leaves no unhandled rejection", async () => {
     warnings();
     const m = mount({ createRow: hostile });
-    m.state().actions.insertRow(0, "below");
+    m.state().actions.insertRowsAt(0, 1, "below");
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
-  it("a duplicateRow rejection without a string form is cancelled and leaves no unhandled rejection", async () => {
-    warnings();
+  it("a duplicateRow rejection without a string form is cancelled and goes to reportError", async () => {
+    const reportError = reports();
     const m = mount({ duplicateRow: hostile });
     m.state().actions.duplicateRows(["a"]);
     await settle();
     expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(reportError).toHaveBeenCalledOnce();
+  });
+});
+
+describe("app code faults go to reportError", () => {
+  it("drops the delete when a server hold starts while onBeforeDeleteRows is pending", async () => {
+    const d = deferred<boolean>();
+    const m = mount({ onBeforeDeleteRows: () => d.promise });
+    m.state().actions.deleteRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve(true);
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+  });
+
+  it("an onBeforeDeleteRows throw or rejection cancels the delete and goes to reportError each time", async () => {
+    const reportError = reports();
+    const thrown = new Error("thrown");
+    const rejected = new Error("rejected");
+    const verdicts = [() => { throw thrown; }, () => Promise.reject(rejected)];
+    const m = mount({ onBeforeDeleteRows: () => verdicts.shift()!() });
+    m.state().actions.deleteRows(["a"]);
+    m.state().actions.deleteRows(["a"]);
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    expect(reportError.mock.calls).toEqual([[thrown], [rejected]]);
+  });
+
+  it("a getRowId throw in replaceRowIds skips those swaps and goes to reportError once per grid", async () => {
+    const reportError = reports();
+    const boom = new Error("boom");
+    const m = mount({ getRowId: (row: unknown) => { const id = (row as Row).id; if (id.startsWith("bad")) throw boom; return id; } });
+    m.state().actions.replaceRowIds([{ oldId: "a", row: { id: "bad1", name: "A" } }, { oldId: "b", row: { id: "bad2", name: "B" } }]);
+    expect(m.ids()).toEqual(["a", "b", "c"]);
+    await Promise.resolve();
+    expect(reportError.mock.calls).toEqual([[boom]]);
   });
 });
 
@@ -383,6 +452,16 @@ describe("duplicateRow async", () => {
     m.state().actions.duplicateRowsAt(viewIndexes([0]));
     await settle();
     expect(m.ids()).toEqual(["a", "x", "b", "c"]);
+  });
+
+  it("drops the result when a server hold starts while the factory is pending", async () => {
+    const d = deferred<Row>();
+    const m = mount({ duplicateRow: () => d.promise });
+    m.state().actions.duplicateRowsAt(viewIndexes([0]));
+    m.sync({ serverHeld: true });
+    d.resolve({ id: "x", name: "X" });
+    await settle();
+    expect(m.ids()).toEqual(["a", "b", "c"]);
   });
 
   it("drops the result when readOnly, and skips a source row that is gone", async () => {

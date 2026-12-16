@@ -5,20 +5,25 @@ import type { StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { apiHandleOf } from "./api";
-import { DataGridStoreContext } from "./store-context";
+import { DataGridStoreContext, DataPropRowsContext } from "./store-context";
 import { checkDevGuardrails, checkDuplicateColumnIds, checkUnresolvableColumnTypes, warnExternalStoreSyncPropsOnce, type GuardrailWarnings } from "./commit";
 import { holeRowId, rowIdAtViewRow } from "./compute";
-import { emitFromListener } from "./data-write";
+import { emitFromListener } from "./data-write-core";
 import { getInternalActions } from "./internal-actions";
 import { createDataGridStore } from "./create-store";
 import { watchClientViewOverHoles } from "./hole-view-guard";
 import { useStableLabels } from "./stable-labels";
 import { applyServerWiring } from "./server-wiring";
+import { withRenamedHandlers } from "./renamed-names";
+import { createWarnOnce } from "../is-dev";
 import { toInternalSyncProps } from "./types";
+import { withDefaultColumn } from "./default-column";
+import { useCheckedRowIds } from "./checked-row-ids";
 import { applyFunctionSeeds } from "./function-seed";
 import type { AnyColumnDef, DataGridActions, DataGridProviderProps, DataGridStoreState, DataGridStoreStateOf, DataGridSyncProps, InternalSyncProps } from "./types";
 import type { ViewCellRef, ViewCoord } from "../types";
 import { dataIndexAt } from "./view-rows";
+import { fieldOf } from "../lib/typed";
 
 /** The event payload for a cursor: the record's stable id (the index-derived placeholder id for an unloaded hole) plus its view position. */
 function activeCellEvent(s: DataGridStoreState, coord: ViewCoord): ViewCellRef {
@@ -90,19 +95,22 @@ export function useDataGridInstanceId(): string {
  */
 export function useDataGridStoreProps<TData>(props: DataGridSyncProps<TData>): {
   store: StoreApi<DataGridStoreState>;
-  actions: DataGridActions;
+  actions: DataGridActions<TData>;
 } {
   const { store, actions } = useGridStoreCore(props, undefined);
   return { store, actions };
 }
 
 /** The recompute-phase slice: the inputs of derived state (`_syncProps` rebuilds the view index and search matches over them). */
-const RECOMPUTE_KEYS = ["data", "columns", "getRowId", "cellTypes", "sortState", "sortMode", "sortLocale", "filterMode", "filterState", "filterJoin", "searchText", "selection", "columnLayout", "columnGroups", "locale", "totalRowCount", "pageSize", "page", "groupBy", "expanded", "groupMode", "groupLayout", "pivot"] as const satisfies readonly (keyof DataGridSyncProps)[];
+const RECOMPUTE_KEYS = ["data", "columns", "getRowId", "cellTypes", "sortState", "sortMode", "sortLocale", "ignoreDiacritics", "filterMode", "filterState", "filterJoin", "searchText", "searchMode", "selection", "defaultColumn", "columnLayout", "columnGroups", "locale", "totalRowCount", "pageSize", "page", "groupBy", "expanded", "groupMode", "groupLayout", "pivot", "getParentId", "getRowHeight", "detailHeight", "hasDetail", "detailExpanded"] as const satisfies readonly (keyof DataGridSyncProps)[];
 /** Seed-only props: applied once at store creation, ignored on later renders — in neither sync phase. */
-const SEED_KEYS = ["defaultData", "defaultColumnLayout", "defaultSelection", "defaultSortState", "defaultFilterState", "defaultFilterJoin", "defaultSearchText", "defaultPageSize", "defaultPage", "defaultGroupBy", "defaultExpanded", "defaultPivot"] as const satisfies readonly (keyof DataGridSyncProps)[];
+const SEED_KEYS = ["defaultData", "defaultCheckedRowIds", "defaultColumnLayout", "defaultSelection", "defaultSortState", "defaultFilterState", "defaultFilterJoin", "defaultSearchText", "defaultPageSize", "defaultPage", "defaultGroupBy", "defaultExpanded", "defaultPivot", "defaultDetailExpanded", "tree", "checkSubtree", "detail"] as const satisfies readonly (keyof DataGridSyncProps)[];
 /** The config-phase slice: everything that feeds no derived state — `readOnly`, `keymap`, the `enable*` flags, and every callback. */
 const CONFIG_KEYS = [
   "readOnly",
+  "checkedRowIds",
+  "onCheckedRowIdsChange",
+  "locale",
   "keymap",
   "onDataChange",
   "validateRow",
@@ -110,14 +118,20 @@ const CONFIG_KEYS = [
   "processCellFromClipboard",
   "processPaste",
   "sanitizeClipboardFormulas",
+  "copyHeaders",
   "rowMarkers",
   "enableRowSelection",
+  "enableMultiRowSelection",
+  "enableMultiSort",
+  "isRowSelectable",
   "enableRowDelete",
+  "enablePasteNewRows",
   "checkedRowsLifetime",
   "totalRowCount",
   "announceResults",
   "onBeforeDeleteRows",
   "inputDebounceMs",
+  "maxWriteCells",
   "onPageSizeChange",
   "pageSizeOptions",
   "onPageChange",
@@ -128,6 +142,7 @@ const CONFIG_KEYS = [
   "saveTimeoutMs",
   "onSaveRejected",
   "resolveSaveConflict",
+  "onError",
   "fetchFilterValues",
   "enableColumnSelection",
   "enableRangeSelection",
@@ -140,6 +155,8 @@ const CONFIG_KEYS = [
   "createRow",
   "duplicateRow",
   "commands",
+  "onSortStateChange",
+  "onFilterStateChange",
   "onSortChange",
   "onFilterChange",
   "onFilterJoinChange",
@@ -152,12 +169,14 @@ const CONFIG_KEYS = [
   "onActiveCellChange",
   "onBeforeEditStart",
   "onEditEnd",
+  "onEditRejected",
   "onValidationError",
   "onCellDoubleClick",
   "onCellContextMenu",
   "onCellClick",
-  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "onPivotChange", "serverHeld",
-] as const satisfies readonly (keyof DataGridSyncProps)[];
+  "onCellKeyDown",
+  "onRenderedRowsChange", "onGroupByChange", "onExpandedChange", "isExpandedByDefault", "onPivotChange", "serverHeld", "treeToggleColumn", "onDetailExpandedChange", "detailToggleColumn", "keepDetailsMounted", "renderDetail",
+] as const satisfies readonly (keyof InternalSyncProps)[];
 
 /** Fails the compile when a new sync prop lands in no slice list (a silently-unsynced prop). */
 const _syncSliceExhaustive: (Exclude<keyof DataGridSyncProps, (typeof RECOMPUTE_KEYS)[number] | (typeof SEED_KEYS)[number] | (typeof CONFIG_KEYS)[number]> extends never ? true : never) = true;
@@ -177,7 +196,12 @@ export function sameLabels(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => Object.hasOwn(b, key) && sameLabels((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+  return keys.every((key) => Object.hasOwn(b, key) && sameLabels(fieldOf(a, key), fieldOf(b, key)));
+}
+
+function once<T>(make: () => T): () => T {
+  let made: { value: T } | null = null;
+  return () => (made ??= { value: make() }).value;
 }
 
 /**
@@ -197,11 +221,20 @@ function useGridStoreCore<TData>(
   externalStore: StoreApi<DataGridStoreState> | undefined,
 ): { store: StoreApi<DataGridStoreState>; actions: DataGridActions } {
   const stableLabels = useStableLabels(props.labels);
-  const internalInit = toInternalSyncProps(applyServerWiring({ ...props, labels: stableLabels }));
-  // Lazy: an external store means this instance owns nothing, and store creation computes the
-  // initial view over the full dataset — it must not run for a shell.
-  const [ownedStore] = useState<StoreApi<DataGridStoreState> | null>(() => (externalStore ? null : createDataGridStore(internalInit)));
-  const store = externalStore ?? (ownedStore as StoreApi<DataGridStoreState>);
+  // defaultColumn folds into columns here, so an inline object with equal fields changes nothing.
+  const [warnRenamedOnce] = useState(createWarnOnce);
+  // After the wiring: a hook's handler joins once, and an old-name prop after the spread joins it.
+  const internalInit = toInternalSyncProps(withRenamedHandlers(applyServerWiring({ ...props, labels: stableLabels, columns: withDefaultColumn(props.columns, props.defaultColumn), defaultColumn: undefined }), warnRenamedOnce));
+  // Lazy: a shell with an external store must not build the initial view over the full dataset.
+  // StrictMode runs a useState initializer twice, so it only makes the thunk; one store, one view build.
+  const [ownedStore] = useState(() =>
+    once(() => {
+      const created = createDataGridStore(internalInit);
+      getInternalActions(created)._armPageReset(false);
+      return created;
+    }),
+  );
+  const store = externalStore ?? ownedStore();
   const prevColumns = useRef<readonly AnyColumnDef[] | undefined>(undefined);
   const prevData = useRef<readonly unknown[] | undefined>(undefined);
   const warnedColumnTypes = useRef<Set<string>>(new Set());
@@ -210,13 +243,11 @@ function useGridStoreCore<TData>(
   const lastConfig = useRef<InternalSyncProps | null>(null);
   const lastRecompute = useRef<InternalSyncProps | null>(null);
 
-  // One subscription per store instance, outside React's render path. External stores are
-  // subscribed by their owner's useDataGridStoreProps call — subscribing here too would
-  // double-fire onSelectionChange. The selection fire guard (last-known value + echo queue) lives
-  // in the store closure, so the wiring is a store action, like _subscribeEditEnd.
+  // One subscription per own store; an external store's owner subscribes it, or onSelectionChange fires twice.
   // Runs after every descendant's mount effect, so a URL or saved-view apply on mount stays quiet.
   useEffect(() => {
     getInternalActions(store)._armResultsAnnouncement();
+    getInternalActions(store)._armPageReset(true);
   }, [store]);
   // A layout effect: before the paint, and before a descendant's passive mount restore (URL state), which then wins.
   useLayoutEffect(() => {
@@ -278,6 +309,8 @@ function useGridStoreCore<TData>(
     getInternalActions(store)._syncProps(internalInit);
     checkUnresolvableColumnTypes(internalInit.columns, store.getState().cellTypes, warnedColumnTypes.current);
   });
+  // After the recompute effect, so controlled ids resolve against the data of the same render.
+  useCheckedRowIds(store, props.checkedRowIds, props.selection !== undefined, !externalStore);
 
   return { store, actions: store.getState().actions };
 }
@@ -297,14 +330,26 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
   }
   // The rest's external-store branch types the sync keys as never; the core reads none of them when `externalStore` is set.
   const { store } = useGridStoreCore<TData>(syncProps as DataGridSyncProps<TData>, externalStore);
+  const [mountedWithoutData] = useState(() => syncProps.data === undefined && syncProps.defaultData === undefined);
+  const dataPropRows = externalStore || (syncProps.data?.length ?? 0) === 0 ? "none" : mountedWithoutData ? "adoptable" : "rows";
   useImperativeHandle(ref, () => apiHandleOf<TData>(store), [store]);
   // useId is hydration-safe and distinct per provider instance — two grids on one page each get their own id.
   const instanceId = useId();
   return (
     <DataGridStoreContext.Provider value={store}>
-      <GridInstanceIdContext.Provider value={instanceId}>{children}</GridInstanceIdContext.Provider>
+      <DataPropRowsContext.Provider value={dataPropRows}>
+        <GridInstanceIdContext.Provider value={instanceId}>{children}</GridInstanceIdContext.Provider>
+      </DataPropRowsContext.Provider>
     </DataGridStoreContext.Provider>
   );
+}
+
+/** Whether the `data` prop holds rows that the store has not adopted yet: the provider syncs it in a passive effect. */
+export function useDataPropPending(): boolean {
+  const dataPropRows = use(DataPropRowsContext);
+  // A store mounted without data takes the first prop rows unless it wrote rows itself; its own emitted array waits for nothing.
+  const storeEmpty = useDataGridStore((s) => (s.dataControlled || (dataPropRows === "adoptable" && s.dataWrite.lastEmittedData === null)) && s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData && !s.dataWrite.echoes.seqOf.has(s.data));
+  return dataPropRows !== "none" && storeEmpty;
 }
 
 /** Resolves the current grid's store, throwing with a clear message outside the provider. */
@@ -346,12 +391,12 @@ export function useDataGridSelector<TData, TResult>(
   selector: (state: DataGridStoreStateOf<TData>) => TResult,
   eq?: (a: TResult, b: TResult) => boolean,
 ): TResult {
-  return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq);
+  return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq); // the store is row-erased; the selector sees the caller's TData
 }
 
 /**
  * Creates a typed raw store selector with `TData` fixed at the factory call: the returned hook
- * hands its selector `state.data` typed as `readonly TData[]` and infers the result type, so the
+ * hands its selector `state.data` typed as `readonly ReadonlyRow<TData>[]` and infers the result type, so the
  * common one-type-argument form compiles without a second annotation. `eq` (default `Object.is`)
  * controls re-renders, like `useStore`.
  */
@@ -360,7 +405,7 @@ export function createDataGridSelector<TData>() {
     selector: (state: DataGridStoreStateOf<TData>) => TResult,
     eq?: (a: TResult, b: TResult) => boolean,
   ): TResult {
-    return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq);
+    return useStoreWithEqualityFn(useDataGridStoreApiInternal(), (s) => selector(s as DataGridStoreStateOf<TData>), eq); // same row-erased store
   };
 }
 
@@ -369,6 +414,6 @@ export function createDataGridSelector<TData>() {
  * access in event handlers. Not for consumer use.
  * @internal
  */
-export function useDataGridStoreApi(): StoreApi<DataGridStoreState> {
+export function useDataGridRawStore(): StoreApi<DataGridStoreState> {
   return useDataGridStoreApiInternal();
 }

@@ -6,7 +6,7 @@ import { dataIndexAt } from "../store/view-rows";
 
 /**
  * The store facts an in-flight bulk batch was built against, plus the row ids it targets. A batch
- * resolves against a grid that may have moved on, so the apply step re-checks these before writing.
+ * resolves against a grid that can have moved on, so the apply step re-checks these before writing.
  *
  * Targets are ROW IDS, never view rows or data indexes. That is the whole point: a pure reorder (the
  * consumer hands back the same rows in a new order, a row above the target is deleted, a streaming
@@ -39,7 +39,7 @@ export function candidateRowIds(s: DataGridReadState, candidates: readonly { vie
 }
 
 /**
- * Whether a batch held against `snapshot` may still apply to `s`.
+ * Whether a batch held against `snapshot` can still apply to `s`.
  *
  * Drops when any target row id is gone from `data` (the rows it validated no longer exist — a data
  * replacement, a delete) or when the sort or filter spec changed (the batch chose its targets inside
@@ -58,13 +58,13 @@ export function isBulkBatchCurrent(s: DataGridReadState, snapshot: BulkBatchSnap
 /**
  * Re-points a held batch's writes at the view rows their target ids occupy NOW.
  *
- * {@link isBulkBatchCurrent} only decides whether the batch as a whole may still land; a pure
+ * {@link isBulkBatchCurrent} only decides whether the batch as a whole can still land; a pure
  * reorder passes it while every write's captured `viewRow` has gone stale, which without this would
  * write the user's values onto whichever rows happen to sit at those positions. A write whose
  * `rowId` is no longer in the view is dropped, never remapped — the guard's drop decisions must not
  * be undone here. Writes with no `rowId` (a caller that never resolved one) pass through untouched.
  */
-export function reresolveBulkWrites<T extends { viewRowIndex: number; rowId?: string }>(
+export function reresolveBulkWrites<T extends { viewRowIndex: number; rowId?: string | undefined }>(
   s: DataGridReadState,
   writes: readonly T[],
 ): T[] {
@@ -95,7 +95,7 @@ export type BulkGeneration = {
   /** Whether `token` is still the newest batch AND the store still matches `snapshot`. */
   isCurrent(token: number, s: DataGridReadState, snapshot: BulkBatchSnapshot): boolean;
   /** {@link reresolveBulkWrites} — the apply-time half of the guard, reached without a second import. */
-  reresolve<T extends { viewRowIndex: number; rowId?: string }>(s: DataGridReadState, writes: readonly T[]): T[];
+  reresolve<T extends { viewRowIndex: number; rowId?: string | undefined }>(s: DataGridReadState, writes: readonly T[]): T[];
 };
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createVelocityEstimator, updateVelocityEstimate, VELOCITY_OVERSCAN_CAP_PX } from "./velocity-estimator";
 
-describe("velocity estimator (Phase 4)", () => {
+describe("velocity estimator", () => {
   it("starts at 0 and stays 0 for sub-trigger deltas", () => {
     const estimator = createVelocityEstimator();
     expect(updateVelocityEstimate(estimator, 10, true)).toBe(0);
@@ -81,6 +81,38 @@ describe("velocity estimator (Phase 4)", () => {
     expect(estimator.estimate).toBe(0);
     expect(onIdleReset).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it("resets on the scheduled retry when a coarsened clock reads the wait 0.1 ms short", () => {
+    vi.useFakeTimers();
+    try {
+      const estimator = createVelocityEstimator();
+      const onIdleReset = vi.fn();
+      updateVelocityEstimate(estimator, 1500, true, onIdleReset);
+      vi.spyOn(performance, "now").mockReturnValue(estimator.lastTickAt + 149.9);
+      vi.advanceTimersByTime(150);
+      expect(estimator.estimate).toBe(0);
+      expect(onIdleReset).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("resets on the scheduled retry in a runtime without performance", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.stubGlobal("performance", undefined);
+    try {
+      const estimator = createVelocityEstimator();
+      const onIdleReset = vi.fn();
+      updateVelocityEstimate(estimator, 1500, true, onIdleReset);
+      expect(() => vi.advanceTimersByTime(150)).not.toThrow();
+      expect(estimator.estimate).toBe(0);
+      expect(onIdleReset).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
 
   it("a real tick cancels the premature retry and re-arms a fresh one from that tick", () => {

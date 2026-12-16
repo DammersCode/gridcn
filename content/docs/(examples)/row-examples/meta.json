@@ -9,6 +9,9 @@
     "row-markers-example",
     "row-actions-example",
     "context-menu-items-example",
-    "streaming-rows-example"
+    "streaming-rows-example",
+    "tree-data-example",
+    "detail-rows-example",
+    "row-heights-example"
   ]
 }

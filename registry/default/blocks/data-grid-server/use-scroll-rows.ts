@@ -6,6 +6,7 @@ import { useScrollBlocks, type UseDataGridServerRowsScrollOptions } from "./scro
 import type { UseDataGridServerRowsScrollResult } from "./scroll-types";
 import { handOffResult, useServerSpec } from "./server-state";
 import { groupsEnabled, useGroupBlocks, type UseDataGridServerRowsGroupOptions } from "./use-group-blocks";
+import { treeEnabled } from "./tree-lists";
 
 function noop() {}
 
@@ -20,15 +21,16 @@ type Options<TData, TCursor> = WithRowId<UseDataGridServerRowsScrollOptions<TDat
  */
 export function useScrollRows<TData, TCursor = never>(options: Options<TData, TCursor>): UseDataGridServerRowsScrollResult<TData> {
   const [grouping] = useState(() => groupsEnabled(options));
+  const [tree] = useState(() => treeEnabled(options));
   const specState = useServerSpec(options, noop, grouping);
-  const grouped = grouping && (specState.spec.groupBy?.length ?? 0) > 0;
+  const grouped = grouping && (tree || (specState.spec.groupBy?.length ?? 0) > 0);
   // A save settles in the engine whose plugins wrote it; the refresh it asks for goes to the engine that answers the spec.
   const refreshFlat = useRef(noop);
   const refreshGroups = useRef(noop);
   const flatSpec = useMemo(() => (grouped ? { ...specState, ready: false, refreshElsewhere: () => refreshGroups.current() } : specState), [grouped, specState]);
   const groupSpec = useMemo(() => ({ ...specState, refreshElsewhere: () => refreshFlat.current() }), [specState]);
   const flat = useScrollBlocks(options, flatSpec);
-  const groups = useGroupBlocks(options, groupSpec, grouped);
+  const groups = useGroupBlocks(options, groupSpec, grouped, { fetchRows: options.fetchRows });
   useLayoutEffect(() => {
     refreshFlat.current = flat.refresh;
     refreshGroups.current = groups.result.refresh;
@@ -42,6 +44,7 @@ export function useScrollRows<TData, TCursor = never>(options: Options<TData, TC
   // A failed answer keeps the rows on screen next to its error bar; the switch waits for an answer that lands.
   const arrived = grouped ? groups.answered && groups.result.error === null : !flat.loading && flat.error === null;
   // The render of the flip still carries the old loading state of the flat engine, so the switch waits one render.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- no deps on purpose: ref.current changes are invisible to deps, and the guarded setState converges
   useLayoutEffect(() => {
     if (shown.grouped === grouped) {
       if (shown.flipped) setShown({ grouped, flipped: false });

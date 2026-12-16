@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import { DataGridProvider, DataGridRoot, DataGridHeader, DataGridBody, defineColumns } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridServerRows } from "@/registry/default/blocks/data-grid-server/data-grid-server";
 import { DataGridHeaderFilter } from "@/registry/default/blocks/data-grid-toolbar/data-grid-toolbar";
-import { createRemoteServer, type RemoteFilterNode } from "./fake-remote-server";
+import { createRemoteServer } from "./fake-remote-server";
 import { generateSales, type SaleRow } from "./sales-data";
 
 const columns = defineColumns<SaleRow>()([
@@ -25,7 +25,7 @@ export default function DataGridServerFilterDemo(): ReactNode {
   const server = useDataGridServerRows<SaleRow>({
     mode: "scroll",
     fetchRows: async ({ start, end, signal, spec }) => {
-      const page = await remote.fetchRange({ start, end, filters: spec.filters as RemoteFilterNode[], signal });
+      const page = await remote.fetchRange({ start, end, filters: spec.filters, signal });
       return { rows: page.rows, totalRowCount: page.total };
     },
   });
@@ -39,10 +39,10 @@ export default function DataGridServerFilterDemo(): ReactNode {
         <DataGridProvider
           {...server.providerProps}
           columns={columns}
-          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters as RemoteFilterNode[], signal })}
+          fetchFilterValues={({ columnId, query, filters, signal }) => remote.fetchValues({ columnId, search: query, filters: filters, signal })}
           readOnly
         >
-          <DataGridRoot className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
+          <DataGridRoot aria-label="Car sales" className="min-h-0 flex-1 rounded-none border-none" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />} {...server.rootProps}>
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

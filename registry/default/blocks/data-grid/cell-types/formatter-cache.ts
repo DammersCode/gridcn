@@ -1,4 +1,6 @@
 import { warnDev } from "../is-dev";
+// file-local declaration, so the literal below typechecks in consumers without @types/node
+declare const process: { env: { NODE_ENV?: string | undefined } };
 
 const MAX_FORMATTERS = 1000;
 const MAX_WARNINGS = 100;
@@ -44,7 +46,7 @@ export function createFormatterCache<T>(failureMessage: string) {
         if (error instanceof RangeError || error instanceof TypeError) reason = error.message;
       }
     }
-    if (reason !== null && warned.size < MAX_WARNINGS && !warned.has(key)) {
+    if (process.env.NODE_ENV !== "production" && reason !== null && warned.size < MAX_WARNINGS && !warned.has(key)) {
       warned.add(key);
       warnDev(`${failureMessage}: ${reason}`);
     }

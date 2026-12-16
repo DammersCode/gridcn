@@ -12,13 +12,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { isComposingKey, mergeLabelLayers } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { DEFAULT_LABELS, useDataGridLabels, type DataGridViewsLabels } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridViews, type UseDataGridViewsOptions } from "./use-data-grid-views";
-import { MAX_VIEWS, MAX_VIEW_FILE_LENGTH, MAX_VIEW_NAME_LENGTH, type DataGridView } from "./view-state";
+import { MAX_VIEWS, MAX_VIEW_FILE_LENGTH, MAX_VIEW_NAME_LENGTH, VIEW_LIMITS, type DataGridView } from "./view-state";
 
 /** Props for {@link DataGridViews}: the options of {@link useDataGridViews} plus styling. */
 export type DataGridViewsProps = UseDataGridViewsOptions & {
-  className?: string;
+  className?: string | undefined;
   /** Overrides for the menu's strings, merged key by key over the grid's `labels.views`, which sit over the built-in English defaults. */
-  labels?: Partial<DataGridViewsLabels>;
+  labels?: { [K in keyof DataGridViewsLabels]?: DataGridViewsLabels[K] | undefined } | undefined;
 };
 
 function ViewRow({
@@ -88,7 +88,7 @@ function ViewRow({
       <ButtonGroup className="w-full">
       <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 justify-start" aria-current={active ? "true" : undefined} onClick={onSelect}>
         {active ? <Check /> : null}
-        <span className="truncate">{view.name}</span>
+        <span className="truncate" title={view.name}>{view.name}</span>
       </Button>
       <Button type="button" variant="outline" size="icon-sm" aria-pressed={isDefault} aria-label={isDefault ? labels.unsetDefault(view.name) : labels.setDefault(view.name)} onClick={onSetDefault}>
         <Star className={cn(isDefault && "fill-current")} />
@@ -181,13 +181,13 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
         render={
           <Button type="button" variant="outline" size="sm" className={cn("relative", className)} data-modified={views.modified ? "" : undefined}>
             <Bookmark />
-            <span className="max-w-40 truncate">{activeView?.name ?? labels.views}</span>
+            <span className="max-w-40 truncate" title={activeView?.name}>{activeView?.name ?? labels.views}</span>
             {views.modified ? <Badge variant="secondary">{labels.modified}</Badge> : null}
           </Button>
         }
       />
-      <PopoverContent align="start" className="max-h-(--available-height) w-80 gap-3 overflow-y-auto p-3" aria-label={labels.views}>
-        <div data-grid-views="" className="flex flex-col gap-3">
+      <PopoverContent align="start" className="flex max-h-(--available-height) w-80 flex-col overflow-hidden p-0" aria-label={labels.views}>
+        <div data-grid-views="" className="flex min-h-0 flex-col gap-3 overflow-y-auto p-3 supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6">
           {views.loading ? <p className="text-muted-foreground">{labels.loading}</p> : null}
           {views.failed ? (
             <div role="alert" className="flex items-center justify-between gap-2 text-destructive">
@@ -228,6 +228,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               type="button"
               variant="outline"
               size="sm"
+              className="h-auto min-h-7 min-w-0 py-1 text-start whitespace-normal wrap-break-word"
               disabled={views.overLimit !== false}
               onClick={() => {
                 if (views.updateView()) {
@@ -239,7 +240,7 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               {labels.updateActive(activeView.name)}
             </Button>
           ) : null}
-          <InputGroup>
+          <InputGroup className="has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30">
             <InputGroupInput ref={nameField} value={newName} maxLength={MAX_VIEW_NAME_LENGTH} placeholder={labels.newViewName} aria-label={labels.newViewName} onChange={(e) => setNewName(e.target.value)} onKeyDown={onSaveKeyDown} />
             <InputGroupAddon align="inline-end">
               <InputGroupButton variant="secondary" disabled={!canSave} onClick={save}>
@@ -277,8 +278,8 @@ export function DataGridViews({ className, labels: labelOverrides, ...options }:
               </Button>
             </ButtonGroup>
           </div>
-          {atLimit ? <p className="text-muted-foreground">{labels.limit}</p> : null}
-          {views.overLimit ? <p className="text-muted-foreground">{labels.overLimit(views.overLimit)}</p> : null}
+          {atLimit ? <p className="text-muted-foreground">{labels.limit(MAX_VIEWS)}</p> : null}
+          {views.overLimit ? <p className="text-muted-foreground">{labels.overLimit(views.overLimit, VIEW_LIMITS)}</p> : null}
           {problem ? <p className="text-destructive">{problem}</p> : null}
           <p role="status" className="sr-only">
             {/* a trailing no-break space on every second message makes a repeated text change, so it is announced again */}

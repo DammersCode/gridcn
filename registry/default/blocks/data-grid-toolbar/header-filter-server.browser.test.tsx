@@ -69,9 +69,11 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
   });
 
   it("shows the loading line first, then the selected count", async () => {
-    await renderGrid(() => new Promise((resolve) => setTimeout(() => resolve({ values: [{ value: "Paris" }] }), 150)));
+    const answer = Promise.withResolvers<Awaited<ReturnType<FetchFilterValues>>>();
+    await renderGrid(() => answer.promise);
     await open("city");
     expect(status()).toBe("Loading values…");
+    answer.resolve({ values: [{ value: "Paris" }] });
     await vi.waitFor(() => expect(status()).toBe("0 of 1 selected"));
   });
 
@@ -79,6 +81,24 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
     await renderGrid(() => Promise.reject(new Error("down")));
     await open("city");
     await vi.waitFor(() => expect(status()).toBe("Could not load values."));
+  });
+
+  it("sends a failed request to its onError in place of the grid's", async () => {
+    const gridOnError = vi.fn();
+    const onError = vi.fn();
+    await render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} fetchFilterValues={() => Promise.reject(new Error("down"))} onError={gridOnError}>
+        <DataGridRoot className="h-75" renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} onError={onError} />}>
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await vi.waitFor(() => expect(trigger("city")).toBeTruthy());
+    await open("city");
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onError.mock.calls[0]![0]).toMatchObject({ code: "filter-values-load-failed", columnId: "city" });
+    expect(gridOnError).not.toHaveBeenCalled();
   });
 
   it("sends one debounced request per search, passes the text raw, and does not filter the answer locally", async () => {
@@ -122,6 +142,42 @@ describe("DataGridHeaderFilter with fetchFilterValues", () => {
     await userEvent.click(button("Clear"));
     await vi.waitFor(() => expect(popup()).toBeNull());
     expect(getApi().getState().filterState).toEqual([]);
+  });
+
+  it("edits each top-level set row on a toggle and keeps the values the list never showed", async () => {
+    const getApi = await renderGrid(serverValues, [
+      { columnId: "city", operator: "isAnyOf", value: ["Berlin", "Paris", "Madrid"] },
+      { columnId: "city", operator: "isNoneOf", value: ["Rome", "Oslo"] },
+    ]);
+    await open("city");
+    await vi.waitFor(() => expect(status()).toBe("2 of 4 selected"));
+    await userEvent.click(document.querySelectorAll<HTMLElement>(`${gridAttrSelector("headerFilterPopup")} [role="option"]`)[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([
+      expect.objectContaining({ columnId: "city", operator: "isAnyOf", value: ["Berlin", "Paris", "Madrid", "Bonn"] }),
+      expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Rome", "Oslo"] }),
+    ]);
+  });
+
+  it("edits each top-level set row on a toggle over the loaded rows of filterMode server, and keeps the values they lack", async () => {
+    const getApi = await renderGrid(
+      undefined as unknown as FetchFilterValues,
+      [
+        { columnId: "city", operator: "isAnyOf", value: ["Berlin", "Bonn", "Madrid"] },
+        { columnId: "city", operator: "isNoneOf", value: ["Oslo"] },
+      ],
+      "server",
+    );
+    await open("city");
+    await vi.waitFor(() => expect(optionLabels()).toEqual(["Berlin", "Bonn"]));
+    await userEvent.click(document.querySelectorAll<HTMLElement>(`${gridAttrSelector("headerFilterPopup")} [role="option"]`)[1]!);
+    await userEvent.click(button("Apply"));
+    await vi.waitFor(() => expect(popup()).toBeNull());
+    expect(getApi().getState().filterState).toEqual([
+      expect.objectContaining({ columnId: "city", operator: "isAnyOf", value: ["Berlin", "Bonn", "Madrid"] }),
+      expect.objectContaining({ columnId: "city", operator: "isNoneOf", value: ["Oslo", "Bonn"] }),
+    ]);
   });
 
   it("never asks the provider for a column with declared choices", async () => {

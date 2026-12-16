@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ServerSpecError, parseGroupPath, parseServerSpec } from "./parse-server-spec";
+import { ServerSpecError, parseGroupPath, parseServerSpec, parseTreeParent } from "./parse-server-spec";
 
 const columns = ["name", "age", "status"];
 const parse = (input: unknown, extra = {}) => parseServerSpec(input, { columns, ...extra });
@@ -25,6 +25,20 @@ describe("parseServerSpec", () => {
   it("keeps the matchCase mark of a filter row and drops any other matchCase value", () => {
     const spec = parse({ filters: [{ columnId: "name", operator: "equals", value: "Bonn", matchCase: true }, { columnId: "name", operator: "equals", value: "x", matchCase: "yes" }] });
     expect(spec.filters).toEqual([{ columnId: "name", operator: "equals", value: "Bonn", matchCase: true }, { columnId: "name", operator: "equals", value: "x" }]);
+  });
+
+  it("leaves out a filter with a blank operand and a group left empty", () => {
+    const name = { columnId: "name", operator: "equals", value: "a" };
+    const spec = parse({ filters: [name, { columnId: "age", operator: "gt", value: "" }, { join: "or", filters: [{ columnId: "status", operator: "isAnyOf", value: [] }] }, { join: "and", filters: [] }] });
+    expect(spec.filters).toEqual([name, { join: "and", filters: [] }]);
+  });
+
+  it("leaves out a custom filter without a value and keeps one stamped requiresValue: false", () => {
+    const columns = { name: { customOperators: { inRegion: "single" as const, inAny: "list" as const, isStaff: "none" as const } } };
+    const stamped = { columnId: "name", operator: "inRegion", value: "", requiresValue: false };
+    const staff = { columnId: "name", operator: "isStaff" };
+    const filters = [{ columnId: "name", operator: "inRegion", value: "" }, { columnId: "name", operator: "inAny", value: [] }, stamped, staff];
+    expect(parse({ filters }, { columns }).filters).toEqual([stamped, { ...staff, requiresValue: false }]);
   });
 
   it("reads a missing part as empty", () => {
@@ -78,6 +92,12 @@ describe("parseServerSpec", () => {
 
   it("rejects a join other than and/or", () => {
     expect(() => parse({ filters: [{ join: "xor", filters: [] }] })).toThrow(/join/);
+  });
+
+  it("keeps searchByWord only as false and refuses other values", () => {
+    expect(parse({ searchByWord: false }).searchByWord).toBe(false);
+    expect("searchByWord" in parse({})).toBe(false);
+    expect(() => parse({ searchByWord: true })).toThrow("searchByWord");
   });
 
   it("keeps filterJoin only as or and reads and or none as and", () => {
@@ -215,5 +235,19 @@ describe("parseGroupPath", () => {
   it("answers an ungrouped spec with the rows of the whole result", () => {
     expect(parseGroupPath(undefined, parse({}))).toEqual({ groupPath: [], childKind: "rows" });
     expect(() => parseGroupPath({ groupPath: [{ columnId: "name", key: "a" }] }, parse({}))).toThrow(/longer/);
+  });
+});
+
+describe("parseTreeParent", () => {
+  it("reads null or an absent tree as the roots and returns a parent id", () => {
+    expect(parseTreeParent({})).toBeNull();
+    expect(parseTreeParent({ tree: { parentId: null } })).toBeNull();
+    expect(parseTreeParent({ tree: { parentId: "r1" } })).toBe("r1");
+    expect(parseTreeParent({ tree: { parentId: "x".repeat(1024) } })).toHaveLength(1024);
+  });
+
+  it("refuses a parent id that is not a non-empty string of at most 1,024 characters", () => {
+    for (const tree of [{ parentId: 7 }, { parentId: { id: "r1" } }, { parentId: "" }, {}, "r1"]) expect(() => parseTreeParent({ tree })).toThrow(ServerSpecError);
+    expect(() => parseTreeParent({ tree: { parentId: "x".repeat(1025) } })).toThrow("tree.parentId: is longer than 1024");
   });
 });

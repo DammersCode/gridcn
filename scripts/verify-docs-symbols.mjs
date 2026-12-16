@@ -46,6 +46,10 @@ export function publicModules(root) {
     for (const ext of [".ts", ".tsx"]) add(`@/components/${dir.name}/${dir.name}`, join(blocks, dir.name, dir.name + ext));
   }
   add("@/components/data-grid/data-grid-sdk", join(blocks, "data-grid/data-grid-sdk.ts"));
+  add("@/components/data-grid/data-grid-shared", join(blocks, "data-grid/data-grid-shared.ts"));
+  add("@/components/data-grid/data-grid-sdk-shared", join(blocks, "data-grid/data-grid-sdk-shared.ts"));
+  add("@/components/data-grid-server-query/data-grid-server-query-sdk", join(blocks, "data-grid-server-query/data-grid-server-query-sdk.ts"));
+  for (const feature of ["tree-data", "detail-rows"]) add(`@/components/data-grid/${feature}`, join(blocks, `data-grid/${feature}.ts`));
   for (const dir of ["hooks", "lib"]) {
     for (const file of walk(join(root, "registry/default", dir), [".ts", ".tsx"])) {
       if (!isTestFile(basename(file))) add(`@/components/gridcn/${basename(file).replace(/\.tsx?$/, "")}`, file);

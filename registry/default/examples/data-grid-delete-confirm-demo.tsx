@@ -55,7 +55,7 @@ export default function DataGridDeleteConfirmDemo(): ReactNode {
         onBeforeDeleteRows={confirmDelete}
       >
         <DataGridContextMenu className="flex h-[360px] flex-col">
-          <DataGridRoot className="h-full">
+          <DataGridRoot aria-label="People" className="h-full">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>
@@ -73,7 +73,7 @@ export default function DataGridDeleteConfirmDemo(): ReactNode {
             <Button ref={cancelRef} variant="outline" onClick={() => settle(false)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={() => settle(true)}>
+            <Button variant="destructive" className="text-foreground" onClick={() => settle(true)}>
               Delete
             </Button>
           </DialogFooter>

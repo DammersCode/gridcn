@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, type ColumnDef } from "../data-grid";
-import { useDataGridStoreApi, type DataGridStoreState } from "./index";
+import { useDataGridRawStore, type DataGridStoreState } from "./index";
 
 type Row = { id: string; name: string; done: boolean; qty: number };
 const data: Row[] = [{ id: "r0", name: "a", done: false, qty: 0 }];
@@ -12,7 +12,7 @@ afterEach(cleanup);
 function mount(columns: readonly ColumnDef<Row, unknown>[], extra: Record<string, unknown> = {}) {
   let api!: StoreApi<DataGridStoreState>;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
@@ -23,6 +23,8 @@ function mount(columns: readonly ColumnDef<Row, unknown>[], extra: Record<string
   );
   return api;
 }
+
+const nextMacrotask = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
 
 const computedCheckbox: ColumnDef<Row, unknown> = { id: "hasQty", header: "Has qty", accessorFn: (r: Row) => r.qty > 0, type: "checkbox" };
 
@@ -53,7 +55,7 @@ describe("writes to a locked column", () => {
     ["readOnly: true", true],
     ["a readOnly predicate", () => true],
   ])("commitCellValue writes nothing to a column with %s", (_name, readOnly) => {
-    const api = mount([{ id: "done", header: "Done", accessorKey: "done", type: "checkbox", readOnly } as ColumnDef<Row, unknown>]);
+    const api = mount([{ id: "done", header: "Done", accessorKey: "done", type: "checkbox", readOnly }]);
     api.getState().actions.commitCellValue({ rowId: "r0", columnId: "done" }, true);
     expect((api.getState().data[0] as Row).done).toBe(false);
   });
@@ -74,7 +76,7 @@ describe("a validateRow that throws", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const api = mount([{ id: "name", header: "Name", accessorKey: "name" }], { validateRow: throwing });
     api.getState().actions.startEditingAt({ row: 0, col: 0 });
-    expect(() => api.getState().actions.commitCellEdit("b")).not.toThrow();
+    expect(() => api.getState().actions.commitEditing("b")).not.toThrow();
     expect((api.getState().data[0] as Row).name).toBe("b");
     expect(api.getState().editing).toBeNull();
   });
@@ -87,7 +89,7 @@ describe("a validateRow that throws", () => {
       },
     });
     api.getState().actions.startEditingAt({ row: 0, col: 0 });
-    expect(() => api.getState().actions.commitCellEdit("z")).not.toThrow();
+    expect(() => api.getState().actions.commitEditing("z")).not.toThrow();
     expect((api.getState().data[0] as Row).name).toBe("z");
   });
 
@@ -97,16 +99,15 @@ describe("a validateRow that throws", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "y" } }], { source: "stream" });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    await nextMacrotask();
     process.off("unhandledRejection", unhandled);
     expect(unhandled).not.toHaveBeenCalled();
     expect((api.getState().data[0] as Row).name).toBe("y");
   });
 
-  it("warns once for a throw and once for a rejection", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("reports once for a throw and once for a rejection", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
     let mode: "throw" | "reject" = "reject";
     const api = mount([{ id: "name", header: "Name", accessorKey: "name" }], {
       validateRow: () => {
@@ -115,12 +116,12 @@ describe("a validateRow that throws", () => {
       },
     });
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a1" } }], { source: "stream" });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    await nextMacrotask();
     mode = "throw";
     api.getState().actions.updateRows([{ rowId: "r0", changes: { name: "a2" } }], { source: "stream" });
-    expect(warn.mock.calls.map((call) => String(call[0]).includes("rejected") ? "rejected" : "threw")).toEqual(["rejected", "threw"]);
+    await Promise.resolve();
+    expect(reportError.mock.calls.map(([error]) => String(error))).toEqual(["Error: no", "Error: boom"]);
+    vi.unstubAllGlobals();
   });
 
   it("keeps a multi-row write whole", () => {

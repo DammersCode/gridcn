@@ -46,10 +46,8 @@ export default function DataGridKeybindingsDemo(): ReactNode {
   const keys = useDataGridKeybindings();
   const [lastCommand, setLastCommand] = useState<string | null>(null);
 
-  // A real consumer augments GridActions via declaration merging (like GridCellTypes); that
-  // can't run inside this repo's tsc program (it would break the exhaustive GridAction test), so
-  // the demo asserts the custom binding.
-  const demoKeymap = { saveRow: ["mod+s"] } as Keymap;
+  // A command name needs no GridActions merge. Merge only for autocompletion.
+  const demoKeymap: Keymap = { saveRow: ["mod+s"] };
   const commands = useMemo<Record<string, GridCommand<DemoRow>>>(
     () => ({
       saveRow: {
@@ -75,7 +73,7 @@ export default function DataGridKeybindingsDemo(): ReactNode {
       {lastCommand && <p className="text-xs text-muted-foreground">{lastCommand}</p>}
       <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border">
         <DataGridProvider defaultData={rows} columns={columns} commands={commands} keymap={demoKeymap} plugins={[keys.plugin]}>
-          <DataGridRoot className="h-full rounded-none border-none">
+          <DataGridRoot aria-label="Keybindings demo" className="h-full rounded-none border-none">
             <DataGridHeader />
             <DataGridBody />
           </DataGridRoot>

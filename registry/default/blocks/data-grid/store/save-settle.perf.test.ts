@@ -31,7 +31,7 @@ describe("save settle at scale", () => {
     const start = performance.now();
     store.getState().actions.applyCellUpdates(
       Array.from({ length: 20_000 }, (_, i) => ({ viewRowIndex: i, columnId: "name", value: `x${i}` })),
-      "paste",
+      { source: "paste" },
     );
     await flush();
     await flush();
@@ -41,20 +41,26 @@ describe("save settle at scale", () => {
   });
 
   it("swaps 5k rows while their save is in flight in linear time", async () => {
-    let release!: () => void;
-    const store = setup(20_000, () => new Promise((res) => void (release = () => res(undefined))));
-    store.getState().actions.applyCellUpdates(
-      Array.from({ length: 5000 }, (_, i) => ({ viewRowIndex: i, columnId: "name", value: `x${i}` })),
-      "paste",
-    );
+    // A fresh store per run: the first swap leaves no old id for a second one.
+    const swapMs = async () => {
+      let release!: () => void;
+      const store = setup(20_000, () => new Promise((res) => void (release = () => res(undefined))));
+      store.getState().actions.applyCellUpdates(
+        Array.from({ length: 5000 }, (_, i) => ({ viewRowIndex: i, columnId: "name", value: `x${i}` })),
+        { source: "paste" },
+      );
+      const start = performance.now();
+      store.getState().actions.replaceRowIds(Array.from({ length: 5000 }, (_, i) => ({ oldId: `r${i}`, row: { id: `s${i}`, name: `x${i}` } })));
+      const ms = performance.now() - start;
+      release();
+      await flush();
+      expect(store.getState().pendingSaveCount).toBe(0);
+      expect(store.getState().saveStatus.size).toBe(0);
+      return ms;
+    };
     const plainSettleMs = bestMs(() => plainSaveCycle(5000));
-    const start = performance.now();
-    store.getState().actions.replaceRowIds(Array.from({ length: 5000 }, (_, i) => ({ oldId: `r${i}`, row: { id: `s${i}`, name: `x${i}` } })));
-    const elapsed = performance.now() - start;
-    release();
-    await flush();
-    expect(store.getState().pendingSaveCount).toBe(0);
-    expect(store.getState().saveStatus.size).toBe(0);
+    await swapMs();
+    const elapsed = Math.min(await swapMs(), await swapMs(), await swapMs());
     expect(elapsed).toBeLessThan(budget({ floor: 45, cap: 135, k: 30, reference: plainSettleMs }));
   });
 });

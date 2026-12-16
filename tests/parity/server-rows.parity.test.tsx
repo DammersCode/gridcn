@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import { useDataGridServerRows, type ServerRowsPageRequest, type ServerRowsAnswer } from "@/registry/default/blocks/data-grid-server/use-data-grid-server-rows";
 import { DataGridRoot } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
 import type { DataChange } from "@/registry/default/blocks/data-grid/types";
 import { columns, type Row } from "./modes";
 
@@ -32,25 +32,31 @@ async function mountServer(fetchRows: Fetch, onSave?: (change: DataChange<Row>) 
   let server!: ReturnType<typeof useDataGridServerRows<Row>>;
   let api: StoreApi<DataGridStoreState> | null = null;
   function Capture() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   function Tree() {
     server = useDataGridServerRows<Row>({ getRowId: (row) => row.id, fetchRows, defaultPageSize: 10 });
     return (
-      <DataGridProvider columns={columns} {...server.providerProps} onSave={onSave as never}>
+      <DataGridProvider columns={columns} {...server.providerProps} onSave={onSave}>
         <DataGridRoot {...server.rootProps}>
           <Capture />
         </DataGridRoot>
       </DataGridProvider>
     );
   }
+  // the hook reports "ready" on render, the store takes the page in a passive effect after it
+  const ready = () =>
+    waitFor(() => {
+      expect(server.status).toBe("ready");
+      expect(api?.getState().data).toBe(server.providerProps.data);
+    });
   render(<Tree />);
-  await waitFor(() => expect(server.status).toBe("ready"));
+  await ready();
   return {
     server: () => server,
     state: () => api!.getState(),
-    ready: () => waitFor(() => expect(server.status).toBe("ready")),
+    ready,
   };
 }
 
@@ -60,7 +66,7 @@ describe("server pagination in mode SS (sortMode server)", () => {
     const grid = await mountServer(fetchRows);
     act(() => grid.server().pager.onPageChange(3));
     await grid.ready();
-    act(() => grid.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => grid.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0]).toMatchObject({ page: 1, spec: { sorts: [{ columnId: "n", direction: "desc" }] } }));
     await grid.ready();
     expect((grid.state().data as Row[]).map((row) => row.id).slice(0, 2)).toEqual(["r9", "r8"]);
@@ -68,7 +74,7 @@ describe("server pagination in mode SS (sortMode server)", () => {
 
   it("the grid never reorders the page, even when the server ignores the sort", async () => {
     const grid = await mountServer(pagedSource(undefined, false));
-    act(() => grid.state().actions.setSorts([{ columnId: "n", direction: "desc" }]));
+    act(() => grid.state().actions.setSortState([{ columnId: "n", direction: "desc" }]));
     await grid.ready();
     expect(grid.state().sortState).toEqual([{ columnId: "n", direction: "desc" }]);
     expect(grid.state().viewIndex).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -79,7 +85,7 @@ describe("server pagination in mode FS (filterMode server)", () => {
   it("the grid never filters the page, even when the server ignores the filter", async () => {
     const fetchRows = pagedSource(undefined, false);
     const grid = await mountServer(fetchRows);
-    act(() => grid.state().actions.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "100" }] as never));
+    act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "100" }] as never));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec.filters).toHaveLength(1));
     await grid.ready();
     expect(grid.state().viewIndex).toHaveLength(10);
@@ -93,8 +99,8 @@ describe("a source with no row count in mode C (controlled state)", () => {
     expect(grid.server().pager.totalRowCount).toBeNull();
     expect(grid.server().pager.hasMore).toBe(true);
     expect(grid.state().totalRowCount).toBeNull();
-    act(() => grid.state().actions.setFilters([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as never));
-    act(() => grid.state().actions.setSearch("Name"));
+    act(() => grid.state().actions.setFilterState([{ filterId: "f", columnId: "n", operator: "gt", value: "1" }] as never));
+    act(() => grid.state().actions.setSearchText("Name"));
     await waitFor(() => expect(fetchRows.mock.calls.at(-1)![0].spec).toMatchObject({ filters: [{ columnId: "n" }], searchText: "Name" }));
     await grid.ready();
     expect(grid.state().viewIndex).toHaveLength(10);
@@ -129,7 +135,7 @@ describe("server pagination in mode API (onSave write-through)", () => {
       saved.clear();
       cleanup();
       const grid = await mountServer(pagedSource(total), async (change) => {
-        for (const op of change.ops) if (op.type === "update") saved.set(op.rowId, (op.row as Row).n);
+        for (const op of change.ops) if (op.type === "update") saved.set(op.rowId, (op.row).n);
         return undefined;
       });
       act(() => grid.state().actions.commitCellValue({ rowId: "r1", columnId: "n" }, 55));

@@ -210,12 +210,12 @@ describe("useDataGridImportPreview — parseFile, header row index, build", () =
     const seen = vi.fn();
     const filtered = await result.current.build<Row>({
       ...buildOptions,
-      processImportRows: (ctx) => {
-        seen(ctx.headers, ctx.rows.length);
-        return ctx.rows.filter((row) => row[0] !== "a");
+      processImportRows: (payload, ctx) => {
+        seen(payload.headers, payload.rows.length, Object.keys(ctx), { ...payload }.signal === ctx.signal);
+        return payload.rows.filter((row) => row[0] !== "a");
       },
     });
-    expect(seen).toHaveBeenCalledWith(["Name", "Age"], 2);
+    expect(seen).toHaveBeenCalledWith(["Name", "Age"], 2, ["signal"], true);
     expect(filtered?.rows.map((r) => r.name)).toEqual(["b"]);
 
     expect(await result.current.build<Row>({ ...buildOptions, processImportRows: (async () => false) as never })).toBeNull();

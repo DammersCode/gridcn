@@ -1,8 +1,9 @@
 import type { GridRect } from "@/registry/default/blocks/data-grid/data-grid";
 
-/** Walk cap for one status-bar aggregation, in visited cells (same cap as the clipboard's `MAX_COPY_CELLS`). */
+/** Walk cap for one status-bar aggregation, in visited cells (same default as `maxWriteCells`). */
 export const MAX_STATUS_CELLS = 200_000;
 
+/** The figures of the selected cells that the status bar shows. */
 export type SelectionStats = {
   /** Selected cells whose value is not `undefined` (an unloaded row or a missing field), each counted once across overlapping rects. */
   cells: number;
@@ -18,8 +19,10 @@ export type SelectionStats = {
   max: number | null;
   /** The single column id all numeric cells came from; `null` when they span several columns. */
   numericColumnId: string | null;
-  /** The walk stopped at `maxCells` before seeing the whole selection. */
+  /** The walk stopped at `maxCells` before seeing the whole selection, or left out unloaded checked rows (see `unloaded`). */
   approximate: boolean;
+  /** The stats leave out checked server tree rows that are not loaded (`checkSubtree`). */
+  unloaded?: boolean | undefined;
 };
 
 /** All-zero stats: nothing selected (also the hook's initial state). */
@@ -49,7 +52,7 @@ export type SelectionStatsInput = {
   /** The id of the visible column at `viewCol`. */
   columnIdAt: (viewCol: number) => string;
   /** Stop the walk once this many cells were visited, lazy holes included (default {@link MAX_STATUS_CELLS}). */
-  maxCells?: number;
+  maxCells?: number | undefined;
 };
 
 export function computeSelectionStats(input: SelectionStatsInput): SelectionStats {

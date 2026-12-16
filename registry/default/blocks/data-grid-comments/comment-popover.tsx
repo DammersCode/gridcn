@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirection } from "@base-ui/react/direction-provider";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -9,7 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useDataGridApi, useDataGridReadOnly } from "@/registry/default/blocks/data-grid/data-grid";
-import { GRID_ATTR, isComposingKey, rowIdAtViewRow, toSafeText, useDataGridContainer } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { GRID_ATTR, gridAttrSelector, isComposingKey, isPressOutsideGrid, rowIdAtViewRow, toSafeText, useDataGridContainer, usePressedControl } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { findOwnCell, viewRowOfRowId } from "./own-cell";
 import { cellComments, editDraftKey, newDraftKey } from "./comment-state";
 import { authorLabelName, defaultCanModify } from "./default-gate";
@@ -27,7 +28,7 @@ function safeColor(color: string | undefined): string {
 
 function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>("button, textarea, input, [href], [tabindex]:not([tabindex='-1'])")).filter(
-    (el) => el.getAttribute("aria-disabled") !== "true" && !(el as HTMLButtonElement).disabled,
+    (el) => el.getAttribute("aria-disabled") !== "true" && !("disabled" in el && el.disabled === true),
   );
 }
 
@@ -102,6 +103,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
   const locate = useLocateCell(rowId, columnId);
   const getScroll = useCallback(() => scrollRef.current, [scrollRef]);
   const popupEl = useHolder<HTMLDivElement | null>(null);
+  const pressed = usePressedControl(gridAttrSelector("commentsPopup"));
   const composerEl = useHolder<HTMLTextAreaElement | null>(null);
   const escapeFn = useHolder<(() => boolean) | null>(null);
   const lastRect = useHolder<DOMRect | null>(null);
@@ -109,6 +111,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
   useStore(api.store, (s) => s.labels);
   useStore(api.store, (s) => s.locale);
   const labels = engine.labels();
+  const dir = useDirection();
 
   // a function anchor: Base UI builds the virtual element outside render, where it reads the scroll element
   const anchor = useCallback(() => createCellAnchor(locate, getScroll, lastRect), [locate, getScroll, lastRect]);
@@ -172,6 +175,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
         <PopoverPrimitive.Positioner anchor={anchor} side="bottom" align="start" sideOffset={4} className="isolate z-50">
           <PopoverPrimitive.Popup
             ref={popupEl}
+            dir={dir}
             tabIndex={-1}
             aria-label={labels.popover(columnTitle, cellText)}
             {...{ [GRID_ATTR.commentsPopup]: "", [GRID_ATTR.keepFocus]: "" }}
@@ -179,7 +183,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
             finalFocus={() => {
               const active = document.activeElement;
               const free = !active || active === document.body || popupEl.current?.contains(active) === true;
-              if (free) api.focus();
+              if (free && !isPressOutsideGrid(pressed.current, getScroll())) api.focus();
               return false;
             }}
             onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
@@ -193,7 +197,7 @@ function OpenPopover({ engine, getOptions, rowId, columnId }: HostProps & { rowI
               if ((event.shiftKey && (active === first || active === popup)) || (!event.shiftKey && active === last)) closeWithFocusGrid("tab");
             }}
             className={cn(
-              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col gap-2.5 overflow-y-auto rounded-lg bg-popover p-2.5 text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "z-50 flex max-h-96 w-80 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden has-[[data-comments-thread]:focus-visible]:outline-solid has-[[data-comments-thread]:focus-visible]:outline-2 has-[[data-comments-thread]:focus-visible]:-outline-offset-2 has-[[data-comments-thread]:focus-visible]:outline-primary forced-colors:has-[[data-comments-thread]:focus-visible]:outline-[Highlight] motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               options.className,
             )}
           >
@@ -222,12 +226,12 @@ function noticeFor(result: WriteResult, labels: DataGridCommentsLabels): string 
       return labels.refused;
     case "row-busy":
       return labels.rowBusyHint;
-    case "read-only":
+    case "readOnly":
       return labels.readOnlyHint;
     case "pending":
       return "";
     default:
-      return labels.failed;
+      return labels.saveFailed;
   }
 }
 
@@ -314,11 +318,17 @@ function PopoverBody({ engine, getOptions, rowId, columnId, labels, composerEl, 
   const canShowDelete = (c: CellComment): boolean => writable && options.enableDelete !== false && (hasCustomGate("canDelete") || defaultCanModify(c, currentUser));
   const max = engine.bounds().maxTextLength;
   const anySaving = entries.some((e) => e.saving);
+  const rowControls = writable && (resolveEnabled || entries.some((e) => canShowEdit(e.comment) || canShowDelete(e.comment)));
 
   return (
+    // The mask sits on this inner scroller: on the popup it would hide the ring and shadow. Without buttons, it takes Tab so the keys scroll it.
     <div
       ref={rootEl}
-      className="flex flex-col gap-2"
+      data-comments-thread=""
+      tabIndex={rowControls ? undefined : 0}
+      role={rowControls ? undefined : "region"}
+      aria-label={rowControls ? undefined : labels.commentList}
+      className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2.5 outline-none supports-[animation-timeline:scroll()]:scroll-fade-y scroll-fade-6 scroll-py-6"
       aria-busy={anySaving || undefined}
       onFocusCapture={() => setHolder(focusedInside, true)}
     >
@@ -399,6 +409,7 @@ function PopoverBody({ engine, getOptions, rowId, columnId, labels, composerEl, 
                             type="button"
                             size="xs"
                             variant="destructive"
+                            className="text-foreground"
                             data-comment-confirm=""
                             aria-disabled={disabled || undefined}
                             aria-label={labels.confirmRemove(name, time)}
@@ -536,7 +547,7 @@ function ConflictBox({ engine, conflictId, labels, onResult }: { engine: Comment
   const gone = conflict.action !== "create" && !engine.store.core.confirmed.has(conflict.id);
   const draftKey = conflict.action === "create" || gone ? newDraftKey(conflict.rowId, conflict.columnId) : editDraftKey(conflict.id);
   const draftText = engine.store.core.drafts.get(draftKey)?.text ?? conflict.text;
-  const message = conflict.reason === "stale" ? labels.changedByOther : conflict.reason === "forbidden" ? labels.refused : labels.failed;
+  const message = conflict.reason === "stale" ? labels.changedByOther : conflict.reason === "forbidden" ? labels.refused : labels.saveFailed;
   return (
     <div role="alert" className="flex flex-col gap-1.5 text-destructive">
       <span>{conflict.message ?? message}</span>

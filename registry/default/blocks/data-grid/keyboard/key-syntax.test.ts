@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MAX_WARNED_TEXTS, resetWarnDevOnce } from "../is-dev";
 import { DEFAULT_KEYMAP } from "./default-keymap";
-import { validateKeyBinding, validateKeymap } from "./key-syntax";
+import { validateKeyBinding, validateKeymap, validateSharedBindings, withoutDeadBindings } from "./key-syntax";
 import type { Keymap } from "../types";
 
 describe("validateKeyBinding", () => {
@@ -49,6 +50,7 @@ describe("validateKeyBinding", () => {
     ["", "has no key after the last \"+\""],
     ["mod+", "has no key after the last \"+\""],
     ["mod++", "has no key after the last \"+\""],
+    ["mod++", "the plus key cannot be bound"],
     ["+a", "has an empty modifier part"],
     ["bogus+Enter", "has unknown modifier \"bogus\""],
     ["shift+shift+a", "repeats modifier \"shift\""],
@@ -61,6 +63,16 @@ describe("validateKeyBinding", () => {
     const issues = validateKeyBinding(binding);
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.join("; ")).toContain(issue);
+  });
+});
+
+describe("withoutDeadBindings", () => {
+  it("drops the app bindings the matcher can never hit and keeps the default ones", () => {
+    const keymap: Keymap = { ...DEFAULT_KEYMAP, moveDown: ["j", "hyper+j", "mod+"], moveLeft: undefined };
+    const live = withoutDeadBindings(keymap);
+    expect(live.moveDown).toEqual(["j"]);
+    expect(live.moveUp).toEqual(["ArrowUp"]);
+    expect("moveLeft" in live).toBe(false);
   });
 });
 
@@ -102,5 +114,28 @@ describe("validateKeymap", () => {
     const warn = vi.spyOn(console, "warn");
     validateKeymap({ undo: ["mod+z"], moveUp: undefined });
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("key-syntax warnings stay bounded", () => {
+  afterEach(() => {
+    resetWarnDevOnce();
+    vi.restoreAllMocks();
+  });
+
+  it("stops warning about invalid bindings after the shared cap", () => {
+    resetWarnDevOnce();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    validateKeymap({ undo: Array.from({ length: MAX_WARNED_TEXTS + 50 }, (_, i) => `bad${i}+z`) });
+    expect(warn).toHaveBeenCalledTimes(MAX_WARNED_TEXTS);
+  });
+
+  it("stops warning about shared bindings after the shared cap", () => {
+    resetWarnDevOnce();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const mods = ["mod", "mod+shift", "alt", "alt+shift", "mod+alt", "mod+alt+shift"];
+    const bindings = mods.flatMap((mod) => Array.from("abcdefghijklmnopqrstuvwxyz", (letter) => `${mod}+${letter}`));
+    validateSharedBindings({ undo: bindings, saveAll: bindings }, false);
+    expect(warn).toHaveBeenCalledTimes(MAX_WARNED_TEXTS);
   });
 });

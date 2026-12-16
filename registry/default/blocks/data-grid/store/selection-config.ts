@@ -18,7 +18,9 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
   DataGridStoreState,
   | "rowMarkers"
   | "enableRowSelection"
+  | "enableMultiRowSelection"
   | "enableRowDelete"
+  | "enablePasteNewRows"
   | "checkedRowsLifetime"
   | "totalRowCount"
   | "enableColumnSelection"
@@ -32,7 +34,9 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
   return {
     rowMarkers: props.rowMarkers ?? "none",
     enableRowSelection: props.enableRowSelection ?? true,
+    enableMultiRowSelection: props.enableMultiRowSelection ?? true,
     enableRowDelete: props.enableRowDelete ?? true,
+    enablePasteNewRows: props.enablePasteNewRows ?? true,
     checkedRowsLifetime: resolveCheckedRowsLifetime(props),
     totalRowCount: typeof props.totalRowCount === "number" && !(Number.isFinite(props.totalRowCount) && props.totalRowCount >= 0) ? null : props.totalRowCount,
     enableColumnSelection: props.enableColumnSelection ?? true,
@@ -41,6 +45,6 @@ export function resolveSelectionConfig(props: InternalSyncProps): Pick<
     enableColumnResize: props.enableColumnResize ?? true,
     enableColumnReorder: props.enableColumnReorder ?? true,
     enableColumnPinning: props.enableColumnPinning ?? true,
-    headerClickBehavior: props.headerClickBehavior ?? (props.totalRowCount !== undefined ? "sort" : "select"),
+    headerClickBehavior: props.headerClickBehavior ?? "sort",
   };
 }

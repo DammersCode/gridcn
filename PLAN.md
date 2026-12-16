@@ -13,9 +13,6 @@ Pre-slim full spec (shipped per-feature detail, API sketch, phase history):
 
 Companion specs (read on demand per subsystem, not before every task):
 - `research/landscape.md` — market, competitors, API patterns, pitfalls
-- `research/adazzle-rdg-study.md` — rendering-engine architecture reference
-- `research/react-datasheet-grid-study.md` — interaction-layer reference
-- `research/glide-behavior-spec.md` — the Excel behavior contract (keyboard/mouse/selection/clipboard/fill)
 - `research/registry-mechanics.md` — shadcn registry schemas, build, namespacing
 - `research/smart-data-grid-inventory.md` — the author's prior grid; carry-overs and anti-patterns
 
@@ -45,7 +42,7 @@ million-row datasets (target: smooth at 100k rows), React Native.
 | Docs | Fumadocs (Next.js), which also hosts/serves the registry |
 | Stack | React 19, TypeScript strict, Tailwind v4, pnpm, Node 22+ |
 | Repo | Single Next.js app (docs + registry in one), no monorepo |
-| Browser floor | Evergreen with CSS subgrid: Chrome 117+, Safari 16+, Firefox 71+; row cap ~1M (Chromium grid-track limit) — documented |
+| Browser floor | Evergreen with CSS subgrid: Chrome 117+, Safari 16.4+, Firefox 128+; row cap ~1M (Chromium grid-track limit) — documented |
 | Interaction state | **Zustand**, per-grid instance: vanilla `createStore` factory + context provider (multiple grids per page is a hard requirement). Store is module-private — consumers get only atomic selector hooks + one actions hook (the author's fifes-web pattern, see §4.2) |
 | URL state | **nuqs** in an optional `data-grid-url-state` registry item (syncs sort/filter/search to the URL); core stays router-agnostic |
 | Other libs | Considered and rejected for core: immer (manual spreads, matching the store pattern), @tanstack/react-virtual (windowing is tied to our grid tracks), date-fns (Intl suffices), zod (a `validate` fn suffices). Core npm deps: `zustand` only |
@@ -60,7 +57,7 @@ Per-feature shipped detail (incl. user decisions): `docs/agent-work/2026-09-18-p
 
 - Excel core: typed rows, controlled data + op deltas, cell editing (single-click-never-edits),
   cell types (text/number/checkbox/select/date), multi-range selection (RLE CompactSelection,
-  overlay-rendered), full keyboard map per `research/glide-behavior-spec.md` §2 with
+  overlay-rendered), full keyboard map with
   Excel-fidelity upgrades (Ctrl+Arrow data-boundary jumps, Delete clears range, Shift+arrows
   extend, two-stage Ctrl+A, Alt+Arrow retain-selection move, mod+Enter scroll-into-view —
   N2/N3 shipped in plan 006), dual-format clipboard (TSV+HTML write, HTML-first parse,

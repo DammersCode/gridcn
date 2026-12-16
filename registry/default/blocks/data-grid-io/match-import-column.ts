@@ -3,7 +3,7 @@ import { columnLabelText, isThenable } from "@/registry/default/blocks/data-grid
 import type { CsvDelimiter, ImportValueMode } from "./parse-import-file";
 
 /** Minimal column shape the header-matching/preview logic needs — matches `ColumnDef` structurally. */
-export type ImportTargetColumn = { id: string; headerText?: string; header: unknown };
+export type ImportTargetColumn = { id: string; headerText?: string | undefined; header: unknown };
 
 /**
  * Consumer-configurable defaults applied at PRESELECTION time only — the user can always
@@ -11,21 +11,21 @@ export type ImportTargetColumn = { id: string; headerText?: string; header: unkn
  */
 export type ImportDefaults = {
   /** Skip auto-detect and preselect this delimiter. Detect still runs if undefined. */
-  defaultDelimiter?: CsvDelimiter;
+  defaultDelimiter?: CsvDelimiter | undefined;
   /** How an Excel file's cells become text: `"formatted"` (default) applies number formats, `"raw"` reads stored values (see `ParseImportFileOptions.valueMode`). */
-  valueMode?: ImportValueMode;
+  valueMode?: ImportValueMode | undefined;
   /** Default for the header-row toggle. A number is the 0-based index of the header row: the rows above it are dropped, and that row is the header. `true` is `0`. Default `true`. */
-  defaultHeaderRow?: boolean | number;
+  defaultHeaderRow?: boolean | number | undefined;
   /** Source columns to preselect as skipped: header names (case-insensitive) or indices. */
-  defaultSkipColumns?: readonly (string | number)[];
+  defaultSkipColumns?: readonly (string | number)[] | undefined;
   /**
    * Override the initial mapping per source column; return undefined to fall back to the
    * built-in matcher, null to skip. Wins over `defaultSkipColumns`. A promise holds the mapping
-   * until it settles; a rejection falls back to the built-in matcher. `signal` aborts when a newer
+   * until it settles; a throw or a rejection falls back to the built-in matcher. `signal` aborts when a newer
    * parse of the dialog supersedes this one or the dialog unmounts; an aborted mapping is dropped.
    * Inside a grid, `gateTimeoutMs.mapColumn` aborts a pending mapping and falls back to the built-in matcher.
    */
-  mapColumn?: (header: string, index: number, ctx: GateContext) => string | null | undefined | Promise<string | null | undefined>;
+  mapColumn?: ((header: string, index: number, ctx: GateContext) => string | null | undefined | Promise<string | null | undefined>) | undefined;
 };
 
 function firstWins(columns: readonly ImportTargetColumn[], keyOf: (column: ImportTargetColumn) => string): Map<string, string> {
@@ -37,9 +37,11 @@ function firstWins(columns: readonly ImportTargetColumn[], keyOf: (column: Impor
   return map;
 }
 
+const looseKey = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
+
 /**
  * Prefills the import-column -> grid-column mapping by matching each imported header against
- * `column.headerText ?? header ?? column.id`, case-insensitively. Unmatched headers map to `null`
+ * `column.headerText ?? header ?? column.id`, case-insensitively, then again without spaces, `_`, and `-`. Unmatched headers map to `null`
  * (the dialog's '—' skip option). Each grid column can only be claimed once — a later duplicate
  * match falls back to `null` (skip) since one-source-per-grid-column is enforced everywhere.
  */
@@ -47,13 +49,25 @@ export function matchImportColumns(importHeaders: readonly string[], gridColumns
   const byLowerText = firstWins(gridColumns, (column) => columnLabelText(column).toLowerCase());
   const byLowerId = firstWins(gridColumns, (column) => column.id.toLowerCase());
 
+  const looseText = firstWins(gridColumns, (column) => looseKey(columnLabelText(column)));
+  const looseId = firstWins(gridColumns, (column) => looseKey(column.id));
+
   const claimed = new Set<string>();
-  return importHeaders.map((header) => {
-    const key = header.trim().toLowerCase();
-    const gridColumnId = byLowerText.get(key) ?? byLowerId.get(key) ?? null;
-    if (gridColumnId === null || claimed.has(gridColumnId)) return null;
+  const claim = (gridColumnId: string | undefined): string | null => {
+    if (gridColumnId === undefined || claimed.has(gridColumnId)) return null;
     claimed.add(gridColumnId);
     return gridColumnId;
+  };
+  const exact = importHeaders.map((header) => {
+    const key = header.trim().toLowerCase();
+    return byLowerText.get(key) ?? byLowerId.get(key);
+  });
+  const claimedExact = exact.map((gridColumnId) => (gridColumnId === undefined ? undefined : claim(gridColumnId)));
+  return importHeaders.map((header, index) => {
+    const claimedId = claimedExact[index];
+    if (claimedId !== undefined) return claimedId;
+    const loose = looseKey(header);
+    return claim(looseText.get(loose) ?? looseId.get(loose));
   });
 }
 
@@ -74,16 +88,18 @@ function isDefaultSkipped(header: string, index: number, defaultSkipColumns: rea
 export function applyImportOptions(
   importHeaders: readonly string[],
   gridColumns: readonly ImportTargetColumn[],
-  options: { defaultSkipColumns?: readonly (string | number)[]; mapColumn?: (header: string, index: number) => string | null | undefined } = {},
+  options: { defaultSkipColumns?: readonly (string | number)[] | undefined; mapColumn?: ((header: string, index: number) => string | null | undefined) | undefined } = {},
 ): (string | null)[] {
-  return resolveImportMapping(importHeaders, gridColumns, options) as (string | null)[];
+  const mapping = resolveImportMapping(importHeaders, gridColumns, options);
+  if (!Array.isArray(mapping)) throw new TypeError("[data-grid-io] mapColumn returned a promise, so applyImportOptions has no mapping. Return the column id synchronously.");
+  return mapping;
 }
 
-/** {@link applyImportOptions} for a `mapColumn` that may answer with a promise: a Promise when any column does, else the plain array. */
+/** {@link applyImportOptions} for a `mapColumn` that can answer with a promise: a Promise when any column does, else the plain array. */
 export function resolveImportMapping(
   importHeaders: readonly string[],
   gridColumns: readonly ImportTargetColumn[],
-  options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn"> & { signal?: AbortSignal } = {},
+  options: Pick<ImportDefaults, "defaultSkipColumns" | "mapColumn"> & { signal?: AbortSignal | undefined } = {},
 ): (string | null)[] | Promise<(string | null)[]> {
   const { defaultSkipColumns, mapColumn } = options;
   const gateCtx: GateContext = { signal: options.signal ?? new AbortController().signal };
@@ -92,15 +108,23 @@ export function resolveImportMapping(
     const header = importHeaders[index] ?? "";
     return defaultSkipColumns && isDefaultSkipped(header, index, defaultSkipColumns) ? null : gridColumnId;
   });
-  const overrides = matched.map((_, index) => mapColumn?.(importHeaders[index] ?? "", index, gateCtx));
+  const overrides: (string | null | undefined | Promise<string | null | undefined>)[] = [];
+  try {
+    for (const [index, header] of importHeaders.entries()) overrides.push(mapColumn?.(header, index, gateCtx));
+  } catch (error) {
+    for (const pending of overrides.filter((override) => isThenable(override))) void Promise.resolve(pending).then(undefined, () => {});
+    throw error;
+  }
   const combine = (resolved: readonly (string | null | undefined)[]) => {
     const claimed = new Set<string>();
     return overridden.map((kept, index) => {
-      const id = resolved[index] === undefined ? kept : resolved[index]!;
+      const answer = resolved[index];
+      const id = answer === undefined ? kept : answer;
       if (id === null || claimed.has(id)) return null;
       claimed.add(id);
       return id;
     });
   };
-  return overrides.some((override) => isThenable(override)) ? Promise.all(overrides).then(combine) : combine(overrides as (string | null | undefined)[]);
+  const settled = overrides.filter((override): override is string | null | undefined => !isThenable(override));
+  return settled.length === overrides.length ? combine(settled) : Promise.all(overrides).then(combine);
 }

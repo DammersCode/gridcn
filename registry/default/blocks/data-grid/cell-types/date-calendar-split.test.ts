@@ -34,5 +34,15 @@ describe("date editor bundle", () => {
         .map((specifier) => `${file}: ${specifier}`),
     );
     expect(aliased).toEqual([]);
+  }, 30_000);
+});
+
+describe("select editor bundle", () => {
+  it("loads the editor on demand, so a grid without an open select editor ships no select popup", () => {
+    const source = readFileSync(join(BLOCKS, "data-grid/cell-types/select.tsx"), "utf8");
+    expect(source).not.toMatch(/^import[^;]*["']@\/components\/ui\/select["']/m);
+    expect(source).toMatch(/import\(\s*["']\.\/select-editor["']\s*\)/);
+    const registry = readFileSync(join(process.cwd(), "registry.json"), "utf8");
+    expect(registry).toContain('"path": "registry/default/blocks/data-grid/cell-types/select-editor.tsx"');
   });
 });

@@ -8,10 +8,11 @@ import {
   DataGridBody,
   defineColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { DataGridHeaderDropdown } from "./data-grid-context-menu";
+import { DataGridContextMenu, DataGridHeaderDropdown } from "./data-grid-context-menu";
 import { GRID_ATTR, gridAttrSelector } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 // real stylesheet so Tailwind's `grid`/`group-hover` utilities actually apply
 import "@/app/global.css";
+import { pointerMovesCarryMovement } from "@/registry/default/blocks/data-grid/test/engine.test-helper";
 
 type Row = { id: string; name: string; email: string };
 
@@ -42,6 +43,10 @@ function menuItem(name: string): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(name));
 }
 
+const frames = async (count: number) => {
+  for (let i = 0; i < count; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
 describe("DataGridHeaderDropdown", () => {
   it.each([
     ["Shift+Space", "{Shift>}[Space]{/Shift}"],
@@ -53,6 +58,21 @@ describe("DataGridHeaderDropdown", () => {
     await userEvent.keyboard(keys);
     await vi.waitFor(() => expect(menuItem("Sort")).toBeDefined());
     expect(document.querySelectorAll('[aria-selected="true"]').length).toBe(0);
+  });
+
+  it("labels the trigger with the columnMenuAriaLabel of the enclosing DataGridContextMenu", async () => {
+    await render(
+      <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+        <DataGridContextMenu labels={{ columnMenuAriaLabel: (header) => `Menü ${header}` }}>
+          <DataGridRoot className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridContextMenu>
+      </DataGridProvider>,
+    );
+    const triggers = [...document.querySelectorAll<HTMLElement>(gridAttrSelector("headerMenuTrigger"))];
+    expect(triggers.map((trigger) => trigger.getAttribute("aria-label"))).toEqual(["Menü Name", "Menü Email"]);
   });
 
   it("merges className into the menu content", async () => {
@@ -106,6 +126,53 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="email"]')).toBeNull());
   });
 
+  it("keeps the menu inside a 320px viewport and truncates a long label with a title", async () => {
+    await page.viewport(320, 600);
+    try {
+      const longLabel = "Recalculate every derived value in this column from the server copy";
+      await render(
+        <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
+          <DataGridRoot aria-label="Rows" className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} getHeaderMenuItems={(_ctx, defaults) => [...defaults, { id: "long", label: longLabel, onClick: () => {} }]} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>,
+      );
+      await userEvent.click(document.querySelector<HTMLElement>(`[data-column-id="name"] ${gridAttrSelector("headerMenuTrigger")}`)!);
+      await vi.waitFor(() => expect(menuItem(longLabel)).toBeDefined());
+      await frames(2);
+      const popup = document.querySelector<HTMLElement>("[data-grid-header-dropdown]")!.getBoundingClientRect();
+      expect(popup.left).toBeGreaterThanOrEqual(0);
+      expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
+      const label = menuItem(longLabel)!.querySelector<HTMLElement>("[class*=truncate]")!;
+      await userEvent.hover(label);
+      expect(label.title).toBe(longLabel);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it("widens a flex column from its shown width", async () => {
+    const flexColumns = defineColumns<Row>()([{ id: "name", header: "Name", accessorKey: "name", type: "text", width: 100, flex: 1 }] as const);
+    await render(
+      <div style={{ width: 400 }}>
+        <DataGridProvider data={makeRows()} columns={flexColumns} getRowId={(r) => r.id}>
+          <DataGridRoot className="h-75" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </div>,
+    );
+    const header = () => document.querySelector<HTMLElement>('[role="columnheader"][data-column-id="name"]')!;
+    await vi.waitFor(() => expect(header().getBoundingClientRect().width).toBeGreaterThan(200));
+    const shown = header().getBoundingClientRect().width;
+    await userEvent.click(header().querySelector<HTMLElement>(gridAttrSelector("headerMenuTrigger"))!);
+    await vi.waitFor(() => expect(menuItem("Widen column")).toBeTruthy());
+    menuItem("Widen column")!.click();
+    await vi.waitFor(() => expect(header().getBoundingClientRect().width).toBeGreaterThan(shown));
+  });
+
   it("reuses the same items as the header context menu (Sort/Pin/Hide/Autosize)", async () => {
     await renderGrid();
     await vi.waitFor(() => expect(document.querySelector('[data-column-id="name"]')).toBeTruthy());
@@ -150,11 +217,39 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeTruthy());
     await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
     await userEvent.keyboard("{ArrowDown}");
-    expect(document.activeElement).toBe(menuItem("Sort descending"));
+    // the menu moves focus in a later frame
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort descending")));
 
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
     await vi.waitFor(() => expect(document.activeElement).toBe(emailCell()));
+  });
+
+  it("a keyboard-opened menu keeps its first item focused under a resting pointer, and a real pointer move highlights again", async ({ skip }) => {
+    skip(!(await pointerMovesCarryMovement()), "mouse moves carry no movement here, and the menu reads a move without one as a resting pointer");
+    const emailCell = () => document.querySelector<HTMLElement>('[role="gridcell"][aria-colindex="2"]')!;
+    const openMenu = () => userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
+    // a first mount measures where the menu's first separator opens
+    const first = await renderGrid();
+    await userEvent.click(emailCell());
+    await openMenu();
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
+    const separator = document.querySelector('[data-grid-header-dropdown] [role="separator"]')!.getBoundingClientRect();
+    await first.unmount();
+
+    await renderGrid();
+    await userEvent.click(emailCell());
+    // the pointer rests on that spot, so the popup opens under it
+    await userEvent.hover(document.documentElement, { position: { x: separator.x + separator.width / 2, y: separator.y + separator.height / 2 } });
+    await openMenu();
+    await vi.waitFor(() => expect(document.activeElement).toBe(menuItem("Sort ascending")));
+    await frames(5);
+    expect(document.activeElement).toBe(menuItem("Sort ascending"));
+
+    // a real move sends several events: the first wakes hover, the next highlights
+    await userEvent.hover(menuItem("Pin to start")!, { position: { x: 8, y: 8 } });
+    await userEvent.hover(menuItem("Pin to start")!);
+    await vi.waitFor(() => expect(menuItem("Pin to start")).toHaveAttribute("data-highlighted"));
   });
 
   it("an outside click on another focusable element closes a keyboard-opened menu without stealing focus back", async () => {
@@ -177,7 +272,7 @@ describe("DataGridHeaderDropdown", () => {
       outside.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }));
       outside.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await frames(10);
       expect(focusedAfterOutsidePress).toEqual([]);
       expect(document.activeElement).toBe(outside);
     } finally {
@@ -193,7 +288,8 @@ describe("DataGridHeaderDropdown", () => {
     const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
     await vi.waitFor(() => expect(grid.scrollHeight).toBeGreaterThan(5000));
     grid.scrollTop = 4000;
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(grid.scrollTop).toBeGreaterThan(1000));
+    await frames(3);
     const before = grid.scrollTop;
     expect(before).toBeGreaterThan(1000);
 
@@ -201,7 +297,7 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeTruthy());
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuItem("Sort ascending")).toBeUndefined());
-    await new Promise((r) => setTimeout(r, 100));
+    await frames(10);
     expect(grid.scrollTop).toBe(before);
   });
 
@@ -228,7 +324,7 @@ describe("DataGridHeaderDropdown", () => {
     expect(grid.scrollLeft).toBeLessThan(200);
   });
 
-  it("Shift+Alt+ArrowDown warns in development when no header menu is wired", async () => {
+  it("Shift+Alt+ArrowDown sorts the active column without a warning when no header menu is wired", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await render(
       <DataGridProvider data={makeRows()} columns={columns} getRowId={(r) => r.id}>
@@ -241,7 +337,8 @@ describe("DataGridHeaderDropdown", () => {
     await vi.waitFor(() => expect(document.querySelector('[role="gridcell"]')).toBeTruthy());
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"]')!);
     await userEvent.keyboard("{Shift>}{Alt>}{ArrowDown}{/Alt}{/Shift}");
-    await vi.waitFor(() => expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(true));
+    await vi.waitFor(() => expect(document.querySelector('[role="columnheader"][aria-sort="ascending"]')).toBeTruthy());
+    expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(false);
     warn.mockRestore();
   });
 
@@ -259,7 +356,7 @@ describe("DataGridHeaderDropdown", () => {
     await userEvent.click(document.querySelector<HTMLElement>('[role="gridcell"]')!);
     document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, altKey: true, bubbles: true }));
     await view.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await frames(10);
     expect(warn.mock.calls.some(([message]) => String(message).includes("column menu"))).toBe(false);
     warn.mockRestore();
   });

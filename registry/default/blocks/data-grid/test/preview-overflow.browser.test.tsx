@@ -15,13 +15,20 @@ it("an overflowing preview is not clipped on its left edge", async () => {
   host.style.width = "700px";
   document.body.appendChild(host);
   await render(<PreviewTabs preview={<DataGridDemo />} code={<pre>code</pre>} align="center" />, { container: host });
-  await new Promise((r) => setTimeout(r, 600));
+  const gridBox = () => document.querySelector('[role="grid"]')?.getBoundingClientRect();
+  let last = "";
+  for (let stable = 0; stable < 5; ) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const now = JSON.stringify(gridBox() ?? "");
+    stable = gridBox() && now === last ? stable + 1 : 0;
+    last = now;
+  }
 
   const panel = document.querySelector('[class*="overflow-x-auto"]') as HTMLElement;
   const grid = document.querySelector('[role="grid"]') as HTMLElement;
   const panelBox = panel.getBoundingClientRect();
-  const gridBox = grid.getBoundingClientRect();
+  const gridRect = grid.getBoundingClientRect();
 
   // the grid's left edge must sit at or right of the panel's content box, never before it
-  expect(gridBox.left).toBeGreaterThanOrEqual(panelBox.left - 1);
+  expect(gridRect.left).toBeGreaterThanOrEqual(panelBox.left - 1);
 });

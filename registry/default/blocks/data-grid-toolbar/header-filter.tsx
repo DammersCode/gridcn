@@ -1,29 +1,34 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useDirection } from "@base-ui/react/direction-provider";
 import { Filter } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useDataGridActions, useDataGridApi, useDataGridCellTypes, useDataGridLabels, type AnyColumnDef } from "@/registry/default/blocks/data-grid/data-grid";
+import { useDataGridActions, useDataGridApi, useDataGridCellTypes, type AnyColumnDef, type DataGridToolbarLabels, type DeepPartialLabels, type GridErrorEvent } from "@/registry/default/blocks/data-grid/data-grid";
 import {
   GRID_ATTR,
   columnLabelText,
   forEachFilterSpec,
+  gridAttrSelector,
   isComposingKey,
   isFilterGroup,
+  isPressOutsideGrid,
   pruneFilterSpecs,
   resolveFilterOperators,
   useDataGridIsColumnFiltered,
   useDataGridSelector,
   useDataGridStoreApi,
+  usePressedControl,
 } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, type SetFilterOperatorChoice } from "./apply-set-filter";
-import { columnMatchCase, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
+import { MAX_SET_FILTER_ENTRIES, checkedKeysFromFilters, planServerSetFilter, planSetFilter, planSetValuesToggles, setValuesOperator, type SetFilterOperatorChoice, type SetFilterPlan } from "./apply-set-filter";
+import { columnMatchCase, columnSetValues, distinctColumnValues, isOwnSetFilter } from "./distinct-values";
 import { useServerFilterValues, useServerFilterValuesEnabled } from "./server-filter-values";
 import { SetFilterList, filterSetOptions, useDebouncedSearch, type SetFilterOption } from "./set-filter-list";
+import { ToolbarLabelsContext, useToolbarLabels } from "./toolbar-labels";
 
 /** Props for {@link DataGridHeaderFilter} — matches the core's `renderHeaderFilter` render-prop ctx exactly. */
 export type DataGridHeaderFilterProps = {
@@ -32,14 +37,18 @@ export type DataGridHeaderFilterProps = {
   /** The column's visible-column index. */
   index: number;
   /** Merged into the class list of the trigger button. */
-  className?: string;
-  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. Default `"auto"`. */
-  setFilterOperator?: SetFilterOperatorChoice;
+  className?: string | undefined;
+  /** Operator of the set entry the popover writes. `"auto"` picks the shorter of the checked and unchecked lists. A column with `filter.setValues` ignores it: it writes `isAnyOf` when the column allows it, else `isNoneOf` of the unchecked values, keeps its `isNoneOf` row as `isNoneOf`, keeps the operator of each row when it holds several set rows, and writes nothing until a value is toggled. A server or partial value list on a column with several set rows also keeps the operator of each row. Default `"auto"`. */
+  setFilterOperator?: SetFilterOperatorChoice | undefined;
+  /** Receives a failed `fetchFilterValues` request as a `filter-values-load-failed` event, in place of the grid's `onError`. */
+  onError?: ((event: GridErrorEvent) => void) | undefined;
+  /** Overrides the toolbar strings of this header filter, its popover, and its `filter-values-load-failed` message. A key set to `undefined` keeps its default. */
+  labels?: DeepPartialLabels<DataGridToolbarLabels> | undefined;
 };
 
-function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: SetFilterOperatorChoice; onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
-  const { column, onClose, searchRef, setFilterOperator } = props;
-  const labels = useDataGridLabels().toolbar;
+function HeaderFilterBody(props: Pick<DataGridHeaderFilterProps, "column" | "setFilterOperator" | "onError"> & { onClose: () => void; searchRef: RefObject<HTMLInputElement | null> }): ReactNode {
+  const { column, onClose, searchRef, setFilterOperator, onError } = props;
+  const labels = useToolbarLabels().toolbar;
   const locale = useDataGridSelector((s) => s.locale);
   const cellTypes = useDataGridCellTypes();
   const storeApi = useDataGridStoreApi();
@@ -57,7 +66,7 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
       if (isFilterGroup(node)) forEachFilterSpec([node], (f) => void (inGroup = inGroup || f.columnId === column.id));
     }
     if (serverEnabled) {
-      return { values: [], capped: false, hasHoles: false, inGroup, partial: false, keys: [] as string[], texts: new Map<string, string>(), openFilters: state.filterState, initiallyChecked: new Set<string>() };
+      return { values: [], capped: false, hasHoles: false, inGroup, partial: false, keys: Array.of<string>(), texts: new Map<string, string>(), openFilters: state.filterState, initiallyChecked: new Set<string>() };
     }
     const distinct = distinctColumnValues(state, column.id, false);
     const keys = distinct.values.map((value) => value.key);
@@ -67,7 +76,7 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const search = useDebouncedSearch();
   const { query } = search;
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const server = useServerFilterValues(column, query, overrides, false);
+  const server = useServerFilterValues(column, query, overrides, false, onError);
   const localOptions = useMemo<SetFilterOption[]>(
     () => loaded.values.map((value) => (value.key === "" ? { ...value, label: labels.headerFilterBlanks } : value)),
     [loaded.values, labels.headerFilterBlanks],
@@ -75,25 +84,37 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
   const options: readonly SetFilterOption[] = server ? server.options : localOptions;
 
   const known = server ? server.known : loaded.texts;
-  const checked = useMemo<ReadonlySet<string>>(() => {
-    // A server list may be partial, so without a set entry nothing starts checked.
+  const initiallyChecked = useMemo<ReadonlySet<string>>(() => {
+    // A server list can hold only some values, so without a set entry nothing starts checked.
     const hasEntry = loaded.openFilters.some((node) => isOwnSetFilter(node, column.id));
-    const next = server ? (hasEntry ? checkedKeysFromFilters(loaded.openFilters, column.id, [...known.keys()], matchCase) : new Set<string>()) : new Set(loaded.initiallyChecked);
+    return server ? (hasEntry ? checkedKeysFromFilters(loaded.openFilters, column.id, [...known.keys()], matchCase) : new Set<string>()) : loaded.initiallyChecked;
+  }, [server, known, loaded.openFilters, loaded.initiallyChecked, column.id, matchCase]);
+  const checked = useMemo<ReadonlySet<string>>(() => {
+    const next = new Set(initiallyChecked);
     for (const [key, on] of overrides) {
       if (on) next.add(key);
       else next.delete(key);
     }
     return next;
-  }, [server, known, loaded.openFilters, loaded.initiallyChecked, column.id, overrides, matchCase]);
+  }, [initiallyChecked, overrides]);
   const [applyBlocked, setApplyBlocked] = useState(false);
   const visible = useMemo(() => (server ? options : filterSetOptions(options, query)), [server, options, query]);
   const checkedVisible = visible.reduce((count, option) => count + (checked.has(option.key) ? 1 : 0), 0);
 
   const allowed = resolveFilterOperators(column, cellTypes[column.type ?? "text"]);
-  const planFor = (filters: typeof loaded.openFilters) =>
-    server
-      ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator: setFilterOperator })
-      : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator: setFilterOperator });
+  const hasSetValues = columnSetValues(column, cellTypes) !== undefined;
+  const toggled = [...overrides].some(([key, on]) => on !== initiallyChecked.has(key));
+  const planFor = (filters: typeof loaded.openFilters): SetFilterPlan => {
+    // For a cell with several values, rewriting a set row changes its meaning, so only a toggle writes one.
+    if (hasSetValues && !toggled) return { status: "unchanged" };
+    // a partial list cannot rebuild several set rows into one, so each row takes the toggles
+    const several = hasSetValues || server || loaded.partial ? planSetValuesToggles({ filters, columnId: column.id, known, toggles: overrides, matchCase }) : undefined;
+    if (several) return several;
+    const operator = hasSetValues ? setValuesOperator(filters, column.id) : setFilterOperator;
+    return server
+      ? planServerSetFilter({ filters, columnId: column.id, known, checked, allowed, matchCase, operator })
+      : planSetFilter({ filters, columnId: column.id, keys: loaded.keys, texts: loaded.texts, checked, allowed, matchCase, operator });
+  };
   const plan = planFor(loaded.openFilters);
   const tooMany = applyBlocked || (plan.status === "blocked" && plan.reason === "too-many");
   const canApply = plan.status !== "blocked";
@@ -122,12 +143,12 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
       setApplyBlocked(true);
       return;
     }
-    if (fresh.status === "apply") actions.setFilters(fresh.filters);
+    if (fresh.status === "apply") actions.setFilterState(fresh.filters);
     onClose();
   };
 
   const clear = () => {
-    actions.setFilters(pruneFilterSpecs(storeApi.getState().filterState, (filter) => filter.columnId !== column.id));
+    actions.setFilterState(pruneFilterSpecs(storeApi.getState().filterState, (filter) => filter.columnId !== column.id));
     onClose();
   };
 
@@ -190,9 +211,18 @@ function HeaderFilterBody(props: { column: AnyColumnDef; setFilterOperator?: Set
  * list of the column's distinct values. Wire via
  * `<DataGridRoot renderHeaderFilter={(ctx) => <DataGridHeaderFilter {...ctx} />}>`.
  */
-export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNode {
+export function DataGridHeaderFilter({ labels, ...props }: DataGridHeaderFilterProps): ReactNode {
+  const inherited = useContext(ToolbarLabelsContext);
+  return (
+    <ToolbarLabelsContext value={labels ?? inherited}>
+      <HeaderFilterTrigger {...props} />
+    </ToolbarLabelsContext>
+  );
+}
+
+function HeaderFilterTrigger(props: Omit<DataGridHeaderFilterProps, "labels">): ReactNode {
   const { column, className } = props;
-  const labels = useDataGridLabels().toolbar;
+  const labels = useToolbarLabels().toolbar;
   const filtered = useDataGridIsColumnFiltered(column.id);
   const viewIsEmpty = useDataGridSelector((s) => s.viewIndex.length === 0);
   const api = useDataGridApi();
@@ -200,16 +230,20 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
   const keyboardOpenedRef = useRef(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const pressed = usePressedControl(gridAttrSelector("headerFilterPopup"), open);
   const columnLabel = columnLabelText(column);
+  const dir = useDirection();
 
   return (
     <Popover
       open={open}
       onOpenChange={(next, details) => {
         if (next) {
-          keyboardOpenedRef.current = (details.event?.target as HTMLElement | null)?.hasAttribute(GRID_ATTR.keyboardOpen) ?? false;
-          const focused = document.activeElement as HTMLElement | null;
-          openerRef.current = keyboardOpenedRef.current && focused?.closest("[role='columnheader']") ? focused : null;
+          const target = details.event?.target;
+          keyboardOpenedRef.current = target instanceof Element && target.hasAttribute(GRID_ATTR.keyboardOpen);
+          const focused = document.activeElement;
+          openerRef.current = keyboardOpenedRef.current && focused instanceof HTMLElement && focused.closest("[role='columnheader']") ? focused : null;
         }
         setOpen(next);
       }}
@@ -217,6 +251,7 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
       <PopoverTrigger
         render={
           <button
+            ref={triggerRef}
             type="button"
             data-grid-header-filter-trigger=""
             tabIndex={viewIsEmpty ? 0 : -1}
@@ -229,6 +264,8 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
       />
       <PopoverContent
         data-grid-header-filter-popup=""
+        // the popup portals to body, so it takes the grid direction for its layout
+        dir={dir}
         align="start"
         initialFocus={searchRef}
         aria-label={labels.headerFilterAriaLabel(columnLabel, false)}
@@ -237,15 +274,16 @@ export function DataGridHeaderFilter(props: DataGridHeaderFilterProps): ReactNod
         finalFocus={() => {
           if (!keyboardOpenedRef.current) return true;
           const active = document.activeElement;
-          const focusIsFree = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
-          if (focusIsFree) {
+          const focusOnPage = !active || active === document.body || active.closest("[data-grid-header-filter-popup], [data-grid-header-filter-trigger]") !== null;
+          // Safari leaves the focus on the page after a press on a button outside the grid
+          if (focusOnPage && !isPressOutsideGrid(pressed.current, triggerRef.current)) {
             if (openerRef.current?.isConnected) openerRef.current.focus();
             else api.focus();
           }
           return false;
         }}
       >
-        <HeaderFilterBody column={column} setFilterOperator={props.setFilterOperator} onClose={() => setOpen(false)} searchRef={searchRef} />
+        <HeaderFilterBody column={column} setFilterOperator={props.setFilterOperator} onError={props.onError} onClose={() => setOpen(false)} searchRef={searchRef} />
       </PopoverContent>
     </Popover>
   );

@@ -6,7 +6,7 @@ type: feature
 aliases: ["sort list", "multi sort", "multi-column sort", "sort by column", "sort by default"]
 ---
 
-Users order rows by one column or by several. Every grid sorts its `data` by `sortState`. With `headerClickBehavior="sort"`, a header click sets that state. The `data-grid-sort-list` add-on adds a toolbar button with a popover that adds, removes, and reorders sorts without the headers.
+Users order rows by one column or by several. Every grid sorts its `data` by `sortState`. A header click sets that state. The `data-grid-sort-list` add-on adds a toolbar button with a popover that adds, removes, and reorders sorts without the headers.
 
 <ComponentPreview name="data-grid-sort-list-demo" />
 
@@ -45,13 +45,12 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
     <DataGridProvider
       defaultData={rows}
       columns={columns}
-      headerClickBehavior="sort"
       defaultSortState={[{ columnId: "age", direction: "desc" }]}
     >
       <DataGridToolbar>
         <DataGridSortList />
       </DataGridToolbar>
-      <DataGridRoot className="h-96">
+      <DataGridRoot aria-label="Rows" className="h-96">
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -62,11 +61,32 @@ export function PeopleGrid({ rows }: { rows: Person[] }) {
 
 ## Sort from the headers [#sorting]
 
-The default `headerClickBehavior` is `"select"`, so a header click selects the column. With `"sort"`, a plain click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place.
+By default, a plain header click cycles the column: ascending first, then descending, then no sort. <kbd>Shift</kbd>+click adds the column to the sort. A new column joins at the end, so the first sort stays primary. Another <kbd>Shift</kbd>+click cycles that column in place.
 
-A string header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
+The `enableMultiSort` grid prop, default `true`, turns multi-column sort off with `false`: <kbd>Shift</kbd>+click then replaces the sort. <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>PageDown</kbd> (`addSort`) does the same from the keyboard for the active column. `defaultSortState`, `setSortState`, and a URL or saved-view restore keep only the first sort. A controlled `sortState`, and sorts applied before the prop turns `false`, stay until removed.
 
-`sortable: false` on a column removes it from the header click and from the sort list. Code can still sort it with `actions.setSorts()`, and the header then shows the arrow and `aria-sort`. Read the sorts with `useDataGridSortState()`.
+`sortingOrder` on a column sets the cycle of a header click. `["asc", "desc"]` leaves out the unsorted step. `actions.toggleSort` and the `addSort` key follow the same cycle. An empty list keeps the default cycle. To set it for every column, pass it in `defaultColumn`. This date column sorts newest first:
+
+```tsx
+import { defineColumns } from "@/components/data-grid/data-grid";
+
+type Task = { id: string; title: string; updatedAt: string };
+
+const columns = defineColumns<Task>()([
+  { id: "title", header: "Title", accessorKey: "title" },
+  {
+    id: "updatedAt",
+    header: "Updated",
+    accessorKey: "updatedAt",
+    type: "date",
+    sortingOrder: ["desc", "asc", null],
+  },
+]);
+```
+
+A header shows a sort arrow on every sorted column, whatever `headerClickBehavior` says. A sort from the sort list, the URL, or code shows the arrow too.
+
+`sortable: false` on a column removes it from the header click and from the sort list. Code can still sort it with `actions.setSortState()`, and the header then shows the arrow and `aria-sort`. Read the sorts with `useDataGridSortState()`.
 
 ## Sort order
 
@@ -90,7 +110,9 @@ To follow the browser language, read `navigator.language` after mount and pass i
 
 ## Sort list
 
-`DataGridSortList` belongs in a `DataGridToolbar`. The button shows a count badge once a sort is active. Each row of the popover has a column select, a direction select, a remove button, and a drag handle. A column appears in one row only, and `sortable: false` columns do not appear. The popover also has "Add sort" and "Clear all" buttons. Under a pivot, the list offers the pivot column with the name from `labels.pivot.sortColumn`, and its sort orders the generated columns. Generated columns do not appear.
+`DataGridSortList` belongs in a `DataGridToolbar`. The button shows a count badge once a sort is active. Each row of the popover has a column select, a direction select, a remove button, and a drag handle. During a drag the rows stay in place, and a line shows where the row lands. The sort changes once, on drop. A column appears in one row only, and `sortable: false` columns do not appear. The popover also has an "Add sort" button and, while a sort exists, a "Clear all" button.
+
+With `enableMultiSort={false}`, "Add sort" shows only while no sort exists, and focus moves to the new row. Under a pivot, the list offers the pivot column with the name from `labels.pivot.sortColumn`, and its sort orders the generated columns. Generated columns do not appear.
 
 The list reads and writes the same state as the headers, so both stay in step. The order of the rows is the sort precedence.
 
@@ -113,15 +135,15 @@ Each move announces the new place through a polite live region. Set the text wit
 
 ## Controlled and initial sort
 
-`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes.
+`defaultSortState` seeds the sort once, and later changes to it have no effect. `sortState` makes the prop the source of truth. `onSortStateChange(next)` fires on every user change in both cases. A controlled grid reorders its rows only after the `sortState` prop changes. A column that `sortState`, `defaultSortState`, or `setSortState` names twice keeps its first sort.
 
 ## Server mode
 
-If your server orders the rows, set `sortMode="server"`. The grid tracks the sort spec and never reorders `data`. The header cycle, `aria-sort`, the sort arrow, the sort list, and `onSortChange` all work as in client mode.
+If your server orders the rows, set `sortMode="server"`. The grid tracks the sort spec and never reorders `data`. The header cycle, `aria-sort`, the sort arrow, the sort list, and `onSortStateChange` all work as in client mode.
 
 A grid with a `totalRowCount` prop defaults `sortMode` to `"server"`, because its `data` holds only part of the result. To sort the rows in `data` in the browser, set `sortMode="client"`.
 
-The request is the `SortSpec[]` that `onSortChange` receives. The answer is the rows, already in that order. `sortLocale` and `locale` do not reach the server: your server picks the collation of its own sort. The grid still uses `sortLocale` for the value lists of the header filter and the filter menu, and for text range filters under `filterMode="client"`.
+The request is the `SortSpec[]` that `onSortStateChange` receives. The answer is the rows, already in that order. `sortLocale` and `locale` do not reach the server: your server picks the collation of its own sort. The grid still uses `sortLocale` for the value lists of the header filter and the filter menu, and for text range filters under `filterMode="client"`.
 
 `useDataGridServerRows` sets `sortMode`, `filterMode`, and the controlled sort for you. It passes each fetch the spec as `request.spec.sorts`. Make that order total, because the hook keeps only the first row of a repeated row id. See [Query server rows](/docs/data-modes/query-server-rows) for the full flow.
 
@@ -129,5 +151,5 @@ The request is the `SortSpec[]` that `onSortChange` receives. The answer is the 
 
 - [Sort list options](/docs/add-options/sort-filter-search/sort-list-options): the full prop list
 - [Filtering](/docs/sort-filter-search/filtering): hide rows by value
-- [Sort and filter events](/docs/events-state/sort-filter-events): `onSortChange` and its siblings
+- [Sort and filter events](/docs/events-state/sort-filter-events): `onSortStateChange` and its siblings
 - [Query server rows](/docs/data-modes/query-server-rows): the server flow

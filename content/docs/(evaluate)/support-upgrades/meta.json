@@ -10,6 +10,11 @@
     "breaking-changes-2-0",
     "breaking-changes-2-0-addons",
     "breaking-changes-2-1",
+    "breaking-changes-2-2",
+    "breaking-changes-2-2-data",
+    "breaking-changes-2-2-api",
+    "breaking-changes-2-2-text",
+    "breaking-changes-2-2-addons",
     "adopt-grid-existing-table",
     "security-policy",
     "license-credits"

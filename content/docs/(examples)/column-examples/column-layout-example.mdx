@@ -63,6 +63,7 @@ function saveLayout(layout: ColumnLayout) {
 export function PeopleGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
       defaultData={rows}
       columns={columns}
       className="h-60"

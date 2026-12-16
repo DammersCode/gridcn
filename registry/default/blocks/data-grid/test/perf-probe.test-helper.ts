@@ -55,6 +55,9 @@ export async function measureScrollFps(grid: HTMLElement, deltaPerFrame: number,
   return (frames / elapsedMs) * 1000;
 }
 
+/** Whether the engine reports `longtask` entries; WebKit and Firefox do not, so a long-task total there is always 0. */
+export const longTasksObservable = PerformanceObserver.supportedEntryTypes.includes("longtask");
+
 /**
  * rAF-paced fling scroll reporting long tasks (over 50ms) via PerformanceObserver. The tight-loop
  * probe above measures synchronous JS cost per step; this one measures wall-clock jank the way the
@@ -97,6 +100,7 @@ export type JumpSequenceResult = {
   longestFrameMs: number;
   framesOver33: number;
   framesOver50: number;
+  frames: number;
   longTaskMs: number[];
   maxRowsRendered: number;
 };
@@ -141,6 +145,7 @@ export function measureJumpSequence(grid: HTMLElement, fractions: number[], gapM
             longestFrameMs: deltas.reduce((a, b) => Math.max(a, b), 0),
             framesOver33: deltas.filter((d) => d > 33).length,
             framesOver50: deltas.filter((d) => d > 50).length,
+            frames: deltas.length,
             longTaskMs,
             maxRowsRendered,
           });

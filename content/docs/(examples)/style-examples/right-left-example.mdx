@@ -23,6 +23,8 @@ Column headers are not labels. They belong to the column definitions, so build t
 `direction` is `"ltr"` or `"rtl"`. `locale` is a BCP 47 language tag. It sets the language of number and date formats and the sort order. Take both from the same locale record as the labels. The sample sets `dir` on the element around the grid, so the page around the grid mirrors with it, and the grid follows that `dir`:
 
 ```tsx
+"use client";
+
 import { useMemo } from "react";
 import {
   DataGridBody,

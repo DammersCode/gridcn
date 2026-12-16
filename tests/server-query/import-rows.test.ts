@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { defineColumnMap, IMPORT_REFUSAL_MESSAGES, parseImportRows, QueryError } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import type { QueryError } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
+import { defineColumnMap, IMPORT_REFUSAL_MESSAGES, parseImportRows } from "@/registry/default/blocks/data-grid-server-query/data-grid-server-query";
 
 const columns = defineColumnMap({
   id: { type: "number", numeric: "int8", primaryKey: true },

@@ -20,22 +20,23 @@ mirror the change there.
 | frame reorder | The `reorder: "frame"` value of `updateCells`: the values write at once, and one re-place at the next animation frame covers every patched row. | batched reorder |
 | row group | The rows that share one group key under `groupBy`. Not a column group and not a filter group. | |
 | group row | The view row that heads a row group. It holds no data. A `viewIndex` entry below 0 names it. | |
-| group key | The stored value that the rows of a row group share. `null`, `undefined`, and `""` form one empty key. | |
+| group key | The stored value that the rows of a row group share. `null`, `undefined`, `""`, and an empty array form one empty key. | |
 | group path | The group keys from the outermost level down to one row group: one `{ columnId, key }` per level. A server request names the group whose children it reads with `groupPath`. | |
 | group level | The place of a group column in `groupBy`. The first column is level 0. | |
 | child list | The rows or the groups that a server grid holds for one open row group, or for the top level. One request reads one child list, named by `groupPath`. | |
 | generated column | A column that a pivot makes from one key of the pivot column and one aggregate. The core builds it from the server answer, or from the client buckets. It shows pivot cells and refuses every write. | |
 | pivot cell | The value of one generated column in one group row. It is the aggregate over the rows of that row group that hold the key of the column. It is empty when no value counted. | |
 | held set | The generated columns that a pivot grid shows. On a server grid the first answer after a spec change or `refresh()` sets it. Later answers map their cells into it by column id. On a client grid each full build sets it. | |
-| expanded state | `{ mode, ids }`: the row groups that differ from `mode`, named by group id. It decides which groups show their rows. | |
+| expanded state | `{ mode, ids }`: under `"collapsed"`, `ids` names the open row groups or parents. Under `"expanded"`, it names the closed ones. It decides which groups or parents show their rows. | |
+| tree row | A data row that `getParentId` places under a parent row. It keeps its data index, so editing, selection, and the clipboard treat it as any data row. | |
 | checked row | A row whose marker checkbox is on, kept in the row channel of the selection. | ticked row |
 | data mode | One way the grid gets its rows: local array, client pagination, server pagination (pages mode), scroll mode, controlled state, server sort, server filter, or write-through to your own API. `research/parity-matrix.json` lists each feature against each data mode. | source kind |
 | checked rows lifetime | How long the checked rows last: `'until-click'`, `'until-cleared'`, or `'across-filters'`. Set by the prop `checkedRowsLifetime`. | keep checks, remember checks |
 | hidden checked row | A checked row that a filter, a page change, or a window move takes out of the view. `checkedRowsLifetime="across-filters"` remembers it by row id, outside the row channel. The grid's row operations never act on it. | invisible check, filtered-out selection |
-| block move | Moving several rows so they land next to each other in their current order: `reorderRows(rows, to)`. `moveRowsBy(rows, delta)` shifts each row and keeps the gaps. | bulk move |
+| block move | Moving several rows so they land next to each other in their current order: `moveRowsAt(rows, to)`, or `moveRows(rowIds, { beforeRowId })` by id. `moveRowsBy(rows, delta)` shifts each row and keeps the gaps. | bulk move |
 | commit | Check a value with `validate` and write it to the data. | |
 | controlled / uncontrolled | `data` puts the state in your code. `defaultData` seeds the grid once. | |
-| spec | What the user chose: sort, filter, and search text. `ServerSpec` (`{ sorts, filters, searchText }`) carries it to `fetchRows`; the page or the row range travels beside it. The mode decides who applies it. | |
+| spec | What the user chose: sort, filter, and search text. `ServerSpec` (`{ sorts, filters, filterJoin, searchText, searchByWord }`) carries it to `fetchRows`; the page or the row range travels beside it. The mode decides who applies it. | |
 | request, answer | What `fetchRows` receives (`spec`, `start`, `end`, `cursor`, `signal`, plus `page` and `pageSize` in pages mode) and what it resolves (`rows`, `totalRowCount`, `hasMore`, `nextCursor`). The hook validates every answer. | response, payload |
 | block | The fixed-size slice of rows that scroll mode requests: `[k * blockSize, (k + 1) * blockSize)`. Block 0 is always the first request. While grouped, a block is a slice of one child list. | page (pages mode only), chunk |
 | pages mode | `useDataGridServerRows` with `mode: "pages"`, the default: the server answers one page per request. The data modes matrix and the sidebar call it "Server pagination". | |
@@ -77,10 +78,13 @@ mirror the change there.
 | Use | Meaning | Do not use |
 |---|---|---|
 | virtualization | Draw only the rows and columns in view, plus overscan. | windowing, windowed, row window |
-| rendered rows | The rows currently in the DOM. `onRenderedRowsChange` reports their range. The identifiers `windowStart` and `clampRectToWindow` call this range the window. | visible window |
+| rendered rows | The rows in view plus the overscan. `onRenderedRowsChange` reports their range. With virtualization off, every row is in the DOM, and the range is the rows in view plus one row on each side. The identifiers `windowStart` and `clampRectToWindow` call this range the window. | visible window |
 | overscan | Extra rows or columns drawn beyond the viewport edge. | |
 | grid origin | The row that anchors the rows canvas. It trails the first rendered row and moves only when the rendered rows drift far from it. | |
 | jump | A scroll of more than the viewport height plus 1,600 px in one scroll tick. After a jump, the grid mounts only the base overscan. | |
+| row geometry | The height and offset of each view row: `count`, `total`, `uniform`, `offsetOf`, `heightOf`, `detailOf`, `ariaIndexOf`, `indexAt`. Without `getRowHeight`, it is plain arithmetic on `rowHeight`. | row metrics |
+| auto row | A row for which `getRowHeight` returns `"auto"`. It takes `rowHeight` until it renders, then the grid measures its cells and keeps that height, at least `rowHeight`. With `"auto"` detail rows, these are the only rows the grid measures. | measured row, dynamic row |
+| detail row | The full-width panel that an open row shows below it (`renderDetail`). It is its own `role="row"`, never enters `viewIndex`, the clipboard, or fill. | expansion row |
 
 ## Structure
 
@@ -95,11 +99,14 @@ mirror the change there.
 | row marker | The narrow column at the start side that shows a row number, a checkbox, or a drag handle. | gutter |
 | drag handle | The control you drag to reorder a row or a sort entry. | grip |
 | cell type | The kind of value a column holds, for example `text` or `number`. | column type |
+| chip | The coloured label of a choice in a cell. `ChoiceChip` draws it. | |
 | accessor | The `accessorKey` or `accessorFn` that reads a column's value from a row. | |
 | band | A fixed strip of rows above or below the body, such as pinned rows. A group row never enters a band. | |
 | aggregate row | A pinned row that `aggregateRow` or `serverAggregateRow` declares. The band computes its values and reads them by column id. | totals source |
 | server aggregate | A value for a band that a server computes for the whole result of the current spec. | |
 | lookup | A cell type whose options a server searches as the user types. It stores a value and a label. | |
+| instant | One point in time, the same in every time zone. A `dateTime` cell stores it as UTC ISO text, such as `2026-11-27T13:30:00.000Z`. | |
+| wall time | The date and time that a clock in one time zone shows, such as `2026-11-27 14:30` in Berlin. On a daylight saving change, one wall time names two instants or none. | |
 | column group | A named set of columns, or of other groups, that share one header above their own headers. `columnGroups` defines it. | column span, super header |
 | header row | One level of the header block. Group levels come first, and the column headers fill the last row. | |
 | start side, end side | The two ends of the inline axis. The start side is the `pin: "start"` zone, the end side the `pin: "end"` zone; in a left-to-right page start is left and end is right, in a right-to-left page the reverse. | left side, right side (for pin sides), pinned left, pinned right |
@@ -110,9 +117,10 @@ mirror the change there.
 |---|---|---|
 | active cell | The one cell that has focus and receives typing. | focused cell, cursor |
 | anchor | The cell where a selection started. | |
+| control | An element in a cell or a header that owns its press. Buttons, links, form fields, editable elements, and focusable widget roles are controls, and so is an element with `data-grid-control`. | |
 | range | A rectangle of selected cells. | |
 | filter menu | The toolbar menu where the user builds filters from filter rows and filter groups. `DataGridFilterMenu` is the built-in one. | filter builder |
-| quick search | The toolbar search that highlights matches and never filters rows. | |
+| quick search | The toolbar search that highlights matches and, by default, hides the rows without one. | |
 | find and replace | The add-on panel that finds text through the quick search and replaces it in one match or in all matches. A replace writes one change with the source `"replace"`. | search and replace |
 | export source | The function that returns the rows of the whole result for an all-rows export. It gets the `spec` and a `signal`. | |
 | import check | The server answer to `checkImport`: the rows it refuses and the counts it reports, read before `onImport` runs. `parseImportRows` is the query-layer side. | import validation (that is `validate`), dry run |
@@ -120,7 +128,7 @@ mirror the change there.
 | filter node | One entry of `filterState`: a filter row or a filter group. | filter item, filter entry |
 | filter join | How the top-level entries of `filterState` combine: `and` (default) or `or`. `filterJoin` sets it. A filter group has its own join. | top-level connector |
 | filter group | A box of filter nodes that match together. Its join is `and` (every child must match) or `or` (any child). A group holds one more group at most. `not: true` negates it: it matches the rows its children do not match. The top level of `filterState` combines with the filter join. | filter bracket, nested filter, join operator |
-| custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, and an optional `match`. A server vocabulary uses it to name its own filters. | custom filter type, plugin operator |
+| custom operator | A filter operator a column registers in `filter.operators` with an `id`, a `label`, an `input` shape, an optional `requiresValue`, and an optional `match`. A server vocabulary uses it to name its own filters. | custom filter type, plugin operator |
 | set values | The list of values that a header filter or an `isAnyOf` input offers. They come from the loaded rows, or from `fetchFilterValues` when the grid has it. Each has a `value` (what the filter stores) and a `label` (what the list shows). | value list, facet list, distinct list |
 | header filter | The filter button in a column header. It opens a popover with the set filter of that column. `renderHeaderFilter` places it, and `DataGridHeaderFilter` is the built-in one. | column filter popup |
 | tap | A touch press that lifts within 10 px and under 500 ms. A tap selects; two taps on one cell edit. | click (for touch) |
@@ -173,7 +181,7 @@ mirror the change there.
 | ORM adapter | The add-on that runs a query plan with one ORM, such as `createDrizzleGridQuery`. Write "ORM adapter" for it and "driver adapter" for the Prisma database driver layer. | |
 | driver adapter | The Prisma layer that connects the client to a database driver. It is not an ORM adapter. | |
 | row scope | `rowScope`: equalities on `serverOnly` columns that every query of a factory adds with AND, such as the tenant. | tenant filter |
-| blank operand | The empty value (`""`, `["", ""]`, `[]`) of a filter row that the user has not filled in. The query layer gives it the meaning the grid gives it. | empty value |
+| blank operand | The empty value of a filter row that the user has not filled in. That is `""`, only accent marks U+0300 to U+036F, `["", ""]`, or `[]`, and in the grid also a custom filter with no value. The grid, `parseServerSpec`, and the query layer ignore such a filter until it has a value. A filter marked `requiresValue: false` stays active. | empty value |
 | native fragment | A piece of SQL in the type of one ORM, such as the `sql` fragment of Drizzle. `where(plan)`, `orderBy(plan)`, and `customOperators` use it. | |
 | keyset cursor | The opaque string of key texts and a plan hash that resumes a page after the last row. | offset cursor |
 | resume predicate | The OR form that selects the rows after a keyset cursor's row. | |

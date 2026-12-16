@@ -6,7 +6,7 @@ describe("find on nested pivot rows", () => {
   it("matches the label of every depth in the first column", () => {
     const store = nestedPivotStore(threeLevelLayout());
     const matches = (text: string) => {
-      store.getState().actions.setSearch(text);
+      store.getState().actions.setSearchText(text);
       return store.getState().searchMatches;
     };
     expect(matches("EU")).toEqual([{ row: 0, columnId: "region" }]);
@@ -17,9 +17,9 @@ describe("find on nested pivot rows", () => {
   it("matches the shown text of the pivot cells of every depth and skips holes and cells that did not land", () => {
     const store = nestedPivotStore(twoLevelLayout());
     const generated = store.getState().visibleColumns.map((column) => column.id);
-    store.getState().actions.setSearch("30.5");
+    store.getState().actions.setSearchText("30.5");
     expect(store.getState().searchMatches).toEqual([{ row: 0, columnId: generated[3] }]);
-    store.getState().actions.setSearch("6");
+    store.getState().actions.setSearchText("6");
     expect(store.getState().searchMatches).toEqual([{ row: 2, columnId: generated[3] }]);
   });
 

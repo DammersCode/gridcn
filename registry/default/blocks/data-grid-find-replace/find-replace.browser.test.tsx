@@ -260,8 +260,38 @@ describe("find and replace in a browser", () => {
     await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 3 cells");
     await toolbar.fill("item 1");
     await expect.element(find).toHaveValue("item 1");
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 10 cells");
     await find.fill("item 2");
     await expect.element(toolbar).toHaveValue("item 2");
+  });
+
+  it.each([false, true])("after a toolbar search of two words, Ctrl+F counts the cells Replace all changes (controlled %s)", async (controlledSearch) => {
+    await render(<Harness withToolbar controlledSearch={controlledSearch} />);
+    await page.getByLabelText("Search grid").fill("item 1");
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Control>}f{/Control}");
+    const status = page.getByRole("dialog").getByRole("status");
+    // By word, "item 21" also matches; as a phrase, 10 cells hold "item 1".
+    // a full parallel WebKit run takes more than the default second to count the matches
+    await expect.element(status, { timeout: 5000 }).toHaveTextContent("1 of 10 cells");
+    await page.getByRole("button", { name: "Toggle replace" }).click();
+    await page.getByRole("textbox", { name: "Replace with" }).fill("x");
+    await page.getByRole("button", { name: "Replace all" }).click();
+    await expect.element(status).toHaveTextContent("10 replaced");
+  });
+
+  it("closing the panel returns a toolbar search of two words to a search by word", async () => {
+    await render(<Harness withToolbar />);
+    await page.getByLabelText("Search grid").fill("item 1");
+    const matchTotal = () => document.querySelector("[data-grid-search-count]")?.textContent?.split("/")[1];
+    await expect.poll(matchTotal).toBeDefined();
+    const byWord = matchTotal();
+    await page.getByRole("gridcell").first().click();
+    await userEvent.keyboard("{Control>}f{/Control}");
+    await expect.element(page.getByRole("dialog").getByRole("status")).toHaveTextContent("1 of 10 cells");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector("[role=dialog]")).toBeNull();
+    await expect.poll(matchTotal).toBe(byWord);
   });
 
   it("clicking Replace all keeps the cell range, so scope selection replaces only inside it", async () => {

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { operatorsForColumnType } from "@/registry/default/blocks/data-grid/data-grid-sdk";
-import { MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { operatorsForColumnType, MAX_FILTER_GROUP_DEPTH } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { defineColumnMap } from "./column-map";
 import { assertCustomOperatorHandlers, createGridQuery, type GroupsAnswer, type QueryExecutor, type RowsAnswer } from "./create-grid-query";
 import { defaultOperatorsFor, describeFilterOperators } from "./describe-filter-operators";
@@ -47,6 +46,17 @@ describe("defineColumnMap", () => {
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true, native: "enum" } })).toThrow(/choices/);
     expect(() => defineColumnMap({ id: { type: "text", primaryKey: true, aggregate: "sum" } })).toThrow(/sum/);
   });
+
+  it("rejects epoch storage on a column without time", () => {
+    for (const storage of ["epoch-s", "epoch-ms"] as const) expect(() => defineColumnMap({ id: { type: "number", numeric: "int4", primaryKey: true }, d: { type: "date", storage } })).toThrow(/epoch/);
+  });
+
+  it("refuses a multiSelect column without kind and keeps a declared kind", () => {
+    expect(() => defineColumnMap({ id: { type: "text", primaryKey: true }, tags: { type: "multiSelect" } })).toThrow(
+      'defineColumnMap: column "tags" has type "multiSelect", which holds a list; data-grid-server-query maps no list column. Leave it out of the map and load and save it in your own handler',
+    );
+    expect(defineColumnMap({ id: { type: "text", primaryKey: true }, tags: { type: "multiSelect", kind: "text" } })).toBeDefined();
+  });
 });
 
 describe("describeFilterOperators", () => {
@@ -63,16 +73,24 @@ describe("describeFilterOperators", () => {
     for (const name of ["number", "date", "select", "text", "url", "longText", "checkbox", undefined]) expect(defaultOperatorsFor(name ?? "text")).toEqual(operatorsForColumnType(name));
   });
 
+  it("describes a __proto__ column as a plain own key", () => {
+    const description = describeFilterOperators(defineColumnMap({ id: { type: "number", numeric: "int8", primaryKey: true }, ["__proto__"]: { type: "text" } }));
+    expect(Object.getPrototypeOf(description)).toBe(Object.prototype);
+    expect(Object.keys(JSON.parse(JSON.stringify(description)))).toEqual(["id", "__proto__"]);
+  });
+
   it("uses the client's group depth", () => {
     expect(MAX_FILTER_DEPTH).toBe(MAX_FILTER_GROUP_DEPTH);
   });
 });
 
 describe("withColumnMap", () => {
-  it("merges operators and blocks columns the descriptor lacks", () => {
-    const merged = withColumnMap([{ id: "qty" }, { id: "computed" }, { id: "toString" }], describeFilterOperators(columns));
-    expect(merged[0]).toMatchObject({ filterable: true, sortable: true });
-    expect(merged[0]!.filterOperators).not.toContain("contains");
+  it("merges operators into filter.operators, keeps the other filter members, and blocks columns the descriptor lacks", () => {
+    const merged = withColumnMap([{ id: "qty", filter: { matchCase: true } }, { id: "computed" }, { id: "toString" }], describeFilterOperators(columns));
+    expect(merged[0]).toMatchObject({ filterable: true, sortable: true, filter: { matchCase: true } });
+    expect(merged[0]!.filter?.operators).toContain("equals");
+    expect(merged[0]!.filter?.operators).not.toContain("contains");
+    expect(merged[0]).not.toHaveProperty("filterOperators");
     expect(merged[1]).toMatchObject({ filterable: false, sortable: false });
     expect(merged[2]).toMatchObject({ filterable: false, sortable: false });
   });
@@ -143,18 +161,6 @@ describe("operands", () => {
   it("refuses an epoch-s import or write value with a fraction of a second", () => {
     expect(() => parseImportRows({ rows: [{ seen: "2024-01-01T00:00:00.500Z" }] }, { columns })).toThrow(expect.objectContaining({ code: "unsupported-value" }));
     expect(parseImportRows({ rows: [{ seen: "2024-01-01T00:00:01.000Z" }] }, { columns }).rows).toEqual([{ seen: "2024-01-01T00:00:01.000Z" }]);
-  });
-
-  it("parses an instant in linear time, a hostile text no slower than a valid one", () => {
-    const time = (text: string) => {
-      const started = performance.now();
-      for (let i = 0; i < 100_000; i++) parseInstant(text);
-      return performance.now() - started;
-    };
-    const baseline = time("2024-01-01T00:00:00.123Z");
-    for (const hostile of [`2024-01-01T00:00:00.${"1".repeat(5_000)}`, `2024-01-01T00:00:${"0".repeat(5_000)}Z`, "2024-01-01T".repeat(500)]) {
-      expect(time(hostile)).toBeLessThan(baseline * 3 + 20);
-    }
   });
 
   it("refuses an import or write with a nonzero digit past the millisecond", () => {
@@ -599,6 +605,13 @@ describe("createGridQuery pivot", () => {
   it("throws at creation when the capability is on and the keys query is missing", () => {
     const { executor } = fakeExecutor();
     expect(() => createGridQuery({ columns: pivotColumns, executor: { ...executor, capabilities: { ...executor.capabilities, pivot: true } } })).toThrow(/selectPivotKeys/);
+  });
+
+  it("refuses a pivot when the keys query is removed after creation", async () => {
+    const { executor } = pivotExecutor(["a"], 1, () => [[1]]);
+    const query = createGridQuery({ columns: pivotColumns, executor });
+    delete executor.selectPivotKeys;
+    await expect(query.fetchRows(ask())).rejects.toMatchObject({ code: "unsupported", path: ["spec"] });
   });
 });
 

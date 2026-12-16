@@ -166,7 +166,7 @@ describe("selection by key type", async () => {
       createKyselyGridQuery({ db: new Kysely({ dialect: new PGliteDialect({ pglite }) }), table: "k_case", dialect: "pg", columns }),
       prismaQuery("sqlite", "case", { type: "text" }),
       prismaQuery("pg", "case", { type: "text" }),
-    ] as unknown as Selector[];
+    ];
     for (const query of engines) {
       await expect(query.selection({ selection: allMatching(["ab"]), include: "ids" })).resolves.toEqual({ count: 1, ids: ["AB"], hasMore: false });
       await expect(query.selection({ selection: allMatching(["AB"]), include: "ids" })).resolves.toEqual({ count: 1, ids: ["ab"], hasMore: false });

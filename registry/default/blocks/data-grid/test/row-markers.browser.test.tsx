@@ -99,10 +99,7 @@ describe("row markers", () => {
     expect(marker).toHaveAttribute(GRID_ATTR.selected, "true");
   });
 
-  // a11y regression: a marker click has no `activeCell` (row/column-channel selection only), so it
-  // also focuses the grid root as a side effect (nothing else in the marker cell is focusable) —
-  // the root's roving-tabindex bootstrap (see root.tsx onFocus) must recognize this as a pointer
-  // gesture and NOT clobber the row selection back to a (0,0) single-cell selection.
+  // A marker click has no activeCell but focuses the root; the roving-tabindex bootstrap must not reset the row selection to a (0,0) cell.
   it("a marker click's resulting root focus does not clobber the row selection with a (0,0) cell selection", async () => {
     await render(
       <div style={{ height: 400 }}>
@@ -278,6 +275,8 @@ describe("row markers", () => {
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
     const markers = markerCells();
     await markers[0]!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: true, pointerId: 1 }));
+    // a press left open keeps its row drag running, and in WebKit the real click's move then joined that drag
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, ctrlKey: true, pointerId: 1 }));
     await userEvent.click(markers[2]!.querySelector<HTMLElement>('[role="checkbox"]')!);
 
     const after = markerCells();
@@ -458,7 +457,7 @@ describe("header multi-column drag select", () => {
   it("plain click selects a single column", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -480,7 +479,7 @@ describe("header multi-column drag select", () => {
   it("press+drag across headers selects the contiguous column range", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(5)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -705,9 +704,9 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
     const selectedCount = () => markerCells().filter((m) => m.hasAttribute("data-row-selected")).length;
 
     await checkbox(0).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
-    await moveTo(checkbox(4)!); // drag down: rows 0-4
+    await moveTo(checkbox(4)); // drag down: rows 0-4
     await expect.poll(() => selectedCount(), { timeout: 2000 }).toBe(5);
-    await moveTo(checkbox(2)!); // drag back up: rows 3-4 must de-select
+    await moveTo(checkbox(2)); // drag back up: rows 3-4 must de-select
     await expect.poll(() => selectedCount(), { timeout: 2000 }).toBe(3);
     document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
     expect(selectedCount()).toBe(3);
@@ -716,7 +715,7 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
   it("a column header select drag with a synthetic pointer id (capture refused) still selects columns", async () => {
     await render(
       <div style={{ height: 400 }}>
-        <DataGrid data={makeRows(10)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" />
+        <DataGrid data={makeRows(10)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" headerClickBehavior="select" />
       </div>,
     );
     await expect.element(page.getByRole("grid")).toBeInTheDocument();
@@ -768,10 +767,11 @@ describe("mouse-selection hardening matrix (regression: drag-select must never e
     });
     try {
       const origin = gridCells()[0]!;
-      const gridRect = document.querySelector<HTMLElement>('[role="grid"]')!.getBoundingClientRect();
+      const grid = document.querySelector<HTMLElement>('[role="grid"]')!;
+      const gridRect = grid.getBoundingClientRect();
       await origin.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 4242 }));
       document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 4242, clientX: gridRect.left + 20, clientY: gridRect.bottom - 2 }));
-      await new Promise((r) => setTimeout(r, 200));
+      await vi.waitFor(() => expect(grid.scrollTop).toBeGreaterThan(0));
       document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 4242 }));
 
       const handoff = captureTargets.at(-1)!;
@@ -1168,6 +1168,24 @@ describe("row range checking", () => {
       await userEvent.keyboard("{Shift>}{PageUp}{/Shift}");
       expect(checkedRows()).toEqual([0]);
       expect(document.querySelector(`[${GRID_ATTR.active}]`)?.textContent).toBe("Person 0");
+    });
+
+    it("Shift+PageDown moves the checked range edge by the rows a PageDown moves the active cell", async () => {
+      await render(
+        <div style={{ height: 200 }}>
+          <DataGrid data={makeRows(60)} columns={columns} getRowId={(r) => r.id} rowMarkers="checkbox" className="h-[200px]" />
+        </div>,
+      );
+      await expect.element(page.getByRole("grid")).toBeInTheDocument();
+      await userEvent.click(gridCells()[0]!);
+      await userEvent.keyboard("{PageDown}");
+      const pageStep = Number(document.querySelector(`[${GRID_ATTR.active}]`)?.textContent?.replace("Person ", ""));
+      expect(pageStep).toBeGreaterThan(1);
+      await userEvent.keyboard("{Control>}{Home}{/Control}");
+      await expect.poll(() => document.querySelector(`[${GRID_ATTR.active}]`)?.textContent).toBe("Person 0");
+      await userEvent.keyboard("{Shift>} {/Shift}");
+      await userEvent.keyboard("{Shift>}{PageDown}{/Shift}");
+      expect(checkedRows()).toEqual(Array.from({ length: pageStep + 1 }, (_, i) => i));
     });
 
     it("Shift+PageDown clamps at the last row", async () => {

@@ -5,13 +5,13 @@ import { MAX_DOCUMENT_LENGTH, type DataGridViewsDocument } from "./view-state";
  * `undefined` for none. Throw from `load` when the store cannot be read, so the hook keeps the
  * stored views instead of replacing them. `load` gets a signal that aborts on unmount. `save`
  * receives the whole document and is never aborted, so a save started just before unmount still
- * lands. Both may be sync or async. `subscribe` is optional: call `onChange` when another writer changed
+ * lands. Both can be sync or async. `subscribe` is optional: call `onChange` when another writer changed
  * the stored document, and the hook loads it again. Return a function that removes the subscription.
  */
 export type DataGridViewsStorage = {
   load: (ctx: { signal: AbortSignal }) => unknown | Promise<unknown>;
   save: (document: DataGridViewsDocument) => void | Promise<void>;
-  subscribe?: (onChange: () => void) => () => void;
+  subscribe?: ((onChange: () => void) => () => void) | undefined;
 };
 
 /** Keeps views for the life of the page. */
@@ -34,6 +34,14 @@ function readStorage(): Storage | undefined {
 }
 
 const memoryByKey = new Map<string, DataGridViewsDocument>();
+const MAX_UNSAVED_DOCUMENTS = 64;
+
+function keepUnsaved(key: string, next: DataGridViewsDocument): void {
+  memoryByKey.delete(key);
+  const oldest = memoryByKey.keys().next();
+  if (memoryByKey.size >= MAX_UNSAVED_DOCUMENTS && !oldest.done) memoryByKey.delete(oldest.value);
+  memoryByKey.set(key, next);
+}
 // The storage event reaches other tabs only, so a save tells the subscribers of its key on this page itself.
 const pageListenersByKey = new Map<string, Set<() => void>>();
 
@@ -46,7 +54,7 @@ export const DEFAULT_VIEWS_KEY = "gridcn-views";
 /**
  * Stores views as one JSON entry in `localStorage`. A save in another tab, or in another grid of this page with the same key, reloads the views here. When the browser blocks or fills the store,
  * `save` keeps the document in memory for this page and throws, so the hook reports the failure; `load`
- * returns the memory copy until a save succeeds. Malformed text counts as no document; text over the size limit throws.
+ * returns the memory copy until a save succeeds or another tab saves. Malformed text counts as no document; text over the size limit throws.
  * `key` defaults to `"gridcn-views"`.
  */
 export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGridViewsStorage {
@@ -63,14 +71,18 @@ export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGri
       if (text == null) return undefined;
       if (text.length > MAX_DOCUMENT_LENGTH) throw new Error("The stored views are too large to read");
       try {
-        return JSON.parse(text) as unknown;
+        const parsed: unknown = JSON.parse(text);
+        return parsed;
       } catch {
         return undefined;
       }
     },
     subscribe: (onChange) => {
       const onStorage = (event: StorageEvent) => {
-        if (event.key === key || event.key === null) onChange();
+        if (event.key !== key && event.key !== null) return;
+        // another tab wrote after this page's failed save, so its document is the newer one
+        memoryByKey.delete(key);
+        onChange();
       };
       globalThis.addEventListener?.("storage", onStorage);
       const listeners = pageListenersByKey.get(key) ?? new Set();
@@ -89,7 +101,7 @@ export function createLocalStorageViewsStorage(key = DEFAULT_VIEWS_KEY): DataGri
         store.setItem(key, JSON.stringify(next));
         memoryByKey.delete(key);
       } catch (cause) {
-        memoryByKey.set(key, next);
+        keepUnsaved(key, next);
         throw cause;
       } finally {
         notifyPage(key);

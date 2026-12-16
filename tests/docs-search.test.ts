@@ -30,7 +30,7 @@ for (const [url, page] of pages) {
 const server = initAdvancedSearch({ indexes, language: "english" });
 
 async function topPages(query: string, count = 3) {
-  const ranked = rankSearchResults(query, await server.search(query, { limit: 200 }), facts);
+  const ranked = rankSearchResults(query, await server.search(query, { limit: 400 }), facts);
   return ranked.filter((result) => result.type === "page").slice(0, count).map((result) => result.url);
 }
 
@@ -66,7 +66,8 @@ describe("docs search", () => {
       }
     }
     expect(misses).toEqual([]);
-  }, 120_000);
+    // about 30 s alone; the loaded coverage gate ran it past 120 s
+  }, 300_000);
 
   it("keeps the Terms and Messages pages after the owner pages", async () => {
     for (const url of demotedSearchUrls) expect(pages.has(url)).toBe(true);

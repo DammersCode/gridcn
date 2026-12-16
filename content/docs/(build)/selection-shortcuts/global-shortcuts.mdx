@@ -14,18 +14,19 @@ The component ships with the core `data-grid` item. Undo and redo need the [Undo
 
 ## How it works [#how-it-works]
 
-`DataGridGlobalShortcuts` renders nothing. It listens for `keydown` on the window. Eight checks decide whether an event reaches the grid. The rules run in this order, and the first hit skips the event:
+`DataGridGlobalShortcuts` renders nothing. It listens for `keydown` on the window. Nine checks decide whether an event reaches the grid. The rules run in this order, and the first hit skips the event:
 
 1. IME composition is in progress.
 2. The event is already `defaultPrevented`. The page or the grid handled it first.
 3. The target is an editable element: `input`, `textarea`, `select`, or `contenteditable`. The field keeps its native undo and redo.
 4. The target is inside any grid. The handler of that grid owns the key.
-5. This grid is not the last focused grid that mounts the component.
-6. An edit session is open. The editor owns the key, also in a popup such as the select list.
-7. The key resolves to no enabled action through the effective keymap.
-8. The key press carries neither <kbd>Ctrl</kbd> nor <kbd>Cmd</kbd>.
+5. The target is inside a dialog, menu, or listbox. The popup owns its keys, also a popup of this grid.
+6. This grid is not the last focused grid that mounts the component.
+7. An edit session is open. The editor owns the key, also in a popup such as the select list.
+8. The key resolves to no enabled action through the effective keymap.
+9. The key press carries neither <kbd>Ctrl</kbd> nor <kbd>Cmd</kbd>.
 
-When the gate passes, the component runs the action through the same dispatch as the in-grid binding. For undo and redo, that is the `undo` and `redo` command of the history add-on. Without the add-on, the key has no binding, rule 7 skips the event, and the browser default runs.
+When the gate passes, the component runs the action through the same dispatch as the in-grid binding. For undo and redo, that is the `undo` and `redo` command of the history add-on. Without the add-on, the key has no binding, rule 8 skips the event, and the browser default runs.
 
 ## Usage [#usage]
 
@@ -54,8 +55,8 @@ export function OrdersGrid({ orders }: { orders: Order[] }) {
 
   return (
     <>
-      {/* a toolbar here, outside the grid */}
-      <DataGrid {...grid} className="h-96" columns={columns}>
+      <button type="button" onClick={grid.history.undo}>Undo</button>
+      <DataGrid aria-label="Rows" {...grid} className="h-96" columns={columns}>
         <DataGridGlobalShortcuts />
         <DataGridHeader />
         <DataGridBody />
@@ -102,7 +103,7 @@ A grid without the component never claims the shortcut. If you add the component
 The last DOM focus decides. When your app switches tabs without a focus change, call the history API of the active grid, for example `grid.history.undo()`.
 
 <Callout type="warn" title="Page-wide mod+z">
-Your app can register its own window-level <kbd>Mod</kbd>+<kbd>Z</kbd> handler. Both listeners then see the same event. The layer skips an event that is already `defaultPrevented`, and it calls `preventDefault` when it handles one. Check `event.defaultPrevented` in your handler. Register your listener after the grid mounts, in the bubble phase. Otherwise your handler runs first.
+Your app can register its own window-level <kbd>Mod</kbd>+<kbd>Z</kbd> handler. Both listeners then see the same event. The layer skips an event that is already `defaultPrevented`, and it calls `preventDefault` when it handles one. The layer listens in the capture phase. Check `event.defaultPrevented` in your handler, and register it in the bubble phase. A capture listener that you add before the grid mounts runs first.
 </Callout>
 
 ## Out of scope [#out-of-scope]

@@ -14,7 +14,7 @@ React's Profiler adds `commits` and `reactMs` (sum of `actualDuration`). Hydrati
 
 ## Harness
 
-- Page: `app/dev/mount-bench` (`?rows=&variant=plain|markers&mode=mount|hydrate`). The seeded dataset is `app/dev/benchmark/_lib/dataset.ts`; eight columns of mixed types, `markers` adds checkbox row markers. The grid is 500 px tall and as wide as the viewport.
+- Page: `app/dev/mount-bench` (`?rows=&variant=plain|markers&mode=mount|hydrate`). The seeded dataset is `app/benchmark/_lib/dataset.ts`; eight columns of mixed types, `markers` adds checkbox row markers. The grid is 500 px tall and as wide as the viewport.
 - Script: `scripts/perf-mount.mjs`. Cold = first mount in a fresh browser context. Warm = mounts three and later in one page. `--url a,b` runs two builds, alternating which one goes first on each pass, so machine load and slot order hit both equally. `--throttle 4` slows the CPU.
 - Production build with `next build --profile --no-mangling` (Profiler reports in production, function names survive for CPU profiles), `GRIDCN_DEV_PAGES=1` (the dev pages are 404 on a production build otherwise), `GRIDCN_DIST_DIR` (two builds side by side). Commands are in the script header.
 - Page text in the grid's fonts renders before the grid mounts. Without it, a cold run charged about 25 ms of first-use font decoding to the first layout.

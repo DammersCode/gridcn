@@ -35,16 +35,23 @@ Range selection, spreadsheet clipboard, typed cell editors, validation, and virt
 - **Row operations.** Insert above or below, duplicate, and delete, each with a default key binding. Insert and duplicate need the `createRow` / `duplicateRow` props; the `data-grid-context-menu` add-on adds the menu entries.
 - **Touch.** A tap selects, a double-tap edits, a long-press opens the context menu, and selection handles extend a range. Touch targets grow under a coarse pointer.
 - **Column groups.** The `columnGroups` prop adds header rows that group columns, which reorder and select together.
+- **Tree data.** `getParentId` turns a flat array into a tree with an indent, a toggle, search, and server loading. See [Tree data](https://gridcn.vercel.app/docs/rows-pages-menus/tree-data).
+- **Detail rows.** `renderDetail` opens a full-width row under a data row, for example with a nested grid. See [Detail rows](https://gridcn.vercel.app/docs/rows-pages-menus/master-detail).
+- **Row heights.** `getRowHeight` gives each row its own height with exact scrolling. See [Variable row heights](https://gridcn.vercel.app/docs/theme-style-language/variable-row-heights).
 - **Row grouping.** `groupBy` groups the rows of a client grid, a server grid (scroll and pages mode), and the query layer (`fetchRows`) into row groups with a count and aggregates.
+- **Pivot.** Turn row values into columns on a client or server grid. See [Pivot](https://gridcn.vercel.app/docs/rows-pages-menus/pivot).
+- **Comments.** Comments on cells with a marker, a popover, and optimistic saves. See [Comments](https://gridcn.vercel.app/docs/rows-pages-menus/add-comments).
 - **Global shortcuts.** The opt-in `DataGridGlobalShortcuts` layer (inside `DataGridRoot`) keeps key bindings active while focus is outside the grid. Undo and redo by default; per-action flags enable more.
-- **Controlled or uncontrolled.** Data, sort, filter, search text, selection, and column layout are uncontrolled by default. Pass `data`, `sortState`, `filterState`, `searchText`, `selection`, or `columnLayout` with the matching `on*Change` callback to control them. Each callback fires after the grid writes the change.
+- **Controlled or uncontrolled.** Data, sort, filter, search text, selection, and column layout are uncontrolled by default. Pass `data`, `sortState`, `filterState`, `searchText`, `selection`, `columnLayout`, or `checkedRowIds` with the matching `on*Change` callback to control them. Each callback fires after the grid writes the change.
 - **Server data and saves.** `onSave` acknowledges each change, and the grid reverts only the rows that the server refuses. The `data-grid-server` add-on loads server pages or scroll-loaded row blocks and sends the sort, filters, and search text with each request.
 - **RTL and i18n.** A `direction` prop (or `dir="rtl"` on the page) mirrors layout, pinning, pointer math, and keyboard semantics. Nearly every user-facing string lives in one typed `labels` object with English defaults.
 - **Your theme.** Styled through your shadcn CSS tokens plus a few `--grid-*` variables, for example `--grid-column-border`. See the [styling guide](https://gridcn.vercel.app/docs/theme-style-language/colors-radius).
 - **Plugins.** A single `plugins` prop mounts add-ons and your own overlays, row bands, observers, commands, and keymap entries. See the [plugin guide](https://gridcn.vercel.app/docs/plugins/plugin-shape).
-- **Accessibility.** WAI-ARIA grid roles, roving tabindex, and live regions. axe-core reports zero violations in Chromium on three fixtures: the base grid with its toolbar, a grid with column groups, and the saved views menu. No screen reader and no WCAG conformance audit has run; see the [accessibility page](https://gridcn.vercel.app/docs/accessibility/accessibility-gaps).
+- **Accessibility.** WAI-ARIA grid roles, roving tabindex, and live regions. axe-core reports zero violations in Chromium on every registry demo and on three fixtures: the base grid with its toolbar, a grid with column groups, and the saved views menu. The demo run turns off the color-contrast and region rules. No screen reader and no WCAG conformance audit has run; see the [accessibility page](https://gridcn.vercel.app/docs/accessibility/accessibility-gaps).
 
 ## Install
+
+Your project needs shadcn/ui on Base UI (`npx shadcn init -b base`). The grid passes Base UI props such as `render` to the shadcn/ui components, so a project on Radix does not type-check.
 
 ```bash
 npx shadcn add @gridcn/data-grid
@@ -55,7 +62,7 @@ The CLI resolves the `@gridcn` registry from the hosted site, so there is no set
 To pin a tag, branch, or commit, use the GitHub registry path:
 
 ```bash
-npx shadcn add DammersCode/gridcn/data-grid#v2.1.0
+npx shadcn add DammersCode/gridcn/data-grid#v2.2.0
 ```
 
 The ref applies to the item you name only. The CLI resolves its `registryDependencies` without the ref, so a pinned add-on still installs its dependencies from the default branch. To pin the whole install, install each dependency with the same ref first, starting with the core. If the CLI then asks to overwrite a dependency file, answer no. A GitHub path install resolves the ref with `git ls-remote`, or through the GitHub API when that fails, and reads files from `raw.githubusercontent.com`. A full commit SHA skips the lookup.
@@ -87,6 +94,7 @@ const initialRows: Person[] = [
 export function PeopleGrid() {
   return (
     <DataGrid
+      aria-label="Rows"
       defaultData={initialRows}
       columns={columns}
       className="h-100"
@@ -116,11 +124,16 @@ Each add-on is a separate registry item that depends on the core `data-grid`, ex
 | `data-grid-url-state` | Sort, filter, search, pagination, and column layout state synced to the URL | [URL state](https://gridcn.vercel.app/docs/sort-filter-search/url-state) |
 | `data-grid-server` | One server data source: pages or scroll-loaded row blocks, with the spec, races, and errors handled | [Load rows while scrolling](https://gridcn.vercel.app/docs/scroll-mode/load-rows-while-scrolling) |
 | `data-grid-pagination` | Composable pagination footer (`DataGridPaginationBar` plus parts) | [Client pagination](https://gridcn.vercel.app/docs/rows-pages-menus/client-pagination), [server pagination](https://gridcn.vercel.app/docs/server-pagination/load-rows-page) |
-| `data-grid-lookup` | Lookup cell: remote options with search as you type, value and label stored together | [Lookup cell](https://gridcn.vercel.app/docs/editing-cells/lookup-cell) |
+| `data-grid-lookup` | Lookup cell: remote options with search as you type, value and label stored together | [Lookup cell](https://gridcn.vercel.app/docs/cell-types/lookup-cell) |
 | `data-grid-views` | Saved views of sort, filters, search, and column layout | [Saved views](https://gridcn.vercel.app/docs/sort-filter-search/saved-views) |
 | `use-debounce` | The `useDebounce` and `useDebouncedInput` hooks that the toolbar, find and replace, and lookup use | [useDebounce](https://gridcn.vercel.app/docs/types-hooks/use-debounce) |
 | `is-composing-key` | `isComposingKey(event)`: tells a key of an IME composition from a plain key, for Enter and Escape handlers | [isComposingKey](https://gridcn.vercel.app/docs/types-hooks/is-composing-key) |
 | `dropzone` | A file drop zone that the import dialog of `data-grid-io` uses | [Import](https://gridcn.vercel.app/docs/import-export/import) |
+| `data-grid-comments` | Comments on cells, with a marker, a popover, and optimistic saves | [Comments](https://gridcn.vercel.app/docs/rows-pages-menus/add-comments) |
+| `data-grid-multi-select` | The `multiSelect` cell type: several choices per cell as chips | [Multi-select column](https://gridcn.vercel.app/docs/cell-types/multi-select-cell) |
+| `data-grid-date-time` | The `dateTime` cell type: an instant shown as wall time in the column's time zone | [Date-time cell](https://gridcn.vercel.app/docs/cell-types/date-time-cell) |
+| `data-grid-server-query` | The server half of a server grid: a column map, the request check, and `handleGridRequest` | [Query layer](https://gridcn.vercel.app/docs/data-modes/query-layer) |
+| `data-grid-server-query-drizzle`, `-kysely`, `-prisma`, `-supabase` | Run the query layer with Drizzle, Kysely, Prisma, or Supabase | [Query layer](https://gridcn.vercel.app/docs/data-modes/query-layer) |
 | `data-grid-status-bar` | Status bar: row count, selection summary, the select-all-matching banner of a server grid, and custom segments | [Status bar](https://gridcn.vercel.app/docs/selection-shortcuts/status-bar) |
 
 ## Agent skills

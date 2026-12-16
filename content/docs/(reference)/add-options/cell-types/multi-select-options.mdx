@@ -1,0 +1,111 @@
+---
+title: Multi-select options
+icon: ListChecks
+description: Look up the column options of the multi-select cell type, the editor labels, and the stored value type.
+type: reference
+aliases: ["multiselectoptions", "multiselectlabels"]
+---
+
+A `multiSelect` column takes a `MultiSelectOptions` object in its `options` field. You must pass `choices`. The other options have defaults. The editor keys, the stored value, and the clipboard rules are on [Multi-select column](/docs/cell-types/multi-select-cell).
+
+| Type | Holds |
+| --- | --- |
+| [`MultiSelectOptions`](#multiselectoptions) | The column options of the cell type. |
+| [`MultiSelectLabels`](#multiselectlabels) | The text of the editor and of the `+N` indicator. |
+| [`MultiSelectValue`](#multiselectvalue) | The value a cell stores. |
+
+This sample passes `choices` and no other option:
+
+```tsx
+import { DataGrid, defineColumns } from "@/components/data-grid/data-grid";
+import {
+  multiSelectCellType,
+  type MultiSelectValue,
+} from "@/components/data-grid-multi-select/data-grid-multi-select";
+
+type Ticket = { id: string; labels: MultiSelectValue };
+
+const columns = defineColumns<Ticket>()([
+  {
+    id: "labels",
+    header: "Labels",
+    accessorKey: "labels",
+    type: "multiSelect",
+    options: { choices: ["Bug", "Docs", "UI"] },
+  },
+]);
+
+export function Tickets({ tickets }: { tickets: Ticket[] }) {
+  return (
+    <DataGrid aria-label="Rows"
+      defaultData={tickets}
+      cellTypes={{ multiSelect: multiSelectCellType }}
+      columns={columns}
+    />
+  );
+}
+```
+
+## MultiSelectOptions [#multiselectoptions]
+
+{/* props: MultiSelectOptions */}
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `choices` | `readonly (string \| { value: string; label: string; color?: string })[]` | required | The choices of the column. A string is its own value and label. `color` is any CSS color, such as `var(--chart-1)`, and tints the chip of the choice. |
+| `maxChips` | `number` | 20 | The most chips that a cell shows, also in a wide column. A cell renders at most 20. A value that is not a whole number of `0` or more counts as the default of 20. |
+| `labels` | `Partial<MultiSelectLabels>` | English | The text of the editor and of the `+N` indicator. Each field that you leave out stays English. |
+| `onCreateChoice` | `(payload: MultiSelectCreateContext, ctx: GateContext) => MultiSelectChoice \| null \| Promise<MultiSelectChoice \| null>` | none | Lets the user create a choice from search text that equals no label or value, in any letter case. Return the new choice, or `null` to create nothing. Without it, the editor offers no create option. |
+
+The grid caches its lookups for each `choices` array. Pass a new array to change the choices, and never change the array in place.
+
+`onCreateChoice` receives `({ text, column }, { signal })`. `text` is the trimmed search text. `signal` aborts when the editor closes. The editor checks the new choice and keeps it until `choices` holds its value, so add the choice to `choices`. Paste, fill, and import never call `onCreateChoice`. If it throws or rejects, the editor creates nothing, and the grid reports the first error of each column to `reportError`.
+
+## MultiSelectLabels [#multiselectlabels]
+
+{/* props: MultiSelectLabels */}
+
+| Prop | Type | English text |
+| --- | --- | --- |
+| `search` | `string` | `"Search"` |
+| `noResults` | `string` | `"No results"` |
+| `selectedCount` | `(count: number) => string` | `"2 selected"` for `2` |
+| `moreCount` | `(count: number) => string` | `"+2"` for `2` |
+| `create` | `(text: string) => string` | `"Create “Ops”"` for `"Ops"` |
+| `removed` | `(label: string) => string` | `"Removed Docs"` for `"Docs"` |
+
+`search` is the placeholder of the search box. `noResults` shows when the list has no option. `selectedCount` receives the number of checked values, and a live region reads its text. `moreCount` receives the number of values that the cell does not show. `create` is the text of the create option and receives the search text. `removed` receives the label that <kbd>Backspace</kbd> removed, and the live region reads it.
+
+## MultiSelectValue [#multiselectvalue]
+
+`MultiSelectValue` is `readonly string[]`: the checked choice values in the order of `choices`. An empty cell holds `[]`.
+
+## Example with labels [#example]
+
+This sample shows two chips per cell and sets every label in German:
+
+```tsx
+import type { MultiSelectOptions } from "@/components/data-grid-multi-select/data-grid-multi-select";
+
+export const labelOptions: MultiSelectOptions = {
+  choices: [
+    { value: "bug", label: "Fehler", color: "var(--chart-1)" },
+    { value: "docs", label: "Doku", color: "var(--chart-2)" },
+  ],
+  maxChips: 2,
+  labels: {
+    search: "Suchen",
+    noResults: "Keine Treffer",
+    selectedCount: (count) => `${count} ausgewählt`,
+    moreCount: (count) => `+${count} weitere`,
+    create: (text) => `„${text}“ anlegen`,
+    removed: (label) => `${label} entfernt`,
+  },
+};
+```
+
+## Related
+
+- [Multi-select column](/docs/cell-types/multi-select-cell): the editor keys, the stored value, and the clipboard rules.
+- [Cell type contract](/docs/contracts/cell-type-contract): the shape that `multiSelectCellType` implements.
+- [Labels and i18n](/docs/theme-style-language/labels-i18n): the label groups of the grid.

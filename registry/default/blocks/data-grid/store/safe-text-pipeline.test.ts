@@ -12,7 +12,7 @@ const data: Row[] = [
   { id: "c", value: "gamma" },
 ];
 
-const columnsFor = (type?: string): readonly AnyColumnDef[] => [{ id: "value", header: "Value", accessorKey: "value", ...(type ? { type } : {}) } as AnyColumnDef];
+const columnsFor = (type?: string): readonly AnyColumnDef[] => [{ id: "value", header: "Value", accessorKey: "value", ...(type ? { type } : {}) }];
 
 describe("filter and sort over values String() cannot convert", () => {
   it.each([undefined, "text", "longText", "number", "date"])("a contains filter does not throw on a %s column", (type) => {

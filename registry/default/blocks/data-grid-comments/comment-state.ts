@@ -39,7 +39,7 @@ export type Conflict = {
   columnId: string;
   action: CommentAction;
   reason: CommentRejectReason;
-  message?: string;
+  message?: string | undefined;
   writeId: string;
   baseVersion: number;
   baseWriteId: string | undefined;
@@ -48,23 +48,20 @@ export type Conflict = {
   /** The write's outcome is unknown: an echo of `writeId` still confirms it. */
   thrown: boolean;
   /** The text the user had submitted. */
-  text?: string;
+  text?: string | undefined;
   /** Version of the record the conflict UI shows; "Save my version" writes on top of it. */
   shownVersion: number;
   /** A stale answer without `current`: nothing but Discard is offered. */
   discardOnly: boolean;
 };
 
-export type Draft = {
-  key: string;
-  kind: "new" | "edit";
-  commentId?: string;
-  rowId: string;
-  columnId: string;
-  text: string;
-  baseVersion: number;
-  baseWriteId: string | undefined;
-};
+/** A draft without its key: a `"new"` draft has no comment yet, an `"edit"` draft names the comment it edits. */
+export type DraftInput = { rowId: string; columnId: string; text: string; baseVersion: number; baseWriteId: string | undefined } & (
+  | { kind: "new"; commentId?: undefined }
+  | { kind: "edit"; commentId: string }
+);
+
+export type Draft = DraftInput & { key: string };
 
 export type Tombstone = { id: string; rowId: string; columnId: string; version: number; expiresAt: number };
 
@@ -99,12 +96,12 @@ export type Emit =
   | { t: "local"; change: CommentChange }
   | { t: "rejected"; ctx: CommentRejectedCtx }
   | { t: "refetch"; rowIds: string[] }
-  | { t: "warn"; message: string; unlessFetch?: boolean };
+  | { t: "warn"; message: string; unlessFetch?: boolean | undefined };
 
 export type AckOutcome =
   | { kind: "void"; server: boolean }
   | { kind: "record"; comment: CellComment | null }
-  | { kind: "rejected"; reason: CommentSaveRejectReason; message?: string; current?: CellComment | null }
+  | { kind: "rejected"; reason: CommentSaveRejectReason; message?: string | undefined; current?: CellComment | null | undefined }
   | { kind: "throw"; error: unknown }
   | { kind: "invalid" };
 
@@ -122,7 +119,7 @@ export type CommentEvent =
   | { type: "invalidateRows"; rowIds: readonly string[] | null }
   | { type: "expire"; now: number };
 
-export type ReduceResult = { emits: Emit[]; verdict?: ApplyRemoteVerdict; ok?: boolean; removed?: number; limited?: number };
+export type ReduceResult = { emits: Emit[]; verdict?: ApplyRemoteVerdict | undefined; ok?: boolean | undefined; removed?: number | undefined; limited?: number | undefined };
 
 export type Ctx = { st: CommentsState; out: Emit[]; changes: CommentChange[]; now: number };
 export type Skip = ApplyRemoteSkipReason;
@@ -247,11 +244,7 @@ export function withAlias(st: CommentsState, rec: CellComment): CellComment {
   return rowId === rec.rowId ? rec : Object.freeze({ ...rec, rowId });
 }
 
-export function changeAlias(st: CommentsState, change: CommentChange): CommentChange {
-  if (change.kind === "upsert") {
-    const comment = withAlias(st, change.comment);
-    return comment === change.comment ? change : Object.freeze({ ...change, comment });
-  }
+export function deleteAlias(st: CommentsState, change: Extract<CommentChange, { kind: "delete" }>): Extract<CommentChange, { kind: "delete" }> {
   const rowId = resolveAlias(st, change.rowId);
   return rowId === change.rowId ? change : Object.freeze({ ...change, rowId });
 }
@@ -320,7 +313,7 @@ export function setConfirmed(c: Ctx, rec: CellComment, server: boolean, silent =
   }
 }
 
-export function removeConfirmed(c: Ctx, id: string, version: number, writeId: string | undefined, opts: { tombstone: boolean; silent?: boolean }): void {
+export function removeConfirmed(c: Ctx, id: string, version: number, writeId: string | undefined, opts: { tombstone: boolean; silent?: boolean | undefined }): void {
   const { st } = c;
   const prev = st.confirmed.get(id);
   if (!prev) return;
@@ -381,7 +374,7 @@ export function dropCommentUi(st: CommentsState, id: string): void {
 }
 
 export function rebaseDraft(st: CommentsState, p: Pending, confirmed: CellComment): void {
-  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : (p.change as { id: string }).id));
+  const draft = st.drafts.get(editDraftKey(p.change.kind === "upsert" ? p.change.comment.id : p.change.id));
   if (draft && draft.baseVersion === p.baseVersion && draft.baseWriteId === p.baseWriteId && confirmed.version === p.baseVersion + 1) {
     draft.baseVersion = confirmed.version;
     draft.baseWriteId = confirmed.writeId;

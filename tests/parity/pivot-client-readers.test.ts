@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
+import { serializeCopyScope } from "@/registry/default/blocks/data-grid/clipboard/copy-scope";
 import { createDataGridStore } from "@/registry/default/blocks/data-grid/store/create-store";
 import type { InternalSyncProps } from "@/registry/default/blocks/data-grid/store/types";
 import { buildCsv } from "@/registry/default/blocks/data-grid-io/export-grid";
@@ -38,10 +38,10 @@ describe("the readers of a client pivot", () => {
 
   it("find the shown text of a pivot cell and the group label", () => {
     const grid = store();
-    grid.getState().actions.setSearch("1.5");
+    grid.getState().actions.setSearchText("1.5");
     const generated = grid.getState().visibleColumns[1]!.id;
     expect(grid.getState().searchMatches).toEqual([{ row: 1, columnId: generated }]);
-    grid.getState().actions.setSearch("US");
+    grid.getState().actions.setSearchText("US");
     expect(grid.getState().searchMatches).toEqual([{ row: 2, columnId: "region" }]);
   });
 });

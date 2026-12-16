@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
 import { createDataGridStore } from "./create-store";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from ".";
 import type { InternalSyncProps } from "./types";
 
 type Row = { id: string; name: string; note: string };
@@ -93,7 +93,7 @@ describe("a write from onSelectionChange", () => {
     const emits: DataChange<unknown>[] = [];
     let answered = false;
     function Probe() {
-      api = useDataGridStoreApi();
+      api = useDataGridRawStore();
       return null;
     }
     render(
@@ -112,7 +112,7 @@ describe("a write from onSelectionChange", () => {
       </DataGridProvider>,
     );
 
-    act(() => api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], "paste"));
+    act(() => api!.getState().actions.applyCellUpdates([{ viewRowIndex: 0, columnId: "name", value: "Changed" }], { source: "paste" }));
 
     const data = api!.getState().data as readonly Row[];
     expect(data.find((row) => row.id === "a")!.name).toBe("Changed");

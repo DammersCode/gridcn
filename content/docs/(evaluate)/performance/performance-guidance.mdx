@@ -38,7 +38,10 @@ export function SlowTasks({ tasks }: { tasks: Task[] }) {
   const columns = defineColumns<Task>()([
     { id: "title", header: "Title", accessorKey: "title" },
   ] as const);
-  return <DataGrid data={tasks} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" data={tasks} columns={columns} className="h-96"
+    />
+  );
 }
 ```
 
@@ -54,7 +57,10 @@ const columns = defineColumns<Task>()([
 ] as const);
 
 export function FastTasks({ tasks }: { tasks: Task[] }) {
-  return <DataGrid data={tasks} columns={columns} className="h-96" />;
+  return (
+    <DataGrid aria-label="Rows" data={tasks} columns={columns} className="h-96"
+    />
+  );
 }
 ```
 
@@ -68,17 +74,25 @@ If an identity changes between renders, a development build logs a warning:
 | `data` | A new array has the same length and no new row. Controlled grids only. |
 | A plugin `Overlay` or `Mount` | The component identity differs. The overlay remounts and loses its state. |
 
-An inline `getRowId` function costs nothing. If the new function returns the same ids as the old one for the first and the last row, the grid keeps the old function. To change `getRowId`, pass it together with a new `data` array: a new array always takes the new function.
+An inline `getRowId` function costs nothing. The grid compares the ids of 32 evenly spaced rows, the first and the last included. If they match, the grid keeps the old function. In development, it compares every row of up to 10,000 rows. To change `getRowId`, pass it together with a new `data` array: a new array always takes the new function.
 
 The `columns` warning reads `columns array identity changed since the last render`. The `data` warning reads `data array identity changed with no row changes`.
 
 `getRowClassName` and `getCellClassName` can be inline functions. Rows and cells re-render only when the function returns different classes for the rendered rows.
+
+`getRowHeight` can be an inline function. A new function costs at most 33 calls: 32 sampled rows and the active row. If one of these heights differs, the grid reads every row again. See [Variable row heights](/docs/theme-style-language/variable-row-heights#refresh).
 
 Custom cells render for each row that scrolls into view. Keep `renderCell` cheap.
 
 ## Tests that guard scroll speed [#verified-by-a-regression-suite]
 
 Real-Chromium suites guard the scroll path. They check that no row is missing after random scrollbar drags settle and after a sequence of large jumps. They compare a scroll of 800 px per frame, which replaces every rendered row, with a scroll of 8 px per frame. They cap long tasks during a fling, run a sequence of jumps, and count renders of marker cells and rows. [Run the benchmark](/docs/performance/run-benchmark) is the page for running them.
+
+To measure the grid on your machine without a clone, run the benchmark in your browser:
+
+<Cards>
+  <Card title="Run the benchmark" href="/benchmark" description="Scroll, sort, filter, and edit up to 1,000,000 rows and read the frame times." />
+</Cards>
 
 ## Load less data [#load-less-data]
 

@@ -2,7 +2,7 @@ import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { StoreApi } from "zustand/vanilla";
 import type { ColumnDef, DataChange } from "../types";
-import { DataGridProvider, useDataGridStoreApi, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
 import { getInternalActions } from "./internal-actions";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { viewIndex } from "@/registry/default/blocks/data-grid/types";
@@ -19,7 +19,7 @@ const rows = (): Row[] => ["a", "b", "c", "d", "e"].map((id) => ({ id, name: id.
 function mount(props: Partial<DataGridSyncProps<Row>>) {
   let api: StoreApi<DataGridStoreState> | null = null;
   function Probe() {
-    api = useDataGridStoreApi();
+    api = useDataGridRawStore();
     return null;
   }
   render(
@@ -43,7 +43,6 @@ function dispatch(store: StoreApi<DataGridStoreState>, action: "deleteRows" | "d
       storeApi: store,
       scrollRef: { current: null },
       scrollCellIntoView: () => {},
-      rowHeight: 36,
       preventDefault: () => {},
     }),
   );
@@ -158,7 +157,7 @@ describe.each(["until-cleared", "across-filters"] as const)("checkedRowsLifetime
   it("across a column header click", () => {
     const { state, check } = mount({ checkedRowsLifetime });
     check(0, 1);
-    act(() => state().actions.selectColumn(0));
+    act(() => state().actions.selectColumnAt(0));
     expect(state().selection.rows.toArray()).toEqual([0, 1]);
   });
 
@@ -193,7 +192,7 @@ describe("checkedRowsLifetime until-click", () => {
     ["a Shift click", (m: ReturnType<typeof mount>) => m.state().actions.extendToAt({ col: 1, row: 4 })],
     ["a Ctrl click", (m: ReturnType<typeof mount>) => m.state().actions.pushRangeAt({ col: 0, row: 2 })],
     ["an arrow key", (m: ReturnType<typeof mount>) => getInternalActions(m.store())._moveActiveCell({ dx: 0, dy: 1 })],
-    ["a column header click", (m: ReturnType<typeof mount>) => m.state().actions.selectColumn(0)],
+    ["a column header click", (m: ReturnType<typeof mount>) => m.state().actions.selectColumnAt(0)],
   ])("clears the checks on %s", (_name, gesture) => {
     const m = mount({ checkedRowsLifetime: "until-click" });
     m.check(0, 1);
@@ -241,9 +240,10 @@ describe("the effective checkedRowsLifetime", () => {
 });
 
 describe("the headerClickBehavior default", () => {
-  it("sorts with totalRowCount and selects without", () => {
+  it("sorts in every mode", () => {
     expect(mount({ totalRowCount: 5 }).state().headerClickBehavior).toBe("sort");
-    expect(mount({}).state().headerClickBehavior).toBe("select");
+    expect(mount({}).state().headerClickBehavior).toBe("sort");
+    expect(mount({ headerClickBehavior: "select" }).state().headerClickBehavior).toBe("select");
     expect(mount({ totalRowCount: 5, headerClickBehavior: "select" }).state().headerClickBehavior).toBe("select");
   });
 });
