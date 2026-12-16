@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cdp } from "vitest/browser";
+import { cdp, server } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
@@ -314,8 +314,8 @@ describe("updateCells: concurrent scroll", () => {
 
     // Order-of-magnitude floor of 40 fps on a 3 ms probe machine, scaled by the same-run probe; the 15% bar below is the real guard.
     expect(withUpdates).toBeLessThan(budget({ floor: 25, cap: 50, k: 25 / 3, reference: plainLoopMs(), ciFactor: 1 }));
-    // The bar was tuned on Chromium; loaded WebKit legs ran the update arm 1.1 ms past it.
-    if (!chromiumBudgets) return void (await annotate(`scroll-only ${scrollOnly.toFixed(3)} ms, +updates ${withUpdates.toFixed(3)} ms`));
+    // loaded WebKit legs ran the update arm 1.1 ms past this Chromium-tuned bar
+    if (server.browser === "webkit") return void (await annotate(`scroll-only ${scrollOnly.toFixed(3)} ms, +updates ${withUpdates.toFixed(3)} ms`));
     // 1.0ms absolute slack (15% relative bar unchanged): a loaded shared CI runner adds scheduler
     // jitter to the scroll arm itself — observed 0.05ms over the old 0.5ms slack.
     expect(withUpdates).toBeLessThan(scrollOnly * 1.15 + 1.0);

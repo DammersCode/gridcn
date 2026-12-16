@@ -51,12 +51,13 @@ describe("a data prop that turns defined after the mount", () => {
     }
     const { container } = render(<Grid />);
     const emptyShown: boolean[] = [];
-    const observer = new MutationObserver((records) => {
+    const recordEmpty = (records: MutationRecord[]) => {
       for (const record of records) for (const node of record.addedNodes) if (node instanceof Element && (node.matches("[data-grid-empty-state]") || node.querySelector("[data-grid-empty-state]"))) emptyShown.push(true);
-    });
+    };
+    const observer = new MutationObserver(recordEmpty);
     observer.observe(container, { childList: true, subtree: true });
     await act(async () => finish());
-    for (const record of observer.takeRecords()) for (const node of record.addedNodes) if (node instanceof Element && node.querySelector("[data-grid-empty-state]")) emptyShown.push(true);
+    recordEmpty(observer.takeRecords());
     observer.disconnect();
     expect(container.querySelectorAll('[role="row"][data-grid-row-index]')).toHaveLength(2);
     expect(emptyShown).toEqual([]);

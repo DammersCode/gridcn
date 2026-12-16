@@ -78,6 +78,7 @@ it("a press on another cell during an edit commits the edit once", async () => {
   await userEvent.keyboard("{Control>}a{/Control}Edited");
   await userEvent.click(cellOf("name", 1));
   await expect.poll(() => cellOf("name", 0).textContent).toBe("Edited");
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(onDataChange).toHaveBeenCalledTimes(1);
 });
 

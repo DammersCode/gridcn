@@ -99,13 +99,13 @@ describe("every demo hydrates its server HTML without a mismatch", () => {
       }
       return errors.filter((message) => /hydrat|did not match|recoverable/i.test(message));
     };
-    // the reset re-imports the module graph, as the warm-up hook above does, so it gets the same budget
+    // a loaded unit gate timed this file's hooks out at 60 s, and the log did not name which
   }, 180_000);
 
   afterAll(async () => {
     await teardown?.(globalThis);
     vi.unstubAllGlobals();
-  });
+  }, 180_000);
 
   it("catches a planted mismatch", async () => {
     current = "planted";
