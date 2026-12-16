@@ -49,7 +49,7 @@ Some tests run in fewer engines:
 - The long-task budgets of the scroll and pivot fling tests run in Chromium only. Firefox and WebKit report no long tasks.
 - In WebKit, the header filter open time at 10 distinct values and the 15% bar of the `updateCells` concurrent-scroll test are recorded, not bounded. Their WebKit times vary too much under load for a bound.
 - The other speed thresholds hold in all three engines.
-- WebKit leaves buttons and links out of the Tab order, as Safari does by default. The tests that Tab to a button or a link skip in WebKit.
+- WebKit on Windows and macOS leaves buttons and links out of the Tab order, as Safari does by default. The tests that Tab to a button or a link skip there. Linux WebKit, which CI runs, keeps them in the Tab order and runs these tests.
 - Firefox has no scroll-driven animations, so it draws no scroll fade. The fade tests skip in Firefox.
 
 One gap remains. An engine without week info gets a calendar that starts the week by a region table.

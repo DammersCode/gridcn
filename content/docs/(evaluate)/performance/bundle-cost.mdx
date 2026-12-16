@@ -10,7 +10,7 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 | Part | What it adds to the bundle | When it loads |
 | --- | --- | --- |
-| Core (`data-grid`) | About 657 KiB minified, 227 KiB gzip, with React left out. See [Core](#core). | With the grid |
+| Core (`data-grid`) | About 707 KiB minified, 244 KiB gzip, with React left out. See [Core](#core). | With the grid |
 | `data-grid-io` | `papaparse` for CSV import. The xlsx reader and writer of `hucre`. | `papaparse` on the first CSV or TSV import. `hucre` on the first xlsx or xls file. See [Parts that load on first use](#lazy-parts). |
 | `data-grid-toolbar`, `data-grid-sort-list` | `@dnd-kit/dom` and `@dnd-kit/react` for drag to reorder | After the filter menu or the sort button mounts. See [Parts that load on first use](#lazy-parts). |
 | `data-grid-url-state` | `nuqs` | With the URL state hooks |
@@ -20,7 +20,7 @@ gridcn copies its source into your project, so your bundler builds the grid with
 
 ## Core [#core]
 
-A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 657 KiB, or 227 KiB gzip (1 KiB is 1,024 bytes). The size adds the entry chunk and its shared chunks, and leaves out the date picker chunk and the `select` editor chunk. The first-load budget check (`verify-feature-closure.mjs`) uses another method and reads 149,907 bytes gzip. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
+A measurement of the core import (`data-grid.tsx`, esbuild, minified, React external) gave 707 KiB, or 244 KiB gzip (1 KiB is 1,024 bytes). The size adds the entry chunk and its shared chunks, and leaves out the date picker chunk and the `select` editor chunk. The first-load budget check (`verify-feature-closure.mjs`) uses another method and reads 177,883 bytes gzip. The numbers change with each release, so run the recipe in [Measure your build](#measure) for your version.
 
 | Share | Minified size (KiB), earlier build |
 | --- | --- |
