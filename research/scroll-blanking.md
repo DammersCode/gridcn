@@ -47,4 +47,3 @@ Costs: implementation complexity + the ref/state subtlety above. A11y and find-i
 2. Sticky-viewport transform layer (the guarantee; medium-high effort).
 3. Skip: content-visibility/ScrollTimeline/anchoring for this bug.
 
-See also: research/tanstack-virtual-study.md (code-level study of how TanStack's demos behave).

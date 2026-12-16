@@ -38,7 +38,7 @@ const results = await pipeline(
 ## Task-writing rules (for the planner)
 
 - One task = one coherent unit an implementer can finish without asking questions (typically 1–4 files).
-- Prompts are self-contained: agents don't share this conversation's context, so every prompt restates or points to everything needed (`Read PLAN.md §4.3 and research/glide-behavior-spec.md §1 first`).
+- Prompts are self-contained: agents don't share this conversation's context, so every prompt restates or points to everything needed (`Read PLAN.md §4.3 first`).
 - Pure `lib/` modules are implemented test-first and in parallel; components that share the reducer/context are sequenced.
 - Parallel agents never write the same file. If they must, the task split is wrong — re-split.
 

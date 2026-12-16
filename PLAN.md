@@ -13,9 +13,6 @@ Pre-slim full spec (shipped per-feature detail, API sketch, phase history):
 
 Companion specs (read on demand per subsystem, not before every task):
 - `research/landscape.md` — market, competitors, API patterns, pitfalls
-- `research/adazzle-rdg-study.md` — rendering-engine architecture reference
-- `research/react-datasheet-grid-study.md` — interaction-layer reference
-- `research/glide-behavior-spec.md` — the Excel behavior contract (keyboard/mouse/selection/clipboard/fill)
 - `research/registry-mechanics.md` — shadcn registry schemas, build, namespacing
 - `research/smart-data-grid-inventory.md` — the author's prior grid; carry-overs and anti-patterns
 
@@ -60,7 +57,7 @@ Per-feature shipped detail (incl. user decisions): `docs/agent-work/2026-09-18-p
 
 - Excel core: typed rows, controlled data + op deltas, cell editing (single-click-never-edits),
   cell types (text/number/checkbox/select/date), multi-range selection (RLE CompactSelection,
-  overlay-rendered), full keyboard map per `research/glide-behavior-spec.md` §2 with
+  overlay-rendered), full keyboard map with
   Excel-fidelity upgrades (Ctrl+Arrow data-boundary jumps, Delete clears range, Shift+arrows
   extend, two-stage Ctrl+A, Alt+Arrow retain-selection move, mod+Enter scroll-into-view —
   N2/N3 shipped in plan 006), dual-format clipboard (TSV+HTML write, HTML-first parse,
