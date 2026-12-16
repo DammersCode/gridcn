@@ -69,13 +69,20 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
     const counter = await renderCounted();
     await userEvent.click(page.getByRole("gridcell", { name: "0:1", exact: true }));
     await settle();
+    // a key's focus and scroll-write commits merge or not by event timing (WebKit Linux), so a press counts from its first scroll event
     const commitsPerKey = async (key: string, presses: number) => {
-      const before = counter.commits;
+      let commits = 0;
       for (let i = 0; i < presses; i++) {
+        let atScroll: number | undefined;
+        const onScroll = () => (atScroll ??= counter.commits);
+        document.addEventListener("scroll", onScroll, { capture: true });
         await userEvent.keyboard(`{${key}}`);
         await settle();
+        document.removeEventListener("scroll", onScroll, { capture: true });
+        expect(atScroll, `${key} ${i + 1} scrolls`).toBeDefined();
+        commits += counter.commits - atScroll!;
       }
-      return counter.commits - before;
+      return commits;
     };
     // Away from the top; each warm-up ends on a page step that follows a page step, so both directions start alike.
     await commitsPerKey("PageDown", 3);
