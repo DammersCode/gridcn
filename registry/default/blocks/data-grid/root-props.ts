@@ -67,7 +67,7 @@ export type DataGridRootProps<TData = unknown> = {
    * skeleton rows instead of the empty state; rows present keeps them visible and adds a slim
    * indeterminate bar under the header. Purely presentational — no data-fetch orchestration of its
    * own (that's scroll mode's job for per-block skeletons). Default `false`. The grid also reads as loading while
-   * the `data` prop holds rows that it has not taken in yet.
+   * the `data` prop holds rows that it will take in but has not yet.
    */
   loading?: boolean | undefined;
   /**

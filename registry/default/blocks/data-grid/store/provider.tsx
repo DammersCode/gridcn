@@ -331,7 +331,7 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
   // The rest's external-store branch types the sync keys as never; the core reads none of them when `externalStore` is set.
   const { store } = useGridStoreCore<TData>(syncProps as DataGridSyncProps<TData>, externalStore);
   const [mountedWithoutData] = useState(() => syncProps.data === undefined && syncProps.defaultData === undefined);
-  const dataPropRows = (syncProps.data?.length ?? 0) === 0 ? "none" : mountedWithoutData ? "adoptable" : "rows";
+  const dataPropRows = externalStore || (syncProps.data?.length ?? 0) === 0 ? "none" : mountedWithoutData ? "adoptable" : "rows";
   useImperativeHandle(ref, () => apiHandleOf<TData>(store), [store]);
   // useId is hydration-safe and distinct per provider instance — two grids on one page each get their own id.
   const instanceId = useId();
@@ -347,7 +347,7 @@ export function DataGridProvider<TData>(props: DataGridProviderProps<TData>): Re
 /** Whether the `data` prop holds rows that the store has not adopted yet: the provider syncs it in a passive effect. */
 export function useDataPropPending(): boolean {
   const dataPropRows = use(DataPropRowsContext);
-  // A controlled store, or one mounted without data before its first own write (sync-recompute `adopts`), takes the prop; its own emitted array is not waiting.
+  // A store mounted without data takes the first prop rows unless it wrote rows itself; its own emitted array waits for nothing.
   const storeEmpty = useDataGridStore((s) => (s.dataControlled || (dataPropRows === "adoptable" && s.dataWrite.lastEmittedData === null)) && s.data.length === 0 && s.data !== s.dataWrite.lastEmittedData && !s.dataWrite.echoes.seqOf.has(s.data));
   return dataPropRows !== "none" && storeEmpty;
 }

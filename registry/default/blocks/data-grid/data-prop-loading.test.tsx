@@ -56,6 +56,7 @@ describe("a data prop that turns defined after the mount", () => {
     });
     observer.observe(container, { childList: true, subtree: true });
     await act(async () => finish());
+    for (const record of observer.takeRecords()) for (const node of record.addedNodes) if (node instanceof Element && node.querySelector("[data-grid-empty-state]")) emptyShown.push(true);
     observer.disconnect();
     expect(container.querySelectorAll('[role="row"][data-grid-row-index]')).toHaveLength(2);
     expect(emptyShown).toEqual([]);
