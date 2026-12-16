@@ -87,7 +87,7 @@ export const FEATURE_SINCE = {
   "1.2.0": ["find-replace", "filter-values", "column-groups", "touch"],
   "2.0.0": ["import-check", "grouping", "comments", "unknown-total", "push-reshape", "saved-views", "export-hooks", "import-hooks", "find-replace-hook", "fetch-limits", "revalidate", "page-prefetch", "server-rows", "server-initial-answer", "error-state", "input-debounce", "lookup-cell", "server-aggregate", "zero-row-header", "server-query"],
   "2.1.0": ["server-pivot"],
-  Unreleased: ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode", "ignore-diacritics", "scroll-scaling"],
+  "2.2.0": ["tree-data", "check-subtree", "row-heights", "detail", "multi-select-cell", "date-time-cell", "search-mode", "ignore-diacritics", "scroll-scaling"],
 };
 
 /** Features older than every option their parity row lists: fill shipped in 1.0.0, `maxWriteCells` later. */

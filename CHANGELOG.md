@@ -7,7 +7,7 @@ asks before overwriting a file that differs.
 
 The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 2.2.0 - 2026-12-16
 
 - Fixed drag reorder in the sort list: as in the filter menu, the other rows stay in place during a drag, and a line shows where the row lands. No row goes blank or changes its values on drop. The sort changes once, on drop.
 - Added `DropLine` and `dropEdgeAt` (with the `DropEdge` and `DropLineProps` types) to `data-grid-sdk`: the drop line of the header, the rows, the sort list, and the filter menu, for a plugin with its own drag list.
