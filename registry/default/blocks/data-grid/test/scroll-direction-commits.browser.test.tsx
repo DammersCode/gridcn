@@ -1,6 +1,6 @@
 import { page, userEvent } from "vitest/browser";
 import { Profiler } from "react";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { render } from "vitest-browser-react";
 import { DataGrid, type ColumnDef } from "../data-grid";
 import "@/app/global.css";
@@ -128,6 +128,14 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
     const seen: string[][] = [];
     // a frame slower than the 150 ms idle reset would end the scroll before the sample, so scrollend and the page timers wait
     const holdScrollEnd = (event: Event) => event.stopImmediatePropagation();
+    const release = () => {
+      window.removeEventListener("scrollend", holdScrollEnd, { capture: true });
+      const due = heldTimers ?? [];
+      heldTimers = null;
+      due.forEach((fire) => fire());
+    };
+    // a timed-out sample skips the normal release, and held timers would stall every retry's settle
+    onTestFinished(release);
     window.addEventListener("scrollend", holdScrollEnd, { capture: true });
     heldTimers = [];
     for (let i = 0; i < 3; i++) {
@@ -138,10 +146,7 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
       await frame();
       seen.push([...document.querySelectorAll('[role="row"][data-grid-row-index="0"] [role="gridcell"]')].map((cell) => cell.getAttribute("data-column-id")!));
     }
-    window.removeEventListener("scrollend", holdScrollEnd, { capture: true });
-    const due = heldTimers;
-    heldTimers = null;
-    due.forEach((fire) => fire());
+    release();
     await screen.unmount();
     return seen;
   };

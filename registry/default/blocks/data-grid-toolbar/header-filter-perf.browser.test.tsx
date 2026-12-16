@@ -77,8 +77,8 @@ describe("DataGridHeaderFilter open time", () => {
     const median = times[RUNS >> 1]!;
     const reference = plainDistinctMs(rows);
     const summary = `median ${median.toFixed(1)} ms of runs ${times.map((t) => t.toFixed(1)).join(", ")}; reference ${reference.toFixed(1)}`;
-    // WebKit Linux medians span 56 ms alone to 154 ms in a loaded CI leg, past twice the quiet time, so no bound there tells a 2x regression from noise
-    if (server.browser === "webkit") return void (await annotate(summary));
+    // WebKit Linux medians at cardinality 10 span 56 ms alone to 154 ms in a loaded CI leg, so no bound there tells a 2x regression from noise
+    if (server.browser === "webkit" && cardinality === 10) return void (await annotate(summary));
     expect(median, summary).toBeLessThan(budget({ floor: capMs / 2, cap: capMs, k: 100, reference, ciFactor: 1 }));
   });
 });
