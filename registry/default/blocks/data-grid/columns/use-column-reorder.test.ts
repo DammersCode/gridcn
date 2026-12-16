@@ -23,7 +23,7 @@ function makeArgs() {
   };
 }
 
-const GESTURE_EVENTS = new Set(["pointermove", "pointerup", "pointercancel"]);
+const GESTURE_EVENTS = new Set(["pointermove", "pointerup", "pointercancel", "keydown"]);
 
 function gestureAdds(addSpy: ReturnType<typeof vi.spyOn>): number {
   return addSpy.mock.calls.filter((call: readonly unknown[]) => GESTURE_EVENTS.has(String(call[0]))).length;
@@ -44,7 +44,7 @@ describe("useColumnReorder document listener lifecycle", () => {
       result.current.onHeaderDragPointerDown("c1", pointerDown({ pointerId: 1 }));
     });
     const afterFirst = gestureAdds(addSpy);
-    expect(afterFirst).toBe(3);
+    expect(afterFirst).toBe(4);
 
     // a different pointer presses another header while the first gesture is still in flight
     act(() => {
