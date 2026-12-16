@@ -52,7 +52,8 @@ describe("select editor load", { shuffle: false }, () => {
 
   it("requests the editor chunk once a select cell mounts, before any edit", async () => {
     const state = await mount();
-    await expect.poll(() => load.requested).toBe(true);
+    // the request waits for an idle period, which a loaded machine can hold off past the 1 s poll default
+    await expect.poll(() => load.requested, { timeout: 10_000 }).toBe(true);
     expect(state().editing).toBeNull();
   });
 

@@ -99,7 +99,8 @@ describe("every demo hydrates its server HTML without a mismatch", () => {
       }
       return errors.filter((message) => /hydrat|did not match|recoverable/i.test(message));
     };
-  }, 60_000);
+    // the reset re-imports the module graph, as the warm-up hook above does, so it gets the same budget
+  }, 180_000);
 
   afterAll(async () => {
     await teardown?.(globalThis);

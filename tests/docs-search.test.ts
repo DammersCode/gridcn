@@ -66,7 +66,8 @@ describe("docs search", () => {
       }
     }
     expect(misses).toEqual([]);
-  }, 120_000);
+    // about 30 s alone; the loaded coverage gate ran it past 120 s
+  }, 300_000);
 
   it("keeps the Terms and Messages pages after the owner pages", async () => {
     for (const url of demotedSearchUrls) expect(pages.has(url)).toBe(true);

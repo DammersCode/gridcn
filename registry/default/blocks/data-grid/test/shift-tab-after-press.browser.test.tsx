@@ -13,7 +13,6 @@ const columns = defineColumns<Row>()([
 ]);
 
 const cellOf = (columnId: string, row = 0) => document.querySelectorAll<HTMLElement>(`[role="gridcell"][data-column-id="${columnId}"]`)[row]!;
-const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 async function renderAfterField(onDataChange?: () => void) {
   const focusSpy = vi.fn();
@@ -40,8 +39,7 @@ it.for([
     before.focus();
     await userEvent.click(press());
   }
-  await tick();
-  expect(document.activeElement).toBe(cellOf(columnId));
+  await expect.poll(() => document.activeElement).toBe(cellOf(columnId));
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   expect(document.activeElement).toBe(before);
 });
@@ -62,11 +60,13 @@ it.for([false, true])("a press on a cell keeps the browser's mousedown default (
 it("moving the focus from cell to cell by a press shows one leave and one enter to a listener around the grid", async () => {
   const { focusSpy, blurSpy } = await renderAfterField();
   await userEvent.click(cellOf("name", 0));
-  await tick();
+  await expect.poll(() => document.activeElement).toBe(cellOf("name", 0));
   focusSpy.mockClear();
   blurSpy.mockClear();
   await userEvent.click(cellOf("name", 1));
-  await tick();
+  await expect.poll(() => document.activeElement).toBe(cellOf("name", 1));
+  // a focus re-seat would land in the next frames
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(blurSpy).toHaveBeenCalledTimes(1);
   expect(focusSpy).toHaveBeenCalledTimes(1);
 });
@@ -77,9 +77,8 @@ it("a press on another cell during an edit commits the edit once", async () => {
   await userEvent.dblClick(cellOf("name", 0));
   await userEvent.keyboard("{Control>}a{/Control}Edited");
   await userEvent.click(cellOf("name", 1));
-  await tick();
+  await expect.poll(() => cellOf("name", 0).textContent).toBe("Edited");
   expect(onDataChange).toHaveBeenCalledTimes(1);
-  expect(cellOf("name", 0).textContent).toBe("Edited");
 });
 
 it("a press on a focusable element of a cell's own content focuses that element, not the cell", async () => {
@@ -89,8 +88,7 @@ it("a press on a focusable element of a cell's own content focuses that element,
   await render(<DataGrid data={rows} columns={withWidget} getRowId={(r) => r.id} className="h-[300px]" />);
   const widget = document.querySelector<HTMLElement>('[data-testid="widget"]')!;
   await userEvent.click(widget);
-  await tick();
-  expect(document.activeElement).toBe(widget);
+  await expect.poll(() => document.activeElement).toBe(widget);
 });
 
 it("draggable content in a cell still starts a native drag", async () => {
