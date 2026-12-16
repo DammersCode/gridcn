@@ -1,4 +1,4 @@
-import { page, server, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { Profiler } from "react";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
@@ -19,11 +19,13 @@ const counter = { commits: 0 };
 const pendingTimers = new Set<number>();
 const realSetTimeout = window.setTimeout;
 const realClearTimeout = window.clearTimeout;
+// While set, a due timer waits here and runs on release unless it was cleared meanwhile.
+let heldTimers: (() => void)[] | null = null;
 beforeAll(() => {
   window.setTimeout = ((handler: () => void, ms?: number, ...args: unknown[]) => {
-    const id = realSetTimeout(() => {
-      pendingTimers.delete(id);
-      handler(...(args as []));
+    const id = realSetTimeout(function fire() {
+      if (heldTimers) return void heldTimers.push(fire);
+      if (pendingTimers.delete(id)) handler(...(args as []));
     }, ms);
     pendingTimers.add(id);
     return id;
@@ -64,8 +66,7 @@ async function renderCounted() {
 }
 
 describe("scroll direction and commits", { timeout: 60_000 }, () => {
-  // known gap: Firefox counts 19 PageUp against 20 PageDown commits in about 1 of 25 runs; cause untraced
-  it.skipIf(server.browser === "firefox")("commits as often per PageUp as per PageDown", async () => {
+  it("commits as often per PageUp as per PageDown", async () => {
     const counter = await renderCounted();
     await userEvent.click(page.getByRole("gridcell", { name: "0:1", exact: true }));
     await settle();
@@ -125,6 +126,10 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
     await settle();
     const towardEnd = dir === "rtl" ? -1 : 1;
     const seen: string[][] = [];
+    // a frame slower than the 150 ms idle reset would end the scroll before the sample, so scrollend and the page timers wait
+    const holdScrollEnd = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("scrollend", holdScrollEnd, { capture: true });
+    heldTimers = [];
     for (let i = 0; i < 3; i++) {
       // WebKit can run a frame before the scroll event of this write, so the sample waits for it.
       const scrolled = new Promise((resolve) => scroller().addEventListener("scroll", resolve, { once: true }));
@@ -133,6 +138,10 @@ describe("scroll direction and commits", { timeout: 60_000 }, () => {
       await frame();
       seen.push([...document.querySelectorAll('[role="row"][data-grid-row-index="0"] [role="gridcell"]')].map((cell) => cell.getAttribute("data-column-id")!));
     }
+    window.removeEventListener("scrollend", holdScrollEnd, { capture: true });
+    const due = heldTimers;
+    heldTimers = null;
+    due.forEach((fire) => fire());
     await screen.unmount();
     return seen;
   };
