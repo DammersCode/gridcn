@@ -78,7 +78,8 @@ describe("DataGridSortList", () => {
     document.querySelector<HTMLElement>('button[aria-label="Sorts"]')!.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => document.querySelectorAll("[data-grid-sort-row]").length).toBe(1);
-    expect(document.activeElement?.closest("[data-grid-sort-list]")).not.toBeNull();
+    // the popover moves focus in after its open frame, which can land after the rows render
+    await expect.poll(() => document.activeElement?.closest("[data-grid-sort-list]")).not.toBeNull();
   });
 
   it("the open direction list sits inside a region for axe", async () => {
