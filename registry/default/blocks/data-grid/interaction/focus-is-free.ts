@@ -32,7 +32,7 @@ export function usePressedControl(ownPopup: string = gridAttrSelector("cellEdito
   return pressed;
 }
 
-/** Whether `pressed` is a button or link outside the grid of `anchor`, its detail rows and nested grids included: a press that moved the user on, also where Safari left the focus behind. */
+/** Whether `pressed` is a button or link outside the grid of `anchor`, its detail rows, nested grids and error, empty and loading states included: a press that moved the user on, also where Safari left the focus behind. */
 export function isPressOutsideGrid(pressed: Element | null, anchor: Element | null | undefined): boolean {
   return pressed?.isConnected === true && !isOwnEvent({ target: pressed }, closestGridRoot(anchor ?? null));
 }

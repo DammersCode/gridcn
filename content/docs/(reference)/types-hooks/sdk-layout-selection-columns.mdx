@@ -35,9 +35,9 @@ These `data-grid-sdk` exports serve add-ons that draw over the grid or measure i
 | `GridAttrValue` | The values of the attributes that carry a value. |
 | `gridAttrSelector` | Builds a CSS attribute selector for `querySelector` or `closest`. |
 | `GRID_ROLE_SELECTOR` | Matches a grid root: `grid`, or `treegrid` while rows are grouped. |
-| `isOwnEvent` | `(event, root) => boolean`. True when the event target sits in the grid at `root`, outside a nested grid and outside a detail row of that grid. A target outside `root`, such as a portal, gives false. |
+| `isOwnEvent` | `(event, root) => boolean`. True when the event target sits in the grid at `root`, outside a nested grid and outside a detail row of that grid. Its error, empty and loading states do not count. A target outside `root`, such as a portal, gives false. |
 | `usePressedControl` | `(ownPopup?, enabled?) => RefObject`. `ownPopup` is a CSS selector, the cell editor by default. Holds the button or link of the last press outside it. A key clears it. Safari does not focus such a control. |
-| `isPressOutsideGrid` | `(pressed, anchor) => boolean`. True when `pressed` sits outside the grid of `anchor`. A detail row or a nested grid counts as outside. |
+| `isPressOutsideGrid` | `(pressed, anchor) => boolean`. True when `pressed` sits outside the grid of `anchor`. A detail row, a nested grid, or the error, empty or loading state counts as outside. |
 | `isFocusFree` | `(anchor, pressed?) => boolean`. True when a popup that opens again can take the focus. The focus rests on the page, the grid, or the cell of `anchor`, and `pressed` is not outside. |
 | `pointerToCoord` | `(clientX, clientY, scrollElement, layout, rowCount) => ViewCoord`. Returns the view cell under a pointer, with the scroll offsets applied. Over a detail row, it returns the row that owns the detail row. |
 | `InteractionLayout` | The column tracks, row geometry, and pinned bands that `pointerToCoord` reads. |
