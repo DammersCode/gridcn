@@ -109,14 +109,20 @@ export function useColumnReorder(args: {
         teardown();
       };
 
+      const handleKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") teardown();
+      };
+
       document.addEventListener("pointermove", handleMove);
       document.addEventListener("pointerup", handleUp);
       document.addEventListener("pointercancel", handleLost);
+      document.addEventListener("keydown", handleKey);
       window.addEventListener("blur", handleLost);
       cleanupRef.current = () => {
         document.removeEventListener("pointermove", handleMove);
         document.removeEventListener("pointerup", handleUp);
         document.removeEventListener("pointercancel", handleLost);
+        document.removeEventListener("keydown", handleKey);
         window.removeEventListener("blur", handleLost);
       };
     },

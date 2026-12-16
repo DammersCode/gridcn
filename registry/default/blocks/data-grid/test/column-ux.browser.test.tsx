@@ -319,6 +319,34 @@ describe("column reorder", () => {
     expect(headerCells().map((h) => h.getAttribute("data-column-id"))).toEqual(before);
   });
 
+  it("Escape during a header drag hides the drop line and the release reorders nothing", async () => {
+    await render(
+      <div style={{ height: 400 }}>
+        <DataGrid data={makeRows(20)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" enableColumnReorder />
+      </div>,
+    );
+    await expect.element(page.getByRole("grid")).toBeInTheDocument();
+    const before = headerCells().map((h) => h.getAttribute("data-column-id"));
+    const emailRect = headerCells()[2]!.getBoundingClientRect();
+    const idRect = headerCells()[0]!.getBoundingClientRect();
+    const at = { clientX: emailRect.right - 5, clientY: emailRect.top + emailRect.height / 2 };
+
+    await headerCells()[0]!.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: idRect.left + 2, clientY: idRect.top + idRect.height / 2 }),
+    );
+    for (let i = 0; i < 3; i++) {
+      document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, ...at }));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    await expect.poll(() => document.querySelectorAll("[data-grid-drop-indicator]").length).toBeGreaterThan(0);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await expect.poll(() => document.querySelectorAll("[data-grid-drop-indicator]").length).toBe(0);
+    document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, ...at }));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    expect(headerCells().map((h) => h.getAttribute("data-column-id"))).toEqual(before);
+  });
+
   it("a plain click on a header still selects the column (no drag = no reorder)", async () => {
     await render(
       <div style={{ height: 400 }}>
