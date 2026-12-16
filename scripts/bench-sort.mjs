@@ -112,7 +112,7 @@ function makeColumns(count, seed) {
   return { name, free, digits, int, float, dirty };
 }
 
-/** Rows shaped like app/dev/benchmark's dataset: 25 distinct names, ages 18-67, scores 0-99. */
+/** Rows with 25 distinct names, ages 18-67 and scores 0-99. */
 function makeDatasetColumns(count) {
   const ADJECTIVES = ["Eager", "Quick", "Silent", "Bold", "Swift"];
   const NOUNS = ["Eagle", "Lion", "Tiger", "Bear", "Wolf"];
