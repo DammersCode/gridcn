@@ -655,8 +655,7 @@ describe("DataGridSortList drop line", { timeout: 60_000 }, () => {
     grip(1).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await expect.poll(() => dropLines().length).toBe(0);
     pointer("pointerup", end.x, end.y + 4);
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    expect(sortColumns()).toEqual(["Name", "Age", "Id"]);
+    await expect.poll(() => sortColumns()).toEqual(["Name", "Age", "Id"]);
     expect(onSortStateChange).not.toHaveBeenCalled();
   });
 });
