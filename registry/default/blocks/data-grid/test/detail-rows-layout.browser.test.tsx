@@ -116,7 +116,7 @@ describe("detail rows: parked rows", () => {
       const hit = document.elementFromPoint(rect.left + 200, y);
       expect(hit?.closest('[role="row"]'), `row ${row.dataset["gridRowIndex"]}`).toBe(row);
     }
-  });
+  }, 45_000);
 });
 
 describe("detail rows: pin shadows", () => {

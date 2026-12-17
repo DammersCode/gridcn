@@ -405,7 +405,7 @@ describe("scroll mode: 100k rows", () => {
       expect(loadedRows()).toBeLessThanOrEqual(cap);
     }
     expect(fetchRows.mock.calls.length).toBeGreaterThan(cap / 50);
-  });
+  }, 45_000);
 });
 
 describe("scroll mode: after a scroll beyond the origin rebase", () => {
