@@ -170,8 +170,8 @@ export function emitAfterWrites(ctx: DataWriteContext, ...emits: Emit[]): void {
 /** The `onEditEnd` event that ends `editing` with `result`. */
 export const editEndOf = (editing: NonNullable<DataGridStoreState["editing"]>, result: GridEditEndEvent["result"]): GridEditEndEvent => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col, result });
 
-/** The `onEditRejected` event: the cell of `editing`, whose session stays open. */
-export const editRejectedOf = (editing: NonNullable<DataGridStoreState["editing"]>): ViewCellRef => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col });
+/** The cell of `editing`: the event of `onEditStart`, and of `onEditRejected`, whose session stays open. */
+export const editCellOf = (editing: NonNullable<DataGridStoreState["editing"]>): ViewCellRef => ({ rowId: editing.rowId, columnId: editing.columnId, viewRowIndex: editing.coord.row, viewColumnIndex: editing.coord.col });
 
 /** Delivers every queued emit even when one throws; a throw goes to `reportCallbackError`. */
 function flushEmits(ctx: DataWriteContext): void {

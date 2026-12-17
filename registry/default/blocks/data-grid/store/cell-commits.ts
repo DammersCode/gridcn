@@ -7,7 +7,7 @@ import { resolveCellRef, writtenRowsAt } from "./row-index";
 import { afterRenames, renamesOfWrite, withRenames } from "./row-id-swap";
 import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
-import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { editEndOf, editCellOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
 import { commitSpareEdit } from "./spare-row";
 import { editsSpareDraft, lastCursorRow } from "./spare-row-view";
@@ -97,7 +97,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
   const restoreSelection = cursorAfterCommit(s, editing, movement);
   if ("error" in result) {
     set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
+    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editCellOf(editing))]);
     return;
   }
   if ("noop" in result) {

@@ -1,6 +1,7 @@
 import type { StoreApi } from "zustand/vanilla";
 import type { CellRef, ViewCoord } from "../types";
 import { isThenable } from "./async-gate";
+import { editCellOf, emitAfterWrites, type DataWriteContext } from "./data-write-core";
 import { writableEditTarget } from "./commit";
 import { holdInSlot, supersede, type GateRun, type GateSlot, type GateTracker } from "./gate-signal";
 import { resolveCellRef, type RowIndexCache } from "./row-index";
@@ -17,6 +18,7 @@ type EditStartDeps = {
   getStore: () => StoreApi<DataGridStoreState>;
   gates: GateTracker;
   rowIndexCache: RowIndexCache;
+  dataWrite: DataWriteContext;
 };
 
 /** The cursor moved off the cell, or the grid turned read-only or held, while `onBeforeEditStart` decided. */
@@ -29,7 +31,7 @@ function cursorLeft(now: DataGridStoreState, rowIndexCache: RowIndexCache, ref: 
 }
 
 /** The edit start gate of one store: `onBeforeEditStart`, the editor session count, and the session that reports its own end. */
-export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDeps) {
+export function createEditStart({ getStore, gates, rowIndexCache, dataWrite }: EditStartDeps) {
   const slot: GateSlot = { run: null };
   // The session whose end commit/cancel report themselves; the edit-end subscription skips it.
   let selfReportedSession: DataGridStoreState["editing"] = null;
@@ -64,14 +66,16 @@ export function createEditStart({ getStore, gates, rowIndexCache }: EditStartDep
       if (s.editing) store.getState().actions.cancelEditing();
       // every edit session passes here; the scroll runs first, so a popup is placed at the scrolled cell
       store.getState().scrollToCellImpl?.(coord);
+      const editing = { coord, rowId, columnId, initialText, session: ++editSessionCount };
       store.setState({
-        editing: { coord, rowId, columnId, initialText, session: ++editSessionCount },
+        editing,
         editingError: null,
         editingRejectionCount: 0,
         activeCell: coord,
         // the cancel above dropped the draft this edit opens on
         spareDraft: s.spareDraft?.rowId === rowId ? s.spareDraft : null,
       });
+      emitAfterWrites(dataWrite, ["onEditStart", () => s.onEditStart?.(editCellOf(editing))]);
     },
     /** Runs `onBeforeEditStart` for a cell, then `proceed` when it allows (at once for a sync verdict, after the promise for an async one). */
     ask(s: DataGridStoreState, request: EditRequest, proceed: Proceed): void {

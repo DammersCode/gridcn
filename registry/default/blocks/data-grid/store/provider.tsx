@@ -171,6 +171,7 @@ const CONFIG_KEYS = [
   "onSelectionChange",
   "onActiveCellChange",
   "onBeforeEditStart",
+  "onEditStart",
   "onEditEnd",
   "onEditRejected",
   "onValidationError",

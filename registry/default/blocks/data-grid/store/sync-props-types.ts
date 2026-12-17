@@ -468,6 +468,11 @@ export type DataGridSyncProps<TData = unknown> = {
     */
    onBeforeEditStart?: ((cell: ViewCellRef, ctx: GateContext) => boolean | void | Promise<boolean | void>) | undefined;
    /**
+    * Fired when an edit session starts: the editor opened on the cell, also on the spare row. Each start is followed by
+    * exactly one {@link onEditEnd}, also when the grid unmounts. A checkbox toggle fires both after its write.
+    */
+   onEditStart?: ((cell: ViewCellRef) => void) | undefined;
+   /**
     * Fired when an edit session ends — `commit` after the session closes, `cancel` when the draft is
     * discarded (including a remap that drops the edited cell). See {@link GridEditEndEvent}.
     */

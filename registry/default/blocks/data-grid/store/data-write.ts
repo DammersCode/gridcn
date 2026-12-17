@@ -25,7 +25,7 @@ declare const process: { env: { NODE_ENV?: string | undefined } };
 export {
   createDataWriteContext,
   editEndOf,
-  editRejectedOf,
+  editCellOf,
   emitAfterWrites,
   emitFromListener,
   resolveRefOrWarn,

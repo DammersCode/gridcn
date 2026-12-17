@@ -4,7 +4,7 @@ import { isThenable } from "./async-gate";
 import { clampIndex, computeSearchMatches, lastPageOf, mergeCellErrors, selectCellOf } from "./compute";
 import { computeCommit, foldAppendedRows, startCreatedRows, withAppendedRows } from "./commit";
 import { holdInSlot, supersede, type GateRun } from "./gate-signal";
-import { editEndOf, editRejectedOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { editEndOf, editCellOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
 import { forgetDeferredRows } from "./deferred-rows";
 import { viewReordersRows } from "./follow-active-row";
 import type { StoreKit } from "./store-kit";
@@ -168,7 +168,7 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
   }
   if ("error" in result) {
     set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
-    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
+    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editCellOf(editing))]);
     return;
   }
   if ("noop" in result) {
