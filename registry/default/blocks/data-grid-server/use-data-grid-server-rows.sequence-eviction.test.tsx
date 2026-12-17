@@ -35,7 +35,12 @@ function setup() {
     );
   }
   render(<Harness />);
-  const settled = () => waitFor(() => expect(server.loading).toBe(false));
+  // the store adopts the hook's rows in a passive effect after the render that holds them
+  const settled = () =>
+    waitFor(() => {
+      expect(server.loading).toBe(false);
+      expect(store.getState().data).toBe(server.gridProps.data);
+    });
   const scrollDown = async (to = 50) => {
     for (let end = 10; end <= to; end += 10) {
       act(() => server.gridProps.onRenderedRowsChange({ start: end - 10, end }));
