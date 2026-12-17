@@ -4,6 +4,7 @@ import type { StoreApi } from "zustand/vanilla";
 import { DataGridProvider, DataGridRoot, defineColumns, type DataChange } from "@/registry/default/blocks/data-grid/data-grid";
 import { useDataGridStoreApi } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import type { DataGridStoreState } from "@/registry/default/blocks/data-grid/store";
+import { pasteText } from "@/registry/default/blocks/data-grid/clipboard/use-grid-clipboard";
 import { spareRowMode, spareRowShown } from "@/registry/default/blocks/data-grid/store/spare-row-view";
 import { useDataGridServerRows, type ServerRowsAnswer, type ServerRowsPageRequest, type ServerRowsRequest, type UseDataGridServerRowsResult, type UseDataGridServerRowsScrollResult } from "./use-data-grid-server-rows";
 
@@ -123,11 +124,14 @@ describe("the spare row of a scroll source", () => {
 });
 
 describe("the spare row of a pages source", () => {
-  it("shows on the last page only", async () => {
-    const fetchRows = async ({ start, end }: ServerRowsPageRequest): Promise<ServerRowsAnswer<Row>> => ({
-      rows: Array.from({ length: Math.max(0, Math.min(end, TOTAL) - start) }, (_, i) => rowAt(start + i)),
-      totalRowCount: TOTAL,
+  function pagesSetup(total: number) {
+    const table = Array.from({ length: total }, (_, i) => rowAt(i));
+    const onSave = vi.fn((change: DataChange<Row>): Promise<void> => {
+      for (const op of change.ops) if (op.type === "insert") table.push(op.row);
+      return Promise.resolve();
     });
+    const fetchRows = async ({ start, end }: ServerRowsPageRequest): Promise<ServerRowsAnswer<Row>> => ({ rows: table.slice(start, end), totalRowCount: table.length });
+    let created = 0;
     let server!: UseDataGridServerRowsResult<Row>;
     let store!: StoreApi<DataGridStoreState>;
     function Probe() {
@@ -135,9 +139,9 @@ describe("the spare row of a pages source", () => {
       return null;
     }
     function Harness() {
-      server = useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows, defaultPageSize: SIZE, pageSizeOptions: [SIZE] });
+      server = useDataGridServerRows<Row>({ getRowId: (r) => r.id, fetchRows, onSave, defaultPageSize: SIZE, pageSizeOptions: [SIZE] });
       return (
-        <DataGridProvider {...server.providerProps} columns={columns} spareRow createRow={createRow}>
+        <DataGridProvider {...server.providerProps} columns={columns} spareRow createRow={() => ({ id: `new${created++}`, name: "" })}>
           <DataGridRoot>
             <Probe />
           </DataGridRoot>
@@ -145,12 +149,39 @@ describe("the spare row of a pages source", () => {
       );
     }
     render(<Harness />);
-    await waitFor(() => expect(server.loading).toBe(false));
-    await waitFor(() => expect(store.getState().data).toBe(server.providerProps.data));
-    expect(spareRowShown(store.getState())).toBe(false);
-    act(() => server.pager.onPageChange(3));
-    await waitFor(() => expect(server.loading).toBe(false));
-    await waitFor(() => expect(store.getState().data.length).toBe(TOTAL - 2 * SIZE));
-    expect(spareRowShown(store.getState())).toBe(true);
+    const toPage = async (page: number) => {
+      await waitFor(() => expect(server.loading).toBe(false));
+      act(() => server.pager.onPageChange(page));
+      await waitFor(() => expect(server.loading).toBe(false));
+      await waitFor(() => expect(store.getState().data).toBe(server.providerProps.data));
+    };
+    return { onSave, table, toPage, server: () => server, store: () => store };
+  }
+
+  it("shows on the last page only", async () => {
+    const { toPage, store } = pagesSetup(TOTAL);
+    await toPage(1);
+    expect(spareRowShown(store().getState())).toBe(false);
+    await toPage(3);
+    expect(store().getState().data).toHaveLength(TOTAL - 2 * SIZE);
+    expect(spareRowShown(store().getState())).toBe(true);
+  });
+
+  it("saves a paste on a full last page once and keeps the cursor and the range inside the page", async () => {
+    const { onSave, table, toPage, server, store } = pagesSetup(2 * SIZE);
+    await toPage(2);
+    act(() => store().getState().actions.selectCellAt({ row: SIZE, col: 0 }));
+
+    act(() => pasteText(store().getState(), store().getState().actions, "x\ny\nz", undefined, store()));
+
+    await waitFor(() => expect(server().totalRowCount).toBe(2 * SIZE + 3));
+    await waitFor(() => expect(store().getState().data).toHaveLength(SIZE));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(table.slice(-3).map((row) => row.name)).toEqual(["x", "y", "z"]);
+    const s = store().getState();
+    expect(spareRowShown(s)).toBe(false);
+    expect(s.activeCell === null || s.activeCell.row < SIZE).toBe(true);
+    const range = s.selection.current?.range;
+    expect(range ? range.y + range.height : 0).toBeLessThanOrEqual(SIZE);
   });
 });

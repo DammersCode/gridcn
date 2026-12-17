@@ -18,7 +18,7 @@ const data: Row[] = [
 ];
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-// Literal counts measured on 2.2: a grid without spareRow, renderHeaderEnd and columnActions must keep them.
+// Counts measured on 2.2, where the compiler build renders fewer rows: a grid without the new props must not exceed them.
 describe("a grid without the spreadsheet editing props", () => {
   it("renders the 2.2 rows, tracks and render counts", async () => {
     let rowRenders = 0;
@@ -42,7 +42,7 @@ describe("a grid without the spreadsheet editing props", () => {
     expect(el.querySelectorAll("[data-spare-row], [data-grid-header-end]").length).toBe(0);
     expect(el.querySelectorAll('[role="columnheader"]').length).toBe(2);
     const mountRenders = rowRenders;
-    expect(mountRenders).toBe(MOUNT_RENDERS);
+    expect(mountRenders).toBeLessThanOrEqual(MOUNT_RENDERS);
 
     await page.getByRole("gridcell", { name: "Beta" }).click();
     await frame();
@@ -58,7 +58,7 @@ describe("a grid without the spreadsheet editing props", () => {
     await expect.poll(editing).toBeNull();
     await expect.poll(active).toBe("x");
     await frame();
-    expect(rowRenders - before).toBe(KEY_RENDERS);
+    expect(rowRenders - before).toBeLessThanOrEqual(KEY_RENDERS);
     expect(el.querySelectorAll('[role="row"]').length).toBe(4);
   });
 
