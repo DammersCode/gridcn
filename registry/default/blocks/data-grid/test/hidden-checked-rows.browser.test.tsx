@@ -41,6 +41,7 @@ function Harness(props: {
         Clear filter
       </button>
       <DataGridProvider
+        enableRowDelete
         defaultData={makeRows(8)}
         columns={columns}
         getRowId={(r) => r.id}

@@ -22,6 +22,7 @@ TypeScript reports each of these rows. A grid that does not name the type needs 
 
 | Change | 2.2 | 2.3 | What to change |
 |---|---|---|---|
+| <span id="row-delete-opt-in" />Delete rows key and menu item | On for every writable grid | Off until you set `enableRowDelete` | Set `enableRowDelete` on each grid whose save code handles the `delete` operation. `deleteRows` from code needs no change. |
 | <span id="header-menu-select-column" />Header menu of a grid with column selection | Ends with the items of 2.2 | Also shows "Select column" after a separator | To remove it, filter out `column-select` with `getHeaderMenuItems`. Without `columnActions`, also filter out `sep-column`. |
 | <span id="range-follows-rows" />Selected range when other rows change | Collapses onto the active cell | Moves with its rows and loses the rows that leave the view | Expect the range to stay in tests. To drop it, call `clearSelection`. |
 

@@ -78,7 +78,7 @@ function renderProbe(props: ProbeProps) {
       createRow={props.createRow}
       duplicateRow={props.duplicateRow}
       readOnly={props.readOnly}
-      enableRowDelete={props.enableRowDelete}
+      enableRowDelete={props.enableRowDelete ?? true}
       totalRowCount={props.allMatching ? 50 : undefined}
       checkedRowsLifetime={props.allMatching ? "across-filters" : undefined}
       columnActions={props.columnActions}
@@ -114,7 +114,7 @@ describe("useDefaultCellMenuItems", () => {
   it("omits Delete rows when enableRowDelete is false", () => {
     let cell: GridMenuItemSpec[] = [];
     renderProbe({ enableRowDelete: false, onSpecs: (c) => { cell = c; } });
-    expect(item(cell, "delete-rows")).toBeUndefined();
+    expect(ids(cell)).toEqual(["cut", "copy", "paste", "sep-clipboard", "clear-contents"]);
   });
 
   it("omits the Insert entries without createRow and the Duplicate entry without duplicateRow", () => {
@@ -232,7 +232,7 @@ describe("useDefaultHeaderMenuItems", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="name" onSpecs={(_c, h) => { header = h; }} />
@@ -260,7 +260,7 @@ describe("useDefaultHeaderMenuItems", () => {
     }
     const grouped = [...columns, { id: "note", header: "Note", accessorKey: "name" as const }];
     render(
-      <DataGridProvider data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={grouped} columnGroups={[{ id: "main", header: "Main", children: ["name", "score"] }]} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="score" onSpecs={(_c, h) => { header = h; }} />
@@ -288,7 +288,7 @@ describe("useDefaultHeaderMenuItems", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id}>
         <DataGridRoot>
           <StateProbe />
           <Probe headerColumnId="name" onSpecs={(_c, h) => { header = h; }} />
@@ -353,7 +353,7 @@ describe("the column action items of the header menu", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} enableColumnSelection columnActions={{ remove }}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} enableColumnSelection columnActions={{ remove }}>
         <DataGridRoot>
           <Selector />
         </DataGridRoot>
@@ -397,7 +397,7 @@ describe("delete-rows after a sort", () => {
       return null;
     }
     render(
-      <DataGridProvider data={people} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(row) => row.id} onDataChange={onDataChange}>
+      <DataGridProvider enableRowDelete data={people} columns={[{ id: "name", header: "Name", accessorKey: "name" }]} getRowId={(row) => row.id} onDataChange={onDataChange}>
         <DataGridRoot>
           <SortProbe />
         </DataGridRoot>
@@ -426,7 +426,7 @@ describe("row items with only hidden checked rows", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters">
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters">
         <DataGridRoot>
           <Hidden />
         </DataGridRoot>
@@ -456,7 +456,7 @@ describe("row items with only hidden checked rows", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters" totalRowCount={9}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} duplicateRow={(row) => ({ ...row, id: `${row.id}2` })} checkedRowsLifetime="across-filters" totalRowCount={9}>
         <DataGridRoot>
           <AllMatching />
         </DataGridRoot>
@@ -478,7 +478,7 @@ describe("Insert row anchor", () => {
       return null;
     }
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} createRow={() => ({ id: "new", name: "New", score: 0 })}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} createRow={() => ({ id: "new", name: "New", score: 0 })}>
         <DataGridRoot>
           <Anchor />
         </DataGridRoot>
@@ -504,7 +504,7 @@ describe("useDefaultGroupRowMenuItems", () => {
       ...(pivot ? { pivot: { columnId: "score", values: [{ columnId: "score", reducer: "sum" }], columns: [{ path: [1], valueIndex: 0 }], omitted: 0 } } : null),
     };
     render(
-      <DataGridProvider data={[rows[0]!]} columns={columns} getRowId={(row) => row.id} groupBy={["name"]} groupLayout={layout}>
+      <DataGridProvider enableRowDelete data={[rows[0]!]} columns={columns} getRowId={(row) => row.id} groupBy={["name"]} groupLayout={layout}>
         <DataGridRoot>
           <GroupProbe onSpecs={(next) => (specs = next)} />
         </DataGridRoot>
@@ -543,7 +543,7 @@ describe("the pivot items of the header menu", () => {
       return null;
     }
     render(
-      <DataGridProvider data={sales} columns={saleColumns} getRowId={(row) => row.id} {...props}>
+      <DataGridProvider enableRowDelete data={sales} columns={saleColumns} getRowId={(row) => row.id} {...props}>
         <DataGridRoot>
           <HeaderProbe />
         </DataGridRoot>

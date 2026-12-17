@@ -84,7 +84,7 @@ The cell menu holds these items, in order:
 
 These rules gate the row items:
 
-- The insert items need `createRow`, and Duplicate needs `duplicateRow`. `enableRowDelete={false}` hides Delete.
+- The insert items need `createRow`, Duplicate needs `duplicateRow`, and Delete needs `enableRowDelete`.
 - A grouped server grid hides all of these items.
 - A `readOnly` grid turns off every item except Copy.
 - Duplicate and Delete turn off while [all matching](/docs/rows-live-data/select-server-rows) is on, and with `checkedRowsLifetime="across-filters"` when every checked row is hidden. The insert items stay on, as they insert at the clicked row.

@@ -145,7 +145,7 @@ export type DataGridSyncProps<TData = unknown> = {
   isRowSelectable?: ((row: ReadonlyRow<TData>, rowId: string) => boolean) | undefined;
   /** Whether a check holds more than one row; default true. `false` makes a check replace the checked row, also a filter-hidden one, and hides the select-all box. */
   enableMultiRowSelection?: boolean | undefined;
-  /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default true. `false` skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
+  /** Whether the delete-rows key (and the cell menu's Delete rows item) deletes; default false, as a delete also needs an `onSave` that handles `delete` operations. Without it, the key skips with reason `"disabled"`. `actions.deleteRows` and `actions.deleteRowsAt` keep working. */
   enableRowDelete?: boolean | undefined;
   /** Whether a paste that runs past the last row adds rows through `createRow`; default `true`. Without `createRow`, or with `false`, the rows past the end are dropped. A paste into the spare row adds rows whenever the spare row shows. */
   enablePasteNewRows?: boolean | undefined;

@@ -34,7 +34,7 @@ const seed = (): Row[] => [
 const hide = (name: string): FilterNode[] => [{ columnId: "name", operator: "notEquals", value: name }];
 
 function make(props: Partial<InternalSyncProps> = {}) {
-  const init = { defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as InternalSyncProps;
+  const init = { enableRowDelete: true, defaultData: seed(), columns, getRowId: (row: Row) => row.id, tree: treeData, getParentId: (row: Row) => row.parent, checkSubtree: true, defaultExpanded: COLLAPSED, ...props } as unknown as InternalSyncProps;
   const store = createDataGridStore(init);
   const state = () => store.getState();
   const view = () => state().viewIndex.map((_, row) => rowIdAtViewRow(state(), row));

@@ -35,7 +35,7 @@ function Probe() {
 
 function mount() {
   render(
-    <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree rowMarkers="checkbox">
+    <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree rowMarkers="checkbox">
       <DataGridRoot>
         <Probe />
       </DataGridRoot>
@@ -68,7 +68,7 @@ describe("plugin menu items under checkSubtree", () => {
   it("a plugin item gets the ids of the whole checked subtree as targetRowIds", async () => {
     const seen: (readonly string[])[] = [];
     render(
-      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree rowMarkers="checkbox" checkedRowsLifetime="until-cleared" plugins={[{ name: "p", cellMenuItems: (ctx: { targetRowIds: readonly string[] }) => (seen.push(ctx.targetRowIds), []) }]}>
+      <DataGridProvider enableRowDelete data={rows} columns={columns} getRowId={(row) => row.id} tree={treeData} getParentId={(row) => row.parent} checkSubtree rowMarkers="checkbox" checkedRowsLifetime="until-cleared" plugins={[{ name: "p", cellMenuItems: (ctx: { targetRowIds: readonly string[] }) => (seen.push(ctx.targetRowIds), []) }]}>
         <DataGridContextMenu>
           <DataGridRoot>
             <DataGridHeader />

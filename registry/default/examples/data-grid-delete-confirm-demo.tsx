@@ -52,6 +52,7 @@ export default function DataGridDeleteConfirmDemo(): ReactNode {
         columns={columns}
         rowMarkers="checkbox"
         checkedRowsLifetime="until-cleared"
+        enableRowDelete
         onBeforeDeleteRows={confirmDelete}
       >
         <DataGridContextMenu className="flex h-[360px] flex-col">

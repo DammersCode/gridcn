@@ -25,6 +25,7 @@ function Harness(props: { checkedRowsLifetime?: "until-click" | "until-cleared" 
       </button>
       <div style={{ height: 400 }}>
         <DataGrid
+          enableRowDelete
           ref={props.apiRef}
           data={makeRows(8)}
           columns={columns}
@@ -86,7 +87,7 @@ describe("checked rows and outside clicks", () => {
           Delete
         </button>
         <div style={{ height: 400 }}>
-          <DataGrid ref={apiRef} data={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" rowMarkers="checkbox" />
+          <DataGrid enableRowDelete ref={apiRef} data={makeRows(8)} columns={columns} getRowId={(r) => r.id} className="h-[400px]" rowMarkers="checkbox" />
         </div>
       </>,
     );

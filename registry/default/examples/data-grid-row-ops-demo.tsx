@@ -150,6 +150,7 @@ export default function DataGridRowOpsDemo(): ReactNode {
       <DataGridProvider
         defaultData={rows}
         columns={columns}
+        enableRowDelete
         createRow={createRow}
         duplicateRow={duplicateRow}
         readOnly={readOnly}

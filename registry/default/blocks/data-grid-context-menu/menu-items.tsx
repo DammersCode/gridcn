@@ -319,8 +319,8 @@ export function useDefaultCellMenuItems(args: {
   }
   if (enableRowDelete && !serverGroups) specs.push({ id: "delete-rows", label: labels.contextMenu.deleteRows(targets.subtree ? (targets.rowIds?.length ?? 0) : rows.length), icon: <Trash2 className="size-4" />, shortcut: keymap.deleteRows?.[0], tooltip: readOnly ? labels.contextMenu.rowActionReadOnly : blockedTooltip, disabled: readOnly || rowActionsBlocked, destructive: true, onClick: () => (targets.subtree ? actions.deleteRows(targets.rowIds ?? []) : actions.deleteRowsAt(viewIndexes(rows))) });
   const last = specs.at(-1);
-  // The tree items bring their own separator.
-  if (treeItems.length > 0 && last && "separator" in last) specs.pop();
+  // Without row items the menu must not end in a line, and the tree items bring their own separator.
+  if (last && "separator" in last) specs.pop();
   specs.push(...treeItems);
   return specs;
 }

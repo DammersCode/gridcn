@@ -19,7 +19,7 @@
   "files": [
     {
       "path": "registry/default/blocks/data-grid-views/data-grid-views.ts",
-      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nexport { DataGridViews, type DataGridViewsProps } from \"./views-menu\";\r\nexport type { DataGridViewsLabels } from \"@/registry/default/components/data-grid/data-grid\";\r\nexport {\r\n  useDataGridViews,\r\n  type ImportViewResult,\r\n  type UseDataGridViewsOptions,\r\n  type UseDataGridViewsResult,\r\n} from \"./use-data-grid-views\";\r\nexport { createLocalStorageViewsStorage, createMemoryViewsStorage, type DataGridViewsStorage } from \"./view-storage\";\r\nexport type { DataGridView, DataGridViewState, DataGridViewsDocument, OverLimitPart, ViewStatePart } from \"./view-state\";\r\n",
+      "content": "/** Public entry point — the only module consumers/docs import from. */\r\n\r\nimport type { DataGridViewsLabels } from \"@/registry/default/components/data-grid/data-grid\";\r\n\r\nexport { DataGridViews, type DataGridViewsProps } from \"./views-menu\";\r\nexport type { DataGridViewsLabels };\r\nexport {\r\n  useDataGridViews,\r\n  type ImportViewResult,\r\n  type UseDataGridViewsOptions,\r\n  type UseDataGridViewsResult,\r\n} from \"./use-data-grid-views\";\r\nexport { createLocalStorageViewsStorage, createMemoryViewsStorage, type DataGridViewsStorage } from \"./view-storage\";\r\nexport type { DataGridView, DataGridViewState, DataGridViewsDocument, OverLimitPart, ViewStatePart } from \"./view-state\";\r\n",
       "type": "registry:component",
       "target": "components/data-grid-views/data-grid-views.ts"
     },

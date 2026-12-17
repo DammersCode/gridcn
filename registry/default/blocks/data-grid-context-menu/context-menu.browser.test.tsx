@@ -93,6 +93,7 @@ function renderGrid(
 ) {
   return render(
     <DataGridProvider
+      enableRowDelete
       data={makeRows()}
       columns={opts.columns ?? columns}
       getRowId={(r) => r.id}
@@ -134,6 +135,7 @@ function PinnedGridWithMenu(props: {
   const { plugin: pinnedPlugin } = useDataGridPinnedRows({ topRows: props.top });
   return (
     <DataGridProvider
+      enableRowDelete
       data={makeRows()}
       columns={columns}
       getRowId={(r) => r.id}
@@ -752,7 +754,7 @@ describe("right-to-left header menu", () => {
   };
   const renderReorderable = (direction?: "rtl") =>
     render(
-      <DataGridProvider data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
+      <DataGridProvider enableRowDelete data={makeRows()} columns={[...columns, { id: "id", header: "Id", accessorKey: "id", type: "text", width: 80 }]} getRowId={(r) => r.id} enableColumnReorder>
         <DataGridContextMenu>
           <DataGridRoot direction={direction} className="h-[300px]" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
             <DataGridHeader />

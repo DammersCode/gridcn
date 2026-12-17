@@ -26,6 +26,7 @@ function mount(props: Partial<DataGridSyncProps<Row>> = {}) {
   }
   const tree = (next: Partial<DataGridSyncProps<Row>>) => (
     <DataGridProvider
+      enableRowDelete
       columns={columns}
       getRowId={(row: Row | undefined, index: number) => (row === undefined ? holeRowId(index) : row.id)}
       data={PAGE_ONE}
@@ -279,6 +280,7 @@ describe("useDataGridSelectedRows", () => {
     }
     const tree = (next: Partial<DataGridSyncProps<Row>>) => (
       <DataGridProvider
+        enableRowDelete
         columns={columns}
         getRowId={(row: Row | undefined, index: number) => (row === undefined ? holeRowId(index) : row.id)}
         data={PAGE_ONE}

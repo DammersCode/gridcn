@@ -84,6 +84,7 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
         columns={columns}
         getRowId={(row) => row.id}
         spareRow
+        enableRowDelete
         createRow={createRow}
         columnActions={columnActions}
         enableColumnSelection

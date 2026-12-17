@@ -72,6 +72,7 @@ export default function DataGridSpreadsheetServerDemo(): ReactNode {
           {...server.providerProps}
           columns={columns}
           spareRow
+          enableRowDelete
           createRow={createRow}
           onError={(event) => setMessage(event.message)}
         >

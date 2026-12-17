@@ -147,6 +147,7 @@ function renderInteraction(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <DataGridProvider
+        enableRowDelete
         data={uncontrolled ? undefined : data}
         defaultData={uncontrolled ? data : undefined}
         columns={testColumns}

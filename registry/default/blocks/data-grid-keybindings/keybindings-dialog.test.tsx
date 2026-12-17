@@ -33,10 +33,10 @@ describe("DataGridKeybindingsDialog", () => {
   });
 
   it("leaves out Delete rows and Move rows until the grid allows them", () => {
-    const plain = listedActions({ enableRowDelete: false });
+    const plain = listedActions();
     expect(plain).not.toContain("deleteRows");
     expect(plain).not.toContain("moveRowsUp");
-    expect(listedActions({ rowMarkers: "reorder" })).toEqual(expect.arrayContaining(["deleteRows", "moveRowsUp", "moveRowsDown"]));
+    expect(listedActions({ enableRowDelete: true, rowMarkers: "reorder" })).toEqual(expect.arrayContaining(["deleteRows", "moveRowsUp", "moveRowsDown"]));
   });
 
   it("leaves out column keys the grid turns off, and the cell menu key without a context menu", () => {

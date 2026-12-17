@@ -35,7 +35,7 @@ function mount(props: Props) {
   }
   const getRowId = (row: Row) => row.id;
   const renderGrid = (next: Props) => (
-    <DataGridProvider columns={columns} getRowId={getRowId} {...next}>
+    <DataGridProvider enableRowDelete columns={columns} getRowId={getRowId} {...next}>
       <Probe />
     </DataGridProvider>
   );
@@ -184,7 +184,7 @@ describe("row channel remap cost", () => {
     }
     const data = bigRows();
     const view = render(
-      <DataGridProvider data={data} columns={columns} getRowId={getRowId}>
+      <DataGridProvider enableRowDelete data={data} columns={columns} getRowId={getRowId}>
         <Probe />
       </DataGridProvider>,
     );
@@ -193,7 +193,7 @@ describe("row channel remap cost", () => {
 
     act(() => api!.getState().actions.setSortState([{ columnId: "name", direction: "asc" }]));
     view.rerender(
-      <DataGridProvider data={data.slice().reverse()} columns={columns} getRowId={getRowId}>
+      <DataGridProvider enableRowDelete data={data.slice().reverse()} columns={columns} getRowId={getRowId}>
         <Probe />
       </DataGridProvider>,
     );
@@ -212,7 +212,7 @@ describe("row channel over unloaded rows", () => {
     }
     const getRowId = (row: Row | undefined, index: number) => (row === undefined ? `__lazy-unloaded-${index}` : row.id);
     const grid = (data: readonly (Row | undefined)[]) => (
-      <DataGridProvider data={data as readonly Row[]} columns={columns} getRowId={getRowId}>
+      <DataGridProvider enableRowDelete data={data as readonly Row[]} columns={columns} getRowId={getRowId}>
         <Probe />
       </DataGridProvider>
     );
