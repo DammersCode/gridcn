@@ -9,8 +9,10 @@ import type { GridAction } from "./types";
 import { buildDefaultLabels } from "./label-defaults";
 import { isRecord } from "./lib/typed";
 import type { DataGridCommentsLabels } from "./labels-comments";
+import type { DataGridColumnActionsLabels, DataGridHeaderEndLabels, DataGridSpareRowLabels } from "./labels-spreadsheet";
 
 export type { DataGridCommentsLabels } from "./labels-comments";
+export type { DataGridColumnActionsLabels, DataGridHeaderEndLabels, DataGridSpareRowLabels } from "./labels-spreadsheet";
 
 /** Toolbar add-on strings: quick-search, filter menu, columns menu. */
 export type DataGridToolbarLabels = {
@@ -641,27 +643,6 @@ export type DataGridFindReplaceLabels = {
   replaceCancelled: string;
 };
 
-/** Text of the spare row (`spareRow`). */
-export type DataGridSpareRowLabels = {
-  /** Muted text in the first editable cell of the spare row. */
-  placeholder: string;
-  /** Accessible name of the spare row. */
-  rowName: string;
-};
-
-/** Text of the column actions (`columnActions`) and the column select item of the header menu. */
-export type DataGridColumnActionsLabels = {
-  insertLeft: string;
-  insertRight: string;
-  rename: string;
-  /** Accessible name of the inline rename input; `title` is the current header title. */
-  renameInput: (title: string) => string;
-  delete: string;
-  select: string;
-  /** `onError` message when a column action throws or rejects. */
-  failed: string;
-};
-
 /** Text of the `lookup` editor; each field falls back to English. */
 export type DataGridLookupLabels = {
   searching: string;
@@ -712,6 +693,7 @@ export interface DataGridLabels {
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
   spareRow: DataGridSpareRowLabels;
+  headerEnd: DataGridHeaderEndLabels;
   columnActions: DataGridColumnActionsLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
   comments?: Partial<DataGridCommentsLabels> | undefined;

@@ -518,6 +518,11 @@
           "target": "components/data-grid/labels-comments.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/labels-spreadsheet.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/labels-spreadsheet.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/label-defaults.ts",
           "type": "registry:component",
           "target": "components/data-grid/label-defaults.ts"

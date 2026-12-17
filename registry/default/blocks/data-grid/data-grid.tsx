@@ -217,6 +217,7 @@ export {
   type DataGridMarkerLabels,
   type DataGridColumnActionsLabels,
   type DataGridSpareRowLabels,
+  type DataGridHeaderEndLabels,
   type DataGridGridLabels,
   type DataGridGroupingLabels,
   type DataGridDetailLabels,

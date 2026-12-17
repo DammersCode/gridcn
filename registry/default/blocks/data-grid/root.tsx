@@ -58,6 +58,7 @@ import { hasActiveFilters } from "./sort-filter/filter-tree";
 import { useSpareRowMode } from "./rows/spare-row";
 
 // The item's cssVars theme this token on CLI install; the fallback covers a manual copy without them.
+const HEADER_END_WIDTH = 36;
 const PIN_SHADOW = "var(--grid-pin-shadow, oklch(0 0 0 / 10%))";
 // An open edge fades into the background unless `--grid-scroll-shadow` sets a shadow color.
 const OPEN_EDGE_COLOR = "var(--grid-scroll-shadow, var(--grid-scroll-fade-color, var(--color-background)))";
@@ -392,7 +393,7 @@ type RootShape = ReturnType<typeof useRootShape>;
 
 /** The column layout, the interaction over it, and the root's registrations, warnings, and scroll-driven writers. */
 function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootShape) {
-  const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, rowHeight: rowHeightProp, markerWidth: markerWidthProp, density, renderHeaderMenu, renderHeaderFilter } = props;
+  const { "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy, rowHeight: rowHeightProp, markerWidth: markerWidthProp, density, renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, headerEndWidth = HEADER_END_WIDTH } = props;
   const { scrollRef, viewportRef, rowHeight, rowGeometry, effectiveHeaderHeight, pinnedBottomHeight, direction, visibleColumns } = shape;
   // a boolean, not the full activeCell: a ViewCoord subscription would re-render the root on every cell move
   const hasActiveCell = useDataGridHasActiveCell();
@@ -408,7 +409,7 @@ function useRootInteraction<TData>(props: DataGridRootProps<TData>, shape: RootS
   // Only until the mount: a browser with container units but no contain-intrinsic-inline-size (Safari 16) sizes a shrink-to-fit root to 0, which then never measures.
   const [mounted, setMounted] = useState(false);
   useLayoutEffect(() => setMounted(true), []);
-  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted);
+  const layout = useColumnLayout(visibleColumns, dimensions.clientWidth, markerWidthProp, !mounted, renderHeaderEnd ? Math.max(0, headerEndWidth) : 0);
   const { trackLefts: lefts, trackRights: rights, widths, pins } = layout;
 
   const keymap = useDataGridKeymap();
@@ -494,7 +495,7 @@ type RootContextInput<TData> = { props: DataGridRootProps<TData>; shape: RootSha
 
 /** The root and cell context values, memoized on their real inputs: every cell reads the cell context. */
 function useRootContextValues<TData>({ props, shape, interaction: { interaction, storeApi, layout, hasActiveCell }, renderedColumns }: RootContextInput<TData>) {
-  const { renderHeaderMenu, renderHeaderFilter, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
+  const { renderHeaderMenu, renderHeaderFilter, renderHeaderEnd, renderMarker, renderMarkerHeader, renderGroupLabel, getRowClassName, getCellClassName, enableCellErrorBoundary = true, enableVirtualization = true } = props;
   const { scrollRef, viewportRef, visibleColumns, rowHeight, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, pinnedTopHeight, pinnedBottomHeight, topBandRowCount, errorRowCount, direction, labels, rowCount } = shape;
   const pinnedTopCount = topBandRowCount + errorRowCount;
   const { template } = layout;
@@ -507,7 +508,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
   const cellTypes = useDataGridCellTypes();
   // With zero rows the header buttons are the tab stops; without one, the root stays a stop so the keyboard can scroll it.
   const headerButtons = { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes };
-  const rootIsTabStop = !hasActiveCell && (rowCount > 0 || !visibleColumns.some((column) => hasHeaderButton(column, headerButtons)));
+  const rootIsTabStop = !hasActiveCell && (rowCount > 0 || (!renderHeaderEnd && !visibleColumns.some((column) => hasHeaderButton(column, headerButtons))));
   const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({
@@ -530,6 +531,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       direction,
       renderHeaderMenu,
       renderHeaderFilter,
+      renderHeaderEnd,
       renderMarker: stableRenderMarker,
       renderMarkerHeader: stableRenderMarkerHeader,
       renderGroupLabel: stableRenderGroupLabel,
@@ -563,6 +565,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
       direction,
       renderHeaderMenu,
       renderHeaderFilter,
+      renderHeaderEnd,
       stableRenderMarker, stableRenderMarkerHeader, stableRenderGroupLabel,
       cellErrorScope,
       classNames,

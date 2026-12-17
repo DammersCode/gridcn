@@ -20,6 +20,24 @@ import { dropBoundaryId, dropUnit, groupPathOf, type HeaderSegment } from "./col
 import { DataGridGroupHeaderCell } from "./columns/group-header-cell";
 import { at } from "./lib/typed";
 import { DropLine } from "./drop-line";
+import { COLUMN_BORDER } from "./columns/column-border";
+import { useDataGridInternalActions, useDataGridLabels } from "./store/hooks";
+import { useDataGridStore } from "./store/provider";
+import { cn } from "@/lib/utils";
+import type { HeaderEndRenderer } from "./root-props";
+
+/** The `renderHeaderEnd` track: not a column, so copy, export, find, and the columns menu never see it. */
+function DataGridHeaderEnd({ render, lastColumnId, gridColumnStart, rowSpan }: { render: HeaderEndRenderer; lastColumnId: string | null; gridColumnStart: number; rowSpan: number }): ReactNode {
+  const canInsert = useDataGridStore((s) => s.columnActions?.insert !== undefined);
+  const { _insertColumn } = useDataGridInternalActions();
+  const label = useDataGridLabels().headerEnd.addColumn;
+  const addColumn = canInsert ? () => _insertColumn(lastColumnId, "right") : undefined;
+  return (
+    <div role="columnheader" data-grid-header-end="" className={cn("flex items-center justify-center border-b border-border bg-muted", COLUMN_BORDER)} style={{ gridColumnStart, gridRow: `1 / span ${rowSpan}` }}>
+      {render({ addColumn, label })}
+    </div>
+  );
+}
 
 export type { HeaderCellRenderCtx, HeaderCellRenderer } from "./header-cell";
 
@@ -46,7 +64,7 @@ export type DataGridHeaderProps = {
  * count (chosen over shifting every data cell's aria-colindex by one).
  */
 export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderProps): ReactNode {
-  const { columns, renderedColumns, template, layout, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, interaction, direction, renderHeaderMenu, renderHeaderFilter } =
+  const { columns, renderedColumns, template, layout, headerHeight, headerRowHeight, headerRowCount, headerRows, columnGroupModel, interaction, direction, renderHeaderMenu, renderHeaderFilter, renderHeaderEnd } =
     useDataGridRootContext();
   const rowMarkers = useDataGridRowMarkers();
   const actions = useDataGridActions();
@@ -181,6 +199,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
     />
   );
   const marker = layout.markerWidth > 0 && <DataGridMarkerHeader mode={rowMarkers} headerHeight={headerHeight} rowSpan={headerRowCount} />;
+  const headerEnd = renderHeaderEnd && <DataGridHeaderEnd render={renderHeaderEnd} lastColumnId={columns.at(-1)?.id ?? null} gridColumnStart={columns.length + markerColOffset} rowSpan={headerRowCount} />;
   const indicator = dragState && dropIndicator && (
     <div style={dropIndicator.style}>
       <DropLine edge={dragState.position} orientation="vertical" place={dropIndicator.place} />
@@ -192,6 +211,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       <div role="row" aria-rowindex={1} style={layerStyle} className={className} data-grid-header-layer="">
         {marker}
         {renderedColumns.map((rendered) => renderLeaf(rendered, 1))}
+        {headerEnd}
         {indicator}
       </div>
     );
@@ -203,6 +223,7 @@ export function DataGridHeader({ className, renderHeaderCell }: DataGridHeaderPr
       {Array.from({ length: headerRowCount }, (_, level) => (
         <div key={level} role="row" aria-rowindex={level + 1} style={{ display: "contents" }}>
           {level === 0 && marker}
+          {level === 0 && headerEnd}
           {level < headerRows.length &&
             renderedSegments(at(headerRows, level), renderedColumns).map((segment) => {
               const group = columnGroupModel?.groups.get(segment.groupId);
