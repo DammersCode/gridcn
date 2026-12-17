@@ -1263,6 +1263,11 @@
           "target": "components/data-grid/store/row-samples.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/follow-range.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/follow-range.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/view-follow.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/view-follow.ts"

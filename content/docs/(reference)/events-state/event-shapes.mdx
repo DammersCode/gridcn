@@ -21,7 +21,7 @@ Every callback on these pages except `processFill` and `processReplace` is a pro
 | Read or control the filters | `onFilterStateChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onfilterchange) |
 | Read or control the quick search text | `onSearchTextChange` | [Sort and filter events](/docs/events-state/sort-filter-events#onsearchtextchange) |
 | Veto an edit before it opens | `onBeforeEditStart` | [Edit and validation events](/docs/events-state/edit-validation-events#onbeforeeditstart) |
-| Know how an edit ended | `onEditEnd` | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
+| Know when an edit starts or ends | `onEditStart`, `onEditEnd` | [Edit and validation events](/docs/events-state/edit-validation-events#oneditend) |
 | Read the cells a bulk write refused | `onValidationError` | [Edit and validation events](/docs/events-state/edit-validation-events#onvalidationerror) |
 | Read or control the selection | `onSelectionChange` | [Selection and cell events](/docs/events-state/selection-cell-events#onselectionchange) |
 | Follow the active cell | `onActiveCellChange` | [Selection and cell events](/docs/events-state/selection-cell-events#onactivecellchange) |
@@ -70,7 +70,7 @@ For `columnLayout`, you control each part (`widths`, `order`, `pins`, `hidden`) 
 
 ### Callbacks that report [#notifications]
 
-These callbacks say what happened and change nothing. `onCellClick`, `onCellDoubleClick`, `onCellContextMenu`, `onActiveCellChange`, `onColumnResizing`, `onRenderedRowsChange`, `onEditEnd`, `onEditRejected`, `onValidationError`, and `onSaveRejected` report.
+These only report: `onCellClick`, `onCellDoubleClick`, `onCellContextMenu`, `onActiveCellChange`, `onColumnResizing`, `onRenderedRowsChange`, `onEditStart`, `onEditEnd`, `onEditRejected`, `onValidationError`, and `onSaveRejected`.
 
 ### Gates [#gates]
 

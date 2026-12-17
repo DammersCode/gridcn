@@ -6,12 +6,13 @@ type: reference
 aliases: ["onvalidationerror", "oneditstart", "onbeforeeditstart", "oneditend", "oninvalid", "validation error", "veto edit"]
 ---
 
-Four callbacks cover the edit lifecycle. `onBeforeEditStart` runs before an editor opens. `onEditEnd` reports how a session ended. `onEditRejected` reports a refused commit. `onValidationError` reports the cells that a paste, a fill, a delete, a cut, or a batch update refused.
+Five callbacks cover the edit lifecycle. `onBeforeEditStart` runs before an editor opens. `onEditStart` reports that it opened. `onEditEnd` reports how a session ended. `onEditRejected` reports a refused commit. `onValidationError` reports the cells that a paste, a fill, a delete, a cut, or a batch update refused.
 
 {/* props: DataGridSyncProps */}
 | Prop | Fires when | Default |
 |---|---|---|
 | `onBeforeEditStart` | An editor is about to open | none |
+| `onEditStart` | A session starts | none |
 | `onEditEnd` | A session ends | none |
 | `onEditRejected` | Validation refuses a commit attempt, and the session stays open | none |
 | `onValidationError` | A bulk write settles with at least one refused cell | none |
@@ -49,6 +50,14 @@ The second argument is a `GateContext`. Its `signal` aborts when the active cell
 The callback also fires for the `startEditing` action. It does not fire on a `readOnly` grid. It does not fire for a cell that its column makes read-only for that row. For a cell whose type declares `activate`, such as a checkbox, it fires before the toggle. `false` or a pending promise holds the toggle.
 
 Return a promise to decide later. The editor opens after the promise settles. Three cases open no editor: the promise resolves to `false`, the user moved to another cell, or the grid became `readOnly`. A newer edit start aborts the pending one. A rejection cancels the edit start.
+
+## onEditStart [#oneditstart]
+
+The callback fires after an editor opened, also on the [spare row](/docs/editing-cells/spreadsheet-editing#spare-row). The payload is a `ViewCellRef`. It cannot stop the edit. Use it with `onEditEnd` to mark a cell as "in use" for other users.
+
+Exactly one `onEditEnd` follows each `onEditStart`. If a save gives the edited row a new id during the edit, `onEditEnd` carries the new id. With `onEditStart` set, an unmount of the grid ends an open session with `cancel`. Without it, an unmount reports nothing.
+
+A toggle of an `activate` cell, such as a checkbox, fires `onEditStart` and then `onEditEnd` after the value lands. A refused toggle fires neither.
 
 ## onEditEnd [#oneditend]
 

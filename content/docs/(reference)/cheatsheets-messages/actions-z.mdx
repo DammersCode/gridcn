@@ -82,6 +82,7 @@ Each row is a method of `DataGridActions`. `useDataGridActions()` and `api.actio
 | `setSearchText` | Sets the quick-search text. With `options`, it also sets the search options. | [Quick search](/docs/sort-filter-search/quick-search) |
 | `setSelection` | Applies a whole `SelectionState` in `CellRef` terms. `null` clears the selection. | [Selection and cell events](/docs/events-state/selection-cell-events) |
 | `setSortState` | Replaces the active sorts. | [Sorting](/docs/sort-filter-search/sorting) |
+| `startColumnRename` | Scrolls to a column and opens the inline rename of its title. Needs `columnActions.rename`. | [Spreadsheet editing](/docs/editing-cells/spreadsheet-editing#column-actions) |
 | `startEditing` | Opens an editor at a `CellRef`, with optional first text, and scrolls the cell into view. | [Edit and validation events](/docs/events-state/edit-validation-events) |
 | `startEditingAt` | Takes a `ViewCoord` in place of the `CellRef` of `startEditing`. | [Store hooks](/docs/types-hooks/store-hooks#handle) |
 | `toggleDetail` | Opens or closes the detail row of `rowId`. | [Detail rows](/docs/rows-pages-menus/master-detail#control) |

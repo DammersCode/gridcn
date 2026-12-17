@@ -363,6 +363,7 @@ export const ACTION_PAGES = {
   canSetColumnOrder: "/docs/types-hooks/exported-types",
   setColumnPin: "/docs/columns/column-order-pinning",
   setColumnHidden: "/docs/columns/column-visibility",
+  startColumnRename: "/docs/editing-cells/spreadsheet-editing#column-actions",
   setColumnLayout: "/docs/columns/column-order-pinning",
   toggleSort: "/docs/events-state/sort-filter-events",
   setSortState: "/docs/sort-filter-search/sorting",
