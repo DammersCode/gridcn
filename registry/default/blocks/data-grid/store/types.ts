@@ -362,6 +362,8 @@ export type DataGridStoreState = Omit<
   renamingColumnId: string | null;
   /** The last row of the result is loaded; `true` for client data. */
   atResultEnd: boolean;
+  /** The row `createRow` made for an edit on the spare row, until the edit commits or cancels. */
+  spareDraft: { row: unknown; rowId: string } | null;
   /**
    * The effective keymap — `DEFAULT_KEYMAP` merged with the `keymap` sync prop — seeded at store
    * creation and kept in sync by the config phase, the single source of truth for bindings
@@ -392,7 +394,7 @@ export type ReadonlyStateArrays = { columnOrder: readonly string[] | null; sortS
 /** {@link DataGridStoreState} as readers see it: the {@link ReadonlyStateArrays} fields are `readonly`. A helper that only reads picks from this type. */
 export type ReadableStoreState = Omit<DataGridStoreState, keyof ReadonlyStateArrays> & ReadonlyStateArrays;
 
-export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail";
+export type DataGridInternalStateKey = "dataControlled" | "selectAllStage" | "editingRejectionCount" | "selectionPointer" | "lastHighlightedRow" | "lastHighlightedCol" | "rowRangeGesture" | "sortControlled" | "filterControlled" | "filterJoinControlled" | "searchControlled" | "pageControlled" | "pageSizeControlled" | "searchMatchSet" | "groupByControlled" | "pivotControlled" | "expandedControlled" | "expandedRule" | "detailExpandedControlled" | "serverGroupLayout" | "rowIdentityVersion" | "scrollToCellImpl" | "focusImpl" | "runShortcutImpl" | "focusSearchImpl" | "measureFonts" | "dataWrite" | "tree" | "detail" | "spareDraft";
 
 export type { ApplyCellUpdatesOptions, CellErrorEntry, CellErrorTarget, DataGridActions, DeleteRowsOptions, MoveRowsTarget, RowActionResult, RowActionSkipReason, SelectAllMatchingResult, SelectLineActionOptions } from "./action-types";
 import type { DataGridActions } from "./action-types";

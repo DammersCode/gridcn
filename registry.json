@@ -983,6 +983,16 @@
           "target": "components/data-grid/store/column-actions.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/store/spare-row.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/spare-row.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/spare-row-view.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/spare-row-view.ts"
+        },
+        {
           "path": "registry/default/blocks/data-grid/store/spec-actions.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/spec-actions.ts"

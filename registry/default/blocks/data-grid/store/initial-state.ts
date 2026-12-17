@@ -100,6 +100,7 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     serverHeld: Boolean(init.serverHeld),
     atResultEnd: init.atResultEnd ?? true,
     renamingColumnId: null,
+    spareDraft: null,
     locale: seed.locale,
     labels: seed.labels,
     rowMoveAnnouncement: "",

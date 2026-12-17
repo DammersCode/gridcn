@@ -1,0 +1,174 @@
+import { act, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { StoreApi } from "zustand/vanilla";
+import type { ColumnDef, DataChange } from "../types";
+import { DataGridProvider, useDataGridRawStore, type DataGridStoreState, type DataGridSyncProps } from ".";
+import { getInternalActions } from "./internal-actions";
+import { spareRowShown } from "./spare-row-view";
+
+type Row = { id: string; name: string; n: number };
+const columns: ColumnDef<Row, unknown>[] = [
+  { id: "name", header: "Name", accessorKey: "name" },
+  { id: "n", header: "N", accessorKey: "n", type: "number" },
+];
+const rows: Row[] = [
+  { id: "r0", name: "c", n: 3 },
+  { id: "r1", name: "a", n: 1 },
+  { id: "r2", name: "b", n: 2 },
+];
+
+function mount(extra: Partial<DataGridSyncProps<Row>> = {}) {
+  let api: StoreApi<DataGridStoreState> | null = null;
+  let next = 0;
+  const createRow = vi.fn((_index: number, _ctx: unknown): Row => ({ id: `new${next++}`, name: "", n: 0 }));
+  const changes: DataChange<Row>[] = [];
+  function Probe() {
+    api = useDataGridRawStore();
+    return null;
+  }
+  const tree = (props: Partial<DataGridSyncProps<Row>>) => (
+    <DataGridProvider columns={columns} defaultData={rows} getRowId={(r: Row) => r.id} spareRow createRow={createRow} onDataChange={(_next, change) => changes.push(change)} {...props}>
+      <Probe />
+    </DataGridProvider>
+  );
+  const { rerender } = render(tree(extra));
+  const store = api!;
+  const setProps = (props: Partial<DataGridSyncProps<Row>>) => rerender(tree({ ...extra, ...props }));
+  const names = () => store.getState().viewIndex.map((i) => (store.getState().data[i] as Row).name);
+  return { store, createRow, changes, names, setProps, actions: () => store.getState().actions, internal: () => getInternalActions(store) };
+}
+
+describe("spareRowShown", () => {
+  it.each([
+    ["the default grid", {}, true],
+    ["a read-only grid", { readOnly: true }, false],
+    ["a grid without createRow", { createRow: undefined }, false],
+    ["a grid with spareRow off", { spareRow: false }, false],
+    ["a page that is not the last", { pageSize: 2 }, false],
+    ["the last page", { pageSize: 2, page: 2 }, true],
+  ] as const)("is %s: %s", (_name, extra, shown) => {
+    const { store } = mount(extra);
+    expect(spareRowShown(store.getState())).toBe(shown);
+  });
+});
+
+describe("the spare row", () => {
+  it("takes the cursor after the last row, and no further", () => {
+    const { store, internal } = mount();
+    act(() => store.getState().actions.selectCellAt({ row: 2, col: 0 }));
+    act(() => internal()._moveActiveCell({ dx: 0, dy: 1 }));
+    expect(store.getState().activeCell).toEqual({ row: 3, col: 0 });
+    act(() => internal()._moveActiveCell({ dx: 0, dy: 1 }));
+    expect(store.getState().activeCell).toEqual({ row: 3, col: 0 });
+  });
+
+  it("typing creates one row through createRow and writes it as one insert", () => {
+    const { store, createRow, changes, actions } = mount();
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    expect(createRow).toHaveBeenCalledTimes(1);
+    expect(createRow.mock.calls[0]![0]).toBe(3);
+    expect(createRow.mock.calls[0]![1]).toMatchObject({ source: "spare", position: "below", anchorRowId: "r2" });
+    expect(store.getState().data).toHaveLength(3);
+    act(() => actions().commitEditing("d", { dx: 0, dy: 1 }));
+    expect(store.getState().data).toHaveLength(4);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.ops).toEqual([{ type: "insert", rowId: "new0", row: { id: "new0", name: "d", n: 0 }, index: 3 }]);
+    // Enter moves to the next spare row
+    expect(store.getState().activeCell).toEqual({ row: 4, col: 0 });
+    expect(store.getState().spareDraft).toBeNull();
+  });
+
+  it("Escape and an unchanged value leave no row", () => {
+    const { store, changes, actions } = mount();
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    act(() => actions().cancelEditing());
+    expect(store.getState().spareDraft).toBeNull();
+    act(() => actions().startEditingAt({ row: 3, col: 0 }));
+    act(() => actions().commitEditing(""));
+    expect(store.getState().data).toHaveLength(3);
+    expect(changes).toEqual([]);
+    expect(store.getState().spareDraft).toBeNull();
+  });
+
+  it("keeps a new row last under a sort until the next view change", () => {
+    const { store, actions, names } = mount({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
+    expect(names()).toEqual(["a", "b", "c"]);
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "0"));
+    act(() => actions().commitEditing("0"));
+    expect(names()).toEqual(["a", "b", "c", "0"]);
+    expect(store.getState().viewStale).toBe(true);
+  });
+
+  it("opens the editor once an async createRow resolves", async () => {
+    let resolve: (row: Row) => void = () => {};
+    const createRow = vi.fn(() => new Promise<Row>((r) => (resolve = r)));
+    const { store, actions } = mount({ createRow });
+    act(() => actions().startEditingAt({ row: 3, col: 1 }, "7"));
+    expect(store.getState().editing).toBeNull();
+    await act(async () => resolve({ id: "late", name: "", n: 0 }));
+    expect(store.getState().editing).toMatchObject({ rowId: "late", columnId: "n", coord: { row: 3, col: 1 } });
+    act(() => actions().commitEditing(7));
+    expect(store.getState().data.at(-1)).toEqual({ id: "late", name: "", n: 7 });
+  });
+});
+
+describe("the spare row across a view rebuild", () => {
+  it("keeps the cursor and the open edit on it when the sort changes", () => {
+    const { store, actions } = mount();
+    act(() => actions().startEditingAt({ row: 3, col: 1 }, "7"));
+    act(() => actions().setSortState([{ columnId: "name", direction: "asc" }]));
+    expect(store.getState().activeCell).toEqual({ row: 3, col: 1 });
+    expect(store.getState().editing?.coord).toEqual({ row: 3, col: 1 });
+    expect(store.getState().spareDraft).not.toBeNull();
+  });
+
+  it("keeps the cursor on it when an insert moves rows under a sort", () => {
+    const { store, actions } = mount({ defaultSortState: [{ columnId: "name", direction: "asc" }] });
+    act(() => actions().selectCellAt({ row: 3, col: 0 }));
+    act(() => void actions().insertRowsAt(0, 1, "above"));
+    expect(store.getState().viewIndex).toHaveLength(4);
+    expect(store.getState().activeCell).toEqual({ row: 4, col: 0 });
+  });
+
+  const hides: [string, (g: ReturnType<typeof mount>) => void][] = [
+    ["readOnly", (g) => g.setProps({ readOnly: true })],
+    ["no createRow", (g) => g.setProps({ createRow: undefined })],
+    ["spareRow off", (g) => g.setProps({ spareRow: false })],
+    ["a groupBy prop", (g) => g.setProps({ groupBy: ["name"] })],
+    ["a page size", (g) => g.setProps({ pageSize: 2 })],
+    ["setGroupBy", (g) => g.actions().setGroupBy(["name"])],
+  ];
+  it.each(hides)("%s takes the cursor and the open edit off it", (_name, hide) => {
+    for (const editing of [false, true]) {
+      const g = mount();
+      act(() => (editing ? g.actions().startEditingAt({ row: 3, col: 0 }, "d") : g.actions().selectCellAt({ row: 3, col: 0 })));
+      act(() => hide(g));
+      const s = g.store.getState();
+      expect(s.editing).toBeNull();
+      expect(s.spareDraft).toBeNull();
+      expect(s.activeCell === null || s.activeCell.row < s.viewIndex.length).toBe(true);
+      act(() => s.actions.commitEditing("d"));
+      expect(g.changes).toHaveLength(0);
+    }
+  });
+
+  it.each([
+    ["an insert above row 0", (g: ReturnType<typeof mount>) => void g.actions().insertRowsAt(0, 1, "above"), 4],
+    ["a data prop that grows", (g: ReturnType<typeof mount>) => g.setProps({ data: [...rows, { id: "r3", name: "e", n: 5 }] }), 4],
+  ])("keeps the cursor on it through %s", (_name, write, length) => {
+    const g = mount({ data: rows });
+    act(() => g.actions().selectCellAt({ row: 3, col: 1 }));
+    act(() => write(g));
+    expect(g.store.getState().viewIndex).toHaveLength(length);
+    expect(g.store.getState().activeCell).toEqual({ row: length, col: 1 });
+  });
+
+  it("writes nothing after a refused start", () => {
+    const g = mount({ onBeforeEditStart: () => false });
+    act(() => g.actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    expect(g.store.getState().editing).toBeNull();
+    act(() => g.actions().commitEditing("d"));
+    expect(g.changes).toHaveLength(0);
+    expect(g.store.getState().data).toHaveLength(3);
+  });
+});

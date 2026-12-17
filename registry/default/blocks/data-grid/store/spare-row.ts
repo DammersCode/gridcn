@@ -1,0 +1,120 @@
+import type { ViewCoord } from "../types";
+import type { ValidateResult } from "../validation/validate-cell";
+import { isThenable } from "./async-gate";
+import { clampIndex, computeSearchMatches, mergeCellErrors, selectCellOf } from "./compute";
+import { computeCommit, foldAppendedRows, withAppendedRows } from "./commit";
+import { editEndOf, editRejectedOf, emitAfterWrites, rebuildRowOpView, rowsToValidate, writeThenEmit, type WriteEnv } from "./data-write-core";
+import { forgetDeferredRows } from "./deferred-rows";
+import { viewReordersRows } from "./follow-active-row";
+import type { StoreKit } from "./store-kit";
+import type { DataGridStoreState } from "./types";
+import { reportCallbackError } from "./write-ack";
+import { columnRefusal, gestureRefusal } from "./write-refusal";
+import { isSpareRow } from "./spare-row-view";
+
+/** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
+export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
+  return s.spareDraft ? withAppendedRows(s, [s.spareDraft.row]) : s;
+}
+
+/** Starts an edit on the spare row: `createRow` makes the draft, then the editor opens on it. */
+export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: ViewCoord, initialText: string | undefined): void {
+  const s = get();
+  const column = s.visibleColumns[coord.col];
+  const createRow = s.createRow;
+  if (!column || !createRow || !isSpareRow(s, coord.row)) return;
+  const last = s.data.length - 1;
+  const lastRow = s.data[last];
+  const run = gates.begin("createRow");
+  const open = (row: unknown): void => {
+    const now = get();
+    if (!isSpareRow(now, coord.row) || columnRefusal(now, column, row, "edit")) return;
+    const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
+    set({ spareDraft: { row, rowId: ref.rowId } });
+    edits.ask(get(), { coord, ref, activation: false }, (fresh, at) => edits.openEditor(fresh, at, ref, initialText));
+  };
+  let created: unknown;
+  try {
+    created = createRow(s.data.length, { signal: run.signal, anchorRowId: lastRow === undefined ? null : s.getRowId(lastRow, last), position: "below", parentId: null, source: "spare" });
+  } catch (error) {
+    run.cancel();
+    reportCallbackError("createRow threw, so the edit does not start:", error);
+    return;
+  }
+  if (!isThenable(created)) return open(created);
+  gates.hold(run, (now) => !isSpareRow(now, coord.row));
+  Promise.resolve(created).then(
+    (row) => {
+      gates.settle(run);
+      if (!run.aborted) open(row);
+    },
+    (error: unknown) => {
+      gates.settle(run);
+      if (!run.aborted) reportCallbackError("createRow rejected, so the edit does not start:", error);
+    },
+  );
+}
+
+/** The view after the spare row became data row `s.data.length`: it stays last until the next sort, filter, or page change. */
+function viewWithNewLastRow(s: DataGridStoreState, nextData: readonly unknown[]): Partial<DataGridStoreState> & Pick<DataGridStoreState, "viewIndex"> {
+  if (s.pageSize !== null) return rebuildRowOpView(s, nextData);
+  const viewIndex = s.viewIndex.concat(s.data.length);
+  return {
+    viewIndex,
+    ...(viewReordersRows(s) && !s.viewStale ? { viewStale: true } : {}),
+    ...(s.searchText.trim() === "" ? {} : computeSearchMatches(s, { data: nextData, viewIndex })),
+  };
+}
+
+type CommitOptions = { verdict?: ValidateResult | undefined; untouched?: boolean | undefined };
+
+/** Commits the edit of the spare row: one change whose one `insert` in `ops` carries the typed value. An unchanged value drops the draft. */
+export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: number; dy: number } | undefined, { verdict, untouched = false }: CommitOptions = {}): void {
+  const { get, set, ctx, endEditSession } = env;
+  const s = get();
+  const editing = s.editing;
+  if (!editing || !s.spareDraft || gestureRefusal(s)) return;
+  const base = withSpareDraft(s);
+  const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(base, editing.coord, value, verdict);
+  if ("pending" in result) {
+    void env.verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitSpareEdit(env, value, movement, { verdict: settled }));
+    return;
+  }
+  if ("error" in result) {
+    set({ editingError: result.error, editingRejectionCount: s.editingRejectionCount + 1 });
+    emitAfterWrites(ctx, ["onEditRejected", () => s.onEditRejected?.(editRejectedOf(editing))]);
+    return;
+  }
+  if ("noop" in result) {
+    endEditSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
+    return;
+  }
+  const { nextData, ops } = foldAppendedRows(base, 1, { nextData: result.data, ops: result.change.ops });
+  const change = { ...result.change, ops };
+  ctx.rowIndexCache.invalidate();
+  forgetDeferredRows(ctx);
+  ctx.lastEmittedData = nextData;
+  const view = viewWithNewLastRow(s, nextData);
+  const cellErrors = env.applyRowValidation(s, s.cellErrors, nextData, rowsToValidate(ops));
+  // the new spare row sits one row further down
+  const row = clampIndex(editing.coord.row + (movement?.dy ?? 0), view.viewIndex.length);
+  const col = clampIndex(editing.coord.col + (movement?.dx ?? 0), Math.max(0, s.visibleColumns.length - 1));
+  const activeCell = { row, col };
+  writeThenEmit(ctx, s, { next: nextData, change }, () => {
+    endEditSession(editing, () =>
+      set({
+        data: nextData,
+        rowIdentityVersion: s.rowIdentityVersion + 1,
+        editing: null,
+        editingError: null,
+        spareDraft: null,
+        cellErrors: result.warnings ? mergeCellErrors(cellErrors, result.warnings) : cellErrors,
+        ...view,
+        activeCell,
+        selection: selectCellOf({ ...s, ...view }, activeCell),
+      }),
+    );
+    emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);
+  });
+}

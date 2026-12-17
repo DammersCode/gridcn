@@ -6,6 +6,7 @@ import { MAX_HIDDEN_CHECKED_ROWS, carryCheckedRows, hiddenCheckedRowsActive, win
 import { viewRowOfDataIndex, type RowIndexCache } from "./row-index";
 import { dataIndexAt, dataIndexOf, recordKeyAt, viewRowOfGroupId } from "./view-rows";
 import { viewRowOfSurvivingParent } from "./view-shape";
+import { followSpareRow } from "./spare-row-view";
 import type { AnyColumnDef, DataGridStoreState } from "./types";
 import { treeChecksOf } from "./checked-rows";
 // file-local declaration, so the literal below typechecks in consumers without @types/node
@@ -183,14 +184,14 @@ export function createViewFollow(rowIndexCache: RowIndexCache, warnHiddenChecked
     const { rows, hiddenCheckedRowIds, allMatching, treeChecks } = carried;
     const columns = remapColumnChannel(base.columns, s.visibleColumns, visibleColumns);
     const selection = rows === base.rows && columns === base.columns ? base : { ...base, rows, columns };
-    return {
+    return followSpareRow(s, { viewIndex, visibleColumns }, {
       ...(clamped ?? { activeCell: followed ?? null }),
       ...editRemap,
       ...(selection === s.selection ? {} : { selection }),
       ...(hiddenCheckedRowIds === s.hiddenCheckedRowIds ? {} : { hiddenCheckedRowIds }),
       ...(allMatching === s.allMatching ? {} : { allMatching }),
       ...(treeChecks !== undefined ? { treeChecks } : s.checkSubtree ? { treeChecks: s.treeChecks } : s.treeChecks ? { treeChecks: null } : {}),
-    };
+    });
   };
   return { remapEditing, carryRows, followView };
 }

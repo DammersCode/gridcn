@@ -43,6 +43,7 @@ import { createUnknownColumnDrops } from "./known-columns";
 import { restartRowGesture, rowGestureAt } from "./row-gestures";
 import { watchStore } from "./store-watch";
 import type { StoreKit, StoreScope } from "./store-kit";
+import { settleSpareRow } from "./spare-row-view";
 declare const process: { env: { NODE_ENV?: string | undefined } };
 
 type GetStore = () => StoreApi<DataGridStoreState>;
@@ -154,7 +155,7 @@ function initialPlugins({ init, pluginWarnOnce }: StoreScope, api: StoreApi<Data
 /** The first state of one store with its actions, and the internal seams registered for the provider and the mounted grid. */
 function initStoreState(scope: StoreScope, rawSet: StoreApi<DataGridStoreState>["setState"], get: StoreApi<DataGridStoreState>["getState"], api: StoreApi<DataGridStoreState>): DataGridStoreState {
   const { rowHeights, dataWrite } = scope;
-  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch)))));
+  const set = spreadSet(rawSet, get, (s, patch) => rowHeights.derive(s, settleSpareRow(s, withClientPivot(scope, s, keepTreeChecks(s, withGroupLayout(s, patch))))));
   const kit: StoreKit = { ...scope, set, get, api };
   const firstPlugins = initialPlugins(scope, api);
   const flashes = createFlashCells(kit);

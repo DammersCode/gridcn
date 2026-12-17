@@ -9,6 +9,8 @@ import { dataIndexAt } from "./view-rows";
 import type { ViewCoord } from "../types";
 import { editEndOf, editRejectedOf, emitAfterWrites, reconcileAfterWrite, writeThenEmit, type WriteEnv } from "./data-write-core";
 import type { DataGridStoreState } from "./types";
+import { commitSpareEdit } from "./spare-row";
+import { editsSpareDraft, lastCursorRow } from "./spare-row-view";
 
 type CommitOutcome = boolean | null | Promise<boolean | null>;
 
@@ -70,7 +72,7 @@ function cursorAfterCommit(s: DataGridStoreState, editing: Editing, movement: Mo
   const nextActiveCell = movement
     ? {
         col: clampIndex(editing.coord.col + movement.dx, Math.max(0, s.visibleColumns.length - 1)),
-        row: clampIndex(editing.coord.row + movement.dy, Math.max(0, s.viewIndex.length - 1)),
+        row: clampIndex(editing.coord.row + movement.dy, lastCursorRow(s)),
       }
     : editing.coord;
   return { activeCell: nextActiveCell, selection: selectCellOf(s, nextActiveCell) };
@@ -81,6 +83,7 @@ export function commitCellEditImpl(env: WriteEnv, value: unknown, movement?: Mov
   const s = get();
   const editing = s.editing;
   if (!editing || gestureRefusal(s)) return;
+  if (editsSpareDraft(s, editing)) return commitSpareEdit(env, value, movement, { verdict, untouched });
   if (editAnchorStale(env, s, editing)) {
     const onEditCell = s.activeCell !== null && s.activeCell.row === editing.coord.row && s.activeCell.col === editing.coord.col;
     set({ editing: null, editingError: null, ...(onEditCell ? { activeCell: null } : {}) });

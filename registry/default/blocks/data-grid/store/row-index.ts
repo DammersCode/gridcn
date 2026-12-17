@@ -179,7 +179,8 @@ export function viewRowOfDataIndex(viewIndex: readonly number[], dataRowIndex: n
  */
 export function resolveCellRef(s: DataGridStoreState, cache: RowIndexCache, ref: CellRef): ViewCoord | null {
   const dataRowIndex = cache.resolveOne(s.data, s.getRowId, ref.rowId);
-  const viewRow = dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
+  // the draft of the spare row is not data yet: it lives at view row N
+  const viewRow = ref.rowId === s.spareDraft?.rowId ? s.viewIndex.length : dataRowIndex === undefined ? -1 : viewRowOfDataIndex(s.viewIndex, dataRowIndex);
   const col = s.visibleColumns.findIndex((column) => column.id === ref.columnId);
   if (viewRow < 0 || col < 0) return null;
   return { row: viewRow, col };

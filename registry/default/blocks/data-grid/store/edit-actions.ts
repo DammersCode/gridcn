@@ -4,11 +4,14 @@ import { resolveEditTarget, writableEditTarget } from "./commit";
 import { editEndOf, editRejectedOf, emitAfterWrites, emitFromListener, resolveRefOrWarn, type DataWriteActions } from "./data-write";
 import type { StoreKit } from "./store-kit";
 import type { DataGridActions, DataGridInternalActions, DataGridStoreState } from "./types";
+import { startSpareEdit } from "./spare-row";
+import { isSpareRow } from "./spare-row-view";
 
 type EditActions = Pick<DataGridActions, "startEditing" | "startEditingAt" | "cancelEditing">;
 
 /** The actions that open and cancel the cell editor. */
-export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKit): EditActions {
+export function createEditActions(kit: StoreKit): EditActions {
+  const { set, get, dataWrite, gates, edits } = kit;
   return {
     startEditing(ref, initialText) {
       const coord = resolveRefOrWarn(dataWrite, get(), ref);
@@ -16,6 +19,7 @@ export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKi
     },
     startEditingAt(coord, initialText) {
       const s = get();
+      if (isSpareRow(s, coord.row)) return startSpareEdit(kit, coord, initialText);
       const target = writableEditTarget(s, coord);
       if (!target || target.cellType.activate) return;
       const ref = { rowId: s.getRowId(target.row, target.dataRowIndex), columnId: target.column.id };
@@ -25,11 +29,11 @@ export function createEditActions({ set, get, dataWrite, gates, edits }: StoreKi
       const s = get();
       if (edits.slot.run) gates.abortRun(edits.slot.run, "cancelled");
       if (!s.editing) {
-        set({ editingError: null });
+        set({ editingError: null, spareDraft: null });
         return;
       }
       const editing = s.editing;
-      edits.endSession(editing, () => set({ editing: null, editingError: null }));
+      edits.endSession(editing, () => set({ editing: null, editingError: null, spareDraft: null }));
       emitAfterWrites(dataWrite, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
     },
   };
