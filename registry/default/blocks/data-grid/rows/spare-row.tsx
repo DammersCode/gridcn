@@ -160,6 +160,7 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
             />
           ),
         )}
+        {(layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-spare-end-cell="" className={cn("border-b border-border", COLUMN_BORDER)} style={{ gridColumn: "-2 / -1" }} />}
       </div>
     </div>
   );

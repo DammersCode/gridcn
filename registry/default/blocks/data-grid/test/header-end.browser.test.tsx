@@ -18,9 +18,9 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </button>
   ) : null;
 
-type MountOptions = { empty?: boolean; rtl?: boolean; flex?: boolean; readOnly?: boolean; pinEnd?: boolean; nameWidth?: number; width?: number | undefined; insert?: DataGridColumnActions<Row>["insert"] };
+type MountOptions = { empty?: boolean; rtl?: boolean; flex?: boolean; readOnly?: boolean; pinEnd?: boolean; nameWidth?: number; width?: number | undefined; spare?: boolean; insert?: DataGridColumnActions<Row>["insert"] };
 
-async function mount({ empty = false, rtl = false, flex = false, readOnly = false, pinEnd = false, nameWidth = 140, insert, ...rest }: MountOptions) {
+async function mount({ empty = false, rtl = false, flex = false, readOnly = false, pinEnd = false, nameWidth = 140, spare = false, insert, ...rest }: MountOptions) {
   const width = "width" in rest ? rest.width : 40;
   const columns = [
     { id: "name", header: "Name", accessorKey: "name" as const, width: nameWidth, ...(flex && { flex: 1 }) },
@@ -29,7 +29,7 @@ async function mount({ empty = false, rtl = false, flex = false, readOnly = fals
   await render(
     <StrictMode>
       <input aria-label="before" />
-      <DataGridProvider data={empty ? [] : rows} columns={columns} getRowId={(r) => r.id} columnActions={insert ? { insert } : undefined} readOnly={readOnly}>
+      <DataGridProvider data={empty ? [] : rows} columns={columns} getRowId={(r) => r.id} columnActions={insert ? { insert } : undefined} readOnly={readOnly} spareRow={spare} createRow={() => ({ id: "new", name: "", city: "" })}>
         <DataGridRoot direction={rtl ? "rtl" : "ltr"} className="h-60 w-100" aria-label="Header end" renderHeaderEnd={renderHeaderEnd} headerEndWidth={width}>
           <DataGridHeader />
           <DataGridBody />
@@ -73,6 +73,18 @@ describe("renderHeaderEnd", () => {
     const plain = document.querySelector('[role="grid"][aria-label="No end"]')!;
     await vi.waitFor(() => expect(plain.querySelector('[role="gridcell"]')).toBeTruthy());
     expect(plain.querySelector("[data-grid-end-track-line]")).toBeNull();
+  });
+
+  it("closes the corner of the spare row under the track", async () => {
+    await mount({ spare: true, insert: vi.fn() });
+    const corner = document.querySelector<HTMLElement>("[data-spare-row] [data-grid-spare-end-cell]")!;
+    const box = corner.getBoundingClientRect();
+    const spare = document.querySelector<HTMLElement>("[data-spare-row]")!.getBoundingClientRect();
+    expect(Math.abs(box.left - slot().getBoundingClientRect().left)).toBeLessThan(1.5);
+    expect(Math.abs(box.right - slot().getBoundingClientRect().right)).toBeLessThan(1.5);
+    expect(Math.abs(box.bottom - spare.bottom)).toBeLessThan(0.5);
+    const style = getComputedStyle(corner);
+    expect([style.borderInlineEndWidth, style.borderBottomWidth]).toEqual(["1px", "1px"]);
   });
 
   it("is 36 px wide without headerEndWidth", async () => {

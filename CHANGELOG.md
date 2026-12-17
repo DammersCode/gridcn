@@ -10,7 +10,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## 2.3.1 - 2026-12-17
 
 - Fixed the spare row: the "New row: type or paste" text left a gap at the top and the bottom of the row, so the column lines it runs over showed through. The spare row now draws no column lines, only the line under the row and the edge of a pinned column.
-- Added a line at the end edge of the `renderHeaderEnd` track, down the data rows. It ends above the spare row.
+- Added a line at the end edge of the `renderHeaderEnd` track, down the data rows. Under the track, the spare row draws its bottom line and the same end edge, so the corner is closed.
+- The spreadsheet demo has two switches, "Add row" and "Add column", that turn the spare row and the "+" after the last header on and off.
 
 ## 2.3.0 - 2026-12-17
 

@@ -3953,7 +3953,9 @@
         "@gridcn/data-grid",
         "@gridcn/data-grid-context-menu",
         "@gridcn/data-grid-history",
-        "button"
+        "button",
+        "label",
+        "switch"
       ],
       "files": [
         {
