@@ -3960,6 +3960,27 @@
       ]
     },
     {
+      "name": "data-grid-spreadsheet-server-demo",
+      "type": "registry:example",
+      "title": "Data Grid Spreadsheet Server Demo",
+      "description": "Scroll loading from a simulated server with a spare row: it shows once the last row is loaded, its insert goes to onSave, and a refused insert removes the row.",
+      "author": "gridcn",
+      "registryDependencies": [
+        "@gridcn/data-grid",
+        "@gridcn/data-grid-server"
+      ],
+      "files": [
+        {
+          "path": "registry/default/examples/data-grid-spreadsheet-server-demo.tsx",
+          "type": "registry:example",
+          "target": "components/data-grid-spreadsheet-server-demo.tsx"
+        }
+      ],
+      "categories": [
+        "data"
+      ]
+    },
+    {
       "name": "data-grid-large-data-demo",
       "type": "registry:example",
       "title": "Data Grid Large Data Demo",

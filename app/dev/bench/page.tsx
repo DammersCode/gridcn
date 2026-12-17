@@ -86,17 +86,24 @@ function generateRows(count: number): BenchRow[] {
   return rows;
 }
 
+function createBenchRow(): BenchRow {
+  return { id: crypto.randomUUID(), name: "", age: 0, email: "", feedback: "", department: "", status: "", skills: "", startDate: "", salary: 0, isActive: false, website: "", attachments: "", actions: "" };
+}
+
 function parseRowCount(value: string | null): number {
   const count = Number(value);
   return Number.isInteger(count) && count >= 1 && count <= MAX_ROW_COUNT ? count : DEFAULT_ROW_COUNT;
 }
 
 function Bench(): ReactNode {
-  const rowCount = parseRowCount(useSearchParams().get("rows"));
+  const params = useSearchParams();
+  const rowCount = parseRowCount(params.get("rows"));
+  // ?spare=1 measures the sticky spare row of #111
+  const spare = params.get("spare") === "1";
   const rows = useMemo(() => generateRows(rowCount), [rowCount]);
   return (
     <div className="mx-auto" style={{ width: "min(1216px, 100vw)", height: "max(400px, calc(100vh - 150px))" }}>
-      <DataGrid defaultData={rows} columns={columns} getRowId={(row) => row.id} rowMarkers="checkbox" className="h-full" />
+      <DataGrid defaultData={rows} columns={columns} getRowId={(row) => row.id} rowMarkers="checkbox" className="h-full" spareRow={spare} createRow={spare ? createBenchRow : undefined} />
     </div>
   );
 }

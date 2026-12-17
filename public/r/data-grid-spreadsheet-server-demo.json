@@ -1,0 +1,23 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "data-grid-spreadsheet-server-demo",
+  "title": "Data Grid Spreadsheet Server Demo",
+  "author": "gridcn",
+  "description": "Scroll loading from a simulated server with a spare row: it shows once the last row is loaded, its insert goes to onSave, and a refused insert removes the row.",
+  "registryDependencies": [
+    "@gridcn/data-grid",
+    "@gridcn/data-grid-server"
+  ],
+  "files": [
+    {
+      "path": "registry/default/examples/data-grid-spreadsheet-server-demo.tsx",
+      "content": "\"use client\";\n\nimport { useMemo, useState, type ReactNode } from \"react\";\nimport {\n  DataGridProvider,\n  DataGridRoot,\n  DataGridHeader,\n  DataGridBody,\n  defineColumns,\n  type DataChange,\n} from \"@/registry/default/components/data-grid/data-grid\";\nimport { useDataGridServerRows, type ServerRowsRequest } from \"@/registry/default/components/data-grid-server/data-grid-server\";\n\ntype Task = { id: string; title: string; owner: string };\n\nconst LATENCY_MS = 300;\nconst OWNERS = [\"Kim\", \"Lee\", \"Sam\"];\n\nconst columns = defineColumns<Task>()([\n  { id: \"title\", header: \"Title\", accessorKey: \"title\", type: \"text\", width: 200, flex: 2 },\n  { id: \"owner\", header: \"Owner\", accessorKey: \"owner\", type: \"text\", width: 120, flex: 1 },\n] as const);\n\nfunction createRow(): Task {\n  return { id: crypto.randomUUID(), title: \"\", owner: \"\" };\n}\n\nconst wait = (signal?: AbortSignal) =>\n  new Promise<void>((resolve, reject) => {\n    const timer = setTimeout(resolve, LATENCY_MS);\n    signal?.addEventListener(\"abort\", () => (clearTimeout(timer), reject(signal.reason)), { once: true });\n  });\n\n/** An in-memory table behind a delay, like a REST endpoint: it refuses a row titled \"refuse\". */\nfunction createSimulatedApi() {\n  const table: Task[] = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % 3] ?? \"\" }));\n  return {\n    async fetchRows({ start, end, signal }: Pick<ServerRowsRequest, \"start\" | \"end\" | \"signal\">) {\n      await wait(signal);\n      return { rows: table.slice(start, end), totalRowCount: table.length };\n    },\n    async save(change: DataChange<Task>) {\n      await wait();\n      for (const op of change.ops) {\n        if (op.type === \"insert\" && op.row.title.trim().toLowerCase() === \"refuse\") throw new Error(\"The server refused the row.\");\n        if (op.type === \"insert\") table.push({ ...op.row });\n        const at = table.findIndex((t) => t.id === op.rowId);\n        if (op.type === \"update\" && at >= 0) table.splice(at, 1, { ...op.row });\n        if (op.type === \"delete\" && at >= 0) table.splice(at, 1);\n      }\n    },\n  };\n}\n\n/** Scroll loading with a spare row: it shows once the last row of the result is loaded, and its insert goes to `onSave`. */\nexport default function DataGridSpreadsheetServerDemo(): ReactNode {\n  const api = useMemo(() => createSimulatedApi(), []);\n  const [message, setMessage] = useState(\"Scroll to the end and type into the last row. Type \\\"refuse\\\" to see a refused insert.\");\n  const server = useDataGridServerRows<Task>({\n    mode: \"scroll\",\n    fetchRows: (request) => api.fetchRows(request),\n    onSave: async (change) => {\n      await api.save(change);\n      setMessage(`Saved ${change.ops.length} ${change.ops.length === 1 ? \"change\" : \"changes\"} from ${change.source}.`);\n    },\n  });\n\n  return (\n    <div className=\"flex w-full flex-col gap-2\">\n      <div className=\"h-80 overflow-hidden rounded-md border border-border\">\n        <DataGridProvider\n          {...server.providerProps}\n          columns={columns}\n          spareRow\n          createRow={createRow}\n          onError={(event) => setMessage(event.message)}\n        >\n          <DataGridRoot aria-label=\"Tasks on a server\" className=\"h-full rounded-none border-none\" {...server.rootProps}>\n            <DataGridHeader />\n            <DataGridBody />\n          </DataGridRoot>\n        </DataGridProvider>\n      </div>\n      <p className=\"text-xs text-muted-foreground\" aria-live=\"polite\">\n        {message}\n      </p>\n    </div>\n  );\n}\n",
+      "type": "registry:example",
+      "target": "components/data-grid-spreadsheet-server-demo.tsx"
+    }
+  ],
+  "categories": [
+    "data"
+  ],
+  "type": "registry:example"
+}

@@ -33,7 +33,7 @@ const wait = (signal?: AbortSignal) =>
 
 /** An in-memory table behind a delay, like a REST endpoint: it refuses a row titled "refuse". */
 function createSimulatedApi() {
-  const table: Task[] = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % 3]! }));
+  const table: Task[] = Array.from({ length: 1000 }, (_, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, owner: OWNERS[i % 3] ?? "" }));
   return {
     async fetchRows({ start, end, signal }: Pick<ServerRowsRequest, "start" | "end" | "signal">) {
       await wait(signal);
@@ -44,7 +44,9 @@ function createSimulatedApi() {
       for (const op of change.ops) {
         if (op.type === "insert" && op.row.title.trim().toLowerCase() === "refuse") throw new Error("The server refused the row.");
         if (op.type === "insert") table.push({ ...op.row });
-        if (op.type === "update") table.splice(table.findIndex((t) => t.id === op.rowId), 1, { ...op.row });
+        const at = table.findIndex((t) => t.id === op.rowId);
+        if (op.type === "update" && at >= 0) table.splice(at, 1, { ...op.row });
+        if (op.type === "delete" && at >= 0) table.splice(at, 1);
       }
     },
   };

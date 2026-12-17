@@ -49,7 +49,7 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
   const columnActions = useMemo<DataGridColumnActions<SheetRow>>(() => ({
     insert: (at) => {
       const id = at.column?.id ?? `col-${crypto.randomUUID().slice(0, 8)}`;
-      setSheetColumns((prev) => prev.toSpliced(at.index, 0, { id, title: at.column ? String(at.column.header) : `Column ${prev.length + 1}` }));
+      setSheetColumns((prev) => [...prev.slice(0, at.index), { id, title: at.column ? String(at.column.header) : `Column ${prev.length + 1}` }, ...prev.slice(at.index)]);
       setLastAction(`insert ${id} at ${at.index}`);
     },
     rename: (columnId, title) => {
@@ -63,7 +63,8 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
     move: (columnId, toIndex) => {
       setSheetColumns((prev) => {
         const column = prev.find((c) => c.id === columnId);
-        return column ? prev.filter((c) => c.id !== columnId).toSpliced(toIndex, 0, column) : prev;
+        const rest = prev.filter((c) => c.id !== columnId);
+        return column ? [...rest.slice(0, toIndex), column, ...rest.slice(toIndex)] : prev;
       });
       setLastAction(`move ${columnId} to ${toIndex}`);
     },

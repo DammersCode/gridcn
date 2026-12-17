@@ -154,3 +154,27 @@ describe("a checkbox on the spare row", () => {
     expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { done: true } }]);
   });
 });
+
+describe("the spare row placeholder", () => {
+  it.each([
+    ["one narrow column", [{ id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 60 }]],
+    ["a pinned first column", [{ ...columns[0]!, width: 60, pin: "start" as const }, ...columns.slice(1)]],
+  ])("does not widen the scroll area with %s", async (_, cols) => {
+    await render(
+      <StrictMode>
+        <DataGridProvider data={makeRows(3)} columns={cols} getRowId={(r) => r.id} spareRow createRow={() => ({ id: "n", name: "", city: "" })}>
+          <DataGridRoot className="h-75 w-40" aria-label="Narrow">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </StrictMode>,
+    );
+    await vi.waitFor(() => expect(spare()).toBeTruthy());
+    const scroller = document.querySelector<HTMLElement>('[role="grid"]')!;
+    const scrollers = [scroller, ...scroller.querySelectorAll<HTMLElement>("*")].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowX));
+    expect(scrollers.length).toBeGreaterThan(0);
+    const grid = cols.reduce((sum, c) => sum + c.width, 0);
+    for (const el of scrollers) expect(el.scrollWidth).toBeLessThanOrEqual(Math.max(el.clientWidth, grid + 1));
+  });
+});

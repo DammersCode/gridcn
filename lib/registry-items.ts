@@ -120,6 +120,8 @@ export type RegistryItemName =
   | "data-grid-server-query-demo"
   | "data-grid-sort-list-demo"
   | "data-grid-sorting-filtering-demo"
+  | "data-grid-spreadsheet-demo"
+  | "data-grid-spreadsheet-server-demo"
   | "data-grid-status-bar-demo"
   | "data-grid-streaming-demo"
   | "data-grid-stream-rate-demo"

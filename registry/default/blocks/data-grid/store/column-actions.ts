@@ -9,6 +9,7 @@ import { callIsolated } from "./write-ack";
 import { getCellValue, setCellValue } from "../columns/column-helpers";
 import type { ColumnActionRecord } from "./sync-props-types";
 import type { DataOp } from "../types";
+import { findLastIndex } from "../lib/typed";
 
 type ColumnActionInternals = Pick<DataGridInternalActions, "_insertColumn" | "_renameColumn" | "_removeColumns" | "_setRenamingColumn" | "_replayColumnAction">;
 type RemovedColumns = Extract<ColumnActionRecord, { kind: "remove" }>["columns"];
@@ -166,7 +167,7 @@ async function replayColumnAction(kit: StoreKit, record: ColumnActionRecord, dir
 /** Where `columns` must hold `members` after a move that ends in `order`: right before the column that follows them there. */
 function columnsAfterMove(current: readonly string[], members: readonly string[], order: readonly string[]): string[] {
   const moving = new Set(members);
-  const last = order.findLastIndex((id) => moving.has(id));
+  const last = findLastIndex(order, (id) => moving.has(id));
   const nextId = order.slice(last + 1).find((id) => !moving.has(id) && current.includes(id));
   const rest = current.filter((id) => !moving.has(id));
   const at = nextId === undefined ? rest.length : rest.indexOf(nextId);

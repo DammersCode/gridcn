@@ -5,7 +5,9 @@ import type { ColumnDef, GridAction } from "../types";
 import { DataGridProvider, useDataGridRawStore, type DataGridStoreState } from "../store";
 import { dispatchGridAction } from "../interaction/use-grid-interaction";
 import { resolveCopyScope, serializeCopyScope } from "../clipboard/copy-scope";
-import { buildExportRows, exportRowPlan } from "@/registry/default/blocks/data-grid-io/export-grid";
+import { buildExportHeaders, buildExportRows, exportRowPlan } from "@/registry/default/blocks/data-grid-io/export-grid";
+import { DataGridRoot } from "../root";
+import { DataGridHeader } from "../header";
 import { planReplace } from "@/registry/default/blocks/data-grid-find-replace/plan-replace";
 import { computeSelectionStats } from "@/registry/default/blocks/data-grid-status-bar/compute-selection-stats";
 
@@ -90,5 +92,30 @@ describe("what leaves the spare row out", () => {
     act(() => store.getState().actions.cancelEditing());
     act(() => store.getState().actions.selectCellAt({ row: 3, col: 1 }));
     expect(resolveCopyScope(store.getState())).toBeNull();
+  });
+});
+
+describe("what leaves the header end track out", () => {
+  it("export headers and rows, select all and its copy hold only the data columns", () => {
+    let api: StoreApi<DataGridStoreState> | null = null;
+    function Probe() {
+      api = useDataGridRawStore();
+      return null;
+    }
+    render(
+      <DataGridProvider columns={columns} defaultData={rows} getRowId={(r: Row) => r.id} columnActions={{ insert() {} }}>
+        <DataGridRoot aria-label="Header end" renderHeaderEnd={({ label }) => <button type="button">{label}</button>}>
+          <DataGridHeader />
+          <Probe />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    expect(document.querySelector("[data-grid-header-end]")).toBeTruthy();
+    const store = api!;
+    expect(buildExportHeaders(store.getState())).toEqual(["Name", "N"]);
+    expect(buildExportRows(store.getState(), "all")[0]).toEqual(["a", "1"]);
+    press(store, "selectAll");
+    expect(store.getState().selection.current?.range.width).toBe(2);
+    expect(copied(store.getState())).toEqual([["a", "1"], ["b", "2"], ["c", "3"]]);
   });
 });
