@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   DataGridProvider,
   DataGridRoot,
@@ -46,6 +48,9 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
 export default function DataGridSpreadsheetDemo(): ReactNode {
   const [sheetColumns, setSheetColumns] = useState(initialColumns);
   const [lastAction, setLastAction] = useState("none yet");
+  const [addRows, setAddRows] = useState(true);
+  const [addColumns, setAddColumns] = useState(true);
+  const switchId = useId();
   const gridRef = useRef<DataGridApi<SheetRow>>(null);
   const { plugin } = useDataGridHistory<SheetRow>();
 
@@ -78,12 +83,22 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
 
   return (
     <div className="flex w-full flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Switch id={`${switchId}-rows`} checked={addRows} onCheckedChange={setAddRows} />
+          <Label htmlFor={`${switchId}-rows`}>Add row</Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch id={`${switchId}-columns`} checked={addColumns} onCheckedChange={setAddColumns} />
+          <Label htmlFor={`${switchId}-columns`}>Add column</Label>
+        </div>
+      </div>
       <DataGridProvider
         ref={gridRef}
         defaultData={initialRows}
         columns={columns}
         getRowId={(row) => row.id}
-        spareRow
+        spareRow={addRows}
         enableRowDelete
         createRow={createRow}
         columnActions={columnActions}
@@ -95,7 +110,7 @@ export default function DataGridSpreadsheetDemo(): ReactNode {
           <DataGridRoot
             className="h-72"
             aria-label="Spreadsheet editing"
-            renderHeaderEnd={renderHeaderEnd}
+            renderHeaderEnd={addColumns ? renderHeaderEnd : undefined}
             alwaysShowHeaderMenu
             renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}
           >

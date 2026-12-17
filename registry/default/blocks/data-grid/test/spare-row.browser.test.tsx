@@ -259,6 +259,26 @@ describe("the spare row in RTL", () => {
 });
 
 describe("the spare row placeholder", () => {
+  it("covers its row from the top down to the row line, and the row draws no column lines", async () => {
+    await render(
+      <StrictMode>
+        <DataGridProvider data={makeRows(3)} columns={[{ ...columns[0]!, width: 60 }, ...columns.slice(1)]} getRowId={(r) => r.id} spareRow createRow={() => ({ id: "n", name: "", city: "" })}>
+          <DataGridRoot className="h-75" aria-label="Narrow first">
+            <DataGridHeader />
+            <DataGridBody />
+          </DataGridRoot>
+        </DataGridProvider>
+      </StrictMode>,
+    );
+    await vi.waitFor(() => expect(spare()?.querySelector("span")).toBeTruthy());
+    const cell = spareCell(0)!.getBoundingClientRect();
+    const text = spare()!.querySelector("span")!.getBoundingClientRect();
+    expect(text.right).toBeGreaterThan(cell.right);
+    expect(Math.abs(text.top - cell.top)).toBeLessThan(0.5);
+    expect(Math.abs(text.bottom - (cell.bottom - 1))).toBeLessThan(0.5);
+    for (const each of spare()!.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')) expect(getComputedStyle(each).borderInlineEndWidth).toBe("0px");
+  });
+
   it.each([
     ["one narrow column", [{ id: "name", header: "Name", accessorKey: "name" as const, type: "text" as const, width: 60 }]],
     ["a pinned first column", [{ ...columns[0]!, width: 60, pin: "start" as const }, ...columns.slice(1)]],

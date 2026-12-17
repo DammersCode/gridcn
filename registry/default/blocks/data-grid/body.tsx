@@ -35,6 +35,7 @@ import type { CompactSelectionLike } from "./types";
 import { isReorderMarkerMode } from "./rows/marker-width";
 import { FLASH_KEYFRAMES } from "./cell";
 import { DataGridSpareRow, useSpareRowMode } from "./rows/spare-row";
+import { COLUMN_BORDER } from "./columns/column-border";
 import { createRowElementRegistry } from "./row-element-registry";
 import { GRID_LAYER } from "./layers";
 import { gridAttrSelector } from "./data-attributes";
@@ -504,6 +505,8 @@ export function DataGridBody({ className }: DataGridBodyProps): ReactNode {
             <DropLine edge={rowDropIndicator.edge} place={rowDropIndicator.place} />
           </div>
         )}
+        {/* the end edge of the `renderHeaderEnd` track down the rendered rows; the track holds no cells */}
+        {end > start && (layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-end-track-line="" className={COLUMN_BORDER} style={{ gridColumn: "-2 / -1", gridRow: `${start - gridOrigin + 1} / ${end - gridOrigin + 1}` }} />}
         {spareMode === "inline" && spareRow("inline", `${rowsBottom - canvasBaseOffset}px`)}
       </div>
       {/* after the last row while the rows are short, else stuck above the pinned-bottom band */}

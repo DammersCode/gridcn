@@ -3953,7 +3953,9 @@
         "DammersCode/gridcn/data-grid",
         "DammersCode/gridcn/data-grid-context-menu",
         "DammersCode/gridcn/data-grid-history",
-        "button"
+        "button",
+        "label",
+        "switch"
       ],
       "files": [
         {

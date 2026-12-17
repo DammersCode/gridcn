@@ -52,8 +52,8 @@ function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellP
       className={cn(
         "relative flex items-center border-b border-border px-2 outline-none",
         placeholder ? "overflow-visible" : "overflow-hidden",
-        COLUMN_BORDER,
-        column.pin && "bg-background",
+        // the spare row draws no column lines, only a pinned band keeps its edge
+        column.pin && ["bg-background", COLUMN_BORDER],
         // the ring sits on a layer above the overflowing placeholder
         active && "after:pointer-events-none after:absolute after:inset-0 after:z-2 after:ring-2 after:ring-inset after:ring-primary forced-colors:after:outline-2 forced-colors:after:-outline-offset-2 forced-colors:after:outline-[Highlight]",
       )}
@@ -151,7 +151,7 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
               placeholder={
                 index === placeholderCol && editing === null ? (
                   // runs on over the empty spare cells like spreadsheet overflow text, above their borders
-                  <span className="pointer-events-none absolute inset-y-px start-2 z-1 flex items-center gap-1.5 whitespace-nowrap bg-background pe-1">
+                  <span className="pointer-events-none absolute inset-y-0 start-2 z-1 flex items-center gap-1.5 whitespace-nowrap bg-background pe-1">
                     {layout.markerWidth === 0 && plus}
                     {labels.placeholder}
                   </span>
@@ -160,6 +160,7 @@ export const DataGridSpareRow = memo(function DataGridSpareRow({ placement, rend
             />
           ),
         )}
+        {(layout.trackRights.at(-1) ?? 0) < layout.totalWidth && <div aria-hidden="true" data-grid-spare-end-cell="" className={cn("border-b border-border", COLUMN_BORDER)} style={{ gridColumn: "-2 / -1" }} />}
       </div>
     </div>
   );
