@@ -99,6 +99,7 @@ export function initialStoreState(scope: StoreScope): Omit<DataGridStoreState, "
     readOnly: Boolean(init.readOnly),
     serverHeld: Boolean(init.serverHeld),
     atResultEnd: init.atResultEnd ?? true,
+    renamingColumnId: null,
     locale: seed.locale,
     labels: seed.labels,
     rowMoveAnnouncement: "",

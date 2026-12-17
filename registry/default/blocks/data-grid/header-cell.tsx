@@ -19,6 +19,7 @@ import { columnHeaderText, columnLabelText as headerLabelText } from "./columns/
 import { gridAttrSelector } from "./data-attributes";
 import { isPivotColumn } from "./store/pivot-view";
 import { fromInteractiveContent } from "./interaction/event-ownership";
+import { ColumnRenameInput, useColumnRename } from "./columns/column-rename";
 import type { CellType } from "./types";
 
 type HeaderButtonContext = { hasHeaderMenu: boolean; hasHeaderFilter: boolean; cellTypes: Record<string, CellType> };
@@ -169,14 +170,14 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
     [onSelect, index, reorder, column.id],
   );
 
-  const handleClick = useCallback(
-    (event: ReactMouseEvent<HTMLElement>) => {
-      if (fromPopup(event) || fromInteractiveContent(event)) return;
-      if (headerClickBehavior !== "sort" || column.sortable === false) return;
-      onSort(column.id, { additive: event.shiftKey });
-    },
-    [headerClickBehavior, column.sortable, onSort, column.id],
-  );
+  const rename = useColumnRename(column, !isPivotColumn(column));
+  const handleClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (fromPopup(event) || fromInteractiveContent(event)) return;
+    if (headerClickBehavior !== "sort" || column.sortable === false) return;
+    const additive = event.shiftKey;
+    const sort = () => onSort(column.id, { additive });
+    if (!rename.holdTitleClick(event, sort)) sort();
+  };
 
   const unnamedNodeHeader = typeof column.header !== "string" && column.headerText === undefined && !columnHeaderText(column);
   useEffect(() => {
@@ -185,7 +186,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (
     <>
-      {typeof column.header === "string" ? <span className="truncate">{column.header}</span> : column.header}
+      {rename.renaming ? <ColumnRenameInput column={column} /> : typeof column.header === "string" ? <span {...{ [GRID_ATTR.headerTitle]: "" }} className="truncate">{column.header}</span> : column.header}
       {column.sortIndicator !== false && <DataGridSortIndicator columnId={column.id} sortState={sortState} />}
       {showHeaderFilter && renderHeaderFilter && (
         <span
@@ -257,7 +258,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
       style={style}
       onPointerDown={handleLabelPointerDown}
       onClick={handleClick}
-      onDoubleClick={(event) => event.stopPropagation()}
+      onDoubleClick={rename.onDoubleClick}
     >
       {renderHeaderCell ? renderHeaderCell({ column, index, width, headerClickBehavior, sortState }, defaultContent) : defaultContent}
       {columnResizable && (

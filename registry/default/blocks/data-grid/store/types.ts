@@ -358,6 +358,8 @@ export type DataGridStoreState = Omit<
   readOnly: boolean;
   /** `true` while the server hook holds the rows of the previous spec: user gestures that write are refused, consumer writes pass. Only `useDataGridServerRows` sets it. */
   serverHeld: boolean;
+  /** The column whose header shows the inline rename input, or `null`. */
+  renamingColumnId: string | null;
   /** The last row of the result is loaded; `true` for client data. */
   atResultEnd: boolean;
   /**

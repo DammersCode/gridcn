@@ -10,6 +10,12 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## Unreleased
 
 - Added the `createRow` sources `"spare"` and `"fill"` to `ctx.source`, for rows that typing or a fill into the spare row adds.
+- Added `columnActions` with the callbacks `insert`, `rename`, `remove`, and `move`. The app keeps the columns, and the grid calls the callback for each column change. Each callback gets a last `ctx` with an abort `signal`. A failed or rejected callback reports a `column-action-failed` error to `onError`.
+- Added the header menu items `column-insert-left`, `column-insert-right`, `column-rename`, and `column-delete`. Each item shows when its `columnActions` callback is set, and is off on a read-only grid.
+- Added the header menu item `column-select`. It shows on every grid with column selection on, so the header menus of existing grids get one more item. Remove it with `getHeaderMenuItems` if you do not want it.
+- Added inline column rename: with `columnActions.rename`, a double click on a header title opens a text box. Enter or a blur renames, and Escape cancels. A single click on the title sorts after the double-click wait of 300 ms.
+- Added `onBeforeDeleteColumns`, a gate before `columnActions.remove`. Return `false`, or a promise of `false`, to keep the columns.
+- With `columnActions.move`, a header drag and the move items of the header menu call `move` and do not change `columnOrder`. With `columnActions` set, a column that leaves `columns` also leaves the sort, the filters, and the hidden columns, and a new column shows at its place in `columns`.
 
 ## 2.2.0 - 2026-12-16
 

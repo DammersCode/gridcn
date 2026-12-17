@@ -17,6 +17,10 @@ export const GRID_ATTR = {
   spareRowStuck: "data-spare-row-stuck",
   /** header.tsx: present (`""`) on the `renderHeaderEnd` track. */
   headerEnd: "data-grid-header-end",
+  /** header-cell.tsx: present (`""`) on the title of a string header; a double-click on it renames the column. */
+  headerTitle: "data-grid-header-title",
+  /** columns/column-rename.tsx: present (`""`) on the inline rename input of a header. */
+  headerRenameInput: "data-grid-header-rename",
   /** cell.tsx: present (`""`) on the focused cell. */
   active: "data-active",
   /** cell.tsx: present (`""`) while the cell is in edit mode. */

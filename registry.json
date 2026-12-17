@@ -273,6 +273,11 @@
           "target": "components/data-grid/columns/use-column-reorder.ts"
         },
         {
+          "path": "registry/default/blocks/data-grid/columns/column-rename.tsx",
+          "type": "registry:component",
+          "target": "components/data-grid/columns/column-rename.tsx"
+        },
+        {
           "path": "registry/default/blocks/data-grid/columns/use-column-resize.ts",
           "type": "registry:component",
           "target": "components/data-grid/columns/use-column-resize.ts"
@@ -971,6 +976,11 @@
           "path": "registry/default/blocks/data-grid/store/column-layout-actions.ts",
           "type": "registry:component",
           "target": "components/data-grid/store/column-layout-actions.ts"
+        },
+        {
+          "path": "registry/default/blocks/data-grid/store/column-actions.ts",
+          "type": "registry:component",
+          "target": "components/data-grid/store/column-actions.ts"
         },
         {
           "path": "registry/default/blocks/data-grid/store/spec-actions.ts",

@@ -214,6 +214,7 @@ export {
   type DataGridContextMenuLabels,
   type DataGridKeybindingsLabels,
   type DataGridMarkerLabels,
+  type DataGridColumnActionsLabels,
   type DataGridGridLabels,
   type DataGridGroupingLabels,
   type DataGridDetailLabels,

@@ -38,6 +38,8 @@ export type SyncMemory = {
   lastSyncInputs: SyncInputs;
   lastPropsColumnGroups: InternalSyncProps["columnGroups"];
   lastPropsColumns: readonly AnyColumnDef[];
+  /** With `columnActions`: ids that left `columns` and did not come back; their sorts and filters drop. */
+  removedColumnIds: ReadonlySet<string>;
   lastColumnsLocale: string | undefined;
   lastKeymapProp: Keymap | undefined;
   lastCommandsProp: Record<string, GridCommand<unknown>> | null | undefined;

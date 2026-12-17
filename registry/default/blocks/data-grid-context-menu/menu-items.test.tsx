@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { DataGridProvider, DataGridRoot, defineColumns, useDataGridActions } from "../data-grid/data-grid";
+import { DataGridProvider, DataGridRoot, defineColumns, useDataGridActions, type DataGridColumnActions } from "../data-grid/data-grid";
 import { useDataGridStoreApi, type DataGridReadState, type ServerGroupLayout } from "../data-grid/data-grid-sdk";
 import {
   useDefaultCellMenuItems,
@@ -42,6 +42,8 @@ type ProbeProps = {
   enableRowDelete?: boolean;
   allMatching?: boolean;
   headerColumnId?: string;
+  columnActions?: DataGridColumnActions<Row>;
+  enableColumnSelection?: boolean;
   clipboardFailed?: boolean;
   onClipboardFailed?: () => void;
   onSpecs?: (cell: GridMenuItemSpec[], header: GridMenuItemSpec[]) => void;
@@ -79,6 +81,8 @@ function renderProbe(props: ProbeProps) {
       enableRowDelete={props.enableRowDelete}
       totalRowCount={props.allMatching ? 50 : undefined}
       checkedRowsLifetime={props.allMatching ? "across-filters" : undefined}
+      columnActions={props.columnActions}
+      enableColumnSelection={props.enableColumnSelection}
     >
       <DataGridRoot>
         <Probe {...props} />
@@ -200,7 +204,7 @@ describe("useDefaultHeaderMenuItems", () => {
   it("builds the full built-in set for a sortable, pinnable, resizable column", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ onSpecs: (_c, h) => { header = h; } });
-    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
+    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "column-select", "sep-column", "pin-start", "pin-end", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
     expect(item(header, "unpin")).toBeUndefined();
     // `disabled: !pinnable` is explicit; only `true` renders inert
     expect(item(header, "pin-start")?.disabled).toBe(false);
@@ -216,7 +220,7 @@ describe("useDefaultHeaderMenuItems", () => {
   it("adds the unpin entry for a pinned column", () => {
     let header: GridMenuItemSpec[] = [];
     renderProbe({ pin: "start", onSpecs: (_c, h) => { header = h; } });
-    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "pin-start", "pin-end", "unpin", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
+    expect(ids(header)).toEqual(["sort-asc", "sort-desc", "sep-sort", "column-select", "sep-column", "pin-start", "pin-end", "unpin", "hide-column", "sep-move", "move-toward-start", "move-toward-end", "sep-autosize", "widen-column", "narrow-column", "autosize", "autosize-all"]);
   });
 
   it("moves the column one place within its pin zone, and disables a move off the zone's edge", () => {
@@ -309,6 +313,45 @@ describe("useDefaultHeaderMenuItems", () => {
 // The spec renderers need base-ui's Menu.Root context, so they are covered end to end by the
 // browser suite (context-menu.browser.test.tsx "menu resolvers"), not in jsdom.
 
+
+describe("the column action items of the header menu", () => {
+  const noop = () => {};
+  const columnIds = (specs: GridMenuItemSpec[]) => ids(specs).filter((id) => id.startsWith("column-"));
+
+  it.each([
+    { name: "no callbacks", columnActions: undefined, enableColumnSelection: false, expected: [] },
+    { name: "column selection only", columnActions: undefined, enableColumnSelection: true, expected: ["column-select"] },
+    { name: "insert only", columnActions: { insert: noop }, enableColumnSelection: false, expected: ["column-insert-left", "column-insert-right"] },
+    { name: "rename and remove", columnActions: { rename: noop, remove: noop }, enableColumnSelection: false, expected: ["column-rename", "column-delete"] },
+    { name: "move only", columnActions: { move: noop }, enableColumnSelection: false, expected: [] },
+    { name: "all", columnActions: { insert: noop, rename: noop, remove: noop, move: noop }, enableColumnSelection: true, expected: ["column-insert-left", "column-insert-right", "column-rename", "column-delete", "column-select"] },
+  ])("lists the items of $name", ({ columnActions, enableColumnSelection, expected }) => {
+    let header: GridMenuItemSpec[] = [];
+    renderProbe({ columnActions, enableColumnSelection, onSpecs: (_c, h) => { header = h; } });
+    expect(columnIds(header)).toEqual(expected);
+    const start = ids(header).indexOf(expected[0] ?? "");
+    if (expected.length > 0) expect(ids(header).slice(start, start + expected.length + 1)).toEqual([...expected, "sep-column"]);
+  });
+
+  it("disables the column changes but not the selection on a read-only grid", () => {
+    let header: GridMenuItemSpec[] = [];
+    renderProbe({ readOnly: true, enableColumnSelection: true, columnActions: { insert: noop, rename: noop, remove: noop }, onSpecs: (_c, h) => { header = h; } });
+    expect(["column-insert-left", "column-insert-right", "column-rename", "column-delete"].map((id) => item(header, id)?.disabled)).toEqual([true, true, true, true]);
+    expect(item(header, "column-select")?.disabled).toBeUndefined();
+  });
+
+  it("calls the callbacks with the anchor column and its side", () => {
+    let header: GridMenuItemSpec[] = [];
+    const insert = vi.fn();
+    const remove = vi.fn();
+    renderProbe({ headerColumnId: "score", columnActions: { insert, remove }, onSpecs: (_c, h) => { header = h; } });
+    act(() => item(header, "column-insert-left")?.onClick?.());
+    act(() => item(header, "column-insert-right")?.onClick?.());
+    act(() => item(header, "column-delete")?.onClick?.());
+    expect(insert.mock.calls.map(([at]) => [at.index, at.side, at.anchorColumnId])).toEqual([[1, "left", "score"], [2, "right", "score"]]);
+    expect(remove.mock.calls.map(([columnIds]) => columnIds)).toEqual([["score"]]);
+  });
+});
 
 describe("delete-rows after a sort", () => {
   it("deletes the checked records and the cursor's record, not the records the sort moved under the cursor range", async () => {

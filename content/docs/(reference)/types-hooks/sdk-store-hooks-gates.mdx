@@ -17,6 +17,7 @@ These `data-grid-sdk` exports let an add-on read grid state, run a hook of the c
 | `DataGridStoreState` | The type of the grid state that `useDataGridSelector` reads. |
 | `useDataGridInstanceId` | Returns the id of this provider. Two grids on one page get two ids. |
 | `useDataGridColumnFeatureFlags` | Returns the resolved resize, reorder, and pin flags of the grid. |
+| `useDataGridColumnActionItems` | Returns `insert`, `startRename`, and `remove` for a custom header menu. Each is `undefined` while its `columnActions` callback is not set. |
 | `useDataGridSelectionConfig` | Returns the resolved selection flags of the grid: `enableRowSelection`, `enableRowDelete`, `enableColumnSelection`, `enableRangeSelection`, `enableMultiRange`, `enableMultiRowSelection`, and the `checkedRowsLifetime` that applies. |
 | `useDataGridColumnGroupModel` | Returns the checked `columnGroups` model, or `null` when the grid has no groups. |
 | `useOptionalDataGridColumnSource` | Returns the columns and the resolved cell types, or `null` outside a provider. |

@@ -641,6 +641,19 @@ export type DataGridFindReplaceLabels = {
   replaceCancelled: string;
 };
 
+/** Text of the column actions (`columnActions`) and the column select item of the header menu. */
+export type DataGridColumnActionsLabels = {
+  insertLeft: string;
+  insertRight: string;
+  rename: string;
+  /** Accessible name of the inline rename input; `title` is the current header title. */
+  renameInput: (title: string) => string;
+  delete: string;
+  select: string;
+  /** `onError` message when a column action throws or rejects. */
+  failed: string;
+};
+
 /** Text of the `lookup` editor; each field falls back to English. */
 export type DataGridLookupLabels = {
   searching: string;
@@ -690,6 +703,7 @@ export interface DataGridLabels {
   statusBar: DataGridStatusBarLabels;
   views: DataGridViewsLabels;
   findReplace: DataGridFindReplaceLabels;
+  columnActions: DataGridColumnActionsLabels;
   /** Overrides for the comments add-on; the add-on holds the defaults. */
   comments?: Partial<DataGridCommentsLabels> | undefined;
   /** Overrides for every `lookup` column; a column's `options.labels` wins. */

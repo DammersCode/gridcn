@@ -12,6 +12,7 @@ import {
   pinsOf,
   sanitizeColumnLayout,
 } from "./compute";
+import { requestColumnMoves } from "./column-actions";
 import { planColumnOrder } from "./column-order";
 import { emitAfterWrites, resetDeferredRows, viewIndexOf } from "./data-write";
 import { rememberEmitted } from "./group-sync";
@@ -143,8 +144,12 @@ export function createColumnLayoutActions(kit: StoreKit): LayoutActions {
   const { get, memory } = kit;
   return {
     setColumnOrder(id, targetId, position) {
-      const { result, order } = planColumnOrder(get(), memory.groupModel, id, targetId, position);
-      if (order) commitLayout(kit, { order: [...order] });
+      const s = get();
+      // With `columnActions.move` the app owns the order: plan over the `columns` order and report the move.
+      const owned = s.columnActions?.move !== undefined;
+      const { result, order } = planColumnOrder(owned ? { ...s, columnOrder: null } : s, memory.groupModel, id, targetId, position);
+      if (order && owned) requestColumnMoves(kit, id, order);
+      else if (order) commitLayout(kit, { order: [...order] });
       return result;
     },
     canSetColumnOrder: (id, targetId, position) => planColumnOrder(get(), memory.groupModel, id, targetId, position).result,

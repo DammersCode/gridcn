@@ -12,6 +12,8 @@ import {
   ArrowLeftToLine,
   ArrowRightToLine,
   ArrowUp,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
   Clipboard,
   Copy,
   CopyPlus,
@@ -23,10 +25,12 @@ import {
   Maximize2,
   Minus,
   MoveHorizontal,
+  PencilLine,
   Pin,
   PinOff,
   Plus,
   Scissors,
+  SquareMousePointer,
   Table2,
   TableCellsMerge,
   Trash2,
@@ -40,6 +44,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   formatShortcut,
   type DataGridActions,
+  type DataGridLabels,
   viewIndexes,
   useDataGridActions,
   useDataGridAllColumns,
@@ -52,7 +57,7 @@ import {
   useDataGridSortState,
   useDataGridVisibleColumns,
 } from "@/registry/default/blocks/data-grid/data-grid";
-import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, columnStepMove, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags } from "@/registry/default/blocks/data-grid/data-grid-sdk";
+import { MAX_GROUP_LEVELS, columnLabelText, rowIdAtViewRow, rowOperationTargets, useDataGridGroupRow, useDataGridStoreApi, useDataGridCommands, useDataGridSelector, useDataGridSelectionConfig, useDataGridSelectionPointer, useDataGridSourcePivots, useDataGridColumnGroupModel, columnStepMove, COLUMN_WIDTH_STEP, shownColumnWidth, useDataGridColumnFeatureFlags, useDataGridColumnActionItems } from "@/registry/default/blocks/data-grid/data-grid-sdk";
 import { MenuShortcut } from "./menu-shortcut";
 import { useContextMenuLabels } from "./context-menu-labels";
 import { useTreeRowMenuItems } from "./tree-menu-items";
@@ -317,6 +322,21 @@ export function useDefaultCellMenuItems(args: {
 /** Pixels one "Widen column" or "Narrow column" step adds or removes; the store clamps to the column's limits. */
 export { COLUMN_WIDTH_STEP };
 
+/** The insert, rename, and delete items of the `columnActions` callbacks that are set. */
+function columnActionSpecs(columnId: string, items: ReturnType<typeof useDataGridColumnActionItems>, labels: DataGridLabels, readOnly: boolean): GridMenuItemSpec[] {
+  const { insert, startRename, remove } = items;
+  const specs: GridMenuItemSpec[] = [];
+  if (insert) {
+    specs.push(
+      { id: "column-insert-left", label: labels.columnActions.insertLeft, icon: <BetweenVerticalStart className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "left") },
+      { id: "column-insert-right", label: labels.columnActions.insertRight, icon: <BetweenVerticalEnd className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "right") },
+    );
+  }
+  if (startRename) specs.push({ id: "column-rename", label: labels.columnActions.rename, icon: <PencilLine className="size-4 text-muted-foreground" />, disabled: readOnly, onClick: () => startRename(columnId) });
+  if (remove) specs.push({ id: "column-delete", label: labels.columnActions.delete, icon: <Trash2 className="size-4 text-muted-foreground" />, disabled: readOnly, onClick: () => remove([columnId]) });
+  return specs;
+}
+
 /** The built-in header-surface set as specs, resolved for the current grid state (sort, pin/resize flags, labels). */
 export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: HTMLElement | null }): GridMenuItemSpec[] {
   const { columnId, scrollRoot } = args;
@@ -334,6 +354,9 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const serverMode = useDataGridSelector((s) => s.groupMode === "server");
   const sourcePivots = useDataGridSourcePivots();
   const canGroup = useDataGridSelector((s) => s.groupingEnabled && (s.groupMode === "server" || (s.totalRowCount === undefined && s.sortMode !== "server")));
+  const columnActions = useDataGridColumnActionItems();
+  const columnSelection = useDataGridSelector((s) => s.enableColumnSelection);
+  const readOnly = useDataGridReadOnly();
 
   const column = columns.find((c) => c.id === columnId);
   if (!column) return [];
@@ -371,6 +394,10 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
     if (pivotColumnId !== undefined) specs.push({ id: "pivot-off", label: labels.pivot.turnOff, icon: <TableCellsMerge className="size-4 text-muted-foreground" />, onClick: () => actions.setPivot({ columnIds: [] }) });
     if (pivotBy || pivotColumnId !== undefined) specs.push({ id: "sep-pivot", separator: true });
   }
+  const position = visibleColumns.findIndex((c) => c.id === columnId);
+  const columnSpecs = columnActionSpecs(columnId, columnActions, labels, readOnly);
+  if (columnSelection && position !== -1) columnSpecs.push({ id: "column-select", label: labels.columnActions.select, icon: <SquareMousePointer className="size-4 text-muted-foreground" />, onClick: () => actions.selectColumnAt(position) });
+  if (columnSpecs.length > 0) specs.push(...columnSpecs, { id: "sep-column", separator: true });
   specs.push(
     { id: "pin-start", label: labels.contextMenu.pinStart, icon: <Pin className="size-4 text-muted-foreground" />, disabled: !pinnable, onClick: () => actions.setColumnPin(columnId, "start") },
     { id: "pin-end", label: labels.contextMenu.pinEnd, icon: <Pin className="size-4 text-muted-foreground" />, disabled: !pinnable, onClick: () => actions.setColumnPin(columnId, "end") },
@@ -382,7 +409,6 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
     specs.push({ id: "hide-column", label: labels.contextMenu.hideColumn, icon: <EyeOff className="size-4 text-muted-foreground" />, onClick: () => actions.setColumnHidden(columnId, true) });
   }
   // The drag-free path to reorder and resize, for the keyboard (Shift+Alt+ArrowDown opens this menu) and single pointers.
-  const position = visibleColumns.findIndex((c) => c.id === columnId);
   const neighbor = (step: -1 | 1) => {
     const move = columnStepMove(visibleColumns, groupModel, columnId, step);
     return move && actions.canSetColumnOrder(move.moving, move.targetId, move.place).ok ? move : undefined;

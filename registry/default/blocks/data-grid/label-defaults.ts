@@ -563,5 +563,14 @@ export function buildDefaultLabels(locale: string): DataGridLabels {
     statusBar: statusBarLabels(fmt),
     views: viewsLabels(fmt),
     findReplace: findReplaceLabels(fmt),
+    columnActions: {
+      insertLeft: "Insert column left",
+      insertRight: "Insert column right",
+      rename: "Rename column",
+      renameInput: (title) => `Rename column ${title}`,
+      delete: "Delete column",
+      select: "Select column",
+      failed: "The column change did not apply.",
+    },
   };
 }
