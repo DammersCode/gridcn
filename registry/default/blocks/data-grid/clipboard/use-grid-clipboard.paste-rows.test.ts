@@ -41,6 +41,18 @@ describe("paste past the last row", () => {
     expect(changes[0]!.ops.map((op) => op.type)).toEqual(["insert", "insert", "update"]);
   });
 
+  it("turns a full last page with a paste into the spare row, so the next paste overwrites no older row", () => {
+    const pages: number[] = [];
+    const { store } = setup({ spareRow: true, defaultPageSize: 3, onPageChange: (page: number) => pages.push(page) });
+    store.getState().actions.selectCellAt({ col: 0, row: 3 });
+    pasteText(store.getState(), store.getState().actions, "x\ny", undefined, store);
+    expect(pages).toEqual([2]);
+    expect(store.getState()).toMatchObject({ page: 2, activeCell: { row: 0, col: 0 } });
+    expect(store.getState().selection.current?.range).toMatchObject({ x: 0, y: 0, width: 1, height: 2 });
+    pasteText(store.getState(), store.getState().actions, "v\nw", undefined, store);
+    expect(store.getState().data.map((r) => (r as Row).a)).toEqual(["a0", "a1", "a2", "v", "w"]);
+  });
+
   it("undoes the whole paste from the inverted change", () => {
     const { store, changes } = setup();
     store.getState().actions.selectCellAt({ col: 0, row: 2 });

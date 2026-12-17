@@ -129,12 +129,15 @@ function viewportStyleOf(input: { dimensions: BoxDimensions; unmeasured: boolean
     "--grid-dir": directionSign(direction),
   };
   const lastRight = layout.trackRights.at(-1) ?? 0;
-  if (lastRight < layout.totalWidth) viewportStyle["--grid-columns-end"] = layout.unmeasuredCss?.trackRights.at(-1) ?? `${lastRight}px`;
+  const columnsEnd = layout.unmeasuredCss?.trackRights.at(-1) ?? `${lastRight}px`;
+  // how far the end pins move back, so they stop at the last column, before the `renderHeaderEnd` track
+  const pastColumns = lastRight < layout.totalWidth ? ` + max(0px, var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - ${columnsEnd})` : null;
   for (let i = 0; i < columnCount; i++) {
     // Recomputed meaning: static parts only — the live scroll term is added in
     // the cell's own inset calc(), not baked in here, so one scroll-var write moves every pinned cell.
     viewportStyle[`--grid-pin-left-${i}`] = layout.unmeasuredCss?.pinLefts[i] ?? `${layout.leftOffsets[i]}px`;
-    viewportStyle[`--grid-pin-right-${i}`] = layout.unmeasuredCss?.pinRights[i] ?? `${layout.rightOffsets[i]}px`;
+    const pinRight = layout.unmeasuredCss?.pinRights[i] ?? `${layout.rightOffsets[i]}px`;
+    viewportStyle[`--grid-pin-right-${i}`] = pastColumns === null ? pinRight : `calc(${pinRight}${pastColumns})`;
     viewportStyle[`--grid-track-left-${i}`] = layout.unmeasuredCss?.trackLefts[i] ?? `${layout.trackLefts[i]}px`;
     viewportStyle[`--grid-track-right-${i}`] = layout.unmeasuredCss?.trackRights[i] ?? `${layout.trackRights[i]}px`;
   }
@@ -510,7 +513,7 @@ function useRootContextValues<TData>({ props, shape, interaction: { interaction,
   const cellTypes = useDataGridCellTypes();
   // With zero rows the header buttons are the tab stops; without one, the root stays a stop so the keyboard can scroll it.
   const headerButtons = { hasHeaderMenu: Boolean(renderHeaderMenu), hasHeaderFilter: Boolean(renderHeaderFilter), cellTypes };
-  const rootIsTabStop = !hasActiveCell && (rowCount + spareRowCount > 0 || (!renderHeaderEnd && !visibleColumns.some((column) => hasHeaderButton(column, headerButtons))));
+  const rootIsTabStop = !hasActiveCell && (rowCount + spareRowCount > 0 || !visibleColumns.some((column) => hasHeaderButton(column, headerButtons)));
   const cellContextValue = useMemo(() => ({ interaction, cellErrorScope, cellTypes, labels }), [interaction, cellErrorScope, cellTypes, labels]);
   const contextValue = useMemo(
     () => ({

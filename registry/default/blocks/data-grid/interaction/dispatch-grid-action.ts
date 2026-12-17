@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { viewIndex, viewIndexes, type ViewCoord, type GridSelection, type CellType, type GridAction, type GridCommandCtx, type Keymap } from "../types";
-import type { RowActionName } from "../store/types";
+import type { AnyColumnDef, RowActionName } from "../store/types";
 import { getCellValue } from "../columns/column-helpers";
 import { safeHref } from "../cell-types/safe-href";
 import { getFocusCell, type DataGridActions, type DataGridStoreState } from "../store";
@@ -359,6 +359,14 @@ function moveCheckedRows(d: Dispatch, action: "moveRowsUp" | "moveRowsDown"): vo
   if (moved && active) d.scrollCellIntoView(active);
 }
 
+/** Whether the columns in both lists changed places, so a column that only hides or joins is no move. */
+function reordered(prev: readonly AnyColumnDef[], next: readonly AnyColumnDef[]): boolean {
+  const before = new Set(prev.map((column) => column.id));
+  const after = new Set(next.map((column) => column.id));
+  const kept = next.filter((column) => before.has(column.id));
+  return prev.filter((column) => after.has(column.id)).some((column, i) => column.id !== kept[i]?.id);
+}
+
 const pendingMoves = new WeakMap<object, () => void>();
 
 function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveColumnTowardEnd"): void {
@@ -382,7 +390,7 @@ function moveTargetColumn(d: Dispatch, action: "moveColumnTowardStart" | "moveCo
     if (next.visibleColumns === prev.visibleColumns) return;
     off();
     // the columns sync runs during a render
-    if (next.visibleColumns.findIndex((candidate) => candidate.id === column.id) !== index) queueMicrotask(announceMoved);
+    if (reordered(prev.visibleColumns, next.visibleColumns)) queueMicrotask(announceMoved);
   });
   pendingMoves.set(storeApi, off);
 }

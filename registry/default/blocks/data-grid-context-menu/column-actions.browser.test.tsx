@@ -29,11 +29,15 @@ const startColumns: Column[] = [
   { id: "city", header: "City", accessorKey: "city", type: "text", width: 120 },
 ];
 
-type Calls = { rename: Mock<(columnId: string, title: string) => void>; move: Mock<(columnId: string, toIndex: number) => void>; sort: Mock<(next: readonly unknown[]) => void> };
+type Calls = { insert: Mock<(side: string, index: number) => void>; rename: Mock<(columnId: string, title: string) => void>; move: Mock<(columnId: string, toIndex: number) => void>; sort: Mock<(next: readonly unknown[]) => void> };
 
-function Host({ calls }: { calls: Calls }) {
+function Host({ calls, rtl }: { calls: Calls; rtl: boolean }) {
   const [columns, setColumns] = useState(startColumns);
   const columnActions: DataGridColumnActions<Row> = {
+    insert: (at) => {
+      calls.insert(at.side, at.index);
+      setColumns((list) => [...list.slice(0, at.index), { id: "added", header: "Added", accessorKey: "name", width: 120 }, ...list.slice(at.index)]);
+    },
     rename: (columnId, title) => {
       calls.rename(columnId, title);
       setColumns((list) => list.map((c) => (c.id === columnId ? { ...c, header: title } : c)));
@@ -49,7 +53,7 @@ function Host({ calls }: { calls: Calls }) {
   };
   return (
     <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} enableColumnReorder columnActions={columnActions} onSortStateChange={calls.sort}>
-      <DataGridRoot className="h-75" aria-label="Column actions" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
+      <DataGridRoot direction={rtl ? "rtl" : "ltr"} className="h-75" aria-label="Column actions" renderHeaderMenu={(ctx) => <DataGridHeaderDropdown {...ctx} />}>
         <DataGridHeader />
         <DataGridBody />
       </DataGridRoot>
@@ -57,11 +61,11 @@ function Host({ calls }: { calls: Calls }) {
   );
 }
 
-async function renderHost() {
-  const calls: Calls = { rename: vi.fn(), move: vi.fn(), sort: vi.fn() };
+async function renderHost(rtl = false) {
+  const calls: Calls = { insert: vi.fn(), rename: vi.fn(), move: vi.fn(), sort: vi.fn() };
   await render(
     <StrictMode>
-      <Host calls={calls} />
+      <Host calls={calls} rtl={rtl} />
     </StrictMode>,
   );
   await vi.waitFor(() => expect(header("city")).toBeTruthy());
@@ -81,7 +85,33 @@ async function openRename(id: string) {
   await vi.waitFor(() => expect(document.activeElement).toBe(renameInput()));
 }
 
+describe("inserting a column from the header menu in RTL", () => {
+  it("puts the column before its anchor in reading order, which is on its right", async () => {
+    const { calls } = await renderHost(true);
+    await userEvent.click(header("email").querySelector<HTMLElement>("[data-grid-header-menu-trigger]")!);
+    await vi.waitFor(() => expect(menuItem("Insert column before")).toBeTruthy());
+    await userEvent.click(menuItem("Insert column before")!);
+    await vi.waitFor(() => expect(header("added")).toBeTruthy());
+    expect(calls.insert.mock.calls).toEqual([["left", 1]]);
+    expect(header("added").getBoundingClientRect().left).toBeGreaterThanOrEqual(header("email").getBoundingClientRect().right - 1);
+  });
+});
+
 describe("inline column rename", () => {
+  it("a double tap on the title opens the editor and does not sort", async () => {
+    const { calls } = await renderHost();
+    const at = (type: string, init: PointerEventInit) => title("name").dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, ...init }));
+    for (const detail of [1, 2]) {
+      at("pointerdown", {});
+      at("pointerup", {});
+      at("click", { detail });
+    }
+    at("dblclick", { detail: 2 });
+    await vi.waitFor(() => expect(renameInput()).toBeTruthy());
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(calls.sort).not.toHaveBeenCalled();
+  });
+
   it("a double click on the title opens the editor, Enter renames once and focus goes back to the grid", async () => {
     const { calls } = await renderHost();
     await openRename("name");

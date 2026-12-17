@@ -186,7 +186,7 @@ export const DataGridHeaderCell = memo(function DataGridHeaderCell(props: DataGr
   const sorted = sortState.some((sort) => sort.columnId === column.id);
   const defaultContent = (
     <>
-      {rename.renaming ? <ColumnRenameInput column={column} /> : typeof column.header === "string" ? <span {...{ [GRID_ATTR.headerTitle]: "" }} className="truncate">{column.header}</span> : column.header}
+      {rename.renaming ? <ColumnRenameInput column={column} /> : typeof column.header === "string" ? <span {...(rename.canRename && { [GRID_ATTR.headerTitle]: "" })} className="truncate">{column.header}</span> : column.header}
       {column.sortIndicator !== false && <DataGridSortIndicator columnId={column.id} sortState={sortState} />}
       {showHeaderFilter && renderHeaderFilter && (
         <span

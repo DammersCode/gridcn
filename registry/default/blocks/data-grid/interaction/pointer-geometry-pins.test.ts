@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { variableGeometry } from "../virtualization/row-geometry";
-import { scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
+import { pointerToCoord, scrollCellIntoView, type InteractionLayout } from "./pointer-geometry";
 
 // A 40 px marker, col 0 pinned to the start, cols 1-8 in the middle, col 9 pinned to the end.
 const widths = [100, 200, 200, 200, 200, 200, 200, 200, 200, 100];
@@ -23,6 +23,18 @@ function scroller(scrollLeft: number): HTMLElement {
   el.scrollLeft = scrollLeft;
   return el;
 }
+
+describe("pointerToCoord with two end pins and content narrower than the viewport", () => {
+  it.each([
+    [50, 0],
+    [150, 1],
+    [250, 2],
+    [450, 2],
+  ])("finds the column at x %i", (x, col) => {
+    const narrow: InteractionLayout = { ...layout, trackLefts: [0, 100, 200], trackRights: [100, 200, 300], pinnedLeftWidth: 0, pinnedRightWidth: 200, pins: [undefined, "end", "end"] };
+    expect(pointerToCoord(x, 100, scroller(0), narrow, 50).col).toBe(col);
+  });
+});
 
 describe("scrollCellIntoView with pinned columns", () => {
   it.each([

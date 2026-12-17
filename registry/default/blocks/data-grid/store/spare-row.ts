@@ -11,7 +11,7 @@ import type { StoreKit } from "./store-kit";
 import type { DataGridStoreState } from "./types";
 import { reportCallbackError } from "./write-ack";
 import { columnRefusal, gestureRefusal } from "./write-refusal";
-import { isSpareRow, spareRowShown } from "./spare-row-view";
+import { editsSpareDraft, isSpareRow, spareRowShown } from "./spare-row-view";
 
 /** `s` with the draft as its last data and view row, so the edit and the commit resolve view row N to it. */
 export function withSpareDraft(s: DataGridStoreState): DataGridStoreState {
@@ -54,6 +54,8 @@ export function startSpareEdit({ get, set, gates, edits }: StoreKit, coord: View
     if (row == null || !onCell(now, at) || columnRefusal(now, column, row, "edit")) return;
     const ref = { rowId: now.getRowId(row, now.data.length), columnId: column.id };
     const draft = { row, rowId: ref.rowId };
+    // an open edit on the old draft would stay behind without it
+    if (now.editing && editsSpareDraft(now, now.editing)) now.actions.cancelEditing();
     set({ spareDraft: draft });
     const dropped = (): void => {
       if (get().spareDraft === draft) set({ spareDraft: null });
@@ -91,6 +93,12 @@ export function viewWithNewLastRows(s: DataGridStoreState, nextData: readonly un
   };
 }
 
+/** The page to turn to when rows are added after a full last page and the cursor goes on them; `null` when the page stays. */
+export function turnedPage(s: DataGridStoreState, cursorRow: number): number | null {
+  if (s.pageSize === null || s.viewIndex.length !== s.pageSize || cursorRow < s.viewIndex.length || viewReordersRows({ ...s, pageSize: null })) return null;
+  return lastPageOf(s.data.length + 1, s.pageSize);
+}
+
 type CommitOptions = { verdict?: ValidateResult | undefined; untouched?: boolean | undefined };
 type CommitWrite = Extract<ReturnType<typeof computeCommit>, { change: unknown }>;
 
@@ -102,8 +110,7 @@ function insertSpareRow(env: WriteEnv, s: DataGridStoreState, result: CommitWrit
   ctx.rowIndexCache.invalidate();
   forgetDeferredRows(ctx);
   ctx.lastEmittedData = nextData;
-  // a full last page turns with the new row
-  const turned = s.pageSize !== null && s.viewIndex.length === s.pageSize && !viewReordersRows({ ...s, pageSize: null }) ? lastPageOf(nextData.length, s.pageSize) : null;
+  const turned = turnedPage(s, cursor.row);
   const page = turned !== null && !s.pageControlled ? { page: turned } : {};
   const view = { ...viewWithNewLastRows({ ...s, ...page }, nextData), ...page };
   const cursorRow = "page" in page ? cursor.row - s.viewIndex.length : cursor.row;
@@ -153,7 +160,8 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
   const s = get();
   const editing = s.editing;
   if (!editing || !s.spareDraft || gestureRefusal(s)) return;
-  const result: ReturnType<typeof computeCommit> = untouched ? { noop: true } : computeCommit(withSpareDraft(s), editing.coord, value, verdict);
+  const cellType = s.cellTypes[s.visibleColumns[editing.coord.col]?.type ?? "text"];
+  const result: ReturnType<typeof computeCommit> = untouched || cellType?.isEmpty(value) ? { noop: true } : computeCommit(withSpareDraft(s), editing.coord, value, verdict);
   if ("pending" in result) {
     void env.verdicts.holdCell(editing, result.pending, (settled) => get().editing?.session === editing.session && commitSpareEdit(env, value, movement, { verdict: settled }));
     return;
@@ -168,8 +176,9 @@ export function commitSpareEdit(env: WriteEnv, value: unknown, movement: { dx: n
     emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "cancel"))]);
     return;
   }
+  const clicked = s.activeCell !== null && (s.activeCell.row !== editing.coord.row || s.activeCell.col !== editing.coord.col) ? s.activeCell : null;
   // the new spare row sits one row further down
-  const cursor = { row: editing.coord.row + (movement?.dy ?? 0), col: editing.coord.col + (movement?.dx ?? 0) };
+  const cursor = clicked ?? { row: editing.coord.row + (movement?.dy ?? 0), col: editing.coord.col + (movement?.dx ?? 0) };
   insertSpareRow(env, s, result, cursor, (patch) => {
     endEditSession(editing, () => set({ ...patch, editing: null, editingError: null }));
     emitAfterWrites(ctx, ["onEditEnd", () => s.onEditEnd?.(editEndOf(editing, "commit"))]);

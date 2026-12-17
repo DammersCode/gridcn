@@ -94,10 +94,13 @@ function whenColumnAdded(kit: StoreKit, before: ReadonlySet<string>, then: (colu
   });
 }
 
+/** The column definitions as the app passed them. */
+const definitionsOf = (kit: StoreKit): readonly AnyColumnDef[] => (kit.memory.lastPropsColumns.length > 0 ? kit.memory.lastPropsColumns : kit.get().columns);
+
 /** The definitions, places, and loaded cell values of the columns a remove takes. */
 function removedColumnsOf(kit: StoreKit, columnIds: readonly string[]): RemovedColumns {
   const s = kit.get();
-  const defs = kit.memory.lastPropsColumns.length > 0 ? kit.memory.lastPropsColumns : s.columns;
+  const defs = definitionsOf(kit);
   return columnIds.flatMap((id) => {
     const index = defs.findIndex((c) => c.id === id);
     const column = defs[index];
@@ -239,7 +242,7 @@ export function createColumnActionInternals(kit: StoreKit): ColumnActionInternal
       inserting = true;
       whenSettled(runColumnGate(kit, "columnAction", anchorColumnId ?? undefined, (ctx) => insert(at, ctx)), (answer) => {
         inserting = false;
-        if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at }));
+        if (answer) whenColumnAdded(kit, before, (columnId) => columnId !== null && emitColumnAction(kit, { kind: "insert", columnId, at: { ...at, column: definitionsOf(kit).find((c) => c.id === columnId) } }));
       });
     },
     _renameColumn(columnId, title) {

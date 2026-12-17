@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockIn
 import { DataGridBody, DataGridHeader, DataGridProvider, DataGridRoot, type AnyColumnDef, type ColumnDef, type GridErrorEvent } from "../data-grid";
 import { useDataGridRawStore, type DataGridSyncProps } from "../store";
 import { createDataGridStore } from "../store/create-store";
+import { getInternalActions } from "../store/internal-actions";
 import { textCellType } from "../cell-types/text";
 import { pasteText } from "../clipboard/use-grid-clipboard";
 import type { SaveAck } from "../store/write-ack";
@@ -213,6 +214,15 @@ const cases: Case[] = [
           <Values />
         </Shell>,
       );
+      await settle();
+    },
+  },
+  {
+    code: "column-action-failed",
+    own: false,
+    run: async ({ onError }) => {
+      const store = createDataGridStore({ data: rows(), columns: [{ id: "name", header: "Name", accessorKey: "name" }], columnActions: { rename: offline }, getRowId: (row: unknown) => (row as Row).id, onError });
+      getInternalActions(store)._renameColumn("name", "Title");
       await settle();
     },
   },

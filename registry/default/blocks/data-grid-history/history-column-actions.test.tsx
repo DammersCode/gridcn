@@ -27,7 +27,7 @@ type Calls = { insert: unknown[][]; rename: unknown[][]; remove: unknown[][]; mo
 /** An app that owns `columns` and `data`: a remove also drops the column's values from the rows. */
 type Pending = { resolve: () => void; reject: (error: Error) => void };
 
-function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => boolean; only?: (keyof DataGridColumnActions<Row>)[]; asyncRename?: Pending[]; gateTimeoutMs?: number; getRowId?: (row: Row) => string; rows?: Row[]; insertGate?: (call: number) => Promise<void>; skipInsert?: () => boolean; firstColumn?: Col } = {}) {
+function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => boolean; only?: (keyof DataGridColumnActions<Row>)[]; asyncRename?: Pending[]; gateTimeoutMs?: number; getRowId?: (row: Row) => string; rows?: Row[]; insertGate?: (call: number) => Promise<void>; skipInsert?: () => boolean; freshIds?: boolean; firstColumn?: Col } = {}) {
   const calls: Calls = { insert: [], rename: [], remove: [], move: [] };
   const onError = vi.fn<(event: GridErrorEvent) => void>();
   const ref: { store: StoreApi<DataGridStoreState> | null; history: UseDataGridHistoryResult<Row> | null; rows: Row[]; columns: Col[] } = { store: null, history: null, rows: opts.rows ?? startRows, columns: [] };
@@ -43,7 +43,7 @@ function mount(opts: { failRenameAfter?: number; onBeforeDeleteColumns?: () => b
       insert: (at) => {
         calls.insert.push([at]);
         if (opts.skipInsert?.()) return;
-        const added = at.column ?? col(`n${next++}`);
+        const added = at.column && !opts.freshIds ? at.column : col(`n${next++}`);
         const apply = () => setColumns((cs) => [...cs.slice(0, at.index), added, ...cs.slice(at.index)]);
         return opts.insertGate ? opts.insertGate(calls.insert.length).then(apply) : apply();
       },
@@ -117,7 +117,7 @@ describe("column actions in useDataGridHistory", () => {
 
   it("undoes an insert through remove, and a redone insert's new id is the one the next undo removes", async () => {
     const onBeforeDeleteColumns = vi.fn(() => true);
-    const t = mount({ onBeforeDeleteColumns });
+    const t = mount({ onBeforeDeleteColumns, freshIds: true });
     await t.step(() => t.internal()._insertColumn("a", "right"));
     expect(t.ids()).toEqual(["a", "n0", "b", "c"]);
     await t.step(() => t.ref.history!.undo());
@@ -217,8 +217,22 @@ describe("column actions in useDataGridHistory", () => {
     expect(t.calls.insert).toHaveLength(2);
   });
 
-  it("redoes a typed value into an inserted column that came back under a new id", async () => {
+  it("redoes an inserted column with the definition it showed, so a row made in it keeps its value", async () => {
     const t = mount();
+    await t.step(() => t.internal()._insertColumn("c", "right"));
+    await t.step(() => t.ref.store!.getState().actions.commitChange({ ops: [{ type: "insert", rowId: "3", row: { id: "3", n0: "x" }, index: 2 }], source: "edit" }));
+    await t.step(() => t.ref.history!.undo());
+    await t.step(() => t.ref.history!.undo());
+    expect(t.ids()).toEqual(["a", "b", "c"]);
+    await t.step(() => t.ref.history!.redo());
+    await t.step(() => t.ref.history!.redo());
+    expect(t.calls.insert.at(-1)).toMatchObject([{ index: 3, side: "right", anchorColumnId: "c", column: { id: "n0" } }]);
+    expect(t.ids()).toEqual(["a", "b", "c", "n0"]);
+    expect(t.ref.rows[2]).toEqual({ id: "3", n0: "x" });
+  });
+
+  it("redoes a typed value into an inserted column that came back under a new id", async () => {
+    const t = mount({ freshIds: true });
     await t.step(() => t.internal()._insertColumn("c", "right"));
     await t.step(() => t.ref.store!.getState().actions.updateCells([{ rowId: "1", columnId: "n0", value: "x" }], { source: "edit" }));
     expect(t.ref.history!.historySize).toBe(2);
@@ -269,16 +283,16 @@ describe("column actions in useDataGridHistory", () => {
   });
 
   it("follows the new id of a redone insert in every later entry", async () => {
-    const t = mount();
+    const t = mount({ freshIds: true });
     await t.step(() => t.internal()._insertColumn("a", "right"));
     await t.step(() => t.internal()._removeColumns(["n0"]));
     await t.step(() => t.ref.history!.undo());
     await t.step(() => t.ref.history!.undo());
     expect(t.ids()).toEqual(["a", "b", "c"]);
     await t.step(() => t.ref.history!.redo());
-    expect(t.ids()).toEqual(["a", "n1", "b", "c"]);
+    expect(t.ids()).toEqual(["a", "n2", "b", "c"]);
     await t.step(() => t.ref.history!.redo());
-    expect(t.calls.remove.at(-1)).toEqual([["n1"]]);
+    expect(t.calls.remove.at(-1)).toEqual([["n2"]]);
     expect(t.ids()).toEqual(["a", "b", "c"]);
   });
 

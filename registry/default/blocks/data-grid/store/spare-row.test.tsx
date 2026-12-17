@@ -140,6 +140,42 @@ describe("the spare row", () => {
     expect(store.getState().spareDraft?.rowId).toBe("new0");
   });
 
+  it("keeps the cursor on the cell a click chose while the edit commits", () => {
+    const { store, actions, names } = mount();
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "Ada"));
+    act(() => actions().selectCellAt({ row: 3, col: 1 }));
+    act(() => actions().commitEditing("Ada"));
+    expect(names()).toEqual(["c", "a", "b", "Ada"]);
+    expect(store.getState().activeCell).toEqual({ row: 3, col: 1 });
+    expect(store.getState().selection.current?.cell).toEqual({ row: 3, col: 1 });
+  });
+
+  it("stays on its page when a click on a data row commits the edit", () => {
+    const onPageChange = vi.fn();
+    const { store, actions } = mount({ defaultPageSize: 3, onPageChange });
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "d"));
+    act(() => actions().selectCellAt({ row: 1, col: 1 }));
+    act(() => actions().commitEditing("d"));
+    expect(store.getState().data).toHaveLength(4);
+    expect(onPageChange).not.toHaveBeenCalled();
+    expect(store.getState()).toMatchObject({ page: 1, activeCell: { row: 1, col: 1 } });
+  });
+
+  it("adds no row for a typed value that was cleared again, also when createRow sets no field", () => {
+    const { store, actions, changes } = mount({ createRow: () => ({ id: "bare" }) as Row });
+    act(() => actions().startEditingAt({ row: 3, col: 0 }, "a"));
+    act(() => actions().commitEditing(""));
+    expect(changes).toHaveLength(0);
+    expect(store.getState()).toMatchObject({ editing: null, spareDraft: null });
+  });
+
+  it("adds no row when the user clears a default value of createRow", () => {
+    const { actions, changes } = mount({ createRow: () => ({ id: "named", name: "Untitled", n: 0 }) });
+    act(() => actions().startEditingAt({ row: 3, col: 0 }));
+    act(() => actions().commitEditing(""));
+    expect(changes).toHaveLength(0);
+  });
+
   it("turns a full last page with the new row, and goes on typing there", () => {
     const onPageChange = vi.fn();
     const { store, actions, names } = mount({ defaultPageSize: 3, onPageChange });
@@ -354,12 +390,12 @@ describe("keyboard actions on the spare row", () => {
 });
 
 describe("a checkbox on the spare row", () => {
-  type Task = { id: string; title: string; done: boolean };
+  type Task = { id: string; title: string; done: boolean; note?: string };
   const taskColumns: ColumnDef<Task, unknown>[] = [
     { id: "title", header: "Title", accessorKey: "title" },
     { id: "done", header: "Done", accessorKey: "done", type: "checkbox" },
   ];
-  function mountTasks() {
+  function mountTasks(extra: Partial<DataGridSyncProps<Task>> = {}) {
     let api: StoreApi<DataGridStoreState> | null = null;
     const createRow = vi.fn((): Task => ({ id: "t-new", title: "", done: false }));
     const changes: DataChange<Task>[] = [];
@@ -368,7 +404,7 @@ describe("a checkbox on the spare row", () => {
       return null;
     }
     render(
-      <DataGridProvider columns={taskColumns} defaultData={[{ id: "t0", title: "a", done: false }]} getRowId={(r: Task) => r.id} spareRow createRow={createRow} onDataChange={(_next, change) => changes.push(change)}>
+      <DataGridProvider columns={taskColumns} defaultData={[{ id: "t0", title: "a", done: false }]} getRowId={(r: Task) => r.id} spareRow createRow={createRow} onDataChange={(_next, change) => changes.push(change)} {...extra}>
         <Probe />
       </DataGridProvider>,
     );
@@ -387,6 +423,31 @@ describe("a checkbox on the spare row", () => {
     expect(store.getState().activeCell).toEqual({ row: 1, col: 1 });
     expect(store.getState().spareDraft).toBeNull();
     expect(store.getState().editing).toBeNull();
+  });
+
+  describe("while the edit of another spare cell shows an error", () => {
+    const strict = taskColumns.map((column) => (column.id === "title" ? { ...column, validate: (value: unknown) => (value === "bad" ? "no" : null) } : column));
+    const failEdit = (store: StoreApi<DataGridStoreState>) => {
+      act(() => store.getState().actions.startEditingAt({ row: 1, col: 0 }, "bad"));
+      act(() => store.getState().actions.commitEditing("bad"));
+      expect(store.getState().editingError).toBeTruthy();
+    };
+
+    it("a checked box ends that edit", () => {
+      const { store, changes } = mountTasks({ columns: strict });
+      failEdit(store);
+      act(() => getInternalActions(store)._activateCellAt({ row: 1, col: 1 }));
+      expect(changes).toHaveLength(1);
+      expect(store.getState()).toMatchObject({ editing: null, editingError: null, spareDraft: null });
+    });
+
+    it("a refused start ends that edit", () => {
+      const { store, changes } = mountTasks({ columns: [...strict, { id: "note", header: "Note", accessorKey: "note" }], onBeforeEditStart: ({ columnId }) => columnId !== "note" });
+      failEdit(store);
+      act(() => store.getState().actions.startEditingAt({ row: 1, col: 2 }, "x"));
+      expect(changes).toHaveLength(0);
+      expect(store.getState()).toMatchObject({ editing: null, editingError: null, spareDraft: null });
+    });
   });
 
   it("typing into the checkbox cell of the spare row creates no row", () => {

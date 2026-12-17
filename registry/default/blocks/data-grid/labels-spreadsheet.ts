@@ -14,12 +14,14 @@ export type DataGridHeaderEndLabels = {
 
 /** Text of the column actions (`columnActions`) and the column select item of the header menu. */
 export type DataGridColumnActionsLabels = {
-  insertLeft: string;
-  insertRight: string;
+  /** Inserts toward the start of the row: left in left-to-right text, right in right-to-left text. */
+  insertBefore: string;
+  insertAfter: string;
   rename: string;
   /** Accessible name of the inline rename input; `title` is the current header title. */
   renameInput: (title: string) => string;
-  delete: string;
+  /** The delete item; `count` is the number of columns it removes. */
+  delete: (count: number) => string;
   select: string;
   /** `onError` message when a column action throws or rejects. */
   failed: string;

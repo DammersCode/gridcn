@@ -340,6 +340,31 @@ describe("the column action items of the header menu", () => {
     expect(item(header, "column-select")?.disabled).toBeUndefined();
   });
 
+  it.each([
+    { name: "every selected column when the clicked one is selected", selected: ["name", "score"], clicked: "score", label: "Delete 2 columns", removed: ["name", "score"] },
+    { name: "the clicked column alone when it is not selected", selected: ["name"], clicked: "score", label: "Delete column", removed: ["score"] },
+  ])("deletes $name", ({ selected, clicked, label, removed }) => {
+    let header: GridMenuItemSpec[] = [];
+    let actions!: ReturnType<typeof useDataGridActions>;
+    const remove = vi.fn();
+    function Selector() {
+      actions = useDataGridActions();
+      header = useDefaultHeaderMenuItems({ columnId: clicked, scrollRoot: null });
+      return null;
+    }
+    render(
+      <DataGridProvider data={rows} columns={columns} getRowId={(row) => row.id} enableColumnSelection columnActions={{ remove }}>
+        <DataGridRoot>
+          <Selector />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    act(() => selected.forEach((id, i) => actions.selectColumnAt(columns.findIndex((c) => c.id === id), { additive: i > 0 })));
+    expect(item(header, "column-delete")?.label).toBe(label);
+    act(() => item(header, "column-delete")?.onClick?.());
+    expect(remove.mock.calls.map(([columnIds]) => columnIds)).toEqual([removed]);
+  });
+
   it("calls the callbacks with the anchor column and its side", () => {
     let header: GridMenuItemSpec[] = [];
     const insert = vi.fn();

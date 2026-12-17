@@ -18,9 +18,9 @@ const renderHeaderEnd: HeaderEndRenderer = ({ addColumn, label }) =>
     </button>
   ) : null;
 
-type MountOptions = { flex?: boolean; readOnly?: boolean; pinEnd?: boolean; nameWidth?: number; width?: number | undefined; insert?: DataGridColumnActions<Row>["insert"] };
+type MountOptions = { empty?: boolean; rtl?: boolean; flex?: boolean; readOnly?: boolean; pinEnd?: boolean; nameWidth?: number; width?: number | undefined; insert?: DataGridColumnActions<Row>["insert"] };
 
-async function mount({ flex = false, readOnly = false, pinEnd = false, nameWidth = 140, insert, ...rest }: MountOptions) {
+async function mount({ empty = false, rtl = false, flex = false, readOnly = false, pinEnd = false, nameWidth = 140, insert, ...rest }: MountOptions) {
   const width = "width" in rest ? rest.width : 40;
   const columns = [
     { id: "name", header: "Name", accessorKey: "name" as const, width: nameWidth, ...(flex && { flex: 1 }) },
@@ -29,8 +29,8 @@ async function mount({ flex = false, readOnly = false, pinEnd = false, nameWidth
   await render(
     <StrictMode>
       <input aria-label="before" />
-      <DataGridProvider data={rows} columns={columns} getRowId={(r) => r.id} columnActions={insert ? { insert } : undefined} readOnly={readOnly}>
-        <DataGridRoot className="h-60 w-100" aria-label="Header end" renderHeaderEnd={renderHeaderEnd} headerEndWidth={width}>
+      <DataGridProvider data={empty ? [] : rows} columns={columns} getRowId={(r) => r.id} columnActions={insert ? { insert } : undefined} readOnly={readOnly}>
+        <DataGridRoot direction={rtl ? "rtl" : "ltr"} className="h-60 w-100" aria-label="Header end" renderHeaderEnd={renderHeaderEnd} headerEndWidth={width}>
           <DataGridHeader />
           <DataGridBody />
         </DataGridRoot>
@@ -89,6 +89,34 @@ describe("renderHeaderEnd", () => {
     await mount({ width: Number.NaN });
     expect(headerOf("city").getBoundingClientRect().width).toBeCloseTo(140, 0);
     expect(slot().getBoundingClientRect().width).toBeLessThan(2);
+  });
+
+  it("keeps a tab stop on an empty read-only grid whose slot shows nothing", async () => {
+    await mount({ empty: true, readOnly: true, insert: vi.fn() });
+    await userEvent.click(document.querySelector<HTMLElement>('[aria-label="before"]')!);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(document.querySelector('[role="grid"]'));
+  });
+
+  it.each([
+    ["without overflow", 140],
+    ["at the end of a horizontal scroll", 600],
+  ])("sits left of a column pinned to the end in RTL, %s", async (_name, nameWidth) => {
+    await mount({ rtl: true, pinEnd: true, nameWidth, insert: vi.fn() });
+    const scroller = document.querySelector<HTMLElement>('[role="grid"]')!;
+    scroller.scrollLeft = -scroller.scrollWidth;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(scroller.scrollLeft < 0).toBe(nameWidth === 600);
+    expect(Math.abs(slot().getBoundingClientRect().right - headerOf("city").getBoundingClientRect().left)).toBeLessThan(1.5);
+  });
+
+  it("adds one column on a tap", async () => {
+    const insert = vi.fn();
+    await mount({ insert });
+    const button = slot().querySelector("button")!;
+    for (const type of ["pointerdown", "pointerup"]) button.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0 }));
+    button.click();
+    expect(insert).toHaveBeenCalledTimes(1);
   });
 
   it("passes no addColumn while the grid is read-only", async () => {

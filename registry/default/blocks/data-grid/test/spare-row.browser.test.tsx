@@ -84,6 +84,20 @@ describe("the spare row", () => {
     await vi.waitFor(() => expect(spareCell(0)?.hasAttribute("data-active")).toBe(true));
   });
 
+  it("goes on in the cell a click chose, so the next typing fills the same new row", async () => {
+    const changes = await mount(3);
+    await userEvent.click(spareCell(0)!);
+    await userEvent.keyboard("Ada");
+    await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
+    await userEvent.click(spareCell(1)!);
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    await vi.waitFor(() => expect(cellOf(3, 1)?.hasAttribute("data-active")).toBe(true));
+    await userEvent.keyboard("Rome{Enter}");
+    await vi.waitFor(() => expect(cellOf(3, 1)!.textContent).toBe("Rome"));
+    expect(cellOf(3, 0)!.textContent).toBe("Ada");
+    expect(dataRows()).toHaveLength(4);
+  });
+
   it("Escape leaves no row", async () => {
     const changes = await mount(3);
     await userEvent.click(cellOf(2, 0)!);
@@ -152,6 +166,63 @@ describe("a checkbox on the spare row", () => {
     await userEvent.dblClick(spareCell(1)!);
     await vi.waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0]!.ops).toMatchObject([{ type: "insert", index: 1, row: { done: true } }]);
+  });
+});
+
+describe("touch on the spare row", () => {
+  const touch = (target: Element | Document, type: string, y = 0) => {
+    const box = spareCell(0)!.getBoundingClientRect();
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 7, isPrimary: true, button: 0, clientX: box.left + 8, clientY: box.top + 8 + y }));
+  };
+  const tap = () => {
+    touch(spareCell(0)!, "pointerdown");
+    touch(document, "pointerup");
+  };
+  const frames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+  it("a pan that starts on it keeps the cursor where it was", async () => {
+    await mount(1000);
+    touch(spareCell(0)!, "pointerdown");
+    await frames();
+    expect(spareCell(0)!.hasAttribute("data-active")).toBe(false);
+    touch(document, "pointermove", -60);
+    touch(document, "pointercancel", -60);
+    await frames();
+    expect(spareCell(0)!.hasAttribute("data-active")).toBe(false);
+  });
+
+  it("a tap selects it without selection handles, and a double tap edits it", async () => {
+    await mount(3);
+    tap();
+    await vi.waitFor(() => expect(spareCell(0)!.hasAttribute("data-active")).toBe(true));
+    await frames();
+    expect(document.querySelectorAll("[data-grid-selection-handle]")).toHaveLength(0);
+    tap();
+    await vi.waitFor(() => expect(spare()!.querySelector("[data-editing]")).toBeTruthy());
+  });
+});
+
+describe("the spare row in RTL", () => {
+  it("keeps its cells under their columns after a sideways scroll", async () => {
+    const wide = columns.map((column) => ({ ...column, width: 400 }));
+    await render(
+      <DataGridProvider data={makeRows(1000)} columns={wide} getRowId={(r) => r.id} spareRow createRow={() => ({ id: "n", name: "", city: "" })}>
+        <DataGridRoot direction="rtl" className="h-75 w-100" aria-label="Right to left">
+          <DataGridHeader />
+          <DataGridBody />
+        </DataGridRoot>
+      </DataGridProvider>,
+    );
+    await vi.waitFor(() => expect(spareCell(0)).toBeTruthy());
+    const scroller = document.querySelector<HTMLElement>('[role="grid"]')!;
+    scroller.scrollLeft = -300;
+    await vi.waitFor(() => expect(scroller.scrollLeft).toBe(-300));
+    await vi.waitFor(() => {
+      const header = document.querySelector('[role="columnheader"][data-column-id="city"]')!.getBoundingClientRect();
+      const cell = spare()!.querySelector('[data-column-id="city"]')!.getBoundingClientRect();
+      expect(header.left).toBeLessThan(scroller.getBoundingClientRect().right);
+      expect(Math.abs(cell.left - header.left)).toBeLessThan(1.5);
+    });
   });
 });
 

@@ -505,7 +505,7 @@ export type DataGridSyncProps<TData = unknown> = {
   onColumnResizing?: ((ctx: { columnId: string; width: number }) => void) | undefined;
 } & DataGridFeatureProps<TData> & DataGridKeyProps<TData>;
 
-/** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set only when undo restores a removed column: insert that definition. */
+/** Where `columnActions.insert` adds a column. `index` is the position in `columns` the new column takes. `column` is set when undo restores a removed column or redo repeats an insert: insert that definition, with its id. */
 export type ColumnInsertAt<TData = unknown> = { index: number; side: "left" | "right"; anchorColumnId: string | null; column?: ColumnDefOf<TData> | undefined };
 
 /** One column change that a `columnActions` callback applied: what a plugin's `onColumnAction` receives and `useDataGridHistory` undoes. `values` holds the cells of the loaded rows. */

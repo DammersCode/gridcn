@@ -61,6 +61,16 @@ describe("a grid without the spreadsheet editing props", () => {
     expect(rowRenders - before).toBe(KEY_RENDERS);
     expect(el.querySelectorAll('[role="row"]').length).toBe(4);
   });
+
+  it("keeps the 2.2 header title markup and the style text of a column pinned to the end", async () => {
+    const pinned = columns.map((column) => (column.id === "qty" ? { ...column, pin: "end" as const } : column));
+    await render(<DataGrid data={data} columns={pinned} getRowId={(r) => r.id} className="h-75 w-150" />);
+    await expect.element(page.getByRole("gridcell", { name: "Beta" })).toBeInTheDocument();
+    const title = document.querySelector('[role="columnheader"][data-column-id="name"] span.truncate')!;
+    expect(title.getAttributeNames()).toEqual(["class"]);
+    const cell = document.querySelector<HTMLElement>('[role="gridcell"][data-column-id="qty"]')!;
+    expect(cell.style.insetInlineStart).toBe("calc(var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - var(--grid-pin-right-1) - var(--grid-track-right-1))");
+  });
 });
 
 const MOUNT_RENDERS = 6;

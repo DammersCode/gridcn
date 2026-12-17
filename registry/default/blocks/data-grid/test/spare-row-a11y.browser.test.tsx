@@ -119,6 +119,13 @@ describe("spare row and header end slot accessibility", () => {
     await vi.waitFor(() => expect(document.querySelectorAll('[data-grid-rows-canvas] [role="row"]')).toHaveLength(1));
   });
 
+  it("marks the active spare cell as selected", async () => {
+    await mount();
+    await userEvent.click(spareCell(0)!);
+    await vi.waitFor(() => expect(spareCell(0)?.getAttribute("aria-selected")).toBe("true"));
+    expect(spareCell(1)!.hasAttribute("aria-selected")).toBe(false);
+  });
+
   it("counts the spare row in aria-rowcount and gives it the last aria-rowindex", async () => {
     await mount(3);
     const grid = document.querySelector('[role="grid"]')!;

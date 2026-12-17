@@ -1,15 +1,14 @@
 "use client";
 
-import { memo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DataGridCell, useCellFocus } from "../cell";
 import { COLUMN_BORDER } from "../columns/column-border";
 import { pinnedInsetStyle } from "../columns/pinned-inset-style";
 import { cellLayer, GRID_LAYER } from "../layers";
-import type { GridColumnLayout, RenderedColumn } from "../layout-context";
+import { useDataGridCellContext, type GridColumnLayout, type RenderedColumn } from "../layout-context";
 import { useDataGridLabels } from "../store/hooks";
-import { getInternalActions } from "../store/internal-actions";
 import { useDataGridRawStore, useDataGridStore } from "../store/provider";
 import { spareRowMode } from "../store/spare-row-view";
 import type { AnyColumnDef } from "../store/types";
@@ -24,28 +23,28 @@ type SpareCellProps = { column: AnyColumnDef; index: number; colOffset: number; 
 
 function SpareCell({ column, index, colOffset, active, placeholder }: SpareCellProps): ReactNode {
   const storeApi = useDataGridRawStore();
+  const { interaction } = useDataGridCellContext();
   const cellRef = useRef<HTMLDivElement | null>(null);
+  const coordNow = () => ({ row: storeApi.getState().viewIndex.length, col: index });
   useCellFocus(cellRef, { isActive: active, isEditing: false, errorMessage: null });
-  // A press moves the cursor and never arms a range drag: the row holds no data yet.
+  // A mouse press moves the cursor and never arms a range drag: the row holds no data yet.
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.stopPropagation();
-    if (event.button === 0) storeApi.getState().actions.selectCellAt({ row: storeApi.getState().viewIndex.length, col: index });
+    if (event.pointerType === "touch") interaction.onCellPointerDown(coordNow(), event);
+    else if (event.button === 0) storeApi.getState().actions.selectCellAt(coordNow());
   };
-  const onDoubleClick = () => {
-    const s = storeApi.getState();
-    const coord = { row: s.viewIndex.length, col: index };
-    if (s.cellTypes[column.type ?? "text"]?.activate) getInternalActions(storeApi)._activateCellAt(coord);
-    else s.actions.startEditingAt(coord);
-  };
+  const onDoubleClick = (event: ReactMouseEvent<HTMLDivElement>) => interaction.onCellDoubleClick(coordNow(), event);
   const style: CSSProperties = { gridColumnStart: index + colOffset, ...pinnedInsetStyle(column.pin, index), zIndex: cellLayer(Boolean(column.pin), active) };
   return (
     <div
       ref={cellRef}
       role="gridcell"
       aria-colindex={index + 1}
+      aria-selected={active || undefined}
       tabIndex={active ? 0 : -1}
       data-column-id={column.id}
       data-pinned={column.pin || undefined}
+      data-readonly={column.readOnly === true || undefined}
       data-active={active || undefined}
       className={cn(
         "relative flex items-center border-b border-border px-2 outline-none",

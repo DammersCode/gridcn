@@ -327,11 +327,16 @@ function withRowsAtEnd(s: DataGridReadState, rows: readonly unknown[]): DataGrid
   return { ...s, data: s.data.concat(rows), viewIndex: s.viewIndex.concat(rows.map((_, i) => s.data.length + i)) };
 }
 
-/** A check that the rows of a fill still sit where they sat in `s`: a fill that adds a row addresses them by position. */
-function sameFillRows(s: DataGridReadState, source: GridRect, strip: GridRect): (now: DataGridReadState) => boolean {
+/** A check that the rows and columns of a fill still sit where they sat in `s`: a held fill addresses them by position. */
+function sameFillCells(s: DataGridReadState, source: GridRect, strip: GridRect): (now: DataGridReadState) => boolean {
   const rows = [...rowsOf(source), ...rowsOf(strip)];
   const before = candidateRowIds(s, rows);
+  const { x, width } = combineRects(source, strip);
+  const columnIds = (of: DataGridReadState) => of.visibleColumns.slice(x, x + width).map((column) => column.id);
+  const columnsBefore = columnIds(s);
   return (now) => {
+    const columnsNow = columnIds(now);
+    if (columnsNow.length !== columnsBefore.length || columnsNow.some((id, i) => id !== columnsBefore[i])) return false;
     const ids = candidateRowIds(now, rows);
     return ids.length === before.length && ids.every((id, i) => id === before[i]);
   };
@@ -391,7 +396,7 @@ function useFinishFill({ storeApi, callbacksRef }: FillRunInput) {
       if (!rows) return;
       if (!rows.some(isThenable)) return writeFill(now, source, strip, processed, rows);
       const settle = holdRun(gates, heldRunRef, run);
-      const inPlace = sameFillRows(now, source, strip);
+      const inPlace = sameFillCells(now, source, strip);
       void Promise.all(rows).then((resolved) => {
         const current = storeApi.getState();
         if (settle() && !fillRefused(current) && inPlace(current) && spareRowOf(storeApi) === strip.y + strip.height - 1) writeFill(current, source, strip, processed, resolved);
@@ -451,11 +456,11 @@ function useRunFill(input: FillRunInput) {
       const settle = holdRun(gates, heldRunRef, run);
       const token = guard.begin();
       const snapshot = snapshotBulkBatch(s, candidateRowIds(s, [...rowsOf(source), ...rowsOf(strip)]));
-      const inPlace = strip.y + strip.height - 1 === spareRowOf(storeApi) ? sameFillRows(s, source, strip) : null;
+      const inPlace = sameFillCells(s, source, strip);
       void processed.then(
         (final) => {
           const current = storeApi.getState();
-          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot) || inPlace?.(current) === false) return;
+          if (!settle() || final === false || fillRefused(current) || !guard.isCurrent(token, current, snapshot) || !inPlace(current)) return;
           finishFill(current, source, strip, final);
         },
         (error: unknown) => {

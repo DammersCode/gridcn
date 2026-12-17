@@ -18,9 +18,8 @@ export function pinnedInsetStyle(
   // Pin-right: the cell sits `staticRightOffset` from the right edge of min(viewportWidth, contentWidth).
   // With rendered_left = trackLeft - scrollLeft + insetInlineStart and trackLeft + cellWidth = trackRight:
   //   insetInlineStart = scrollLeft + min(viewportWidth, contentWidth) - staticRightOffset - trackRight
-  // --grid-columns-end caps the edge, so the cell slides off the `renderHeaderEnd` track at the scroll end.
   return {
     position: "relative",
-    insetInlineStart: `calc(min(var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)), var(--grid-columns-end, 99999999px)) - var(--grid-pin-right-${index}) - var(--grid-track-right-${index}))`,
+    insetInlineStart: `calc(var(--grid-scroll-left, 0px) + min(var(--grid-viewport-width), var(--grid-content-width)) - var(--grid-pin-right-${index}) - var(--grid-track-right-${index}))`,
   };
 }

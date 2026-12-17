@@ -95,6 +95,11 @@ export type BuiltInMenuItemId =
   | "move-toward-end"
   | "widen-column"
   | "narrow-column"
+  | "column-insert-left"
+  | "column-insert-right"
+  | "column-rename"
+  | "column-delete"
+  | "column-select"
   | "sep-clipboard"
   | "sep-rows"
   | "sep-sort"
@@ -102,6 +107,7 @@ export type BuiltInMenuItemId =
   | "sep-tree"
   | "sep-pivot"
   | "sep-autosize"
+  | "sep-column"
   | "sep-move";
 
 /** An item id: a built-in id (the editor completes it) or your own string. */
@@ -322,18 +328,18 @@ export function useDefaultCellMenuItems(args: {
 /** Pixels one "Widen column" or "Narrow column" step adds or removes; the store clamps to the column's limits. */
 export { COLUMN_WIDTH_STEP };
 
-/** The insert, rename, and delete items of the `columnActions` callbacks that are set. */
-function columnActionSpecs(columnId: string, items: ReturnType<typeof useDataGridColumnActionItems>, labels: DataGridLabels, readOnly: boolean): GridMenuItemSpec[] {
+/** The insert, rename, and delete items of the `columnActions` callbacks that are set; the delete item takes `removed`. */
+function columnActionSpecs(columnId: string, removed: readonly string[], items: ReturnType<typeof useDataGridColumnActionItems>, labels: DataGridLabels, readOnly: boolean): GridMenuItemSpec[] {
   const { insert, startRename, remove } = items;
   const specs: GridMenuItemSpec[] = [];
   if (insert) {
     specs.push(
-      { id: "column-insert-left", label: labels.columnActions.insertLeft, icon: <BetweenVerticalStart className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "left") },
-      { id: "column-insert-right", label: labels.columnActions.insertRight, icon: <BetweenVerticalEnd className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "right") },
+      { id: "column-insert-left", label: labels.columnActions.insertBefore, icon: <BetweenVerticalStart className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "left") },
+      { id: "column-insert-right", label: labels.columnActions.insertAfter, icon: <BetweenVerticalEnd className="size-4 text-muted-foreground rtl:-scale-x-100" />, disabled: readOnly, onClick: () => insert(columnId, "right") },
     );
   }
   if (startRename) specs.push({ id: "column-rename", label: labels.columnActions.rename, icon: <PencilLine className="size-4 text-muted-foreground" />, disabled: readOnly, onClick: () => startRename(columnId) });
-  if (remove) specs.push({ id: "column-delete", label: labels.columnActions.delete, icon: <Trash2 className="size-4 text-muted-foreground" />, disabled: readOnly, onClick: () => remove([columnId]) });
+  if (remove) specs.push({ id: "column-delete", label: labels.columnActions.delete(removed.length), icon: <Trash2 className="size-4 text-muted-foreground" />, disabled: readOnly, onClick: () => remove(removed) });
   return specs;
 }
 
@@ -356,6 +362,7 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
   const canGroup = useDataGridSelector((s) => s.groupingEnabled && (s.groupMode === "server" || (s.totalRowCount === undefined && s.sortMode !== "server")));
   const columnActions = useDataGridColumnActionItems();
   const columnSelection = useDataGridSelector((s) => s.enableColumnSelection);
+  const selectedColumns = useDataGridSelector((s) => s.selection.columns);
   const readOnly = useDataGridReadOnly();
 
   const column = columns.find((c) => c.id === columnId);
@@ -395,7 +402,8 @@ export function useDefaultHeaderMenuItems(args: { columnId: string; scrollRoot: 
     if (pivotBy || pivotColumnId !== undefined) specs.push({ id: "sep-pivot", separator: true });
   }
   const position = visibleColumns.findIndex((c) => c.id === columnId);
-  const columnSpecs = columnActionSpecs(columnId, columnActions, labels, readOnly);
+  const removed = selectedColumns.hasIndex(position) ? visibleColumns.filter((_, i) => selectedColumns.hasIndex(i)).map((c) => c.id) : [columnId];
+  const columnSpecs = columnActionSpecs(columnId, removed, columnActions, labels, readOnly);
   if (columnSelection && position !== -1) columnSpecs.push({ id: "column-select", label: labels.columnActions.select, icon: <SquareMousePointer className="size-4 text-muted-foreground" />, onClick: () => actions.selectColumnAt(position) });
   if (columnSpecs.length > 0) specs.push(...columnSpecs, { id: "sep-column", separator: true });
   specs.push(

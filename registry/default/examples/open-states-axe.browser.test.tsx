@@ -185,7 +185,7 @@ const DEMOS_WITH_POPUPS = new Set<string>([
   "io", "learn-failures", "learn-server-rows", "learn-streaming", "learn-style", "learn-toolbar",
   "pagination", "pagination-react-query", "pagination-swr", "pinned-rows", "pinning", "playground", "print",
   "remember-view", "row-grouping", "row-markers", "save-query", "selection-query", "server-filter",
-  "server-query", "server-side", "server-totals", "sort-list", "sorting-filtering", "stream-rate",
+  "server-query", "server-side", "server-totals", "sort-list", "sorting-filtering", "spreadsheet", "stream-rate",
   "styling-patterns", "toolbar", "url-pages", "url-state", "views",
 ].map((name) => `data-grid-${name}-demo`));
 

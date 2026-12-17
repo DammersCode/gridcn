@@ -16,18 +16,20 @@ const columns = [
 // an async schema that accepts every value
 const asyncNumber = { "~standard": { version: 1 as const, vendor: "test", validate: (value: unknown) => Promise.resolve({ value }) } };
 
-type HarnessProps = { changes: DataChange<Row>[]; created: string[]; rowCount?: number; pending?: Promise<void>; asyncValue?: boolean; onSetRows?: (set: (next: (rows: readonly Row[]) => readonly Row[]) => void) => void };
+type HarnessProps = { changes: DataChange<Row>[]; created: string[]; rowCount?: number; pending?: Promise<void>; processing?: Promise<void>; asyncValue?: boolean; onSetColumns?: (set: (next: typeof columns) => void) => void; onSetRows?: (set: (next: (rows: readonly Row[]) => readonly Row[]) => void) => void };
 
 const asyncColumns = columns.map((column) => (column.id === "value" ? { ...column, validate: asyncNumber } : column));
 
-function Harness({ changes, created, rowCount = 2, pending, asyncValue = false, onSetRows }: HarnessProps) {
-  const { plugin } = useDataGridFill();
+function Harness({ changes, created, rowCount = 2, pending, processing, asyncValue = false, onSetRows, onSetColumns }: HarnessProps) {
+  const { plugin } = useDataGridFill(processing ? { processFill: (fill) => processing.then(() => fill.cells) } : {});
+  const [shown, setShown] = useState(columns);
+  onSetColumns?.(setShown);
   const [data, setData] = useState<readonly Row[]>(() => Array.from({ length: rowCount }, (_, i) => ({ id: `r${i}`, label: `L${i}`, value: i < 2 ? i * 2 + 2 : null })));
   onSetRows?.(setData);
   return (
     <DataGridProvider
       data={data}
-      columns={asyncValue ? asyncColumns : columns}
+      columns={asyncValue ? asyncColumns : shown}
       getRowId={(r) => r.id}
       plugins={[plugin]}
       spareRow
@@ -56,8 +58,12 @@ async function dragIntoSpareRow() {
   cellOf(1, 1).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, shiftKey: true, pointerId: 1 }));
   document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1 }));
   await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeTruthy());
+  await dragHandleTo(document.querySelector<HTMLElement>("[data-spare-row]")!.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')[1]!);
+}
+
+async function dragHandleTo(cell: HTMLElement) {
   const handle = document.querySelector<HTMLElement>(gridAttrSelector("fillHandle"))!;
-  const target = document.querySelector<HTMLElement>("[data-spare-row]")!.querySelectorAll<HTMLElement>('[role="gridcell"][aria-colindex]')[1]!.getBoundingClientRect();
+  const target = cell.getBoundingClientRect();
   handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 2 }));
   document.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 2, clientX: target.left + 5, clientY: target.top + 5 }));
   await frame();
@@ -100,6 +106,39 @@ describe("fill into the spare row", () => {
     await vi.waitFor(() => expect(cellOf(0, 1).textContent).toBe("4"));
     release();
     await frame();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("drops the fill when a column moved into its place while createRow was pending", async () => {
+    const changes: DataChange<Row>[] = [];
+    let release = () => {};
+    let setColumns: (next: typeof columns) => void = () => {};
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    await render(<Harness changes={changes} created={[]} pending={pending} onSetColumns={(set) => (setColumns = set)} />);
+    await dragIntoSpareRow();
+    setColumns([...columns].reverse());
+    await vi.waitFor(() => expect(cellOf(0, 0).textContent).toBe("2"));
+    release();
+    await frame();
+    expect(changes).toHaveLength(0);
+  });
+
+  it("adds no row when a row above left while processFill was pending", async () => {
+    const changes: DataChange<Row>[] = [];
+    const created: string[] = [];
+    let release = () => {};
+    let setRows: (next: (rows: readonly Row[]) => readonly Row[]) => void = () => {};
+    const processing = new Promise<void>((resolve) => (release = resolve));
+    await render(<Harness changes={changes} created={created} rowCount={4} processing={processing} onSetRows={(set) => (setRows = set)} />);
+    await vi.waitFor(() => expect(cellOf(3, 1)).toBeTruthy());
+    await userEvent.click(cellOf(2, 1));
+    await vi.waitFor(() => expect(document.querySelector(gridAttrSelector("fillHandle"))).toBeTruthy());
+    await dragHandleTo(cellOf(3, 1));
+    setRows((rows) => rows.slice(1));
+    await vi.waitFor(() => expect(cellOf(0, 0).textContent).toBe("L1"));
+    release();
+    await frame();
+    expect(created).toEqual([]);
     expect(changes).toHaveLength(0);
   });
 
